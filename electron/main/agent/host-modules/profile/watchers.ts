@@ -1,0 +1,62 @@
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import { watch } from "node:fs";
+import { stat } from "node:fs/promises";
+import { type AgentHostState } from "../_state-shape";
+
+export type ScheduleProfileReload = () => void;
+export type ProfileResourceWatchPaths = () => string[];
+
+ 
+export function stopProfileWatchers(state: AgentHostState): void {
+  if (state.profileReloadTimer) clearTimeout(state.profileReloadTimer);
+  state.profileReloadTimer = null;
+  for (const watcher of state.profileWatchers) watcher.close();
+  state.profileWatchers = [];
+}
+
+ 
+
+
+
+
+export async function startProfileWatchers(
+  state: AgentHostState,
+  scheduleProfileReload: ScheduleProfileReload,
+  profileResourceWatchPaths: ProfileResourceWatchPaths,
+): Promise<void> {
+  stopProfileWatchers(state);
+  const targets = profileResourceWatchPaths();
+  const probes = await Promise.all(
+    targets.map(async (target) => {
+      try {
+        const stats = await stat(target);
+        return { target, stats };
+      } catch {
+        return { target, stats: null };
+      }
+    }),
+  );
+  for (const { target, stats } of probes) {
+    if (!stats) continue;
+    try {
+      state.profileWatchers.push(watch(target, { persistent: false, recursive: stats.isDirectory() }, () => scheduleProfileReload()));
+    } catch (error) {
+      console.warn(`[ninide] failed to watch ${target}:`, error);
+    }
+  }
+}

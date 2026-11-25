@@ -1,0 +1,45 @@
+ 
+
+
+import type { UiRuntimeContext } from "@ninide/ui-slots";
+import { SearchOverlay } from "./SearchOverlay";
+import { DocxPreview } from "./DocxPreview";
+import { XlsxPreview } from "./XlsxPreview";
+import { PptxPreview } from "./PptxPreview";
+
+export function apply(ctx: UiRuntimeContext): () => void {
+   
+  const disposeOverlay = ctx.slots.register(
+    { name: "shell.overlay", kind: "list", scope: "root", id: "search", registrant: "@ninide/ui-workbench" },
+    SearchOverlay as never
+  );
+   
+   
+  const disposeNamed = ctx.slots.register(
+    { name: "overlay.search", kind: "single", scope: "root", registrant: "@ninide/ui-workbench" },
+    SearchOverlay as never
+  );
+   
+   
+   
+   
+  const disposeDocx = ctx.slots.register(
+    { name: "workbench.preview.docx", kind: "single", scope: "root", registrant: "@ninide/ui-workbench" },
+    DocxPreview as never
+  );
+  const disposeXlsx = ctx.slots.register(
+    { name: "workbench.preview.xlsx", kind: "single", scope: "root", registrant: "@ninide/ui-workbench" },
+    XlsxPreview as never
+  );
+  const disposePptx = ctx.slots.register(
+    { name: "workbench.preview.pptx", kind: "single", scope: "root", registrant: "@ninide/ui-workbench" },
+    PptxPreview as never
+  );
+  return () => {
+    disposeNamed();
+    disposeOverlay();
+    disposeDocx();
+    disposeXlsx();
+    disposePptx();
+  };
+}

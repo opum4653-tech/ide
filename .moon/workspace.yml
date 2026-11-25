@@ -1,0 +1,15 @@
+projects:
+  globFormat: "source-path"
+  globs:
+    - "packages/*/*"
+    - "src/ninide/base"
+    - "src/ninide/platform/renderer-host"
+    - "src/ninide/workbench/ui/*"
+    - "moon.yml"
+    - "electron/moon.yml"
+  sources:
+    "ninide": "."
+
+vcs:
+  defaultBranch: "main"
+  provider: "github"

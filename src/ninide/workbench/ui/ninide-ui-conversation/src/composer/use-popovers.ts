@@ -1,0 +1,191 @@
+ 
+
+
+
+
+
+
+
+
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import type { NinIDEWorkspaceHit } from "@/lib/agent/pi-client";
+
+ 
+ 
+ 
+type WorkspaceHit = NinIDEWorkspaceHit;
+
+export interface UsePopoversArgs {
+   
+  ref: { current: HTMLTextAreaElement | null };
+   
+  text: string;
+  cursorPos: number;
+  apiReady: boolean;
+  streaming: boolean;
+  disabled?: boolean;
+   
+  updateText: (next: string | ((prev: string) => string)) => void;
+   
+  setCursorPos: Dispatch<SetStateAction<number>>;
+}
+
+export interface UsePopoversResult {
+   
+  mention: { start: number; query: string } | null;
+  setMention: Dispatch<SetStateAction<{ start: number; query: string } | null>>;
+   
+  anchorRect: DOMRect | null;
+   
+  handleMentionSelect: (hit: WorkspaceHit) => void;
+   
+  handleSlashPick: (command: string) => void;
+   
+  slashVisible: boolean;
+}
+
+ 
+
+
+
+
+
+
+
+
+
+export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
+  const { ref, text, cursorPos, apiReady, streaming, disabled, updateText, setCursorPos } = args;
+
+   
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
+  const mentionRef = useRef(mention);
+  useEffect(() => {
+    mentionRef.current = mention;
+  }, [mention]);
+
+   
+   
+   
+   
+   
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
+  const anchorRectRef = useRef<DOMRect | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (
+        !anchorRectRef.current ||
+        Math.abs(r.top - anchorRectRef.current.top) > 0.5 ||
+        Math.abs(r.left - anchorRectRef.current.left) > 0.5 ||
+        Math.abs(r.width - anchorRectRef.current.width) > 0.5
+      ) {
+        anchorRectRef.current = r;
+        setAnchorRect(r);
+      }
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+      if (ro) ro.disconnect();
+    };
+  }, [text, cursorPos, disabled]);
+
+   
+   
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!mentionRef.current) return;
+      const fn = (
+        window as Window & { __ninideMentionKeyDown?: (e: KeyboardEvent) => void }
+      ).__ninideMentionKeyDown;
+      if (fn) fn(e);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+   
+  const wordBeforeCursor = (() => {
+    const before = text.slice(0, cursorPos);
+    const m = before.match(/\/[\w-]*$/);
+    return m ? m[0] : "";
+  })();
+  const slashVisible = wordBeforeCursor.length > 0 && apiReady && !streaming;
+
+   
+   
+   
+  useEffect(() => {
+    if (!apiReady || streaming) {
+      if (mention) setMention(null);
+      return;
+    }
+    const before = text.slice(0, cursorPos);
+    const m = before.match(/(^|\s)@([\w./\\-]*)$/);
+    if (m) {
+      const query = m[2];
+      const at = before.lastIndexOf("@", cursorPos);
+      setMention({ start: at, query });
+    } else {
+      if (mention) setMention(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, cursorPos, apiReady, streaming]);
+
+   
+  const handleMentionSelect = useCallback(
+    (hit: WorkspaceHit) => {
+      if (!mention) return;
+      const before = text.slice(0, mention.start);
+      const after = text.slice(cursorPos);
+      const inserted = `@${hit.path} `;
+      const next = before + inserted + after;
+      updateText(next);
+      const newCursor = before.length + inserted.length;
+      setCursorPos(newCursor);
+      setMention(null);
+      requestAnimationFrame(() => {
+        if (ref.current) {
+          ref.current.focus();
+          ref.current.selectionStart = ref.current.selectionEnd = newCursor;
+        }
+      });
+    },
+    [mention, text, cursorPos, updateText, setCursorPos],
+  );
+
+   
+   
+  const handleSlashPick = (command: string) => {
+    const before = text.slice(0, cursorPos);
+    const after = text.slice(cursorPos);
+    const newBefore = before.replace(/\/[\w-]*$/, command + " ");
+    const next = newBefore + after;
+    updateText(next);
+    const newPos = newBefore.length;
+    setCursorPos(newPos);
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.focus();
+      el.selectionStart = el.selectionEnd = newPos;
+    });
+  };
+
+  return {
+    mention,
+    setMention,
+    anchorRect,
+    handleMentionSelect,
+    handleSlashPick,
+    slashVisible,
+  };
+}

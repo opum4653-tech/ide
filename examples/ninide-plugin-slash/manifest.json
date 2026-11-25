@@ -1,0 +1,8 @@
+﻿{
+  "schema": "ninide.plugin.v1",
+  "name": "ninide-plugin-slash",
+  "version": "0.16.0",
+  "description": "示例插件 — ninide-plugin-slash",
+  "author": "NinIDE Team",
+  "contributes": {}
+}

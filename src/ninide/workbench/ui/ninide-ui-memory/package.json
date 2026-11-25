@@ -1,0 +1,21 @@
+{
+  "name": "@ninide/ui-memory",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "description": "本地两层记忆面板(用户级 + 工作区级)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "dependencies": {
+    "@ninide/ui-contract": "workspace:*",
+    "@ninide/ui-primitives": "workspace:*",
+    "@ninide/ui-locale": "workspace:*"
+  }
+}

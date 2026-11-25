@@ -1,0 +1,25 @@
+{
+  "name": "@ninide/ui-sidebar",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.tsx",
+    "./invariant": "./src/invariant.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@ninide/cordis": "workspace:*",
+    "@ninide/shared-types": "workspace:*",
+    "@ninide/ui-dialogs": "workspace:*",
+    "@ninide/ui-slots": "workspace:*",
+    "@ninide/ui-theme": "workspace:*",
+    "@ninide/ui-workbench": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}

@@ -1,0 +1,510 @@
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+@import "@vscode/codicons/dist/codicon.css";
+@import "./file-icons.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./scrollbars.css";
+@import "./theme-dark-overrides.css";
+@import "./chrome.css";
+@import "./shell.css";
+@import "./ui-kit.css";
+@import "./sidebar.css";
+@import "./sidebar-menus.css";
+@import "./composer.css";
+@import "./chat-shell.css";
+@import "./messages.css";
+@import "./prose.css";
+@import "./tool-call.css";
+@import "./work-panel.css";
+@import "./canvas.css";
+@import "./modals.css";
+@import "./settings.css";
+@import "./plugins.css";
+@import "./experts.css";
+@import "./files.css";
+@import "./home.css";
+@import "./automation.css";
+@import "./misc.css";
+@import "./workbuddy-parity.css";
+@import "./home-widgets.css";
+
+ 
+@import "./automation-wb.css";
+
+ 
+
+@import "./interactions.css";
+@import "./a11y.css";
+@import "./errors.css";
+@import "./menubar.css";
+@import "./dropdown.css";
+
+:root {
+  --vscode-cornerRadius-large: var(--wb-radius-md, 4px);
+  --vscode-shadow-lg: none;
+  --vscode-focusBorder: var(--wb-accent);
+  --vscode-menu-background: var(--wb-menu-bg);
+  --vscode-menu-border: var(--wb-menu-border);
+  --vscode-menu-foreground: var(--wb-menu-fg);
+  --vscode-menu-selectionBackground: var(--wb-bg-hover);
+  --vscode-menu-selectionForeground: var(--wb-text-strong);
+  --vscode-scrollbarSlider-background: var(--wb-scrollbar-thumb-idle);
+  --vscode-scrollbarSlider-hoverBackground: var(--wb-scrollbar-thumb);
+  --vscode-scrollbarSlider-activeBackground: var(--wb-scrollbar-thumb-hover);
+  --vscode-scrollbar-shadow: none;
+}
+
+.react-loading-skeleton {
+  --base-color: var(--wb-skeleton-base, #e8e8e8);
+  --highlight-color: var(--wb-skeleton-highlight, #f7f7f7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-loading-skeleton {
+    --pseudo-element-display: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .react-loading-skeleton {
+  --pseudo-element-display: none;
+}
+
+.global-context-menu {
+  position: fixed;
+  z-index: 10000;
+  width: 220px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--wb-menu-border);
+  border-radius: 4px;
+  background: var(--wb-menu-bg);
+  color: var(--wb-menu-fg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  -webkit-app-region: no-drag;
+}
+
+.global-context-menu button {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--wb-menu-fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: default;
+}
+
+.global-context-menu button:hover,
+.global-context-menu button:focus-visible {
+  outline: none;
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+
+.global-context-menu button:disabled {
+  color: var(--wb-text-disabled, var(--wb-text-soft));
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.global-context-menu kbd {
+  margin-left: auto;
+  color: var(--wb-text-medium);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.global-context-menu__separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--wb-menu-border);
+}
+
+[role="menu"],
+[role="listbox"],
+[role="radiogroup"],
+[class$="-menu"],
+[class$="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu),
+[class$="-popover"],
+[class$="__popover"],
+[class$="-dropdown"],
+[class$="__dropdown"] {
+  box-sizing: border-box;
+  border: 1px solid var(--vscode-menu-border);
+  border-radius: var(--wb-radius-md, 4px);
+  background-color: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+}
+
+[role="menu"] [role^="menuitem"],
+[role="listbox"] [role="option"],
+[role="radiogroup"] [role="radio"] {
+  color: var(--vscode-menu-foreground);
+}
+
+
+[role="menu"] [role^="menuitem"]:hover,
+[role="menu"] [role^="menuitem"]:focus-visible,
+[role="listbox"] [role="option"]:hover,
+[role="listbox"] [role="option"]:focus-visible,
+[role="radiogroup"] [role="radio"]:hover,
+[role="radiogroup"] [role="radio"]:focus-visible,
+[role="listbox"]:not(.model-selector__menu) [aria-selected="true"],
+[role="radiogroup"] [aria-checked="true"],
+.model-selector__item--focused {
+  background-color: var(--vscode-menu-selectionBackground);
+  color: var(--vscode-menu-selectionForeground);
+}
+
+[role="menu"] [role^="menuitem"]:focus-visible,
+[role="listbox"] [role="option"]:focus-visible,
+[role="radiogroup"] [role="radio"]:focus-visible,
+.model-selector__item--focused {
+  outline: none;
+}
+
+[role="listbox"] [role="option"] {
+  min-height: 22px;
+  box-sizing: border-box;
+}
+
+button[aria-haspopup="menu"]:focus-visible:not(.chatview__tool-btn):not(.wb-composer__add),
+button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
+  outline: none;
+}
+
+.menubar:not(.compact) > .menubar-menu-button:focus .menubar-menu-title {
+  outline: none;
+}
+
+/* Titlebar controls sit directly on the app surface, not on cards. */
+.titlebar__brand,
+.titlebar__menu,
+.titlebar__navigation-button,
+.titlebar__settings-button,
+.main-topbar__btn {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.titlebar__brand:hover,
+.titlebar__menu:hover,
+.titlebar__navigation-button:hover:not(:disabled),
+.titlebar__settings-button:hover,
+.main-topbar__btn:hover,
+.titlebar__menu[aria-expanded="true"] {
+  background: transparent !important;
+}
+
+.titlebar__menu:focus-visible {
+  outline: 1px solid var(--wb-border-focus, var(--wb-brand-primary)) !important;
+  outline-offset: 2px !important;
+}
+
+.titlebar__menus,
+.titlebar__menus:focus-within {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.titlebar__menus .menubar-menu-button:focus .menubar-menu-title {
+  outline: none !important;
+}
+
+/* Reduced motion is handled via @media (prefers-reduced-motion: reduce) and [data-reduce-motion="true"] in tokens.css. */
+
+ 
+:root,
+body[data-vscode-theme-name="IDE Light"] {
+  --ninide-color-sidebar: var(--wb-sidebar-bg);
+  --ninide-color-page: var(--wb-home-bg-primary);
+  --ninide-color-main: var(--wb-bg-primary);
+  --ninide-color-surface: var(--wb-bg-elevated);
+  --ninide-color-surface-subtle: var(--wb-bg-secondary);
+  --ninide-color-card: var(--wb-sidebar-bg);
+  --ninide-color-border: var(--wb-border-default);
+  --ninide-color-text: var(--wb-text-strong);
+  --ninide-color-text-muted: var(--wb-text-medium);
+  --ninide-color-accent: var(--wb-accent);
+  --ninide-color-danger: var(--wb-status-error);
+  --ninide-color-warning: var(--wb-status-warning);
+  --ninide-color-success: var(--wb-status-success);
+}
+:root,
+[data-theme="light"],
+body[data-vscode-theme-name="IDE Light"] {
+  --wb-palette-gray-1: #FFFFFF;
+  --wb-palette-gray-2: #F8F8F8;
+  --wb-palette-gray-3: #F8F8F8;
+  --wb-palette-gray-4: #F2F2F2;
+  --wb-palette-gray-5: #E5E5E5;
+  --wb-palette-brand-1: #F5F5F5;
+  --wb-palette-brand-2: #EBEBEB;
+  --wb-palette-brand-3: #E0E0E0;
+  --wb-palette-brand-4: #D0D0D0;
+  --wb-palette-brand-5: #B8B8B8;
+  --wb-palette-brand-6: #777777;
+  --wb-palette-brand-7: #444444;
+  --wb-palette-brand-8: #1A1A1A;
+  --wb-palette-brand-9: #111111;
+  --wb-palette-brand-10: #000000;
+  --wb-color-bg-primary-default: #F8F8F8;
+  --wb-color-bg-primary-hover: #F2F2F2;
+  --wb-color-bg-primary-active: #E5E5E5;
+  --wb-color-bg-secondary-default: #F8F8F8;
+  --wb-color-bg-secondary-hover-active: #FFFFFF;
+  --wb-color-border-primary: #E5E5E5;
+  --wb-color-border-secondary: #CECECE;
+  --wb-color-border-tertiary: #F2F2F2;
+  --wb-color-border-focus: #171717;
+  --wb-focus: #171717;
+  --wb-color-text-primary: #3B3B3B;
+  --wb-color-text-secondary: #616161;
+  --wb-color-text-tertiary: #767676;
+  --wb-color-text-disabled: #A6A6A6;
+  --wb-color-text-brand-default: #1A1A1A;
+  --wb-color-text-brand-hover: #000000;
+  --wb-color-text-brand-disabled: rgba(0, 0, 0, 0.25);
+  --wb-color-text-link-default: #1A1A1A;
+  --wb-color-text-link-hover: #000000;
+  --wb-accent: #1A1A1A;
+  --wb-brand: #1A1A1A;
+  --wb-brand-primary: #1A1A1A;
+  --wb-text-brand: #1A1A1A;
+  --wb-accent-soft: rgba(0, 0, 0, 0.08);
+  --wb-accent-fg: #FFFFFF;
+  --wb-button-primary-bg: #1A1A1A;
+  --wb-button-primary-bg-hover: #000000;
+  --wb-button-primary-fg: #FFFFFF;
+  --wb-control-selected-bg: #1A1A1A;
+  --wb-control-selected-bg-hover: #000000;
+  --wb-control-selected-fg: #FFFFFF;
+  --wb-icon-primary: #3B3B3B;
+  --wb-icon-secondary: #616161;
+  --wb-icon-medium: #616161;
+  --wb-status-success: #369432;
+  --wb-status-success-soft: #E7F8F0;
+  --wb-status-warning: #895503;
+  --wb-status-error: #F85149;
+  --wb-status-info: #333333;
+  --wb-badge-success-bg: #E7F8F0;
+  --wb-badge-success-fg: #369432;
+  --wb-bg-primary: #FFFFFF;
+  --wb-bg-secondary: #F8F8F8;
+  --wb-bg-tertiary: #F2F2F2;
+  --wb-bg-elevated: #FFFFFF;
+  --wb-bg-hover: #F2F2F2;
+  --wb-bg-active: #E5E5E5;
+  --wb-bg-base: #FFFFFF;
+  --wb-skeleton-base: #E8E8E8;
+  --wb-skeleton-highlight: #F7F7F7;
+  --wb-shimmer-text-base: rgba(0, 0, 0, 0.36);
+  --wb-shimmer-text-highlight: #000000;
+  --wb-border-default: #E5E5E5;
+  --wb-border-soft: #E5E5E5;
+  --wb-border-subtle: #E5E5E5;
+  --wb-sidebar-bg: #F8F8F8;
+  --wb-sidebar-border: #E5E5E5;
+  --wb-home-bg-primary: #F8F8F8;
+  --wb-home-bg-secondary: #F8F8F8;
+}
+[data-theme="dark"],
+body[data-vscode-theme-name="IDE Night"],
+body.vscode-dark,
+.vscode-dark,
+body.dark,
+.dark {
+  --wb-palette-gray-1: #1F1F1F;
+  --wb-palette-gray-2: #1F1F1F;
+  --wb-palette-gray-3: #181818;
+  --wb-palette-gray-4: #2B2B2B;
+  --wb-palette-gray-5: #3C3C3C;
+  --wb-palette-brand-1: #242424;
+  --wb-palette-brand-2: #333333;
+  --wb-palette-brand-3: #454545;
+  --wb-palette-brand-4: #5A5A5A;
+  --wb-palette-brand-5: #777777;
+  --wb-palette-brand-6: #9E9E9E;
+  --wb-palette-brand-7: #C7C7C7;
+  --wb-palette-brand-8: #E6E6E6;
+  --wb-palette-brand-9: #F2F2F2;
+  --wb-palette-brand-10: #FFFFFF;
+  --wb-color-bg-primary-default: #181818;
+  --wb-color-bg-primary-hover: #2B2B2B;
+  --wb-color-bg-primary-active: #3C3C3C;
+  --wb-color-bg-secondary-default: #181818;
+  --wb-color-bg-secondary-hover-active: #1F1F1F;
+  --wb-color-border-primary: #2B2B2B;
+  --wb-color-border-secondary: #3C3C3C;
+  --wb-color-border-tertiary: #2B2B2B;
+  --wb-color-border-focus: #FFFFFF;
+  --wb-color-text-primary: #CCCCCC;
+  --wb-color-text-secondary: #9D9D9D;
+  --wb-color-text-tertiary: #767676;
+  --wb-color-text-disabled: #6E6E6E;
+  --wb-color-text-brand-default: #E6E6E6;
+  --wb-color-text-brand-hover: #FFFFFF;
+  --wb-color-text-brand-disabled: rgba(255, 255, 255, 0.35);
+  --wb-color-text-link-default: #E6E6E6;
+  --wb-color-text-link-hover: #FFFFFF;
+  --wb-accent: #E6E6E6;
+  --wb-brand: #E6E6E6;
+  --wb-brand-primary: #E6E6E6;
+  --wb-text-brand: #E6E6E6;
+  --wb-focus: #FFFFFF;
+  --wb-accent-soft: rgba(255, 255, 255, 0.14);
+  --wb-accent-fg: #111111;
+  --wb-text-on-primary: #111111;
+  --wb-button-primary-bg: #E6E6E6;
+  --wb-button-primary-bg-hover: #FFFFFF;
+  --wb-button-primary-fg: #111111;
+  --wb-control-selected-bg: #E6E6E6;
+  --wb-control-selected-bg-hover: #FFFFFF;
+  --wb-control-selected-fg: #111111;
+  --wb-icon-primary: #CCCCCC;
+  --wb-icon-secondary: #9D9D9D;
+  --wb-icon-medium: #9D9D9D;
+  --wb-status-success: #3FB950;
+  --wb-status-success-soft: rgba(63, 185, 80, 0.18);
+  --wb-status-warning: #E2C08D;
+  --wb-status-error: #F85149;
+  --wb-status-info: #E6E6E6;
+  --wb-badge-success-bg: rgba(63, 185, 80, 0.18);
+  --wb-badge-success-fg: #3FB950;
+  --wb-bg-primary: #1F1F1F;
+  --wb-bg-secondary: #181818;
+  --wb-bg-tertiary: #2B2B2B;
+  --wb-bg-elevated: #202020;
+  --wb-bg-hover: #2B2B2B;
+  --wb-bg-active: #3C3C3C;
+  --wb-bg-base: #1F1F1F;
+  --wb-skeleton-base: #262626;
+  --wb-skeleton-highlight: #3D3D3D;
+  --wb-shimmer-text-base: rgba(255, 255, 255, 0.38);
+  --wb-shimmer-text-highlight: #FFFFFF;
+  --wb-border-default: #2B2B2B;
+  --wb-border-soft: #2B2B2B;
+  --wb-border-subtle: #2B2B2B;
+  --wb-sidebar-bg: #181818;
+  --wb-sidebar-border: #2B2B2B;
+  --wb-home-bg-primary: #1F1F1F;
+  --wb-home-bg-secondary: #181818;
+  --ninide-color-sidebar: var(--wb-sidebar-bg);
+  --ninide-color-page: var(--wb-home-bg-primary);
+  --ninide-color-main: var(--wb-bg-primary);
+  --ninide-color-surface: var(--wb-bg-elevated);
+  --ninide-color-surface-subtle: var(--wb-bg-secondary);
+  --ninide-color-card: var(--wb-sidebar-bg);
+  --ninide-color-border: var(--wb-border-default);
+  --ninide-color-text: var(--wb-text-strong);
+  --ninide-color-text-muted: var(--wb-text-medium);
+  --ninide-color-accent: var(--wb-accent);
+  --ninide-color-danger: var(--wb-status-error);
+  --ninide-color-warning: var(--wb-status-warning);
+  --ninide-color-success: var(--wb-status-success);
+}
+
+ 
+
+
+
+
+@keyframes ob-fade-in-up {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0,   0); }
+}
+
+@keyframes ob-scale-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ob-slide-in-right {
+  from { opacity: 0; transform: translate3d(16px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0,    0, 0); }
+}
+
+ 
+@keyframes ob-tab-indicator-slide {
+  from { transform: scaleX(0.7); opacity: 0.5; }
+  to   { transform: scaleX(1);   opacity: 1; }
+}
+
+ 
+ 
+@keyframes ob-marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.ob-motion-fade-in-up {
+  opacity: 0;
+}
+
+.ob-motion-fade-in-up.is-in-view {
+  opacity: 1;
+}
+
+.ob-motion-scale-in {
+  opacity: 0;
+}
+
+.ob-motion-slide-in-right {
+  opacity: 0;
+}
+
+:root *,
+:root *::before,
+:root *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+:root :is(button, a, input, select, textarea, [tabindex]):not(.wb-composer__input):focus-visible {
+  outline: 2px solid var(--wb-focus, CanvasText) !important;
+  outline-offset: 2px !important;
+}
+
+.model-selector__search input:focus,
+.model-selector__search input:focus-visible,
+.workspace-picker__search input:focus,
+.workspace-picker__search input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}

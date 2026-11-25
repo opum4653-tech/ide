@@ -1,0 +1,45 @@
+* {
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+
+html,
+body,
+* {
+  scrollbar-gutter: auto;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  transition: background-color 800ms linear;
+}
+
+*:hover,
+*:focus-within {
+  scrollbar-color: var(--wb-scrollbar-thumb) transparent;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background-color: var(--wb-scrollbar-thumb);
+  transition-duration: 100ms;
+}
+
+*:hover::-webkit-scrollbar-thumb:active {
+  background-color: var(--wb-scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 160" width="600" height="160">
+  <defs>
+    <linearGradient id="ninide-wordmark-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#818CF8" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+  </defs>
+  <!-- Logo Icon -->
+  <g transform="translate(20, 20) scale(0.24)">
+    <rect width="512" height="512" rx="112" fill="#0F172A" />
+    <path d="M 128 144 L 184 144 L 184 368 L 128 368 Z" fill="#818CF8" />
+    <path d="M 176 144 L 232 144 L 336 324 L 336 144 L 384 144 L 384 368 L 328 368 L 224 188 L 224 368 L 176 368 Z" fill="#38BDF8" />
+  </g>
+  <!-- Text -->
+  <text x="170" y="105" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="72" font-weight="800" fill="url(#ninide-wordmark-grad)" letter-spacing="2">NinIDE</text>
+</svg>

@@ -1,0 +1,82 @@
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+import { ipcMain, type BrowserWindow } from "electron";
+import { auditTrail } from "../audit/audit-log";
+import { confirmDangerousAction } from "./native-confirm";
+import { requireApprovedSavePath } from "./save-path-approval";
+
+const LIST_LIMIT_MAX = 1000;
+
+export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
+  ipcMain.handle("audit:list", async (_e, args?: { limit?: number; cursor?: string }) => {
+    const limit = Math.min(Math.max(1, Math.floor(args?.limit ?? 200)), LIST_LIMIT_MAX);
+    return auditTrail.list(limit, args?.cursor);
+  });
+
+  ipcMain.handle("audit:record", async (_e, args?: { event?: string; outcome?: "allow" | "deny" | "success" | "failure" | "info"; subject?: string; detail?: Record<string, unknown> }) => {
+    if (!args?.event || typeof args.event !== "string") {
+      return { ok: false, error: "缺少事件名" };
+    }
+    const allowedOutcomes = new Set(["allow", "deny", "success", "failure", "info"] as const);
+    const outcome = (args.outcome && allowedOutcomes.has(args.outcome)) ? args.outcome : "info";
+    const event = await auditTrail.record({
+      event: args.event.slice(0, 64),
+      outcome,
+      subject: args.subject?.slice(0, 96),
+      detail: args.detail && typeof args.detail === "object" ? args.detail : undefined,
+      source: "renderer",
+    });
+     
+     
+    return { ok: true as const, id: event.id, at: event.at };
+  });
+
+  ipcMain.handle("audit:clear", async () => {
+     
+     
+    await confirmDangerousAction({
+      window: getWindow(),
+      title: "清空审计日志",
+      message: "应用请求清空本地审计日志",
+      detail: "该操作不可撤销(无远端备份)。",
+      confirmLabel: "清空",
+    });
+    await auditTrail.clear();
+    return { ok: true };
+  });
+
+  ipcMain.handle("audit:export", async (_e, args?: { path?: string; format?: string; limit?: number }) => {
+    if (!args?.path || typeof args.path !== "string") {
+      return { ok: false as const, error: "缺少导出路径:请先在保存对话框里选一个目标文件" };
+    }
+    let target: string;
+    try {
+      target = requireApprovedSavePath(args.path);
+    } catch (error) {
+       
+      return { ok: false as const, error: String((error as Error)?.message ?? error) };
+    }
+    const format = args.format === "json" ? "json" : "jsonl";
+    try {
+      const result = await auditTrail.exportTo(target, {
+        format,
+        ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+      });
+      return { ok: true as const, ...result };
+    } catch (error) {
+      return { ok: false as const, error: String((error as Error)?.message ?? error) };
+    }
+  });
+}

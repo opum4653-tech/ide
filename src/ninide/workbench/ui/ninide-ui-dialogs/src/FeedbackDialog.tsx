@@ -1,0 +1,147 @@
+ 
+
+
+
+
+
+
+import { useEffect, useState } from "react";
+import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useFeedbackStore, type FeedbackRating } from "@/stores/feedback-store";
+import { XCloseIcon } from "@ninide/ui-primitives/icons";
+
+interface FeedbackDialogProps {
+  open: boolean;
+  sessionId: string;
+  messageId: string;
+   
+  rating: FeedbackRating;
+  onClose: () => void;
+  onToast?: (msg: string) => void;
+}
+
+const STAR_LABELS: Record<number, string> = {
+  1: "很差",
+  2: "较差",
+  3: "一般",
+  4: "较好",
+  5: "很好",
+};
+
+export function FeedbackDialog({
+  open,
+  sessionId,
+  messageId,
+  rating,
+  onClose,
+  onToast,
+}: FeedbackDialogProps) {
+  const [stars, setStars] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [note, setNote] = useState("");
+
+   
+  useEffect(() => {
+    if (open) {
+      setStars(0);
+      setHover(0);
+      setNote("");
+    }
+  }, [open]);
+
+  const submit = () => {
+    useFeedbackStore
+      .getState()
+      .setDetailed(sessionId, messageId, {
+        rating,
+        stars: stars > 0 ? stars : undefined,
+        note: note.trim() || undefined,
+      });
+    onToast?.("已提交反馈");
+    onClose();
+  };
+
+  if (!open) return null;
+
+  const shown = hover || stars;
+
+   
+   
+  return (
+    <div
+      className="feedback-dialog__overlay"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="feedback-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="消息反馈"
+      >
+        <div className="feedback-dialog__head">
+          <span className="feedback-dialog__rating">
+            {rating === "up" ? <ThumbsUp size={16} aria-hidden="true" /> : <ThumbsDown size={16} aria-hidden="true" />}
+            {rating === "up" ? "你对这条回复满意" : "这条回复有待改进"}
+          </span>
+          <button
+            type="button"
+            className="feedback-dialog__close"
+            onClick={onClose}
+            aria-label="关闭"
+          >
+            <XCloseIcon size="sm" />
+          </button>
+        </div>
+        <div className="feedback-dialog__body">
+          <div className="feedback-dialog__stars">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={
+                  "feedback-dialog__star" +
+                  (shown >= n ? " feedback-dialog__star--active" : "")
+                }
+                onClick={() => setStars(n)}
+                onMouseEnter={() => setHover(n)}
+                onMouseLeave={() => setHover(0)}
+                aria-label={`${n} 星`}
+              >
+                <Star size={16} fill={shown >= n ? "currentColor" : "none"} aria-hidden="true" />
+              </button>
+            ))}
+            <span className="feedback-dialog__star-label">
+              {shown > 0 ? STAR_LABELS[shown] : "点击评分(可选)"}
+            </span>
+          </div>
+          <textarea
+            className="feedback-dialog__note"
+            placeholder="补充说明(可选)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+          />
+        </div>
+        <div className="feedback-dialog__foot">
+          <button
+            type="button"
+            className="feedback-dialog__btn"
+            onClick={onClose}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className="feedback-dialog__btn feedback-dialog__btn--primary"
+            onClick={submit}
+          >
+            提交
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,27 @@
+{
+  // =====================================================================
+  // src/ninide/workbench/ui/tsconfig.base.client.json — ui-* 子包的编译选项基座
+  //
+  // src/ninide/workbench/ui/tsconfig.json uses this as the UI aggregate project base.
+  // Individual UI packages extend the shared root tsconfig.package-base.json.
+  //
+  // 设计要点(参考 deepseek-harness `packages/client/*`):
+  //   - 不带 composite / declaration / declarationMap:ui-* 包只是源码层
+  //     组织,不直接 tsc emit,全部交给 electron-vite 处理。
+  //   - paths["@/*"]:相对于本文件映射到仓库根 src/。
+  //   - the UI aggregate config adds wildcard aliases for the UI package set.
+  // =====================================================================
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "paths": {
+      "@/*": ["../../src/*"]
+    }
+  }
+}

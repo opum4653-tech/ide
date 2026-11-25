@@ -1,0 +1,114 @@
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import * as piResources from "../../pi-resources";
+import { serializeRemoteContribution } from "@ninide/plugin-host";
+import { readPersistedSessionEntries } from "../session-store";
+import { remoteServiceContext } from "../workbench-scope";
+import { profileArtifactModuleUrl } from "../profile/resource-paths";
+import {
+  reloadMcp as reloadMcpImpl,
+  runMcpAuthorization as runMcpAuthorizationImpl,
+  authorizeMcp as authorizeMcpImpl,
+  cancelMcpAuthorization as cancelMcpAuthorizationImpl,
+  mcpStatus as mcpStatusImpl,
+  mcpCapabilityGovernance as mcpCapabilityGovernanceImpl,
+} from "../mcp-runtime";
+import { discoverRendererPluginManifest as discoverRendererPluginManifestImpl } from "../profile/renderer-manifest";
+import type { AgentHostState } from "../_state-shape";
+
+ 
+ 
+ 
+
+export function buildSessionFacade(state: AgentHostState) {
+  return {
+    getContext: () => state.context,
+    listAgentPresets: (cwd?: string | null) => piResources.listAgentPresets(cwd ?? state.cwd),
+    currentAgentPreset: () => state.presetSessionRuntime?.id ?? null,
+    listTools: () => state.toolRegistry.list().map((tool) => ({
+      name: tool.name,
+      label: tool.label,
+      description: tool.description,
+    })),
+    readSessionEntries: async (sessionId: string) => {
+      if (state.session?.sessionId === sessionId) return state.session.sessionManager.getEntries();
+      return readPersistedSessionEntries(sessionId);
+    },
+  };
+}
+
+ 
+ 
+ 
+
+export function buildRemoteFacade(state: AgentHostState) {
+  return {
+    registerRemote: (contribution: unknown) =>
+      state.remoteDispatcher.register(serializeRemoteContribution(contribution), remoteServiceContext()),
+    unregisterRemote: (packageName: unknown) =>
+      state.remoteDispatcher.unregister(packageName as string),
+  };
+}
+
+ 
+ 
+ 
+
+export function buildMcpFacade(state: AgentHostState) {
+  return {
+    reloadMcp: () => reloadMcpImpl(state),
+    runMcpAuthorization: (serverName: string, signal?: AbortSignal) =>
+      runMcpAuthorizationImpl(state, serverName, signal),
+    authorizeMcp: (serverName: string, signal?: AbortSignal) =>
+      authorizeMcpImpl(state, serverName, signal),
+    cancelMcpAuthorization: (serverName: string) =>
+      cancelMcpAuthorizationImpl(state, serverName),
+    mcpStatus: () => mcpStatusImpl(state),
+    mcpCapabilityGovernance: () => mcpCapabilityGovernanceImpl(state),
+  };
+}
+
+ 
+ 
+ 
+
+export function buildRendererManifestFacade(state: AgentHostState) {
+  return {
+    discoverRendererPluginManifest: async () =>
+      discoverRendererPluginManifestImpl(state, profileArtifactModuleUrl),
+  };
+}
+
+ 
+ 
+ 
+
+export type BindTenantFn = (tenantId?: string) => Promise<unknown> | unknown;
+
+export function buildTenantFacade(_state: AgentHostState, bindCurrentSessionToTenant: BindTenantFn) {
+  return {
+    bindCurrentSessionToTenant: (tenantId?: string) => bindCurrentSessionToTenant(tenantId),
+  };
+}

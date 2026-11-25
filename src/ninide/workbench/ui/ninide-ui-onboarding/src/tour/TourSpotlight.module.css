@@ -1,0 +1,27 @@
+ 
+.overlay {
+  position: fixed;
+  inset: 0;
+}
+
+.dim {
+  background: color-mix(in oklch, #000 55%, transparent);
+}
+
+.hole {
+  position: fixed;
+  border-radius: 10px;
+  pointer-events: none;
+  background: transparent;
+  transition:
+    top 180ms ease,
+    left 180ms ease,
+    width 180ms ease,
+    height 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hole {
+    transition: none;
+  }
+}

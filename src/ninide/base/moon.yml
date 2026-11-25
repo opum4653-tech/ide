@@ -1,0 +1,21 @@
+language: typescript
+layer: library
+stack: backend
+
+tasks:
+  typecheck:
+    command: "node ../../../node_modules/typescript/bin/tsc --noEmit"
+    inputs:
+      - "**/*.ts"
+      - "tsconfig.json"
+      - "package.json"
+    outputs: []
+
+  test:
+    command: "node ../../../node_modules/vitest/vitest.mjs run --config ../../../vite.config.ts common/lifecycle.test.ts"
+    inputs:
+      - "common/**/*.ts"
+      - "package.json"
+    outputs: []
+    options:
+      runInCI: true

@@ -1,0 +1,26 @@
+{
+  "name": "@ninide/ui-conversation",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.tsx",
+    "./invariant": "./src/invariant.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@ninide/base": "workspace:*",
+    "@ninide/cordis": "workspace:*",
+    "@ninide/renderer-host": "workspace:*",
+    "@ninide/shared-types": "workspace:*",
+    "@ninide/ui-markdown": "workspace:*",
+    "@ninide/ui-slots": "workspace:*",
+    "@tanstack/react-virtual": "^3.14.10"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}

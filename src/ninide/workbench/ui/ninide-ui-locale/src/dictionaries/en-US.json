@@ -1,0 +1,40 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "open": "Open",
+    "loading": "Loading",
+    "error": "Error",
+    "retry": "Retry",
+    "settings": "Settings",
+    "search": "Search",
+    "send": "Send",
+    "stop": "Stop",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "chat": {
+    "loading": {
+      "preparing": "Preparing your response…",
+      "waiting": "Thinking…",
+      "verb1": "Reviewing the details",
+      "verb2": "Organizing the key points",
+      "verb3": "Connecting the ideas",
+      "verb4": "Working through the problem",
+      "verb5": "Checking the reasoning",
+      "verb6": "Drafting a response",
+      "verb7": "Exploring the possibilities",
+      "verb8": "Putting the pieces together",
+      "verb9": "Refining the answer",
+      "verb10": "Taking a closer look",
+      "verb11": "Thinking it through",
+      "verb12": "Building a clear explanation",
+      "verb13": "Finding the right approach",
+      "verb14": "Almost ready"
+    }
+  }
+}

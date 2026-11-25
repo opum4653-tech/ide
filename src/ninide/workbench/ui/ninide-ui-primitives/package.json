@@ -1,0 +1,25 @@
+{
+  "name": "@ninide/ui-primitives",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./invariant": "./src/invariant.ts",
+    "./icons": "./src/icons/index.ts",
+    "./package.json": "./package.json",
+    "./ErrorBoundary": "./src/ErrorBoundary.tsx",
+    "./StatusIndicator": "./src/StatusIndicator.tsx"
+  },
+  "dependencies": {
+    "@ninide/cordis": "workspace:*",
+    "@ninide/ui-slots": "workspace:*",
+    "react-loading-skeleton": "^3.5.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}

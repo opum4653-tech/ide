@@ -1,0 +1,117 @@
+ 
+
+
+
+
+
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { FileIcon } from "@/lib/files/file-icons";
+import type { TreeNode } from "../lib/tree-utils";
+import styles from "./FileTree.module.css";
+
+export interface FileTreeRowProps {
+  node: TreeNode;
+  depth: number;
+  expanded: boolean;
+  selected: boolean;
+  focused: boolean;
+  dropTarget: boolean;
+   
+  domId: string;
+   
+
+  draggable: boolean;
+  badge?: ReactNode;
+  onClick(node: TreeNode, e: React.MouseEvent): void;
+  onDoubleClick(node: TreeNode): void;
+  onChevronClick(node: TreeNode, e: React.MouseEvent): void;
+  onDragStart(node: TreeNode, e: React.DragEvent): void;
+  onDragOver(node: TreeNode, e: React.DragEvent): void;
+  onDragLeave(node: TreeNode): void;
+  onDrop(node: TreeNode, e: React.DragEvent): void;
+  onContextMenu(node: TreeNode, e: React.MouseEvent): void;
+}
+
+const INDENT = 14;
+
+export function FileTreeRow({
+  node,
+  depth,
+  expanded,
+  selected,
+  focused,
+  dropTarget,
+  domId,
+  draggable,
+  badge,
+  onClick,
+  onDoubleClick,
+  onChevronClick,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onContextMenu,
+}: FileTreeRowProps) {
+  const isDir = node.kind === "dir";
+  return (
+    <div
+      id={domId}
+      className={
+        styles.row +
+        (selected ? " " + styles.rowSelected : "") +
+        (focused ? " " + styles.rowFocused : "") +
+        (dropTarget ? " " + styles.rowDropTarget : "")
+      }
+      style={{ paddingLeft: 6 + depth * INDENT }}
+      role="treeitem"
+      aria-selected={selected}
+      aria-expanded={isDir ? expanded : undefined}
+      aria-level={depth + 1}
+       
+       
+       
+      tabIndex={-1}
+      draggable={isDir && draggable}
+      onClick={(e) => onClick(node, e)}
+      onDoubleClick={() => onDoubleClick(node)}
+      onContextMenu={(e) => onContextMenu(node, e)}
+       
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClick(node, e as unknown as ReactMouseEvent);
+      }}
+      onDragStart={(e) => onDragStart(node, e)}
+      onDragOver={(e) => onDragOver(node, e)}
+      onDragLeave={() => onDragLeave(node)}
+      onDrop={(e) => onDrop(node, e)}
+      data-node-id={node.id}
+      data-node-kind={node.kind}
+    >
+      {isDir ? (
+        <span
+          className={styles.chevron + (expanded ? " " + styles.chevronOpen : "")}
+          onClick={(e) => onChevronClick(node, e)}
+          aria-hidden
+        >
+          ▸
+        </span>
+      ) : (
+        <span className={styles.chevronSpacer} aria-hidden />
+      )}
+      <FileIcon
+        fileName={node.name}
+        kind={isDir ? "directory" : "file"}
+        expanded={expanded}
+        className={styles.icon}
+      />
+      <span className={styles.label} title={node.path}>
+        {node.name}
+      </span>
+      {node.badge ? <span className={styles.badge}>{node.badge}</span> : null}
+      {badge}
+    </div>
+  );
+}

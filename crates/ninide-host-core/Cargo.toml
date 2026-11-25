@@ -1,0 +1,40 @@
+[package]
+name = "ninide-host-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "NinIDE Rust host core — privileged local backend"
+
+[[bin]]
+name = "ninide-host-core"
+path = "src/main.rs"
+
+[dependencies]
+ninide-error-codes = { path = "../ninide-error-codes" }
+ninide-audit-types = { path = "../ninide-audit-types" }
+ninide-db = { path = "../ninide-db" }
+ninide-ignore = { path = "../ninide-ignore" }
+
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+dirs.workspace = true
+parking_lot.workspace = true
+
+# Phase 1 deps (locked at workspace level even though unused in Phase 0)
+rusqlite.workspace = true
+sha2.workspace = true
+hex.workspace = true
+aes-gcm.workspace = true
+rand.workspace = true
+base64.workspace = true
+globset.workspace = true
+ignore.workspace = true
+walkdir.workspace = true

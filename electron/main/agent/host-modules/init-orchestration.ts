@@ -1,0 +1,108 @@
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import { generateTraceId } from "@ninide/logging-shared";
+import {
+  hostReceived as hostReceivedLog,
+  hostDispatched as hostDispatchedLog,
+  hostFailed as hostFailedLog,
+} from "../agent-host-log";
+
+ 
+ 
+ 
+
+let initializeImpl: (opts?: { cwd?: string; sessionPath?: string; force?: boolean; traceId?: string; sessionId?: string }) => Promise<void> = async () => undefined;
+let enqueueLifecycleImpl: <T>(operation: () => Promise<T>) => Promise<T> = async (op) => op();
+let getCurrentSessionIdImpl: () => string | undefined = () => undefined;
+
+ 
+let initialisationPromise: Promise<void> | null = null;
+
+ 
+ 
+ 
+
+export interface InstallInitOrchestrationDeps {
+   
+  initialize: (opts?: { cwd?: string; sessionPath?: string; force?: boolean; traceId?: string; sessionId?: string }) => Promise<void>;
+   
+  enqueueLifecycle: <T>(operation: () => Promise<T>) => Promise<T>;
+   
+  getCurrentSessionId?: () => string | undefined;
+}
+
+export function installInitOrchestration(deps: InstallInitOrchestrationDeps): void {
+  if (deps.initialize) initializeImpl = deps.initialize;
+  if (deps.enqueueLifecycle) enqueueLifecycleImpl = deps.enqueueLifecycle;
+  getCurrentSessionIdImpl = deps.getCurrentSessionId ?? (() => undefined);
+}
+
+ 
+export function __resetInitOrchestrationForTest(): void {
+  initializeImpl = async () => undefined;
+  enqueueLifecycleImpl = async (op) => op();
+  getCurrentSessionIdImpl = () => undefined;
+  initialisationPromise = null;
+}
+
+ 
+ 
+ 
+
+export interface InitOpts {
+  cwd?: string;
+  sessionPath?: string;
+  force?: boolean;
+  traceId?: string;
+  sessionId?: string;
+}
+
+ 
+
+
+
+export function init(opts?: InitOpts): Promise<void> {
+  const traceId = opts?.traceId ?? generateTraceId();
+  const sessionId = opts?.sessionId ?? getCurrentSessionIdImpl();
+  hostReceivedLog("agent:init", traceId, sessionId);
+  const promise = enqueueLifecycleImpl(() => initializeImpl(opts));
+  initialisationPromise = promise;
+  void promise.then(
+    () => {
+      if (initialisationPromise === promise) initialisationPromise = null;
+      hostDispatchedLog("agent:init", traceId, sessionId);
+    },
+    (error) => {
+      if (initialisationPromise === promise) initialisationPromise = null;
+      hostFailedLog("agent:init", traceId, error);
+    },
+  );
+  return promise;
+}
+
+ 
+export function getInitialisationPromise(): Promise<void> | null {
+  return initialisationPromise;
+}
+
+ 
+export function __resetInitialisationPromiseForTest(): void {
+  initialisationPromise = null;
+}

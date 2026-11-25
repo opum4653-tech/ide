@@ -1,0 +1,16 @@
+{
+  "name": "@ninide/collaboration-coordinator",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ninide/collaboration-protocol": "workspace:*",
+    "@ninide/collaboration-task": "workspace:*",
+    "@ninide/collaboration-evidence": "workspace:*"
+  }
+}

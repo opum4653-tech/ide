@@ -1,0 +1,13 @@
+{
+  "name": "@ninide/base",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./lifecycle": "./common/lifecycle.ts",
+    "./layout": "./common/layout.ts"
+  }
+}

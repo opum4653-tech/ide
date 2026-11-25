@@ -1,0 +1,20 @@
+Seti file icon theme assets
+
+Source:
+  microsoft/vscode
+  extensions/theme-seti/icons/vs-seti-icon-theme.json
+  extensions/theme-seti/icons/seti.woff
+  Revision: 3c3f56db86a4034c108ae3642c8a58173d31b1ae
+
+The VS Code theme-seti package declares the MIT license. The icon theme
+metadata retains its upstream contributor information and is used by NinIDE
+to resolve file-name, extension, and language-id mappings.
+
+NinIDE's language-id associations are generated from the built-in language
+contributions in monaco-editor 0.52.2 by
+scripts/generate-file-icon-language-associations.mjs. Monaco editor is MIT
+licensed; its package notice is included in the repository's third-party
+notices.
+
+Copyright (c) 2015 - present Microsoft Corporation
+Licensed under the MIT License. See LICENSE.txt in this directory.

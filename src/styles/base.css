@@ -1,0 +1,86 @@
+ 
+
+
+
+
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+   
+
+  font-family: var(--wb-font, var(--wb-font-family-base, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif));
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--wb-text-strong);
+  background: var(--wb-bg, var(--wb-home-bg-primary, #fff));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+img, svg, video, canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+textarea,
+select {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background-clip: border-box;
+}
+
+[role="menu"],
+[role="listbox"]:not(.model-selector__menu),
+[role="radiogroup"],
+[class$="-menu"]:not(.model-selector__menu),
+[class*="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu):not(.model-selector__menu),
+[class$="-popover"],
+[class*="__popover"],
+[class$="-dropdown"],
+[class*="__dropdown"] {
+  max-height: min(440px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+ 
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

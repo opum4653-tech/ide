@@ -1,0 +1,211 @@
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import type { Context } from "@ninide/cordis";
+import type { ModelRuntime, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { AgentHostState } from "../_state-shape";
+import type { TeamRunner } from "@ninide/team-team";
+import type { HarnessSubagentEntry } from "../subagent-runtime";
+import { createTerminalService, type TerminalRuntime } from "../../../deepseek/terminal-runtime";
+import { SandboxPolicyService, SandboxRuntime, SubprocessRuntime } from "../../../deepseek/subprocess-runtime";
+import { DefaultHookShellRunner } from "../../agent-hooks";
+import { readPersistedSessionEntries as readPersistedSessionEntriesImpl } from "../session-store";
+import {
+  listPersistedSessionHeaders as readPersistedSessionHeadersImpl,
+  listPersistedSessionInfos as listPersistedSessionInfosImpl,
+  readPersistedSessionHeader as readPersistedSessionHeaderImpl,
+  readPersistedSessionRaw as readPersistedSessionRawImpl,
+  readPersistedSessionRevision as readPersistedSessionRevisionImpl,
+  appendPersistedSessionEntries as appendPersistedSessionEntriesImpl,
+  appendPersistedSessionEntry as appendPersistedSessionEntryImpl,
+  appendLifecycleSessionEntry as appendLifecycleSessionEntryImpl,
+  createPersistedSession as createPersistedSessionImpl,
+} from "../session-store";
+import {
+  reserveDeepSeekAgent,
+  reserveDeepSeekPreparation,
+  createDeepSeekAgent,
+  resumeDeepSeekAgent,
+} from "../deepseek/agent-runtime";
+import { sessionInfo, sessionUsage } from "../session-store";
+import { listWorkspaces } from "../workbench-scope";
+import { runMcpAuthorization } from "../mcp-runtime";
+import * as piResources from "../../pi-resources";
+
+ 
+
+
+
+
+
+
+
+
+
+export interface WireContextServicesDeps {
+   
+  cwd: string;
+   
+  state: AgentHostState;
+  context: Context;
+   
+  modelRuntime: ModelRuntime;
+  piRuntime: AgentHostState["session"] extends never ? never : unknown;
+  piSession: unknown;
+   
+  jobs: {
+    register: (job: { id: string; sessionId?: string; [k: string]: unknown }) => () => void;
+    update: (id: string, patch: Record<string, unknown>) => void;
+    list: (sessionId?: string) => unknown[];
+    get: (id: string) => unknown;
+  };
+   
+  prompt: (text: string, options?: { traceId?: string; sessionId?: string }) => Promise<unknown>;
+  steer: (...args: unknown[]) => Promise<unknown>;
+  followUp: (...args: unknown[]) => Promise<unknown>;
+  abort: (options?: { traceId?: string; sessionId?: string }) => Promise<unknown>;
+  getModel: () => unknown;
+  setModel: (...args: unknown[]) => Promise<unknown>;
+  newSession: (...args: unknown[]) => Promise<unknown>;
+  loadSession: (...args: unknown[]) => Promise<unknown>;
+  listSessions: (...args: unknown[]) => Promise<unknown>;
+   
+  listAllPiSessions: () => Promise<unknown[]>;
+  listPersistedSessionHeadersImpl: () => unknown[];
+   
+  appendPersistedSessionEntriesImpl: (...args: unknown[]) => Promise<unknown>;
+  appendLifecycleSessionEntryImpl: (...args: unknown[]) => Promise<unknown>;
+   
+  reserveDeepSeekPreparation: (...args: unknown[]) => Promise<unknown>;
+  reserveDeepSeekAgent: (...args: unknown[]) => Promise<unknown>;
+  createDeepSeekAgent: (...args: unknown[]) => Promise<unknown>;
+  resumeDeepSeekAgent: (...args: unknown[]) => Promise<unknown>;
+   
+  createTeamRunner: (modelRuntime: ModelRuntime, cwd: string, getModel: () => unknown) => TeamRunner;
+  ninIDECorePlugin: { collaborationRuntimeBridge: () => unknown };
+   
+  listSubagentChildren: (parentSessionId: string) => Promise<HarnessSubagentEntry[]>;
+}
+
+ 
+
+
+
+
+
+
+
+export function wireContextServices(deps: WireContextServicesDeps): void {
+  const { context, state, cwd, modelRuntime, piRuntime, piSession, jobs } = deps;
+
+  context.provide("jobs", jobs);
+   
+   
+   
+  context.provide("eventLog", {
+    list: (query?: { sessionId?: string; sinceSequence?: number; limit?: number }) => state.sessionEventLog?.snapshot(query) ?? [],
+    lastSequence: () => state.sessionEventLog?.lastSequence() ?? state.eventSequence,
+  });
+  context.provide("agentHost", {
+    getSessionId: () => state.session?.sessionId,
+    prompt: deps.prompt,
+    steer: deps.steer,
+    followUp: deps.followUp,
+    abort: deps.abort,
+    getModel: deps.getModel,
+    setModel: deps.setModel,
+    newSession: deps.newSession,
+    loadSession: deps.loadSession,
+    listSessions: deps.listSessions,
+    listAllSessions: deps.listAllPiSessions,
+    listSessionInfos: listPersistedSessionInfosImpl,
+    listSessionHeaders: deps.listPersistedSessionHeadersImpl,
+    readSessionHeader: readPersistedSessionHeaderImpl,
+    readSessionEntries: async (sessionId: string) => {
+      if (state.session?.sessionId === sessionId) return state.session.sessionManager.getEntries();
+      return readPersistedSessionEntriesImpl(sessionId);
+    },
+    readSessionRaw: readPersistedSessionRawImpl,
+    readSessionRevision: readPersistedSessionRevisionImpl,
+    appendSessionEntries: deps.appendPersistedSessionEntriesImpl,
+    reservePreparation: deps.reserveDeepSeekPreparation,
+    appendSessionEntry: appendPersistedSessionEntryImpl,
+    appendLifecycleEntry: deps.appendLifecycleSessionEntryImpl,
+    createPersistedSession: createPersistedSessionImpl,
+    reserveAgent: deps.reserveDeepSeekAgent,
+    createAgent: deps.createDeepSeekAgent,
+    resumeAgent: deps.resumeDeepSeekAgent,
+    listWorkspaces,
+    sessionInfo,
+    sessionUsage,
+    jobs,
+  });
+   
+   
+   
+   
+  context.provide("pi", piRuntime);
+  context.provide("piAgent", piRuntime);
+  context.provide("piSession", piSession);
+  const terminalRuntime: TerminalRuntime = createTerminalService();
+  state.terminalRuntime = terminalRuntime;
+  context.provide("terminals", terminalRuntime);
+  const subprocessRuntime = new SubprocessRuntime();
+  const sandboxPolicy = new SandboxPolicyService({ workspaceRoot: cwd });
+  const sandboxRuntime = new SandboxRuntime(sandboxPolicy);
+  state.subprocessRuntime = subprocessRuntime;
+  context.provide("subprocess", subprocessRuntime);
+  context.provide("sandboxPolicy", sandboxPolicy);
+  context.provide("sandbox", sandboxRuntime);
+   
+   
+  context.provide("modelRuntime", state.modelRuntime);
+   
+   
+   
+  context.provide("hookShell", new DefaultHookShellRunner());
+   
+   
+   
+  context.provide("toolRegistry", state.toolRegistry);
+  context.provide("mcpResources", {
+    getCwd: () => state.cwd,
+    readConfig: (requestedCwd?: string | null) => piResources.mcpConfigRead(requestedCwd ?? state.cwd),
+    readCredential: (serverName: string, requestedCwd?: string | null) => piResources.mcpAuthCredential(serverName, requestedCwd ?? state.cwd),
+    saveCredential: (serverName: string, credential: { accessToken: string; refreshToken?: string; tokenType?: string; expiresAt?: string }) => piResources.mcpAuthStoreCredential(serverName, {
+      ...credential,
+      ...(credential.expiresAt ? { expiresIn: Math.max(0, Math.floor((Date.parse(credential.expiresAt) - Date.now()) / 1000)) } : {}),
+    }),
+    authorize: (serverName: string, signal?: AbortSignal) => runMcpAuthorization(state, serverName, signal),
+  });
+  context.provide("piResources", {
+    getCwd: () => state.cwd,
+    listSkills: (requestedCwd?: string | null) => piResources.listSkills(requestedCwd ?? state.cwd),
+    readSkill: (name: string, requestedCwd?: string | null) => piResources.readSkill(name, requestedCwd ?? state.cwd),
+    listAgentPresets: (requestedCwd?: string | null) => piResources.listAgentPresets(requestedCwd ?? state.cwd),
+    readAgentPreset: (id: string, requestedCwd?: string | null) => piResources.readAgentPreset(id, requestedCwd ?? state.cwd),
+    readAgentPresetDefaults: () => piResources.readAgentPresetDefaults(),
+    writeAgentPresetDefault: (id?: string) => piResources.writeAgentPresetDefault(id),
+  });
+  context.provide("teamRunner", deps.createTeamRunner(modelRuntime, cwd, () => state.model));
+  context.provide("collaborationRuntimeBridge", deps.ninIDECorePlugin.collaborationRuntimeBridge());
+}
