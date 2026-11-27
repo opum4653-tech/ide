@@ -1,6 +1,9 @@
- 
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-workbench/src/OfficePreview.module.css
+ *  Styles: Scoped component styles for OfficePreview (OfficePreview.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-workbench/src
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .root {
   display: flex;
@@ -65,15 +68,11 @@
   font-size: 12px;
 }
 
- 
-
 .docxBody {
   position: relative;
   font-size: 13px;
   line-height: 1.6;
 }
-
- 
 
 .docxBody > section {
   margin: 0 auto 10px;
@@ -82,8 +81,6 @@
   border: 1px solid var(--wb-border-soft);
   border-radius: var(--wb-radius-md);
 }
-
- 
 
 .sheetTabs {
   display: flex;
@@ -155,8 +152,6 @@
   opacity: 0.5;
   cursor: default;
 }
-
- 
 
 .pptxBody {
   display: flex;

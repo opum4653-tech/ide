@@ -370,7 +370,7 @@ async function loadSessionsImpl(cwd: string) {
    
   const currentSessionId = state.session?.sessionId;
   return sessions.filter((entry: any) => !registryArchived.has(entry.id))
-    .filter((entry: any) => entry.messageCount > 0 || entry.id === currentSessionId)
+    .filter((entry: any) => entry.messageCount > 0 || (entry.id === currentSessionId && Boolean(entry.name)))
     .map((entry: any) => {
     const expert = metadata.experts[entry.id];
     return {

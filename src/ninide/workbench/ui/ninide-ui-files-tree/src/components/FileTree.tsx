@@ -35,6 +35,7 @@ import {
   type TreeNode,
   type TreeNodeId,
 } from "../lib/tree-utils";
+import { Skeleton } from "@ninide/ui-primitives";
 import { FileTreeRow } from "./FileTreeRow";
 import styles from "./FileTree.module.css";
 
@@ -79,9 +80,11 @@ export interface FileTreeProps {
   renderBadge?(node: TreeNode): ReactNode;
 
   className?: string;
-   
+
   height?: number | string;
   emptyLabel?: string;
+  /** Renders layout-matched skeleton rows instead of the empty label while the tree loads. */
+  loading?: boolean;
 }
 
 export function FileTree({
@@ -99,6 +102,7 @@ export function FileTree({
   className,
   height = "100%",
   emptyLabel = "暂无文件",
+  loading = false,
 }: FileTreeProps) {
    
   const [internalExpanded, setInternalExpanded] = useState<Set<TreeNodeId>>(
@@ -428,6 +432,13 @@ export function FileTree({
 
    
   if (visible.length === 0) {
+    if (loading) {
+      return (
+        <div className={styles.empty + (className ? " " + className : "")} aria-busy="true">
+          <Skeleton count={6} width="100%" height={18} borderRadius={4} />
+        </div>
+      );
+    }
     return (
       <div className={styles.empty + (className ? " " + className : "")}>
         {emptyLabel}

@@ -1,4 +1,9 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-shell/src/ThemeMenuButton.module.css
+ *  Styles: Scoped component styles for ThemeMenuButton (ThemeMenuButton.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-shell/src/ThemeMenuButton.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .host {
   display: inline-flex;

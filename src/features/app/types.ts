@@ -115,15 +115,14 @@ export interface AppShellRuntime {
   settingsOpen: boolean;
   shortcutsOpen: boolean;
   searchOpen: boolean;
-  aboutOpen: boolean;
   trustRequest: { cwd?: string; reason?: string } | null;
   placeholderView: string | null;
+  selectedWorkspaceCwd?: string | null;
   canNavigateBack: boolean;
   canNavigateForward: boolean;
 
   setSettingsOpen: Dispatch<SetStateAction<boolean>>;
   setSearchOpen: Dispatch<SetStateAction<boolean>>;
-  setAboutOpen: Dispatch<SetStateAction<boolean>>;
    
   feedbackOpen: boolean;
   setFeedbackOpen: Dispatch<SetStateAction<boolean>>;

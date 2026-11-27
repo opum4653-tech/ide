@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { Skeleton } from "@ninide/ui-primitives";
 import { loadMermaid } from "../lib/mermaid-loader";
 import styles from "./MermaidNodeView.module.css";
 
@@ -105,7 +106,7 @@ export function MermaidNodeView({ node, updateAttributes, selected, deleteNode }
 
       {state.status === "loading" ? (
         <div className={styles.placeholder} contentEditable={false} aria-busy="true">
-          正在渲染图表…
+          <Skeleton width={168} height={13} borderRadius={4} />
         </div>
       ) : null}
 

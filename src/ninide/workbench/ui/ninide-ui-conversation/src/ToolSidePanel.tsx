@@ -992,7 +992,7 @@ function FilePreview({
       </div>
       {loading && (
         <div className="tool-side-panel__empty" aria-busy="true">
-          <Skeleton count={4} />
+          <Skeleton count={4} height={28} />
         </div>
       )}
       {err && (

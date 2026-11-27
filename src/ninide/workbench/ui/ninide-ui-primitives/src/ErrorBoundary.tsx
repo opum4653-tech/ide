@@ -68,18 +68,18 @@ export class ErrorBoundary extends Component<Props, State> {
           style={{
             padding: "16px",
             margin: "12px",
-            border: "1px solid var(--border-subtle, #d0d7de)",
+            border: "1px solid var(--wb-border)",
             borderRadius: "8px",
-            background: "var(--bg-elevated, #fff8f8)",
-            fontFamily: "system-ui, sans-serif",
-            color: "var(--fg-default, #1f2328)",
+            background: "var(--wb-bg-secondary)",
+            fontFamily: "var(--wb-font-sans)",
+            color: "var(--wb-text-primary)",
           }}
         >
-          <div style={{ fontSize: "14px", fontWeight: 600, margin: "0 0 6px" }}>
-            {this.props.title ?? "本区域出现错误"}
+          <div style={{ fontSize: "var(--wb-font-size-md)", fontWeight: 600, margin: "0 0 6px" }}>
+            {this.props.title ?? "An error occurred in this view"}
           </div>
-          <div style={{ fontSize: "13px", lineHeight: 1.5, margin: "0 0 8px" }}>
-            {error.message?.slice(0, 160) ?? "未知错误"}
+          <div style={{ fontSize: "var(--wb-font-size-sm)", lineHeight: 1.5, margin: "0 0 8px", color: "var(--wb-text-secondary)" }}>
+            {error.message?.slice(0, 160) ?? "Unknown error"}
           </div>
           <div style={{ display: "flex", gap: "8px" }}>
             <button
@@ -87,28 +87,30 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={this.handleReset}
               style={{
                 padding: "4px 12px",
-                border: "1px solid var(--border-default, #d0d7de)",
+                border: "1px solid var(--wb-border)",
                 borderRadius: "4px",
-                background: "var(--bg-default, #fff)",
+                background: "var(--wb-bg-primary)",
+                color: "var(--wb-text-primary)",
                 cursor: "pointer",
-                fontSize: "13px",
+                fontSize: "var(--wb-font-size-sm)",
               }}
             >
-              重试
+              Retry
             </button>
             <button
               type="button"
               onClick={this.handleReload}
               style={{
                 padding: "4px 12px",
-                border: "1px solid var(--border-default, #d0d7de)",
+                border: "1px solid var(--wb-border)",
                 borderRadius: "4px",
-                background: "var(--bg-default, #fff)",
+                background: "var(--wb-bg-primary)",
+                color: "var(--wb-text-primary)",
                 cursor: "pointer",
-                fontSize: "13px",
+                fontSize: "var(--wb-font-size-sm)",
               }}
             >
-              重新加载应用
+              Reload App
             </button>
           </div>
         </div>
@@ -124,39 +126,39 @@ export class ErrorBoundary extends Component<Props, State> {
           padding: "32px",
           maxWidth: "720px",
           margin: "48px auto",
-          fontFamily: "system-ui, sans-serif",
-          color: "var(--fg-default, #1f2328)",
-          background: "var(--bg-elevated, #ffffff)",
+          fontFamily: "var(--wb-font-sans)",
+          color: "var(--wb-text-primary)",
+          background: "var(--wb-bg-primary)",
           borderRadius: "12px",
-          border: "1px solid var(--border-subtle, #d0d7de)",
+          border: "1px solid var(--wb-border)",
         }}
       >
-        <h1 style={{ fontSize: "20px", margin: "0 0 12px" }}>
-          {this.props.title ?? "界面出现错误"}
+        <h1 style={{ fontSize: "var(--wb-font-size-lg)", margin: "0 0 12px" }}>
+          {this.props.title ?? "Something went wrong"}
         </h1>
-        <p style={{ margin: "0 0 16px", lineHeight: 1.6 }}>
-          应用层捕获到一个渲染错误,工作台已暂停。你可以返回首页继续使用,
-          或查看下方错误信息反馈给我们。
+        <p style={{ margin: "0 0 16px", lineHeight: 1.6, color: "var(--wb-text-secondary)" }}>
+          An unexpected render error occurred in the workbench. You can return home or reload the application.
         </p>
         <details
+          open
           style={{
             margin: "12px 0",
             padding: "12px",
-            background: "var(--bg-subtle, #f6f8fa)",
+            background: "var(--wb-bg-secondary)",
             borderRadius: "6px",
-            fontSize: "13px",
+            fontSize: "var(--wb-font-size-sm)",
           }}
         >
           <summary style={{ cursor: "pointer", fontWeight: 500 }}>
-            查看错误详情
+            Error details
           </summary>
           <pre
             style={{
               margin: "8px 0 0",
               whiteSpace: "pre-wrap",
               wordBreak: "break-word",
-              fontFamily: "ui-monospace, monospace",
-              fontSize: "12px",
+              fontFamily: "var(--wb-font-mono)",
+              fontSize: "var(--wb-font-size-xs)",
             }}
           >
             {error.message}
@@ -171,14 +173,15 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={this.handleReset}
               style={{
                 padding: "8px 16px",
-                border: "1px solid var(--border-default, #d0d7de)",
+                border: "1px solid var(--wb-border)",
                 borderRadius: "6px",
-                background: "var(--bg-default, #ffffff)",
+                background: "var(--wb-bg-secondary)",
+                color: "var(--wb-text-primary)",
                 cursor: "pointer",
-                fontSize: "14px",
+                fontSize: "var(--wb-font-size-sm)",
               }}
             >
-              返回首页
+              Return Home
             </button>
           )}
           <button
@@ -186,14 +189,15 @@ export class ErrorBoundary extends Component<Props, State> {
             onClick={this.handleReload}
             style={{
               padding: "8px 16px",
-              border: "1px solid var(--border-default, #d0d7de)",
+              border: "1px solid var(--wb-border)",
               borderRadius: "6px",
-              background: "var(--bg-default, #ffffff)",
+              background: "var(--wb-bg-secondary)",
+              color: "var(--wb-text-primary)",
               cursor: "pointer",
-              fontSize: "14px",
+              fontSize: "var(--wb-font-size-sm)",
             }}
           >
-            重新加载
+            Reload
           </button>
         </div>
       </div>

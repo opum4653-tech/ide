@@ -2,7 +2,7 @@
 
 import { permissionModeGet, permissionModeSet } from "@/lib/agent/pi-client";
 import { useT } from "@/lib/platform/i18n";
-import { AnchorPosition } from "@ninide/base/layout";
+import { DropdownMenu } from "@ninide/ui-primitives";
 import { Check, ChevronDown } from "lucide-react";
 import {
   useCallback,
@@ -17,9 +17,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
-import { positionPickerMenu, type PickerMenuPosition } from "./picker-menu-layout";
 
 import type { PermissionMode } from "@/lib/agent/pi-client";
+import { positionPickerMenu, type PickerMenuPosition } from "./picker-menu-layout";
 
 const MODE_IDS: readonly PermissionMode[] = [
   "default",
@@ -298,77 +298,80 @@ export function PermissionPicker({
 
   return (
     <div className="model-selector permission-picker">
-      <button
-        id={triggerId}
-        ref={triggerRef}
-        type="button"
-        className="model-selector__trigger"
-        onClick={() => setOpen((isOpen) => !isOpen)}
-        onKeyDown={onTriggerKey}
-        title={triggerLabel ?? labels[mode]}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={menuId}
+      <DropdownMenu
+        open={open}
+        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
+        trigger={
+          <button
+            id={triggerId}
+            ref={triggerRef}
+            type="button"
+            className="model-selector__trigger"
+            onKeyDown={onTriggerKey}
+            title={triggerLabel ?? labels[mode]}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-controls={menuId}
+          >
+            <span className="model-selector__label">
+              {triggerLabel ?? labels[mode]}
+            </span>
+            <ChevronDown
+              size={14}
+              strokeWidth={1.75}
+              className="model-selector__arrow"
+            />
+          </button>
+        }
+        className="model-selector__menu"
+        preferredPosition="above"
+        align="right"
+        maxHeight={MENU_MAX_HEIGHT}
+        role="listbox"
+        id={menuId}
+        ariaLabelledBy={triggerId}
+        ariaActiveDescendant={
+          activeIndex >= 0 ? `${menuId}-opt-${activeIndex}` : undefined
+        }
+        tabIndex={-1}
+        onKeyDown={onMenuKey}
+        menuRef={menuRef}
       >
-        <span className="model-selector__label">
-          {triggerLabel ?? labels[mode]}
-        </span>
-        <ChevronDown
-          size={14}
-          strokeWidth={1.75}
-          className="model-selector__arrow"
+        <PermissionPickerMenu
+          menuId={menuId}
+          mode={mode}
+          visibleModes={visibleModes}
+          labels={labels}
+          fullAccessDescription={fullAccessDescription}
+          busy={busy}
+          activeIndex={activeIndex}
+          onSelect={(nextMode) => void selectMode(nextMode)}
+          onActiveIndexChange={setActiveIndex}
         />
-      </button>
-      {open &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <PermissionPickerMenu
-            menuId={menuId}
-            triggerId={triggerId}
-            menuRef={menuRef}
-            mode={mode}
-            visibleModes={visibleModes}
-            labels={labels}
-            fullAccessDescription={fullAccessDescription}
-            busy={busy}
-            activeIndex={activeIndex}
-            menuPosition={menuPosition}
-            onKeyDown={onMenuKey}
-            onSelect={(nextMode) => void selectMode(nextMode)}
-            onActiveIndexChange={setActiveIndex}
-          />,
-          document.body,
-        )}
+      </DropdownMenu>
     </div>
   );
 }
 
 function PermissionPickerMenu({
   menuId,
-  triggerId,
-  menuRef,
   mode,
   visibleModes,
   labels,
   fullAccessDescription,
   busy,
   activeIndex,
-  menuPosition,
-  onKeyDown,
   onSelect,
   onActiveIndexChange,
 }: {
   menuId: string;
-  triggerId: string;
-  menuRef: RefObject<HTMLDivElement>;
   mode: PermissionMode;
   visibleModes: readonly PermissionMode[];
   labels: Record<PermissionMode, string>;
   fullAccessDescription: string;
   busy: boolean;
   activeIndex: number;
-  menuPosition: PickerMenuPosition | null;
-  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   onSelect: (mode: PermissionMode) => void;
   onActiveIndexChange: (index: number) => void;
 }) {
@@ -427,39 +430,10 @@ function PermissionPickerMenu({
         scrollTop: optionBottom - listElement.clientHeight,
       });
     }
-  }, [activeIndex, listElement, menuPosition?.maxHeight, mode]);
+  }, [activeIndex, listElement, mode]);
 
   return (
-    <div
-      id={menuId}
-      ref={menuRef}
-      className="model-selector__menu dropdown-menu"
-      role="listbox"
-      aria-labelledby={triggerId}
-      aria-activedescendant={
-        activeIndex >= 0 ? `${menuId}-opt-${activeIndex}` : undefined
-      }
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      data-placement={
-        menuPosition?.anchorPosition === AnchorPosition.BELOW ? "bottom" : "top"
-      }
-      style={
-        menuPosition
-          ? {
-              left: menuPosition.left,
-              top: menuPosition.top,
-              maxHeight: menuPosition.maxHeight,
-              visibility: "visible",
-            }
-          : {
-              left: 0,
-              top: 0,
-              maxHeight: MENU_MAX_HEIGHT,
-              visibility: "hidden",
-            }
-      }
-    >
+    <>
       <div ref={hostRef} className="model-selector__scroll-host" />
       {listElement &&
         createPortal(
@@ -527,6 +501,6 @@ function PermissionPickerMenu({
           </>,
           listElement,
         )}
-    </div>
+    </>
   );
 }

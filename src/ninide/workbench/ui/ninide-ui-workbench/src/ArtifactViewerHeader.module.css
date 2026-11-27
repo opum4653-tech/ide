@@ -1,4 +1,9 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-workbench/src/ArtifactViewerHeader.module.css
+ *  Styles: Scoped component styles for ArtifactViewerHeader (ArtifactViewerHeader.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-workbench/src/ArtifactViewerHeader.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .root {
   display: flex;
@@ -62,8 +67,6 @@
   background: var(--wb-accent-soft);
   color: var(--wb-accent-fg);
 }
-
- 
 
 .success {
   background: var(--wb-bg-tertiary);

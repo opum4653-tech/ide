@@ -2856,7 +2856,12 @@ if (e2eApiKey && e2eBaseUrl && e2eModelId) {
   if (typeof forkedSession !== "string" || !forkedSession) throw new Error("Electron session fork failed");
   const searchResults = await invoke("session_search", { query: "lifecycle smoke", cwd: userData, limit: 20 });
   if (!Array.isArray(searchResults) || !searchResults.some((hit) => hit.cwd === userData && /lifecycle smoke/i.test(`${hit.title} ${hit.snippet}`))) throw new Error(`Electron session search failed: ${JSON.stringify(searchResults)}`);
-  await invoke("sessions:delete", { sessionId: forkedSession, cwd: userData });
+  const deleteResult = await invoke("sessions:delete", { sessionId: forkedSession, cwd: userData });
+  if (deleteResult && deleteResult.ok === false) throw new Error(`Electron session delete failed: ${deleteResult.error ?? "unknown"}`);
+  const sessionsAfterDelete = await invoke("sessions:list", userData);
+  if (sessionsAfterDelete.some((session) => session.sessionId === forkedSession)) {
+    throw new Error(`Electron session delete did not remove ${forkedSession} from the list`);
+  }
   await invoke("agent:dispose");
   const reinitialized = await invoke("agent:init", userData);
   if (reinitialized?.ok !== true) throw new Error(`Electron re-init after dispose failed: ${JSON.stringify(reinitialized)}`);
@@ -2872,13 +2877,17 @@ if (e2eApiKey && e2eBaseUrl && e2eModelId) {
   }
   await window.reload({ waitUntil: "domcontentloaded" });
   await window.locator("#root").waitFor({ state: "attached", timeout: 15_000 });
-  const bridgeAfterReload = await window.evaluate(async () => ({
+  const bridgeAfterReload = await window.evaluate(async (cwd) => ({
     ready: Boolean(window.api),
     debug: await window.api.invoke("debug:info"),
     sessions: await window.api.invoke("sessions:list", window.api.platform === "win32" ? "C:\\" : "/"),
-  }));
+    sessionsAfterReload: await window.api.invoke("sessions:list", cwd),
+  }), userData);
   if (!bridgeAfterReload.ready || typeof bridgeAfterReload.debug?.url !== "string" || !Array.isArray(bridgeAfterReload.sessions)) {
     throw new Error(`Electron renderer reload recovery failed: ${JSON.stringify(bridgeAfterReload)}`);
+  }
+  if (bridgeAfterReload.sessionsAfterReload.some((session) => session.sessionId === forkedSession)) {
+    throw new Error(`Electron deleted session ${forkedSession} reappeared after renderer reload`);
   }
 
    

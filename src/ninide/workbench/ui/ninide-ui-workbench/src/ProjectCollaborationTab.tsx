@@ -209,7 +209,7 @@ export function ProjectCollaborationTab({ projectId, projectName, onToast }: { p
       </form>
 
       <section className="pd-collaboration__list">
-        <div className="pd-collaboration__list-head"><h3>项目协作任务</h3><span>{loading ? <Skeleton width={48} /> : `${tasks.length} 个`}</span></div>
+        <div className="pd-collaboration__list-head"><h3>项目协作任务</h3><span>{loading ? <Skeleton width={48} height={12} borderRadius={4} /> : `${tasks.length} 个`}</span></div>
         {tasks.length === 0 && !loading ? <div className="pd-empty">当前项目还没有 Buddy 协作任务。</div> : tasks.map((task) => {
           const executable = (task.mode === "personal" || task.mode === "organization") && ["proposed", "authorized"].includes(task.status);
           return (
@@ -226,12 +226,12 @@ export function ProjectCollaborationTab({ projectId, projectName, onToast }: { p
       </section>
 
       <section className="pd-collaboration__list pd-collaboration__grants">
-        <div className="pd-collaboration__list-head"><div><h3>项目 Room Grant</h3><p className="pd-collaboration__list-note">只显示当前项目的跨 Buddy 授权；精确绑定 Room、主体、能力、数据范围和操作。</p></div><span>{loading ? <Skeleton width={48} /> : `${grants.length} 个`}</span></div>
+        <div className="pd-collaboration__list-head"><div><h3>项目 Room Grant</h3><p className="pd-collaboration__list-note">只显示当前项目的跨 Buddy 授权；精确绑定 Room、主体、能力、数据范围和操作。</p></div><span>{loading ? <Skeleton width={48} height={12} borderRadius={4} /> : `${grants.length} 个`}</span></div>
         {grants.length === 0 && !loading ? <div className="pd-empty">当前项目没有跨 Buddy 授权。</div> : grants.map((grant) => <article className="pd-collaboration__item" key={grant.grantId}><div><strong>{grant.roomId}{grant.taskId ? ` · ${grant.taskId}` : ""}</strong><p>主体：{grant.allowedPrincipals.join("、")} · 能力：{grant.allowedCapabilities.join("、") || "未指定"}</p><div className="pd-collaboration__trace"><span>{grant.status}</span><span>{grant.allowedOperations.join("、")}</span><span>到期 {new Date(grant.expiresAt).toLocaleString()}</span></div></div>{grant.status === "active" && <button type="button" onClick={() => void assistantFacade.revokeFederatedRoomGrant(grant.grantId).then(() => refresh()).catch((error) => onToast?.(`撤销 Grant 失败：${String(error).replace(/^Error:\s*/u, "")}`))}>撤销 Grant</button>}</article>)}
       </section>
 
       <section className="pd-collaboration__list">
-        <div className="pd-collaboration__list-head"><h3>项目工作流</h3><span>{loading ? <Skeleton width={48} /> : `${workflows.length} 个`}</span></div>
+        <div className="pd-collaboration__list-head"><h3>项目工作流</h3><span>{loading ? <Skeleton width={48} height={12} borderRadius={4} /> : `${workflows.length} 个`}</span></div>
         {workflows.length === 0 && !loading ? <div className="pd-empty">当前项目还没有多 Buddy 工作流。</div> : workflows.map((workflow) => (
           <article className="pd-collaboration__item" key={workflow.workflowId}>
             <div>

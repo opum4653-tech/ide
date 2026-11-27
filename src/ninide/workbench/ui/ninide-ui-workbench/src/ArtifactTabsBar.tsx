@@ -502,7 +502,7 @@ export function ArtifactTabsBar({
               className="artifact-tab__close"
               onClick={(e) => handleClose(e, tab.id)}
               onMouseDown={(e) => e.stopPropagation()}
-              aria-label="关闭标签"
+              aria-label="Close tab"
             >
               ×
             </button>
@@ -518,19 +518,21 @@ export function ArtifactTabsBar({
           <button
             type="button"
             className={styles.overflowButton}
-            aria-label="查看全部标签"
+            aria-label="Show all tabs"
             aria-haspopup="menu"
             aria-expanded={overflowOpen}
-            title="查看全部标签"
+            title="Show all tabs"
             onClick={() => setOverflowOpen((open) => !open)}
           >
             <ChevronDownIcon size="sm" />
           </button>
           {overflowOpen ? (
             <div
-              className={styles.overflowMenu}
+              className={cx(styles.overflowMenu, "ninide-dropdown")}
               role="menu"
-              aria-label="全部标签"
+              aria-label="All tabs"
+              data-placement="bottom"
+              data-ready="true"
             >
               {renderedTabs.map((tab) => (
                 <button

@@ -16,25 +16,11 @@
 
 
 import type { UiRuntimeContext } from "@ninide/ui-slots";
-import { AboutDialog } from "./AboutDialog";
 import { CasdoorSignInDialog } from "./CasdoorSignInDialog";
 import { FolderTrustDialog } from "./FolderTrustDialog";
 
 export function apply(ctx: UiRuntimeContext): () => void {
   const disposers: Array<() => void> = [];
-
-  disposers.push(
-    ctx.slots.register(
-      { name: "shell.overlay", kind: "list", scope: "root", id: "about", registrant: "@ninide/ui-dialogs/about" },
-      AboutDialog as never
-    )
-  );
-  disposers.push(
-    ctx.slots.register(
-      { name: "overlay.about", kind: "single", scope: "root", registrant: "@ninide/ui-dialogs/about" },
-      AboutDialog as never
-    )
-  );
 
   disposers.push(
     ctx.slots.register(

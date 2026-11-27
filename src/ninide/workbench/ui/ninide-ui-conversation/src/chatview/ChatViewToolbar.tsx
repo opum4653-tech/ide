@@ -49,27 +49,19 @@ export function ChatViewToolbar({
     />
   ));
 
-  if (activityBarHost) {
-    return createPortal(
-      <div
-        className="chatview__toolbar chatview__toolbar--vertical"
-        role="toolbar"
-        aria-label="Conversation tools"
-      >
-        {buttonEls}
-      </div>,
-      activityBarHost,
-    );
+  if (!activityBarHost) {
+    return null;
   }
 
-  return (
+  return createPortal(
     <div
-      className="chatview__toolbar chatview__toolbar--fallback chatview__toolbar--vertical"
+      className="chatview__toolbar chatview__toolbar--vertical"
       role="toolbar"
       aria-label="Conversation tools"
     >
       {buttonEls}
-    </div>
+    </div>,
+    activityBarHost,
   );
 }
 
@@ -148,7 +140,7 @@ export function defaultArtifactsButton(props: {
     active: props.active,
     visible: props.artifactCount > 0,
     onClick: props.onClick,
-    label: `Session artifacts (${props.artifactCount})`,
+    label: `Artifacts (${props.artifactCount})`,
     icon: <Package size={15} strokeWidth={1.75} />,
   };
 }
@@ -163,7 +155,7 @@ export function defaultCanvasButton(props: {
     active: props.active,
     visible: true,
     onClick: props.onClick,
-    label: props.canvasCount > 0 ? `Canvas (${props.canvasCount})` : "Canvas (⌘ ⇧ C)",
+    label: props.canvasCount > 0 ? `Canvas (${props.canvasCount})` : "Canvas",
     icon: <PanelRight size={15} strokeWidth={1.75} />,
   };
 }
@@ -178,7 +170,7 @@ export function defaultFindButton(props: {
     active: props.active,
     visible: props.hasMessages,
     onClick: props.onClick,
-    label: "Find in the current conversation (Ctrl/Cmd+F)",
+    label: "Find",
     icon: <Search size={15} strokeWidth={1.75} />,
   };
 }
@@ -193,7 +185,7 @@ export function defaultFileChangesButton(props: {
     active: props.active,
     visible: props.hasMessages,
     onClick: props.onClick,
-    label: "Session file changes",
+    label: "Changes",
     icon: <FileDiff size={15} strokeWidth={1.75} />,
   };
 }
@@ -208,7 +200,7 @@ export function defaultSubagentButton(props: {
     active: props.active,
     visible: props.hasMessages,
     onClick: props.onClick,
-    label: "Subagent runtime",
+    label: "Subagents",
     icon: <Bot size={15} strokeWidth={1.75} />,
   };
 }
@@ -223,7 +215,7 @@ export function defaultTeamStatusButton(props: {
     active: props.active,
     visible: props.hasMessages,
     onClick: props.onClick,
-    label: "Team status",
+    label: "Teams",
     icon: <Users size={15} strokeWidth={1.75} />,
   };
 }
@@ -238,7 +230,7 @@ export function defaultFileTreeButton(props: {
     active: props.active,
     visible: props.hasWorkspace,
     onClick: props.onClick,
-    label: "Workspace file tree",
+    label: "Files",
     icon: <FolderTree size={15} strokeWidth={1.75} />,
   };
 }
@@ -252,7 +244,7 @@ export function defaultBrowserButton(props: {
     active: props.active,
     visible: true,
     onClick: props.onClick,
-    label: "Web preview",
+    label: "Browser",
     icon: <Globe size={15} strokeWidth={1.75} />,
   };
 }

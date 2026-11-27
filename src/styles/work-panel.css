@@ -1,11 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/work-panel.css
+ *  Styles: Right-side work/artifact preview panel (.tool-side-panel), tabs, file/browser preview frames, and panel toolbars.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-workbench; src/features/app/RightSidebar.tsx.
+ *  Integration: Icon-button (.tool-side-panel__icon-btn) size/hover is controlled in src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
- 
 .tool-side-panel {
   flex: none;
   display: flex;
@@ -15,14 +14,14 @@
   z-index: 25;
   position: relative;
 }
- 
+
 .tool-side-panel--maximized {
   position: absolute;
   inset: 0;
   width: 100% !important;
   z-index: 40;
 }
- 
+
 .tool-side-panel__edge-sash {
   position: absolute;
   left: -3px;
@@ -38,8 +37,6 @@
   opacity: 0.3;
 }
 
-
- 
 .tool-side-panel__nav {
   display: flex;
   flex-direction: column;
@@ -52,7 +49,7 @@
 .tool-side-panel__nav--collapsed {
   width: 36px !important;
 }
- 
+
 .tool-side-panel__nav--full {
   flex: 1 1 auto;
   width: auto;
@@ -76,7 +73,7 @@
   padding: 6px;
   box-sizing: border-box;
 }
- 
+
 .tool-side-panel__sash {
   width: 5px;
   cursor: ew-resize;
@@ -90,8 +87,6 @@
   opacity: 0.3;
 }
 
-
- 
 .tool-side-panel__main {
   flex: 1;
   min-width: 0;
@@ -138,21 +133,12 @@
   flex: none;
 }
 .tool-side-panel__icon-btn {
-  width: 28px;
-  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
   color: var(--wb-text-medium);
   cursor: pointer;
   transition: all 0.15s ease;
-}
-.tool-side-panel__icon-btn:hover {
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
 }
 .tool-side-panel__icon-btn:disabled {
   opacity: 0.4;
@@ -212,8 +198,6 @@
   margin: 8px 12px 4px;
 }
 
-
- 
 .view-selector {
   position: relative;
   flex: 1;
@@ -305,8 +289,6 @@
   font-weight: 600;
 }
 
-
- 
 .artifact-tabs {
   flex: 1;
   min-width: 0;
@@ -401,8 +383,6 @@
   cursor: grabbing;
 }
 
-
- 
 .file-tree {
   font-size: 12px;
   user-select: none;
@@ -460,12 +440,6 @@
   text-overflow: ellipsis;
 }
 
- 
-
-
-
-
- 
 .tasks-panel {
   display: flex;
   flex-direction: column;
@@ -503,6 +477,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* A bare <ul> brought back the default disc marker ("•") and 40px inset,
+     which made the loading row look like an unexpected hidden card. */
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .tasks-panel__item {
   display: flex;
@@ -557,14 +536,16 @@
 .tasks-panel__kill:hover {
   background: color-mix(in srgb, #e5484d 12%, transparent);
 }
-.tasks-panel__loading {
-  padding: 16px 8px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--wb-text-weak, #9aa0a6);
+/* Loading row mirrors .tasks-panel__item exactly, so the skeleton occupies the
+   same geometry as the real card and never stretches into full-width bars. */
+.tasks-panel__skeleton-item {
+  pointer-events: none;
+}
+.tasks-panel__skeleton-icon,
+.tasks-panel__skeleton-action {
+  flex: none;
 }
 
- 
 .plan-panel {
   display: flex;
   flex-direction: column;
@@ -768,10 +749,6 @@
   font-size: 12px;
 }
 
-
- 
-
-
 .session-tasks {
   display: flex;
   flex-direction: column;
@@ -928,12 +905,6 @@
   cursor: pointer;
 }
 
-
- 
-
-
-
-
 .chatview__tasks-panel,
 .chatview__plan-panel {
   flex: none;
@@ -945,9 +916,6 @@
   position: relative;
   z-index: 25;
 }
-
- 
-
 
 .memory-panel {
   display: flex;

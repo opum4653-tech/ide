@@ -8,7 +8,6 @@ import {
   defaultCanvasButton,
   defaultFileChangesButton,
   defaultFileTreeButton,
-  defaultFindButton,
   defaultPlanButton,
   defaultTasksButton,
   defaultSubagentButton,
@@ -37,6 +36,7 @@ import { useSessionsStore } from "@/stores/sessions-store";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdown-host";
 import { piListSessions, piSetThinkingLevel, sessionFork, tasksListForSession } from "@/lib/agent/pi-client";
 import { useT } from "@ninide/ui-locale/client";
+import { FileTreeView, BrowserPreview } from "@ninide/ui-workbench";
 import { confirm, invoke } from "@/lib/platform/electron-api";
 import {
   collectSessionArtifacts,
@@ -523,6 +523,12 @@ export function ChatView({
    
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelMode, setPanelMode] = useState<ToolSidePanelMode>("tool");
+  const [planOpen, setPlanOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const [fileTreeOpen, setFileTreeOpen] = useState(false);
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const [browserUrl, setBrowserUrl] = useState("");
   const [activeTool, setActiveTool] = useState<ToolCallView | null>(null);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
   const canvasOpen = useCanvasStore((s) => s.open);
@@ -691,6 +697,18 @@ export function ChatView({
   const handleOpenArtifacts = useCallback(() => {
     setPanelMode("artifacts");
     setPanelOpen(true);
+  }, []);
+
+  useEffect(() => {
+    const onOpenFile = (event: Event) => {
+      const filePath = (event as CustomEvent<{ path?: string }>).detail?.path;
+      if (!filePath) return;
+      setPreviewPath(filePath);
+      setPanelMode("preview");
+      setPanelOpen(true);
+    };
+    window.addEventListener("ninide:open-file", onOpenFile);
+    return () => window.removeEventListener("ninide:open-file", onOpenFile);
   }, []);
 
    
@@ -877,7 +895,14 @@ export function ChatView({
    
   const [activityBarHost, setActivityBarHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    setActivityBarHost(document.getElementById("ob-right-activity-tools"));
+    const syncHost = () => {
+      const next = document.getElementById("ob-right-activity-tools");
+      setActivityBarHost((prev) => (prev === next ? prev : next));
+    };
+    syncHost();
+    const observer = new MutationObserver(syncHost);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, []);
 
    
@@ -887,45 +912,25 @@ export function ChatView({
     defaultPlanButton({
       planCount: plan?.entries.length ?? 0,
       planCompleted: plan?.entries.filter((e) => e.status === "completed").length ?? 0,
-      active: panelOpen && panelMode === "plan",
-      onClick: () => {
-        if (panelOpen && panelMode === "plan") setPanelOpen(false);
-        else {
-          setPanelMode("plan");
-          setPanelOpen(true);
-        }
-      },
+      active: planOpen,
+      onClick: () => setPlanOpen((v) => !v),
     }),
     defaultTasksButton({
       taskCount: sessionTasks.length,
       taskCompleted: sessionTasks.filter((t) => t.status === "completed").length,
-      active: panelOpen && panelMode === "tasks",
+      active: tasksOpen,
       label: tasksBadgeLabel,
-      onClick: () => {
-        if (panelOpen && panelMode === "tasks") setPanelOpen(false);
-        else {
-          setPanelMode("tasks");
-          setPanelOpen(true);
-        }
-      },
+      onClick: () => setTasksOpen((v) => !v),
     }),
     defaultArtifactsButton({
       artifactCount: artifacts.length,
-      active: panelOpen && panelMode === "artifacts",
-      onClick: () => {
-        if (panelOpen && panelMode === "artifacts") setPanelOpen(false);
-        else handleOpenArtifacts();
-      },
+      active: artifactsOpen,
+      onClick: () => setArtifactsOpen((v) => !v),
     }),
     defaultCanvasButton({
       active: canvasOpen,
       canvasCount: canvasTabs.length,
       onClick: handleToggleCanvas,
-    }),
-    defaultFindButton({
-      active: findOpen,
-      hasMessages: messages.length > 0,
-      onClick: () => setFindOpen((v) => !v),
     }),
     defaultFileChangesButton({
       active: fileChangesOpen,
@@ -954,25 +959,13 @@ export function ChatView({
       onClick: () => setTeamsOpen((v) => !v),
     }),
     defaultFileTreeButton({
-      active: panelOpen && panelMode === "fileTree",
+      active: fileTreeOpen,
       hasWorkspace: !!cwd,
-      onClick: () => {
-        if (panelOpen && panelMode === "fileTree") setPanelOpen(false);
-        else {
-          setPanelMode("fileTree");
-          setPanelOpen(true);
-        }
-      },
+      onClick: () => setFileTreeOpen((v) => !v),
     }),
     defaultBrowserButton({
-      active: panelOpen && panelMode === "browser",
-      onClick: () => {
-        if (panelOpen && panelMode === "browser") setPanelOpen(false);
-        else {
-          setPanelMode("browser");
-          setPanelOpen(true);
-        }
-      },
+      active: browserOpen,
+      onClick: () => setBrowserOpen((v) => !v),
     }),
   ];
 
@@ -1063,6 +1056,88 @@ export function ChatView({
           fileChangesOpen={fileChangesOpen}
           subagentsOpen={subagentsOpen}
           teamsOpen={teamsOpen}
+          extraToolCards={
+            <>
+              {planOpen && (
+                <section className="chatview__tool-card" aria-label="Plan">
+                  <header className="chatview__tool-card-head">
+                    <span className="chatview__tool-card-title">Plan</span>
+                    <button type="button" className="chatview__tool-card-close" aria-label="Close Plan" onClick={() => setPlanOpen(false)}>✕</button>
+                  </header>
+                  <div className="chatview__tool-card-body">
+                    <PlanPanel sessionId={sessionId ?? undefined} onSend={onSend} onToast={onToast} />
+                  </div>
+                </section>
+              )}
+              {tasksOpen && (
+                <section className="chatview__tool-card" aria-label="Tasks">
+                  <header className="chatview__tool-card-head">
+                    <span className="chatview__tool-card-title">Tasks</span>
+                    <button type="button" className="chatview__tool-card-close" aria-label="Close Tasks" onClick={() => setTasksOpen(false)}>✕</button>
+                  </header>
+                  <div className="chatview__tool-card-body">
+                    <SessionTasksPanel sessionId={sessionId ?? undefined} onToast={onToast} />
+                  </div>
+                </section>
+              )}
+              {fileTreeOpen && cwd && (
+                <section className="chatview__tool-card" aria-label="Files">
+                  <header className="chatview__tool-card-head">
+                    <span className="chatview__tool-card-title">Files</span>
+                    <button type="button" className="chatview__tool-card-close" aria-label="Close Files" onClick={() => setFileTreeOpen(false)}>✕</button>
+                  </header>
+                  <div className="chatview__tool-card-body chatview__tool-card-body--tall">
+                    <FileTreeView
+                      rootPath={cwd}
+                      onFileSelect={(p) => {
+                        setPreviewPath(p);
+                        setPanelMode("preview");
+                        setPanelOpen(true);
+                      }}
+                    />
+                  </div>
+                </section>
+              )}
+              {browserOpen && (
+                <section className="chatview__tool-card" aria-label="Browser">
+                  <header className="chatview__tool-card-head">
+                    <span className="chatview__tool-card-title">Browser</span>
+                    <button type="button" className="chatview__tool-card-close" aria-label="Close Browser" onClick={() => setBrowserOpen(false)}>✕</button>
+                  </header>
+                  <div className="chatview__tool-card-body chatview__tool-card-body--tall">
+                    <BrowserPreview url={browserUrl} onUrlChange={setBrowserUrl} />
+                  </div>
+                </section>
+              )}
+              {artifactsOpen && (
+                <section className="chatview__tool-card" aria-label="Artifacts">
+                  <header className="chatview__tool-card-head">
+                    <span className="chatview__tool-card-title">Artifacts ({artifacts.length})</span>
+                    <button type="button" className="chatview__tool-card-close" aria-label="Close Artifacts" onClick={() => setArtifactsOpen(false)}>✕</button>
+                  </header>
+                  <div className="chatview__tool-card-body">
+                    {artifacts.length === 0 ? (
+                      <div className="chatview__tool-card-empty">No artifacts in this session</div>
+                    ) : (
+                      <ul className="chatview__artifact-card-list">
+                        {artifacts.map((art) => (
+                          <li key={art.path}>
+                            <button
+                              type="button"
+                              className="chatview__artifact-card-item"
+                              onClick={() => handleSelectArtifact(art)}
+                            >
+                              {art.path.replace(/\\/g, "/").split("/").pop() || art.path}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+              )}
+            </>
+          }
           timeline={timeline}
           renderNode={renderTimelineNode}
           sessionId={sessionId ?? undefined}
@@ -1164,7 +1239,13 @@ export function ChatView({
 
       {null}
       {canvasOpen && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div className="canvas-panel__loading" role="status" aria-busy="true" aria-label="Loading">
+              <Skeleton count={5} height={22} />
+            </div>
+          }
+        >
           <CanvasPanel />
         </Suspense>
       )}

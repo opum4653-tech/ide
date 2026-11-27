@@ -18,7 +18,7 @@ type ThemeVariant = {
 
 type IconDefinition = {
   fontCharacter: string;
-  fontColor: string;
+  fontColor?: string;
 };
 
 type SetiIcon = {
@@ -114,7 +114,7 @@ function toSetiIcon(iconId: string): SetiIcon {
   return {
     id: iconId,
     glyph: String.fromCodePoint(Number.parseInt(character[1], 16)),
-    color: definition.fontColor,
+    color: definition.fontColor ?? "currentColor",
   };
 }
 

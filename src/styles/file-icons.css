@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/file-icons.css
+ *  Styles: VS Code Seti/Codicon file-type icon font and color rules for file attachments, trees, and tabs.
+ *  Controllers / Consumers: src/styles/globals.css; src/lib/files/file-icons.ts.
+ *  Integration: Always use the shared file-icon helper instead of hardcoding file icons in TSX.
+ *--------------------------------------------------------------------------------------------*/
+
 @font-face {
   font-family: "NinIDE Seti";
   src: url("../assets/file-icons/seti/seti.woff") format("woff");

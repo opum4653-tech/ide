@@ -11,7 +11,7 @@ import { memo } from "react";
 import { Skeleton } from "@ninide/ui-primitives";
 
 export const RoutePending = memo(function RoutePending({
-  label = "加载中",
+  label = "Loading",
 }: {
   label?: string;
 }) {

@@ -1,4 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-editor/src/components/SuggestionMenu.module.css
+ *  Styles: Scoped component styles for SuggestionMenu (SuggestionMenu.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-editor/src/components/SuggestionMenu.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .menu {
   min-width: 260px;
   max-width: 360px;

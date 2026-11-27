@@ -162,7 +162,7 @@ export function PdfJsPreview({
         <span className="file-preview__name">{filename}</span>
         <span className="file-preview__kind">PDF</span>
         {pageCount !== null && (
-          <span className="file-preview__pdf-meta">共 {pageCount} 页</span>
+          <span className="file-preview__pdf-meta">{pageCount} pages</span>
         )}
       </div>
       <div className="file-preview__pdf-scroll" ref={scrollRef}>
@@ -178,7 +178,7 @@ export function PdfJsPreview({
             onClick={() => void renderMoreRef.current?.()}
             disabled={loadingMore}
           >
-            {loadingMore ? "页面加载中…" : "加载更多页面"}
+            {loadingMore ? "Loading pages…" : "Load more pages"}
           </button>
         )}
       </div>

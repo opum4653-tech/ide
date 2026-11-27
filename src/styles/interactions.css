@@ -1,16 +1,9 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/interactions.css
+ *  Styles: Hover, active, transition, and interactive micro-animation states.
+ *  Controllers / Consumers: src/styles/globals.css.
+ *  Integration: Icon-button hover backgrounds are centralized in src/styles/globals.css (--wb-icon-btn-*).
+ *--------------------------------------------------------------------------------------------*/
 
 :root {
   --wb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -20,7 +13,6 @@
   --wb-duration-slow: 320ms;
 }
 
- 
 .wb-press {
   transition: transform var(--wb-duration-fast) var(--wb-ease-spring),
               box-shadow var(--wb-duration-fast) var(--wb-ease-out-expo);
@@ -29,7 +21,6 @@
   transform: scale(0.97);
 }
 
- 
 .wb-lift {
   transition: transform var(--wb-duration-base) var(--wb-ease-out-expo),
               box-shadow var(--wb-duration-base) var(--wb-ease-out-expo);
@@ -38,29 +29,24 @@
   transform: translateY(-2px);
 }
 
- 
 .wb-spring-in {
   animation: ob-spring-in var(--wb-duration-slow) var(--wb-ease-spring) both;
 }
 
- 
 .wb-tooltip-pop {
   animation: ob-tooltip-pop var(--wb-duration-fast) var(--wb-ease-out-expo) both;
 }
 
- 
 .wb-tab-slide {
   transition: transform var(--wb-duration-base) var(--wb-ease-spring),
               width var(--wb-duration-base) var(--wb-ease-spring);
 }
 
- 
 .wb-collapse {
   transition: width var(--wb-duration-slow) var(--wb-ease-out-expo),
               padding var(--wb-duration-slow) var(--wb-ease-out-expo);
 }
 
- 
 @keyframes ob-press {
   0% { transform: scale(1); }
   50% { transform: scale(0.97); }
@@ -87,7 +73,6 @@
   100% { width: var(--wb-collapse-to, 64px); }
 }
 
- 
 @media (prefers-reduced-motion: reduce) {
   .wb-press,
   .wb-lift,

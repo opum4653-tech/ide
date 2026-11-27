@@ -1,6 +1,9 @@
- 
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-library/src/LibraryPage.module.css
+ *  Styles: Scoped component styles for LibraryPage (LibraryPage.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-library/src/LibraryPage.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .root {
   height: 100%;
@@ -95,7 +98,6 @@
   color: var(--wb-text-medium);
 }
 
- 
 @media (max-width: 900px) {
   .rail {
     width: 56px;

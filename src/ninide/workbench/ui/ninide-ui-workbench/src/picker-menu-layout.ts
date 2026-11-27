@@ -8,6 +8,8 @@ import {
 import type { ILayout2DResult } from "@ninide/base/layout";
 
 const VIEWPORT_PADDING = 8;
+const STATUSBAR_CLEARANCE = 32;
+const GAP = 6;
 const MIN_MENU_HEIGHT = 10;
 
 export type PickerMenuPosition = ILayout2DResult & {
@@ -22,16 +24,19 @@ export function positionPickerMenu(
 ): PickerMenuPosition {
   const container =
     trigger.closest<HTMLElement>(".app__body") ?? document.body;
-  const viewportTop = Math.max(0, container.getBoundingClientRect().top);
+  const containerRect = container.getBoundingClientRect();
+  const viewportTop = Math.max(0, containerRect.top) + VIEWPORT_PADDING;
+  const viewportBottom =
+    Math.min(
+      window.innerHeight - STATUSBAR_CLEARANCE,
+      containerRect.bottom > 0
+        ? containerRect.bottom
+        : window.innerHeight - STATUSBAR_CLEARANCE,
+    ) - VIEWPORT_PADDING;
+
   const triggerRect = trigger.getBoundingClientRect();
-  const spaceAbove = Math.max(
-    0,
-    triggerRect.top - viewportTop - VIEWPORT_PADDING,
-  );
-  const spaceBelow = Math.max(
-    0,
-    window.innerHeight - VIEWPORT_PADDING - triggerRect.bottom,
-  );
+  const spaceAbove = Math.max(0, triggerRect.top - GAP - viewportTop);
+  const spaceBelow = Math.max(0, viewportBottom - (triggerRect.bottom + GAP));
   const maxHeight = Math.max(
     MIN_MENU_HEIGHT,
     Math.min(
@@ -43,15 +48,21 @@ export function positionPickerMenu(
 
   menu.style.maxHeight = `${maxHeight}px`;
   const menuRect = menu.getBoundingClientRect();
+  const paddedTrigger = {
+    top: triggerRect.top - GAP,
+    left: triggerRect.left,
+    width: triggerRect.width,
+    height: triggerRect.height + GAP * 2,
+  };
   const layout = layout2d(
     {
       top: viewportTop,
       left: 0,
-      width: window.innerWidth,
-      height: window.innerHeight - viewportTop - VIEWPORT_PADDING,
+      width: window.innerWidth - VIEWPORT_PADDING,
+      height: Math.max(MIN_MENU_HEIGHT, viewportBottom - viewportTop),
     },
     { width: menuRect.width, height: menuRect.height },
-    triggerRect,
+    paddedTrigger,
     {
       anchorAlignment: AnchorAlignment.RIGHT,
       anchorPosition: AnchorPosition.BELOW,

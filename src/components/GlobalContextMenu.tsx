@@ -9,11 +9,36 @@ type ContextMenuState = {
   hasSelection: boolean;
 };
 
-function isEditableElement(element: Element | null): element is HTMLInputElement | HTMLTextAreaElement | HTMLElement {
-  if (!(element instanceof HTMLElement)) return false;
-  return element instanceof HTMLInputElement ||
-    element instanceof HTMLTextAreaElement ||
-    element.isContentEditable;
+function findEditableTarget(
+  element: Element | null,
+): HTMLInputElement | HTMLTextAreaElement | HTMLElement | null {
+  if (!element) return null;
+  const inputOrTextarea = element.closest("input, textarea");
+  if (inputOrTextarea instanceof HTMLInputElement) {
+    const nonTextTypes = new Set([
+      "button",
+      "checkbox",
+      "color",
+      "file",
+      "hidden",
+      "image",
+      "radio",
+      "range",
+      "reset",
+      "submit",
+    ]);
+    return nonTextTypes.has(inputOrTextarea.type.toLowerCase()) ? null : inputOrTextarea;
+  }
+  if (inputOrTextarea instanceof HTMLTextAreaElement) {
+    return inputOrTextarea;
+  }
+  const editableHost = element.closest(
+    "[contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
+  );
+  if (editableHost instanceof HTMLElement && editableHost.isContentEditable) {
+    return editableHost;
+  }
+  return null;
 }
 
 function selectedText(): string {
@@ -21,9 +46,18 @@ function selectedText(): string {
   return selection?.toString() ?? "";
 }
 
+function selectionContainsTarget(target: Element | null): boolean {
+  if (!target) return false;
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.toString().length === 0) {
+    return false;
+  }
+  return selection.containsNode(target, true);
+}
+
 function getActiveEditable(): HTMLInputElement | HTMLTextAreaElement | HTMLElement | null {
   const active = document.activeElement;
-  return isEditableElement(active) ? active : null;
+  return findEditableTarget(active);
 }
 
 export function GlobalContextMenu() {
@@ -36,8 +70,16 @@ export function GlobalContextMenu() {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("[data-ninide-native-context-menu], .monaco-editor")) return;
 
+      const editableTarget = findEditableTarget(target);
+      const editable = Boolean(editableTarget);
+      const hasSelection = selectionContainsTarget(target);
+
       event.preventDefault();
-      const editable = isEditableElement(target) || isEditableElement(document.activeElement);
+      if (!editable && !hasSelection) {
+        setMenu(null);
+        return;
+      }
+
       setMenu({
         x: Math.min(event.clientX, window.innerWidth - 220),
         y: Math.min(event.clientY, window.innerHeight - 220),

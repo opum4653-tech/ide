@@ -106,7 +106,7 @@ export function AppFrame({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <TitleBar onPlaceholder={toggleSidebar} onShowAbout={toggleDetails} />
+          <TitleBar onPlaceholder={toggleSidebar} onGoHome={toggleDetails} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <TopbarTitle title="" appVersion={APP_VERSION} onRename={async () => {}} />

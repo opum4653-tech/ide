@@ -170,7 +170,7 @@ export function MemoryPanel({ cwd, onToast, invoke }: MemoryPanelProps) {
       </div>
 
       <p className="memory-panel__count" data-testid="memory-panel-count">
-        {loading ? <Skeleton width={90} /> : locale.t("memory.count", { count: String(visible.length) })}
+        {loading ? <Skeleton width={90} height={13} borderRadius={4} /> : locale.t("memory.count", { count: String(visible.length) })}
       </p>
 
       <ul className="memory-panel__list" aria-busy={loading && visible.length === 0}>

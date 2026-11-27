@@ -11,7 +11,7 @@ export function Spinner({ size = 16, label }: SpinnerProps) {
       className={styles.spinner}
       style={{ width: size, height: size }}
       role="status"
-      aria-label={label || "加载中"}
+      aria-label={label || "Loading"}
     />
   );
 }

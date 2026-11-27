@@ -1,31 +1,11 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/tokens.css
+ *  Styles: Base design tokens: spacing, radii, typography scale, motion durations/easings, and baseline light/dark surface variables.
+ *  Controllers / Consumers: src/styles/globals.css (imported at top); src/ninide/workbench/ui/ninide-ui-theme.
+ *  Integration: Reference these tokens via var(--wb-*) across all stylesheets. Theme-specific color overrides belong in src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
+
 @charset "UTF-8";
- 
-
-
-
-
- 
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 :root,
 body[data-vscode-theme-name="IDE Light"] {
@@ -127,7 +107,7 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-color-text-warning-default: var(--wb-palette-orange-8);
   --wb-color-text-warning-hover: var(--wb-palette-orange-7);
   --wb-brand-primary: var(--wb-palette-brand-8);
-   
+
   --wb-brand: var(--wb-brand-primary);
   --wb-accent: var(--wb-brand-primary);
   --wb-color-primary: var(--wb-brand-primary);
@@ -147,16 +127,12 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-bg-primary: var(--wb-palette-white-100);
   --wb-bg-secondary: var(--wb-color-bg-secondary-hover-active);
   --wb-bg-tertiary: var(--wb-color-bg-primary-hover);
-   
-
-
 
   --wb-bg-elevated: var(--wb-palette-white-100);
   --wb-bg-subtle: color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
   --wb-bg-hover: color-mix(in srgb, var(--wb-palette-black-100) 5%, transparent);
   --wb-bg-active: color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent);
   --wb-bg-overlay: var(--wb-palette-black-40);
-   
 
   --wb-border-default: color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent);
   --wb-border-soft: rgba(0, 0, 0, 0.08);
@@ -175,7 +151,7 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-error-foreground: var(--wb-status-error);
   --wb-text-inverse: var(--wb-text-white);
   --wb-icon-default: var(--wb-icon-primary);
-  --wb-home-bg-primary: #f2f2f2;
+  --wb-home-bg-primary: #ffffff;
   --wb-home-bg-secondary: #fafafa;
   --wb-quick-action-sub-item-bg: #ebebeb;
   --wb-bg-panel: var(--wb-bg-secondary);
@@ -298,7 +274,7 @@ body.dark,
   --wb-color-text-warning-default: var(--wb-palette-orange-7);
   --wb-color-text-warning-hover: var(--wb-palette-orange-8);
   --wb-brand-primary: var(--wb-palette-brand-7);
-   
+
   --wb-brand: var(--wb-brand-primary);
   --wb-accent: var(--wb-brand-primary);
   --wb-color-primary: var(--wb-brand-primary);
@@ -318,13 +294,13 @@ body.dark,
   --wb-bg-primary: var(--wb-palette-gray-3);
   --wb-bg-secondary: var(--wb-palette-gray-2);
   --wb-bg-tertiary: var(--wb-palette-gray-4);
-   
+
   --wb-bg-elevated: var(--wb-palette-gray-4);
   --wb-bg-subtle: color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
   --wb-bg-hover: color-mix(in srgb, var(--wb-palette-white-100) 6%, transparent);
   --wb-bg-active: var(--wb-palette-white-10);
   --wb-bg-overlay: var(--wb-palette-black-60);
-   
+
   --wb-border-default: color-mix(in srgb, var(--wb-palette-white-100) 12%, transparent);
   --wb-border-soft: rgba(255, 255, 255, 0.08);
   --wb-border-weak: color-mix(in srgb, var(--wb-palette-white-100) 6%, transparent);
@@ -360,15 +336,6 @@ body.dark,
   --email-ink: var(--wb-text-strong);
   --email-muted: var(--wb-text-medium);
 }
-
- 
-
-
-
-
-
-
-
 
 :root,
 body[data-vscode-theme-name="IDE Light"] {
@@ -426,8 +393,6 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-status-info: var(--wb-palette-brand-8);
   --wb-status-warning-soft: var(--wb-palette-orange-1);
   --wb-status-error-soft: var(--wb-palette-red-1);
-   
-
 
   --wb-status-success-soft: var(--wb-palette-green-1);
   --wb-sidebar-bg: var(--wb-color-bg-primary-default);
@@ -443,41 +408,18 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-badge-success-bg: var(--wb-palette-green-1);
   --wb-badge-success-fg: var(--wb-color-text-success-active);
   --wb-accent-unread: var(--wb-palette-brand-8);
-   
-
 
   --wb-bg-pill-active: rgba(0, 0, 0, 0.75);
   --wb-bg-pill-active-hover: rgba(0, 0, 0, 0.82);
-   
-
 
   --wb-pill-active-fg: var(--wb-palette-white-100);
-   
+
   --wb-toggle-knob: var(--wb-palette-white-100);
   --wb-bg-pill-hover: #fafafa;
   --wb-task-starter-trigger-bg-hover: #ebebeb;
   --wb-quick-action-item-bg-hover: #ebebeb;
   --wb-quick-action-item-border-hover: #e5e5e5;
   --wb-border-drag-indicator: var(--wb-palette-brand-8);
-   
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   --wb-text: var(--wb-color-text-primary);
   --wb-text-primary: var(--wb-color-text-primary);
@@ -485,10 +427,9 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-text-disabled: var(--wb-color-text-disabled);
   --wb-text-low: var(--wb-color-text-tertiary);
   --wb-bg-surface: var(--wb-bg-elevated);
-   
 
   --wb-font-sans: var(--wb-font);
-   
+
   --wb-radius: var(--wb-radius-md);
 }
 
@@ -552,7 +493,7 @@ body.dark,
   --wb-status-info: var(--wb-color-text-brand-default);
   --wb-status-warning-soft: color-mix(in srgb, var(--wb-color-text-warning-default) 18%, transparent);
   --wb-status-error-soft: color-mix(in srgb, var(--wb-color-text-error-default) 18%, transparent);
-   
+
   --wb-status-success-soft: color-mix(in srgb, var(--wb-color-text-success-default) 18%, transparent);
   --wb-sidebar-bg: var(--wb-palette-gray-3);
   --wb-sidebar-border: var(--wb-palette-gray-5);
@@ -569,7 +510,6 @@ body.dark,
   --wb-accent-unread: var(--wb-color-text-brand-default);
   --wb-bg-pill-active: rgba(255, 255, 255, 0.18);
   --wb-bg-pill-active-hover: rgba(255, 255, 255, 0.22);
-   
 
   --wb-pill-active-fg: var(--wb-color-text-primary);
   --wb-toggle-knob: var(--wb-palette-black-90);
@@ -580,17 +520,8 @@ body.dark,
   --wb-border-drag-indicator: var(--wb-color-text-brand-default);
 }
 
- 
-
-
-
-
-
-
-
- 
 :root {
-   
+
   --wb-rem-scale: 1;
   --wb-spacing-0: 0;
   --wb-spacing-1: 2px;
@@ -607,15 +538,6 @@ body.dark,
   --wb-spacing-12: 64px;
 }
 
- 
-
-
-
-
-
-
-
- 
 :root {
   --wb-radius-none: 0;
   --wb-radius-xs: 2px;
@@ -627,15 +549,6 @@ body.dark,
   --wb-radius-full: 9999px;
 }
 
- 
-
-
-
-
-
-
-
- 
 :root {
   --wb-font-code-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --wb-font-mono: var(--wb-font-code-family);
@@ -665,15 +578,6 @@ body.dark,
   --wb-font-code-weight: 400;
 }
 
- 
-
-
-
-
-
-
-
- 
 :root {
   --wb-shadow-none: none;
   --wb-shadow-sm: none;
@@ -683,21 +587,6 @@ body.dark,
   --wb-shadow-popover: none;
   --wb-shadow-input: none;
 }
-
- 
-
-
-
-
-
-
-
- 
- 
-
-
-
-
 
 :root {
   --wb-motion-duration-fast: 120ms;
@@ -723,15 +612,6 @@ body.dark,
   }
 }
 
- 
-
-
-
-
-
-
-
- 
 :root {
   --wb-size-control-sm: 24px;
   --wb-size-control-md: 32px;
@@ -742,15 +622,6 @@ body.dark,
   --wb-icon-size-xl: 24px;
 }
 
- 
-
-
-
-
-
-
-
- 
 :root {
   --wb-colleagues-layer-chat-float: 900;
   --wb-colleagues-layer-chat-menu: 2;
@@ -767,31 +638,11 @@ body.dark,
   --wb-colleagues-layer-confirm-top: 1600;
 }
 
- 
-
-
-
-
-
-
-
-
-
 [data-theme="dark"] body,
 [data-theme="dark"] html {
   background-color: var(--wb-bg-primary, #1f1f1f) !important;
   color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
 }
-
- 
-
-
-
-
-
-
-
-
 
 [data-theme="dark"][data-theme-name="ninide-dark"],
 [data-theme="dark"]:not([data-theme-name]) {
@@ -804,7 +655,6 @@ body.dark,
   --subtle-bg: #2d2d2d;
   --pill-bg: #2f2f2f;
   --tooltip-bg: #3a3a3a;
-   
 
   --wb-bg-primary: #1f1f1f !important;
   --wb-bg-secondary: #141414 !important;
@@ -834,12 +684,6 @@ body.dark,
   color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
-
- 
-
-
-
-
 
 [data-theme="dark"] .email-composer input,
 [data-theme="dark"] .email-composer textarea,
@@ -946,7 +790,6 @@ body.dark,
   color: rgba(254, 215, 170, 0.95) !important;
 }
 
-
 [data-theme="dark"] input::placeholder,
 [data-theme="dark"] textarea::placeholder {
   color: rgba(255, 255, 255, 0.40) !important;
@@ -956,22 +799,13 @@ body.dark,
   color-scheme: dark;
 }
 
- 
-
-
-
-
-
-
-
 :root {
-   
+
   --wb-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --wb-ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
   --wb-ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
   --wb-ease-spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-   
   --wb-duration-instant: 80ms;
   --wb-duration-fast: var(--wb-motion-duration-fast);
   --wb-duration-base: var(--wb-motion-duration-base);
@@ -979,7 +813,6 @@ body.dark,
   --wb-duration-slow: var(--wb-motion-duration-slow);
   --wb-duration-slower: 540ms;
 
-   
   --wb-transition-fade: opacity var(--wb-duration-base) var(--wb-ease-out-expo);
   --wb-transition-slide: transform var(--wb-duration-medium) var(--wb-ease-out-expo),
                          opacity var(--wb-duration-medium) var(--wb-ease-out-expo);
@@ -1000,16 +833,9 @@ body.dark,
   }
 }
 
- 
-
-
-
 body {
   zoom: var(--wb-rem-scale, 1);
 }
-
- 
-
 
 :root[data-reduce-motion="true"] *,
 :root[data-reduce-motion="true"] *::before,
@@ -1019,8 +845,6 @@ body {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
-
- 
 
 :root {
   --wb-focus-shadow: none;

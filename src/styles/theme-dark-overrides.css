@@ -1,14 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/theme-dark-overrides.css
+ *  Styles: Dark-theme structural surface overrides ([data-theme="dark"]) for sidebar, main shell, and chat containers.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-theme.
+ *  Integration: Define dark-mode palette values in src/styles/globals.css; keep only structural dark-mode selectors here.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-
-
- 
 [data-theme="dark"] .email-toolbar select,
 [data-theme="dark"] .email-toolbar input,
 [data-theme="dark"] .email-composer input,
@@ -31,7 +27,6 @@
   border-color: var(--email-line, var(--wb-border-default));
 }
 
- 
 [data-theme="dark"] .email-panel,
 [data-theme="dark"] .email-layout,
 [data-theme="dark"] .email-search-filters,
@@ -71,7 +66,6 @@
   background: var(--surface-secondary, var(--wb-bg-hover));
 }
 
- 
 [data-theme="dark"] .email-capability-status .is-ready,
 [data-theme="dark"] .email-provider-diagnostic__accounts span.is-ready,
 [data-theme="dark"] .email-action-center__review--is-accepted {
@@ -97,7 +91,6 @@
   border-color: color-mix(in srgb, var(--wb-status-error) 35%, transparent);
 }
 
- 
 [data-theme="dark"] .email-primary,
 [data-theme="dark"] .email-connection-actions button,
 [data-theme="dark"] .email-connection-warning button,
@@ -108,14 +101,6 @@
   border-color: var(--wb-border-default);
 }
 
- 
-
-
-
-
-
-
-
 [data-theme="dark"] .sidebar {
   background: var(--ninide-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-bg-elevated, rgb(42, 42, 42))));
 }
@@ -123,23 +108,14 @@
 [data-theme="dark"] .sidebar__nav {
   background: transparent;
 }
-[data-theme="dark"] .sidebar__nav-item:hover,
-[data-theme="dark"] .sidebar__nav-item--active {
-  background: var(--wb-bg-hover);
-}
 [data-theme="dark"] .sidebar__icon-btn {
   color: var(--wb-text-medium);
 }
-[data-theme="dark"] .sidebar__icon-btn:hover {
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
-}
- 
+
 [data-theme="dark"] .app__main {
   background: var(--wb-bg-base, rgb(31, 31, 31));
 }
 
- 
 [data-theme="dark"] .chatview__scroll,
 [data-theme="dark"] .chatview__main {
   background: var(--wb-bg-base, rgb(31, 31, 31));
@@ -159,15 +135,9 @@
   border-color: var(--wb-border-default);
 }
 
- 
 [data-theme="dark"] .status-indicator--empty {
   background: transparent;
 }
-
-
- 
-
-
 
 [data-theme="dark"] .msg--assistant .msg__bubble {
   background: rgba(255, 255, 255, 0.06);

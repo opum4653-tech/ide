@@ -14,8 +14,8 @@
 
 import { createPortal } from "react-dom";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileTextIcon, FolderIcon, AtIcon } from "@ninide/ui-primitives/icons";
 import { Skeleton } from "@ninide/ui-primitives";
+import { FileIcon } from "@/lib/files/file-icons";
 import { workspaceSearch, type NinIDEWorkspaceHit } from "@/lib/agent/pi-client";
 
 export interface MentionPickerProps {
@@ -120,8 +120,11 @@ export const MentionPicker = memo(function MentionPicker({
     if (!anchorRect) return { display: "none" };
     return {
       position: "fixed",
-      top: anchorRect.top - 340,
+      bottom: Math.max(8, window.innerHeight - anchorRect.top + 8),
+      top: "auto",
       left: anchorRect.left,
+      width: anchorRect.width,
+      maxHeight: Math.min(320, Math.max(120, anchorRect.top - 16)),
       zIndex: 1100,
     };
   }, [anchorRect]);
@@ -129,50 +132,47 @@ export const MentionPicker = memo(function MentionPicker({
   if (!open) return null;
 
   return createPortal(
-    <div className="mention-picker" style={style} role="listbox" aria-label="Workspace search">
-      <div className="mention-picker__header">
-        <span className="mention-picker__icon" aria-hidden="true">
-          <AtIcon size="sm" />
-        </span>
-        <span className="mention-picker__query">
-          {query || "Search files / folders"}
-        </span>
-        {loading && <span className="mention-picker__loading" aria-label="Searching"><Skeleton width={64} /></span>}
-      </div>
-      <div className="mention-picker__list" ref={listRef}>
+    <div
+      className="composer-suggestion-menu"
+      style={style}
+      role="listbox"
+      aria-label="Workspace search"
+    >
+      <div className="composer-suggestion-menu__list" ref={listRef}>
         {loading && hits.length === 0 && (
-          <div className="mention-picker__loading" role="status" aria-busy="true">
-            <Skeleton count={4} height={22} />
+          <div className="composer-suggestion-menu__empty" role="status" aria-busy="true">
+            <Skeleton count={4} height={24} />
           </div>
         )}
         {hits.length === 0 && !loading && (
-          <div className="mention-picker__empty">No matches found</div>
+          <div className="composer-suggestion-menu__empty">No matches found</div>
         )}
-        {hits.map((hit, i) => (
-          <button
-            key={hit.absPath}
-            type="button"
-            data-idx={i}
-            role="option"
-            aria-selected={i === activeIndex}
-            className={
-              "mention-picker__item" + (i === activeIndex ? " mention-picker__item--active" : "")
-            }
-            onMouseEnter={() => setActiveIndex(i)}
-            onClick={() => onSelect(hit)}
-          >
-            <span className="mention-picker__kind-icon" aria-hidden="true">
-              {hit.kind === "folder" ? <FolderIcon size="sm" /> : <FileTextIcon size="sm" />}
-            </span>
-            <span className="mention-picker__path">{hit.path}</span>
-            <span className="mention-picker__kind">{hit.kind}</span>
-          </button>
-        ))}
-      </div>
-      <div className="mention-picker__footer">
-        <span><kbd>↑↓</kbd> Navigate</span>
-        <span><kbd>Enter</kbd> Select</span>
-        <span><kbd>Esc</kbd> Close</span>
+        {hits.map((hit, i) => {
+          const name = hit.path.replace(/\\/g, "/").split("/").pop() || hit.path;
+          return (
+            <button
+              key={hit.absPath}
+              type="button"
+              data-idx={i}
+              role="option"
+              aria-selected={i === activeIndex}
+              className={
+                "composer-suggestion-menu__item" +
+                (i === activeIndex ? " composer-suggestion-menu__item--active" : "")
+              }
+              onMouseEnter={() => setActiveIndex(i)}
+              onClick={() => onSelect(hit)}
+            >
+              <FileIcon
+                fileName={name}
+                kind={hit.kind === "folder" ? "directory" : "file"}
+              />
+              <span className="composer-suggestion-menu__primary">{name}</span>
+              <span className="composer-suggestion-menu__secondary">{hit.path}</span>
+              <span className="composer-suggestion-menu__meta">{hit.kind}</span>
+            </button>
+          );
+        })}
       </div>
     </div>,
     document.body,

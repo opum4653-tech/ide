@@ -9,6 +9,7 @@
 
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocale } from "@ninide/ui-locale/client";
 import {
   normalizePreviewUrl,
   previewTitle,
@@ -30,7 +31,8 @@ interface BrowserPreviewProps {
 }
 
 export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
-   
+  const locale = useLocale();
+  const t = useCallback((key: string) => locale.t(key), [locale]);
   const initialSafe = normalizePreviewUrl(url);
   const [input, setInput] = useState(url);
    
@@ -124,20 +126,20 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
   const canGoForward = cursor >= 0 && cursor < history.length - 1;
 
   const frameTitle = useMemo(
-    () => (current ? previewTitle(current) : "网页预览"),
-    [current],
+    () => (current ? previewTitle(current) : t("browserPreview.title")),
+    [current, t],
   );
 
   return (
-    <div className="browser-preview" role="region" aria-label="网页预览">
+    <div className="browser-preview" role="region" aria-label={t("browserPreview.title")}>
       <div className="browser-preview__toolbar">
         <button
           type="button"
           className="browser-preview__nav-btn"
           onClick={goBack}
           disabled={!canGoBack}
-          title="后退"
-          aria-label="后退"
+          title={t("browserPreview.back")}
+          aria-label={t("browserPreview.back")}
         >
           <ChevronLeftIcon size="sm" />
         </button>
@@ -146,8 +148,8 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
           className="browser-preview__nav-btn"
           onClick={goForward}
           disabled={!canGoForward}
-          title="前进"
-          aria-label="前进"
+          title={t("browserPreview.forward")}
+          aria-label={t("browserPreview.forward")}
         >
           <ChevronRightIcon size="sm" />
         </button>
@@ -156,8 +158,8 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
           className="browser-preview__nav-btn"
           onClick={refresh}
           disabled={!current}
-          title="刷新"
-          aria-label="刷新"
+          title={t("browserPreview.refresh")}
+          aria-label={t("browserPreview.refresh")}
         >
           <RefreshCwIcon size="sm" />
         </button>
@@ -165,12 +167,12 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
           className="browser-preview__input"
           type="text"
           value={input}
-          placeholder="输入网址预览(https://…)"
+          placeholder={t("browserPreview.placeholder")}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleGo();
           }}
-          aria-label="预览网址"
+          aria-label={t("browserPreview.urlLabel")}
         />
         <button
           type="button"
@@ -178,15 +180,15 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
           onClick={handleGo}
           disabled={!normalized}
         >
-          预览
+          {t("browserPreview.go")}
         </button>
         <button
           type="button"
           className="browser-preview__nav-btn"
           onClick={openExternal}
           disabled={!current}
-          title="用系统浏览器打开"
-          aria-label="用系统浏览器打开"
+          title={t("browserPreview.openExternal")}
+          aria-label={t("browserPreview.openExternal")}
         >
           <OpenExternalIcon size="sm" />
         </button>
@@ -203,8 +205,8 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
       ) : (
         <div className="browser-preview__empty">
           {input.trim()
-            ? "该网址不可预览(仅允许 http/https 公网地址,拒绝本地/内网)。"
-            : "输入一个 https 网址以预览。"}
+            ? t("browserPreview.invalidUrl")
+            : t("browserPreview.emptyHint")}
         </div>
       )}
     </div>

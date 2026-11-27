@@ -22,14 +22,6 @@ export type { SlotMap };
 declare module "@ninide/ui-slots" {
   interface SlotMap {
      
-
-
-
-
-
-
-    "overlay.about": { kind: "single"; scope: "root" };
-     
     "overlay.folder-trust": { kind: "single"; scope: "root" };
      
 
@@ -40,13 +32,13 @@ declare module "@ninide/ui-slots" {
   }
 }
 
-export { AboutDialog } from "./AboutDialog";
-
 export { CasdoorSignInDialog } from "./CasdoorSignInDialog";
 export type { CasdoorSignInDialogProps } from "./CasdoorSignInDialog";
 
 export { ConfirmDialog } from "./ConfirmDialog";
 export type { ConfirmTone } from "./ConfirmDialog";
+
+export { GlobalWarningDialog, type GlobalWarningDialogProps } from "./global";
 
 export { FeedbackDialog } from "./FeedbackDialog";
 

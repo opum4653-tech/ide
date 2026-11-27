@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/scrollbars.css
+ *  Styles: VS Code-style unified custom scrollbar styling across editors, sidebars, panels, dropdowns, and modals.
+ *  Controllers / Consumers: src/styles/globals.css; scrollbar skill (.agents/skills/scrollbar/SKILL.md).
+ *  Integration: All scrollable containers must inherit these rules or use --wb-scrollbar-thumb* tokens from src/styles/globals.css; do not define separate scrollbar CSS.
+ *--------------------------------------------------------------------------------------------*/
+
 * {
   scrollbar-color: transparent transparent;
   scrollbar-width: thin;

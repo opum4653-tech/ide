@@ -142,7 +142,7 @@ export function SkillDetailModal({ skill, installed = [], onClose, onInstalled, 
           {null}
           {loading ? (
             <div className="sk-detail-loading" aria-busy="true">
-              <Skeleton count={5} />
+              <Skeleton count={5} height={18} />
             </div>
           ) : mode === "code" ? (
             <pre className="sk-detail-code"><code>{rawMd}</code></pre>

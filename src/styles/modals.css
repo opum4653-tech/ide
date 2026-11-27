@@ -1,11 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/modals.css
+ *  Styles: SINGLE SOURCE OF TRUTH for all modal, confirmation, and warning dialog overlays, headers, bodies, and button footers.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-dialogs; src/ninide/workbench/ui/ninide-ui-primitives.
+ *  Integration: All dialogs MUST use @ninide/ui-dialogs and styles in this file. Never create duplicate modal CSS elsewhere; keep footer action buttons side-by-side (flex-wrap: nowrap).
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
- 
 .question-inline {
   margin: 0 auto 8px;
   width: min(640px, 100%);
@@ -74,7 +73,6 @@
 }
 .question-inline__option--selected {
   border-color: var(--wb-border-default);
-   
 
   background: var(--wb-bg-active, rgba(0, 0, 0, 0.08));
   color: var(--wb-text-strong);
@@ -101,8 +99,6 @@
   border-top: 1px solid var(--wb-border-default);
 }
 
-
- 
 .request-modal-overlay {
   position: fixed;
   inset: 0;
@@ -175,7 +171,7 @@
 .request-modal__icon svg { position: relative; z-index: 1; }
 .request-modal__icon--permission { color: var(--wb-status-warning, #c2410c); }
 .request-modal__icon--question { color: var(--wb-brand, #00a884); }
- 
+
 .request-modal--info { }
 .request-modal--warning { }
 .request-modal--danger { }
@@ -246,7 +242,6 @@
 .request-modal__custom-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--wb-border-default); border-radius: 9px; outline: none; color: var(--wb-text-strong); background: var(--wb-bg-secondary); font-size: 12px; }
 .request-modal__custom-input:focus { border-color: var(--wb-brand); }
 
- 
 .request-modal--prompt { width: min(520px, calc(100vw - 32px)); }
 .request-modal--prompt .request-modal__head { padding-bottom: 16px; }
 .request-modal__input {
@@ -302,12 +297,21 @@
   font-size: 11px;
   letter-spacing: 0.01em;
 }
-.request-modal__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.request-modal__actions {
+  margin-left: auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
 .request-modal .btn {
   min-height: 36px;
   padding: 7px 16px;
   border-radius: 9px;
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-weight: 550;
   transition: all .15s cubic-bezier(.22, 1, .36, 1);
 }
@@ -336,8 +340,6 @@
   transform: translateY(-1px);
 }
 
-
- 
 .request-modal--sm { width: min(440px, calc(100vw - 32px)); }
 .request-modal--md { width: min(560px, calc(100vw - 32px)); }
 .request-modal--lg { width: min(720px, calc(100vw - 32px)); }
@@ -413,10 +415,9 @@
 .request-modal__body--divided {
   border-top: 1px solid var(--wb-border-default);
 }
- 
+
 .request-modal__head-meta + .request-modal__identity .request-modal__title { white-space: normal; }
 
- 
 .kbhelp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -471,7 +472,6 @@
 }
 .kbhelp-grid__dl dd { margin: 0; color: var(--wb-text-strong); }
 
- 
 .mshell-field {
   display: flex;
   flex-direction: column;
@@ -567,19 +567,6 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   color: var(--wb-status-error, #e5484d);
   border-color: var(--wb-status-error, #e5484d);
 }
-
- 
-
-
-
-
-
- 
-
-
-
-
-
 
 .kbd-shortcuts-overlay {
   position: fixed;
@@ -694,7 +681,6 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   font-size: 13px;
 }
 
- 
 .about-dialog__overlay {
   position: fixed;
   inset: 0;
@@ -817,7 +803,6 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   filter: brightness(1.05);
 }
 
- 
 .trust-dialog__overlay {
   position: fixed;
   inset: 0;
@@ -889,13 +874,11 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   margin-top: 18px;
 }
 
- 
 .request-modal--question,
 .request-modal--permission {
   width: min(480px, calc(100vw - 32px));
 }
 
- 
 .conversation-search-modal__item:has(.conversation-search-modal__item-body) {
   align-items: flex-start;
 }
@@ -942,13 +925,16 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   color: var(--wb-text-tertiary);
 }
 
- 
 .casdoor-signin .request-modal__body { padding-top: 4px; }
 .casdoor-signin__lead {
   margin: 0 0 14px;
   font-size: 12.5px;
   line-height: 19px;
   color: var(--wb-text-medium);
+}
+.casdoor-signin__lead[aria-busy="true"] {
+  display: flex;
+  align-items: center;
 }
 .casdoor-signin__form,
 .casdoor-signin__profile {

@@ -132,7 +132,6 @@ export function useAppShellRuntime(): AppShellRuntime {
    
   const [casdoorSession, setCasdoorSession] = useState<CasdoorSessionView | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
    
    
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -450,29 +449,18 @@ export function useAppShellRuntime(): AppShellRuntime {
         const ws = registry.items;
         sessionsStore.getState().setIndependent(independent);
         sessionsStore.getState().setWorkspaces(ws);
+        await Promise.all(
+          ws
+            .filter((w) => w.cwd && w.cwd !== result.cwd)
+            .map(async (w) => {
+              const list = await piListSessions(w.cwd).catch(() => null);
+              if (list) sessionsStore.getState().setWorkspaceSessions(w.cwd, list);
+            }),
+        );
+        sessionsStore.getState().setCurrent(null);
         sessionsStore.getState().setLoading(false);
         setWorkspaces(ws);
-        const persistedActive = readPersistedActiveSession();
-        if (persistedActive) {
-          let entry = independent.find((item) => item.sessionId === persistedActive.sessionId);
-          if (!entry && persistedActive.cwd && persistedActive.cwd !== result.cwd) {
-            const ws_sessions = await piListSessions(persistedActive.cwd);
-            sessionsStore.getState().setWorkspaceSessions(persistedActive.cwd, ws_sessions);
-            entry = ws_sessions.find((item) => item.sessionId === persistedActive.sessionId);
-          }
-          if (entry) {
-            sessionsStore.getState().setCurrent(entry.sessionId);
-            sessionStore.getState().setSession(entry.sessionId);
-            sessionStore.getState().setHistoryLoading(entry.sessionId, true);
-            try {
-              await piLoadSession(entry.sessionId, entry.cwd ?? persistedActive.cwd);
-              const entries = await agentSessionMessages(entry.sessionId);
-              const { messages: history } = sessionEntriesToChatMessages(entries);
-              useSessionStore.getState().loadHistoryMessages(entry.sessionId, history as unknown as import("@/stores/session-store").ChatMessage[]);
-            } catch (e) { sessionStore.getState().setError(friendlyError(e)); }
-            finally { sessionStore.getState().setHistoryLoading(entry.sessionId, false); }
-          } else { localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY); }
-        }
+        try { localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY); } catch {}
         const providers = await providersList();
         const providerOptions = flattenModels(providers);
         setModels(providerOptions);
@@ -516,7 +504,7 @@ export function useAppShellRuntime(): AppShellRuntime {
   }, [currentSessionId, extensionTextBySession]);
 
   useEffect(() => {
-    try { if (!currentSessionId) return; localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify({ sessionId: currentSessionId, cwd: currentEntry?.cwd ?? cwdRef.current } satisfies PersistedActiveSession)); } catch {}
+    // App always starts fresh on Home / New Chat instead of restoring the last closed session.
   }, [currentEntry?.cwd, currentSessionId]);
 
   const initCwd = init?.cwd ?? "";
@@ -532,6 +520,14 @@ export function useAppShellRuntime(): AppShellRuntime {
           sessionsStore.getState().setIndependent(list);
           sessionsStore.getState().setWorkspaces(registry.items);
           setWorkspaces(registry.items);
+          await Promise.all(
+            registry.items
+              .filter((w) => w.cwd && w.cwd !== initCwd)
+              .map(async (w) => {
+                const wsSessions = await piListSessions(w.cwd).catch(() => null);
+                if (!cancelled && wsSessions) sessionsStore.getState().setWorkspaceSessions(w.cwd, wsSessions);
+              }),
+          );
         } catch (e) { appLogger.warn("sidebar.refresh.failed", { err: String(e) }); }
       })();
     }, 200);
@@ -1032,10 +1028,10 @@ export function useAppShellRuntime(): AppShellRuntime {
   return {
     init, initError, apiReady: init?.auth.ready ?? false,
     toastQueue, dismissToast,
-    settingsOpen, settingsSection, shortcutsOpen, searchOpen, aboutOpen, trustRequest, placeholderView,
+    settingsOpen, settingsSection, shortcutsOpen, searchOpen, trustRequest, placeholderView,
     canNavigateBack: navigationHistory.index > 0,
     canNavigateForward: navigationHistory.index < navigationHistory.entries.length - 1,
-    setSettingsOpen, setShortcutsOpen, setSearchOpen, setAboutOpen, setTrustRequest, setPlaceholderView,
+    setSettingsOpen, setShortcutsOpen, setSearchOpen, setTrustRequest, setPlaceholderView,
     setSettingsSection,
     feedbackOpen, setFeedbackOpen,
     signInOpen, setSignInOpen, openSignIn, setCasdoorSession,

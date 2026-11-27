@@ -102,7 +102,15 @@ function ToolbarDropdown({
       >
         {trigger}
       </button>
-      {isOpen && <div className="atm-chip-dropdown__menu">{children}</div>}
+      {isOpen && (
+        <div
+          className="atm-chip-dropdown__menu ninide-dropdown"
+          data-placement="bottom"
+          data-ready="true"
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }

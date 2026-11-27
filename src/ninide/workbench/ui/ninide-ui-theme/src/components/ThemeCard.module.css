@@ -1,10 +1,9 @@
- 
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-theme/src/components/ThemeCard.module.css
+ *  Styles: Scoped component styles for ThemeCard (ThemeCard.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-theme/src/components/ThemeCard.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .row {
   display: flex;
@@ -54,8 +53,6 @@
   font-weight: 700;
   font-size: 13px;
 }
-
- 
 
 .chip {
   display: flex;

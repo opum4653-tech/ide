@@ -68,4 +68,33 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
     const input = recordValue(args, "permission_save payload");
     return (await import("../agent/agent-permission-bridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
   });
+  ipcMain.handle("permission:get-scope", async () => {
+    const { getExecutionScope } = await import("../agent/execution-scope");
+    return { scope: getExecutionScope() };
+  });
+  ipcMain.handle("permission:set-scope", async (_e, args: { scope?: unknown }) => {
+    const { setExecutionScope } = await import("../agent/execution-scope");
+    return { scope: setExecutionScope(args?.scope) };
+  });
+
+  void import("./channel-router").then(async ({ registerIpcChannel }) => {
+    const { ProxyChannel } = await import("../../../src/ninide/base/parts/ipc/common/ipc");
+    registerIpcChannel(
+      "permission",
+      ProxyChannel.fromService({
+        async getScope() {
+          const { getExecutionScope } = await import("../agent/execution-scope");
+          return { scope: getExecutionScope() };
+        },
+        async setScope(arg: { scope?: unknown } | unknown) {
+          const { setExecutionScope } = await import("../agent/execution-scope");
+          const raw =
+            arg && typeof arg === "object" && "scope" in arg
+              ? (arg as { scope?: unknown }).scope
+              : arg;
+          return { scope: setExecutionScope(raw) };
+        },
+      }),
+    );
+  });
 }

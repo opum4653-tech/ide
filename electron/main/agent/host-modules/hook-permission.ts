@@ -21,6 +21,11 @@
 
 import { resolvePermissionAction } from "@ninide/auth-permission";
 import { agentPermissionBridge } from "../agent-permission-bridge";
+import {
+  evaluateExecutionScope,
+  extractTargetPathFromToolRequest,
+  getExecutionScope,
+} from "../execution-scope";
 type HookPermissionDecision = any;
 type HookPermissionRequest = any;
 
@@ -98,6 +103,51 @@ async function requestHookPermission(title: string, message: string, request?: a
   if (persistentDecision === "allow") return "allow";
    
   const gated = modeGate(currentMode, request.toolName, undefined);
+  const scope = getExecutionScope();
+  const targetPath = extractTargetPathFromToolRequest(request);
+  const registry = state.context?.get("workspaceRegistry") as
+    | { list: () => ReadonlyArray<{ path: string }> }
+    | undefined;
+  const projectRoots: string[] = [];
+  if (state.cwd) projectRoots.push(state.cwd);
+  if (registry) {
+    for (const ws of registry.list()) {
+      if (ws.path) projectRoots.push(ws.path);
+    }
+  }
+  const scopeEval = evaluateExecutionScope({
+    scope,
+    toolName: request.toolName ?? "",
+    targetPath,
+    projectRoots,
+  });
+  if (scopeEval.decision === "deny") {
+    return "deny";
+  }
+  if (scopeEval.decision === "ask") {
+    message = message || scopeEval.reason || message;
+    return new Promise<any>((resolvePromise) => {
+      const requestId = `${sessionId}:hook-permission:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+      state.pendingUiRequests.set(requestId, {
+        kind: "permission",
+        sessionId,
+        permission: request,
+        resolve: (value) => {
+          if (value && typeof value === "object" && "decision" in value) resolvePromise(value.decision as any);
+          else resolvePromise(value === true ? "allow" : "deny");
+        },
+      });
+      emitPluginEvent("session/permission", { requestId, sessionId, title, hasMessage: Boolean(message), source: "hook", toolName: request.toolName, optionCount: 3 });
+      emitRendererEvent("pi://permission", {
+        requestId, sessionId, toolCallId: "", title, message, source: "hook", toolKind: request.toolName,
+        options: [
+          { optionId: "allow", kind: "allow", title: "Allow Once" },
+          { optionId: "allow_always", kind: "allow_always", title: "Always Allow" },
+          { optionId: "deny", kind: "deny", title: "Deny" },
+        ],
+      });
+    });
+  }
   if (gated === "allow") return "allow";
   if (gated === "ask" && !message) {
     message = `计划模式限制：工具「${request.toolName}」需要确认`;

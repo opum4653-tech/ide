@@ -168,6 +168,12 @@ const MAIN_CRASH_DUMP_DIR = getCrashpadDir() ?? join(app.getPath("userData"), "c
 
 
 
+import { installAppTray, type AppTrayHandle } from "./tray";
+
+if (process.platform === "win32") {
+  app.setAppUserModelId("com.ninide.desktop");
+}
+
 installMainCrashHandlers({ crashpadDir: MAIN_CRASH_DUMP_DIR });
 
  
@@ -212,6 +218,7 @@ const preloadPath = preloadCandidates.find((path) => existsSync(path)) ?? preloa
 let mainWindow: BrowserWindow | null = null;
 let harnessServer: HarnessServer | null = null;
 let autoUpdaterHandle: AutoUpdaterHandle | null = null;
+let appTrayHandle: AppTrayHandle | null = null;
  
  
  
@@ -306,6 +313,13 @@ installAppLifecycle({
       autoUpdaterHandle = installAutoUpdater();
       void autoUpdaterHandle.trigger();
     }
+    if (!appTrayHandle) {
+      appTrayHandle = installAppTray({
+        mainDirname,
+        getMainWindow: () => mainWindow,
+        onCheckForUpdates: autoUpdaterHandle ? () => void autoUpdaterHandle?.trigger() : undefined,
+      });
+    }
   },
   bootBackgroundServices,
   onBeforeQuit: () => {
@@ -317,6 +331,8 @@ installAppLifecycle({
     }
     autoUpdaterHandle?.stop();
     autoUpdaterHandle = null;
+    appTrayHandle?.destroy();
+    appTrayHandle = null;
   },
 });
 

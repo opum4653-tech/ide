@@ -307,38 +307,10 @@ async function listWorkspaces(): Promise<WorkspaceProjection[]> {
 	const discovered = await listPiWorkspaces();
 	const registry = await waitForWorkspaceRegistry();
 	if (!registry) {
-		return discovered.map((entry) => ({
-			workspaceId: entry.cwd,
-			cwd: entry.cwd,
-			path: entry.cwd,
-			title: entry.cwd.split(/[\\/]/u).pop() || entry.cwd,
-			sessionCount: entry.sessionCount,
-			sessionIds: [],
-			createdAt: "",
-			updatedAt: "",
-			lastTitle: entry.lastTitle,
-			archivedSessionIds: [],
-		}));
+		return [];
 	}
 	await registry.ready();
 	const sessionEntries = await listAllPiSessions();
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
 	const archived = new Set(registry.archivedSessionIds);
 	const sessionsByPath = new Map<string, typeof sessionEntries>();
 	for (const session of sessionEntries) {
@@ -349,13 +321,6 @@ async function listWorkspaces(): Promise<WorkspaceProjection[]> {
 			sessionsByPath.set(cwd, bucket);
 		}
 		bucket.push(session);
-	}
-	for (const entry of discovered) {
-		try {
-			await registry.create(entry.cwd);
-		} catch {
-			 
-		}
 	}
 	return registry.list().map((workspace) => {
 		const discoveredEntry = discovered.find((entry) => entry.cwd === workspace.path);

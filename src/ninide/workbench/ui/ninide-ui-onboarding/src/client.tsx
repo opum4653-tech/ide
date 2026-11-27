@@ -72,9 +72,35 @@ export const DEFAULT_ONBOARDING_STEPS: OnboardingStep[] = [
 
 function OnboardingWizardSurface() {
    
+
    
   const [open, setOpen] = useState(true);
+   
+  const [shellReady, setShellReady] = useState(false);
+
+   
+  useEffect(() => {
+    if (!open) return;
+    let frame = 0;
+    let attempts = 0;
+    const check = () => {
+      attempts += 1;
+      const shell = document.querySelector(".app");
+      const hasContent = Boolean(shell && shell.getBoundingClientRect().height > 0);
+      if (hasContent || attempts > 60) {
+        setShellReady(true);
+        return;
+      }
+      frame = window.requestAnimationFrame(check);
+    };
+    frame = window.requestAnimationFrame(check);
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
+   
   if (!open) return null;
+   
+  if (!shellReady) return null;
   return (
     <OnboardingWizard
       steps={DEFAULT_ONBOARDING_STEPS}

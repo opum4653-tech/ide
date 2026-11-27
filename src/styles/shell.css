@@ -1,12 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/shell.css
+ *  Styles: Top-level application shell grid (.app, .app__body, .app__main, .app__workspace-content, .app__right-sidebar*), and main topbar layout.
+ *  Controllers / Consumers: src/styles/globals.css; src/features/app/AppShell.tsx; src/features/app/RightSidebar.tsx; src/features/app/MainToolbar.tsx.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css; icon-button hover/size rules live in src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
- 
 .app {
   height: 100vh;
   height: 100dvh;
@@ -14,12 +12,12 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  --ninide-right-activitybar-width: 52px;
+  --ninide-right-activitybar-width: 0px;
   --ninide-right-sidebar-width: 320px;
   --ninide-chat-card-width: 800px;
   --ninide-shell-chrome-bg: var(--wb-sidebar-bg, var(--wb-home-bg-primary));
-   
-  background: var(--wb-home-bg-primary);
+
+  background: var(--wb-bg-primary);
   color: var(--wb-text-strong);
 }
 .app__body {
@@ -31,12 +29,10 @@
   position: relative;
   overflow: hidden;
 }
- 
 
 .app__body--collapsed .sidebar {
   display: none;
 }
- 
 
 .workspace-editor-tabs {
   flex: none;
@@ -352,39 +348,25 @@
   min-width: 0;
   -webkit-app-region: no-drag;
 }
- 
 
 .main-topbar__btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--wb-radius-lg);
   color: var(--wb-text-medium);
   transition:
     background var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
     color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
     transform var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
-.main-topbar__btn:hover {
-  background: transparent;
-  color: var(--wb-text-strong);
-}
 .main-topbar__btn:active:not(:disabled) {
-   
+
   transform: scale(0.94);
 }
 .main-topbar__btn:focus-visible {
-  outline: 2px solid var(--wb-brand, #00c29a);
+  outline: 2px solid var(--wb-brand-primary);
   outline-offset: 2px;
-}
-.main-topbar__btn[aria-pressed="true"] {
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
 }
 .main-topbar__title {
   margin-left: 8px;
@@ -397,8 +379,6 @@
   text-overflow: ellipsis;
   max-width: 60vw;
 }
- 
-
 
 .main-topbar__title-area {
   display: inline-flex;
@@ -429,7 +409,7 @@
 .main-topbar__title-edit:focus-visible {
   opacity: 1;
 }
- 
+
 .main-topbar__version-pill {
   display: inline-flex;
   align-items: center;
@@ -472,7 +452,6 @@
   border-color: var(--wb-border-focus);
 }
 
- 
 .expert-badge {
   display: inline-flex;
   align-items: center;
@@ -494,13 +473,6 @@
   user-select: none;
 }
 
- 
-
- 
-
-
-
-
 .app__sidebar-shell {
   height: 100%;
   flex: none;
@@ -509,7 +481,7 @@
 .app__sidebar-shell .sidebar {
   width: 100%;
   border-radius: 0 var(--wb-radius-lg, 8px) var(--wb-radius-lg, 8px) 0;
-   
+
   height: auto;
   flex: 1 1 0;
   max-height: 100%;
@@ -522,13 +494,6 @@
   width: 0;
 }
 
- 
-
-
-
-
- 
-
 .app__sidebar-shell[data-resizable-edge="right"] > .app__sidebar-handle[role="separator"] {
   z-index: 30;
 }
@@ -536,18 +501,12 @@
   display: none;
 }
 
- 
-
 .app__body--collapsed .app__sidebar-shell {
   display: none;
 }
 .app__body--settings .app__sidebar-shell {
   display: none;
 }
-
- 
-
-
 
 .main-topbar__breadcrumb {
   display: inline-flex;
@@ -578,4 +537,48 @@
 }
 .main-topbar__breadcrumb-label[aria-current="page"] {
   color: var(--wb-fg-secondary);
+}
+
+/*---------------------------------------------------------------------------------------------
+ *  Workbench shell skeleton — layout-matched loading placeholder.
+ *  Mirrors the `.app__body` grid (sidebar + main) so the first paint has the same shape as the
+ *  finished workbench. The shimmer itself is provided by the official `react-loading-skeleton`
+ *  stylesheet; these rules only control geometry.
+ *--------------------------------------------------------------------------------------------*/
+
+.workbench-skeleton {
+  display: flex;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--wb-bg-primary);
+}
+
+.workbench-skeleton__main {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--wb-bg-primary);
+}
+
+.workbench-skeleton__stage {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.workbench-skeleton__composer {
+  width: min(760px, 100%);
+  margin-top: 12px;
 }

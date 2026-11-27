@@ -1,4 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-mcp/src/InstallPreflightDialog.module.css
+ *  Styles: Scoped component styles for InstallPreflightDialog (InstallPreflightDialog.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-mcp/src/InstallPreflightDialog.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .overlay {
   position: fixed;
   inset: 0;

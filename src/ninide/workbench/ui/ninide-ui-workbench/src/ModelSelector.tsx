@@ -1,12 +1,11 @@
 /// <reference path="./monaco-scrollable-element.d.ts" />
 
-import { AnchorPosition } from "@ninide/base/layout";
+import { DropdownMenu } from "@ninide/ui-primitives";
 import { shortModelLabel } from "@ninide/ui-shared";
 import { ChevronDown, Check, Settings2, Search } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
-
 import { positionPickerMenu, type PickerMenuPosition } from "./picker-menu-layout";
 
  
@@ -89,7 +88,7 @@ export function inferCapabilities(m: ModelOption): CapabilityHint[] {
 
 export type ThinkingLevel = "off" | "low" | "medium" | "high";
 
-const EMPTY_LABEL = "未配置模型";
+const EMPTY_LABEL = "No models configured";
 const MODEL_MENU_MAX_HEIGHT = 12 * 22;
 
 function ModelSelectorMenuContent({
@@ -226,7 +225,7 @@ function ModelSelectorMenuContent({
                     onClick={onOpenSettings}
                   >
                     <Settings2 size={12} strokeWidth={1.75} />
-                    前往设置
+                    Open settings
                   </button>
                 ) : null}
               </li>
@@ -522,45 +521,38 @@ export function ModelSelector({
 
   return (
     <div className="model-selector" ref={rootRef}>
-      <button
-        id={triggerId}
-        ref={triggerRef}
-        title={isAutoModeActive ? "Auto" : rawModelLabel || undefined}
-        className="model-selector__trigger"
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={onTriggerKey}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={menuId}
+      <DropdownMenu
+        open={open}
+        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
+        trigger={
+          <button
+            id={triggerId}
+            ref={triggerRef}
+            title={isAutoModeActive ? "Auto" : rawModelLabel || undefined}
+            className="model-selector__trigger"
+            onKeyDown={onTriggerKey}
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-controls={menuId}
+          >
+            <span className="model-selector__label">{triggerLabel}</span>
+            <ChevronDown size={14} strokeWidth={1.75} className="model-selector__arrow" />
+          </button>
+        }
+        className="model-selector__menu"
+        preferredPosition="above"
+        align="left"
+        maxHeight={MODEL_MENU_MAX_HEIGHT}
+        role="listbox"
+        id={menuId}
+        ariaLabelledBy={triggerId}
+        ariaActiveDescendant={activeId}
+        tabIndex={-1}
+        onKeyDown={onMenuKey}
+        menuRef={menuRef}
       >
-        <span className="model-selector__label">{triggerLabel}</span>
-        <ChevronDown size={14} strokeWidth={1.75} className="model-selector__arrow" />
-      </button>
-      {open && typeof document !== "undefined" && createPortal(
-        <div
-          id={menuId}
-          ref={menuRef}
-          className="model-selector__menu dropdown-menu"
-          role="listbox"
-          aria-labelledby={triggerId}
-          aria-activedescendant={activeId}
-          tabIndex={-1}
-          onKeyDown={onMenuKey}
-          data-placement={
-            menuPosition?.anchorPosition === AnchorPosition.BELOW ? "bottom" : "top"
-          }
-          style={
-            menuPosition
-              ? {
-                  left: menuPosition.left,
-                  top: menuPosition.top,
-                  maxHeight: menuPosition.maxHeight,
-                  visibility: "visible",
-                }
-              : { left: 0, top: 0, maxHeight: MODEL_MENU_MAX_HEIGHT, visibility: "hidden" }
-          }
-        >
           <div className="model-selector__search">
             <Search size={14} strokeWidth={1.75} aria-hidden="true" />
             <input
@@ -597,9 +589,7 @@ export function ModelSelector({
             }
             onActiveIndexChange={setActiveIndex}
           />
-        </div>,
-        document.body,
-      )}
+      </DropdownMenu>
     </div>
   );
 }

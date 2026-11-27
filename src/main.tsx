@@ -111,10 +111,10 @@ window.addEventListener("error", (event) => {
   if (lastWindowErrorKey === key && now - Number((window as unknown as { __lastWindowErrorAt?: number }).__lastWindowErrorAt ?? 0) < 5000) return;
   lastWindowErrorKey = key;
   (window as unknown as { __lastWindowErrorAt?: number }).__lastWindowErrorAt = now;
-  setToast(`运行时报错:${message.slice(0, 160)}`, { kind: "error", id: "window-error", ttlMs: 8000 });
+  setToast(`Runtime error: ${message.slice(0, 160)}`, { kind: "error", id: "window-error", ttlMs: 8000 });
   const sid = useSessionStore.getState().sessionId;
   if (sid && useSessionStore.getState().streaming) {
-    useSessionStore.getState().setError(`同步异常中断了会话:${message.slice(0, 80)}`);
+    useSessionStore.getState().setError(`Session interrupted: ${message.slice(0, 80)}`);
   }
 });
 

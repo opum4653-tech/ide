@@ -78,7 +78,7 @@ const allowedInvokeChannels = new Set([
    
   "mcp:config-path", "mcp:config-read", "mcp:config-save",
   "mcp:delete", "mcp:list", "mcp:status", "mcp:toggle", "mcp:upsert",
-  "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
+  "ninide:channel", "permission:get-scope", "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission:set-scope", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
   "storage:renderer-list", "storage:renderer-read", "storage:renderer-remove", "storage:renderer-write",
   "storage:task-bootstrap", "storage:workspace-bootstrap", "subagents:get-config", "subagents:set-config", "subagents_config_get", "subagents_config_save",
   "weknora:ask", "weknora:list-knowledge-bases", "weknora:status",
@@ -119,7 +119,7 @@ const allowedInvokeChannels = new Set([
   "shellfs:mkdir", "shellfs:open-path", "shellfs:open-url", "shellfs:read-file-base64", "shellfs:read-text", "shellfs:remove", "shellfs:reveal", "shellfs:stat",
   "shellfs:write-text",
    
-  "clipboard:read-text", "clipboard:write-text", "debug:force-reload", "debug:info", "debug:reload", "debug:toggle-devtools", "dialog:open", "dialog:save", "internal_reload", "window:close", "window:is-maximized", "window:minimize", "window:toggle-maximize", "window:set-titlebar-overlay",
+  "app:quit", "clipboard:read-text", "clipboard:write-text", "debug:force-reload", "debug:info", "debug:reload", "debug:toggle-devtools", "dialog:open", "dialog:save", "internal_reload", "window:close", "window:is-maximized", "window:minimize", "window:toggle-maximize", "window:set-titlebar-overlay",
    
   "email:accounts", "email:ack-inbox", "email:action-center-create-reminders", "email:action-center-query", "email:analyses", "email:attachment-download", "email:attachments", "email:audit",
   "email:cancel-pending-send", "email:cancel-processing-plan", "email:cancel-scheduled-send", "email:confirm-processing-plan", "email:contact-projection", "email:create-draft", "email:create-reminder", "email:create-reminders-from-analysis",

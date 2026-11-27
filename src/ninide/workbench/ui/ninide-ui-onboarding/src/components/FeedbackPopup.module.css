@@ -1,4 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-onboarding/src/components/FeedbackPopup.module.css
+ *  Styles: Scoped component styles for FeedbackPopup (FeedbackPopup.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-onboarding/src/components/FeedbackPopup.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .root {
   width: min(400px, calc(100vw - 32px));
   padding: 16px;
@@ -83,7 +89,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
-  border: 1px solid var(--wb-border);
+  border: 0;
   border-radius: var(--wb-radius-md, 8px);
   background: var(--wb-bg-secondary, var(--wb-bg-primary));
   color: var(--wb-fg-primary);
@@ -92,9 +98,10 @@
   resize: vertical;
 }
 
+.textarea:focus,
 .textarea:focus-visible {
   outline: none;
-  border-color: var(--wb-accent);
+  border: 0;
 }
 
 .counter {

@@ -27,6 +27,7 @@ import {
   mcpList,
   skillsList,
 } from "@/lib/agent/pi-client";
+import { Skeleton } from "@ninide/ui-primitives";
 import type { AgentEntry, McpServerEntry, SkillInfo } from "@ninide/shared-types";
 
  
@@ -256,6 +257,19 @@ export function DiscoverPanel({ onLaunch, onToast }: DiscoverPanelProps) {
           </h3>
 
           {null}
+          {loading && !depStatus && (
+            <div className="discover-launcher__deps" role="status" aria-busy="true" aria-label="Checking dependencies">
+              <div className="discover-launcher__deps-label">
+                能力依赖检查：
+                <Skeleton width={96} height={12} borderRadius={4} />
+              </div>
+              <div className="discover-launcher__dep-list">
+                <Skeleton width={132} height={22} borderRadius={999} />
+                <Skeleton width={148} height={22} borderRadius={999} />
+                <Skeleton width={120} height={22} borderRadius={999} />
+              </div>
+            </div>
+          )}
           {hasAnyDeps && (
             <div className="discover-launcher__deps">
               <div className="discover-launcher__deps-label">

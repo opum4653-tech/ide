@@ -1,10 +1,9 @@
- 
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-editor/src/styles/index.css
+ *  Styles: Scoped component styles for index (index.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-editor/src/styles
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 @import "katex/dist/katex.min.css";
 
@@ -141,7 +140,6 @@
   background: var(--wb-accent, #00c29a);
 }
 
- 
 .ob-editor-content p.is-editor-empty:first-child::before,
 .ob-editor-content .is-empty::before {
   content: attr(data-placeholder);

@@ -120,9 +120,10 @@ export function ViewSelector({
       {open && (
         <ul
           ref={menuRef}
-          className="view-selector__menu"
+          className="view-selector__menu ninide-dropdown"
           role="listbox"
           data-placement={placement === AnchorPosition.ABOVE ? "top" : "bottom"}
+          data-ready="true"
         >
           {visible.map((v) => (
             <li key={v.value}>

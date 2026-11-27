@@ -1,12 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/home-widgets.css
+ *  Styles: Home dashboard widget cards, recent workspaces, and starter prompt tiles.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-home.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
- 
 .home__skills {
   display: flex;
   flex-direction: column;
@@ -54,7 +52,6 @@
   transform: translateY(0) scale(.97);
 }
 
- 
 .home__brand-plugin,
 .home__workspace-plugin {
   display: block;
@@ -65,7 +62,6 @@
   display: none;
 }
 
- 
 .skill-recommend-bar {
   display: flex;
   flex-direction: column;
@@ -105,7 +101,6 @@
   line-height: 1;
 }
 
- 
 .home-overview-panel {
   display: flex;
   flex-direction: column;

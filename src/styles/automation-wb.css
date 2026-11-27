@@ -1,9 +1,9 @@
- 
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/automation-wb.css
+ *  Styles: Automation workbench detail pane, cron/trigger editor, and execution output layout.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-automation.
+ *  Integration: Icon-button (.atm-detail-icon-btn) size/hover is controlled in src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .automation-panel,
 .code-buddy-automation,
@@ -92,7 +92,6 @@
   position: static;
 }
 
- 
 .atm-create-btn {
   display: inline-flex;
   align-items: center;
@@ -151,7 +150,6 @@
   .atm-toolbar-actions { flex-wrap: wrap; }
 }
 
- 
 .atm-segmented {
   display: inline-flex;
   align-items: center;
@@ -188,7 +186,6 @@
 }
 .atm-schedule-tabs { align-self: flex-start; margin-bottom: 8px; }
 
- 
 .atm-search-input {
   position: relative;
   width: 200px;
@@ -301,7 +298,6 @@
 .atm-batch-action.atm-batch-delete:hover:not(:disabled) { background: var(--wb-status-error); filter: brightness(0.92); }
 .atm-batch-action.atm-batch-delete:disabled { opacity: 0.5; cursor: not-allowed; }
 
- 
 .atm-empty-state {
   flex: 1 1 auto;
   min-height: 0;
@@ -373,7 +369,6 @@
   font-size: 13px;
 }
 
- 
 .atm-template-section { margin: 8px 0 40px; }
 .atm-template-page {
   margin-top: 4px;
@@ -446,7 +441,6 @@
   text-overflow: ellipsis;
 }
 
- 
 .atm-task-list {
   display: flex;
   flex-direction: column;
@@ -653,7 +647,6 @@
 .atm-row-menu-item:hover { background: var(--atm-surface-hover); }
 .atm-row-menu-item--danger { color: var(--atm-result-failed-text); }
 
- 
 .atm-records-list {
   flex: 1;
   min-height: 0;
@@ -673,7 +666,7 @@
   align-items: center;
   gap: 4px;
   user-select: none;
-   
+
   width: 100%;
   text-align: left;
 }
@@ -683,7 +676,6 @@
 .atm-inbox-row:hover .atm-row-hover-actions { display: flex; }
 .atm-archived { opacity: 1; }
 
- 
 .atm-detail-page {
   display: flex;
   flex-direction: column;
@@ -753,17 +745,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
   color: var(--wb-color-text-secondary);
   cursor: pointer;
   padding: 0;
   transition: color 0.15s;
 }
-.atm-detail-icon-btn:hover:not(:disabled) { background: transparent; color: var(--wb-color-text-primary); }
 .atm-detail-icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .atm-detail-btn-actions { display: flex; align-items: center; gap: 10px; }
 .atm-detail-btn {
@@ -807,7 +793,6 @@
 }
 .atm-detail-content > .atm-modal-body:last-child { padding-right: 28px; }
 
- 
 .atm-modal-body {
   padding: 0;
   overflow-y: auto;
@@ -845,7 +830,6 @@
 .atm-modal-input:focus { border-color: var(--atm-border-focus); }
 .atm-modal-input:disabled { opacity: 0.6; cursor: not-allowed; }
 
- 
 .atm-workspace-input { position: relative; }
 .atm-workspace-input__dropdown {
   position: absolute;
@@ -890,15 +874,13 @@
   text-overflow: ellipsis;
 }
 
- 
 .atm-modal-chat-input {
-  border: 1px solid var(--atm-border);
+  border: 0;
   border-radius: 8px;
   background: var(--atm-surface);
   padding: 12px;
-  transition: border-color 0.15s ease;
 }
-.atm-modal-chat-input:focus-within { border-color: var(--atm-border-focus); }
+.atm-modal-chat-input:focus-within { border: 0; }
 .atm-prompt-textarea {
   width: 100%;
   min-height: 120px;
@@ -989,7 +971,6 @@
 }
 .atm-chip-empty { padding: 10px 12px; font-size: 12px; color: var(--atm-text-muted); }
 
- 
 .atm-frequency-controls {
   display: flex;
   align-items: center;
@@ -1270,7 +1251,6 @@
 .atm-schedule-interval-unit { color: var(--atm-text-secondary); }
 .atm-schedule-interval-input { width: 70px; height: 36px; text-align: center; border-radius: 6px; }
 
- 
 .atm-validity-picker { position: relative; margin-bottom: 16px; }
 .atm-single-date-picker { min-width: 220px; margin-bottom: 0; }
 .atm-validity-trigger {
@@ -1405,7 +1385,6 @@
 }
 .atm-validity-today-btn:hover { background: var(--atm-surface-hover); }
 
- 
 .atm-schedule-push-toggle {
   display: flex;
   flex-direction: row;
@@ -1457,7 +1436,6 @@
   margin-top: 16px;
 }
 
- 
 .atm-detail-run-history {
   width: 320px;
   flex-shrink: 0;
@@ -1552,7 +1530,6 @@
 .atm-run-history-item--archived:hover .atm-run-history-item-status { display: none; }
 .atm-run-history-item--archived:hover .atm-run-history-item-delete { display: flex; }
 
- 
 .connector-selector-field { position: relative; display: flex; flex-direction: column; }
 .connector-selector-field__trigger {
   display: flex;
@@ -1636,14 +1613,13 @@
   cursor: pointer;
   border-top: 1px solid var(--atm-border-soft);
   transition: background-color 0.12s ease;
-   
+
   width: 100%;
   text-align: left;
 }
 .connector-selector-field__manage:hover { background-color: var(--atm-surface-hover); color: var(--atm-text-primary); }
 .connector-selector-field__manage svg { flex-shrink: 0; }
 
- 
 .automation-permission-picker { display: inline-flex; align-items: center; position: relative; }
 .automation-permission-picker__trigger {
   display: flex;
@@ -1692,7 +1668,7 @@
   border-radius: 6px;
   cursor: pointer;
   box-sizing: border-box;
-   
+
   text-align: left;
 }
 .automation-permission-picker__item:hover { background: var(--atm-surface-hover); }
@@ -1723,7 +1699,6 @@
 .automation-permission-picker__option-recommend { font-weight: 400; color: var(--wb-text-weak); font-size: 13px; margin-left: 4px; }
 .automation-permission-picker__option-desc { font-size: 12px; color: var(--wb-text-weak); line-height: 1.5; white-space: normal; max-width: 320px; }
 
- 
 .automation-permission-confirm__dialog {
   display: flex;
   flex-direction: column;
@@ -1761,7 +1736,6 @@
 .automation-permission-confirm__fallback-link:hover { text-decoration: underline; }
 .automation-permission-confirm__actions-right { display: flex; align-items: center; gap: var(--wb-spacing-3); margin-left: auto; }
 
- 
 .atm-btn {
   border: 1px solid transparent;
   border-radius: 6px;
@@ -1828,11 +1802,6 @@
 [data-theme="dark"] .wb-checkbox-box { border-color: rgba(255, 255, 255, 0.3); }
 .wb-checkbox--checked .wb-checkbox-box { background: var(--atm-primary-btn-bg, #111); border-color: var(--atm-primary-btn-border, #111); }
 .wb-checkbox-label { font-size: 13px; line-height: 1.5; color: var(--atm-text-primary); }
-
- 
-
-
-
 
 .atm-migration-banner {
   display: flex;
@@ -1904,10 +1873,6 @@
   color: var(--atm-text-primary);
 }
 
- 
-
-
-
 .atm-toolbar--breadcrumb {
   flex-direction: row;
   align-items: center;
@@ -1934,7 +1899,6 @@
   flex: none;
 }
 
- 
 .atm-template-section {
   display: flex;
   flex-direction: column;
@@ -2012,7 +1976,6 @@
   white-space: nowrap;
 }
 
- 
 .automation-permission-confirm__overlay {
   z-index: 1200;
 }

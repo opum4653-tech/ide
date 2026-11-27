@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Marquee.module.css
+ *  Styles: Scoped component styles for Marquee (Marquee.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Marquee.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .ob-marquee {
   position: relative;
   width: 100%;

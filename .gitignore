@@ -70,6 +70,8 @@ docs/*
 !docs/casdoor-new-api-ninide-commercial-architecture.md
 !docs/ninide-credit-transfer.md
 !docs/NINIDE_PI_NATIVE_PLAN.md
+!docs/SKELETON_LOADING_REPORT.md
+!docs/SKELETON_LOADING_STRUCTURE.md
 
 
 # Electron build artifacts (in addition to dist/ above)

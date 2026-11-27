@@ -1,21 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/chrome.css
+ *  Styles: Window chrome, custom TitleBar (.titlebar, .titlebar__brand, .titlebar__menus, .titlebar__navigation, .titlebar__actions), MainToolbar, right-sidebar toggle, and truncation banner.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-shell/src/TitleBar.tsx; src/features/app/AppShell.tsx; src/features/app/MainToolbar.tsx.
+ *  Integration: Icon-button sizing and :hover backgrounds are controlled centrally in src/styles/globals.css (--wb-icon-btn-*). Do not add duplicate :hover backgrounds here.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
- 
- 
-
-
-
-
-
-
-
-
- 
 .main-toolbar {
   position: absolute;
   top: 0;
@@ -53,7 +42,6 @@
   min-width: 0;
   -webkit-app-region: no-drag;
 }
- 
 
 .main-topbar__center {
   flex: 1 1 auto;
@@ -63,7 +51,6 @@
   min-width: 0;
   -webkit-app-region: no-drag;
   padding: 0 16px;
-   
 
   container-type: inline-size;
   container-name: topbarcenter;
@@ -74,9 +61,6 @@
   gap: 8px;
   height: 32px;
   padding: 0 12px;
-   
-
-
 
   min-width: min(280px, 100%);
   max-width: 480px;
@@ -115,8 +99,6 @@
   user-select: none;
 }
 
- 
-
 @container topbarcenter (max-width: 300px) {
   .main-topbar__search {
     min-width: 0;
@@ -130,29 +112,18 @@
   }
 }
 
- 
 @container topbarcenter (max-width: 96px) {
   .main-topbar__search {
     display: none;
   }
 }
 
- 
 .main-topbar__btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--wb-radius-lg);
   color: var(--wb-text-medium);
-}
-.main-topbar__btn:hover {
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
 }
 .main-topbar__title {
   margin-left: 8px;
@@ -165,8 +136,6 @@
   text-overflow: ellipsis;
   max-width: 60vw;
 }
- 
-
 
 .main-topbar__title-area {
   display: inline-flex;
@@ -197,7 +166,7 @@
 .main-topbar__title-edit:focus-visible {
   opacity: 1;
 }
- 
+
 .main-topbar__version-pill {
   display: inline-flex;
   align-items: center;
@@ -240,8 +209,6 @@
   border-color: var(--wb-border-focus);
 }
 
-
- 
 .expert-badge {
   display: inline-flex;
   align-items: center;
@@ -263,12 +230,6 @@
   user-select: none;
 }
 
- 
-
-
-
-
- 
 .route-pending {
   display: flex;
   align-items: center;
@@ -280,7 +241,7 @@
   display: block;
   width: min(480px, 100%);
 }
- 
+
 .status-indicator {
   display: inline-flex;
   align-items: center;
@@ -291,7 +252,6 @@
   white-space: nowrap;
   overflow: hidden;
 }
- 
 
 .status-indicator--builtin {
   padding: 2px 6px;
@@ -313,7 +273,6 @@
   user-select: none;
 }
 
- 
 .startup-splash {
   position: fixed;
   inset: 0;
@@ -368,7 +327,6 @@
   color: var(--wb-text-weak, #9aa0a6);
 }
 
- 
 .onboarding-checklist {
   display: flex;
   flex-direction: column;
@@ -411,7 +369,6 @@
   accent-color: var(--wb-brand-primary, #00c29a);
 }
 
- 
 .titlebar {
   flex: none;
   height: var(--ob-titlebar-height, 32px);
@@ -433,42 +390,28 @@
 }
 .titlebar__brand,
 .titlebar__menu {
-  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0 8px;
-  border: 0;
-  border-radius: var(--wb-radius-sm, 4px);
-  background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
 .titlebar__brand {
-  width: 32px;
   padding: 0;
   margin-right: 4px;
 }
 .titlebar__menu {
-  padding: 0;
+  padding: 0 6px;
 }
 .titlebar__brand-logo {
   display: block;
 }
-.titlebar__menu:hover,
-.titlebar__brand:hover {
-  background: transparent;
-  color: var(--wb-text-strong);
-}
 .titlebar__menu:focus-visible,
 .titlebar__brand:focus-visible {
   outline: none;
-}
-.titlebar__menu[aria-expanded="true"] {
-  background: transparent;
-  color: var(--wb-text-strong);
 }
 .titlebar__menu-dropdown {
   position: fixed;
@@ -491,6 +434,8 @@
 .titlebar__menu-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 18px;
   flex: none;
   box-sizing: border-box;
   width: 100%;
@@ -498,16 +443,21 @@
   padding: 0 10px;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--wb-font-size-base, 13px);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;
   -webkit-app-region: no-drag;
+}
+.titlebar__menu-shortcut {
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-xs, 11px);
+  flex-shrink: 0;
 }
 .titlebar__menu-item:hover,
 .titlebar__menu-item:focus-visible {
@@ -546,15 +496,10 @@
   -webkit-app-region: no-drag;
 }
 .titlebar__navigation-button {
-  width: 28px;
-  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 0;
-  border-radius: var(--wb-radius-sm, 4px);
-  background: transparent;
   color: var(--wb-text-medium);
   cursor: pointer;
   -webkit-app-region: no-drag;
@@ -567,10 +512,6 @@
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.titlebar__navigation-button:hover:not(:disabled) {
-  background: transparent;
-  color: var(--wb-text-strong);
 }
 .titlebar__navigation-button:disabled {
   opacity: 0.4;
@@ -593,33 +534,19 @@
   -webkit-app-region: no-drag;
 }
 .titlebar__settings-button {
-  width: 32px;
-  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 0;
-  border-radius: var(--wb-radius-lg);
-  background: transparent;
   color: var(--wb-text-medium);
   cursor: pointer;
   -webkit-app-region: no-drag;
-}
-.titlebar__settings-button:hover {
-  background: transparent;
-  color: var(--wb-text-strong);
 }
 .titlebar__settings-button:focus-visible {
   outline: 2px solid var(--wb-brand-primary);
   outline-offset: -2px;
 }
 
- 
-
-
-
- 
 .truncation-banner {
   display: flex;
   align-items: center;
@@ -650,6 +577,3 @@
   border-color: var(--wb-brand-primary);
   color: var(--wb-text-strong);
 }
-
- 
-

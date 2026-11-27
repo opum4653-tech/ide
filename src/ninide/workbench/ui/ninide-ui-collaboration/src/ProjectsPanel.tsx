@@ -339,9 +339,10 @@ function ProjectCard({
         </button>
         {menuOpen && (
           <div
-            className="project-card2__menu"
-             
+            className="project-card2__menu ninide-dropdown"
             role="presentation"
+            data-placement="bottom"
+            data-ready="true"
             onClick={(e) => e.stopPropagation()}
           >
             <button type="button" className="project-card2__menu-item" onClick={() => { setMenuOpen(false); onEnter(); }}>进入项目</button>
@@ -486,7 +487,11 @@ function CreateProjectDialog({
                   <ChevronDownIcon size="sm" />
                 </button>
                 {tplOpen && (
-                  <div className="proj-tpl-select__menu">
+                  <div
+                    className="proj-tpl-select__menu ninide-dropdown"
+                    data-placement="bottom"
+                    data-ready="true"
+                  >
                     {TEMPLATE_OPTIONS.map((t) => (
                       <button
                         key={t.id}

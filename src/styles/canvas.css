@@ -1,8 +1,9 @@
- 
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/canvas.css
+ *  Styles: Interactive canvas / visual workspace preview surface styles.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-workbench.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .canvas-panel {
   position: relative;
@@ -134,7 +135,6 @@
   opacity: 0.6;
 }
 
- 
 .canvas-markdown {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -159,7 +159,6 @@
   min-height: 0;
 }
 
- 
 .canvas-file__code {
   margin: 0;
   padding: 12px;

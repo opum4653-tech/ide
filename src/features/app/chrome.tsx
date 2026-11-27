@@ -30,7 +30,7 @@ export const RoutePending = memo(function RoutePending({
       aria-live="polite"
       aria-busy="true"
     >
-      <Skeleton width={160} />
+      <Skeleton width={160} height={13} borderRadius={4} />
     </div>
   );
 });

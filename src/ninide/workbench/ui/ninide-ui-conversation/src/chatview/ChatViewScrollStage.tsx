@@ -18,6 +18,7 @@
 
 
 import type { ReactNode } from "react";
+import { useT } from "@ninide/ui-locale/client";
 import type { ChatMessage } from "@ninide/ui-state/session-store";
 import type { TimelineNode } from "@/lib/ui/timeline-utils";
 import { ConversationBody } from "../conversation-slots";
@@ -25,6 +26,7 @@ import { ConversationViewOutlet } from "../conversation-view";
 import { FileChangesPanel } from "../FileChangesPanel";
 import { TeamStatusView } from "@ninide/ui-workbench";
 import { SubagentPanel } from "@ninide/ui-collaboration";
+import { TurnMinimap } from "./TurnMinimap";
 
 type SubagentPanelProps = {
   messages: ChatMessage[];
@@ -39,6 +41,7 @@ export type ChatViewScrollStageProps = {
   fileChangesOpen: boolean;
   subagentsOpen: boolean;
   teamsOpen: boolean;
+  extraToolCards?: ReactNode;
   timeline: readonly TimelineNode[];
   renderNode: (args: { node: TimelineNode; index: number }) => ReactNode;
   sessionId?: string;
@@ -62,10 +65,13 @@ export type ChatViewScrollStageProps = {
 };
 
 export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
+  const readOnlySubagentLabel = useT("chatView.readOnlySubagent");
   const hasMessages = props.messages.length > 0;
   const SubagentPanelResolved = props.SubagentPanelImpl ?? SubagentPanel;
   return (
-    <div className="chatview__scroll" ref={props.scrollRef as unknown as React.Ref<HTMLDivElement>}>
+    <div className="chatview__stage-wrap">
+      <TurnMinimap messages={props.messages} scrollRef={props.scrollRef} />
+      <div className="chatview__scroll" ref={props.scrollRef as unknown as React.Ref<HTMLDivElement>}>
       <div className="chatview__inner">
         {hasMessages && props.sessionTitle && (
           <h1 className="chatview__title" title={props.sessionTitle}>
@@ -74,7 +80,7 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
         )}
         {props.readOnlySubagent && (
           <div className="subagent-readonly-banner" role="status">
-            单次子代理仅支持查看历史记录
+            {readOnlySubagentLabel}
           </div>
         )}
         {props.fileChangesOpen && (
@@ -90,6 +96,7 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
         {props.teamsOpen && (
           <TeamStatusView messages={[...props.messages]} />
         )}
+        {props.extraToolCards}
         {null}
         <ConversationViewOutlet
           view={props.activeView}
@@ -125,6 +132,7 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
           <span className="chatview__jump-bottom-badge">{props.unreadCount}</span>
         </button>
       )}
+    </div>
     </div>
   );
 }

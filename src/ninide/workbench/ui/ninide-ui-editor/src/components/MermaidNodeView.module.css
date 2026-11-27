@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-editor/src/components/MermaidNodeView.module.css
+ *  Styles: Scoped component styles for MermaidNodeView (MermaidNodeView.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-editor/src/components/MermaidNodeView.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .node {
   margin: 10px 0;
   border-radius: var(--wb-radius-lg, 12px);
@@ -66,6 +73,9 @@
   text-align: center;
   font-size: 12px;
   color: var(--wb-fg-tertiary, rgba(128, 128, 128, 0.9));
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 .editor {

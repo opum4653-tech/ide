@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Modal } from "@ninide/ui-primitives";
 
 export type ModalTone = "info" | "warning" | "danger" | "neutral";
 
@@ -104,23 +105,17 @@ export function ModalShell({
     .join(" ");
 
   return (
-    <div
-      className="request-modal-overlay"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (!closeOnBackdrop || busy) return;
-        if (event.target === event.currentTarget) onClose();
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!busy && closeOnBackdrop && closeOnEsc) onClose();
       }}
+      unstyledBody
+      className={shellClass}
+      ariaLabel={ariaLabel}
     >
-      <div
-        className={shellClass}
-        role={role}
-        aria-modal="true"
-        aria-label={ariaLabel}
-      >
-        {children}
-      </div>
-    </div>
+      {children}
+    </Modal>
   );
 }
 

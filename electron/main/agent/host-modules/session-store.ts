@@ -44,6 +44,7 @@ import { hostReceived as hostReceivedLog, hostDispatched as hostDispatchedLog, h
 import { piSessionDir as _piSessionDir } from "./_host-paths";
 import { type AgentHostState } from "./_state-shape";
 import { createDefaultAgentHostState } from "./_default-state";
+import type { DeleteSessionResult } from "./bootstrap/agent-host-types";
 
 let state: AgentHostState = createDefaultAgentHostState();
 let piSessionDir: (cwd: string) => string = (cwd) => "";
@@ -335,16 +336,58 @@ async function renameSession(sessionId: string, title: string, cwd: string): Pro
     const manager = SessionManager.open(entry.path);
     manager.appendSessionInfo(title);
   }
+  const { invalidateSessionsCache } = await import("./_cache");
+  invalidateSessionsCache();
 }
 
-async function deleteSession(sessionId: string, cwd: string): Promise<void> {
-  const sessions = await SessionManager.list(cwd, piSessionDir(cwd));
-  const entry = sessions.find((item) => item.id === sessionId);
-  if (!entry) return;
-  if (state.session?.sessionId === sessionId) await dispose();
-  await unlink(entry.path);
-   
-   
+async function deleteSession(sessionId: string, cwd: string): Promise<DeleteSessionResult> {
+  const { invalidateSessionsCache } = await import("./_cache");
+  // A stale cached list used to make delete a silent no-op; drop it before resolving paths.
+  invalidateSessionsCache();
+
+  const candidatePaths = new Set<string>();
+  try {
+    if (state.session?.sessionId === sessionId) {
+      const activeFile = state.session.sessionManager?.getSessionFile?.();
+      if (activeFile) candidatePaths.add(activeFile);
+      await dispose();
+    }
+    if (cwd) {
+      const sessions = await SessionManager.list(cwd, piSessionDir(cwd)).catch(() => []);
+      for (const item of sessions) {
+        if (item.id === sessionId && item.path) candidatePaths.add(item.path);
+      }
+    }
+    const all = await listAllPiSessions().catch(() => []);
+    for (const item of all) {
+      if (item.id === sessionId && item.path) candidatePaths.add(item.path);
+    }
+
+    for (const filePath of candidatePaths) {
+      try {
+        await unlink(filePath);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException | undefined)?.code;
+        if (code !== "ENOENT") throw error;
+      }
+    }
+  } catch (error) {
+    invalidateSessionsCache();
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+
+  try {
+    const { updateSessionMetadata } = await import("./session-metadata");
+    await updateSessionMetadata(sessionId, (metadata) => {
+      metadata.pinned = metadata.pinned.filter((id) => id !== sessionId);
+      metadata.archived = metadata.archived.filter((id) => id !== sessionId);
+      delete metadata.experts[sessionId];
+    });
+  } catch (error) {
+    console.warn("[session-store] metadata cleanup failed:", error);
+  }
+  invalidateSessionsCache();
+
   try {
     const { SessionAttachmentStore } = await import("../../session/session-attachments");
     const { agentHome } = await import("@ninide/storage");
@@ -353,6 +396,11 @@ async function deleteSession(sessionId: string, cwd: string): Promise<void> {
   } catch (error) {
     console.warn("[session-store] attachment cleanup failed:", error);
   }
+
+  // Persisted so harness reconnects and renderer event replay also observe the removal;
+  // without this, historical session/created events can resurrect a deleted chat.
+  emitPluginEvent("session/deleted", { sessionId, ...(cwd ? { cwd } : {}) });
+  return { ok: true };
 }
 
 export {

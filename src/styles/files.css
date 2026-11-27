@@ -1,10 +1,9 @@
- 
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/files.css
+ *  Styles: File browser, workspace file list, search results, and file-viewer layouts.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-files; src/ninide/workbench/ui/ninide-ui-files-tree.
+ *  Integration: File-type icons come from src/styles/file-icons.css; colors come from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .myfiles-panel {
   display: flex;
@@ -17,7 +16,6 @@
   color: var(--wb-text-strong);
 }
 
- 
 .myfiles-header {
   flex: none;
   margin-bottom: 14px;
@@ -36,7 +34,6 @@
   color: var(--wb-text-tertiary);
 }
 
- 
 .myfiles-tabs {
   flex: none;
   display: inline-flex;
@@ -68,7 +65,6 @@
   font-weight: 500;
 }
 
- 
 .myfiles-toolbar {
   flex: none;
   display: flex;
@@ -137,7 +133,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--wb-border-soft);
+  border: 0;
   border-radius: 8px;
   background: var(--wb-bg-secondary);
   color: var(--wb-text-tertiary);
@@ -153,10 +149,9 @@
   outline: none;
 }
 .myfiles-search:focus-within {
-  border-color: var(--wb-brand-primary);
+  border: 0;
 }
 
- 
 .myfiles-body {
   flex: 1;
   min-height: 0;
@@ -189,7 +184,6 @@
   color: var(--wb-text-strong);
 }
 
- 
 .myfiles-breadcrumb {
   display: flex;
   align-items: center;
@@ -217,7 +211,6 @@
   user-select: none;
 }
 
- 
 .myfiles-empty {
   display: flex;
   flex-direction: column;
@@ -245,7 +238,6 @@
   border-color: var(--wb-brand-primary);
 }
 
- 
 .myfiles-table {
   display: flex;
   flex-direction: column;
@@ -313,7 +305,6 @@
   text-align: right;
 }
 
- 
 .myfiles-local .myfiles-table-head,
 .myfiles-local .myfiles-row {
   grid-template-columns: minmax(0, 3fr) 72px 104px 80px;

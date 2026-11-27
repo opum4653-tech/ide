@@ -103,9 +103,10 @@ function PanelSuspenseFallback({ label }: { label: string }) {
       aria-label={`Loading ${label}`}
       aria-busy="true"
     >
-      <p className="placeholder-page__desc">
-        <Skeleton count={3} height={18} />
-      </p>
+      <div className="placeholder-page__skeleton">
+        <Skeleton width="38%" height={18} borderRadius={6} />
+        <Skeleton count={5} height={12} borderRadius={4} />
+      </div>
     </div>
   );
 }

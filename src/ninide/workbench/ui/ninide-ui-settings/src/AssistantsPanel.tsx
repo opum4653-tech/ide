@@ -249,7 +249,7 @@ export function AssistantsPanel({ onUseAssistant, onToast }: AssistantsPanelProp
           {null}
           {loading && filteredAssistants.length === 0 && (
             <div className="colleagues-panel-state" aria-busy="true">
-              <Skeleton width={120} />
+              <Skeleton width={120} height={13} borderRadius={4} />
             </div>
           )}
           {!loading && filteredAssistants.length === 0 && userAssistants.length === 0 && (

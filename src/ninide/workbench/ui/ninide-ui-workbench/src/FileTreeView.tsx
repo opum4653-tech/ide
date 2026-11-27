@@ -60,7 +60,7 @@ export function FileTreeView({
         path,
         cwd: rootPath ?? null,
       }).catch((e: unknown) => {
-        onToast?.(`无法在文件夹中显示:${String(e).replace(/^Error:\s*/, "")}`);
+        onToast?.(`Failed to reveal in folder: ${String(e).replace(/^Error:\s*/, "")}`);
       });
     },
     [onToast, rootPath],

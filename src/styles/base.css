@@ -1,8 +1,9 @@
- 
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/base.css
+ *  Styles: Document reset, box-sizing, body/root typography, selection, and base element defaults.
+ *  Controllers / Consumers: src/styles/globals.css; index.html / workbench.html.
+ *  Integration: Keep strictly global element defaults here; component styles belong in their respective feature CSS or CSS Modules.
+ *--------------------------------------------------------------------------------------------*/
 
 *,
 *::before,
@@ -17,7 +18,6 @@ html, body, #root {
 }
 
 body {
-   
 
   font-family: var(--wb-font, var(--wb-font-family-base, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif));
   font-size: 13px;
@@ -62,16 +62,12 @@ select {
 [class*="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu):not(.model-selector__menu),
 [class$="-popover"],
 [class*="__popover"],
-[class$="-dropdown"],
-[class*="__dropdown"] {
+[class$="-dropdown"]:not(.model-selector__menu),
+[class*="__dropdown"]:not(.model-selector__menu) {
   max-height: min(440px, calc(100vh - 16px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-
- 
-
-
 
 @media (prefers-reduced-motion: reduce) {
   *,

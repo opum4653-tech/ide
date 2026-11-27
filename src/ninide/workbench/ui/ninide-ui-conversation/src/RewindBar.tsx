@@ -216,7 +216,7 @@ export function RewindBar({
           {null}
           {loading && (
             <div className="rewind-bar__empty" aria-busy="true">
-              <Skeleton width={160} />
+              <Skeleton width={160} height={13} borderRadius={4} />
             </div>
           )}
           {!loading && points.length === 0 && (

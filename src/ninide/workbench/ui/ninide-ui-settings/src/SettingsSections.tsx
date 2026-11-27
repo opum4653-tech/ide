@@ -43,6 +43,9 @@ import {
   agentsList,
   commandsList,
   piAuthStatus,
+  piGetExecutionScope,
+  piSetExecutionScope,
+  type ExecutionScope,
   internalReload,
   mcpList,
   permissionList,
@@ -483,29 +486,101 @@ export function HelpSettingsPanel({
 
  
 
+const EXECUTION_SCOPE_OPTIONS: ReadonlyArray<{
+  id: ExecutionScope;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: "project_strict",
+    label: "Project Strict",
+    hint: "Project Strict: Agents are strictly locked inside your added project folders and can never access external paths.",
+  },
+  {
+    id: "project_ask",
+    label: "Project Only (Ask)",
+    hint: "Project Only (Ask): Agents work freely inside added projects and prompt for confirmation before touching external paths.",
+  },
+  {
+    id: "read_only",
+    label: "Read-Only",
+    hint: "Read-Only: Agents can only inspect/read project files; file edits and terminal commands are blocked.",
+  },
+  {
+    id: "desktop",
+    label: "Full Desktop",
+    hint: "Full Desktop: Agents have unrestricted access across all Windows folders and system directories.",
+  },
+];
+
 export function SecuritySettingsPanel() {
   const [rules, setRules] = useState<PermissionRule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [executionScope, setExecutionScope] = useState<ExecutionScope>("project_ask");
 
   useEffect(() => {
+    void piGetExecutionScope().then(setExecutionScope);
+    const onScopeChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ scope?: ExecutionScope }>).detail;
+      if (detail?.scope) {
+        setExecutionScope(detail.scope);
+      }
+    };
+    window.addEventListener("ninide:execution-scope-changed", onScopeChanged);
     permissionList()
       .then(setRules)
       .catch(() => setRules([]))
       .finally(() => setLoading(false));
+    return () => window.removeEventListener("ninide:execution-scope-changed", onScopeChanged);
   }, []);
+
+  const handleSelectScope = async (next: ExecutionScope) => {
+    if (next === executionScope) return;
+    if (next === "desktop") {
+      const ok = await confirm(
+        "Enable Full Desktop Permission? Agents will have unrestricted access to files and commands across all Windows folders outside added project folders.",
+        { tone: "warning", confirmLabel: "Enable Full Desktop" },
+      );
+      if (!ok) return;
+    }
+    const saved = await piSetExecutionScope(next);
+    setExecutionScope(saved);
+  };
+
+  const activeScopeMeta =
+    EXECUTION_SCOPE_OPTIONS.find((opt) => opt.id === executionScope) ?? EXECUTION_SCOPE_OPTIONS[1];
 
   return (
     <SectionShell
       title="Security Center"
-      desc="Tool execution permissions and folder trust rules."
+      desc="Tool execution permissions, Windows desktop scope, and folder trust rules."
     >
+      <div className="settings-row">
+        <div className="settings-row__label">
+          <Shield size={16} />
+          <span>Execution Scope</span>
+        </div>
+        <div className="settings-row__control" style={{ display: "inline-flex", flexWrap: "wrap", gap: 6 }}>
+          {EXECUTION_SCOPE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={"btn " + (executionScope === opt.id ? "btn--primary" : "btn--ghost")}
+              onClick={() => void handleSelectScope(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="settings-hint">{activeScopeMeta.hint}</p>
       <div className="settings-row">
         <div className="settings-row__label">
           <Shield size={16} />
           <span>已配置规则</span>
         </div>
         <div className="settings-row__control">
-          {loading ? <Skeleton width={70} /> : `${rules.length} 条`}
+          {loading ? <Skeleton width={70} height={13} borderRadius={4} /> : `${rules.length} 条`}
         </div>
       </div>
       {loading ? (
@@ -586,7 +661,7 @@ export function DataSettingsPanel({ onOpenDataDirPicker }: { onOpenDataDirPicker
               {dataDir.isOverridden ? "（已自定义）" : ""}
             </code>
           ) : (
-            <Skeleton width={160} />
+            <Skeleton width={160} height={13} borderRadius={4} />
           )}
         </div>
       </div>
@@ -1755,7 +1830,7 @@ export function AccountSettingsPanel() {
                   </div>
                 ) : casdoor.config.configured ? <p className="settings-hint">企业积分账本未启用：请配置 Resource Gateway；当前不会把 New API 额度误显示为 NinIDE 积分。</p> : null}
                 <p className="settings-hint" data-testid="casdoor-custom-fields-hint">组织自定义字段</p>
-                <p className="settings-hint" data-testid="casdoor-org-branding-hint">租户品牌（白标）：{orgBranding ? <><span className="settings-tag">{orgBranding.displayName ?? orgBranding.name}</span>{orgBranding.logo ? <span> · 已配置 logo（base64 长度 {orgBranding.logo.length}）</span> : null}{orgBranding.websiteUrl ? <span> · 官网 {orgBranding.websiteUrl}</span> : null}</> : (orgBrandingLoading ? <Skeleton width={72} /> : "未配置（请在 Casdoor 后台 Organization → displayName / logo / websiteUrl 字段设置）")} <button type="button" className="settings-reset" onClick={loadOrgBranding} disabled={orgBrandingLoading}>刷新品牌</button></p>
+                <p className="settings-hint" data-testid="casdoor-org-branding-hint">租户品牌（白标）：{orgBranding ? <><span className="settings-tag">{orgBranding.displayName ?? orgBranding.name}</span>{orgBranding.logo ? <span> · 已配置 logo（base64 长度 {orgBranding.logo.length}）</span> : null}{orgBranding.websiteUrl ? <span> · 官网 {orgBranding.websiteUrl}</span> : null}</> : (orgBrandingLoading ? <Skeleton width={72} height={13} borderRadius={4} /> : "未配置（请在 Casdoor 后台 Organization → displayName / logo / websiteUrl 字段设置）")} <button type="button" className="settings-reset" onClick={loadOrgBranding} disabled={orgBrandingLoading}>刷新品牌</button></p>
                 <p className="settings-hint" data-testid="casdoor-custom-fields-hint-prefix">组织自定义字段：{casdoorSummary.identity.customFields && Object.keys(casdoorSummary.identity.customFields).length > 0 ? <><span className="settings-tag">{Object.keys(casdoorSummary.identity.customFields).length} 个</span>{Object.entries(casdoorSummary.identity.customFields).map(([k, v]) => ` · ${k}=${String(v)}`).join("")}</> : "未配置（请在 Casdoor 后台 Application → Custom signup fields 启用，例如部门 / 工号 / 试用期）"}</p>
                 <p className="settings-hint">能力：{casdoorSummary.identity.capabilities.length ? casdoorSummary.identity.capabilities.join(", ") : "默认拒绝（未授予企业能力）"}</p>
                 <div className="settings-actions">

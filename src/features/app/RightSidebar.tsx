@@ -57,26 +57,20 @@ export function RightSidebar({ visible, open, showHomePane, onToggle, cwd, works
           <PanelRight size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       )}
-      {visible && <Resizable
+      {visible && open && <Resizable
         edge="left"
         min={260}
         max={480}
         defaultWidth={320}
         storageKey="ninide.rightSidebar.width"
-        disabled={!open}
-        className={
-          "app__right-sidebar-shell " +
-          (open
-            ? "app__right-sidebar-shell--open"
-            : "app__right-sidebar-shell--floating")
-        }
+        className="app__right-sidebar-shell app__right-sidebar-shell--open"
         handleClassName="app__right-sidebar-handle"
         handleLabel="Drag to resize right sidebar"
       >
         <aside
           ref={sidebarRef}
-          className={"app__right-sidebar " + (open ? "app__right-sidebar--open" : "app__right-sidebar--floating")}
-          aria-label={open ? "Right sidebar" : "Right activity bar"}
+          className="app__right-sidebar app__right-sidebar--open"
+          aria-label="Right sidebar"
         >
           {open && (
             <header className="app__right-sidebar-header">

@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-files-tree/src/components/FileTree.module.css
+ *  Styles: Scoped component styles for FileTree (FileTree.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-files-tree/src/components/FileTree.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .root {
   position: relative;
   width: 100%;

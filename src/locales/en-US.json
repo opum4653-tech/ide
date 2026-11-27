@@ -25,7 +25,7 @@
       "acceptEdits": "Auto-edit Files",
       "dontAsk": "Trusted Tools",
       "plan": "Plan Mode",
-      "bypassPermissions": "Full Access"
+      "bypassPermissions": "Super Agent"
     },
     "descriptions": {
       "bypassPermissions": "Run every tool call without any approval prompt."
@@ -441,5 +441,27 @@
     "logFailed": "Failed to load commits: {error}",
     "diffFailed": "Failed to read the diff: {error}",
     "noDiff": "Identical to HEAD — no changes."
+  },
+  "browserPreview": {
+    "title": "Web preview",
+    "back": "Back",
+    "forward": "Forward",
+    "refresh": "Refresh",
+    "placeholder": "Enter URL to preview (https://…)",
+    "urlLabel": "Preview URL",
+    "go": "Preview",
+    "openExternal": "Open in browser",
+    "invalidUrl": "This URL cannot be previewed (only public http/https URLs are allowed).",
+    "emptyHint": "Enter an https URL to preview."
+  },
+  "searchOverlay": {
+    "ariaLabel": "Global Search",
+    "close": "Close",
+    "scopesLabel": "Search scopes",
+    "remoteResults": "Full-text search ({count})",
+    "projectsAndAssets": "Projects & Assets ({count})"
+  },
+  "chatView": {
+    "readOnlySubagent": "Single-run subagent is read-only (history view)"
   }
 }

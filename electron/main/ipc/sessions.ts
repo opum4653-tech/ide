@@ -54,14 +54,8 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
   });
   ipcMain.handle("sessions:rename", async (_e, args: unknown) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    await ensureAgentHost();
     const input = recordValue(args, "sessions:rename payload");
-     
-     
-     
-     
-     
-     
-     
     await agentHost.renameSession(
       requiredString(input.sessionId, "sessionId"),
       requiredString(input.title, "title"),
@@ -71,27 +65,32 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
   });
   ipcMain.handle("sessions:delete", async (_e, args: unknown) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    await ensureAgentHost();
     const input = recordValue(args, "session delete payload");
     return agentHost.deleteSession(requiredString(input.sessionId, "sessionId"), resolvedCwd(input, () => agentHost.getCwd()));
   });
   ipcMain.handle("sessions:set-pinned", async (_e, args: { id: string; pinned: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    await ensureAgentHost();
     const input = recordValue(args, "session pin payload");
     return agentHost.setSessionPinned(requiredString(input.id, "session id"), requiredBoolean(input.pinned, "pinned"));
   });
   ipcMain.handle("sessions:set-archived", async (_e, args: { id: string; archived: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    await ensureAgentHost();
     const input = recordValue(args, "session archive payload");
     return agentHost.setSessionArchived(requiredString(input.id, "session id"), requiredBoolean(input.archived, "archived"));
   });
    
   ipcMain.handle("sessions:set-all-archived", async (_e, args: { archived: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    await ensureAgentHost();
     const input = recordValue(args, "bulk archive payload");
     return agentHost.setAllArchived(requiredBoolean(input.archived, "archived"));
   });
   ipcMain.handle("sessions:set-expert", async (_e, args: { id: string; expertId?: string; expertName?: string; avatarLocal?: string }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    await ensureAgentHost();
     const input = recordValue(args, "session expert payload");
     const id = requiredString(input.id, "session id");
     const binding = input.expertId && input.expertName

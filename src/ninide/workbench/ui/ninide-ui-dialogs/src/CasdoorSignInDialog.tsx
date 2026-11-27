@@ -29,6 +29,7 @@ import {
   type CasdoorSessionView,
 } from "@/lib/casdoor/casdoor-client";
 import { listenSafe } from "@/lib/platform/electron-api";
+import { Skeleton } from "@ninide/ui-primitives";
 import { ModalShell, ModalHead, ModalBody, ModalFooter } from "./ModalShell";
 
 export interface CasdoorSignInDialogProps {
@@ -300,9 +301,9 @@ export function CasdoorSignInDialog({
       />
       <ModalBody>
         {loading ? (
-          <p className="casdoor-signin__lead" data-testid="casdoor-signin-loading">
-            Reading authentication status…
-          </p>
+          <div className="casdoor-signin__lead" data-testid="casdoor-signin-loading" aria-busy="true">
+            <Skeleton width={168} height={13} borderRadius={4} />
+          </div>
         ) : signedIn ? (
           <div className="casdoor-signin__identity" data-testid="casdoor-signin-identity">
             <span className="casdoor-signin__avatar" aria-hidden="true">

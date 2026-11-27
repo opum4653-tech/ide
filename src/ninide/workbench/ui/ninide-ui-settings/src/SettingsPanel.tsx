@@ -868,7 +868,7 @@ function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () => void
         {loading ? (
           <div className="models-settings-panel__empty">
             <div className="models-settings-panel__empty-title" aria-busy="true">
-              <Skeleton width={140} />
+              <Skeleton width={140} height={13} borderRadius={4} />
             </div>
           </div>
         ) : data.providers.length === 0 ? (

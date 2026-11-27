@@ -80,7 +80,7 @@ export function RecoveryList({ onToast }: RecoveryListProps) {
           <h3>Side-effect recovery</h3>
         </div>
         <div className="recovery-list__loading" aria-busy="true">
-          <Skeleton width={240} />
+          <Skeleton width={240} height={13} borderRadius={4} />
         </div>
       </div>
     );

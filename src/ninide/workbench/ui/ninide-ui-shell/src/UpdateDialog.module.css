@@ -1,4 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-shell/src/UpdateDialog.module.css
+ *  Styles: Scoped component styles for UpdateDialog (UpdateDialog.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-shell/src/UpdateDialog.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .overlay {
   position: fixed;
   inset: 0;

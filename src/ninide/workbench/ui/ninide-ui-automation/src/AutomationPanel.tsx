@@ -758,7 +758,7 @@ export function AutomationPanel({ onToast, onNavigate }: AutomationPanelProps) {
       {null}
       {loading && !snapshot ? (
         <div className="atm-panel-empty" aria-busy="true">
-          <Skeleton count={3} width={240} />
+          <Skeleton count={3} width={240} height={13} borderRadius={4} />
         </div>
       ) : showTemplatePage ? (
         <div className="atm-template-page">

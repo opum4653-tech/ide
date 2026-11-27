@@ -20,6 +20,7 @@ import * as ReactDom from "react-dom";
 import * as ReactDomClient from "react-dom/client";
 import { Context } from "@ninide/cordis";
 import { invoke as invokeElectron, listenRpc } from "@/lib/platform/electron-api";
+import { useSessionsStore } from "@/stores/sessions-store";
 import {
   createNinIDERendererProfile,
   ninIDERendererPluginIndex,
@@ -895,6 +896,16 @@ export async function startRendererPluginEventBridge(): Promise<() => void> {
 
   const deliverLive = (event: NinIDEPluginEvent): void => {
     runtime.events.emit(event.type, event.payload);
+    // Main persists session/deleted and harness relays it as session/removed. Apply it to
+    // the sidebar store too, so replayed creates cannot bring a deleted chat back.
+    if (event.type === "session/deleted" || event.type === "session/removed") {
+      const payload = event.payload && typeof event.payload === "object"
+        ? event.payload as { sessionId?: unknown }
+        : undefined;
+      if (typeof payload?.sessionId === "string") {
+        useSessionsStore.getState().remove(payload.sessionId);
+      }
+    }
     if (event.type === "pi/reload-failed") {
       const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
       const diagnostic = {
@@ -996,7 +1007,13 @@ export async function startRendererPluginEventBridge(): Promise<() => void> {
 
   await runtime.loadBuiltinProfile();
   await runtime.loadDiscoveredProfile();
-  lastReplayedSequence = await runtime.replayMainEvents();
+  // Event replay must never abort startup: without it the renderer keeps working over the
+  // main-process IPC bridge, and late events still arrive there.
+  try {
+    lastReplayedSequence = await runtime.replayMainEvents();
+  } catch (error) {
+    recordRendererDiagnostic("plugin-event-replay-failed", { error: String(error) });
+  }
   recordRendererDiagnostic("plugin-event-replay-complete", { lastReplayedSequence, pending: pending.length });
   replaying = false;
   const queued = pending

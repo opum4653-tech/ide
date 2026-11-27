@@ -1,14 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/workbuddy-parity.css
+ *  Styles: Visual parity adjustments aligning workbench components with the desktop layout specification.
+ *  Controllers / Consumers: src/styles/globals.css; AppShell / ChatView / Sidebar.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-
-
- 
 .project-templates-panel__header {
   margin-bottom: 14px;
 }
@@ -78,7 +74,6 @@
   opacity: 0.85;
 }
 
- 
 .experts-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -112,7 +107,6 @@
   gap: 4px;
 }
 
- 
 @media (prefers-reduced-motion: reduce) {
   .project-template-card {
     transition: none;
@@ -121,14 +115,6 @@
     transform: none;
   }
 }
-
- 
-
-
-
-
-
-
 
 .home__title {
   display: flex;
@@ -144,44 +130,9 @@
   margin-left: 0;
 }
 
- 
-
-
-
-
-
-
-
 .wb-composer__input:focus-visible {
   outline: none;
 }
-.wb-composer:focus-within {
-   
-
-
-
-
-
-
-
-  border-color: color-mix(in srgb, var(--wb-focus) 30%, var(--wb-border-default));
-  transition: box-shadow var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
-              border-color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
-}
-[data-theme="dark"] .wb-composer:focus-within {
-  border-color: color-mix(in srgb, var(--wb-focus) 45%, var(--wb-border-default));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wb-composer:focus-within {
-    transition: none;
-  }
-}
-
- 
-
-
-
 
 .experts-grid-host {
   padding: 12px 16px 0 16px;

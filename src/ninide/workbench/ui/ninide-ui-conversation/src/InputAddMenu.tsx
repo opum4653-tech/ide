@@ -7,6 +7,7 @@ import {
   layout2d,
 } from "@ninide/base/layout";
 import { CONNECTOR_LIST } from "@ninide/ui-experts/first-screen";
+import { DropdownMenu } from "@ninide/ui-primitives";
 import {
   AddIcon,
   ExpertTabIcon,
@@ -444,13 +445,14 @@ export function InputAddMenu({
     return createPortal(
       <div
         ref={submenuRef}
-        className="iam-submenu dropdown-menu"
+        className="iam-submenu ninide-dropdown dropdown-menu"
         style={
           submenuPos
             ? { position: "fixed", left: submenuPos.left, top: submenuPos.top, maxHeight: submenuPos.maxHeight, right: "auto", bottom: "auto" }
             : { position: "fixed", visibility: "hidden" }
         }
         data-placement={submenuPos ? "fixed" : "measuring"}
+        data-ready={submenuPos ? "true" : "false"}
         onMouseEnter={handleSubmenuEnter}
         onMouseLeave={handleSubmenuLeave}
       >
@@ -462,32 +464,29 @@ export function InputAddMenu({
 
   return (
     <div className="iam-wrap" ref={containerRef}>
-      <button
-        ref={buttonRef}
-        className="wb-composer__add"
-        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        aria-label="Add"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Add files, mode, experts, skills, or connectors"
+      <DropdownMenu
+        open={open}
+        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
+        trigger={
+          <button
+            ref={buttonRef}
+            className="wb-composer__add"
+            aria-label="Add"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            title="Add files, mode, experts, skills, or connectors"
+          >
+            <AddIcon size="md" />
+          </button>
+        }
+        className="iam-popover"
+        preferredPosition="above"
+        align="left"
+        role="menu"
+        ariaLabel="Add"
+        menuRef={popoverRef}
       >
-        <AddIcon size="md" />
-      </button>
-
-      {null}
-      {open && createPortal(
-        <div
-          ref={popoverRef}
-          className="iam-popover dropdown-menu"
-          role="menu"
-          aria-label="Add"
-          data-placement={popoverPos?.placement ?? "top"}
-          style={
-            popoverPos
-              ? { position: "fixed", left: popoverPos.left, top: popoverPos.top, maxHeight: popoverPos.maxHeight, bottom: "auto" }
-              : { position: "fixed", visibility: "hidden" }
-          }
-        >
           {MENU_GROUPS.map((group, gi) => (
             <div key={gi}>
               {gi > 0 && <div className="iam-divider" />}
@@ -531,9 +530,7 @@ export function InputAddMenu({
               </div>
             </div>
           ))}
-        </div>,
-        document.body,
-      )}
+      </DropdownMenu>
       {open && renderSubmenu()}
     </div>
   );

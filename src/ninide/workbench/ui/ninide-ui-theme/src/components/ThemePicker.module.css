@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-theme/src/components/ThemePicker.module.css
+ *  Styles: Scoped component styles for ThemePicker (ThemePicker.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-theme/src/components/ThemePicker.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .modePicker {
   display: inline-flex;
   align-items: center;

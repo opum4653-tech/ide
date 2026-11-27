@@ -1,9 +1,9 @@
- 
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/ui-kit.css
+ *  Styles: Shared workbench UI kit utility classes, cards, badges, pills, and reusable surface controls.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-primitives.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css. Dialogs belong in modals.css and dropdowns in dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .wb-icon {
   display: inline-block;
@@ -29,7 +29,6 @@
   filter: brightness(0) invert(1);
 }
 
- 
 .models-settings-panel__section-head {
   display: flex;
   align-items: center;
@@ -216,7 +215,6 @@
   max-width: calc(100vw - 48px);
 }
 
- 
 .models-settings-panel__import {
   margin-top: 12px;
   padding: 10px;
@@ -239,8 +237,6 @@
   margin-top: 8px;
 }
 
-
- 
 .um-search { position: relative; width: 240px; }
 .um-search--flex { width: auto; flex: 1 1 auto; }
 .um-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--wb-text-weak); pointer-events: none; }
@@ -251,8 +247,6 @@
 }
 .um-search-input:focus { border-color: var(--wb-brand); }
 
-
- 
 .um-btn {
   display: inline-flex; align-items: center; gap: 6px;
   height: 34px; padding: 0 12px; border-radius: 9px; cursor: pointer;
@@ -271,8 +265,6 @@
 }
 .um-btn--primary:hover { filter: brightness(1.05); border-color: var(--wb-brand); }
 
-
- 
 .ec-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
 .um-chip {
   display: inline-flex; align-items: center; gap: 6px;

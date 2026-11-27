@@ -171,7 +171,11 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
       settingsManager: SettingsManager.create(cwd, piHome()),
       resourceLoader: piResourceLoader,
     });
-    if (!sessionPath) await persistPiSessionHeaderImpl(session);
+    if (!sessionPath) {
+      await persistPiSessionHeaderImpl(session);
+      const { invalidateSessionsCache } = await import("../_cache");
+      invalidateSessionsCache();
+    }
   } catch (error) {
     await state.presetSessionRuntime?.dispose().catch(() => undefined);
     state.presetSessionRuntime = null;

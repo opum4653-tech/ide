@@ -1271,9 +1271,14 @@ export async function piRenameSession(
 
 
 
-export async function piDeleteSession(sessionId: string, cwd?: string): Promise<void> {
+export interface DeleteSessionResult {
+  ok: boolean;
+  error?: string;
+}
+
+export async function piDeleteSession(sessionId: string, cwd?: string): Promise<DeleteSessionResult> {
   assertRealSessionId(sessionId, "piDeleteSession");
-  await invoke<void>("sessions:delete", { sessionId, cwd: cwd ?? null });
+  return invoke<DeleteSessionResult>("sessions:delete", { sessionId, cwd: cwd ?? null });
 }
 
  
@@ -2311,6 +2316,54 @@ export async function subscribePiEvents(handlers: PiEventHandlers, options?: Sub
  
  
  
+
+export type ExecutionScope =
+  | "project_strict"
+  | "project_ask"
+  | "read_only"
+  | "desktop";
+
+function normalizeClientScope(raw: unknown): ExecutionScope {
+  if (raw === "project_strict" || raw === "project_ask" || raw === "read_only" || raw === "desktop") {
+    return raw;
+  }
+  return "project_ask";
+}
+
+export async function piGetExecutionScope(): Promise<ExecutionScope> {
+  try {
+    const res = await invoke<{ scope?: string }>("ninide:channel", {
+      channel: "permission",
+      command: "getScope",
+    });
+    return normalizeClientScope(res?.scope);
+  } catch {
+    try {
+      const res = await invoke<{ scope?: string }>("permission:get-scope");
+      return normalizeClientScope(res?.scope);
+    } catch {
+      return "project_ask";
+    }
+  }
+}
+
+export async function piSetExecutionScope(scope: ExecutionScope): Promise<ExecutionScope> {
+  let res: { scope?: string } | undefined;
+  try {
+    res = await invoke<{ scope?: string }>("ninide:channel", {
+      channel: "permission",
+      command: "setScope",
+      arg: { scope },
+    });
+  } catch {
+    res = await invoke<{ scope?: string }>("permission:set-scope", { scope });
+  }
+  const next = normalizeClientScope(res?.scope);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("ninide:execution-scope-changed", { detail: { scope: next } }));
+  }
+  return next;
+}
 
 export interface RendererStorageReadResult<T = unknown> {
   ok: boolean;

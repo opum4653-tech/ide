@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Pill.module.css
+ *  Styles: Scoped component styles for Pill (Pill.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Pill.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .pill {
   display: inline-flex;
   align-items: center;

@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-theme/src/components/ThemeStudio.module.css
+ *  Styles: Scoped component styles for ThemeStudio (ThemeStudio.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-theme/src/components/ThemeStudio.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .root {
   display: flex;
   flex-direction: column;
@@ -152,7 +159,7 @@
   width: 100%;
   accent-color: var(--wb-accent);
 }
- 
+
 .fileInput {
   position: absolute;
   width: 1px;
@@ -166,7 +173,7 @@
   opacity: 0;
   pointer-events: none;
 }
- 
+
 .importError {
   margin: 8px 14px 0;
   padding: 6px 10px;
@@ -178,8 +185,6 @@
   line-height: 1.5;
   word-break: break-word;
 }
-
- 
 
 .exportStatus {
   margin: 8px 14px 0;

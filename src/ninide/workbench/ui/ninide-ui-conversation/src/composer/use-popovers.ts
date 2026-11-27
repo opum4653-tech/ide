@@ -74,8 +74,9 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const anchorEl = (el.closest(".wb-composer") as HTMLElement | null) ?? el;
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      const r = anchorEl.getBoundingClientRect();
       if (
         !anchorRectRef.current ||
         Math.abs(r.top - anchorRectRef.current.top) > 0.5 ||
@@ -90,7 +91,7 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (ro) ro.observe(el);
+    if (ro) ro.observe(anchorEl);
     return () => {
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);

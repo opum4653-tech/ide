@@ -805,7 +805,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		"skills:list", "skills:add", "skills:remove", "skills:toggle", "mcp:list", "mcp:status", "mcp:upsert", "mcp:delete", "mcp:toggle", "mcp:config-path", "mcp:config-read", "mcp:config-save", "mcp_auth_trigger", "mcp_auth_cancel", "mcp_auth_status",
 	"connectors_default_root", "connectors_list_roots", "connectors_load", "connectors_icon", "connectors_read_mcp_config", "connectors_cli_status", "connectors_cli_auth", "connectors_cli_auth_cancel", "connectors_cli_unauth", "connectors_cli_skills_dir", "skills_catalog_default_root", "skills_catalog_list_roots", "skills_catalog_load", "skills_catalog_read_skill",
 		"experts_default_root", "experts_list_roots", "experts_load", "experts_thumbnail", "experts_image_bytes", "experts_read_agent_prompt", "experts_link_agents", "pi_set_session_expert", "pi_clear_session_expert", "workbuddy_import_preview", "workbuddy_import_confirm", "workbuddy_import_status", "workbuddy_import_rollback",
-		"permission_list", "permission_save",
+		"permission_list", "permission_save", "permission:get-scope", "permission:set-scope",
 		"policy:get", "policy:save", "notify-channels:list", "notify-channels:save", "notify:dispatch", "knowledge-sources:list", "knowledge-sources:save", "storage-sources:list", "storage-sources:save",
 		 
 		 

@@ -1,4 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-onboarding/src/components/WhatsNewCard.module.css
+ *  Styles: Scoped component styles for WhatsNewCard (WhatsNewCard.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-onboarding/src/components/WhatsNewCard.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .root {
   width: min(440px, calc(100vw - 32px));
   padding: 16px;

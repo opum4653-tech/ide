@@ -27,6 +27,10 @@ export const ASSISTANT_DRAFT_KEY = "__assistant__";
 
 
 
+function isDeletedSession(deletedIds: readonly string[], sessionId: string): boolean {
+  return deletedIds.includes(sessionId);
+}
+
 interface SessionsState {
    
   independent: SessionSummary[];
@@ -101,6 +105,10 @@ interface SessionsState {
    
   remove: (id: string) => void;
    
+  markDeleted: (id: string) => void;
+  unmarkDeleted: (id: string) => void;
+  deletedIds: string[];
+   
 
 
 
@@ -141,12 +149,23 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   filterDate: null,
   showArchived: false,
   drafts: {},
+  deletedIds: [],
 
-  setIndependent: (independent) => set({ independent }),
+  setIndependent: (independent) =>
+    set((state) => ({
+      independent: state.deletedIds.length === 0
+        ? independent
+        : independent.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId)),
+    })),
   setWorkspaces: (workspaces) => set({ workspaces }),
   setWorkspaceSessions: (cwd, list) =>
     set((state) => ({
-      workspaceSessions: { ...state.workspaceSessions, [cwd]: list },
+      workspaceSessions: {
+        ...state.workspaceSessions,
+        [cwd]: state.deletedIds.length === 0
+          ? list
+          : list.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId)),
+      },
     })),
   setTasksOpen: (tasksOpen) => set({ tasksOpen }),
   setSpacesOpen: (spacesOpen) => set({ spacesOpen }),
@@ -195,6 +214,8 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   upsert: (s) =>
     set((state) => {
       const id = s.sessionId;
+      // Late pi events / replayed history must not resurrect a deleted chat.
+      if (isDeletedSession(state.deletedIds, id)) return {};
 
        
       const iIdx = state.independent.findIndex((x) => x.sessionId === id);
@@ -257,6 +278,9 @@ export const useSessionsStore = create<SessionsState>((set) => ({
 
   remove: (id) =>
     set((state) => {
+      const deletedIds = isDeletedSession(state.deletedIds, id)
+        ? state.deletedIds
+        : [...state.deletedIds, id];
       const independent = state.independent.filter((x) => x.sessionId !== id);
 
        
@@ -293,14 +317,29 @@ export const useSessionsStore = create<SessionsState>((set) => ({
         workspaceSessions,
         workspaces,
         drafts,
+        deletedIds,
         currentSessionId:
           state.currentSessionId === id ? null : state.currentSessionId,
       };
     }),
 
+  markDeleted: (id) =>
+    set((state) => isDeletedSession(state.deletedIds, id)
+      ? {}
+      : { deletedIds: [...state.deletedIds, id] }),
+  unmarkDeleted: (id) =>
+    set((state) => isDeletedSession(state.deletedIds, id)
+      ? { deletedIds: state.deletedIds.filter((value) => value !== id) }
+      : {}),
+
   migrateSession: (oldId, newId) =>
     set((state) => {
       if (oldId === newId) return {};
+      if (isDeletedSession(state.deletedIds, oldId)) {
+        return isDeletedSession(state.deletedIds, newId)
+          ? {}
+          : { deletedIds: [...state.deletedIds, newId] };
+      }
       let touched = false;
       let currentSessionId = state.currentSessionId;
        

@@ -89,7 +89,7 @@ export function ConfirmDialog({
           <p className="request-modal__description">{description}</p>
         </ModalBody>
       ) : null}
-      <ModalFooter hint="Press Esc to cancel · Enter to confirm">
+      <ModalFooter>
         <button
           type="button"
           className="btn btn--ghost"

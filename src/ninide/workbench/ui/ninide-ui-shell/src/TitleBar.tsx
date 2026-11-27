@@ -1,6 +1,8 @@
 import logoMarkUrl from "@/assets/ninide-logo.svg";
 import { APP_BRAND_NAME } from "@/lib/platform/app-version";
-import { getCurrentWindow, invoke } from "@/lib/platform/electron-api";
+import { getCurrentWindow, invoke, openOne } from "@/lib/platform/electron-api";
+import { piCreateWorkspace, piListWorkspaces } from "@/lib/agent/pi-client";
+import { useSessionsStore } from "@/stores/sessions-store";
 import {
   AnchorAlignment,
   AnchorPosition,
@@ -11,28 +13,56 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 
 interface MenuItem {
   id: string;
-  label: string;
+  label?: string;
+  type?: "separator";
+  shortcut?: string;
   action?: "minimize" | "maximize" | "close";
-   
-  edit?: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll";
-   
-  about?: boolean;
+  fileAction?:
+    | "newChat"
+    | "openFile"
+    | "openFolder"
+    | "addFolder"
+    | "openSettings"
+    | "openShortcuts"
+    | "toggleDevTools"
+    | "exit";
+  edit?: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll" | "find";
 }
-const MENUS: Record<"Edit" | "Window" | "Help", MenuItem[]> = {
+const MENUS: Record<"File" | "Edit" | "Window" | "Help", MenuItem[]> = {
+  File: [
+    { id: "newChat", label: "New Chat", shortcut: "Ctrl+N", fileAction: "newChat" },
+    { id: "sep-file-1", type: "separator" },
+    { id: "openFile", label: "Open File...", shortcut: "Ctrl+O", fileAction: "openFile" },
+    { id: "openFolder", label: "Open Folder...", shortcut: "Ctrl+K Ctrl+O", fileAction: "openFolder" },
+    { id: "addFolder", label: "Add Folder to Workspace...", fileAction: "addFolder" },
+    { id: "sep-file-2", type: "separator" },
+    { id: "settings", label: "Settings", shortcut: "Ctrl+,", fileAction: "openSettings" },
+    { id: "shortcuts", label: "Keyboard Shortcuts", fileAction: "openShortcuts" },
+    { id: "sep-file-3", type: "separator" },
+    { id: "closeWindow", label: "Close Window", shortcut: "Alt+F4", action: "close" },
+    { id: "exit", label: "Exit", fileAction: "exit" },
+  ],
   Edit: [
-    { id: "undo", label: "Undo", edit: "undo" },
-    { id: "redo", label: "Redo", edit: "redo" },
-    { id: "cut", label: "Cut", edit: "cut" },
-    { id: "copy", label: "Copy", edit: "copy" },
-    { id: "paste", label: "Paste", edit: "paste" },
-    { id: "selectAll", label: "Select All", edit: "selectAll" },
+    { id: "undo", label: "Undo", shortcut: "Ctrl+Z", edit: "undo" },
+    { id: "redo", label: "Redo", shortcut: "Ctrl+Y", edit: "redo" },
+    { id: "sep-edit-1", type: "separator" },
+    { id: "cut", label: "Cut", shortcut: "Ctrl+X", edit: "cut" },
+    { id: "copy", label: "Copy", shortcut: "Ctrl+C", edit: "copy" },
+    { id: "paste", label: "Paste", shortcut: "Ctrl+V", edit: "paste" },
+    { id: "sep-edit-2", type: "separator" },
+    { id: "find", label: "Find", shortcut: "Ctrl+F", edit: "find" },
+    { id: "sep-edit-3", type: "separator" },
+    { id: "selectAll", label: "Select All", shortcut: "Ctrl+A", edit: "selectAll" },
   ],
   Window: [
     { id: "minimize", label: "Minimize", action: "minimize" },
     { id: "maximize", label: "Maximize", action: "maximize" },
     { id: "close", label: "Close", action: "close" },
   ],
-  Help: [{ id: "about", label: `About ${APP_BRAND_NAME}`, about: true }],
+  Help: [
+    { id: "shortcuts-help", label: "Keyboard Shortcuts", fileAction: "openShortcuts" },
+    { id: "devtools", label: "Toggle Developer Tools", fileAction: "toggleDevTools" },
+  ],
 };
 type MenuName = keyof typeof MENUS;
 
@@ -88,7 +118,12 @@ function insertTextAtFocus(text: string, preferredElement?: HTMLTextAreaElement 
 
 export function TitleBar({
   onPlaceholder,
-  onShowAbout,
+  onGoHome,
+  onNewSession,
+  onSelectWorkspace,
+  onOpenSettings,
+  onOpenShortcuts,
+  onOpenSearch,
   canNavigateBack,
   canNavigateForward,
   onNavigateBack,
@@ -96,7 +131,12 @@ export function TitleBar({
   actions,
 }: {
   onPlaceholder: (label: string) => void;
-  onShowAbout?: () => void;
+  onGoHome?: () => void;
+  onNewSession?: () => void;
+  onSelectWorkspace?: (cwd: string) => void;
+  onOpenSettings?: () => void;
+  onOpenShortcuts?: () => void;
+  onOpenSearch?: () => void;
   canNavigateBack?: boolean;
   canNavigateForward?: boolean;
   onNavigateBack?: () => void;
@@ -203,16 +243,51 @@ export function TitleBar({
   }, [openMenu]);
 
   const runItem = (item: MenuItem) => {
+    if (item.type === "separator") return;
     if (item.action) {
       win(item.action);
       return;
     }
+    if (item.fileAction) {
+      switch (item.fileAction) {
+        case "newChat":
+          onNewSession?.();
+          return;
+        case "openFile":
+          void openOne({ title: "Open File" }).then((picked) => {
+            if (!picked) return;
+            window.dispatchEvent(new CustomEvent("ninide:open-file", { detail: { path: picked } }));
+          });
+          return;
+        case "openFolder":
+        case "addFolder":
+          void openOne({ directory: true, title: "Open Folder" }).then(async (picked) => {
+            if (!picked) return;
+            await piCreateWorkspace(picked).catch(() => null);
+            const ws = await piListWorkspaces().catch(() => null);
+            if (ws) useSessionsStore.getState().setWorkspaces(ws);
+            onSelectWorkspace?.(picked);
+          });
+          return;
+        case "openSettings":
+          onOpenSettings?.();
+          return;
+        case "openShortcuts":
+          onOpenShortcuts?.();
+          return;
+        case "toggleDevTools":
+          void invoke("debug:toggle-devtools").catch(() => {});
+          return;
+        case "exit":
+          void invoke("app:quit").catch(() => win("close"));
+          return;
+      }
+    }
     if (item.edit) {
-       
-       
-       
-       
-       
+      if (item.edit === "find") {
+        onOpenSearch?.();
+        return;
+      }
       const target = isEditableElement(document.activeElement)
         ? document.activeElement
         : (window as Window & { __ninideLastEditable?: HTMLTextAreaElement | HTMLInputElement }).__ninideLastEditable;
@@ -228,16 +303,12 @@ export function TitleBar({
         try {
           document.execCommand(item.edit);
         } catch (error) {
-          console.error(`Unable to run Edit → ${item.label}`, error);
+          console.error(`Unable to run Edit → ${item.label ?? item.id}`, error);
         }
       }
       return;
     }
-    if (item.about) {
-      onShowAbout?.();
-      return;
-    }
-    onPlaceholder(item.label);
+    onPlaceholder(item.label ?? item.id);
   };
 
   const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -270,9 +341,9 @@ export function TitleBar({
         <button
           className="titlebar__brand"
           data-ninide-nodrag
-          onClick={() => onShowAbout?.()}
-          aria-label="About"
-          title="About"
+          onClick={() => onGoHome?.()}
+          aria-label="Home"
+          title="Home"
         >
           <img
             src={logoMarkUrl}
@@ -307,11 +378,13 @@ export function TitleBar({
           <div
             id="titlebar-menu-popup"
             ref={menuRef}
-            className="titlebar__menu-dropdown menubar-menu-items-holder dropdown-menu"
+            className="titlebar__menu-dropdown menubar-menu-items-holder ninide-dropdown dropdown-menu"
             role="menu"
             tabIndex={-1}
             aria-labelledby={`titlebar-menu-${openMenu.toLowerCase()}`}
             onKeyDown={handleMenuKeyDown}
+            data-placement="bottom"
+            data-ready={menuPosition ? "true" : "false"}
             data-ninide-nodrag
             style={{
               left: menuPosition?.left ?? 8,
@@ -323,21 +396,26 @@ export function TitleBar({
               visibility: menuPosition ? "visible" : "hidden",
             }}
           >
-            {MENUS[openMenu].map((item, index) => (
-              <button
-                key={item.id}
-                ref={(element) => { menuItemRefs.current[index] = element; }}
-                type="button"
-                className="titlebar__menu-item"
-                role="menuitem"
-                onClick={() => {
-                  setOpenMenu(null);
-                  runItem(item);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+            {MENUS[openMenu].map((item, index) =>
+              item.type === "separator" ? (
+                <div key={item.id} className="ninide-dropdown__divider" role="separator" />
+              ) : (
+                <button
+                  key={item.id}
+                  ref={(element) => { menuItemRefs.current[index] = element; }}
+                  type="button"
+                  className="titlebar__menu-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    runItem(item);
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {item.shortcut && <span className="titlebar__menu-shortcut">{item.shortcut}</span>}
+                </button>
+              ),
+            )}
           </div>
         )}
       </div>

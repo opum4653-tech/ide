@@ -242,7 +242,13 @@ export function ViewerToolbar({
           <MoreDotsIcon size="sm" />
         </ToolButton>
         {menuOpen && hasMoreMenu ? (
-          <div className={styles.menu} role="menu" aria-label="更多操作">
+          <div
+            className={cx(styles.menu, "ninide-dropdown")}
+            role="menu"
+            aria-label="更多操作"
+            data-placement="bottom"
+            data-ready="true"
+          >
             {moreItems?.map((item) => (
               <div key={item.id} className={styles.menuRow}>
                 {item.separatorBefore ? <div className={styles.menuSep} /> : null}

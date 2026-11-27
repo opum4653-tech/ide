@@ -341,6 +341,7 @@ export function LazyFileTree({
       }
       className={className}
       height={height}
+      loading={rootState?.status === "loading" || rootState === undefined}
       emptyLabel={
         rootState?.status === "loading" || rootState === undefined
           ? loadingLabel

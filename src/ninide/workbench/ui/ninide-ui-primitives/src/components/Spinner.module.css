@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Spinner.module.css
+ *  Styles: Scoped component styles for Spinner (Spinner.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Spinner.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .spinner {
   display: inline-block;
   border: 2px solid var(--wb-bg-tertiary, #ebedf2);

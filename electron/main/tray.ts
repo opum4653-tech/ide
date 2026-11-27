@@ -1,0 +1,64 @@
+import { app, Menu, nativeImage, Tray, type BrowserWindow } from "electron";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+export interface AppTrayHandle {
+  destroy(): void;
+}
+
+function resolveTrayIconPath(mainDirname: string): string | null {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          join(process.resourcesPath ?? "", "app-icon.png"),
+          join(mainDirname, "../../build/icon.ico"),
+          join(mainDirname, "../../build/icon.png"),
+        ]
+      : [
+          join(process.resourcesPath ?? "", "app-icon.png"),
+          join(mainDirname, "../../build/icon.png"),
+        ];
+  return candidates.find((p) => p && existsSync(p)) ?? null;
+}
+
+export function installAppTray(opts: {
+  mainDirname: string;
+  getMainWindow: () => BrowserWindow | null;
+  onCheckForUpdates?: () => void;
+}): AppTrayHandle | null {
+  const iconPath = resolveTrayIconPath(opts.mainDirname);
+  if (!iconPath) return null;
+
+  const image = nativeImage.createFromPath(iconPath);
+  if (image.isEmpty()) return null;
+
+  const tray = new Tray(image.resize({ width: 16, height: 16 }));
+  tray.setToolTip("NinIDE");
+
+  const showWindow = () => {
+    const win = opts.getMainWindow();
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  };
+
+  const contextMenu = Menu.buildFromTemplate([
+    { label: "Open NinIDE", click: showWindow },
+    ...(opts.onCheckForUpdates
+      ? [{ label: "Check for Updates", click: opts.onCheckForUpdates }]
+      : []),
+    { type: "separator" as const },
+    { label: "Quit NinIDE", click: () => app.quit() },
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on("click", showWindow);
+  tray.on("double-click", showWindow);
+
+  return {
+    destroy() {
+      tray.destroy();
+    },
+  };
+}

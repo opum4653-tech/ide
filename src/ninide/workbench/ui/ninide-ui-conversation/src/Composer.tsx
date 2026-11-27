@@ -436,17 +436,24 @@ export function ComposerInner({
 
         <ComposerDropzone visible={dragActive} />
 
-        <ComposerBlocks blocks={blockList} fullTitle={assemblePrompt(blockList)} />
-
-        <ComposerAttachmentChips
-          attachments={attachments}
-          onRemove={(path) => setAttachments((prev) => prev.filter((p) => p !== path))}
+        <ComposerBlocks
+          blocks={blockList.filter((b) => b.kind !== "file")}
+          fullTitle={assemblePrompt(blockList)}
         />
 
-        <ComposerImageAttachmentChips
-          images={images}
-          onRemove={(id) => setImages((prev) => prev.filter((p) => p.id !== id))}
-        />
+        {(attachments.length > 0 || images.length > 0) && (
+          <div className="composer-attachments-row">
+            <ComposerAttachmentChips
+              attachments={attachments}
+              onRemove={(path) => setAttachments((prev) => prev.filter((p) => p !== path))}
+            />
+
+            <ComposerImageAttachmentChips
+              images={images}
+              onRemove={(id) => setImages((prev) => prev.filter((p) => p.id !== id))}
+            />
+          </div>
+        )}
 
         <ComposerSceneTag sceneTag={sceneTag} onClear={onClearSceneTag} />
 

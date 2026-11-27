@@ -1,10 +1,89 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/composer.css
+ *  Styles: Chat composer card (.wb-composer), input textarea, attachment chips/thumbnails, @/#// mention suggestion popup, model/mode pickers, and send controls.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-conversation/src/Composer.tsx.
+ *  Integration: All colors/borders/font-sizes come from src/styles/globals.css (--wb-*). Mention/command popups share the composer card border/radius system.
+ *--------------------------------------------------------------------------------------------*/
 
+.composer-suggestion-menu {
+  box-sizing: border-box;
+  max-height: min(320px, 46vh);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  overflow: hidden;
+  background: var(--wb-bg-primary);
+  border-radius: 16px;
+  font-size: var(--wb-font-size-base, 13px);
+  color: var(--wb-text-strong);
+  animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
 
+.composer-suggestion-menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-list-item-gap, 4px);
+}
 
+.composer-suggestion-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
 
+.composer-suggestion-menu__item:hover {
+  background: var(--wb-bg-hover);
+}
 
+.composer-suggestion-menu__item--active,
+.composer-suggestion-menu__item--active:hover {
+  background: var(--wb-bg-active);
+}
 
+.composer-suggestion-menu__primary {
+  font-weight: 500;
+  color: var(--wb-text-strong);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.composer-suggestion-menu__secondary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-sm, 12px);
+}
+
+.composer-suggestion-menu__meta {
+  flex-shrink: 0;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-xs, 11px);
+  text-transform: capitalize;
+}
+
+.composer-suggestion-menu__empty {
+  padding: 12px 10px;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-sm, 12px);
+  text-align: center;
+}
 
 .slash-commands {
   position: absolute;
@@ -19,7 +98,7 @@
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
   border: 1px solid var(--wb-border-default);
   border-radius: 12px;
-  font-size: 13px;
+  font-size: var(--wb-font-size-base, 13px);
   animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
@@ -62,32 +141,16 @@
   color: var(--wb-text-strong);
   text-align: left;
   cursor: pointer;
-   
-
-
 
   transition: background var(--wb-motion-duration-fast, var(--wb-duration-fast, 120ms)) var(--wb-ease-out-expo, ease),
               color var(--wb-motion-duration-fast, var(--wb-duration-fast, 120ms)) var(--wb-ease-out-expo, ease),
               padding-left var(--wb-motion-duration-fast, var(--wb-duration-fast, 120ms)) var(--wb-ease-out-expo, ease);
 }
 
- 
-
-
 .slash-commands__item:hover {
   background: var(--wb-bg-hover);
   padding-left: 12px;
 }
-
- 
-
-
-
-
-
-
-
-
 
 .slash-commands__item--active {
   background: var(--wb-bg-active);
@@ -96,7 +159,6 @@
 }
 
 .slash-commands__item--active:hover {
-   
 
   background: var(--wb-bg-active);
 }
@@ -111,8 +173,6 @@
 }
 
 .slash-commands__adapter-badge {
-   
-
 
   padding: 1px 6px;
   border-radius: 999px;
@@ -141,19 +201,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .composer-suggestion-menu,
   .slash-commands {
     animation: none;
   }
-   
-
-
   .slash-commands__item:hover,
   .slash-commands__item--active {
     padding-left: 10px;
   }
 }
-
- 
 
 .composer-queued {
   display: flex;
@@ -225,4 +281,3 @@
   background: var(--wb-bg-tertiary);
   color: var(--wb-text-strong);
 }
-

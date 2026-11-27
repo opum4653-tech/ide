@@ -1,3 +1,10 @@
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Resizable.module.css
+ *  Styles: Scoped component styles for Resizable (Resizable.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Resizable.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 .wrapper {
   position: relative;
   display: flex;
@@ -53,7 +60,6 @@
   background: transparent;
 }
 
- 
 .wrapper[data-resizable-edge="right"] > .handle {
   right: -2px;
 }
@@ -62,7 +68,6 @@
   left: -2px;
 }
 
- 
 .wrapper:has(.handle[data-dragging="true"]) .content {
   pointer-events: none;
   user-select: none;

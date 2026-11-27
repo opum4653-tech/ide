@@ -1,18 +1,12 @@
- 
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-theme/src/styles/index.css
+ *  Styles: Scoped component styles for index (index.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-theme/src/styles
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
 
 :root {
-   
+
   --wb-bg-primary: #FFFFFF;
   --wb-bg-secondary: #F8F8F8;
   --wb-bg-tertiary: #F2F2F2;
@@ -26,7 +20,7 @@
   --wb-menu-bg: #FFFFFF;
   --wb-menu-border: #CECECE;
   --wb-menu-fg: #3B3B3B;
-   
+
   --wb-accent: #1A1A1A;
   --wb-accent-soft: rgba(0, 0, 0, 0.08);
   --wb-accent-fg: #FFFFFF;
@@ -93,7 +87,6 @@
   color-scheme: light;
 }
 
- 
 @media (prefers-reduced-motion: reduce) {
   [data-theme-name] {
     transition: none !important;

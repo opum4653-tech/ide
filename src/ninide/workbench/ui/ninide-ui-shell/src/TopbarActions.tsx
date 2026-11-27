@@ -188,7 +188,13 @@ export function TopbarActions({
         </button>
 
         {open && (
-          <div className="topbar-actions__menu" role="presentation" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="topbar-actions__menu ninide-dropdown"
+            role="presentation"
+            data-placement="bottom"
+            data-ready="true"
+            onClick={(e) => e.stopPropagation()}
+          >
             {DraftImpl ? (
               <button
                 type="button"

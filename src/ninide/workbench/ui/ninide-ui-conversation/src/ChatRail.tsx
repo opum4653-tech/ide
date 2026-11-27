@@ -92,7 +92,13 @@ export function ChatRail({
         <span className="chat-rail__trigger-label">{open ? "Close" : "Quick actions"}</span>
       </button>
       {open && (
-        <div className="chat-rail__menu" role="menu" data-testid="chat-rail-menu">
+        <div
+          className="chat-rail__menu ninide-dropdown"
+          role="menu"
+          data-testid="chat-rail-menu"
+          data-placement="top"
+          data-ready="true"
+        >
           <button
             type="button"
             role="menuitem"

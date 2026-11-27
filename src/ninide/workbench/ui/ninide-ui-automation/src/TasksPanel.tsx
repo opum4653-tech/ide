@@ -1,13 +1,18 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-automation/src/TasksPanel.tsx
+ *  Role: Bottom "running tasks" surface.
+ *
+ *  Regression note: this panel used to paint a skeleton card on the very first
+ *  frame of every mount (tasks = [], loading = true) even though `tasks_list`
+ *  normally resolves in ~1 ms. On a cold start the IPC was additionally blocked
+ *  behind the full agent-host init, so the card flashed or stayed stuck at the
+ *  bottom of the window. The fix is twofold:
+ *    1. the IPC itself no longer waits for full host readiness (main side);
+ *    2. the loading skeleton is revealed only after a short grace period and the
+ *       request is bounded by a timeout (renderer side).
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   TaskListIcon,
   DeleteIcon,
@@ -18,9 +23,12 @@ import { Skeleton } from "@ninide/ui-primitives";
 import { taskKill, tasksList } from "@/lib/agent/pi-client";
 import type { RunningTask } from "@ninide/shared-types";
 
-export interface TasksPanelProps {
-   
+/** A fast `tasks_list` must never produce a visible card: wait before showing a skeleton. */
+const LOADING_REVEAL_DELAY_MS = 250;
+/** No request may keep the panel in the loading state forever. */
+const TASKS_LIST_TIMEOUT_MS = 5_000;
 
+export interface TasksPanelProps {
   refreshSignal?: number;
   onToast?: (msg: string) => void;
 }
@@ -28,29 +36,65 @@ export interface TasksPanelProps {
 export function TasksPanel({ refreshSignal, onToast }: TasksPanelProps) {
   const [tasks, setTasks] = useState<RunningTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showLoading, setShowLoading] = useState(false);
+  const requestRef = useRef(0);
+  const timersRef = useRef<number[]>([]);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      setTasks(await tasksList());
-    } catch {
-       
-      setTasks([]);
-    } finally {
-      setLoading(false);
-    }
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
   }, []);
 
+  const reload = useCallback(async () => {
+    const request = ++requestRef.current;
+    clearTimers();
+    setLoading(true);
+    setShowLoading(false);
+
+    const revealTimer = window.setTimeout(() => {
+      if (request === requestRef.current) setShowLoading(true);
+    }, LOADING_REVEAL_DELAY_MS);
+    let timeoutTimer: number | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timeoutTimer = window.setTimeout(
+        () => reject(new Error("tasks_list timed out")),
+        TASKS_LIST_TIMEOUT_MS,
+      );
+    });
+    timersRef.current = timeoutTimer === undefined
+      ? [revealTimer]
+      : [revealTimer, timeoutTimer];
+
+    try {
+      const result = await Promise.race([tasksList(), timedOut]);
+      if (request === requestRef.current) setTasks(result);
+    } catch {
+      // A failed or timed-out lookup is an empty list, not a permanent loading card.
+      if (request === requestRef.current) setTasks([]);
+    } finally {
+      clearTimers();
+      if (request === requestRef.current) {
+        setLoading(false);
+        setShowLoading(false);
+      }
+    }
+  }, [clearTimers]);
+
   useEffect(() => {
-    reload();
+    void reload();
   }, [reload, refreshSignal]);
+
+  useEffect(() => () => {
+    requestRef.current += 1;
+    clearTimers();
+  }, [clearTimers]);
 
   const handleKill = useCallback(
     async (taskId: string) => {
       try {
         await taskKill(taskId);
         onToast?.("已终止任务");
-        reload();
+        void reload();
       } catch (e) {
         onToast?.(`终止失败：${String(e).replace(/^Error:\s*/, "")}`);
       }
@@ -58,8 +102,10 @@ export function TasksPanel({ refreshSignal, onToast }: TasksPanelProps) {
     [onToast, reload],
   );
 
-  if (tasks.length === 0 && !loading) {
-    return null;  
+  // Nothing to show while an empty list is being fetched quickly: the panel
+  // used to flash here because `loading` started as `true`.
+  if (tasks.length === 0 && !showLoading) {
+    return null;
   }
 
   return (
@@ -106,9 +152,29 @@ export function TasksPanel({ refreshSignal, onToast }: TasksPanelProps) {
             </button>
           </li>
         ))}
-        {loading && (
-          <li className="tasks-panel__loading" role="status" aria-busy="true">
-            <Skeleton count={3} height={28} />
+        {showLoading && (
+          <li
+            className="tasks-panel__item tasks-panel__skeleton-item"
+            role="status"
+            aria-busy="true"
+            aria-label="正在加载任务"
+          >
+            <Skeleton
+              className="tasks-panel__skeleton-icon"
+              circle
+              width={26}
+              height={26}
+            />
+            <div className="tasks-panel__item-body" aria-hidden="true">
+              <Skeleton width={208} height={14} borderRadius={4} />
+              <Skeleton width={128} height={11} borderRadius={4} />
+            </div>
+            <Skeleton
+              className="tasks-panel__skeleton-action"
+              width={36}
+              height={26}
+              borderRadius={8}
+            />
           </li>
         )}
       </ul>

@@ -25,7 +25,7 @@
 
 
 
-import { Settings2, X } from "lucide-react";
+import { Search, Settings2, X } from "lucide-react";
 import {
   lazy,
   memo,
@@ -53,6 +53,7 @@ import { InitNotice } from "./chrome";
 import { MainToolbar } from "./MainToolbar";
 import { RightSidebar } from "./RightSidebar";
 import { RoutePending } from "./RoutePending";
+import { WorkbenchSkeleton } from "./WorkbenchSkeleton";
 import { FeedbackGate } from "./FeedbackGate";
  
  
@@ -92,9 +93,6 @@ const DEFAULT_ONBOARDING_STEPS = [
 
 const SearchOverlay = lazy(() =>
   import("@ninide/ui-workbench").then((m) => ({ default: m.SearchOverlay })),
-);
-const AboutDialog = lazy(() =>
-  import("@ninide/ui-dialogs").then((m) => ({ default: m.AboutDialog })),
 );
 const FolderTrustDialog = lazy(() =>
   import("@ninide/ui-dialogs").then((m) => ({ default: m.FolderTrustDialog })),
@@ -177,12 +175,6 @@ function SearchSurface(props: React.ComponentProps<typeof SearchOverlay>) {
  
 function SettingsSurface(props: React.ComponentProps<typeof SettingsPanel>) {
   const Component = useSlotComponent("overlay.settings", SettingsPanel);
-  return <Component {...props} />;
-}
-
- 
-function AboutSurface(props: React.ComponentProps<typeof AboutDialog>) {
-  const Component = useSlotComponent("overlay.about", AboutDialog);
   return <Component {...props} />;
 }
 
@@ -319,7 +311,7 @@ function MainContent({
       />
     );
   }
-  if (!init) return <InitNotice tone="info" message="Initializing local agent runtime…" />;
+  if (!init) return <WorkbenchSkeleton />;
   if (!init.ok) {
     return (
       <InitNotice
@@ -336,7 +328,7 @@ function MainContent({
           label={placeholderView}
           onPlaceholder={handlePlaceholder}
           onNavigate={handleNavigate}
-          onGoHome={handleGoHome}
+          onGoHome={runtime.handleGoHome}
           onStartWithExpert={handleStartWithExpert}
           onToast={showToast}
           cwd={selectedWorkspaceCwd ?? ""}
@@ -429,7 +421,6 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
     settingsSection,
     shortcutsOpen,
     searchOpen,
-    aboutOpen,
     trustRequest,
     placeholderView,
     feedbackOpen,
@@ -439,7 +430,6 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
     dataDirOpen,
     setSettingsOpen,
     setSearchOpen,
-    setAboutOpen,
     setFeedbackOpen,
     setDataDirOpen,
     setPlaceholderView,
@@ -516,13 +506,27 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
       {!IS_MACOS && (
         <TitleBar
           onPlaceholder={handlePlaceholder}
-          onShowAbout={() => setAboutOpen(true)}
+          onGoHome={runtime.handleGoHome}
+          onNewSession={runtime.handleNewSession}
+          onSelectWorkspace={runtime.handleSelectWorkspace}
+          onOpenSettings={() => openSettings()}
+          onOpenShortcuts={() => runtime.setShortcutsOpen(true)}
+          onOpenSearch={() => setSearchOpen(true)}
           canNavigateBack={runtime.canNavigateBack}
           canNavigateForward={runtime.canNavigateForward}
           onNavigateBack={runtime.navigateBack}
           onNavigateForward={runtime.navigateForward}
           actions={
             <>
+              <button
+                type="button"
+                className="titlebar__settings-button"
+                aria-label="Search"
+                title="Search (Ctrl+K)"
+                onClick={() => setSearchOpen(true)}
+              >
+                <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 className="titlebar__settings-button"
@@ -639,7 +643,6 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
           onOpenDataDirPicker={() => setDataDirOpen(true)}
           onReplayTour={replayTour}
         />
-        <AboutSurface open={aboutOpen} onClose={() => setAboutOpen(false)} init={runtime.init} />
         <TrustSurface
           request={trustRequest}
           onResolve={() => setTrustRequest(null)}

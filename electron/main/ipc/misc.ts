@@ -3,7 +3,7 @@
 
 
 
-import { clipboard, dialog, shell, type BrowserWindow } from "electron";
+import { app, clipboard, dialog, shell, type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./_wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
@@ -105,6 +105,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("window:minimize", () => currentWindow()?.minimize());
 		wrapIpcHandler("window:toggle-maximize", () => currentWindow()?.isMaximized() ? currentWindow()?.unmaximize() : currentWindow()?.maximize());
 		wrapIpcHandler("window:close", () => currentWindow()?.close());
+		wrapIpcHandler("app:quit", () => app.quit());
 		wrapIpcHandler("window:is-maximized", () => currentWindow()?.isMaximized() ?? false);
 		wrapIpcHandler("window:set-titlebar-overlay", (_event, args: unknown) => {
 			const input = recordValue(args, "titlebar overlay payload");

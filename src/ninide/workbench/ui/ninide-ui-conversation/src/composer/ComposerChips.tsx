@@ -13,6 +13,7 @@
 
 
 import { X } from "lucide-react";
+import { FileIcon } from "@/lib/files/file-icons";
 import type { ImageAttachment } from "../Composer";
 import { blockLabel, type ContentBlock } from "@/lib/markdown/content-blocks";
 
@@ -45,24 +46,26 @@ export function ComposerAttachmentChips({
   if (!attachments || attachments.length === 0) return null;
   return (
     <div className="composer-attachments">
-      {attachments.map((path) => (
-        <span key={path} className="composer-attachments__chip" title={path}>
-          <span className="composer-attachments__chip-name">
-            {path.replace(/\\/g, "/").split("/").pop()}
+      {attachments.map((path) => {
+        const fileName = path.replace(/\\/g, "/").split("/").pop() ?? path;
+        return (
+          <span key={path} className="composer-attachments__chip" title={path}>
+            <FileIcon fileName={fileName} />
+            <span className="composer-attachments__chip-name">{fileName}</span>
+            <button
+              type="button"
+              className="composer-attachments__chip-remove"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove(path);
+              }}
+              aria-label="Remove attachment"
+            >
+              <X size={13} strokeWidth={2} />
+            </button>
           </span>
-          <button
-            type="button"
-            className="composer-attachments__chip-remove"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove(path);
-            }}
-            aria-label="Remove attachment"
-          >
-            <X size={12} strokeWidth={2} />
-          </button>
-        </span>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -89,9 +92,6 @@ export function ComposerImageAttachmentChips({
             src={`data:${img.mediaType};base64,${img.data}`}
             alt={img.name ?? "pasted image"}
           />
-          <span className="composer-image-attachments__name">
-            {img.name ?? "pasted image"}
-          </span>
           <button
             type="button"
             className="composer-image-attachments__remove"
@@ -101,7 +101,7 @@ export function ComposerImageAttachmentChips({
             }}
             aria-label="Remove image"
           >
-            <X size={12} strokeWidth={2} />
+            <X size={11} strokeWidth={2.2} />
           </button>
         </span>
       ))}

@@ -107,7 +107,7 @@ export function BuddyDirectory({ snapshot, loading }: { snapshot: CollaborationS
   if (loading && entries.length === 0) {
     return (
       <div className="buddy-directory__empty" aria-busy="true">
-        <Skeleton width={220} />
+        <Skeleton width={220} height={13} borderRadius={4} />
       </div>
     );
   }

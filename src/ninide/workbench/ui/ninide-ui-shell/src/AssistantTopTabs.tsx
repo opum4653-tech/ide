@@ -291,7 +291,13 @@ function AssistantTabMenu({
         <ChevronDown size={13} aria-hidden />
       </button>
       {open && (
-        <div className="assistant-top-tabs__menu-popover" role="menu" aria-label={`${label} menu`}>
+        <div
+          className="assistant-top-tabs__menu-popover ninide-dropdown"
+          role="menu"
+          aria-label={`${label} menu`}
+          data-placement="bottom"
+          data-ready="true"
+        >
           {items.map((item) => {
             const itemActive = activeRoute === item.route;
             const badge = badgeByRoute?.[item.route] ?? item.badge;

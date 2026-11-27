@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { invoke, openOne } from "@/lib/platform/electron-api";
+import { Skeleton } from "@ninide/ui-primitives";
 import { searchKb, listKbProvidersWithStats, registerKbProvider, unregisterKbProvider, rebuildAllKbProviders, type KbEntry, type KbIndexStats } from "@ninide/files-kb/renderer";
 import { createLocalKbProvider } from "@ninide/files-kb/renderer";
 import { createElectronDirectoryReader, isElectronAvailable } from "@/lib/files/electron-kb-reader";
@@ -23,6 +24,7 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
   const [searching, setSearching] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [sources, setSources] = useState<Array<{ id: string; label: string; stats: KbIndexStats }>>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(true);
   const q = query.trim();
   useEffect(() => {
     let cancelled = false;
@@ -39,8 +41,14 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
    
   useEffect(() => {
     let cancelled = false;
+    setSourcesLoading(true);
     void listKbProvidersWithStats().then((s) => {
-      if (!cancelled) setSources(s);
+      if (!cancelled) {
+        setSources(s);
+        setSourcesLoading(false);
+      }
+    }).catch(() => {
+      if (!cancelled) setSourcesLoading(false);
     });
     return () => {
       cancelled = true;
@@ -123,9 +131,15 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
       <div className="kb-panel__head">
         <span className="kb-panel__title">知识库</span>
         <div className="kb-panel__head-right">
-          <span className="kb-panel__sources">
-            {sources.length > 0 ? `${sources.length} 个源` : "未配置知识源"}
-          </span>
+        <span className="kb-panel__sources">
+          {sourcesLoading ? (
+            <Skeleton width={72} height={12} borderRadius={4} />
+          ) : sources.length > 0 ? (
+            `${sources.length} 个源`
+          ) : (
+            "未配置知识源"
+          )}
+        </span>
           <button
             type="button"
             className="kb-panel__add-btn"
@@ -148,6 +162,15 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
         </div>
       </div>
       {null}
+      {sourcesLoading && (
+        <div className="kb-panel__sources-row" aria-busy="true">
+          {[0, 1].map((i) => (
+            <span key={i} className="kb-panel__source-chip">
+              <Skeleton width={92} height={20} borderRadius={999} />
+            </span>
+          ))}
+        </div>
+      )}
       {sources.length > 0 && (
         <div className="kb-panel__sources-row">
           {sources.map((s) => (
@@ -194,7 +217,9 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
       {q && (
         <ul className="kb-panel__list">
           {searching ? (
-            <li className="kb-panel__empty">搜索中…</li>
+            <li className="kb-panel__empty kb-panel__empty--loading" aria-busy="true">
+              <Skeleton width={120} height={13} borderRadius={4} />
+            </li>
           ) : results.length === 0 ? (
             <li className="kb-panel__empty">无匹配结果</li>
           ) : (

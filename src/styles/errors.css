@@ -1,6 +1,9 @@
- 
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/errors.css
+ *  Styles: Error banners, inline failure states, and recovery action layouts.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-primitives/src/ErrorBoundary.tsx.
+ *  Integration: Use --wb-danger / --wb-warning tokens from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
 
 .wb-error-surface {
   display: flex;
@@ -64,7 +67,6 @@
   background: var(--wb-bg-hover);
 }
 
- 
 .wb-offline-banner {
   position: sticky;
   top: 0;

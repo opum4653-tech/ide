@@ -508,7 +508,7 @@ export function MarketplacePanel({ sessionId: _sessionId, onToast }: Marketplace
       )}
       {loading && (
         <div className="marketplace-panel__empty" aria-busy="true">
-          <Skeleton count={4} width="80%" />
+          <Skeleton count={4} width="80%" height={13} borderRadius={4} />
         </div>
       )}
 

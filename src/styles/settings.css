@@ -1,18 +1,16 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/settings.css
+ *  Styles: Settings modal/page navigation, model provider configuration forms, account/billing sections, and preference controls.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-settings.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css; dialog shell styles come from src/styles/modals.css.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
- 
- 
 .modal-overlay {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--wb-palette-black-100, #000) 42%, transparent);
-  backdrop-filter: blur(10px) saturate(115%);
-  -webkit-backdrop-filter: blur(10px) saturate(115%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -50,7 +48,7 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .settings-modal {
-   
+
   width: min(1040px, calc(100vw - 64px));
   height: min(720px, calc(100vh - 64px));
   min-height: min(480px, calc(100vh - 32px));
@@ -91,8 +89,6 @@
   }
 }
 
-
- 
 .settings-modal__nav {
   width: 236px;
   flex-shrink: 0;
@@ -131,7 +127,7 @@
 .settings-navigation {
   list-style: none;
   margin: 0;
-   
+
   padding: 34px 8px 12px;
   display: flex;
   flex-direction: column;
@@ -143,7 +139,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-   
+
   padding: 0 12px;
   height: 32px;
   width: 100%;
@@ -173,15 +169,11 @@
   color: currentcolor;
 }
 .settings-navigation__label {
-   
+
   font-size: 14px;
   line-height: 20px;
   color: currentcolor;
 }
-
- 
-
-
 
 .settings-navigation__group {
   display: flex;
@@ -266,8 +258,6 @@
   letter-spacing: 0.04em;
 }
 
-
- 
 .settings-modal__content {
   flex: 1;
   position: relative;
@@ -299,7 +289,7 @@
 .settings-modal__panel {
   flex: 1;
   overflow: hidden;
-   
+
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
@@ -310,8 +300,6 @@
   min-height: 0;
 }
 
-
- 
 .settings-placeholder {
   display: flex;
   flex-direction: column;
@@ -332,8 +320,6 @@
   margin: 0;
 }
 
-
- 
 .models-settings-panel {
   display: flex;
   flex-direction: column;
@@ -356,7 +342,6 @@
   margin: 0 0 8px;
 }
 
- 
 .models-settings-panel__card {
   background: var(--wb-bg-tertiary, #f9fafb);
   border-radius: 4px;
@@ -403,7 +388,6 @@
   align-items: center;
 }
 
- 
 .models-settings-panel__empty {
   padding: 21px;
   display: flex;
@@ -585,8 +569,6 @@
   flex-shrink: 0;
 }
 
-
- 
 .models-settings-panel__editor-overlay {
   position: fixed;
   inset: 0;
@@ -644,8 +626,6 @@
   flex-shrink: 0;
 }
 
-
- 
 .models-settings-panel__field {
   display: flex;
   flex-direction: column;
@@ -741,7 +721,6 @@
   color: var(--wb-text-medium);
 }
 
- 
 .models-settings-panel__advanced-toggle {
   display: inline-flex;
   align-items: center;
@@ -774,8 +753,6 @@
   border-radius: 4px;
 }
 
-
- 
 .models-settings-panel__fetch-row {
   display: flex;
   align-items: center;
@@ -888,18 +865,6 @@
   }
 }
 
- 
-
-
-
-
-
-
-
-
-
- 
-
 .settings-navigation__group--flat {
   gap: 0;
 }
@@ -907,7 +872,6 @@
   margin-top: 0;
 }
 
- 
 .settings-btn--ghost {
   border-color: transparent;
   background: transparent;
@@ -919,7 +883,6 @@
   color: var(--wb-text-strong);
 }
 
- 
 .settings-msg--ok {
   color: var(--wb-success);
   background: color-mix(in srgb, var(--wb-success) 12%, transparent);
@@ -929,7 +892,6 @@
   background: var(--wb-status-error-soft);
 }
 
- 
 .settings-field__label {
   font-size: 12px;
   font-weight: 500;
@@ -945,7 +907,6 @@
   resize: vertical;
 }
 
- 
 .settings-radio {
   display: inline-flex;
   align-items: center;
@@ -959,7 +920,6 @@
   accent-color: var(--wb-brand-primary);
 }
 
- 
 .settings-textarea {
   width: 100%;
   padding: 8px 10px;
@@ -977,7 +937,6 @@
   outline-offset: 1px;
 }
 
- 
 .settings-ledger {
   display: flex;
   flex-direction: column;
@@ -1007,7 +966,6 @@
   font-size: 12px;
 }
 
- 
 .account-badge {
   display: inline-flex;
   align-items: center;
@@ -1028,7 +986,6 @@
   color: var(--wb-success);
 }
 
- 
 .account-section__header {
   display: flex;
   align-items: center;
@@ -1048,7 +1005,6 @@
   gap: 6px;
 }
 
- 
 .shortcuts-list__row-meta {
   display: flex;
   flex-direction: column;
@@ -1074,7 +1030,6 @@
   overflow-wrap: anywhere;
 }
 
- 
 .models-settings-panel__checkbox-row {
   display: inline-flex;
   align-items: center;
@@ -1091,7 +1046,6 @@
   flex: none;
 }
 
- 
 .audit-trail {
   margin-top: 8px;
   border: 1px solid var(--wb-border-soft, rgba(0, 0, 0, 0.08));
@@ -1141,7 +1095,6 @@
 .audit-trail__row--success td { color: var(--wb-status-success); }
 .audit-trail__row--info td { color: var(--wb-text-medium); }
 
- 
 .settings-density__btn {
   border: 1px solid var(--wb-border-default);
   background: var(--wb-bg-elevated);
@@ -1161,7 +1114,6 @@
   background: color-mix(in srgb, var(--wb-accent) 8%, transparent);
 }
 
- 
 .settings-density__btn:focus-visible {
   outline: none;
 }

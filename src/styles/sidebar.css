@@ -1,10 +1,9 @@
- 
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/sidebar.css
+ *  Styles: Left sidebar layout, collapsed/expanded states, workspace/session list containers, and footer.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-sidebar/src/Sidebar.tsx; src/features/app/AppShell.tsx.
+ *  Integration: Paired with src/styles/sidebar-menus.css. Use --wb-* tokens and globals.css icon-button rules.
+ *--------------------------------------------------------------------------------------------*/
 
 .sidebar {
   flex: none;
@@ -31,15 +30,13 @@
 
 .sidebar__scroll {
   flex: 1 1 0;
-   
+
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-   
+
   padding: 4px 8px 16px;
   scroll-behavior: smooth;
-   
-
 
   overscroll-behavior: contain;
 }
@@ -76,7 +73,6 @@
   font-weight: 500;
 }
 
- 
 .sidebar-resize {
   flex: none;
   width: 4px;

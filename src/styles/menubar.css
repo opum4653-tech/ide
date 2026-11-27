@@ -3,6 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/menubar.css
+ *  Styles: VS Code-ported menubar (.menubar, .menubar-menu-button, .menubar-menu-title) layout and keyboard focus behavior.
+ *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-shell/src/TitleBar.tsx.
+ *  Integration: Menu button sizing/hover is unified in src/styles/globals.css; dropdown menu popup styles live in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
 /* Menubar styles */
 
 .menubar {

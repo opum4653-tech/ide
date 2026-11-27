@@ -7,7 +7,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Search, X, Clock, FileText, CalendarDays, ListTodo, FolderKanban, Inbox, Terminal } from "lucide-react";
-import { Skeleton } from "@ninide/ui-primitives";
+import { Modal, Skeleton } from "@ninide/ui-primitives";
+import { useLocale } from "@ninide/ui-locale/client";
 import { useSessionsStore } from "@/stores/sessions-store";
 import { calendarList, collaborationSnapshot, sessionSearch, tasksListForSession } from "@/lib/agent/pi-client";
 import { useProjectsStore, type ProjectMeta } from "@/stores/projects-store";
@@ -77,6 +78,8 @@ export function SearchOverlay({
    
    
    
+  const locale = useLocale();
+  const t = useCallback((key: string, params?: Record<string, unknown>) => locale.t(key, params), [locale]);
   const independent = useSessionsStore((s) => s.independent);
   const workspaceSessions = useSessionsStore((s) => s.workspaceSessions);
   const sessions = useMemo<SessionSummary[]>(
@@ -95,7 +98,6 @@ export function SearchOverlay({
   const [searching, setSearching] = useState(false);
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGenerationRef = useRef(0);
 
@@ -112,24 +114,13 @@ export function SearchOverlay({
       setKnowledgeHits([]);
       setSearching(false);
       requestGenerationRef.current += 1;
-      const returnFocusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const t = setTimeout(() => inputRef.current?.focus(), 0);
       return () => {
         clearTimeout(t);
         requestGenerationRef.current += 1;
-        returnFocusTarget?.focus();
       };
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
 
   const runRemoteSearch = useCallback(async (q: string) => {
     const generation = requestGenerationRef.current + 1;
@@ -309,51 +300,17 @@ export function SearchOverlay({
     document.getElementById(searchResults[nextIndex]?.id ?? "")?.scrollIntoView({ block: "nearest" });
   };
 
-  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab") return;
-
-    const focusableElements = dialogRef.current?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), [href], textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    );
-    if (!focusableElements?.length) return;
-
-    const elements = Array.from(focusableElements).filter((element) => !element.hasAttribute("disabled"));
-    const first = elements[0];
-    const last = elements[elements.length - 1];
-    if (!first || !last) return;
-
-    event.preventDefault();
-    const currentIndex = elements.findIndex((element) => element === document.activeElement);
-    if (event.shiftKey) {
-      const nextElement = currentIndex <= 0 ? last : elements[currentIndex - 1];
-      if (nextElement instanceof HTMLElement) nextElement.focus();
-    } else {
-      const nextElement = currentIndex === -1 || currentIndex === elements.length - 1 ? first : elements[currentIndex + 1];
-      if (nextElement instanceof HTMLElement) nextElement.focus();
-    }
-  };
-
   if (!open) return null;
 
-  { 
-
-}
   return (
-    <div
-      className="conversation-search-modal__overlay"
-      role="presentation"
-      ref={dialogRef}
-      onKeyDown={handleDialogKeyDown}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      open={open}
+      onClose={onClose}
+      ariaLabel="Global Search"
+      backdropClassName="conversation-search-modal__overlay"
+      className="conversation-search-modal"
+      unstyledBody
     >
-      <div
-        className="conversation-search-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="全局搜索"
-      >
         <div className="conversation-search-modal__input-wrapper">
           <Search size={16} strokeWidth={1.75} className="conversation-search-modal__icon" />
           <input
@@ -376,20 +333,20 @@ export function SearchOverlay({
           />
           {searching && (
             <span className="conversation-search-modal__spinner" role="status" aria-label="Searching">
-              <Skeleton width={72} />
+              <Skeleton width={72} height={12} borderRadius={4} />
             </span>
           )}
           <button
             className="conversation-search-modal__close"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={t("searchOverlay.close")}
             type="button"
           >
             <X size={16} strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="conversation-search-modal__scopes" role="group" aria-label="搜索范围">
+        <div className="conversation-search-modal__scopes" role="group" aria-label={t("searchOverlay.scopesLabel")}>
           {SEARCH_SCOPES.map((candidate) => (
             <button
               key={candidate.id}
@@ -475,7 +432,7 @@ export function SearchOverlay({
           {remoteOnly.length > 0 && (
             <>
               <div className="conversation-search-modal__count">
-                全文检索结果 ({remoteOnly.length})
+                {t("searchOverlay.remoteResults", { count: remoteOnly.length })}
               </div>
               <ul className="conversation-search-modal__list">
                 {remoteOnly.map((h) => (
@@ -577,7 +534,7 @@ export function SearchOverlay({
 
           {projectHits.length > 0 && (
             <>
-              <div className="conversation-search-modal__count">项目与资料 ({projectHits.length})</div>
+              <div className="conversation-search-modal__count">{t("searchOverlay.projectsAndAssets", { count: projectHits.length })}</div>
               <ul className="conversation-search-modal__list">
                 {projectHits.map((project) => (
                   <li key={project.id}>
@@ -684,9 +641,20 @@ export function SearchOverlay({
                 Type keywords to search conversations, tasks, calendar, projects, and knowledge base
               </div>
             )}
+          {searching &&
+            localMatches.length === 0 &&
+            remoteOnly.length === 0 &&
+            taskHits.length === 0 &&
+            calendarHits.length === 0 &&
+            projectHits.length === 0 &&
+            inboxHits.length === 0 &&
+            knowledgeHits.length === 0 && (
+              <div style={{ padding: "8px 16px" }} role="status" aria-busy="true" aria-label="Searching">
+                <Skeleton count={5} height={36} borderRadius={8} />
+              </div>
+            )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -114,35 +114,29 @@ export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands
 
   return createPortal(
     <div
-      className="slash-commands"
+      className="composer-suggestion-menu"
       role="listbox"
       style={
         anchorRect
           ? {
-               
-               
-               
-               
-               
               position: "fixed",
-              top: Math.max(8, anchorRect.top - 6 - Math.min(320, Math.max(120, anchorRect.top - 14))),
-              left: anchorRect.left + 12,
-              width: Math.max(280, anchorRect.width - 24),
-              bottom: "auto",
+              bottom: Math.max(8, window.innerHeight - anchorRect.top + 8),
+              top: "auto",
+              left: anchorRect.left,
+              width: anchorRect.width,
               right: "auto",
-              maxHeight: Math.min(320, Math.max(120, anchorRect.top - 14)),
+              maxHeight: Math.min(320, Math.max(120, anchorRect.top - 16)),
               zIndex: 1100,
             }
           : undefined
       }
     >
-      <div className="slash-commands__header">命令（来自 pi 内置/技能/插件）</div>
-      <ul className="slash-commands__list">
+      <ul className="composer-suggestion-menu__list">
         {matches.slice(0, 12).map((cmd, idx) => (
           <li key={cmd.name}>
             <button
               type="button"
-              className={`slash-commands__item ${idx === activeIdx ? "slash-commands__item--active" : ""}`}
+              className={`composer-suggestion-menu__item ${idx === activeIdx ? "composer-suggestion-menu__item--active" : ""}`}
               onClick={() => {
                 onPick(`/${cmd.name}`);
                 const contribution = (cmd as SlashCommand & { pluginContribution?: { payload: { onActivate?: () => void } } }).pluginContribution;
@@ -150,23 +144,14 @@ export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands
               }}
               onMouseEnter={() => setActiveIdx(idx)}
             >
-              <span className="slash-commands__name">
+              <span className="composer-suggestion-menu__primary">
                 /{cmd.name}
-                {cmd.isAdapter ? (
-                  <span
-                    className="slash-commands__adapter-badge"
-                    title="NinIDE 把这个 Pi 扩展投影到 canonical 能力后端，handler 委托给 NinIDE 服务"
-                    data-testid={`slash-cmd-adapter-${cmd.name}`}
-                  >
-                    Adapter
-                  </span>
-                ) : null}
               </span>
               {cmd.description && (
-                <span className="slash-commands__desc">{cmd.description}</span>
+                <span className="composer-suggestion-menu__secondary">{cmd.description}</span>
               )}
               {cmd.source && (
-                <span className="slash-commands__source">{cmd.source}</span>
+                <span className="composer-suggestion-menu__meta">{cmd.source}</span>
               )}
             </button>
           </li>

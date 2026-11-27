@@ -195,6 +195,7 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
   let lastSequence = 0;
   const lastSessionSequences = new Map<string, number>();
   let openGeneration = 0;
+  let retryNotBefore = 0;
   let persistTimer: ReturnType<typeof setTimeout> | undefined;
   const persistDebounceMs = options.persistDebounceMs ?? 500;
   const flushPersist = async (): Promise<void> => {
@@ -213,7 +214,16 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
   const resolveBase = async (): Promise<URL> => {
     const configured = typeof options.baseUrl === "function" ? await options.baseUrl() : options.baseUrl;
     if (configured === undefined) throw new Error("NinIDE Harness server is unavailable");
-    return baseUrl(configured);
+    const resolved = baseUrl(configured);
+    // The base URL can be configured while the transport itself is unusable (server not
+    // listening yet, or a Content-Security-Policy that rejects the origin). Back off for a
+    // short window after a hard failure so callers that retry in a loop cannot get stuck
+    // hammering the endpoint.
+    if (retryNotBefore > 0) {
+      if (Date.now() < retryNotBefore) throw new Error("NinIDE Harness transport is recovering");
+      retryNotBefore = 0;
+    }
+    return resolved;
   };
   const fetchImpl = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const socketFactory = options.webSocket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike);
@@ -245,8 +255,13 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
       const message = asRpcMessage(await response.json());
       if (message.type !== "server-response") return transportError(new Error("Harness RPC response has an invalid type"), "invalid RPC response");
       if (message.rpcId !== rpcId) return transportError(new Error(`Harness rpcId mismatch: ${message.rpcId}`), "RPC correlation failed");
+      retryNotBefore = 0;
       return message.result;
     } catch (error) {
+      // fetch() rejects for transport-level failures only: DNS/socket errors, or a blocked
+      // request such as a Content-Security-Policy violation. Neither clears on its own, so
+      // start the backoff window instead of letting the caller retry immediately.
+      if (!signal?.aborted) retryNotBefore = Date.now() + 1_000;
       return transportError(error, "Harness RPC request failed");
     }
   };

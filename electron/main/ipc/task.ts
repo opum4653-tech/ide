@@ -23,17 +23,25 @@ import {
   requiredString,
 } from "./validation";
 import type { AgentHostIpcDeps } from "./_agent-host-deps";
+import { ensureAgentHostLoaded } from "./agent-host-proxy";
 import { defaultTaskService, type TaskService } from "../agent/host-modules/task-service";
 
 export function registerTaskIpc(deps: AgentHostIpcDeps): void {
-  const { agentHost, ensureAgentHost } = deps;
+  const { agentHost } = deps;
+
+  // `listRunningTasks()` / `killTask()` only touch the in-memory task registry.
+  // They must not wait for `agentHost.waitUntilReady()` (full model/session init):
+  // that made a trivial, usually-empty list block the renderer's first paint and
+  // left the bottom "running tasks" skeleton card visible until init finished.
+  // Loading the host module alone is enough, and is synchronous once bound.
+  const tasksReady = () => ensureAgentHostLoaded();
 
   ipcMain.handle("tasks_list", async () => {
-    await ensureAgentHost();
+    await tasksReady();
     return agentHost.listRunningTasks();
   });
   ipcMain.handle("task_kill", async (_e, args: { taskId: string }) => {
-    await ensureAgentHost();
+    await tasksReady();
     return agentHost.killTask(requiredString(recordValue(args, "task kill payload").taskId, "task id"));
   });
 }
