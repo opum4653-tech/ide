@@ -41,8 +41,9 @@ import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../agent/agent-host-log";
-import { routeAutoModel } from "../agent/agent-model-routing-bridge";
+} from "../host/agent-host-log";
+import { routeAutoModel } from "../host/agent-model-routing-bridge";
+import { getRustAgentBridge } from "../host-agent";
 import {
   assertPolicyModelAllowed,
   optionalString,
@@ -152,6 +153,17 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const controller = new AbortController();
     inflightAbortControllers.set(key, controller);
     try {
+      const rustBridge = process.env.NINIDE_USE_RUST_AGENT !== "0" ? getRustAgentBridge() : null;
+      if (rustBridge) {
+        const wsRoot = agentHost.getWorkspace?.()?.cwd ?? process.cwd();
+        await rustBridge.prompt({
+          sessionId: activeSessionId ?? key,
+          workspaceRoot: wsRoot,
+          prompt: text,
+        });
+        hostDispatched("agent:prompt", traceId, sessionId);
+        return { ok: true, engine: "rust" };
+      }
       await awaitExtensionsBound(deps);
       if (autoMode) await applyAutoModel(deps, text, false, traceId, sessionId);
       await agentHost.prompt(text, { traceId, sessionId, signal: controller.signal });
@@ -227,6 +239,12 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     inflight?.abort();
     if (inflight) inflightAbortControllers.delete(key);
     try {
+      const rustBridge = process.env.NINIDE_USE_RUST_AGENT !== "0" ? getRustAgentBridge() : null;
+      if (rustBridge) {
+        await rustBridge.abort(key);
+        hostDispatched("agent:abort", traceId, sessionId);
+        return { ok: true, engine: "rust" };
+      }
       await awaitExtensionsBound(deps);
       await agentHost.abort({ traceId, sessionId });
       hostDispatched("agent:abort", traceId, sessionId);
@@ -491,7 +509,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const mode = publicPermissionMode(payload.mode, "mode");
     hostReceived("agent:set-permission-mode", traceId, sessionId);
     try {
-      const handlers = (await import("../agent/agent-permission-bridge")).agentPermissionBridge;
+      const handlers = (await import("../host/agent-permission-bridge")).agentPermissionBridge;
        
       handlers.writeMode(mode as never);
       hostDispatched("agent:set-permission-mode", traceId, sessionId);

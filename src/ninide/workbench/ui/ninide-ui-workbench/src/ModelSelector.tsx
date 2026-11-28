@@ -119,6 +119,7 @@ function ModelSelectorMenuContent({
   const hostRef = useRef<HTMLDivElement>(null);
   const scrollableRef = useRef<DomScrollableElement | null>(null);
   const [listElement, setListElement] = useState<HTMLUListElement | null>(null);
+  const listMaxHeight = maxHeight ? Math.max(120, maxHeight - 44) : 216;
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -127,6 +128,7 @@ function ModelSelectorMenuContent({
     const list = document.createElement("ul");
     list.className = "model-selector__list";
     list.setAttribute("role", "presentation");
+    list.style.maxHeight = `${listMaxHeight}px`;
     const scrollable = new DomScrollableElement(list, {
       horizontal: 0,
       verticalScrollbarSize: 6,
@@ -150,13 +152,15 @@ function ModelSelectorMenuContent({
     const scrollable = scrollableRef.current;
     if (!scrollable || !listElement) return;
 
+    listElement.style.maxHeight = `${listMaxHeight}px`;
     scrollable.scanDomNode();
-    if (activeIndex < 0) return;
+    const rafId = requestAnimationFrame(() => scrollable.scanDomNode());
+    if (activeIndex < 0) return () => cancelAnimationFrame(rafId);
 
     const activeOption = listElement.querySelector<HTMLElement>(
       `[data-option-index="${activeIndex}"]`,
     );
-    if (!activeOption) return;
+    if (!activeOption) return () => cancelAnimationFrame(rafId);
 
     const scrollTop = scrollable.getScrollPosition().scrollTop;
     const listTop = listElement.getBoundingClientRect().top;
@@ -170,7 +174,8 @@ function ModelSelectorMenuContent({
         scrollTop: optionBottom - listElement.clientHeight,
       });
     }
-  }, [activeIndex, autoMode, autoModeAvailable, listElement, maxHeight, models]);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeIndex, autoMode, autoModeAvailable, listElement, listMaxHeight, models]);
 
   return (
     <>
@@ -234,25 +239,36 @@ function ModelSelectorMenuContent({
               const optionIndex = index + (autoModeAvailable ? 1 : 0);
               const isActive = model.id === modelId;
               const isFocused = optionIndex === activeIndex;
+              const prevGroup = index > 0 ? modelGroupKey(models[index - 1]) : null;
+              const currGroup = modelGroupKey(model);
+              const showDivider =
+                (index === 0 && autoModeAvailable) ||
+                (prevGroup !== null && prevGroup !== currGroup);
               return (
                 <li
                   key={model.id}
-                  id={`${menuId}-opt-${optionIndex}`}
-                  role="option"
-                  data-option-index={optionIndex}
-                  aria-selected={isActive}
-                  className={
-                    "model-selector__item" +
-                    (isFocused ? " model-selector__item--focused" : "")
-                  }
-                  onMouseEnter={() => onActiveIndexChange(optionIndex)}
-                  onClick={() => onSelect(index)}
+                  role="presentation"
+                  style={{ display: "contents" }}
                 >
-                  <div className="model-selector__item-main">
-                    <span className="model-selector__item-label">
-                      {model.label || model.id}
-                    </span>
-                    {isActive && <Check size={14} className="model-selector__check" />}
+                  {showDivider && <div className="model-selector__divider" role="separator" />}
+                  <div
+                    id={`${menuId}-opt-${optionIndex}`}
+                    role="option"
+                    data-option-index={optionIndex}
+                    aria-selected={isActive}
+                    className={
+                      "model-selector__item" +
+                      (isFocused ? " model-selector__item--focused" : "")
+                    }
+                    onMouseEnter={() => onActiveIndexChange(optionIndex)}
+                    onClick={() => onSelect(optionIndex)}
+                  >
+                    <div className="model-selector__item-main">
+                      <span className="model-selector__item-label">
+                        {model.label || model.id}
+                      </span>
+                      {isActive && <Check size={14} className="model-selector__check" />}
+                    </div>
                   </div>
                 </li>
               );
@@ -270,6 +286,12 @@ function ModelSelectorMenuContent({
 
 function optionKey(m: ModelOption): string {
   return (m.label || m.id).toLowerCase();
+}
+
+function modelGroupKey(m: ModelOption): string {
+  const label = (m.label || m.id).trim().toLowerCase();
+  const token = label.split(/[\s\-_/:]+/)[0] ?? label;
+  return token.replace(/[0-9.]+$/, "") || token;
 }
 
 export function ModelSelector({
@@ -290,13 +312,6 @@ export function ModelSelector({
   const baseId = useId();
   const menuId = `${baseId}-menu`;
   const triggerId = `${baseId}-trigger`;
-   
-  const autoModeAvailable =
-    typeof onAutoModeChange === "function" && (models.length > 0 || autoMode);
-  const isAutoModeActive = autoModeAvailable && autoMode;
-  const total = autoModeAvailable
-    ? isAutoModeActive ? 1 : models.length + 1
-    : models.length;
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const [typeahead, setTypeahead] = useState("");
@@ -307,14 +322,37 @@ export function ModelSelector({
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPosition, setMenuPosition] = useState<PickerMenuPosition | null>(null);
 
-   
-   
-   
+  const sortedModels = useMemo(
+    () =>
+      [...models].sort((a, b) =>
+        (a.label || a.id).localeCompare(b.label || b.id, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      ),
+    [models],
+  );
+
+  const filteredModels = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) return sortedModels;
+    return sortedModels.filter((model) =>
+      (model.label || model.id).toLowerCase().includes(normalized),
+    );
+  }, [sortedModels, query]);
+
+  const autoModeAvailable =
+    typeof onAutoModeChange === "function" && (models.length > 0 || autoMode);
+  const isAutoModeActive = autoModeAvailable && autoMode;
+  const total = autoModeAvailable
+    ? isAutoModeActive ? 1 : filteredModels.length + 1
+    : filteredModels.length;
+
   const defaultActive = useMemo(() => {
     if (isAutoModeActive) return 0;
-    const idx = models.findIndex((m) => m.id === modelId);
+    const idx = filteredModels.findIndex((m) => m.id === modelId);
     return idx >= 0 ? idx + (autoModeAvailable ? 1 : 0) : 0;
-  }, [isAutoModeActive, autoModeAvailable, modelId, models]);
+  }, [isAutoModeActive, autoModeAvailable, modelId, filteredModels]);
 
    
   useEffect(() => {
@@ -410,10 +448,10 @@ export function ModelSelector({
         setActiveIndex(0);
         return;
       }
-      const idx = models.findIndex((m) => optionKey(m).startsWith(next));
+      const idx = filteredModels.findIndex((m) => optionKey(m).startsWith(next));
       if (idx >= 0 && !isAutoModeActive) setActiveIndex(idx + (autoModeAvailable ? 1 : 0));
     },
-    [typeahead, models, isAutoModeActive, autoModeAvailable],
+    [typeahead, filteredModels, isAutoModeActive, autoModeAvailable],
   );
 
   const activeId = activeIndex >= 0 ? `${menuId}-opt-${activeIndex}` : undefined;
@@ -447,7 +485,7 @@ export function ModelSelector({
       return;
     }
     const modelIndex = idx - (autoModeAvailable ? 1 : 0);
-    const model = models[modelIndex];
+    const model = filteredModels[modelIndex];
     if (!model) return;
     onModelChange(model.id);
     setOpen(false);
@@ -511,13 +549,6 @@ export function ModelSelector({
   const triggerLabel = isAutoModeActive
     ? "Auto"
     : modelLabel || (models.length === 0 ? EMPTY_LABEL : "Select model");
-  const filteredModels = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return models;
-    return models.filter((model) =>
-      (model.label || model.id).toLowerCase().includes(normalized),
-    );
-  }, [models, query]);
 
   return (
     <div className="model-selector" ref={rootRef}>

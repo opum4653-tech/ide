@@ -10,7 +10,7 @@ import { lifecycleEntry, lifecycleEvent, hashLifecycleSecret, lifecycleRevisionF
 import { parseRemoteCodec, type HarnessPlugin, type RemoteCodec, type TypertHostContribution } from "@ninide/plugin-host";
 import { agentHome } from "@ninide/storage";
 
-import { emitPiSessionEvent } from "../agent/pi-event-bridge";
+import { emitPiSessionEvent } from "../host/pi-event-bridge";
 
 import type { Model } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";

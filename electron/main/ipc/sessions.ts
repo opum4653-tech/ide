@@ -27,7 +27,7 @@ import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../agent/agent-host-log";
+} from "../host/agent-host-log";
 import {
   absolutePath,
   optionalFiniteInteger,
@@ -111,7 +111,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     const cwd = absolutePath(payload.cwd, "cwd");
     hostReceived("agent:workspace-search", traceId);
     try {
-      const { workspaceSearch } = await import("../agent/workspace-search");
+      const { workspaceSearch } = await import("../host/workspace-search");
       const kinds = Array.isArray(payload.kinds)
         ? (payload.kinds.filter((k): k is "file" | "folder" | "symbol" => k === "file" || k === "folder" || k === "symbol"))
         : undefined;

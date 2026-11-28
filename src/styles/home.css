@@ -474,7 +474,7 @@
   padding: 0 6px 7px;
   background: var(--wb-bg-primary);
   border: 1px solid var(--wb-border-default);
-  border-radius: 10px;
+  border-radius: var(--wb-menu-radius, 12px);
   z-index: 50;
 }
 
@@ -484,7 +484,7 @@
   max-height: 264px;
   box-sizing: border-box;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--wb-menu-radius, 12px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -534,7 +534,7 @@
   min-width: 240px;
   max-width: min(320px, calc(100vw - 16px));
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--wb-menu-radius, 12px);
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;

@@ -1,5 +1,5 @@
 import { Notification, shell } from "electron";
-import type { NinIDENotifyChannel } from "./agent/pi-resources";
+import type { NinIDENotifyChannel } from "./host/pi-resources";
 
 export type MainNotificationMessage = {
   title: string;

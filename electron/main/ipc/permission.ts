@@ -60,20 +60,20 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("permission_list", async () => {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-    return (await import("../agent/agent-permission-bridge")).agentPermissionBridge.readRules();
+    return (await import("../host/agent-permission-bridge")).agentPermissionBridge.readRules();
   });
   ipcMain.handle("permission_save", async (_e, args: { rules: unknown }) => {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     const input = recordValue(args, "permission_save payload");
-    return (await import("../agent/agent-permission-bridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
+    return (await import("../host/agent-permission-bridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
   });
   ipcMain.handle("permission:get-scope", async () => {
-    const { getExecutionScope } = await import("../agent/execution-scope");
+    const { getExecutionScope } = await import("../host/execution-scope");
     return { scope: getExecutionScope() };
   });
   ipcMain.handle("permission:set-scope", async (_e, args: { scope?: unknown }) => {
-    const { setExecutionScope } = await import("../agent/execution-scope");
+    const { setExecutionScope } = await import("../host/execution-scope");
     return { scope: setExecutionScope(args?.scope) };
   });
 
@@ -83,11 +83,11 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
       "permission",
       ProxyChannel.fromService({
         async getScope() {
-          const { getExecutionScope } = await import("../agent/execution-scope");
+          const { getExecutionScope } = await import("../host/execution-scope");
           return { scope: getExecutionScope() };
         },
         async setScope(arg: { scope?: unknown } | unknown) {
-          const { setExecutionScope } = await import("../agent/execution-scope");
+          const { setExecutionScope } = await import("../host/execution-scope");
           const raw =
             arg && typeof arg === "object" && "scope" in arg
               ? (arg as { scope?: unknown }).scope

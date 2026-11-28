@@ -43,12 +43,13 @@ import { createBridgeStatusBroadcaster, notifyBridgeUnavailable } from "./collab
 import { bootHarnessServer } from "./bootstrap/boot-harness-server";
 import { installAppLifecycle } from "./bootstrap/app-lifecycle";
 import { bootHostCore } from "./host-boot";
-import { attachHostCorePermissions } from "./agent/agent-permission-bridge";
-import { attachHostCoreModelRouter } from "./agent/agent-model-routing-bridge";
-import { attachHostCoreSecretStore } from "./agent/agent-secret-store-bridge";
-import { attachHostCoreSessionSearch } from "./agent/agent-session-search-bridge";
-import { attachHostCoreWorkspace } from "./agent/agent-workspace-bridge";
-import { attachHostCoreAudit } from "./agent/agent-audit-bridge";
+import { attachHostCoreAgent } from "./host-agent";
+import { attachHostCorePermissions } from "./host/agent-permission-bridge";
+import { attachHostCoreModelRouter } from "./host/agent-model-routing-bridge";
+import { attachHostCoreSecretStore } from "./host/agent-secret-store-bridge";
+import { attachHostCoreSessionSearch } from "./host/agent-session-search-bridge";
+import { attachHostCoreWorkspace } from "./host/agent-workspace-bridge";
+import { attachHostCoreAudit } from "./host/agent-audit-bridge";
 import { getCrashpadDir, installMainCrashHandlers, startCrashpad } from "./runtime/crashpad";
 import { casdoorAuth } from "./casdoor/casdoor-auth";
 import { initCasdoorSecurity, type CasdoorSecurityController } from "./security/casdoor";
@@ -64,7 +65,7 @@ import { agentHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs } from "@ninide/sto
  
  
  
-let agentHost!: typeof import("./agent/agent-host").agentHost;
+let agentHost!: typeof import("./host/agent-host").agentHost;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
@@ -346,7 +347,7 @@ async function bootBackgroundServices(): Promise<void> {
    
    
   if (!agentHost) {
-    const mod = await import("./agent/agent-host");
+    const mod = await import("./host/agent-host");
     agentHost = mod.agentHost;
     bindAgentHost(agentHost);
     bindRendererEventEmitterFn(mod.bindRendererEventEmitter);
@@ -416,6 +417,7 @@ async function bootBackgroundServices(): Promise<void> {
      
      
     attachHostCoreAudit(host.inner);
+    attachHostCoreAgent(host);
   } catch (err) {
     console.error("[ninide-boot] host-core boot failed:", err);
   }

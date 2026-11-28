@@ -31,7 +31,7 @@ import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../agent/agent-host-log";
+} from "../host/agent-host-log";
 import {
   absolutePath,
   optionalString,

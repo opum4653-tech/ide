@@ -305,7 +305,7 @@ mod tests {
         let result = route(ModelRouteRequest {
             prompt: "short".to_string(),
             session_provider_id: None,
-            context_tokens: 100_000,
+            context_tokens: 200_000,
             requires_images: false,
             candidates: vec![
                 candidate("local", "small", 32_000, false, &["text"], 0.1, 0.1),

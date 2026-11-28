@@ -11,7 +11,7 @@ import { clipboard, dialog, ipcMain, shell, type BrowserWindow } from "electron"
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { piHome } from "../agent/host-modules/_host-paths";
+import { piHome } from "../host/host-modules/_host-paths";
  
  
  
@@ -37,7 +37,7 @@ import { hashPluginContent } from "../../../packages/runtime/ninide-plugin-host/
 import { registerPluginHashIpc } from "../plugin-hash";
 import { remoteRequestFromHarnessRequest } from "../harness/harness-remote-request";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseek-runtime";
-import { describeTypertCatalog } from "../agent/typert-catalog";
+import { describeTypertCatalog } from "../host/typert-catalog";
 import {
   addSkill,
   forkSession,
@@ -49,8 +49,8 @@ import {
   removeSkill,
   searchSessions,
   toggleSkill,
-} from "../agent/pi-resources";
-import { paginateHistoryEntries as paginateHistory } from "../agent/host-modules/pagination";
+} from "../host/pi-resources";
+import { paginateHistoryEntries as paginateHistory } from "../host/host-modules/pagination";
 import { casdoorAuth } from "../casdoor/casdoor-auth";
 import { casdoorAudit } from "../casdoor/casdoor-audit";
 import { casdoorResources } from "../casdoor/casdoor-resources";
@@ -176,7 +176,7 @@ import { app } from "electron";
  
  
  
-import { registerPiBridgeIpc } from "../agent/pi-bridge";
+import { registerPiBridgeIpc } from "../host/pi-bridge";
 
 
 function rpcPayload(value: unknown): RecordValue {
@@ -515,7 +515,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		case "capability.snapshot": {
 			const sessionId = payload.sessionId === undefined ? agentHost.getSession()?.sessionId : requiredString(payload.sessionId, "sessionId");
 			const context = agentHost.getContext();
-			const permission = (await import("../agent/agent-permission-bridge")).agentPermissionBridge;
+			const permission = (await import("../host/agent-permission-bridge")).agentPermissionBridge;
 			const [catalog, rules, mode, plugins, pluginInventory, resources, mcp, commands] = await Promise.all([
 				agentHost.providerCatalog(),
 				permission.readRules(),
@@ -686,7 +686,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			return { written: true as const };
 		}
 		case "capability.permission": {
-			const { agentPermissionBridge: permissionHandlers } = await import("../agent/agent-permission-bridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/agent-permission-bridge");
 			const action = enumValue(payload.action, "action", ["mode", "rules"] as const);
 			if (action === "mode") return permissionHandlers.readMode();
 			return permissionHandlers.readRules();

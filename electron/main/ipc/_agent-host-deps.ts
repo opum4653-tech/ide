@@ -14,7 +14,7 @@
 
 
 import type { BrowserWindow } from "electron";
-import type { AgentHostFacade } from "../agent/host-modules/bootstrap/build-agent-host-facade";
+import type { AgentHostFacade } from "../host/host-modules/bootstrap/build-agent-host-facade";
 import type { CasdoorAuthService } from "../casdoor/casdoor-auth";
 
  

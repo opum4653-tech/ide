@@ -21,7 +21,7 @@ use ninide_host_core::state::{AppState, DataDir};
 use tracing_subscriber::EnvFilter;
 
 #[cfg(not(test))]
-#[tokio::main(flavor = "current_thread")]
+#[tokio::main(flavor = "multi_thread")]
 async fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(

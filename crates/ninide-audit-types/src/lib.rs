@@ -29,6 +29,20 @@ pub enum AuditKind {
     Host,
 }
 
+impl AsRef<str> for AuditKind {
+    fn as_ref(&self) -> &str {
+        match self {
+            AuditKind::Auth => "auth",
+            AuditKind::Permission => "permission",
+            AuditKind::FolderTrust => "folder_trust",
+            AuditKind::Tool => "tool",
+            AuditKind::Plugin => "plugin",
+            AuditKind::Secret => "secret",
+            AuditKind::Host => "host",
+        }
+    }
+}
+
 /// Outcome of the audited action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -37,6 +51,17 @@ pub enum AuditOutcome {
     Failure,
     Denied,
     Timeout,
+}
+
+impl AsRef<str> for AuditOutcome {
+    fn as_ref(&self) -> &str {
+        match self {
+            AuditOutcome::Success => "success",
+            AuditOutcome::Failure => "failure",
+            AuditOutcome::Denied => "denied",
+            AuditOutcome::Timeout => "timeout",
+        }
+    }
 }
 
 /// Single audit row. Matches the JSON shape consumed by the TS renderer.

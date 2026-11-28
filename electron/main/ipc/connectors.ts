@@ -8,7 +8,7 @@ import { wrapIpcHandler } from "./_wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent-host-proxy";
 import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../connectors";
-import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../agent/pi-resources";
+import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/pi-resources";
 import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../workbuddy-import";
 
 import {
@@ -248,7 +248,7 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			 
 			 
 			 
-			const { marketplaceScan } = await import("../agent/pi-resources/marketplace");
+			const { marketplaceScan } = await import("../host/pi-resources/marketplace");
 			return marketplaceScan({
 				...(force ? { force: true } : {}),
 				...(typeof maxPages === "number" && Number.isInteger(maxPages) && maxPages > 0
@@ -270,7 +270,7 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			if (action.pluginRelativePath !== undefined) normalized.pluginRelativePath = requiredString(action.pluginRelativePath, "pluginRelativePath");
 			 
 			 
-			const { marketplaceAction, marketplaceScan } = await import("../agent/pi-resources/marketplace");
+			const { marketplaceAction, marketplaceScan } = await import("../host/pi-resources/marketplace");
 			const result = await marketplaceAction(normalized);
 			if (normalizedType === "install" || normalizedType === "update" || normalizedType === "uninstall") {
 				await agentHost.reloadPiExtensions();

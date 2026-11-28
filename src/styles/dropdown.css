@@ -64,7 +64,7 @@
   gap: var(--wb-list-item-gap, 4px);
   padding: 4px;
   border: 1px solid var(--vscode-menu-border, var(--wb-border-default));
-  border-radius: 10px;
+  border-radius: var(--wb-menu-radius, 12px);
   background: var(--vscode-menu-background, var(--wb-bg-primary));
   color: var(--vscode-menu-foreground, var(--wb-text-strong));
   overflow-y: auto;

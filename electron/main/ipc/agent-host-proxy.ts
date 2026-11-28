@@ -12,7 +12,7 @@
 
 
 
-import type * as AgentHostModule from "../agent/agent-host";
+import type * as AgentHostModule from "../host/agent-host";
 
 let _agentHostBinding: typeof AgentHostModule.agentHost | null = null;
 let _agentHostLoadPromise: Promise<typeof AgentHostModule.agentHost> | null = null;
@@ -38,7 +38,7 @@ export function ensureAgentHostLoaded(): Promise<typeof AgentHostModule.agentHos
   if (_agentHostBinding) return Promise.resolve(_agentHostBinding);
   if (_agentHostLoadPromise) return _agentHostLoadPromise;
   _agentHostLoadPromise = (async () => {
-    const mod = await import("../agent/agent-host");
+    const mod = await import("../host/agent-host");
     _agentHostBinding = mod.agentHost;
     _agentHostModule = mod;
     if (!_bindRendererEventEmitter) _bindRendererEventEmitter = mod.bindRendererEventEmitter;

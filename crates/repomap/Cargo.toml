@@ -1,0 +1,20 @@
+[package]
+name = "repomap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Code intelligence, RepoMap PageRank, ripgrep search, file watcher, chunker, and LSP client"
+
+[dependencies]
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+ignore.workspace = true
+grep-searcher.workspace = true
+grep-regex.workspace = true
+petgraph.workspace = true
+notify-debouncer-mini.workspace = true
+lsp-types.workspace = true
+regex.workspace = true

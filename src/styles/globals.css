@@ -43,7 +43,9 @@
 @import "./dropdown.css";
 
 :root {
-  --vscode-cornerRadius-large: var(--wb-radius-md, 4px);
+  --wb-composer-radius: 12px;
+  --wb-menu-radius: var(--wb-composer-radius);
+  --vscode-cornerRadius-large: var(--wb-menu-radius);
   --vscode-shadow-lg: none;
   --vscode-focusBorder: var(--wb-accent);
   --vscode-menu-background: var(--wb-menu-bg);
@@ -59,8 +61,10 @@
   --wb-icon-btn-radius: var(--wb-radius-md, 5px);
   --wb-icon-btn-hover-bg: var(--wb-bg-hover);
   --wb-icon-btn-active-bg: var(--wb-bg-hover);
+  --wb-control-gap: 4px;
   --wb-composer-border: var(--wb-border-default);
   --wb-composer-focus-border: color-mix(in srgb, var(--wb-sidebar-bg) 65%, var(--wb-sidebar-border));
+  --wb-card-bg: var(--wb-sidebar-bg);
 }
 
 .react-loading-skeleton {
@@ -88,7 +92,7 @@
   flex-direction: column;
   padding: 4px;
   border: 1px solid var(--wb-menu-border);
-  border-radius: 4px;
+  border-radius: var(--wb-menu-radius);
   background: var(--wb-menu-bg);
   color: var(--wb-menu-fg);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
@@ -151,7 +155,7 @@
 [class$="__dropdown"] {
   box-sizing: border-box;
   border: 1px solid var(--vscode-menu-border);
-  border-radius: var(--wb-radius-md, 4px);
+  border-radius: var(--wb-menu-radius);
   background-color: var(--vscode-menu-background);
   color: var(--vscode-menu-foreground);
 }
@@ -249,6 +253,45 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   border-color: var(--wb-composer-focus-border);
 }
 
+/* Single source of truth for all card, message, terminal, and settings surfaces (matches sidebar background). */
+.wb-composer,
+.composer-suggestion-menu,
+.msg__bubble,
+.msg--user .msg__bubble,
+.msg--assistant .msg__bubble,
+.toolcall,
+.toolcall__output,
+.msg__thought,
+.markdown-body pre,
+.settings-modal,
+.settings-modal--page .settings-modal__nav,
+.models-settings-panel__card,
+.settings-section__card,
+.settings-card,
+.project-card2,
+.pd-task-item,
+.pd-collaboration__form,
+.pd-collaboration__list,
+.error-boundary {
+  background: var(--wb-card-bg);
+}
+
+.msg--assistant .msg__bubble {
+  padding: var(--wb-spacing-3, 8px) var(--wb-spacing-4, 12px);
+  border-radius: var(--wb-composer-radius);
+}
+
+/* Single source of truth for all menu/dropdown corner radii matching the composer card. */
+.ninide-dropdown,
+.monaco-dropdown .dropdown-menu,
+.titlebar__menu-dropdown,
+.model-selector__menu,
+.workspace-picker__menu,
+.global-context-menu,
+[role="menu"] {
+  border-radius: var(--wb-menu-radius);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wb-composer,
   .wb-composer:focus-within,
@@ -260,6 +303,13 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .titlebar__menu:focus-visible {
   outline: 1px solid var(--wb-border-focus, var(--wb-brand-primary)) !important;
   outline-offset: 2px !important;
+}
+
+.titlebar__menus,
+.titlebar__navigation,
+.titlebar__actions,
+.sidebar__header-actions {
+  gap: var(--wb-control-gap);
 }
 
 .titlebar__menus,
@@ -352,7 +402,7 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-bg-primary: #FFFFFF;
   --wb-bg-secondary: #F8F8F8;
   --wb-bg-tertiary: #F2F2F2;
-  --wb-bg-elevated: #FFFFFF;
+  --wb-bg-elevated: var(--wb-sidebar-bg);
   --wb-bg-hover: #F2F2F2;
   --wb-bg-active: #E5E5E5;
   --wb-list-item-gap: 4px;
@@ -376,8 +426,8 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-home-bg-secondary: #FFFFFF;
   --ninide-color-page: #FFFFFF;
   --ninide-color-main: #FFFFFF;
-  --ninide-color-surface: #FFFFFF;
-  --ninide-color-card: #FFFFFF;
+  --ninide-color-surface: var(--wb-sidebar-bg);
+  --ninide-color-card: var(--wb-sidebar-bg);
 }
 [data-theme="dark"],
 body[data-vscode-theme-name="IDE Night"],
@@ -445,7 +495,7 @@ body.dark,
   --wb-bg-primary: #1F1F1F;
   --wb-bg-secondary: #181818;
   --wb-bg-tertiary: #2B2B2B;
-  --wb-bg-elevated: #1F1F1F;
+  --wb-bg-elevated: var(--wb-sidebar-bg);
   --wb-bg-hover: #2B2B2B;
   --wb-bg-active: #3C3C3C;
   --wb-overlay-backdrop: rgba(0, 0, 0, 0.52);
@@ -464,9 +514,9 @@ body.dark,
   --ninide-color-sidebar: var(--wb-sidebar-bg);
   --ninide-color-page: #1F1F1F;
   --ninide-color-main: #1F1F1F;
-  --ninide-color-surface: #1F1F1F;
+  --ninide-color-surface: var(--wb-sidebar-bg);
   --ninide-color-surface-subtle: var(--wb-bg-secondary);
-  --ninide-color-card: #1F1F1F;
+  --ninide-color-card: var(--wb-sidebar-bg);
   --ninide-color-border: var(--wb-border-default);
   --ninide-color-text: var(--wb-text-strong);
   --ninide-color-text-muted: var(--wb-text-medium);

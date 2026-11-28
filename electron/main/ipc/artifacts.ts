@@ -17,10 +17,10 @@ import { isAbsolute, resolve } from "node:path";
 
 import { wrapIpcHandler } from "./_wrap";
 import { recordValue, requiredString } from "./validation";
-import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../agent/host-modules/rewind-snapshot";
+import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../host/host-modules/rewind-snapshot";
  
  
-import { state as agentHostState } from "../agent/agent-host";
+import { state as agentHostState } from "../host/agent-host";
 
 export interface ArtifactIndexEntry {
   path: string;

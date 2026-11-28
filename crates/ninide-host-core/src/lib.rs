@@ -8,6 +8,7 @@ pub mod rpc;
 pub mod state;
 
 pub mod audit;
+pub mod bridge;
 pub mod permissions;
 pub mod secrets;
 pub mod session_search;

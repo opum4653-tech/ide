@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, execFileSync } from "node:child_process";
@@ -9,6 +9,7 @@ const root = resolve(process.cwd());
 const scriptPath = resolve(fileURLToPath(import.meta.url));
 const noBuild = process.argv.includes("--no-build");
 const stopRequested = process.argv.includes("--stop");
+const fresh = process.argv.includes("--fresh");
 const statePath = join(
   tmpdir(),
   `ninide-dev-${createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 16)}.json`,
@@ -77,49 +78,76 @@ function stopProcessTree(pid) {
   execFileSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { stdio: "inherit" });
 }
 
+function killAllWorkspaceNinideProcesses() {
+  const escapedRoot = normalizedWindowsPath(root).replace(/'/g, "''");
+  const psScript = [
+    `$root = '${escapedRoot}';`,
+    `$selfPid = ${process.pid};`,
+    `$procs = Get-CimInstance Win32_Process | Where-Object {`,
+    `  $_.ProcessId -ne $selfPid -and`,
+    `  ($_.Name -match '^(electron|ninide-host-core|node)\\.exe$') -and`,
+    `  (($_.CommandLine -and $_.CommandLine.Replace('/', '\\').ToLower().Contains($root)) -or`,
+    `   ($_.ExecutablePath -and $_.ExecutablePath.Replace('/', '\\').ToLower().Contains($root)))`,
+    `};`,
+    `$procs | Select-Object -ExpandProperty ProcessId`,
+  ].join(" ");
+  let output = "";
+  try {
+    output = execFileSync(
+      "powershell.exe",
+      ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", psScript],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    ).trim();
+  } catch {
+    return 0;
+  }
+  const pids = output
+    .split(/\r?\n/)
+    .map((line) => Number(line.trim()))
+    .filter((pid) => Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid);
+  let killed = 0;
+  for (const pid of pids) {
+    try {
+      execFileSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+      killed += 1;
+    } catch {
+      // process may already have exited as part of a parent tree kill
+    }
+  }
+  return killed;
+}
+
 function stopExistingInstance() {
   if (process.platform !== "win32") {
     throw new Error("The --stop option is currently supported on Windows only.");
   }
   const state = readState();
-  if (!state) {
-    console.log("No tracked NinIDE development process is running.");
-    return;
-  }
-
-  const launcher = queryWindowsProcess(state.pid);
-  if (isLauncherProcess(launcher)) {
-    stopProcessTree(state.pid);
-    if (existsSync(statePath)) unlinkSync(statePath);
-    console.log("Stopped the NinIDE launcher and its child process tree.");
-    return;
-  }
-
-  if (state.electronPid && state.electronPath) {
-    const electron = queryWindowsProcess(state.electronPid);
-    const expectedExecutable = normalizedWindowsPath(state.electronPath);
-    const actualExecutable = electron?.ExecutablePath
-      ? normalizedWindowsPath(electron.ExecutablePath)
-      : "";
-    if (actualExecutable === expectedExecutable && typeof electron.CommandLine === "string") {
-      const commandLine = electron.CommandLine.replaceAll("/", "\\").toLowerCase();
-      if (!commandLine.includes(normalizedWindowsPath(root))) {
-        throw new Error("Refusing to stop the Electron PID because its command line does not match this workspace.");
+  if (state) {
+    const launcher = queryWindowsProcess(state.pid);
+    if (isLauncherProcess(launcher)) {
+      try { stopProcessTree(state.pid); } catch { /* ignore */ }
+    } else if (state.electronPid && state.electronPath) {
+      const electron = queryWindowsProcess(state.electronPid);
+      const expectedExecutable = normalizedWindowsPath(state.electronPath);
+      const actualExecutable = electron?.ExecutablePath
+        ? normalizedWindowsPath(electron.ExecutablePath)
+        : "";
+      if (actualExecutable === expectedExecutable && typeof electron?.CommandLine === "string") {
+        const commandLine = electron.CommandLine.replaceAll("/", "\\").toLowerCase();
+        if (commandLine.includes(normalizedWindowsPath(root))) {
+          try { stopProcessTree(state.electronPid); } catch { /* ignore */ }
+        }
       }
-      stopProcessTree(state.electronPid);
-      if (existsSync(statePath)) unlinkSync(statePath);
-      console.log("Stopped the tracked NinIDE Electron process tree.");
-      return;
     }
-  }
-
-  if (!launcher && (!state.electronPid || !queryWindowsProcess(state.electronPid))) {
     if (existsSync(statePath)) unlinkSync(statePath);
-    console.log("The tracked NinIDE process has already exited.");
-    return;
   }
 
-  throw new Error("Refusing to stop a PID that could not be verified as NinIDE.");
+  const swept = killAllWorkspaceNinideProcesses();
+  console.log(
+    swept > 0 || state
+      ? `Stopped all NinIDE processes and localhost/host services (terminated ${swept} additional process(es)).`
+      : "No running NinIDE processes were found."
+  );
 }
 
 function assertNoExistingInstance() {
@@ -210,7 +238,16 @@ if (noBuild) {
 
 console.log("\n>>> [NinIDE] Starting Desktop Application window (Zero localhost / Pure Native Desktop)...");
 
-const child = spawn(electronPath, [root], {
+const electronArgs = [root];
+if (fresh) {
+  const freshUserDataDir = join(tmpdir(), `ninide-fresh-userdata-${createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 12)}`);
+  rmSync(freshUserDataDir, { recursive: true, force: true });
+  mkdirSync(freshUserDataDir, { recursive: true });
+  electronArgs.push(`--user-data-dir=${freshUserDataDir}`);
+  console.log(`\n>>> [NinIDE] Fresh new-user profile: ${freshUserDataDir}`);
+}
+
+const child = spawn(electronPath, electronArgs, {
   cwd: root,
   env: { ...process.env, NODE_ENV: "production" },
   stdio: "inherit",

@@ -123,7 +123,7 @@ class AuditTrail {
     let hostId: string | undefined;
     let hostAt: string | undefined;
     try {
-      const { auditAppendViaBridge } = await import("../agent/agent-audit-bridge");
+      const { auditAppendViaBridge } = await import("../host/agent-audit-bridge");
       const appended = await auditAppendViaBridge({
         kind: input.event,
         outcome: input.outcome,

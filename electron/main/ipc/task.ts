@@ -24,7 +24,7 @@ import {
 } from "./validation";
 import type { AgentHostIpcDeps } from "./_agent-host-deps";
 import { ensureAgentHostLoaded } from "./agent-host-proxy";
-import { defaultTaskService, type TaskService } from "../agent/host-modules/task-service";
+import { defaultTaskService, type TaskService } from "../host/host-modules/task-service";
 
 export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   const { agentHost } = deps;

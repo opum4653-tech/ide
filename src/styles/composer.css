@@ -13,7 +13,7 @@
   padding: 6px;
   overflow: hidden;
   background: var(--wb-bg-primary);
-  border-radius: 16px;
+  border-radius: var(--wb-composer-radius, 12px);
   font-size: var(--wb-font-size-base, 13px);
   color: var(--wb-text-strong);
   animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;

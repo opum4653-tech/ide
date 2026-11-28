@@ -157,6 +157,8 @@ pub fn install_app_handlers() {
             })
         }),
     );
+
+    crate::bridge::install_agent_handlers();
 }
 
 /// Install the Phase 1 capability handlers. Idempotent. Wired from

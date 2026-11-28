@@ -19,9 +19,9 @@
 
 import { wrapIpcHandler } from "./_wrap";
 import { confirmDangerousAction } from "./native-confirm";
-import { progressSnapshot, cancelProgress, retryProgress } from "../agent/progress-runs";
-import { MultiSurfaceSessionRegistry } from "../agent/multi-surface-session";
-import { pluginEventLogCursor } from "../agent/plugin-event-log-cursor";
+import { progressSnapshot, cancelProgress, retryProgress } from "../host/progress-runs";
+import { MultiSurfaceSessionRegistry } from "../host/multi-surface-session";
+import { pluginEventLogCursor } from "../host/plugin-event-log-cursor";
 
 
 
@@ -33,9 +33,9 @@ import {
   requiredString,
 } from "./validation";
 import type { AgentHostIpcDeps } from "./_agent-host-deps";
-import { getNeedsReviewGate } from "../agent/host-modules/needs-review-singleton";
-import { summarizeNeedsReviewState } from "../agent/host-modules/needs-review-gate";
-import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../agent/pi-resources";
+import { getNeedsReviewGate } from "../host/host-modules/needs-review-singleton";
+import { summarizeNeedsReviewState } from "../host/host-modules/needs-review-gate";
+import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../host/pi-resources";
 
 export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
@@ -234,7 +234,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   });
   wrapIpcHandler("plugins_list", async () => {
      
-    const { listPlugins } = await import("../agent/pi-resources/marketplace");
+    const { listPlugins } = await import("../host/pi-resources/marketplace");
     return { plugins: await listPlugins(agentHost.getCwd()) };
   });
   wrapIpcHandler("plugins_action", async (_e, args: unknown) => {
@@ -243,7 +243,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     const pluginName = requiredString(action.pluginName, "pluginName");
     if (action.type === "enable" || action.type === "disable") {
        
-      const { setPluginEnabled } = await import("../agent/pi-resources/marketplace");
+      const { setPluginEnabled } = await import("../host/pi-resources/marketplace");
       await setPluginEnabled(pluginName, action.type === "enable");
       return agentHost.setPluginEnabled(pluginName, action.type === "enable");
     }

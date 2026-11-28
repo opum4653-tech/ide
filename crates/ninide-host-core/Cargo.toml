@@ -15,6 +15,13 @@ ninide-error-codes = { path = "../ninide-error-codes" }
 ninide-audit-types = { path = "../ninide-audit-types" }
 ninide-db = { path = "../ninide-db" }
 ninide-ignore = { path = "../ninide-ignore" }
+agent = { path = "../agent" }
+config = { path = "../config" }
+protocol = { path = "../protocol" }
+security = { path = "../security" }
+memory = { path = "../memory" }
+tokio-util.workspace = true
+dashmap.workspace = true
 
 tokio.workspace = true
 serde.workspace = true

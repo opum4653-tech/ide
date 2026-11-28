@@ -713,7 +713,7 @@
   container-type: inline-size;
   container-name: wb-composer;
   background: var(--wb-bg-elevated, #fff);
-  border-radius: 16px;
+  border-radius: var(--wb-composer-radius, 12px);
   padding: 12px 12px;
   display: flex;
   flex-direction: column;

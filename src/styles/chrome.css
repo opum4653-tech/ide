@@ -489,7 +489,6 @@
 .titlebar__navigation {
   display: flex;
   align-items: center;
-  gap: 2px;
   height: 100%;
   padding: 0 8px;
   flex: none;
@@ -524,7 +523,6 @@
 .titlebar__actions {
   display: flex;
   align-items: center;
-  gap: 2px;
   height: 100%;
   padding: 0 8px;
   flex: none;

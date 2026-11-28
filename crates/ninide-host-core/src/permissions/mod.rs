@@ -259,7 +259,7 @@ impl PermissionsHandle {
                 if matches!(io_err.map(|io| io.kind()), Some(std::io::ErrorKind::NotFound)) {
                     Settings::default()
                 } else {
-                    return Err(e).with_context("failed to read existing permission settings before write_rules");
+                    return Err(e).context("failed to read existing permission settings before write_rules");
                 }
             }
         };
@@ -304,7 +304,7 @@ impl PermissionsHandle {
                 if matches!(io_err.map(|io| io.kind()), Some(std::io::ErrorKind::NotFound)) {
                     Settings::default()
                 } else {
-                    return Err(e).with_context("failed to read existing permission settings before write_mode");
+                    return Err(e).context("failed to read existing permission settings before write_mode");
                 }
             }
         };

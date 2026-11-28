@@ -19,7 +19,7 @@ import type { BridgeStatusPayload } from "../collaboration/send-safe";
 import { hostCoreHealth } from "../runtime/host-health";
 import { perfTraceMark } from "../observability/perf-trace";
 import { installProcessGuards } from "./process-guards";
-import { quitGateState } from "../agent/host-modules/bootstrap/install-host-modules";
+import { quitGateState } from "../host/host-modules/bootstrap/install-host-modules";
 
 export interface AppLifecycleDeps {
    

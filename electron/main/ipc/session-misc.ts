@@ -19,7 +19,7 @@ import { ipcMain } from "electron";
 
 import { generateTraceId } from "@ninide/logging-shared";
 
-import { hostReceived, hostDispatched, hostFailed } from "../agent/agent-host-log";
+import { hostReceived, hostDispatched, hostFailed } from "../host/agent-host-log";
 import {
   absolutePath,
   optionalFiniteInteger,
@@ -82,7 +82,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("prompt_history", async (_e, args?: unknown) => {
     const input = args === undefined || args === null ? {} : recordValue(args, "prompt history payload");
      
-    const { readPromptHistory } = await import("../agent/pi-resources/memory");
+    const { readPromptHistory } = await import("../host/pi-resources/memory");
     return readPromptHistory(optionalFiniteInteger(input.limit, "limit", 100, 1, 500));
   });
   ipcMain.handle("session_search", async (_e, args: { query: string; cwd?: string | null; limit?: number | null }) => {
@@ -95,9 +95,9 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
      
      
      
-    const { ensureSessionsRootSynced } = await import("../agent/host-modules/_host-paths");
+    const { ensureSessionsRootSynced } = await import("../host/host-modules/_host-paths");
     await ensureSessionsRootSynced();
-    const { sessionSearchViaBridge } = await import("../agent/agent-session-search-bridge");
+    const { sessionSearchViaBridge } = await import("../host/agent-session-search-bridge");
     const hostHits = await sessionSearchViaBridge(query, limit);
     if (hostHits.length > 0) {
       return hostHits.map((hit) => ({
@@ -109,7 +109,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
       }));
     }
 
-    const { searchSessions } = await import("../agent/pi-resources/memory");
+    const { searchSessions } = await import("../host/pi-resources/memory");
     return searchSessions(query, cwd, limit);
   });
   ipcMain.handle("session_fork", async (_e, args: { sessionId: string; cwd?: string | null }) => {
@@ -117,7 +117,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     const input = recordValue(args, "session fork payload");
     const sessionId = requiredString(input.sessionId, "session id");
     const cwd = input.cwd === null || input.cwd === undefined ? undefined : absolutePath(input.cwd, "cwd");
-    const { forkSession, forkSessionFromFile } = await import("../agent/pi-resources/memory");
+    const { forkSession, forkSessionFromFile } = await import("../host/pi-resources/memory");
     try {
       const sessionFileResult = await agentHost.sessionFile(sessionId);
       return await forkSessionFromFile(sessionFileResult.path ?? "", cwd);
@@ -126,7 +126,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     }
   });
   ipcMain.handle("rewind_points", async (_e, args: { sessionId: string }) => {
-    const { rewindPoints } = await import("../agent/pi-resources/memory");
+    const { rewindPoints } = await import("../host/pi-resources/memory");
     const sessionFileResult = await agentHost.sessionFile(requiredString(recordValue(args, "rewind points payload").sessionId, "session id"));
      
      

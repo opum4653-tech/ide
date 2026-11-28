@@ -8,7 +8,7 @@
 
 import { ipcMain } from "electron";
 
-import { writeAgentPresetDefault } from "../agent/pi-resources";
+import { writeAgentPresetDefault } from "../host/pi-resources";
 import {
   absolutePath,
   recordValue,
