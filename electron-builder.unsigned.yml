@@ -115,8 +115,8 @@ extraResources:
   # shell.openPath(process.resourcesPath/PRIVACY.md).
   - from: "docs/PRIVACY.md"
     to: "PRIVACY.md"
-  - from: "crates/target/release/ninide-host-core${exe}"
-    to: "bin/ninide-host-core${exe}"
+  - from: "resources/bin"
+    to: "bin"
     filter:
       - "ninide-host-core*"
 

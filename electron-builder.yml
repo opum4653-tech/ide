@@ -123,8 +123,8 @@ extraResources:
   #   - Resolved at runtime by `@ninide/host-runtime/resolve-binary.ts`
   #     (order: env override > packaged `bin/` > monorepo `crates/target/{debug,release}`).
   #   - Each platform appends `.exe` automatically via `extraResources` glob filter.
-  - from: "crates/target/release/ninide-host-core${exe}"
-    to: "bin/ninide-host-core${exe}"
+  - from: "resources/bin"
+    to: "bin"
     filter:
       - "ninide-host-core*"
   # Bundle docs/PRIVACY.md at top of extraResources so it sits alongside
