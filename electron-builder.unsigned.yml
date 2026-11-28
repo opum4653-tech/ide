@@ -56,6 +56,15 @@ files:
   - "!**/*.test.*"
   - "!**/.DS_Store"
   - "!**/.git/**"
+  - "!**/node_modules/**/*.md"
+  - "!**/node_modules/**/*.markdown"
+  - "!**/node_modules/**/*.ts"
+  - "!**/node_modules/**/*.d.ts"
+  - "!**/node_modules/**/test/**"
+  - "!**/node_modules/**/tests/**"
+  - "!**/node_modules/**/docs/**"
+  - "!**/node_modules/**/example/**"
+  - "!**/node_modules/**/examples/**"
 
 # Hoisted layout (see pnpm-workspace.yaml): chord and esbuild live at
 # flat `node_modules/<pkg>` paths, not inside `node_modules/.pnpm/<hash>/...`.
@@ -198,6 +207,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  deleteAppDataOnUninstall: true
+  differentialPackage: false
 
 mac:
   target:

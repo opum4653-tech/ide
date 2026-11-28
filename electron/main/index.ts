@@ -26,6 +26,13 @@ process.setMaxListeners(64);
 
 
 import { app, BrowserWindow, Menu, shell } from "electron";
+
+// Prevent Chromium Windows AppContainer/sandbox STATUS_BREAKPOINT (-2147483645)
+// crashes on unsigned per-user Windows 10/11 installs and AMD/Intel GPU drivers.
+if (process.platform === "win32") {
+  app.commandLine.appendSwitch("no-sandbox");
+  app.commandLine.appendSwitch("disable-gpu-sandbox");
+}
 import { createMainLogger } from "@ninide/logging-main";
 import { generateTraceId } from "@ninide/logging-shared";
 

@@ -21,8 +21,8 @@ export function PracticeCases({ activeMode, onSelectTemplate }: PracticeCasesPro
   return (
     <div className="practice-cases">
       <div className="practice-cases__header">
-        <span className="practice-cases__title">实践案例</span>
-        <span className="practice-cases__subtitle">从这里开始你的第一步</span>
+        <span className="practice-cases__title">Practice Cases</span>
+        <span className="practice-cases__subtitle">Get started with your first workflow</span>
       </div>
 
       <div className="practice-cases__categories">

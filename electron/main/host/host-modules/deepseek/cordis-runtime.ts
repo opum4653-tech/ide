@@ -748,16 +748,7 @@ function normalizeDeepSeekRuntimeEntry<T extends { id: string; name: string; con
 
 function deepSeekCoreRuntimeEntries(profileEntries: readonly { id: string; name: string; config?: unknown; disabled?: boolean }[] = []): Array<{ id: string; name: string; config?: unknown; disabled?: boolean }> {
 	const coreIds = new Set(["typert", "systemPrompt", "llm", "session", "agent", "tools", "subagent", "web"]);
-	const core = [
-		["typert", "@deepseek-ai/dsh-typert-registry"],
-		["systemPrompt", "@deepseek-ai/dsh-system-prompt"],
-		["llm", "@deepseek-ai/dsh-llm"],
-		["session", "@deepseek-ai/dsh-session"],
-		["agent", "@deepseek-ai/dsh-agent"],
-		["tools", "@deepseek-ai/dsh-tools"],
-		["subagent", "@deepseek-ai/dsh-subagent"],
-		["web", "@deepseek-ai/dsh-web"],
-	].map(([id, name]) => ({ id, name }));
+	const core: Array<{ id: string; name: string }> = [];
 	const extra = profileEntries
 		.filter((entry) => !coreIds.has(entry.id) && !isDeepSeekCorePackage(entry.name))
 		.filter((entry) => entry.name.startsWith("@deepseek-ai/") || entry.name.startsWith("@cordisjs/"))

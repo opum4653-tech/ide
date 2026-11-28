@@ -14,33 +14,33 @@
 const TEMPLATES = [
   {
     id: "product-requirements",
-    title: "产品需求全流程",
-    description: "从用户访谈 → 需求梳理 → PRD → 评审 → 跟踪，全流程模板。",
-    chips: ["需求", "PRD"],
+    title: "Product Lifecycle",
+    description: "End-to-end workflow from discovery to PRD, review, and milestone tracking.",
+    chips: ["Planning", "PRD"],
   },
   {
     id: "market-research",
-    title: "市场调研与竞品分析",
-    description: "竞品收集 → 卖点对比 → 差异化分析 → 战略建议。",
-    chips: ["调研", "竞品"],
+    title: "Market & Competitive Analysis",
+    description: "Benchmarking features, comparative matrix, and strategic opportunities.",
+    chips: ["Research", "Analysis"],
   },
   {
     id: "team-knowledge",
-    title: "团队知识库",
-    description: "沉淀团队经验、规范、决策记录，支持全文搜索。",
-    chips: ["知识", "沉淀"],
+    title: "Team Knowledge Base",
+    description: "Architecture blueprints, engineering standards, and RFC decision logs.",
+    chips: ["Docs", "Architecture"],
   },
   {
     id: "project-delivery",
-    title: "项目交付",
-    description: "里程碑管理 + 交付物清单 + 验收流程。",
-    chips: ["交付", "里程碑"],
+    title: "Project Delivery & Milestones",
+    description: "Milestone management, deliverables checklist, and acceptance pipeline.",
+    chips: ["Delivery", "Milestones"],
   },
   {
     id: "bug-tracking",
-    title: "Bug 跟踪/测试验收",
-    description: "Bug 录入 → 复现 → 修复 → 回归 → 验收 闭环。",
-    chips: ["Bug", "测试"],
+    title: "Issue & Bug Resolution",
+    description: "Root cause autopsy, test reproduction, regression verification, and patch lifecycle.",
+    chips: ["Debug", "Testing"],
   },
 ];
 
@@ -54,10 +54,10 @@ export function ProjectTemplatesPanel({
   onUseTemplate,
 }: ProjectTemplatesPanelProps) {
   return (
-    <div className="project-templates-panel" aria-label="项目模板">
+    <div className="project-templates-panel" aria-label="Project Templates">
       <header className="project-templates-panel__header">
-        <h2 className="project-templates-panel__title">从模版创建</h2>
-        <p className="project-templates-panel__subtitle">5 个开箱即用的项目模板</p>
+        <h2 className="project-templates-panel__title">Start from a Template</h2>
+        <p className="project-templates-panel__subtitle">Production-ready project starter workflows</p>
       </header>
       <div className="project-templates-panel__grid">
         {templates.map((tpl) => (
@@ -76,7 +76,7 @@ export function ProjectTemplatesPanel({
               className="project-template-card__action"
               onClick={() => onUseTemplate?.(tpl.id)}
             >
-              使用模板
+              Use Template
             </button>
           </article>
         ))}
