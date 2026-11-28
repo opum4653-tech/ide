@@ -25,7 +25,7 @@ function getSettingsStore(): SettingsStore | null {
       filePath: dbPath,
       appVersion: EXECUTION_SCOPE_APP_VERSION,
     });
-    cachedStore = new SettingsStore(opened.driver);
+    cachedStore = new SettingsStore({ driver: opened.driver });
     return cachedStore;
   } catch {
     return null;
@@ -43,7 +43,7 @@ export function normalizeExecutionScope(raw: unknown): ExecutionScope {
 export function getExecutionScope(): ExecutionScope {
   if (cachedScope) return cachedScope;
   try {
-    const raw = getSettingsStore()?.get(EXECUTION_SCOPE_KEY)?.value;
+    const raw = getSettingsStore()?.get("permission", EXECUTION_SCOPE_KEY)?.value;
     if (typeof raw === "string") {
       cachedScope = normalizeExecutionScope(raw);
       return cachedScope;
@@ -59,7 +59,7 @@ export function setExecutionScope(scope: unknown): ExecutionScope {
   const normalized = normalizeExecutionScope(scope);
   cachedScope = normalized;
   try {
-    getSettingsStore()?.set(EXECUTION_SCOPE_KEY, normalized);
+    getSettingsStore()?.set("permission", EXECUTION_SCOPE_KEY, normalized);
   } catch {
     // Keep in-memory scope active even if disk write fails.
   }

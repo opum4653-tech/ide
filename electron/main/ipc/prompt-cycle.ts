@@ -155,7 +155,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     try {
       const rustBridge = process.env.NINIDE_USE_RUST_AGENT !== "0" ? getRustAgentBridge() : null;
       if (rustBridge) {
-        const wsRoot = agentHost.getWorkspace?.()?.cwd ?? process.cwd();
+        const wsRoot = (agentHost.getSession() as { cwd?: string } | undefined)?.cwd ?? process.cwd();
         await rustBridge.prompt({
           sessionId: activeSessionId ?? key,
           workspaceRoot: wsRoot,
