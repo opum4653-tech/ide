@@ -52,14 +52,15 @@ jobs:
       - name: Install Node dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck & build Electron Windows installer (.exe)
-        run: pnpm run electron:build:win
+      - name: Typecheck & build Electron bundle
+        run: pnpm run build
+
+      - name: Package Windows installer (.exe)
+        run: pnpm exec electron-builder --win --config electron-builder.unsigned.yml
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ninide-windows-installer
-          path: |
-            release/**/*.exe
-            dist/**/*.exe
-          if-no-files-found: warn
+          path: release/*.exe
+          if-no-files-found: error
