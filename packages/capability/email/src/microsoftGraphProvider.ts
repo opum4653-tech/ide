@@ -60,7 +60,7 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 	private cachedAccount?: EmailAccount
 
 	constructor(options: GraphApiEmailProviderOptions) {
-		if (!options.accessToken) throw new EmailError("invalid_input", "Microsoft Graph provider 需要 access token")
+		if (!options.accessToken) throw new EmailError("invalid_input", "Microsoft Graph provider requires an access token")
 		this.token = options.accessToken
 		this.request = options.fetch ?? graphFetch
 		this.baseUrl = (options.baseUrl ?? "https://graph.microsoft.com/v1.0").replace(/\/$/u, "")
@@ -71,7 +71,7 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 	private url(pathname: string): string { return /^https?:\/\//u.test(pathname) ? pathname : `${this.baseUrl}${pathname}` }
 	private async call(pathname: string, init: { method?: string; body?: unknown; raw?: boolean; headers?: Record<string, string> } = {}): Promise<unknown> {
 		const token = typeof this.token === "function" ? await this.token() : this.token
-		if (!token) throw new EmailError("provider_unavailable", "Microsoft Graph access token 不可用")
+		if (!token) throw new EmailError("provider_unavailable", "Microsoft Graph access token is unavailable")
 		const response = await this.request(this.url(pathname), { method: init.method ?? "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) }, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) })
 		if (!response.ok) {
 			let detail = `${response.status} ${response.statusText ?? "Microsoft Graph API error"}`
@@ -83,9 +83,9 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 			} catch { }
 			const retryAfterMs = parseEmailRetryAfter(`Retry-After: ${responseHeader(response, "retry-after") ?? ""}`)
 			const transient = response.status === 408 || response.status === 429 || response.status >= 500 || /throttl|timeout|temporar|serviceunavailable/i.test(code)
-			if (response.status === 401 || (response.status === 403 && !transient)) throw new EmailError("provider_unavailable", `Microsoft Graph 授权失效，请重新授权：${detail}`, retryAfterMs)
-			if (transient) throw new EmailError("provider_unavailable", `Microsoft Graph API 暂时不可用：${detail}`, retryAfterMs)
-			throw new EmailError("operation_failed", `Microsoft Graph API 请求失败：${detail}`, retryAfterMs)
+			if (response.status === 401 || (response.status === 403 && !transient)) throw new EmailError("provider_unavailable", `Microsoft Graph authorization failed; please reauthorize: ${detail}`, retryAfterMs)
+			if (transient) throw new EmailError("provider_unavailable", `Microsoft Graph API is temporarily unavailable: ${detail}`, retryAfterMs)
+			throw new EmailError("operation_failed", `Microsoft Graph API request failed: ${detail}`, retryAfterMs)
 		}
 		if (init.raw) return response
 		if (response.status === 202 || response.status === 204) return {}
@@ -96,15 +96,15 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 		const content = resource.body?.content
 		const html = resource.body?.contentType?.toLowerCase() === "html" ? content : undefined
 		const text = resource.body?.contentType?.toLowerCase() === "text" ? content : undefined
-		const attachments = (resource.attachments ?? []).filter((item) => item.isInline !== true).map((item, index) => ({ id: item.id ?? `attachment-${index + 1}`, messageId: resource.id ?? "", name: safeName(item.name ?? "附件"), mimeType: item.contentType ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
-		return { id: resource.id ?? "", threadId, from: address(resource.from ?? resource.sender), to: addresses(resource.toRecipients), cc: addresses(resource.ccRecipients), ...(resource.bccRecipients?.length ? { bcc: addresses(resource.bccRecipients) } : {}), ...(resource.replyTo?.length ? { replyTo: addresses(resource.replyTo) } : {}), subject: resource.subject ?? "(无主题)", date: iso(resource.receivedDateTime ?? resource.sentDateTime), ...(text === undefined ? {} : { text }), ...(html === undefined ? {} : { html }), unread: resource.isRead === false, attachments }
+		const attachments = (resource.attachments ?? []).filter((item) => item.isInline !== true).map((item, index) => ({ id: item.id ?? `attachment-${index + 1}`, messageId: resource.id ?? "", name: safeName(item.name ?? "attachment"), mimeType: item.contentType ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
+		return { id: resource.id ?? "", threadId, from: address(resource.from ?? resource.sender), to: addresses(resource.toRecipients), cc: addresses(resource.ccRecipients), ...(resource.bccRecipients?.length ? { bcc: addresses(resource.bccRecipients) } : {}), ...(resource.replyTo?.length ? { replyTo: addresses(resource.replyTo) } : {}), subject: resource.subject ?? "(No subject)", date: iso(resource.receivedDateTime ?? resource.sentDateTime), ...(text === undefined ? {} : { text }), ...(html === undefined ? {} : { html }), unread: resource.isRead === false, attachments }
 	}
 
 	private preview(messages: GraphMessageResource[], threadId: string): EmailThreadPreview {
 		const latest = [...messages].sort((left, right) => Date.parse(right.receivedDateTime ?? "") - Date.parse(left.receivedDateTime ?? ""))[0]
 		const parsed = latest ? this.parseMessage(latest, threadId) : undefined
 		const categories = [...new Set(messages.flatMap((item) => item.categories ?? []))]
-		return { id: threadId, accountId: this.accountId, subject: parsed?.subject ?? "(无主题)", snippet: latest?.bodyPreview, from: parsed?.from ?? { address: "" }, date: parsed?.date ?? new Date(0).toISOString(), messageCount: messages.length, unread: messages.some((item) => item.isRead === false), starred: messages.some((item) => item.flag?.flagStatus === "flagged"), labels: categories, attachments: messages.reduce((count, item) => count + (item.hasAttachments ? 1 : (item.attachments?.length ?? 0)), 0) }
+		return { id: threadId, accountId: this.accountId, subject: parsed?.subject ?? "(No subject)", snippet: latest?.bodyPreview, from: parsed?.from ?? { address: "" }, date: parsed?.date ?? new Date(0).toISOString(), messageCount: messages.length, unread: messages.some((item) => item.isRead === false), starred: messages.some((item) => item.flag?.flagStatus === "flagged"), labels: categories, attachments: messages.reduce((count, item) => count + (item.hasAttachments ? 1 : (item.attachments?.length ?? 0)), 0) }
 	}
 
 	private async listMessages(input: EmailSearchInput = {}): Promise<{ items: GraphMessageResource[]; nextCursor?: string }> {
@@ -140,7 +140,7 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 	async diagnostics(): Promise<EmailProviderDiagnostic> {
 		const accounts = await this.accounts()
 		const capabilities = ["read", "write", "management", "attachments"]
-		return { provider: this.name, serverName: "Microsoft Graph API", profile: "outlook", toolDiscovery: "discovered", discoveredTools: ["me", "mailFolders", "messages", "attachments", "drafts", "send"], accounts: accounts.map((item) => ({ id: item.id, address: item.address, status: item.status, capabilities: item.capabilities, provider: this.name })), operations: ["邮件读取", "邮箱文件夹", "草稿写入", "受控发送", "附件读取", "附件下载"].map((name) => ({ name, ready: true, requiredTools: [name], missingTools: [] })), availableCapabilities: capabilities, missingCapabilities: [], readiness: "ready" }
+		return { provider: this.name, serverName: "Microsoft Graph API", profile: "outlook", toolDiscovery: "discovered", discoveredTools: ["me", "mailFolders", "messages", "attachments", "drafts", "send"], accounts: accounts.map((item) => ({ id: item.id, address: item.address, status: item.status, capabilities: item.capabilities, provider: this.name })), operations: ["Read email", "Mail folders", "Create draft", "Controlled send", "List attachments", "Download attachment"].map((name) => ({ name, ready: true, requiredTools: [name], missingTools: [] })), availableCapabilities: capabilities, missingCapabilities: [], readiness: "ready" }
 	}
 
 	async threadsPage(input: EmailSearchInput = {}): Promise<EmailThreadPage> {
@@ -155,7 +155,7 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 
 	async threads(input: EmailSearchInput = {}): Promise<EmailThreadPreview[]> { return (await this.threadsPage(input)).items }
 
-	private ensureAccount(accountId: string): void { if (accountId !== this.accountId) throw new EmailError("invalid_input", `Microsoft Graph account 不匹配: ${accountId}`) }
+	private ensureAccount(accountId: string): void { if (accountId !== this.accountId) throw new EmailError("invalid_input", `Microsoft Graph account mismatch: ${accountId}`) }
 	private async threadResources(threadId: string): Promise<GraphMessageResource[]> {
 		const params = new URLSearchParams({ "$top": "100", "$orderby": "receivedDateTime asc", "$filter": `conversationId eq '${escapeOData(threadId)}'` })
 		const resources: GraphMessageResource[] = []
@@ -174,7 +174,7 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 		this.ensureAccount(accountId)
 		const resources = await this.threadResources(threadId)
 		const messages = resources.map((item) => this.parseMessage(item, threadId))
-		return { id: threadId, accountId: this.accountId, subject: messages[0]?.subject ?? "(无主题)", messages, labels: [...new Set(resources.flatMap((item) => item.categories ?? []))] }
+		return { id: threadId, accountId: this.accountId, subject: messages[0]?.subject ?? "(No subject)", messages, labels: [...new Set(resources.flatMap((item) => item.categories ?? []))] }
 	}
 
 	async labels(accountId: string): Promise<EmailLabel[]> {
@@ -194,9 +194,9 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 	async update(input: EmailMutationInput): Promise<EmailMutationResult> {
 		this.ensureAccount(input.accountId)
 		if (input.dryRun) return { ok: true, provider: this.name, operation: input.kind, threadId: input.threadId, dryRun: true, matched: input.threadIds?.length ?? 1 }
-		if (input.kind === "snooze") throw new EmailError("operation_not_supported", "Microsoft Graph provider 尚未支持 snooze")
+		if (input.kind === "snooze") throw new EmailError("operation_not_supported", "Microsoft Graph provider does not support snooze yet")
 		const resources = await this.threadResources(input.threadId)
-		if (!resources.length) throw new EmailError("invalid_input", `Microsoft Graph 未找到邮件线程: ${input.threadId}`)
+		if (!resources.length) throw new EmailError("invalid_input", `Microsoft Graph thread not found: ${input.threadId}`)
 		for (const item of resources) {
 			if (!item.id) continue
 			if (input.kind === "mark-read" || input.kind === "mark-unread") await this.patchMessage(item.id, { isRead: input.kind === "mark-read" })
@@ -221,9 +221,9 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 
 	private async addAttachments(messageId: string, attachments: string[]): Promise<void> {
 		for (const attachment of attachments) {
-			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "Microsoft Graph 附件必须是绝对路径")
+			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "Microsoft Graph attachment must be an absolute path")
 			const stats = await lstat(attachment).catch(() => undefined)
-			if (!stats || !stats.isFile() || stats.isSymbolicLink()) throw new EmailError("invalid_input", `Microsoft Graph 附件必须是普通文件: ${path.basename(attachment)}`)
+			if (!stats || !stats.isFile() || stats.isSymbolicLink()) throw new EmailError("invalid_input", `Microsoft Graph attachment must be a regular file: ${path.basename(attachment)}`)
 			const content = (await readFile(attachment)).toString("base64")
 			await this.call(`/me/messages/${encodeURIComponent(messageId)}/attachments`, { method: "POST", body: { "@odata.type": "#microsoft.graph.fileAttachment", name: safeName(path.basename(attachment)), contentType: "application/octet-stream", contentBytes: content } })
 		}
@@ -265,27 +265,27 @@ export class MicrosoftGraphEmailProvider implements EmailProvider {
 			result.push(...(page.value ?? []))
 			cursor = page["@odata.nextLink"]
 		}
-		return result.filter((item) => item.isInline !== true).map((item, index) => ({ id: item.id ?? `attachment-${index + 1}`, messageId, name: safeName(item.name ?? "附件"), mimeType: item.contentType ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
+		return result.filter((item) => item.isInline !== true).map((item, index) => ({ id: item.id ?? `attachment-${index + 1}`, messageId, name: safeName(item.name ?? "attachment"), mimeType: item.contentType ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
 	}
 
 	async downloadAttachment(accountId: string, attachmentId: string, messageId: string, destinationDir?: string): Promise<EmailAttachmentDownload> {
 		this.ensureAccount(accountId)
-		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "附件下载目录必须是绝对路径")
+		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "Attachment download directory must be an absolute path")
 		const listed = await this.listAttachments(accountId, messageId)
 		const attachment = listed.find((item) => item.id === attachmentId)
-		if (!attachment) throw new EmailError("invalid_input", `Microsoft Graph 附件不存在: ${attachmentId}`)
+		if (!attachment) throw new EmailError("invalid_input", `Microsoft Graph attachment does not exist: ${attachmentId}`)
 		const result = await this.call(`/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`) as GraphAttachment
 		let bytes: Buffer
 		if (result.contentBytes) bytes = Buffer.from(result.contentBytes, "base64")
 		else {
 			const response = await this.call(`/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/$value`, { raw: true }) as GraphResponse
-			if (!response.arrayBuffer) throw new EmailError("operation_failed", "Microsoft Graph 未返回附件内容")
+			if (!response.arrayBuffer) throw new EmailError("operation_failed", "Microsoft Graph did not return attachment content")
 			bytes = Buffer.from(await response.arrayBuffer())
 		}
 		const target = path.join(destinationDir, safeName(attachment.name))
 		await mkdir(destinationDir, { recursive: true })
 		const targetStats = await lstat(target).catch(() => undefined)
-		if (targetStats?.isSymbolicLink() || (targetStats && !targetStats.isFile())) throw new EmailError("operation_failed", "附件目标不是普通文件")
+		if (targetStats?.isSymbolicLink() || (targetStats && !targetStats.isFile())) throw new EmailError("operation_failed", "Attachment destination is not a regular file")
 		await writeFile(target, bytes, { flag: targetStats ? "w" : "wx" })
 		return { attachmentId, messageId, name: path.basename(target), localPath: target }
 	}

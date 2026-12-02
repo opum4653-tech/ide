@@ -148,12 +148,12 @@ export class EmailProviderRegistry {
 
 	async connect(id: string): Promise<EmailProvider> {
 		const connection = this.requireConnection(id)
-		if (connection.enabled === false || connection.status === "disabled") throw new EmailError("provider_unavailable", `邮箱连接已禁用: ${id}`)
+		if (connection.enabled === false || connection.status === "disabled") throw new EmailError("provider_unavailable", `Email connection is disabled: ${id}`)
 		try {
 			let provider: EmailProvider
 			if (connection.providerType === "mcp") {
 				const mcp = this.options.mcp
-				if (!mcp || !connection.mcpServerName) throw new EmailError("provider_unavailable", `MCP 邮箱连接不可用: ${id}`)
+				if (!mcp || !connection.mcpServerName) throw new EmailError("provider_unavailable", `MCP email connection is unavailable: ${id}`)
 				const tools = mcp.listToolNames?.(connection.mcpServerName) ?? []
 				const profile = inferEmailMcpProfileFromTools(tools) ?? inferEmailMcpProfile(connection.mcpServerName)
 				provider = createMcpEmailProvider(mcp, { serverName: connection.mcpServerName, profile, availableTools: tools.length ? tools : undefined })
@@ -246,15 +246,15 @@ export class EmailProviderRegistry {
 
 	private requireConnection(id: string): EmailConnection {
 		const connection = this.connectionsById.get(id)
-		if (!connection) throw new EmailError("invalid_input", `邮箱连接不存在: ${id}`)
+		if (!connection) throw new EmailError("invalid_input", `Email connection does not exist: ${id}`)
 		return connection
 	}
 
 	private async resolveAccessToken(connection: EmailConnection): Promise<string> {
-		if (!connection.credentialRef || !this.options.credentialResolver) throw new EmailError("provider_unavailable", `邮箱连接缺少 credentialRef: ${connection.id}`)
+		if (!connection.credentialRef || !this.options.credentialResolver) throw new EmailError("provider_unavailable", `Email connection is missing credentialRef: ${connection.id}`)
 		const credential = await this.options.credentialResolver.resolve(connection.credentialRef)
-		if (!credential?.accessToken) throw new EmailError("provider_unavailable", `邮箱连接需要重新授权: ${connection.id}`)
-		if (credential.expiresAt && Number.isFinite(Date.parse(credential.expiresAt)) && Date.parse(credential.expiresAt) <= Date.now()) throw new EmailError("provider_unavailable", `邮箱连接凭据已过期: ${connection.id}`)
+		if (!credential?.accessToken) throw new EmailError("provider_unavailable", `Email connection requires reauthorization: ${connection.id}`)
+		if (credential.expiresAt && Number.isFinite(Date.parse(credential.expiresAt)) && Date.parse(credential.expiresAt) <= Date.now()) throw new EmailError("provider_unavailable", `Email connection credential has expired: ${connection.id}`)
 		return credential.accessToken
 	}
 
@@ -264,11 +264,11 @@ export class EmailProviderRegistry {
 		if (connection.providerType === "graph-api") return createMicrosoftGraphEmailProvider(options)
 		if (connection.providerType === "jmap-api") return createJmapEmailProvider(options)
 		void accessToken
-		throw new EmailError("invalid_input", `不支持的邮箱 provider: ${connection.providerType}`)
+		throw new EmailError("invalid_input", `Unsupported email provider: ${connection.providerType}`)
 	}
 
 	private isReauthorizationError(error: unknown): boolean {
-		return error instanceof EmailError && error.code === "provider_unavailable" && /授权|凭据|token|credential/i.test(error.message)
+		return error instanceof EmailError && error.code === "provider_unavailable" && /reauthoriz|authoriz|token|credential/i.test(error.message)
 	}
 }
 

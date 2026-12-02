@@ -72,7 +72,7 @@ export class GmailApiEmailProvider implements EmailProvider {
 	private cachedAccount?: EmailAccount
 
 	constructor(options: GmailApiEmailProviderOptions) {
-		if (!options.accessToken) throw new EmailError("invalid_input", "Gmail API provider 需要 access token")
+		if (!options.accessToken) throw new EmailError("invalid_input", "Gmail API provider requires an access token")
 		this.token = options.accessToken
 		this.request = options.fetch ?? gmailFetch
 		this.baseUrl = (options.baseUrl ?? "https://gmail.googleapis.com/gmail/v1/users/me").replace(/\/$/u, "")
@@ -82,7 +82,7 @@ export class GmailApiEmailProvider implements EmailProvider {
 
 	private async call(pathname: string, init: { method?: string; body?: unknown; raw?: boolean } = {}): Promise<unknown> {
 		const token = typeof this.token === "function" ? await this.token() : this.token
-		if (!token) throw new EmailError("provider_unavailable", "Gmail access token 不可用")
+		if (!token) throw new EmailError("provider_unavailable", "Gmail access token is unavailable")
 		const response = await this.request(`${this.baseUrl}${pathname}`, { method: init.method ?? "GET", headers: { Authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { "Content-Type": "application/json" }) }, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) })
 		if (!response.ok) {
 			let detail = `${response.status} ${response.statusText ?? "Gmail API error"}`
@@ -94,9 +94,9 @@ export class GmailApiEmailProvider implements EmailProvider {
 			} catch {   }
 			const retryAfterMs = parseEmailRetryAfter(`Retry-After: ${responseHeader(response, "retry-after") ?? ""}`)
 			const transient = response.status === 408 || response.status === 429 || response.status >= 500 || /rateLimitExceeded|userRateLimitExceeded|backendError/i.test(reason)
-			if (response.status === 401 || (response.status === 403 && !transient)) throw new EmailError("provider_unavailable", `Gmail 授权失效，请重新授权：${detail}`, retryAfterMs)
-			if (transient) throw new EmailError("provider_unavailable", `Gmail API 暂时不可用：${detail}`, retryAfterMs)
-			throw new EmailError("operation_failed", `Gmail API 请求失败：${detail}`, retryAfterMs)
+			if (response.status === 401 || (response.status === 403 && !transient)) throw new EmailError("provider_unavailable", `Gmail authorization failed; please reauthorize: ${detail}`, retryAfterMs)
+			if (transient) throw new EmailError("provider_unavailable", `Gmail API is temporarily unavailable: ${detail}`, retryAfterMs)
+			throw new EmailError("operation_failed", `Gmail API request failed: ${detail}`, retryAfterMs)
 		}
 		return response.json()
 	}
@@ -126,7 +126,7 @@ export class GmailApiEmailProvider implements EmailProvider {
 
 	async diagnostics(): Promise<EmailProviderDiagnostic> {
 		const accounts = await this.accounts()
-		return { provider: this.name, serverName: "Gmail REST API", profile: "gmail", toolDiscovery: "discovered", discoveredTools: ["profile", "threads", "labels", "threads.modify", "drafts", "drafts.send", "attachments"], accounts: accounts.map((item) => ({ id: item.id, address: item.address, status: item.status, capabilities: item.capabilities, provider: this.name })), operations: ["邮件读取", "邮箱标签", "草稿写入", "受控发送", "附件读取", "附件下载"].map((name) => ({ name, ready: true, requiredTools: [name], missingTools: [] })), availableCapabilities: ["read", "write", "management", "attachments"], missingCapabilities: [], readiness: "ready" }
+		return { provider: this.name, serverName: "Gmail REST API", profile: "gmail", toolDiscovery: "discovered", discoveredTools: ["profile", "threads", "labels", "threads.modify", "drafts", "drafts.send", "attachments"], accounts: accounts.map((item) => ({ id: item.id, address: item.address, status: item.status, capabilities: item.capabilities, provider: this.name })), operations: ["Read email", "Mailboxes / labels", "Create draft", "Controlled send", "List attachments", "Download attachment"].map((name) => ({ name, ready: true, requiredTools: [name], missingTools: [] })), availableCapabilities: ["read", "write", "management", "attachments"], missingCapabilities: [], readiness: "ready" }
 	}
 
 	async threadsPage(input: EmailSearchInput = {}): Promise<EmailThreadPage> {
@@ -144,27 +144,27 @@ export class GmailApiEmailProvider implements EmailProvider {
 	async threads(input: EmailSearchInput = {}): Promise<EmailThreadPreview[]> { return (await this.threadsPage(input)).items }
 
 	async thread(accountId: string, threadId: string): Promise<EmailThread> {
-		if (accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account 不匹配: ${accountId}`)
+		if (accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account mismatch: ${accountId}`)
 		const resource = await this.call(`/threads/${encodeURIComponent(threadId)}?format=full`) as GmailThreadResource
 		const messages = (resource.messages ?? []).map((item) => this.parseMessage(item))
 		return { id: resource.id ?? threadId, accountId: this.accountId, subject: messages[0]?.subject ?? "", messages, labels: [...new Set((resource.messages ?? []).flatMap((item) => item.labelIds ?? []))] }
 	}
 
 	private async messageResource(accountId: string, messageId: string): Promise<GmailMessageResource> {
-		if (accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account 不匹配: ${accountId}`)
+		if (accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account mismatch: ${accountId}`)
 		return await this.call(`/messages/${encodeURIComponent(messageId)}?format=full`) as GmailMessageResource
 	}
 
 	async labels(accountId: string): Promise<EmailLabel[]> {
-		if (accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account 不匹配: ${accountId}`)
+		if (accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account mismatch: ${accountId}`)
 		const result = await this.call("/labels") as { labels?: Array<{ id?: string; name?: string; type?: string; color?: { backgroundColor?: string } }> }
 		return (result.labels ?? []).map((item) => ({ id: item.id ?? "", name: item.name ?? "", system: item.type === "system", color: item.color?.backgroundColor }))
 	}
 
 	async update(input: EmailMutationInput): Promise<EmailMutationResult> {
-		if (input.accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account 不匹配: ${input.accountId}`)
+		if (input.accountId !== this.accountId) throw new EmailError("invalid_input", `Gmail account mismatch: ${input.accountId}`)
 		if (input.dryRun) return { ok: true, provider: this.name, operation: input.kind, threadId: input.threadId, dryRun: true, matched: input.threadIds?.length ?? 1 }
-		if (input.kind === "snooze") throw new EmailError("operation_not_supported", "Gmail API provider 尚未支持 snooze")
+		if (input.kind === "snooze") throw new EmailError("operation_not_supported", "Gmail API provider does not support snooze yet")
 		if (input.kind === "trash" || input.kind === "spam" || input.kind === "restore") {
 			const action = input.kind === "trash" ? "trash" : input.kind === "restore" ? "untrash" : "modify"
 			const body = action === "modify" ? { addLabelIds: ["SPAM"] } : undefined
@@ -187,9 +187,9 @@ export class GmailApiEmailProvider implements EmailProvider {
 		const boundary = `ninide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 		const parts = [`--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", input.body]
 		for (const attachment of input.attachments) {
-			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "Gmail 附件必须是绝对路径")
+			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "Gmail attachment must be an absolute path")
 			const stats = await lstat(attachment).catch(() => undefined)
-			if (!stats || !stats.isFile() || stats.isSymbolicLink()) throw new EmailError("invalid_input", `Gmail 附件必须是普通文件: ${path.basename(attachment)}`)
+			if (!stats || !stats.isFile() || stats.isSymbolicLink()) throw new EmailError("invalid_input", `Gmail attachment must be a regular file: ${path.basename(attachment)}`)
 			const name = safeName(path.basename(attachment))
 			const safeAttachmentName = name.replaceAll('"', "'")
 			const content = (await readFile(attachment)).toString("base64").replace(/.{1,76}/g, "$&\r\n").trim()
@@ -216,16 +216,16 @@ export class GmailApiEmailProvider implements EmailProvider {
 		return this.parseMessage(resource).attachments
 	}
 	async downloadAttachment(accountId: string, attachmentId: string, messageId: string, destinationDir?: string): Promise<EmailAttachmentDownload> {
-		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "附件下载目录必须是绝对路径")
+		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "Attachment download directory must be an absolute path")
 		const attachments = await this.listAttachments(accountId, messageId)
 		const attachment = attachments.find((item) => item.id === attachmentId)
-		if (!attachment) throw new EmailError("invalid_input", `Gmail 附件不存在: ${attachmentId}`)
+		if (!attachment) throw new EmailError("invalid_input", `Gmail attachment does not exist: ${attachmentId}`)
 		const response = await this.call(`/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`) as { data?: string }
-		if (!response.data) throw new EmailError("operation_failed", "Gmail 未返回附件内容")
+		if (!response.data) throw new EmailError("operation_failed", "Gmail did not return attachment content")
 		const target = path.join(destinationDir, safeName(attachment?.name ?? attachmentId))
 		await mkdir(destinationDir, { recursive: true })
 		const targetStats = await lstat(target).catch(() => undefined)
-		if (targetStats?.isSymbolicLink() || (targetStats && !targetStats.isFile())) throw new EmailError("operation_failed", "附件目标不是普通文件")
+		if (targetStats?.isSymbolicLink() || (targetStats && !targetStats.isFile())) throw new EmailError("operation_failed", "Attachment destination is not a regular file")
 		await writeFile(target, Buffer.from(response.data.replaceAll("-", "+").replaceAll("_", "/"), "base64"), { flag: targetStats ? "w" : "wx" })
 		return { attachmentId, messageId, name: path.basename(target), localPath: target }
 	}
