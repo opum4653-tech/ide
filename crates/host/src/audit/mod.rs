@@ -449,11 +449,11 @@ mod tests {
 
     #[test]
     fn on_disk_json_matches_ts_audit_event_contract() {
-        // ADR-0012: 磁盘 audit.jsonl 每行必须满足 packages/runtime/ninide-host-runtime/
-        // src/capabilities.ts::AuditEntry 的 TS 契约。
-        // 关键字段:id / at / event / outcome / source / subject? / detail / hash。
+        // ADR-0012: each line in audit.jsonl must match packages/runtime/hostRuntime/
+        // src/capabilities.ts::AuditEntry TS contract.
+        // Key fields: id / at / event / outcome / source / subject? / detail / hash.
         //
-        // 与 append_then_tail 共用 fixture 路径(同一个 PID + 进程内 nanos+thread 派生)。
+        // Share fixture path with append_then_tail (same PID + in-process nanos+thread derived).
         let (handle, audit_path) = fixture_handle_with_path();
         handle
             .append(AppendParams {
@@ -473,17 +473,17 @@ mod tests {
         let line = raw.lines().next().expect("at least one line");
         let v: serde_json::Value = serde_json::from_str(line).unwrap();
 
-        // 1. 顶层 TS 字段必须存在
+        // 1. Top-level TS fields must be present
         for key in ["id", "at", "event", "outcome", "source", "detail", "hash"] {
             assert!(
                 v.get(key).is_some(),
                 "missing top-level field {key} on disk"
             );
         }
-        // 2. subject? 也写入(本测试有 subject)
+        // 2. subject? must also be written (this test provides subject)
         assert!(v.get("subject").is_some(), "subject missing");
 
-        // 3. detail 必须聚合 kind / tenant_id / resource / reason / code
+        // 3. detail must aggregate kind / tenant_id / resource / reason / code
         let detail = v.get("detail").unwrap();
         assert_eq!(
             detail.get("kind").and_then(|x| x.as_str()),
@@ -506,7 +506,7 @@ mod tests {
             Some("PERMISSION_DENIED")
         );
 
-        // 4. 旧 Rust shape 的 key 必须不在顶层(payload_hash / kind / action)
+        // 4. Legacy Rust shape keys must not appear at top level (payload_hash / kind / action)
         assert!(
             v.get("payload_hash").is_none(),
             "old payload_hash leaked to top level"
@@ -514,7 +514,7 @@ mod tests {
         assert!(v.get("kind").is_none(), "old top-level kind leaked");
         assert!(v.get("action").is_none(), "old top-level action leaked");
 
-        // 5. outcome 必须为 deny (Denied 映射),hash 必须为 24 hex chars
+        // 5. outcome must be deny (Denied mapping), hash must be 24 hex chars
         assert_eq!(v.get("outcome").and_then(|x| x.as_str()), Some("deny"));
         let hash = v.get("hash").and_then(|x| x.as_str()).unwrap();
         assert_eq!(hash.len(), 24);

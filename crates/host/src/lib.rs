@@ -11,8 +11,8 @@ pub mod audit;
 pub mod bridge;
 pub mod permissions;
 pub mod secrets;
-pub mod session_search;
-pub mod model_routing;
+pub mod sessions;
+pub mod routing;
 pub mod workspace;
 
 /// Bumped whenever the wire protocol (JSON-RPC method names, params, results)

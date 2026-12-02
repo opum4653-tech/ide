@@ -1,11 +1,11 @@
 [workspace]
 resolver = "2"
 members = [
-    "ninide-host-core",
-    "ninide-error-codes",
-    "ninide-audit-types",
-    "ninide-db",
-    "ninide-ignore",
+    "host",
+    "errors",
+    "audit",
+    "db",
+    "ignore",
     "protocol",
     "config",
     "telemetry",

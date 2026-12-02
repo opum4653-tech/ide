@@ -63,7 +63,7 @@ pub struct AppState {
     /// long-running tasks.
     pub secrets: crate::secrets::SecretsHandle,
     pub permissions: crate::permissions::PermissionsHandle,
-    pub session_search: crate::session_search::SessionSearchHandle,
+    pub session_search: crate::sessions::SessionSearchHandle,
     pub workspace: crate::workspace::WorkspaceHandle,
     pub audit: crate::audit::AuditHandle,
 }
@@ -76,7 +76,7 @@ impl AppState {
                 .context("failed to open secrets handle")?,
             permissions: crate::permissions::PermissionsHandle::open(&data_dir.0)
                 .context("failed to open permissions handle")?,
-            session_search: crate::session_search::SessionSearchHandle::default(),
+            session_search: crate::sessions::SessionSearchHandle::default(),
             workspace: crate::workspace::WorkspaceHandle::default(),
             audit: crate::audit::AuditHandle::open(&data_dir.0)
                 .context("failed to open audit handle")?,

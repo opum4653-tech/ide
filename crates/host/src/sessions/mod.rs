@@ -481,13 +481,13 @@ mod tests {
             &root,
             "u1",
             &[
-                r#"{"role":"user","content":"你好，世界 — 这是中文测试","timestamp":"2026-09-23T10:00:00Z"}"#,
+                "{\"role\":\"user\",\"content\":\"Hello World - \u{4E2D}\u{6587} Unicode test\",\"timestamp\":\"2026-09-23T10:00:00Z\"}",
             ],
         );
         let h = SessionSearchHandle::open();
         h.set_sessions_root(root.clone()).unwrap();
-        let res = h.search("中文", 10).unwrap();
+        let res = h.search("\u{4E2D}\u{6587}", 10).unwrap();
         assert_eq!(res.total, 1);
-        assert!(res.hits[0].snippet.contains("中文"));
+        assert!(res.hits[0].snippet.contains("\u{4E2D}\u{6587}"));
     }
 }

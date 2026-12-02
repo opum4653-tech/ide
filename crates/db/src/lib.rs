@@ -36,7 +36,7 @@ pub mod schema {
 
             -- FTS5 virtual table backed by `messages`. CJK / non-ASCII queries
             -- fall back to a literal `LIKE` scan through the `messages_contains`
-            -- scalar function registered by `session_search::contains`.
+            -- scalar function registered by `sessions::contains`.
             CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts
                 USING fts5(content, content='messages', content_rowid='id');
 

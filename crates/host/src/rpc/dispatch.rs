@@ -400,7 +400,7 @@ pub fn install_capability_handlers() {
         }),
     );
 
-    use crate::session_search::{MessageParams, SearchParams, SetRootParams as SessionsRootParams};
+    use crate::sessions::{MessageParams, SearchParams, SetRootParams as SessionsRootParams};
 
     register(
         "session.setRoot",
@@ -451,10 +451,10 @@ pub fn install_capability_handlers() {
         "model.route",
         Arc::new(|_state, params| {
             Box::pin(async move {
-                let parsed: crate::model_routing::ModelRouteRequest =
+                let parsed: crate::routing::ModelRouteRequest =
                     serde_json::from_value(params)
                         .map_err(|err| RpcError::InvalidParams(err.to_string()))?;
-                let result = crate::model_routing::route(parsed)
+                let result = crate::routing::route(parsed)
                     .map_err(RpcError::InvalidParams)?;
                 serde_json::to_value(result).map_err(|e| RpcError::Internal(e.to_string()))
             })

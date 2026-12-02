@@ -6,7 +6,7 @@
 //! - On macOS we defer to the OS keychain (via the `security` CLI) when
 //!   available. This implementation uses a portable fallback because the
 //!   `keyring` crate would pull a kernel-conditional dependency that we
-//!   explicitly avoided per the PI-Desktop借鉴 plan.
+//!   explicitly avoided per the PI-Desktop reference plan.
 //! - On Linux / Windows / and as the `file_fallback` on any platform we
 //!   encrypt each value with AES-256-GCM keyed by a machine-local 256-bit
 //!   secret stored at `<data_dir>/secrets/.machine-key` (mode 0o600 on
@@ -557,7 +557,7 @@ mod tests {
         tmp
     }
 
-    /// P0-9 — 首启密钥。The bug this pins: `open()` built the in-memory cipher
+    /// P0-9 — First-boot key. The bug this pins: `open()` built the in-memory cipher
     /// from one random key and then persisted a *second*, unrelated random
     /// key. Everything written during the first session was therefore
     /// unreadable from the second launch onward — API keys silently lost,

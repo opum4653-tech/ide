@@ -11,10 +11,10 @@ name = "ninide-host-core"
 path = "src/main.rs"
 
 [dependencies]
-ninide-error-codes = { path = "../ninide-error-codes" }
-ninide-audit-types = { path = "../ninide-audit-types" }
-ninide-db = { path = "../ninide-db" }
-ninide-ignore = { path = "../ninide-ignore" }
+ninide-error-codes = { path = "../errors" }
+ninide-audit-types = { path = "../audit" }
+ninide-db = { path = "../db" }
+ninide-ignore = { path = "../ignore" }
 agent = { path = "../agent" }
 config = { path = "../config" }
 protocol = { path = "../protocol" }

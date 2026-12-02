@@ -9,7 +9,7 @@ use thiserror::Error;
 
 /// Numeric error codes used in JSON-RPC `error.code`.
 ///
-/// TS-equivalent: `packages/shared/ninide-error-codes/src/index.ts`.
+/// TS-equivalent: `packages/shared/errorCodes/src/index.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(i64)]
 pub enum ErrorCode {

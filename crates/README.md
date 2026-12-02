@@ -3,18 +3,18 @@
 Rust workspace providing the privileged local backend of NinIDE Electron.
 
 Mirrors PI-Desktop's `crates/host-core` design with adaptations for NinIDE
-(different scope: secrets/permissions/session_search/workspace/audit —
+(different scope: secrets/permissions/sessions/workspace/audit —
 **5 independent sub-capabilities**).
 
 ## Layout
 
-| Crate                  | Owns                                                |
-|------------------------|------------------------------------------------------|
-| `ninide-host-core`  | aggregator: tokio main + NDJSON JSON-RPC dispatcher |
-| `ninide-error-codes`| error codes mirroring `@ninide/shared/error-codes`|
-| `ninide-audit-types` | audit entry serde model (cross-crate shared)         |
-| `ninide-db`         | SQLite schema + migrations                           |
-| `ninide-ignore`     | `.ninideignore` loader                            |
+| Crate               | Folder    | Owns                                                |
+|---------------------|-----------|-----------------------------------------------------|
+| `ninide-host-core`  | `host`    | aggregator: tokio main + NDJSON JSON-RPC dispatcher |
+| `ninide-error-codes`| `errors`  | error codes mirroring `@ninide/shared/error-codes`  |
+| `ninide-audit-types`| `audit`   | audit entry serde model (cross-crate shared)        |
+| `ninide-db`         | `db`      | SQLite schema + migrations                          |
+| `ninide-ignore`     | `ignore`  | `.ninideignore` loader                              |
 
 ## Quick build
 
