@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
+import { localize } from "@ninide/nls";
 import Hourglass from "lucide-react/dist/esm/icons/hourglass";
 import Clock3 from "lucide-react/dist/esm/icons/clock-3";
 import Cpu from "lucide-react/dist/esm/icons/cpu";
@@ -66,9 +67,9 @@ export function MessageMeta({
       ? outputTokens / (durationMs / 1000)
       : null;
   const ariaLabel = isStreaming
-    ? `正在生成, ${formatDurationMs(durationMs ?? 0)}`
+    ? localize("conversation.meta.generating", "Generating, {0}", formatDurationMs(durationMs ?? 0))
     : detail
-      ? `${label}, 用时 ${detail}`
+      ? localize("conversation.meta.elapsed", "{0}, took {1}", label, detail)
       : label;
   const showModelChip = !isStreaming && typeof modelId === "string" && modelId.length > 0;
   return (

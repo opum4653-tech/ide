@@ -4,10 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { localize } from "@ninide/nls";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { Skeleton } from "@ninide/ui-primitives";
 import { loadMermaid } from "../lib/mermaidLoader";
-import styles from "./MermaidNodeView.module.css";
+import styles from "../styles/MermaidNodeView.module.css";
 
 type RenderState =
   | { status: "loading" }
@@ -29,7 +30,7 @@ export function MermaidNodeView({ node, updateAttributes, selected, deleteNode }
     let cancelled = false;
     const ticket = ++renderIdRef.current;
     if (code.trim().length === 0) {
-      setState({ status: "error", message: "图表源码为空" });
+      setState({ status: "error", message: localize("editor.mermaid.emptySource", "Diagram source is empty") });
       return () => {
         cancelled = true;
       };
@@ -70,10 +71,10 @@ export function MermaidNodeView({ node, updateAttributes, selected, deleteNode }
         <span className={styles.badge}>Mermaid</span>
         <div className={styles.actions}>
           <button type="button" className={styles.action} onClick={() => setEditing((v) => !v)}>
-            {editing ? "取消" : "编辑源码"}
+            {editing ? localize("common.cancel", "Cancel") : localize("editor.mermaid.editSource", "Edit Source")}
           </button>
           <button type="button" className={styles.action} onClick={() => deleteNode()}>
-            删除
+            {localize("common.delete", "Delete")}
           </button>
         </div>
       </div>
@@ -84,7 +85,7 @@ export function MermaidNodeView({ node, updateAttributes, selected, deleteNode }
             className={styles.textarea}
             value={draft}
             spellCheck={false}
-            aria-label="Mermaid 源码"
+            aria-label={localize("editor.mermaid.sourceAria", "Mermaid Source")}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={commit}
             onKeyDown={(event) => {
@@ -115,7 +116,7 @@ export function MermaidNodeView({ node, updateAttributes, selected, deleteNode }
 
       {state.status === "error" ? (
         <div className={styles.error} contentEditable={false} role="status">
-          <div className={styles.errorTitle}>图表无法渲染</div>
+          <div className={styles.errorTitle}>{localize("editor.mermaid.renderError", "Unable to render diagram")}</div>
           <div className={styles.errorMessage}>{state.message}</div>
           <pre className={styles.errorCode}>{code}</pre>
         </div>

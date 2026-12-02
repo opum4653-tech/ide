@@ -433,6 +433,7 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-text-low: var(--wb-color-text-tertiary);
   --wb-bg-surface: var(--wb-bg-elevated);
 
+  --wb-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", sans-serif;
   --wb-font-sans: var(--wb-font);
 
   --wb-radius: var(--wb-radius-md);

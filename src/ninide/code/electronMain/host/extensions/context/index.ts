@@ -6,8 +6,15 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import { registerPromptCacheControl } from "./cacheControl";
+import { registerCodebaseSearchTool } from "./chunkIndex";
 import { registerSmartCompaction } from "./compaction";
+import { registerCompactionTrigger } from "./compactionTrigger";
 import { registerPromptBuilder } from "./promptBuilder";
+import { registerMultiEditTool } from "../fs/multiEditTool";
+import { registerExecutionSubagent } from "../subagents/executionSubagent";
+import { registerSearchSubagent } from "../subagents/searchSubagent";
+import { registerTestFailureTool } from "../toolchain/testFailureTool";
+import { registerTodoListTool } from "../workflow/todoTool";
 
 export interface ContextEngineConfig {
   cwd?: string;
@@ -19,5 +26,12 @@ export default function ninIDEContextEngine(config: ContextEngineConfig = {}): E
     registerPromptBuilder(pi, baseCwd);
     registerPromptCacheControl(pi);
     registerSmartCompaction(pi, baseCwd);
+    registerCompactionTrigger(pi, baseCwd);
+    registerCodebaseSearchTool(pi, baseCwd);
+    registerTestFailureTool(pi, baseCwd);
+    registerMultiEditTool(pi, baseCwd);
+    registerSearchSubagent(pi, baseCwd);
+    registerExecutionSubagent(pi, baseCwd);
+    registerTodoListTool(pi, baseCwd);
   };
 }

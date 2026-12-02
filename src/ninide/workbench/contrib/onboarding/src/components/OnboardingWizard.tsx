@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { localize } from "@ninide/nls";
 
 import {
   activeOnboardingStep,
@@ -22,7 +23,7 @@ import {
   type OnboardingStorageLike,
 } from "../lib/onboardingReducer";
 
-import styles from "./OnboardingWizard.module.css";
+import styles from "../styles/OnboardingWizard.module.css";
 
 export interface OnboardingStep {
   id: string;
@@ -81,7 +82,7 @@ export function OnboardingWizard({
   onSkip,
   onDismiss,
   busy = false,
-  title = "开始使用 NinIDE",
+  title = localize("onboarding.wizard.title", "Get started with NinIDE"),
   className,
 }: OnboardingWizardProps) {
 
@@ -234,7 +235,7 @@ export function OnboardingWizard({
     >
       <div className={styles.card}>
         <header className={styles.header}>
-          <div className={styles.dots} role="tablist" aria-label="引导进度">
+          <div className={styles.dots} role="tablist" aria-label={localize("onboarding.wizard.progressAria", "Onboarding progress")}>
             {steps.map((entry, i) => {
               const record = state.steps.find((item) => item.id === entry.id);
               const stateKind = record?.status ?? "pending";
@@ -244,7 +245,7 @@ export function OnboardingWizard({
                   type="button"
                   role="tab"
                   aria-selected={i === current}
-                  aria-label={`第 ${i + 1} 步:${entry.title}`}
+                  aria-label={localize("onboarding.wizard.stepAria", "Step {0}: {1}", i + 1, entry.title)}
                   className={`${styles.dot} ${i === current ? styles.dotActive : ""} ${
                     stateKind === "done" ? styles.dotDone : ""
                   } ${stateKind === "skipped" ? styles.dotSkipped : ""}`}
@@ -270,7 +271,7 @@ export function OnboardingWizard({
                 type="button"
                 className={styles.close}
                 onClick={() => dismissWhole(onDismiss)}
-                aria-label="关闭引导"
+                aria-label={localize("onboarding.wizard.closeAria", "Close onboarding")}
                 data-testid="onboarding-close"
               >
                 ×
@@ -301,7 +302,7 @@ export function OnboardingWizard({
             disabled={current === 0}
             data-testid="onboarding-back"
           >
-            上一步
+            {localize("onboarding.wizard.back", "Back")}
           </button>
           <div className={styles.footerRight}>
             {canSkipStep && (
@@ -312,7 +313,7 @@ export function OnboardingWizard({
                 disabled={busy}
                 data-testid="onboarding-skip"
               >
-                跳过此步
+                {localize("onboarding.wizard.skip", "Skip this step")}
               </button>
             )}
             <button
@@ -323,7 +324,7 @@ export function OnboardingWizard({
               data-testid="onboarding-next"
               data-last={isLast ? "true" : "false"}
             >
-              {isLast ? "完成" : (step.nextLabel ?? "下一步")}
+              {isLast ? localize("onboarding.wizard.done", "Done") : (step.nextLabel ?? localize("onboarding.wizard.next", "Next"))}
             </button>
           </div>
         </footer>

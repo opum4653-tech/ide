@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
+import { localize } from "@ninide/nls";
 import { Modal } from "@ninide/ui-primitives";
 import { TiptapEditor } from "./TiptapEditor";
 import { htmlToMarkdown } from "../lib/markdownBridge";
@@ -27,7 +28,7 @@ export function DraftEditor({
   onApply,
   onCopy,
   initialMarkdown = "",
-  title = "新草稿",
+  title = localize("editor.draft.defaultTitle", "New Draft"),
 }: DraftEditorProps) {
   const [html, setHtml] = useState<string>("");
 
@@ -69,7 +70,7 @@ export function DraftEditor({
         onClick={onClose}
         style={{ padding: "6px 12px" }}
       >
-        取消
+        {localize("common.cancel", "Cancel")}
       </button>
       {onCopy ? (
         <button
@@ -78,7 +79,7 @@ export function DraftEditor({
           onClick={handleCopy}
           style={{ padding: "6px 12px" }}
         >
-          复制 markdown
+          {localize("editor.draft.copyMarkdown", "Copy Markdown")}
         </button>
       ) : null}
       {onApply ? (
@@ -88,7 +89,7 @@ export function DraftEditor({
           onClick={handleApply}
           style={{ padding: "6px 12px", fontWeight: 600 }}
         >
-          应用到会话
+          {localize("editor.draft.applyToChat", "Apply to Conversation")}
         </button>
       ) : null}
     </>
@@ -105,7 +106,7 @@ export function DraftEditor({
             value={html}
             format="html"
             editable
-            placeholder="在这里撰写草稿…输入 / 调出命令"
+            placeholder={localize("editor.draft.placeholder", "Write your draft here… type / for commands")}
             onChange={(next) => setHtml(next)}
           />
         ) : null}

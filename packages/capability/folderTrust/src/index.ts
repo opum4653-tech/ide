@@ -4,7 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+
+function normalizeTrustPath(cwd: string): string {
+  const resolved = resolve(cwd);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
 
 export interface FolderTrustEntry {
   cwd: string;
@@ -39,7 +44,12 @@ export class JsonFolderTrustStore implements FolderTrustStore {
       if (parsed.version !== 1 || !Array.isArray(parsed.entries)) return;
       for (const entry of parsed.entries) {
         if (entry && typeof entry === "object" && typeof entry.cwd === "string" && typeof entry.trusted === "boolean") {
-          this.entries.set(entry.cwd, { cwd: entry.cwd, trusted: entry.trusted, decidedAt: typeof entry.decidedAt === "string" ? entry.decidedAt : new Date().toISOString() });
+          const normalized = resolve(entry.cwd);
+          this.entries.set(normalizeTrustPath(normalized), {
+            cwd: normalized,
+            trusted: entry.trusted,
+            decidedAt: typeof entry.decidedAt === "string" ? entry.decidedAt : new Date().toISOString(),
+          });
         }
       }
     } catch {
@@ -62,19 +72,29 @@ export class JsonFolderTrustStore implements FolderTrustStore {
   }
 
   isTrusted(cwd: string): boolean {
-    return this.entries.get(cwd)?.trusted === true;
+    let cursor = resolve(cwd);
+    for (;;) {
+      const entry = this.entries.get(normalizeTrustPath(cursor));
+      if (entry !== undefined) return entry.trusted === true;
+      const parent = dirname(cursor);
+      if (parent === cursor) break;
+      cursor = parent;
+    }
+    return false;
   }
 
   grant(cwd: string): FolderTrustEntry {
-    const entry: FolderTrustEntry = { cwd, trusted: true, decidedAt: new Date().toISOString() };
-    this.entries.set(cwd, entry);
+    const normalized = resolve(cwd);
+    const entry: FolderTrustEntry = { cwd: normalized, trusted: true, decidedAt: new Date().toISOString() };
+    this.entries.set(normalizeTrustPath(normalized), entry);
     this.persist();
     return entry;
   }
 
   revoke(cwd: string): FolderTrustEntry {
-    const entry: FolderTrustEntry = { cwd, trusted: false, decidedAt: new Date().toISOString() };
-    this.entries.set(cwd, entry);
+    const normalized = resolve(cwd);
+    const entry: FolderTrustEntry = { cwd: normalized, trusted: false, decidedAt: new Date().toISOString() };
+    this.entries.set(normalizeTrustPath(normalized), entry);
     this.persist();
     return entry;
   }

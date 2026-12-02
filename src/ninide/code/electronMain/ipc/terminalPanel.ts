@@ -204,12 +204,16 @@ export function registerTerminalPanelIpc(options: {
     const requested = typeof input.cwd === "string" && input.cwd.trim() ? input.cwd : defaultHome;
     const cwd = resolve(isAbsolute(requested) ? requested : resolve(defaultHome, requested));
     const trusted = options.getTrustedRoot();
-     
+    const samePath = (a: string, b: string) =>
+      process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
     const contained = trusted ? (() => {
-      const rel = relative(trusted, cwd);
+      const resolvedTrusted = resolve(trusted);
+      const lhs = process.platform === "win32" ? resolvedTrusted.toLowerCase() : resolvedTrusted;
+      const rhs = process.platform === "win32" ? cwd.toLowerCase() : cwd;
+      const rel = relative(lhs, rhs);
       return !rel.startsWith("..") && !isAbsolute(rel);
     })() : false;
-    const isDefaultHome = cwd === defaultHome;
+    const isDefaultHome = samePath(cwd, defaultHome);
     if (!isDefaultHome && !contained && !(await options.isTrustedCwd(cwd))) {
       throw new Error(`terminal: cwd is not a trusted workspace (grant folder trust first): ${cwd}`);
     }

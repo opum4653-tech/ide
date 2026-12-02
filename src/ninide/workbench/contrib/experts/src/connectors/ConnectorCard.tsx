@@ -5,9 +5,9 @@
 
 import type { ConnectorItem } from "@ninide/shared-types";
 import { AddIcon, CheckIcon, RefreshCwIcon } from "@ninide/ui-primitives/icons";
-import { ConnectorIcon } from "../shared/ConnectorIcon";
+import { ConnectorIcon } from "../shared/components/ConnectorIcon";
 import type { ConnectorAuthState } from "./ConnectorsTab";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 const BADGE: Record<ConnectorAuthState, { text: string; cls: string } | null> = {
   none: null,

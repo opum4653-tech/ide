@@ -46,8 +46,8 @@ const iso = (value: string | undefined): string => {
 }
 const method = (responses: JmapMethodResponse[] | undefined, name: string): Record<string, unknown> => {
 	const response = responses?.find((item) => item[0] === name)
-	if (!response) throw new EmailError("operation_failed", `JMAP 未返回 ${name} 结果`)
-	if (response[1].type && typeof response[1].type === "string" && (/error|invalid|notFound|serverFail/i.test(response[1].type) || response[1].type.endsWith("/error"))) throw new EmailError("operation_failed", `JMAP ${name} 失败: ${String(response[1].description ?? response[1].type)}`)
+	if (!response) throw new EmailError("operation_failed", `JMAP did not return ${name} result`)
+	if (response[1].type && typeof response[1].type === "string" && (/error|invalid|notFound|serverFail/i.test(response[1].type) || response[1].type.endsWith("/error"))) throw new EmailError("operation_failed", `JMAP ${name} failed: ${String(response[1].description ?? response[1].type)}`)
 	return response[1]
 }
 
@@ -72,7 +72,7 @@ export class JmapEmailProvider implements EmailProvider {
 	private cachedAccount?: EmailAccount
 
 	constructor(options: JmapEmailProviderOptions) {
-		if (!options.accessToken) throw new EmailError("invalid_input", "JMAP provider 需要 access token")
+		if (!options.accessToken) throw new EmailError("invalid_input", "JMAP provider requires an access token")
 		this.token = options.accessToken
 		this.request = options.fetch ?? defaultFetch
 		this.sessionUrl = options.sessionUrl ?? "https://api.fastmail.com/.well-known/jmap/session"
@@ -85,7 +85,7 @@ export class JmapEmailProvider implements EmailProvider {
 
 	private async http(url: string, init: { method?: string; body?: unknown; raw?: boolean; headers?: Record<string, string> } = {}): Promise<unknown> {
 		const token = typeof this.token === "function" ? await this.token() : this.token
-		if (!token) throw new EmailError("provider_unavailable", "JMAP access token 不可用")
+		if (!token) throw new EmailError("provider_unavailable", "JMAP access token is unavailable")
 		const isBinary = init.body instanceof Uint8Array
 	const requestInit: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array } = { method: init.method ?? "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(init.body === undefined || isBinary ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) } }
 	if (init.body !== undefined) requestInit.body = isBinary ? init.body as Uint8Array : JSON.stringify(init.body)
@@ -94,9 +94,9 @@ export class JmapEmailProvider implements EmailProvider {
 			let detail = `${response.status} ${response.statusText ?? "JMAP API error"}`
 			try { const payload = await response.json() as { type?: string; description?: string; error?: string }; detail = `${detail}: ${payload.description ?? payload.error ?? payload.type ?? "request failed"}` } catch { }
 			const retryAfterMs = parseEmailRetryAfter(`Retry-After: ${apiResponseHeader(response, "retry-after") ?? ""}`)
-			if (response.status === 401 || response.status === 403) throw new EmailError("provider_unavailable", `JMAP 授权失效，请重新授权：${detail}`, retryAfterMs)
-			if (response.status === 408 || response.status === 429 || response.status >= 500) throw new EmailError("provider_unavailable", `JMAP API 暂时不可用：${detail}`, retryAfterMs)
-			throw new EmailError("operation_failed", `JMAP API 请求失败：${detail}`, retryAfterMs)
+			if (response.status === 401 || response.status === 403) throw new EmailError("provider_unavailable", `JMAP authorization failed; please reauthorize: ${detail}`, retryAfterMs)
+			if (response.status === 408 || response.status === 429 || response.status >= 500) throw new EmailError("provider_unavailable", `JMAP API is temporarily unavailable: ${detail}`, retryAfterMs)
+			throw new EmailError("operation_failed", `JMAP API request failed: ${detail}`, retryAfterMs)
 		}
 		if (init.raw) return response
 		if (response.status === 202 || response.status === 204) return {}
@@ -108,14 +108,14 @@ export class JmapEmailProvider implements EmailProvider {
 		this.session = await this.http(this.sessionUrl) as JmapSession
 		this.mailAccountId = this.session.primaryAccounts?.["urn:ietf:params:jmap:mail"] ?? Object.keys(this.session.accounts ?? {})[0]
 		this.submissionAccountId = this.session.primaryAccounts?.["urn:ietf:params:jmap:submission"] ?? this.mailAccountId
-		if (!this.mailAccountId) throw new EmailError("provider_unavailable", "JMAP session 未提供 mail account")
+		if (!this.mailAccountId) throw new EmailError("provider_unavailable", "JMAP session did not return a mail account")
 		return this.session
 	}
 
 	private async call(calls: Array<[string, Record<string, unknown>, string]>): Promise<JmapMethodResponse[]> {
 		const session = await this.ensureSession()
 		const apiUrl = this.configuredApiUrl ?? session.apiUrl
-		if (!apiUrl) throw new EmailError("provider_unavailable", "JMAP session 未提供 API URL")
+		if (!apiUrl) throw new EmailError("provider_unavailable", "JMAP session did not return an API URL")
 		const result = await this.http(apiUrl, { method: "POST", body: { using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"], methodCalls: calls } }) as JmapBatchResponse
 		return result.methodResponses ?? []
 	}
@@ -135,16 +135,16 @@ export class JmapEmailProvider implements EmailProvider {
 	private parseMessage(resource: JmapEmail, threadId = resource.threadId ?? resource.id ?? ""): EmailMessage {
 		const text = resource.textBody?.map((part) => resource.bodyValues?.[part.partId ?? ""]?.value ?? "").join("\n").trim() || undefined
 		const html = resource.htmlBody?.map((part) => resource.bodyValues?.[part.partId ?? ""]?.value ?? "").join("\n").trim() || undefined
-		const attachments = (resource.attachments ?? []).filter((item) => item.disposition !== "inline").map((item, index) => ({ id: item.blobId ?? `attachment-${index + 1}`, messageId: resource.id ?? "", name: safeName(item.name ?? "附件"), mimeType: item.type ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
-		return { id: resource.id ?? "", threadId, from: jmapAddress(resource.from?.[0]), to: addresses(resource.to), cc: addresses(resource.cc), ...(resource.bcc?.length ? { bcc: addresses(resource.bcc) } : {}), ...(resource.replyTo?.length ? { replyTo: addresses(resource.replyTo) } : {}), subject: resource.subject ?? "(无主题)", date: iso(resource.receivedAt ?? resource.sentAt), ...(text ? { text } : {}), ...(html ? { html } : {}), unread: resource.keywords?.$seen !== true, attachments }
+		const attachments = (resource.attachments ?? []).filter((item) => item.disposition !== "inline").map((item, index) => ({ id: item.blobId ?? `attachment-${index + 1}`, messageId: resource.id ?? "", name: safeName(item.name ?? "attachment"), mimeType: item.type ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
+		return { id: resource.id ?? "", threadId, from: jmapAddress(resource.from?.[0]), to: addresses(resource.to), cc: addresses(resource.cc), ...(resource.bcc?.length ? { bcc: addresses(resource.bcc) } : {}), ...(resource.replyTo?.length ? { replyTo: addresses(resource.replyTo) } : {}), subject: resource.subject ?? "(No subject)", date: iso(resource.receivedAt ?? resource.sentAt), ...(text ? { text } : {}), ...(html ? { html } : {}), unread: resource.keywords?.$seen !== true, attachments }
 	}
 
 	private preview(resource: JmapEmail): EmailThreadPreview {
-		return { id: resource.threadId ?? resource.id ?? "", accountId: this.accountIdHint, subject: resource.subject ?? "(无主题)", snippet: resource.preview, from: jmapAddress(resource.from?.[0]), date: iso(resource.receivedAt ?? resource.sentAt), messageCount: 1, unread: resource.keywords?.$seen !== true, starred: resource.keywords?.$flagged === true, labels: Object.keys(resource.mailboxIds ?? {}).filter((id) => resource.mailboxIds?.[id]) , attachments: resource.hasAttachment ? (resource.attachments?.length ?? 1) : 0 }
+		return { id: resource.threadId ?? resource.id ?? "", accountId: this.accountIdHint, subject: resource.subject ?? "(No subject)", snippet: resource.preview, from: jmapAddress(resource.from?.[0]), date: iso(resource.receivedAt ?? resource.sentAt), messageCount: 1, unread: resource.keywords?.$seen !== true, starred: resource.keywords?.$flagged === true, labels: Object.keys(resource.mailboxIds ?? {}).filter((id) => resource.mailboxIds?.[id]) , attachments: resource.hasAttachment ? (resource.attachments?.length ?? 1) : 0 }
 	}
 
 	private encodeCursor(position: number): string { return Buffer.from(JSON.stringify({ position }), "utf8").toString("base64url") }
-	private decodeCursor(cursor?: string): number { if (!cursor) return 0; try { const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { position?: number }; return Math.max(0, Number(parsed.position) || 0) } catch { throw new EmailError("invalid_input", "JMAP 分页游标无效") } }
+	private decodeCursor(cursor?: string): number { if (!cursor) return 0; try { const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { position?: number }; return Math.max(0, Number(parsed.position) || 0) } catch { throw new EmailError("invalid_input", "JMAP pagination cursor is invalid") } }
 
 	async accounts(): Promise<EmailAccount[]> {
 		const session = await this.ensureSession()
@@ -158,7 +158,7 @@ export class JmapEmailProvider implements EmailProvider {
 
 	async diagnostics(): Promise<EmailProviderDiagnostic> {
 		const accounts = await this.accounts()
-		return { provider: this.name, serverName: "JMAP API", profile: "jmap", toolDiscovery: "discovered", discoveredTools: ["Session", "Mailbox/get", "Email/query", "Email/get", "Email/set", "EmailSubmission/set", "download"], accounts: accounts.map((item) => ({ id: item.id, address: item.address, status: item.status, capabilities: item.capabilities, provider: this.name })), operations: ["邮件读取", "邮箱文件夹", "草稿写入", "受控发送", "附件读取", "附件下载"].map((name) => ({ name, ready: true, requiredTools: [name], missingTools: [] })), availableCapabilities: ["read", "write", "management", "attachments"], missingCapabilities: [], readiness: "ready" }
+		return { provider: this.name, serverName: "JMAP API", profile: "jmap", toolDiscovery: "discovered", discoveredTools: ["Session", "Mailbox/get", "Email/query", "Email/get", "Email/set", "EmailSubmission/set", "download"], accounts: accounts.map((item) => ({ id: item.id, address: item.address, status: item.status, capabilities: item.capabilities, provider: this.name })), operations: ["Read email", "Mail folders", "Create draft", "Controlled send", "List attachments", "Download attachment"].map((name) => ({ name, ready: true, requiredTools: [name], missingTools: [] })), availableCapabilities: ["read", "write", "management", "attachments"], missingCapabilities: [], readiness: "ready" }
 	}
 
 	private async query(input: EmailSearchInput): Promise<{ ids: string[]; position: number; total?: number }> {
@@ -197,7 +197,7 @@ export class JmapEmailProvider implements EmailProvider {
 
 	async threads(input: EmailSearchInput = {}): Promise<EmailThreadPreview[]> { return (await this.threadsPage(input)).items }
 
-	private ensureAccount(accountId: string): void { if (accountId !== this.accountIdHint) throw new EmailError("invalid_input", `JMAP account 不匹配: ${accountId}`) }
+	private ensureAccount(accountId: string): void { if (accountId !== this.accountIdHint) throw new EmailError("invalid_input", `JMAP account mismatch: ${accountId}`) }
 	private async threadResource(threadId: string): Promise<JmapEmail[]> {
 		const responses = await this.call([["Email/query", { accountId: this.mailAccountId!, filter: { inThread: threadId }, sort: [{ property: "receivedAt", isAscending: true }], limit: 100 }, "thread-query"]])
 		return this.getEmails((method(responses, "Email/query").ids as string[] | undefined) ?? [])
@@ -206,7 +206,7 @@ export class JmapEmailProvider implements EmailProvider {
 	async thread(accountId: string, threadId: string): Promise<EmailThread> {
 		this.ensureAccount(accountId)
 		const messages = (await this.threadResource(threadId)).map((item) => this.parseMessage(item, threadId))
-		return { id: threadId, accountId: this.accountIdHint, subject: messages[0]?.subject ?? "(无主题)", messages, labels: [] }
+		return { id: threadId, accountId: this.accountIdHint, subject: messages[0]?.subject ?? "(No subject)", messages, labels: [] }
 	}
 
 	async labels(accountId: string): Promise<EmailLabel[]> {
@@ -224,7 +224,7 @@ export class JmapEmailProvider implements EmailProvider {
 		await this.ensureSession()
 		const responses = await this.call([["Identity/get", { accountId: this.submissionAccountId!, ids: null }, "identities"]])
 		const item = ((method(responses, "Identity/get").list as Array<{ id?: string; email?: string; name?: string }> | undefined) ?? []).find((entry) => entry.id && entry.email)
-		if (!item?.id || !item.email) throw new EmailError("operation_not_supported", "JMAP session 未提供可发送 identity")
+		if (!item?.id || !item.email) throw new EmailError("operation_not_supported", "JMAP session did not return a sendable identity")
 		this.identityId = item.id
 		this.identity = { id: item.id, email: item.email, ...(item.name ? { name: item.name } : {}) }
 		return this.identity
@@ -233,9 +233,9 @@ export class JmapEmailProvider implements EmailProvider {
 	async update(input: EmailMutationInput): Promise<EmailMutationResult> {
 		this.ensureAccount(input.accountId)
 		if (input.dryRun) return { ok: true, provider: this.name, operation: input.kind, threadId: input.threadId, dryRun: true, matched: input.threadIds?.length ?? 1 }
-		if (input.kind === "snooze") throw new EmailError("operation_not_supported", "JMAP provider 尚未支持 snooze")
+		if (input.kind === "snooze") throw new EmailError("operation_not_supported", "JMAP provider does not support snooze yet")
 		const resources = await this.threadResource(input.threadId)
-		if (!resources.length) throw new EmailError("invalid_input", `JMAP 未找到邮件线程: ${input.threadId}`)
+		if (!resources.length) throw new EmailError("invalid_input", `JMAP thread not found: ${input.threadId}`)
 		const mailboxList = await this.mailboxList()
 		const target = (role: string) => mailboxList.find((item) => item.role === role)?.id
 		for (const email of resources) {
@@ -259,16 +259,16 @@ export class JmapEmailProvider implements EmailProvider {
 		if (!attachments.length) return []
 		const session = await this.ensureSession()
 		const template = this.configuredUploadUrl ?? session.uploadUrl
-		if (!template) throw new EmailError("operation_not_supported", "JMAP session 未提供附件上传 URL")
+		if (!template) throw new EmailError("operation_not_supported", "JMAP session did not return an attachment upload URL")
 		const uploaded: Array<{ blobId: string; type: string; name: string; disposition: string; size: number }> = []
 		for (const attachment of attachments) {
-			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "JMAP 附件必须是绝对路径")
+			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "JMAP attachment must be an absolute path")
 			const stats = await lstat(attachment).catch(() => undefined)
-			if (!stats || !stats.isFile() || stats.isSymbolicLink()) throw new EmailError("invalid_input", `JMAP 附件必须是普通文件: ${path.basename(attachment)}`)
+			if (!stats || !stats.isFile() || stats.isSymbolicLink()) throw new EmailError("invalid_input", `JMAP attachment must be a regular file: ${path.basename(attachment)}`)
 			const name = safeName(path.basename(attachment))
 			const url = template.replaceAll("{accountId}", encodeURIComponent(this.mailAccountId!))
 			const response = await this.http(url, { method: "POST", body: new Uint8Array(await readFile(attachment)), headers: { "Content-Type": "application/octet-stream", "X-Filename": name } }) as { blobId?: string; type?: string; size?: number }
-			if (!response.blobId) throw new EmailError("operation_failed", "JMAP 附件上传未返回 blobId")
+			if (!response.blobId) throw new EmailError("operation_failed", "JMAP attachment upload did not return a blobId")
 			uploaded.push({ blobId: response.blobId, type: response.type ?? "application/octet-stream", name, disposition: "attachment", size: response.size ?? stats.size })
 		}
 		return uploaded
@@ -276,7 +276,7 @@ export class JmapEmailProvider implements EmailProvider {
 
 	private compose(input: EmailComposeInput, identity: { email: string; name?: string }, attachments: Array<{ blobId: string; type: string; name: string; disposition: string; size: number }>): Record<string, unknown> {
 		const draftMailbox = this.mailboxFor("drafts")?.id
-		if (!draftMailbox) throw new EmailError("operation_not_supported", "JMAP 未提供 Drafts mailbox")
+		if (!draftMailbox) throw new EmailError("operation_not_supported", "JMAP did not return a Drafts mailbox")
 		const plainPart = { partId: "text", type: "text/plain", charset: "utf-8" }
 		const htmlPart = { partId: "html", type: "text/html", charset: "utf-8" }
 		const contentPart = input.bodyHtml ? { type: "multipart/alternative", subParts: [plainPart, htmlPart] } : plainPart
@@ -309,24 +309,24 @@ export class JmapEmailProvider implements EmailProvider {
 	async listAttachments(accountId: string, messageId: string): Promise<EmailAttachment[]> {
 		this.ensureAccount(accountId)
 		const emails = await this.getEmails([messageId])
-		return (emails[0]?.attachments ?? []).filter((item) => item.disposition !== "inline").map((item, index) => ({ id: item.blobId ?? `attachment-${index + 1}`, messageId, name: safeName(item.name ?? "附件"), mimeType: item.type ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
+		return (emails[0]?.attachments ?? []).filter((item) => item.disposition !== "inline").map((item, index) => ({ id: item.blobId ?? `attachment-${index + 1}`, messageId, name: safeName(item.name ?? "attachment"), mimeType: item.type ?? "application/octet-stream", ...(typeof item.size === "number" ? { size: item.size } : {}) }))
 	}
 
 	async downloadAttachment(accountId: string, attachmentId: string, messageId: string, destinationDir?: string): Promise<EmailAttachmentDownload> {
 		this.ensureAccount(accountId)
-		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "附件下载目录必须是绝对路径")
+		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "Attachment download directory must be an absolute path")
 		const attachment = (await this.listAttachments(accountId, messageId)).find((item) => item.id === attachmentId)
-		if (!attachment) throw new EmailError("invalid_input", `JMAP 附件不存在: ${attachmentId}`)
+		if (!attachment) throw new EmailError("invalid_input", `JMAP attachment does not exist: ${attachmentId}`)
 		const session = await this.ensureSession()
 		const template = this.configuredDownloadUrl ?? session.downloadUrl
-		if (!template) throw new EmailError("operation_not_supported", "JMAP session 未提供附件下载 URL")
+		if (!template) throw new EmailError("operation_not_supported", "JMAP session did not return an attachment download URL")
 		const url = template.replaceAll("{accountId}", encodeURIComponent(this.mailAccountId!)).replaceAll("{blobId}", encodeURIComponent(attachmentId)).replaceAll("{name}", encodeURIComponent(attachment.name)).replaceAll("{type}", encodeURIComponent(attachment.mimeType))
 		const response = await this.http(url, { raw: true }) as JmapResponse
-		if (!response.arrayBuffer) throw new EmailError("operation_failed", "JMAP 未返回附件内容")
+		if (!response.arrayBuffer) throw new EmailError("operation_failed", "JMAP did not return attachment content")
 		const target = path.join(destinationDir, safeName(attachment.name))
 		await mkdir(destinationDir, { recursive: true })
 		const targetStats = await lstat(target).catch(() => undefined)
-		if (targetStats?.isSymbolicLink() || (targetStats && !targetStats.isFile())) throw new EmailError("operation_failed", "附件目标不是普通文件")
+		if (targetStats?.isSymbolicLink() || (targetStats && !targetStats.isFile())) throw new EmailError("operation_failed", "Attachment destination is not a regular file")
 		await writeFile(target, Buffer.from(await response.arrayBuffer()), { flag: targetStats ? "w" : "wx" })
 		return { attachmentId, messageId, name: path.basename(target), localPath: target }
 	}

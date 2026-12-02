@@ -108,8 +108,8 @@ function startOfLocalDate(value: string, fallback: Date): Date {
 }
 
 /**
- * 计算下一次触发(epoch ms)。窗口外/已失效返回 undefined。
- * @param from 计算基准(现在)。
+ * Computes the next trigger timestamp (epoch ms); returns undefined when outside window or expired.
+ * @param from Reference timestamp (now).
  */
 export function computeNextRunAt(automation: Pick<Automation, "scheduleType" | "schedule" | "scheduledDate" | "scheduledTime" | "validFromDate" | "validUntilDate">, from: number): number | undefined {
   const schedule = automation.schedule;

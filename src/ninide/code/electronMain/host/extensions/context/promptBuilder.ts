@@ -7,7 +7,10 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { agentPermissionBridge } from "../../agentPermissionBridge";
 import { normalizeAgentMode, type AgentExecutionMode } from "../router/catalog";
 import { buildDynamicEnvBlock, getActiveEditorContext } from "./envSnapshot";
+import { buildIntentGuidanceSection } from "./intentPrompts";
+import { buildAgentBrainSections } from "./modelPrompts";
 import { loadWorkspaceRules } from "./rulesLoader";
+import { formatWorkingMemoryBlock } from "./sessionTracker";
 
 const MODE_DIRECTIVES: Readonly<Record<AgentExecutionMode, string>> = {
   agent:
@@ -21,7 +24,7 @@ const MODE_DIRECTIVES: Readonly<Record<AgentExecutionMode, string>> = {
 };
 
 export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
-  pi.on("before_agent_start", async (event) => {
+  pi.on("before_agent_start", async (event, ctx) => {
     let rawMode: unknown;
     try {
       rawMode = await agentPermissionBridge.readMode();
@@ -32,21 +35,39 @@ export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
     const activeFiles = getActiveEditorContext().activeFile ? [getActiveEditorContext().activeFile!] : [];
     const rules = await loadWorkspaceRules(baseCwd, activeFiles);
     const dynamicEnv = await buildDynamicEnvBlock(baseCwd);
+    const workingMemory = formatWorkingMemoryBlock(baseCwd);
 
+    const modelObj = (ctx as { getModel?: () => { id?: string; provider?: string } | undefined } | undefined)?.getModel?.();
+    const activeTools = typeof pi.getActiveTools === "function" ? pi.getActiveTools() : [];
+    const brainSections = buildAgentBrainSections({
+      mode,
+      modelId: modelObj?.id,
+      providerId: modelObj?.provider,
+      activeTools,
+      cwd: baseCwd,
+    });
+
+    const intentSection = buildIntentGuidanceSection(typeof event.prompt === "string" ? event.prompt : "");
     const staticSections: string[] = [
       event.systemPrompt ?? "",
       `<ninideAgentMode mode="${mode}">\n${MODE_DIRECTIVES[mode]}\n</ninideAgentMode>`,
+      ...brainSections,
+      ...(intentSection ? [intentSection] : []),
     ];
     if (rules.length > 0) {
       staticSections.push(
         `<workspaceRules>\n${rules.map((r) => `<!-- source: ${r.source} -->\n${r.body}`).join("\n\n")}\n</workspaceRules>`,
       );
     }
-    staticSections.push(
-      `<toolDiscoveryHint>Core tools are loaded. Use toolSearch(query, pack) whenever you need specialized tools (fs, ast, git, terminal, toolchain, debug, browser, data, workflow, orchestration, mcp).</toolDiscoveryHint>`,
-    );
 
-    const combined = [...staticSections.filter((s) => s.trim()), dynamicEnv].join("\n\n");
+    const combined = [
+      ...staticSections.filter((s) => s.trim()),
+      workingMemory,
+      dynamicEnv,
+    ]
+      .filter((s) => s.trim())
+      .join("\n\n");
+
     return { systemPrompt: combined };
   });
 }

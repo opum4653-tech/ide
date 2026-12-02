@@ -3,16 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useId,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
+import { localize } from "@ninide/nls";
 import {
   ancestorsOf,
   canDrop,
@@ -24,7 +16,7 @@ import {
 } from "../lib/treeUtils";
 import { Skeleton } from "@ninide/ui-primitives";
 import { FileTreeRow } from "./FileTreeRow";
-import styles from "./FileTree.module.css";
+import styles from "../styles/FileTree.module.css";
 
 const ROW_HEIGHT = 28;
 const OVERSCAN = 8;
@@ -79,7 +71,7 @@ export function FileTree({
   renderBadge,
   className,
   height = "100%",
-  emptyLabel = "暂无文件",
+  emptyLabel = localize("filesTree.empty", "No files"),
   loading = false,
 }: FileTreeProps) {
    
@@ -428,7 +420,7 @@ export function FileTree({
         tabIndex={0}
         role="tree"
         aria-activedescendant={focusedId ? rowDomId(focusedId) : undefined}
-        aria-label="文件树"
+        aria-label={localize("filesTree.ariaLabel", "File tree")}
       >
         <div className={styles.spacer} style={{ height: totalHeight }}>
           {windowRows.map(({ node, depth }, i) => {
@@ -470,7 +462,7 @@ export function FileTree({
           className={styles.contextMenu}
           style={{ left: ctxMenu.x, top: ctxMenu.y }}
           role="menu"
-          aria-label="文件操作"
+          aria-label={localize("filesTree.actionsAriaLabel", "File actions")}
 
           tabIndex={-1}
           onMouseDown={(e) => e.stopPropagation()}

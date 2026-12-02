@@ -7,8 +7,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { createWorkspaceTsContext, offsetToLineCol } from "../ast/program";
+import { recordFileEdit, recordVerification } from "../context/sessionTracker";
+import { detectModelFamily } from "../context/modelPrompts";
+import { recordEditToolOutcome } from "../fs/multiEditTool";
 
-const FILE_MUTATION_TOOLS = new Set(["edit", "write", "apply_patch", "astRename", "astImports"]);
+const FILE_MUTATION_TOOLS = new Set(["edit", "multiEdit", "write", "apply_patch", "astRename", "astImports"]);
+const VERIFICATION_TOOLS = new Set(["astTypecheck", "testRun", "lintCheck", "buildRun", "verifyGate", "covRead"]);
 const TS_JS_EXT_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/i;
 
 function extractEditedPaths(input: unknown): string[] {
@@ -19,6 +23,14 @@ function extractEditedPaths(input: unknown): string[] {
     const val = obj[key];
     if (typeof val === "string" && val.trim()) candidates.push(val.trim());
   }
+  if (Array.isArray(obj.edits)) {
+    for (const item of obj.edits) {
+      if (item && typeof item === "object" && "path" in item && typeof (item as { path?: unknown }).path === "string") {
+        const p = (item as { path: string }).path.trim();
+        if (p) candidates.push(p);
+      }
+    }
+  }
   if (typeof obj.patchText === "string") {
     for (const m of obj.patchText.matchAll(/^\+\+\+\s+(?:b\/)?([^\r\n]+)/gm)) {
       if (m[1]) candidates.push(m[1].trim());
@@ -28,9 +40,31 @@ function extractEditedPaths(input: unknown): string[] {
 }
 
 export function registerPostEditVerify(pi: ExtensionAPI, baseCwd: string): void {
-  pi.on("tool_result", async (event) => {
+  pi.on("tool_result", async (event, ctx) => {
+    if (VERIFICATION_TOOLS.has(event.toolName)) {
+      const target =
+        event.input && typeof event.input === "object" && "path" in event.input && typeof (event.input as { path?: unknown }).path === "string"
+          ? (event.input as { path: string }).path
+          : undefined;
+      recordVerification(baseCwd, {
+        tool: event.toolName,
+        target,
+        ok: !event.isError,
+      });
+      return undefined;
+    }
+
+    if (FILE_MUTATION_TOOLS.has(event.toolName)) {
+      const model = (ctx as { getModel?: () => { id?: string; provider?: string } | undefined } | undefined)?.getModel?.();
+      recordEditToolOutcome(detectModelFamily(model?.id, model?.provider), event.toolName, !event.isError);
+    }
+
     if (event.isError || !FILE_MUTATION_TOOLS.has(event.toolName)) return undefined;
     const rawPaths = extractEditedPaths(event.input);
+    for (const rawPath of rawPaths) {
+      recordFileEdit(baseCwd, resolve(baseCwd, rawPath));
+    }
+
     const tsTargets = rawPaths
       .map((p) => resolve(baseCwd, p))
       .filter((abs) => TS_JS_EXT_RE.test(extname(abs)) && existsSync(abs));

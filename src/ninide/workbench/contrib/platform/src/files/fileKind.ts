@@ -73,25 +73,25 @@ export function previewKindLabel(kind: PreviewKind): string {
     case "markdown":
       return "Markdown";
     case "image":
-      return "图片";
+      return "Image";
     case "code":
-      return "代码";
+      return "Code";
     case "text":
-      return "文本";
+      return "Text";
     case "pdf":
       return "PDF";
     case "audio":
-      return "音频";
+      return "Audio";
     case "video":
-      return "视频";
+      return "Video";
     case "docx":
       return "Word";
     case "pptx":
       return "PPT";
     case "sheet":
-      return "表格";
+      return "Sheet";
     default:
-      return "文件";
+      return "File";
   }
 }
 

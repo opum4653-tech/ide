@@ -12,7 +12,7 @@ import {
 } from "@ninide/ui-state/permission-store";
 import { piResolvePermission } from "@ninide/ui-contract/pi-client";
 import { PermissionInlineCard } from "@ninide/ui-dialogs";
-import { QuestionInlineCard } from "../QuestionInlineCard";
+import { QuestionInlineCard } from "../components/QuestionInlineCard";
 
 export type InlineApprovalHintProps = {
   sessionId: string | null;

@@ -20,7 +20,7 @@ import OfficialSkeleton, {
 
 import "react-loading-skeleton/dist/skeleton.css";
 
-import styles from "./Skeleton.module.css";
+import styles from "../styles/Skeleton.module.css";
 
 export const Skeleton = OfficialSkeleton;
 export const SkeletonTheme = OfficialSkeletonTheme;

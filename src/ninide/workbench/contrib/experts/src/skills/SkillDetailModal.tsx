@@ -9,12 +9,12 @@ import type { SkillItem, SkillInfo } from "@ninide/shared-types";
 import { parseSkillFrontmatter, skillsCatalogReadSkill, skillsAdd } from "@ninide/ui-contract/pi-client";
 import { useFrontmatter } from "@ninide/ui-shared";
 import { Markdown } from "@ninide/ui-markdown";
-import { ConnectorIcon } from "../shared/ConnectorIcon";
-import { LetterAvatar } from "../shared/LetterAvatar";
+import { ConnectorIcon } from "../shared/components/ConnectorIcon";
+import { LetterAvatar } from "../shared/components/LetterAvatar";
 import {
   ChevronLeftIcon, AddIcon, CheckIcon, FileTextIcon, Code2Icon,
 } from "@ninide/ui-primitives/icons";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 interface Props {
   skill: SkillItem;

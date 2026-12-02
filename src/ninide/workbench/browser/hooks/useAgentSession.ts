@@ -231,7 +231,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
 
   const abortedRef = useRef(false);
 
-  const STREAMING_WATCHDOG_MS = 15_000;
+  const STREAMING_WATCHDOG_MS = 90_000;
   const streamingWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetStreamingWatchdog = () => {
     if (streamingWatchdogRef.current !== null) {
@@ -242,8 +242,18 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       streamingWatchdogRef.current = null;
       const store = useSessionStore.getState();
       if (!store.streaming) return;
+      const activeMsg = store.streamingMessageId
+        ? store.messages.find((m) => m.id === store.streamingMessageId)
+        : undefined;
+      const hasRunningTool = Boolean(
+        activeMsg?.parts.some((p) => p.kind === "tool_call" && p.toolCall.status === "in_progress"),
+      );
+      if (hasRunningTool) {
+        resetStreamingWatchdog();
+        return;
+      }
       // eslint-disable-next-line no-console
-      console.warn("[NinIDE] streaming watchdog 15s timeout — finalising orphan message");
+      console.warn("[NinIDE] streaming watchdog 90s timeout — finalising orphan message");
 
       void import("@/lib/agent/abandonStream").then(({ abandonInFlightStream }) => {
         const sid = store.sessionId;
@@ -692,11 +702,15 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               for (const part of content) {
 
                 const partType = part.type;
+                if (partType === "text_start") {
+                  store.applyPhaseEvent({ type: "text_delta" });
+                }
                 if ((partType === "text_delta" || partType === "text") && part.text
                   && acceptTextShape(textShapeRef, partType)) {
                   if (!store.streamingMessageId) store.beginStreamingMessage();
 
                   resetStreamingWatchdog();
+                  store.applyPhaseEvent({ type: "text_delta" });
                   store.appendStreamingDelta(part.text);
                 }
 
@@ -708,10 +722,14 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               for (const part of content) {
 
                 const partType = part.type;
+                if (partType === "thinking_start") {
+                  store.applyPhaseEvent({ type: "thought_delta" });
+                }
                 if ((partType === "thinking_delta" || partType === "text") && part.text
                   && acceptTextShape(thoughtShapeRef, partType)) {
                   if (!store.streamingMessageId) store.beginStreamingMessage();
                   resetStreamingWatchdog();
+                  store.applyPhaseEvent({ type: "thought_delta" });
 
                   store.appendStreamingDelta(part.text, "thought");
                 }
@@ -748,33 +766,78 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                 rawInput: unknown;
               };
 
+              resetStreamingWatchdog();
+              store.applyPhaseEvent({ type: "tool_start", toolCallId: tc.toolCallId, toolName: tc.kind || tc.title });
               const startedAt = Date.now();
 
               const streamingId = useSessionStore.getState().streamingMessageId;
               if (!streamingId) {
-
                 store.beginStreamingMessage();
               }
               const targetId = useSessionStore.getState().streamingMessageId;
               if (!targetId) break;
-              const toolCallPart = {
-                kind: "tool_call" as const,
-                toolCall: {
-                  toolCallId: tc.toolCallId,
-                  title: tc.title,
-                  kind: tc.kind,
-                  status: tc.status,
-                  startedAt,
-                  content: Array.isArray(tc.content) ? (tc.content as never) : [],
-                  ...(tc.rawInput != null ? { rawInput: tc.rawInput } : {}),
-                },
-              };
 
               useSessionStore.setState((s) => {
+                let loc = s.toolCallIndex.get(tc.toolCallId);
+                if (!loc) {
+                  for (let mi = s.messages.length - 1; mi >= 0; mi--) {
+                    const pi = s.messages[mi].parts.findIndex(
+                      (p) => p.kind === "tool_call" && p.toolCall.toolCallId === tc.toolCallId,
+                    );
+                    if (pi !== -1) {
+                      loc = { messageIdx: mi, partIdx: pi };
+                      break;
+                    }
+                  }
+                }
+
+                if (loc && s.messages[loc.messageIdx]?.parts[loc.partIdx]?.kind === "tool_call") {
+                  const existingMsg = s.messages[loc.messageIdx];
+                  const existingPart = existingMsg.parts[loc.partIdx] as Extract<typeof existingMsg.parts[number], { kind: "tool_call" }>;
+                  const prevTc = existingPart.toolCall;
+                  const nextContent =
+                    Array.isArray(tc.content) && tc.content.length > 0
+                      ? (tc.content as never)
+                      : prevTc.content;
+                  const hasNewRawInput =
+                    tc.rawInput !== undefined &&
+                    tc.rawInput !== null &&
+                    !(typeof tc.rawInput === "object" && !Array.isArray(tc.rawInput) && Object.keys(tc.rawInput as Record<string, unknown>).length === 0);
+                  const newParts = [...existingMsg.parts];
+                  newParts[loc.partIdx] = {
+                    kind: "tool_call",
+                    toolCall: {
+                      ...prevTc,
+                      title: tc.title || prevTc.title,
+                      kind: tc.kind || prevTc.kind,
+                      status: prevTc.status !== "in_progress" ? prevTc.status : (tc.status || prevTc.status),
+                      content: nextContent,
+                      ...(hasNewRawInput ? { rawInput: tc.rawInput } : {}),
+                    },
+                  };
+                  const newMessages = [...s.messages];
+                  newMessages[loc.messageIdx] = { ...existingMsg, parts: newParts };
+                  const newToolCallIndex = new Map(s.toolCallIndex);
+                  newToolCallIndex.set(tc.toolCallId, loc);
+                  return { messages: newMessages, toolCallIndex: newToolCallIndex };
+                }
+
                 const messageIdx = s.messages.findIndex((m) => m.id === targetId);
                 if (messageIdx === -1) return s;
                 const msg = s.messages[messageIdx];
                 const partIdx = msg.parts.length;
+                const toolCallPart = {
+                  kind: "tool_call" as const,
+                  toolCall: {
+                    toolCallId: tc.toolCallId,
+                    title: tc.title,
+                    kind: tc.kind,
+                    status: tc.status,
+                    startedAt,
+                    content: Array.isArray(tc.content) ? (tc.content as never) : [],
+                    ...(tc.rawInput != null ? { rawInput: tc.rawInput } : {}),
+                  },
+                };
                 const newMessages = [...s.messages];
                 newMessages[messageIdx] = { ...msg, parts: [...msg.parts, toolCallPart] };
                 const newToolCallIndex = new Map(s.toolCallIndex);
@@ -784,6 +847,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               break;
             }
             case "tool_call_update": {
+              resetStreamingWatchdog();
               const upd = u as {
                 toolCallId: string;
                 update?: Record<string, unknown>;
@@ -792,9 +856,13 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               };
               const toolCallId = upd.toolCallId;
               const status = upd.status;
+              if (status === "completed" || status === "failed") {
+                store.applyPhaseEvent({ type: "tool_end", toolCallId, status });
+              }
               const content = upd.content;
               const partial = Boolean(upd.update?.partial);
               const partialResult = upd.update?.partialResult;
+              const rawInputUpdate = upd.update?.rawInput;
 
               useSessionStore.setState((s) => {
                 const loc = s.toolCallIndex.get(toolCallId);
@@ -809,13 +877,18 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                 const reachedTerminal =
                   (status === "completed" || status === "failed") &&
                   toolCall.completedAt === undefined;
+                const hasRawInput =
+                  rawInputUpdate !== undefined &&
+                  rawInputUpdate !== null &&
+                  !(typeof rawInputUpdate === "object" && !Array.isArray(rawInputUpdate) && Object.keys(rawInputUpdate as Record<string, unknown>).length === 0);
                 const newParts = [...msg.parts];
                 newParts[partIdx] = {
                   kind: "tool_call",
                   toolCall: {
                     ...toolCall,
                     ...(status ? { status } : {}),
-                    ...(reachedTerminal ? { completedAt: Date.now() } : {}),
+                    ...(hasRawInput ? { rawInput: rawInputUpdate } : {}),
+                    ...(reachedTerminal ? { completedAt: Date.now(), partial: false } : {}),
                     ...(Array.isArray(content) ? { content: content as never } : {}),
                     ...(partial ? { partial: true, partialResult } : {}),
                   },

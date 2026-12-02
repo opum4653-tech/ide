@@ -49,19 +49,19 @@ export interface EditorSlashCommandContribution {
 }
 
 export const DEFAULT_SLASH_COMMANDS: readonly EditorSlashCommand[] = [
-  { id: "h1", title: "一级标题", description: "章节大标题", aliases: ["h1", "title", "biaoti"], kind: "heading", icon: "H₁", group: "基础块" },
-  { id: "h2", title: "二级标题", description: "小节标题", aliases: ["h2", "subtitle"], kind: "heading", icon: "H₂", group: "基础块" },
-  { id: "h3", title: "三级标题", description: "更小的层级", aliases: ["h3"], kind: "heading", icon: "H₃", group: "基础块" },
-  { id: "bullet", title: "无序列表", description: "圆点列表", aliases: ["ul", "bullet", "list"], kind: "list", icon: "•", group: "基础块" },
-  { id: "ordered", title: "有序列表", description: "编号列表", aliases: ["ol", "ordered", "number"], kind: "list", icon: "1.", group: "基础块" },
-  { id: "task", title: "任务列表", description: "可勾选待办", aliases: ["todo", "task", "check"], kind: "list", icon: "Task", group: "基础块" },
-  { id: "quote", title: "引用", description: "引用块", aliases: ["quote", "blockquote"], kind: "block", icon: "❝", group: "基础块" },
-  { id: "divider", title: "分隔线", description: "水平分隔", aliases: ["hr", "divider", "line"], kind: "insert", icon: "―", group: "基础块" },
-  { id: "code", title: "代码块", description: "等宽代码块", aliases: ["code", "fence"], kind: "block", icon: "{ }", group: "技术块" },
-  { id: "table", title: "表格", description: "3×3 可编辑表格", aliases: ["table", "grid"], kind: "insert", icon: "▦", group: "技术块" },
-  { id: "mermaid", title: "Mermaid 图表", description: "流程图 / 时序图", aliases: ["mermaid", "diagram", "flow"], kind: "insert", icon: "◇", group: "技术块" },
-  { id: "math", title: "数学公式", description: "块级 KaTeX 公式", aliases: ["math", "katex", "formula", "gongshi"], kind: "insert", icon: "∑", group: "技术块" },
-  { id: "image", title: "图片", description: "按 URL 插入图片", aliases: ["image", "img", "picture"], kind: "media", icon: "▣", group: "媒体" },
+  { id: "h1", title: "Heading 1", description: "Top-level section heading", aliases: ["h1", "title", "heading1"], kind: "heading", icon: "H₁", group: "Basic Blocks" },
+  { id: "h2", title: "Heading 2", description: "Subsection heading", aliases: ["h2", "subtitle", "heading2"], kind: "heading", icon: "H₂", group: "Basic Blocks" },
+  { id: "h3", title: "Heading 3", description: "Minor heading", aliases: ["h3", "heading3"], kind: "heading", icon: "H₃", group: "Basic Blocks" },
+  { id: "bullet", title: "Bulleted List", description: "Unordered bullet list", aliases: ["ul", "bullet", "list"], kind: "list", icon: "•", group: "Basic Blocks" },
+  { id: "ordered", title: "Numbered List", description: "Ordered numbered list", aliases: ["ol", "ordered", "number"], kind: "list", icon: "1.", group: "Basic Blocks" },
+  { id: "task", title: "Task List", description: "Checkable to-do items", aliases: ["todo", "task", "check"], kind: "list", icon: "Task", group: "Basic Blocks" },
+  { id: "quote", title: "Quote", description: "Blockquote", aliases: ["quote", "blockquote"], kind: "block", icon: "❝", group: "Basic Blocks" },
+  { id: "divider", title: "Divider", description: "Horizontal rule", aliases: ["hr", "divider", "line"], kind: "insert", icon: "―", group: "Basic Blocks" },
+  { id: "code", title: "Code Block", description: "Monospace code block", aliases: ["code", "fence"], kind: "block", icon: "{ }", group: "Technical Blocks" },
+  { id: "table", title: "Table", description: "Editable 3×3 table", aliases: ["table", "grid"], kind: "insert", icon: "▦", group: "Technical Blocks" },
+  { id: "mermaid", title: "Mermaid Diagram", description: "Flowchart / sequence diagram", aliases: ["mermaid", "diagram", "flow"], kind: "insert", icon: "◇", group: "Technical Blocks" },
+  { id: "math", title: "Math Formula", description: "Block KaTeX equation", aliases: ["math", "katex", "formula", "equation"], kind: "insert", icon: "∑", group: "Technical Blocks" },
+  { id: "image", title: "Image", description: "Insert image by URL", aliases: ["image", "img", "picture"], kind: "media", icon: "▣", group: "Media" },
 ];
 
 export interface SlashTrigger {
@@ -112,7 +112,7 @@ export function filterSlashCommands(
 export function mergeSlashCommandContributions(
   base: readonly EditorSlashCommand[],
   contributions: readonly (EditorSlashCommandContribution | undefined | null)[] | undefined,
-  fallbackGroup = "插件",
+  fallbackGroup = "Plugins",
 ): EditorSlashCommand[] {
   const merged = [...base];
   if (!contributions || contributions.length === 0) return merged;

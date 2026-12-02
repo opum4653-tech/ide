@@ -6,10 +6,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ConnectorItem } from "@ninide/shared-types";
 import { connectorsReadMcpConfig } from "@ninide/ui-contract/pi-client";
-import { ConnectorIcon } from "../shared/ConnectorIcon";
+import { ConnectorIcon } from "../shared/components/ConnectorIcon";
 import { ConfigureIcon } from "@ninide/ui-primitives/icons";
 import type { ConnectorAuthState } from "./ConnectorsTab";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 interface Props {
   connector: ConnectorItem;

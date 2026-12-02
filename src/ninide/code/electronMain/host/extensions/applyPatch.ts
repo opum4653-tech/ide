@@ -198,11 +198,11 @@ export default function ninIDEApplyPatch(
       const start = Date.now();
 
       if (ctx?.ui?.confirm && !(await ctx.ui.confirm(
-        "执行命令",
-        `${command}${cwd !== trustedRoot ? `（cwd: ${cwd}）` : ""}`,
+        "Execute Command",
+        `${command}${cwd !== trustedRoot ? ` (cwd: ${cwd})` : ""}`,
       ))) {
         return {
-          content: [{ type: "text" as const, text: "用户拒绝执行该命令。" }],
+          content: [{ type: "text" as const, text: "User declined to execute the command." }],
           details: { exit_code: 1, stdout: "", stderr: "permission denied by user", duration_ms: Date.now() - start, error: "permission denied by user" },
         };
       }

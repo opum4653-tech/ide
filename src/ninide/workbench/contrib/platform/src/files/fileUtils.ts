@@ -62,20 +62,20 @@ export function relativeTime(ts: number): string {
   const sec = Math.floor(diff / 1000);
   if (sec < 0) {
     const futureMin = Math.ceil(-sec / 60);
-    if (futureMin < 60) return `${futureMin}分钟后`;
+    if (futureMin < 60) return `in ${futureMin}m`;
     const futureHr = Math.ceil(futureMin / 60);
-    if (futureHr < 24) return `${futureHr}小时后`;
+    if (futureHr < 24) return `in ${futureHr}h`;
     const futureDay = Math.ceil(futureHr / 24);
-    return `${futureDay}天后`;
+    return `in ${futureDay}d`;
   }
-  if (sec < 60) return "刚刚";
+  if (sec < 60) return "just now";
   const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}分钟前`;
+  if (min < 60) return `${min}m ago`;
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}小时前`;
+  if (hr < 24) return `${hr}h ago`;
   const day = Math.floor(hr / 24);
-  if (day === 1) return "昨天";
-  if (day < 7) return `${day}天前`;
+  if (day === 1) return "yesterday";
+  if (day < 7) return `${day}d ago`;
   const d = new Date(ts);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }

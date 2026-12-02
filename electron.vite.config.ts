@@ -496,7 +496,7 @@ export default defineConfig({
     build: {
       outDir: "dist/main",
       lib: {
-        entry: resolve(repoRoot, "src/main.ts"),
+        entry: { index: resolve(repoRoot, "src/main.ts") },
         fileName: "index",
         formats: ["es"],
       },

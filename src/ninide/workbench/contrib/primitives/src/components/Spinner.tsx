@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import styles from "./Spinner.module.css";
+import styles from "../styles/Spinner.module.css";
 
 export interface SpinnerProps {
   size?: number;

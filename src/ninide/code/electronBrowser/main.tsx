@@ -19,6 +19,7 @@ import { initializeThemeSync } from "@ninide/ui-theme/client";
 initializeThemeSync();
 import { startRendererPluginEventBridge } from "@/lib/runtime/rendererPluginRuntime";
 import { installPluginSdkBridge } from "@ninide/ui-runtime/client";
+import { localize } from "@ninide/nls";
 import { setToast } from "@ninide/ui-state/toast-store";
 import { useSessionStore } from "@ninide/ui-state/session-store";
 import { abandonInFlightStream } from "@/lib/agent/abandonStream";
@@ -60,22 +61,22 @@ window.addEventListener("unhandledrejection", (event) => {
   if (last.startsWith(key) && now - Number(last.slice(key.length + 1) || "0") < 5000) return;
   lastUnhandledToastKey = `${key}::${now}`;
   const message = reason instanceof Error ? reason.message : String(reason);
-  setToast(`内部错误已捕获:${message.slice(0, 160)}`, {
+  setToast(localize("app.unhandledErrorToast", "Caught internal error: {0}", message.slice(0, 160)), {
     kind: "error",
     id: "p:unhandled-rejection",
     ttlMs: 0,
     action: {
-      label: "解锁 Composer",
+      label: localize("app.unlockComposer", "Unlock Composer"),
       onClick: () => {
          
-        useSessionStore.getState().setError("已手动结束挂起的会话。");
+        useSessionStore.getState().setError(localize("app.sessionEndedManually", "Manually ended the hung session."));
       },
     },
   });
    
   const sid = useSessionStore.getState().sessionId;
   if (sid && useSessionStore.getState().streaming) {
-    useSessionStore.getState().setError(`未处理异常中断了会话:${message.slice(0, 80)}`);
+    useSessionStore.getState().setError(localize("app.sessionInterrupted", "Unhandled exception interrupted the session: {0}", message.slice(0, 80)));
   }
 });
 

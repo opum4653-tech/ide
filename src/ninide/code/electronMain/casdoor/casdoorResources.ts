@@ -175,13 +175,13 @@ function activeContext(): { tenantId: string; subject: string } {
   const tenantId = status.tenantContext.activeTenantId;
   const subject = status.identity?.subject;
   if (!status.config.configured || status.status !== "signed_in" || !tenantId || !subject) {
-    throw new Error("请先登录并选择企业租户");
+    throw new Error("Sign in and select an enterprise tenant first");
   }
   return { tenantId, subject };
 }
 
 function assertType(type: unknown): CasdoorResourceType {
-  if (!isCasdoorResourceType(type)) throw new Error("不支持的企业资源类型");
+  if (!isCasdoorResourceType(type)) throw new Error("Unsupported enterprise resource type");
   return type;
 }
 
@@ -190,8 +190,8 @@ function localPolicy(store: ResourceStore, tenantId: string): CasdoorTenantPolic
 }
 
 function assertLocalPolicyActive(policy: CasdoorTenantPolicy): void {
-  if (policy.status === "suspended") throw new Error("当前租户已暂停使用");
-  if (policy.status === "archived") throw new Error("当前租户已归档");
+  if (policy.status === "suspended") throw new Error("Current tenant is suspended");
+  if (policy.status === "archived") throw new Error("Current tenant is archived");
 }
 
 function assertLocalPolicyWritable(policy: CasdoorTenantPolicy): void {
@@ -199,7 +199,7 @@ function assertLocalPolicyWritable(policy: CasdoorTenantPolicy): void {
 }
 
 function assertLocalPolicyReadable(policy: CasdoorTenantPolicy): void {
-  if (policy.status === "suspended") throw new Error("当前租户已暂停使用");
+  if (policy.status === "suspended") throw new Error("Current tenant is suspended");
 }
 
 function defaultRuntimePolicy(): CasdoorTenantPolicy {
@@ -208,11 +208,11 @@ function defaultRuntimePolicy(): CasdoorTenantPolicy {
 
 async function authorize(tenantId: string, type: CasdoorResourceType, action: "create" | "read" | "update" | "delete", resourceId?: string): Promise<void> {
   const capability = type === "project" ? "team.workspace" : "cloud.sync";
-  if (!casdoorAuth.authorize({ capability })) throw new Error("当前账户没有该企业资源能力");
+  if (!casdoorAuth.authorize({ capability })) throw new Error("Current account lacks capability for this enterprise resource");
   const config = casdoorAuth.status().config;
   if (!config.enforcerId || !process.env.NINIDE_CASDOOR_CLIENT_SECRET) return;
   const allowed = await casdoorAuth.authorizeResourceRemotely({ tenantId, resource: type, resourceId, action });
-  if (!allowed) throw new Error("当前账户没有访问该租户资源的权限");
+  if (!allowed) throw new Error("Current account lacks permission to access this tenant resource");
 }
 
 async function audit(outcome: "success" | "failure", type: CasdoorResourceType, action: string, tenantId: string, resourceId?: string, reason?: string): Promise<void> {
@@ -279,32 +279,32 @@ export class CasdoorResourceService {
     if (!backend) return null;
     const context = activeContext();
     const token = casdoorAuth.getAccessToken();
-    if (!token) throw new Error("企业会话已过期，请刷新后重试");
+    if (!token) throw new Error("Enterprise session expired; refresh and retry");
     return { ...context, token, backend };
   }
 
   private assertPolicyPermission(action: "read" | "write"): void {
     if (!casdoorAuth.authorize({ permission: `tenant.policy.${action}` as never })) {
-      throw new Error("当前账户没有租户策略权限");
+      throw new Error("Current account lacks tenant policy permission");
     }
   }
 
   private assertLifecyclePermission(): void {
     if (!casdoorAuth.authorize({ permission: "tenant.lifecycle.write" })) {
-      throw new Error("当前账户没有租户生命周期权限");
+      throw new Error("Current account lacks tenant lifecycle permission");
     }
   }
 
   private assertCreditPermission(action: "read" | "write"): void {
     const permission = action === "read" ? "tenant.billing.read" : "tenant.billing.write";
     if (!casdoorAuth.authorize({ permission: permission as never })) {
-      throw new Error("当前账户没有积分权限");
+      throw new Error("Current account lacks credit permission");
     }
   }
 
   private creditContext(): { tenantId: string; token: string; backend: CasdoorResourceBackend } {
     const remote = this.remoteContext();
-    if (!remote) throw new Error("未配置 Resource Gateway，企业积分账本尚未启用");
+    if (!remote) throw new Error("Resource Gateway is not configured; enterprise credit ledger is unavailable");
     return remote;
   }
 
@@ -387,14 +387,14 @@ export class CasdoorResourceService {
       return { wallets };
     }
     const wallet = wallets.find((entry) => entry.id === normalized && entry.status === "active" && this.canSpendCreditWallet(entry));
-    if (!wallet) throw new Error("共享钱包不存在、不可用或当前账户无权访问");
+    if (!wallet) throw new Error("Shared wallet does not exist, is unavailable, or cannot be accessed by this account");
     this.selectedWalletByContext.set(contextKey, wallet.id);
     try {
       await persistWalletSelection(contextKey, wallet.id);
     } catch (error) {
       if (previous) this.selectedWalletByContext.set(contextKey, previous);
       else this.selectedWalletByContext.delete(contextKey);
-      throw new Error(`共享钱包选择保存失败：${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`Failed to save shared wallet selection: ${error instanceof Error ? error.message : String(error)}`);
     }
     return { selectedWalletId: wallet.id, wallets };
   }
@@ -478,7 +478,7 @@ export class CasdoorResourceService {
     const authorized = casdoorAuth.authorize({ permission: "tenant.billing.catalog.write" as never })
       || casdoorAuth.authorize({ permission: "billing.catalog.write" as never })
       || casdoorAuth.authorize({ capability: "tenant.billing.manage" as never });
-    if (!authorized) throw new Error("当前账户没有套餐目录写权限");
+    if (!authorized) throw new Error("Current account lacks billing catalog write permission");
   }
 
   async listBillingPlans(): Promise<CasdoorBillingPlan[]> {
@@ -497,9 +497,9 @@ export class CasdoorResourceService {
     const remote = this.creditContext();
     this.assertBillingCatalogPermission();
     const id = typeof input.id === "string" ? input.id.trim() : "";
-    if (!id) throw new Error("套餐 ID 不能为空");
+    if (!id) throw new Error("Billing plan ID cannot be empty");
     const name = typeof input.name === "string" ? input.name.trim() : "";
-    if (!name) throw new Error("套餐名称不能为空");
+    if (!name) throw new Error("Billing plan name cannot be empty");
     return remote.backend.upsertBillingPlan(remote.token, remote.tenantId, { ...input, id, name });
   }
 
@@ -513,21 +513,21 @@ export class CasdoorResourceService {
     const remote = this.creditContext();
     this.assertCreditPermission("write");
     const planId = typeof input.planId === "string" ? input.planId.trim() : "";
-    if (!planId) throw new Error("套餐 ID 不能为空");
+    if (!planId) throw new Error("Billing plan ID cannot be empty");
     return remote.backend.createBillingOrder(remote.token, remote.tenantId, { ...input, planId });
   }
 
   async refundBillingOrder(orderNo: string): Promise<CasdoorBillingOrder> {
     const remote = this.creditContext();
     this.assertCreditPermission("write");
-    if (!orderNo || !orderNo.trim()) throw new Error("订单号不能为空");
+    if (!orderNo || !orderNo.trim()) throw new Error("Order number cannot be empty");
     return remote.backend.refundBillingOrder(remote.token, remote.tenantId, orderNo.trim());
   }
 
   async expireBillingOrder(orderNo: string): Promise<CasdoorBillingOrder> {
     const remote = this.creditContext();
     this.assertCreditPermission("write");
-    if (!orderNo || !orderNo.trim()) throw new Error("订单号不能为空");
+    if (!orderNo || !orderNo.trim()) throw new Error("Order number cannot be empty");
     return remote.backend.expireBillingOrder(remote.token, remote.tenantId, orderNo.trim());
   }
 
@@ -576,17 +576,17 @@ export class CasdoorResourceService {
     const model = capabilities.models.find((entry) => entry.id === modelName || entry.id === modelId);
     if (!model) return;
     const chat = model.capabilities["chat.completions"];
-    if (chat?.supported === false) throw new Error(`NEW_API_PROTOCOL_UNSUPPORTED: ${chat.reason ?? "当前模型不支持 Chat Completions"}`);
+    if (chat?.supported === false) throw new Error(`NEW_API_PROTOCOL_UNSUPPORTED: ${chat.reason ?? "Current model does not support Chat Completions"}`);
   }
 
   async assertRuntimePolicy(action: "prompt" | "model" | "mcp", value?: string): Promise<CasdoorTenantPolicy | null> {
     const status = casdoorAuth.status();
     if (!status.config.configured || status.status !== "signed_in" || !status.tenantContext.activeTenantId) return null;
     const policy = await this.getRuntimePolicy();
-    if (policy.status !== "active" || policy.killSwitch) throw new Error("CASDOOR_RUNTIME_DISABLED: 当前租户已暂停智能体运行");
-    if (action === "prompt" && policy.maxTokensPerDay !== undefined && (policy.tokensUsedToday ?? 0) >= policy.maxTokensPerDay) throw new Error("CASDOOR_TOKEN_QUOTA_EXCEEDED: 当前租户今日 token 配额已用尽");
-    if (action === "model" && policy.modelAllowlist?.length && (!value || !policy.modelAllowlist.includes(value))) throw new Error(`CASDOOR_MODEL_NOT_ALLOWED: 模型 ${value ?? "unknown"} 不在租户白名单`);
-    if (action === "mcp" && policy.mcpAllowlist?.length && (!value || !policy.mcpAllowlist.includes(value))) throw new Error(`CASDOOR_MCP_NOT_ALLOWED: MCP ${value ?? "unknown"} 不在租户白名单`);
+    if (policy.status !== "active" || policy.killSwitch) throw new Error("CASDOOR_RUNTIME_DISABLED: Agent execution is paused for the current tenant");
+    if (action === "prompt" && policy.maxTokensPerDay !== undefined && (policy.tokensUsedToday ?? 0) >= policy.maxTokensPerDay) throw new Error("CASDOOR_TOKEN_QUOTA_EXCEEDED: Daily token quota exhausted for the current tenant");
+    if (action === "model" && policy.modelAllowlist?.length && (!value || !policy.modelAllowlist.includes(value))) throw new Error(`CASDOOR_MODEL_NOT_ALLOWED: Model ${value ?? "unknown"} is not in the tenant allowlist`);
+    if (action === "mcp" && policy.mcpAllowlist?.length && (!value || !policy.mcpAllowlist.includes(value))) throw new Error(`CASDOOR_MCP_NOT_ALLOWED: MCP ${value ?? "unknown"} is not in the tenant allowlist`);
     return policy;
   }
 
@@ -624,25 +624,25 @@ export class CasdoorResourceService {
     this.assertPolicyPermission("write");
     const status = patch.status === undefined ? undefined : patch.status === "active" || patch.status === "suspended" || patch.status === "archived" ? patch.status : undefined;
     const maxResources = patch.maxResources === undefined ? undefined : Number(patch.maxResources);
-    if (patch.status !== undefined && !status) throw new Error("租户状态无效");
-    if (maxResources !== undefined && (!Number.isInteger(maxResources) || maxResources < 1 || maxResources > MAX_RESOURCES)) throw new Error("租户资源配额无效");
+    if (patch.status !== undefined && !status) throw new Error("Invalid tenant status");
+    if (maxResources !== undefined && (!Number.isInteger(maxResources) || maxResources < 1 || maxResources > MAX_RESOURCES)) throw new Error("Invalid tenant resource quota");
     return serialized(async () => {
       const store = await readStore();
       const current = store.tenantPolicies[tenantId] ?? { status: "active" as const, maxResources: MAX_RESOURCES, version: 1, updatedAt: new Date(0).toISOString() };
       if (status === "archived" || current.status === "archived") this.assertLifecyclePermission();
-      if (patch.expectedVersion !== undefined && (!Number.isInteger(patch.expectedVersion) || patch.expectedVersion < 1)) throw new Error("租户策略版本无效");
-      if (patch.expectedVersion !== undefined && patch.expectedVersion !== current.version) throw new Error("TENANT_POLICY_VERSION_CONFLICT: 租户策略已被其他管理员更新，请刷新后重试");
+      if (patch.expectedVersion !== undefined && (!Number.isInteger(patch.expectedVersion) || patch.expectedVersion < 1)) throw new Error("Invalid tenant policy version");
+      if (patch.expectedVersion !== undefined && patch.expectedVersion !== current.version) throw new Error("TENANT_POLICY_VERSION_CONFLICT: Tenant policy was updated by another administrator; refresh and retry");
       const modelAllowlist = patch.modelAllowlist === undefined ? undefined : [...new Set(patch.modelAllowlist.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim()).filter(Boolean))].slice(0, 256);
       const mcpAllowlist = patch.mcpAllowlist === undefined ? undefined : [...new Set(patch.mcpAllowlist.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim()).filter(Boolean))].slice(0, 256);
       const maxTokensPerDay = patch.maxTokensPerDay === undefined ? undefined : Number(patch.maxTokensPerDay);
       const maxPointsPerDay = patch.maxPointsPerDay === undefined ? undefined : Number(patch.maxPointsPerDay);
       const newApiGroup = patch.newApiGroup === undefined ? undefined : patch.newApiGroup.trim();
-      if (patch.modelAllowlist !== undefined && !modelAllowlist) throw new Error("模型白名单无效");
-      if (patch.mcpAllowlist !== undefined && !mcpAllowlist) throw new Error("MCP 白名单无效");
-      if (patch.killSwitch !== undefined && typeof patch.killSwitch !== "boolean") throw new Error("kill switch 值无效");
-      if (maxTokensPerDay !== undefined && (!Number.isInteger(maxTokensPerDay) || maxTokensPerDay < 0)) throw new Error("每日 token 配额无效");
-      if (maxPointsPerDay !== undefined && (!Number.isSafeInteger(maxPointsPerDay) || maxPointsPerDay < 0)) throw new Error("每日积分预算无效");
-      if (newApiGroup !== undefined && newApiGroup && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(newApiGroup)) throw new Error("New API Group 无效");
+      if (patch.modelAllowlist !== undefined && !modelAllowlist) throw new Error("Invalid model allowlist");
+      if (patch.mcpAllowlist !== undefined && !mcpAllowlist) throw new Error("Invalid MCP allowlist");
+      if (patch.killSwitch !== undefined && typeof patch.killSwitch !== "boolean") throw new Error("Invalid kill switch value");
+      if (maxTokensPerDay !== undefined && (!Number.isInteger(maxTokensPerDay) || maxTokensPerDay < 0)) throw new Error("Invalid daily token quota");
+      if (maxPointsPerDay !== undefined && (!Number.isSafeInteger(maxPointsPerDay) || maxPointsPerDay < 0)) throw new Error("Invalid daily credit budget");
+      if (newApiGroup !== undefined && newApiGroup && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(newApiGroup)) throw new Error("Invalid New API Group");
       const policy: CasdoorTenantPolicy = { ...current, version: current.version + 1, ...(status ? { status } : {}), ...(maxResources === undefined ? {} : { maxResources }), ...(modelAllowlist === undefined ? {} : { modelAllowlist }), ...(mcpAllowlist === undefined ? {} : { mcpAllowlist }), ...(patch.killSwitch === undefined ? {} : { killSwitch: patch.killSwitch }), ...(maxTokensPerDay === undefined ? {} : { maxTokensPerDay }), ...(maxPointsPerDay === undefined ? {} : { maxPointsPerDay }), ...(newApiGroup === undefined ? {} : { newApiGroup: newApiGroup || undefined }), updatedAt: new Date().toISOString(), updatedBy: subject };
       store.tenantPolicies[tenantId] = policy;
       await writeStore(store);
@@ -653,7 +653,7 @@ export class CasdoorResourceService {
   async listTenantAudit(limit = 100): Promise<unknown[]> {
     const remote = this.remoteContext();
     if (remote) {
-      if (!casdoorAuth.authorize({ permission: "tenant.audit.read" })) throw new Error("当前账户没有审计读取权限");
+      if (!casdoorAuth.authorize({ permission: "tenant.audit.read" })) throw new Error("Current account lacks audit read permission");
       return remote.backend.listTenantAudit(remote.token, remote.tenantId, limit);
     }
     await this.assertAuditPermission();
@@ -664,7 +664,7 @@ export class CasdoorResourceService {
   async setMemberRevocation(subject: string, revoked: boolean, reason?: string): Promise<CasdoorMemberRevocation> {
     const remote = this.remoteContext();
     if (!remote) return { subject: subject.trim(), revoked, ...(reason?.trim() ? { reason: reason.trim() } : {}), configured: false };
-    if (!casdoorAuth.authorize({ permission: "tenant.lifecycle.write" })) throw new Error("当前账户没有租户生命周期权限");
+    if (!casdoorAuth.authorize({ permission: "tenant.lifecycle.write" })) throw new Error("Current account lacks tenant lifecycle permission");
     const result = await remote.backend.setMemberRevocation(remote.token, remote.tenantId, subject, revoked, reason);
     await casdoorAudit.record({ event: "tenant.member-revocation", outcome: "success", tenantId: remote.tenantId, subject: casdoorAuth.status().identity?.subject, resource: `member/${subject.trim()}`, action: revoked ? "revoke" : "restore", reason });
     broadcastMemberRevocation(remote.tenantId, subject.trim(), revoked, reason);
@@ -684,7 +684,7 @@ export class CasdoorResourceService {
   async listMemberRevocations(): Promise<CasdoorMemberRevocation[]> {
     const remote = this.remoteContext();
     if (!remote) return [];
-    if (!casdoorAuth.authorize({ permission: "tenant.lifecycle.write" })) throw new Error("当前账户没有租户生命周期权限");
+    if (!casdoorAuth.authorize({ permission: "tenant.lifecycle.write" })) throw new Error("Current account lacks tenant lifecycle permission");
     return remote.backend.listMemberRevocations(remote.token, remote.tenantId);
   }
 
@@ -711,7 +711,7 @@ export class CasdoorResourceService {
   }
 
   private async assertAuditPermission(): Promise<void> {
-    if (!casdoorAuth.authorize({ permission: "tenant.audit.read" })) throw new Error("当前账户没有审计读取权限");
+    if (!casdoorAuth.authorize({ permission: "tenant.audit.read" })) throw new Error("Current account lacks audit read permission");
   }
 
   async list(type?: CasdoorResourceType): Promise<CasdoorResourceRecord[]> {
@@ -763,7 +763,7 @@ export class CasdoorResourceService {
     const store = await readStore();
     assertLocalPolicyReadable(localPolicy(store, tenantId));
     const resource = store.resources.find((entry) => entry.id === resourceId && entry.tenantId === tenantId);
-    if (!resource) throw new Error("企业资源不存在");
+    if (!resource) throw new Error("Enterprise resource does not exist");
     await authorize(tenantId, resource.type, "read", resource.id);
     return resource;
   }
@@ -773,7 +773,7 @@ export class CasdoorResourceService {
     if (remote) {
       const type = assertType(input?.type);
       const name = normalizeCasdoorResourceName(input?.name);
-      if (!name) throw new Error("企业资源名称不能为空");
+      if (!name) throw new Error("Enterprise resource name cannot be empty");
       await authorize(remote.tenantId, type, "create");
       const resource = await remote.backend.create(remote.token, remote.tenantId, { ...input, type, name });
       await audit("success", type, "create", remote.tenantId, resource.id);
@@ -782,7 +782,7 @@ export class CasdoorResourceService {
     const { tenantId, subject } = activeContext();
     const type = assertType(input?.type);
     const name = normalizeCasdoorResourceName(input?.name);
-    if (!name) throw new Error("企业资源名称不能为空");
+    if (!name) throw new Error("Enterprise resource name cannot be empty");
     await authorize(tenantId, type, "create");
     return serialized(async () => {
       const store = await readStore();
@@ -792,7 +792,7 @@ export class CasdoorResourceService {
       const previousId = idempotencyKey ? store.idempotency[`${subject}:${idempotencyKey}`] : undefined;
       const previous = previousId && store.resources.find((resource) => resource.id === previousId);
       if (previous) return previous;
-      if (store.resources.filter((resource) => resource.tenantId === tenantId).length >= policy.maxResources) throw new Error("当前租户资源配额已用尽");
+      if (store.resources.filter((resource) => resource.tenantId === tenantId).length >= policy.maxResources) throw new Error("Current tenant resource quota exhausted");
       const now = new Date().toISOString();
       const resource: CasdoorResourceRecord = { id: randomUUID(), tenantId, ownerSubject: subject, type, name, metadata: normalizeCasdoorResourceMetadata(input.metadata), createdAt: now, updatedAt: now, version: 1 };
       store.resources.push(resource);
@@ -823,11 +823,11 @@ export class CasdoorResourceService {
       assertLocalPolicyActive(localPolicy(store, tenantId));
       const index = store.resources.findIndex((resource) => resource.id === id.trim() && resource.tenantId === tenantId);
       const resource = index >= 0 ? store.resources[index] : undefined;
-      if (!resource) throw new Error("企业资源不存在");
-      if (!Number.isInteger(input?.expectedVersion) || input.expectedVersion !== resource.version) throw new Error("企业资源版本已变更，请刷新后重试");
+      if (!resource) throw new Error("Enterprise resource does not exist");
+      if (!Number.isInteger(input?.expectedVersion) || input.expectedVersion !== resource.version) throw new Error("Enterprise resource version changed; refresh and retry");
       await authorize(tenantId, resource.type, "update", resource.id);
       const name = input.name === undefined ? resource.name : normalizeCasdoorResourceName(input.name);
-      if (!name) throw new Error("企业资源名称不能为空");
+      if (!name) throw new Error("Enterprise resource name cannot be empty");
       const updated: CasdoorResourceRecord = { ...resource, name, metadata: input.metadata === undefined ? resource.metadata : normalizeCasdoorResourceMetadata(input.metadata), updatedAt: new Date().toISOString(), version: resource.version + 1 };
       store.resources[index] = updated;
       await writeStore(store);
@@ -851,8 +851,8 @@ export class CasdoorResourceService {
       assertLocalPolicyActive(localPolicy(store, tenantId));
       const index = store.resources.findIndex((resource) => resource.id === id.trim() && resource.tenantId === tenantId);
       const resource = index >= 0 ? store.resources[index] : undefined;
-      if (!resource) throw new Error("企业资源不存在");
-      if (!Number.isInteger(expectedVersion) || expectedVersion !== resource.version) throw new Error("企业资源版本已变更，请刷新后重试");
+      if (!resource) throw new Error("Enterprise resource does not exist");
+      if (!Number.isInteger(expectedVersion) || expectedVersion !== resource.version) throw new Error("Enterprise resource version changed; refresh and retry");
       await authorize(tenantId, resource.type, "delete", resource.id);
       store.resources.splice(index, 1);
       for (const [key, value] of Object.entries(store.idempotency)) if (value === resource.id) delete store.idempotency[key];
@@ -871,7 +871,7 @@ export class CasdoorResourceService {
   async tenantHealth(): Promise<CasdoorTenantHealth | { configured: false }> {
     const remote = this.remoteContext();
     if (!remote) return { configured: false, ok: false, store: "memory", latencyMs: 0, version: "local", tenantId: casdoorAuth.status().tenantContext.activeTenantId ?? "", policy: { status: "active", maxResources: 0, version: 0, killSwitch: false, modelAllowlist: 0, mcpAllowlist: 0, tokensUsedToday: 0, pointsUsedToday: 0 }, resources: {}, revokedMembers: 0, activeSessions: 0, siem: null, at: new Date().toISOString() };
-    if (!casdoorAuth.status().tenantContext.activeTenantId) throw new Error("当前未选择租户");
+    if (!casdoorAuth.status().tenantContext.activeTenantId) throw new Error("No active tenant selected");
     return remote.backend.tenantHealth(remote.token, remote.tenantId);
   }
 }

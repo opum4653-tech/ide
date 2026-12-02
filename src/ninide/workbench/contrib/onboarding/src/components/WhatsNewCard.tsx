@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
+import { localize } from "@ninide/nls";
 
-import styles from "./WhatsNewCard.module.css";
+import styles from "../styles/WhatsNewCard.module.css";
 
 export interface WhatsNewItem {
   title: string;
@@ -33,10 +34,11 @@ export function WhatsNewCard({
   items,
   onDismiss,
   onOpenChangelog,
-  title = "本次更新",
+  title,
   defaultRemember = false,
   className,
 }: WhatsNewCardProps) {
+  const resolvedTitle = title ?? localize("onboarding.whatsNew.title", "What's new");
   const [remember, setRemember] = useState(defaultRemember);
 
   return (
@@ -44,11 +46,11 @@ export function WhatsNewCard({
       className={className ? `${styles.root} ${className}` : styles.root}
       data-testid="whats-new-card"
       role="dialog"
-      aria-label={`${title} ${version}`}
+      aria-label={`${resolvedTitle} ${version}`}
     >
       <header className={styles.head}>
         <div>
-          <h3 className={styles.title}>{title}</h3>
+          <h3 className={styles.title}>{resolvedTitle}</h3>
           <p className={styles.version} data-testid="whats-new-version">
             v{version}
             {releasedAt ? ` · ${releasedAt}` : ""}
@@ -58,7 +60,7 @@ export function WhatsNewCard({
           type="button"
           className={styles.close}
           onClick={() => onDismiss(remember)}
-          aria-label="关闭更新摘要"
+          aria-label={localize("onboarding.whatsNew.closeAria", "Close release summary")}
           data-testid="whats-new-close"
         >
           ×
@@ -81,7 +83,7 @@ export function WhatsNewCard({
         ))}
         {items.length === 0 && (
           <li className={styles.empty} data-testid="whats-new-empty">
-            这个版本主要是稳定性改进。
+            {localize("onboarding.whatsNew.empty", "This release mainly includes stability improvements.")}
           </li>
         )}
       </ul>
@@ -94,7 +96,7 @@ export function WhatsNewCard({
             onChange={(event) => setRemember(event.target.checked)}
             data-testid="whats-new-remember"
           />
-          不再显示
+          {localize("onboarding.whatsNew.dontShowAgain", "Don't show again")}
         </label>
         <div className={styles.actions}>
           {onOpenChangelog && (
@@ -104,7 +106,7 @@ export function WhatsNewCard({
               onClick={onOpenChangelog}
               data-testid="whats-new-changelog"
             >
-              完整更新日志
+              {localize("onboarding.whatsNew.fullChangelog", "Full changelog")}
             </button>
           )}
           <button
@@ -113,7 +115,7 @@ export function WhatsNewCard({
             onClick={() => onDismiss(remember)}
             data-testid="whats-new-dismiss"
           >
-            知道了
+            {localize("onboarding.whatsNew.gotIt", "Got it")}
           </button>
         </div>
       </footer>

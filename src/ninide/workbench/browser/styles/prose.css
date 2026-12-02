@@ -112,10 +112,7 @@
   opacity: 0.95;
 }
 .msg__meta--streaming {
-  color: color-mix(in srgb, var(--wb-brand, #00c29a) 80%, var(--wb-text-strong, #000) 10%);
-  opacity: 0.85;
-
-  animation: msg-meta-pulse var(--wb-motion-duration-slow, 1200ms) var(--wb-ease-in-out, ease-in-out) infinite;
+  display: none;
 }
 .msg__meta-icon {
   display: inline-flex;
@@ -185,7 +182,6 @@
     animation: none;
   }
 }
-   the hover state above already paints a subtle bg. No border tinting. */
 /* R8.11 — message action buttons now follow the icon-first pattern used
    by PI-Desktop `.copy-btn.icon` and cabinet's CopyButton: a 26×26 square
    that hides its label behind a CSS tooltip. Legacy text-based labels
@@ -1450,95 +1446,6 @@
   color: #dc2626;
   background: rgba(220, 38, 38, 0.12);
 }
-.msg--assistant {
-
-  padding: 0 12px;
-  min-width: 0;
-  overflow: hidden;
-}
-.msg--assistant > div {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-.msg--assistant .msg__name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--wb-text-strong, rgba(0, 0, 0, 0.9));
-}
-
-.msg--assistant .msg__avatar {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  background: var(--wb-bg-secondary, rgba(0, 0, 0, 0.04));
-  border: 1px solid var(--wb-border-default);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--wb-text-medium);
-
-  transition: box-shadow var(--wb-motion-duration-base, 200ms) ease-out;
-}
-
-.msg--assistant.msg--streaming .msg__bubble {
-  position: relative;
-}
-.msg--assistant.msg--streaming .msg__bubble::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 24px;
-  border-bottom-left-radius: inherit;
-  border-bottom-right-radius: inherit;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--wb-bg-secondary, #ebebeb) 0%, transparent) 0%,
-    var(--wb-bg-secondary, #ebebeb) 100%
-  );
-  pointer-events: none;
-
-  animation: msg-streaming-fade-in var(--wb-motion-duration-large, 240ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-@keyframes msg-streaming-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .msg--assistant.msg--streaming .msg__bubble::after {
-    animation: none;
-  }
-}
-
-.msg--assistant .msg__role {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--wb-bg-secondary, rgba(0, 0, 0, 0.04));
-  color: var(--wb-text-weak, rgba(0, 0, 0, 0.5));
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.msg--assistant .msg__body {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 25px;
-  color: var(--wb-text-strong);
-}
-.msg--assistant .msg__body code:not(pre code) {
-  background: rgba(0, 0, 0, 0.05);
-  border-radius: 3px;
-  padding: 0 4px;
-}
 .msg__plugin-contribution {
   margin: 10px 0;
 }
@@ -1571,47 +1478,6 @@
   display: grid;
   gap: 8px;
   margin-top: 16px;
-}
-
-.msg__thought {
-  margin: 0 0 10px;
-  color: var(--wb-text-weak);
-}
-.msg__thought > summary {
-  cursor: pointer;
-  user-select: none;
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 0;
-  font-size: 13px;
-  color: var(--wb-text-weak);
-}
-.msg__thought > summary::-webkit-details-marker {
-  display: none;
-}
-
-.msg__thought > summary::after {
-  content: "";
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  border-top: 5px solid currentColor;
-  opacity: 0.55;
-  transition: transform 0.15s ease;
-}
-.msg__thought:not([open]) > summary::after {
-  transform: rotate(-90deg);
-}
-.msg__thought-body {
-  margin-top: 6px;
-  padding-left: 12px;
-  border-left: 2px solid var(--wb-border-subtle, rgba(127, 127, 127, 0.35));
-  max-height: 240px;
-  overflow-y: auto;
-  font-size: 13px;
-  line-height: 22px;
-  color: var(--wb-text-weak);
 }
 
 .msg__caret {

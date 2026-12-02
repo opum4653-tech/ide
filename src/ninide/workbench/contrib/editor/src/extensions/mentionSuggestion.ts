@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Extension, type Extensions } from "@tiptap/core";
+import { localize } from "@ninide/nls";
 import { Mention } from "@tiptap/extension-mention";
 import { Suggestion, type SuggestionOptions } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
@@ -66,7 +67,7 @@ export function createMentionMenuRenderer(options: MentionExtensionOptions) {
                 description: item.detail,
                 icon: item.kind === "folder" ? "▸" : item.kind === "agent" ? "◈" : "▤",
                 kind: "insert" as const,
-                group: item.group ?? "候选",
+                group: item.group ?? localize("editor.mention.defaultGroup", "Suggestions"),
               })),
               query: state.query,
               activeIndex: state.activeIndex,
@@ -78,7 +79,7 @@ export function createMentionMenuRenderer(options: MentionExtensionOptions) {
                 const found = state.items.find((item) => item.id === command.id);
                 if (found) pick?.(found);
               },
-              emptyLabel: "没有匹配项",
+              emptyLabel: localize("editor.suggestion.empty", "No matching items"),
             }),
       );
     };

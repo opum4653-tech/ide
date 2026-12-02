@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { localize } from "@ninide/nls";
 import type { FileTreeContextMenuItem } from "./FileTree";
 import { FileTree } from "./FileTree";
 import type { TreeNode } from "../lib/treeUtils";
@@ -111,10 +112,10 @@ export function LazyFileTree({
   showFileSize = true,
   height = "100%",
   className,
-  emptyLabel = "选择文件查看内容",
-  loadingLabel = "加载文件树中…",
-  missingRootLabel = "未设置工作区目录(cwd)。",
-  noLoaderLabel = "宿主未提供目录加载器(loadDir)。",
+  emptyLabel = localize("filesTree.lazy.empty", "Select a file to view its content"),
+  loadingLabel = localize("filesTree.lazy.loading", "Loading file tree…"),
+  missingRootLabel = localize("filesTree.lazy.missingRoot", "Workspace directory (cwd) is not set."),
+  noLoaderLabel = localize("filesTree.lazy.noLoader", "Directory loader (loadDir) was not provided."),
 }: LazyFileTreeProps) {
   const root = rootPath ?? "";
   const [dirs, setDirs] = useState<Map<string, DirState>>(() => new Map());
@@ -166,7 +167,7 @@ export function LazyFileTree({
           next.delete(dirPath);
           return next;
         });
-        onToast?.(`读取目录失败:${message}`);
+        onToast?.(localize("filesTree.lazy.readDirFailed", "Failed to read directory: {0}", message));
       } finally {
         inFlightRef.current.delete(dirPath);
       }
@@ -233,26 +234,26 @@ export function LazyFileTree({
       const isFile = node.kind === "file";
       const items: FileTreeContextMenuItem[] = [];
       if (isFile) {
-        items.push({ label: "打开", onSelect: () => onFileSelect?.(node.path) });
+        items.push({ label: localize("filesTree.menu.open", "Open"), onSelect: () => onFileSelect?.(node.path) });
       }
       items.push({
-        label: "复制路径",
+        label: localize("filesTree.menu.copyPath", "Copy Path"),
         onSelect: () => {
           void copyText(node.path).then((ok) => {
-            if (!ok) onToast?.("复制路径失败:剪贴板不可用");
+            if (!ok) onToast?.(localize("filesTree.menu.copyPathFailed", "Failed to copy path: clipboard unavailable"));
           });
         },
       });
       if (onReveal) {
         items.push({
-          label: "在文件夹中显示",
+          label: localize("filesTree.menu.revealInFolder", "Reveal in Folder"),
           onSelect: () => onReveal(node.path),
         });
       }
        
       const refreshTarget = isFile ? parentDirOf(node.path, root) : node.path;
       items.push({
-        label: "刷新",
+        label: localize("common.refresh", "Refresh"),
         separatorBefore: true,
         onSelect: () => void load(refreshTarget),
       });

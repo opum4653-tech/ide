@@ -24,6 +24,9 @@ export interface ModelDraft {
   contextWindow?: number;
   maxTokens?: number;
   reasoning?: boolean;
+  input?: Array<"text" | "image">;
+  cost?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  compat?: Record<string, unknown>;
 }
 
 let hostState: AgentHostState | null = null;
@@ -67,6 +70,16 @@ async function writeModelsConfig(config: { providers: Record<string, any>; [key:
 
   if (hostState?.modelRuntime) {
     await hostState.modelRuntime.refresh({ allowNetwork: false });
+  }
+}
+
+export async function getStoredApiKey(providerId: string): Promise<string | undefined> {
+  try {
+    const auth = JSON.parse(await readFile(authFile(), "utf8")) as Record<string, { type?: string; key?: string }>;
+    const key = auth?.[providerId]?.key;
+    return typeof key === "string" && key.trim().length > 0 ? key.trim() : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -123,12 +136,18 @@ export async function saveModel(model: ModelDraft): Promise<void> {
     ? provider.models.find((item: any) => item.id === model.modelId)
     : undefined;
   const reasoning = model.reasoning ?? previous?.reasoning ?? false;
+  const input = model.input ?? previous?.input;
+  const cost = model.cost ?? previous?.cost;
+  const compat = model.compat ?? previous?.compat;
   models.push({
     id: model.modelId,
     name: model.name ?? model.modelId,
     contextWindow: model.contextWindow ?? previous?.contextWindow ?? 128000,
     maxTokens: model.maxTokens ?? previous?.maxTokens ?? 16384,
     reasoning,
+    ...(input ? { input } : {}),
+    ...(cost ? { cost } : {}),
+    ...(compat ? { compat } : {}),
   });
   provider.models = models;
   await writeModelsConfig(config);

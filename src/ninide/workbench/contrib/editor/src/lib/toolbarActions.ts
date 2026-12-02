@@ -25,10 +25,10 @@ export interface EditorToolbarAction {
 }
 
 /**
- * 把插件贡献合并成可渲染的按钮列表。
+ * Merge plugin-contributed toolbar actions into a renderable list.
  *
- * @param actions 槽位里的原始 payload(可能含 null / 缺字段的脏数据)
- * @param hidden  宿主显式隐藏的 id;插件无法绕过宿主的隐藏名单
+ * @param actions Raw slot payloads (may contain null or incomplete fields)
+ * @param hidden  IDs explicitly hidden by the host; plugins cannot bypass this allow/denylist
  */
 export function mergeToolbarActions(
   actions: readonly (EditorToolbarAction | undefined | null)[] | undefined,

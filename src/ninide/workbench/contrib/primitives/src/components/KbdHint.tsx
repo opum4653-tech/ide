@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, type ReactNode } from "react";
-import "./KbdHint.module.css";
+import "../styles/KbdHint.module.css";
 
 export interface KbdHintProps {
    

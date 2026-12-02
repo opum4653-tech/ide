@@ -77,7 +77,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       /[&<>]/g,
       (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character] ?? character,
     );
-    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:#f7f7f8;color:#202124;font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid #d9dce1;border-radius:12px;background:#fff}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:#5f6368}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>请使用 View → Toggle Developer Tools 或快捷键检查渲染器错误，然后重新加载。</p></main>`;
+    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:#f7f7f8;color:#202124;font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid #d9dce1;border-radius:12px;background:#fff}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:#5f6368}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(failurePage)}`);
     showWindow();
   };
@@ -108,7 +108,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   win.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL) => {
     console.error(`[ninide-pi] renderer failed to load (${errorCode}): ${errorDescription} ${validatedURL}`);
     showFailurePage(
-      `${APP_BRAND_NAME} 无法加载界面`,
+      `${APP_BRAND_NAME} failed to load`,
       `${APP_BRAND_NAME} renderer failed to load\n\n${errorDescription} (${errorCode})\n${validatedURL}`,
     );
   });
@@ -152,14 +152,14 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   });
   win.webContents.on("preload-error", (_event, preload, error) => {
     console.error(`[ninide-pi] preload failed: ${preload}`, error);
-    showFailurePage(`${APP_BRAND_NAME} bridge 加载失败`, `Electron preload bridge unavailable\n\n${preload}\n${String(error)}`);
+    showFailurePage(`${APP_BRAND_NAME} bridge failed to load`, `Electron preload bridge unavailable\n\n${preload}\n${String(error)}`);
     notifyBridgeUnavailable("preload-error");
   });
   win.webContents.on("render-process-gone", (_event, details) => {
     console.error("[ninide-pi] renderer process gone:", details);
     if (details.reason !== "clean-exit") {
       showFailurePage(
-        `${APP_BRAND_NAME} 渲染器已停止`,
+        `${APP_BRAND_NAME} renderer stopped`,
         `Renderer process exited unexpectedly.\n\nreason=${details.reason}\nexitCode=${details.exitCode}`,
       );
     }
@@ -203,7 +203,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   } else {
     const message = `Renderer build not found: ${rendererIndex}`;
     console.error(`[ninide-pi] ${message}`);
-    showFailurePage(`${APP_BRAND_NAME} 构建缺失`, message);
+    showFailurePage(`${APP_BRAND_NAME} build missing`, message);
   }
 
   return win;

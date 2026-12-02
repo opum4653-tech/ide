@@ -76,59 +76,59 @@ const SITES = [
   ].flatMap((dir) => [
     {
       path: `${dir}/manifest.json`,
-      why: "示例插件 manifest 版本(每个插件独立声明自己的版本)",
+      why: "Sample extension manifest version (each plugin declares its own version)",
       rewrite: (t) => t.replace(/("version":\s*")[0-9][^"]*(")/, `$1${nextVersion}$2`),
     },
     {
       path: `${dir}/index.tsx`,
-      why: "示例插件 defineExtension 版本(同上)",
+      why: "Sample extension defineExtension version",
       rewrite: (t) => t.replace(/(version:\s*")[0-9][^"]*(")/, `$1${nextVersion}$2`),
     },
   ]),
 
   {
     path: "src/ninide/code/electronMain/ipc/index.ts",
-    why: "Pi 扩展市场 hostVersion 应该读 `app.getVersion()`,不能有字面量",
+    why: "Pi extension marketplace hostVersion should read app.getVersion(), never a hardcoded literal",
     expectNoLiteral: /(hostVersion:\s*")[0-9][^"]*(")/,
   },
   {
     path: "apps/ninide-website/src/app/layout.tsx",
-    why: "官网 JSON-LD softwareVersion 应该读 `SITE_VERSION`,不能有字面量",
+    why: "Website JSON-LD softwareVersion should read SITE_VERSION, never a hardcoded literal",
     expectNoLiteral: /(softwareVersion:\s*')[0-9][^']*(')/,
   },
   {
     path: "apps/ninide-website/src/components/DownloadView.tsx",
-    why: "官网安装包文件名应该拼 `${SITE_VERSION}`,不能有字面量",
+    why: "Website installer filenames should interpolate SITE_VERSION, never a hardcoded literal",
     expectNoLiteral: /(NinIDE-)[0-9]+\.[0-9]+\.[0-9]+|(ninide_)[0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
     path: "apps/ninide-website/src/lib/i18n.ts",
-    why: "官网 i18n chip / installLabel 应该拼 `${SITE_VERSION_TAG}`,不能有字面量",
+    why: "Website i18n chip / installLabel should interpolate SITE_VERSION_TAG, never a hardcoded literal",
     expectNoLiteral: /(chip:\s*`v)[0-9]+\.[0-9]+\.[0-9]+|(installLabel:\s*'[^']*?v)[0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
     path: "scripts/electron/_probe-r23-onboarding-surface.ts",
-    why: "R23 真机探针应该读 `APP_VERSION`,不能有字面量",
+    why: "R23 runtime probe should read APP_VERSION, never a hardcoded literal",
     expectNoLiteral: /lastSeen === "[0-9]\.[0-9]+\.[0-9]+"/,
   },
   {
     path: "scripts/electron/_probe-r23-onboarding-surface.test.ts",
-    why: "R23 探针 CI 包装应该读 `APP_VERSION`,不能有字面量",
+    why: "R23 CI probe wrapper should read APP_VERSION, never a hardcoded literal",
     expectNoLiteral: /toContain\("[0-9]+\.[0-9]+\.[0-9]+"\)/,
   },
   {
     path: "scripts/electron/probeDmg.ts",
-    why: "DMG 探针应该读 `APP_VERSION`,不能有字面量",
+    why: "DMG probe should read APP_VERSION, never a hardcoded literal",
     expectNoLiteral: /\/Volumes\/NinIDE [0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
     path: "scripts/electron/probeDmg2.ts",
-    why: "DMG 探针 v2 应该读 `APP_VERSION`,不能有字面量",
+    why: "DMG probe v2 should read APP_VERSION, never a hardcoded literal",
     expectNoLiteral: /\/Volumes\/NinIDE [0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
     path: "packages/capability/mcpClient/src/index.ts",
-    why: "MCP 客户端 SDK 标识应该读自己的 package.json,不能有字面量",
+    why: "MCP client SDK metadata should read its own package.json, never a hardcoded literal",
     expectNoLiteral: /\{\s*name:\s*"ninide",\s*version:\s*"[0-9][^"]*"\s*\}/,
   },
 ];

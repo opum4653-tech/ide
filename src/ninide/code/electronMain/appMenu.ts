@@ -114,14 +114,14 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
           },
 
           {
-            label: "打开日志文件夹",
+            label: "Open Log Folder",
             click: async () => {
               const error = await shell.openPath(app.getPath("logs"));
               if (error) console.warn(`[ninide-pi] failed to open logs dir: ${error}`);
             },
           },
           {
-            label: "复制诊断信息",
+            label: "Copy Diagnostics",
             click: async () => {
               const { clipboard } = await import("electron");
               const lines = [

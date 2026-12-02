@@ -268,14 +268,14 @@ export async function assertPolicyModelAllowed(modelId: string): Promise<void> {
 	if (!Array.isArray(whitelist) || whitelist.length === 0) return;
 	const shortId = modelId.split("/").pop() ?? modelId;
 	if (!whitelist.includes(modelId) && !whitelist.includes(shortId)) {
-		throw new Error(`策略禁止使用模型: ${modelId}`);
+		throw new Error(`Policy disallows model: ${modelId}`);
 	}
 }
 
 export async function assertPolicySkillUploadAllowed(): Promise<void> {
 	const policy = await readPolicyConfig();
 	const rules = policy.rules.filter((rule) => rule.type === "skill-upload").sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-	if (rules[0]?.value === false) throw new Error("策略禁止上传技能");
+	if (rules[0]?.value === false) throw new Error("Policy disallows uploading skills");
 }
 
 export function writeAllowedRoot(root: string): string {
@@ -488,10 +488,10 @@ export function optionalPromptContent(
 	return promptContent(value, label);
 }
 
-export type NinIDEThinkingLevel = "off" | "low" | "medium" | "high";
+export type NinIDEThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
 export function thinkingLevel(value: unknown, label = "thinking level"): NinIDEThinkingLevel {
-	return enumValue(value, label, ["off", "low", "medium", "high"] as const);
+	return enumValue(value, label, ["off", "minimal", "low", "medium", "high", "xhigh"] as const);
 }
 
 export function optionalThinkingLevel(value: unknown, label = "thinking level"): NinIDEThinkingLevel | undefined {

@@ -188,7 +188,9 @@ export function appendPartFromToolCall(update: ToolCallUpdate): StreamAction {
 interface KnownToolCallPatch {
   status?: ToolCallStatus;
   partial?: boolean;
+  partialResult?: unknown;
   rawInput?: unknown;
+  content?: ToolCallContent[];
 }
 
 function pickKnownToolCallPatch(raw: unknown): KnownToolCallPatch {
@@ -201,8 +203,14 @@ function pickKnownToolCallPatch(raw: unknown): KnownToolCallPatch {
   if (typeof candidate["partial"] === "boolean") {
     out.partial = candidate["partial"];
   }
+  if ("partialResult" in candidate) {
+    out.partialResult = candidate["partialResult"];
+  }
   if ("rawInput" in candidate) {
     out.rawInput = candidate["rawInput"];
+  }
+  if (Array.isArray(candidate["content"])) {
+    out.content = candidate["content"] as ToolCallContent[];
   }
   return out;
 }

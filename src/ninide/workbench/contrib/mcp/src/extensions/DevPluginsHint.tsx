@@ -4,32 +4,33 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
+import { localize } from "@ninide/nls";
 
 export function DevPluginsHint() {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <section className="dev-plugins-hint" aria-label="开发模式说明">
+    <section className="dev-plugins-hint" aria-label={localize("mcp.devPlugins.ariaLabel", "Developer mode notes")}>
       <button
         type="button"
         className="dev-plugins-hint__toggle"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
-        <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> 开发模式 — 本地 dev 插件目录
+        <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> {localize("mcp.devPlugins.toggleLabel", "Dev Mode — Local Dev Plugins Directory")}
       </button>
       {expanded && (
         <div className="dev-plugins-hint__body">
-          <p>开发模式自动加载 <code>~/ninide-plugins/</code> 下所有含 <code>manifest.json</code> 的目录。</p>
-          <p>把你的插件放到该目录即可热加载：</p>
+          <p>{localize("mcp.devPlugins.autoLoadDesc", "Developer mode automatically loads all directories containing manifest.json under ~/ninide-plugins/.")}</p>
+          <p>{localize("mcp.devPlugins.hotReloadDesc", "Place your plugin in that directory to hot-load it:")}</p>
           <pre className="dev-plugins-hint__code">
 {`mkdir -p ~/ninide-plugins/my-plugin
 cd ~/ninide-plugins/my-plugin
-# 写 manifest.json + index.tsx`}
+# ${localize("mcp.devPlugins.commentCreateFiles", "Create manifest.json + index.tsx")}`}
           </pre>
-          <p>重启 NinIDE 或点击「刷新」按钮重新扫描插件。</p>
+          <p>{localize("mcp.devPlugins.reloadHint", "Restart NinIDE or click \"Refresh\" to rescan plugins.")}</p>
           <p>
-            详细教程见 <a href="docs/EXTENSION_GUIDE.md" target="_blank" rel="noopener">docs/EXTENSION_GUIDE.md</a>。
+            {localize("mcp.devPlugins.seeGuidePrefix", "See full guide at")} <a href="docs/EXTENSION_GUIDE.md" target="_blank" rel="noopener">docs/EXTENSION_GUIDE.md</a>.
           </p>
         </div>
       )}

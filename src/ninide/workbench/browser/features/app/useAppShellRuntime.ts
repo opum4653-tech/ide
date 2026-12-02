@@ -18,6 +18,7 @@ import {
   piRenameSession,
   piSetModel,
   piCreateWorkspace,
+  folderTrustIsTrusted,
   providersList,
   flattenModels,
   agentOnPiTelemetryEvent,
@@ -792,14 +793,38 @@ export function useAppShellRuntime(): AppShellRuntime {
     cwdRef.current = newCwd;
     setSwitchingWorkspace(newCwd);
     setSelectedWorkspaceCwd(newCwd);
-    void piCreateWorkspace(newCwd).then((created) => {
+    void piCreateWorkspace(newCwd).then(async (created) => {
       const selectedCwd = created?.workspace?.cwd ?? created?.workspace?.path ?? newCwd;
       cwdRef.current = selectedCwd;
       setSelectedWorkspaceCwd(selectedCwd);
       setInit((previous) => previous ? { ...previous, cwd: selectedCwd } : previous);
       sessionsStore.getState().setHomeCwd(selectedCwd);
-      return piListWorkspaceRegistry();
-    }).then((registry) => { sessionsStore.getState().setWorkspaces(registry.items); setWorkspaces(registry.items); })
+      sessionsStore.getState().setExpanded(selectedCwd, true);
+      void folderTrustIsTrusted(selectedCwd)
+        .then((trusted) => {
+          if (!trusted && cwdRef.current === selectedCwd) {
+            setTrustRequest((prev) =>
+              prev ?? {
+                cwd: selectedCwd,
+                reason: localize(
+                  "workspace.trustPromptReason",
+                  "Trust this workspace directory to enable integrated terminal, git, and workspace actions.",
+                ),
+              },
+            );
+          }
+        })
+        .catch(() => undefined);
+      const [registry, wsSessions] = await Promise.all([
+        piListWorkspaceRegistry(),
+        piListSessions(selectedCwd).catch(() => null),
+      ]);
+      sessionsStore.getState().setWorkspaces(registry.items);
+      setWorkspaces(registry.items);
+      if (wsSessions) {
+        sessionsStore.getState().setWorkspaceSessions(selectedCwd, wsSessions);
+      }
+    })
       .catch((error) => { setToast(localize("workspace.unavailable", "Workspace unavailable: {0}", String(error).replace(/^Error:\s*/u, "")), { kind: "warning" }); })
       .finally(() => { setSwitchingWorkspace((current) => (current === newCwd ? null : current)); });
   }, [sessionsStore, setToast]);

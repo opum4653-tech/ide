@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { localize } from "@ninide/nls";
 import type { AgentEntry } from "@ninide/shared-types";
 
 export type ContentBlock =
@@ -67,7 +68,7 @@ export function assemblePrompt(list: ContentBlock[]): string {
       if (t) segs.push(t);
     } else if (b.kind === "expert") {
       const body = b.expert.description?.trim() || b.expert.name;
-      segs.push(`【角色 — ${b.expert.name}】\n从现在起以该专家身份作答。\n${body}`);
+      segs.push(localize("contract.blocks.expertRoleHeader", "[Role — {0}]\nRespond as this expert from now on.\n{1}", b.expert.name, body));
     } else if (b.kind === "skill") {
       segs.push(`skill://${b.name}`);
     } else if (b.kind === "file") {
@@ -75,7 +76,7 @@ export function assemblePrompt(list: ContentBlock[]): string {
     }
   }
   if (files.length > 0) {
-    segs.push("相关文件:\n" + files.map((p) => `- ${p}`).join("\n"));
+    segs.push(localize("contract.blocks.relatedFiles", "Related files:") + "\n" + files.map((p) => `- ${p}`).join("\n"));
   }
   return segs.join("\n\n");
 }
@@ -83,7 +84,7 @@ export function assemblePrompt(list: ContentBlock[]): string {
 export function blockLabel(block: ContentBlock): string {
   switch (block.kind) {
     case "text":
-      return block.text.trim().slice(0, 30) || "(空文本)";
+      return block.text.trim().slice(0, 30) || localize("contract.blocks.emptyText", "(Empty text)");
     case "skill":
       return `@${block.name}`;
     case "expert":

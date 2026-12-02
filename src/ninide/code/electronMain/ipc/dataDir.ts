@@ -12,7 +12,7 @@ export function registerDataDirIpc(): void {
 
   ipcMain.handle("host:data-dir-set", (_event, args?: { path?: unknown }) => {
     const path = typeof args?.path === "string" ? args.path : "";
-    if (!path.trim()) return { ok: false as const, error: "缺少目录路径" };
+    if (!path.trim()) return { ok: false as const, error: "Missing directory path" };
     try {
       return setDataDir(path);
     } catch (cause) {

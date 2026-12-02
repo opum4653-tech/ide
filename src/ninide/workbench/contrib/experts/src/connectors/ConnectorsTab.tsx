@@ -19,14 +19,14 @@ import {
 import { ensureSession } from "@/lib/agent/ensureSession";
 import { useSessionStore } from "@ninide/ui-state/session-store";
 import type { ConnectorCatalog, ConnectorCliStatus, ConnectorItem } from "@ninide/shared-types";
-import { Chip } from "../shared/ui";
+import { Chip } from "../shared/components/ui";
 import { ConnectorCard } from "./ConnectorCard";
 import { ConnectorDetailModal } from "./ConnectorDetailModal";
 import { ConnectorTokenForm } from "./ConnectorTokenForm";
 import { ConnectorAuthModal } from "./ConnectorAuthModal";
 import { ConnectorQrModal } from "./ConnectorQrModal";
 import { McpModal } from "./McpModal";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 const LS_ROOT = "connectorsRoot";
 const DEFAULT_PICK = "C:/Users/chenr/.workbuddy/connectors-marketplace";

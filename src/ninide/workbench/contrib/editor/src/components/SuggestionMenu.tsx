@@ -5,8 +5,9 @@
 
 import { useEffect, useRef } from "react";
 import { ListTodo } from "lucide-react";
+import { localize } from "@ninide/nls";
 import { groupSlashCommands, type EditorSlashCommand } from "../lib/slashCommand";
-import styles from "./SuggestionMenu.module.css";
+import styles from "../styles/SuggestionMenu.module.css";
 
 export interface SuggestionMenuProps {
   items: readonly EditorSlashCommand[];
@@ -27,7 +28,7 @@ export function SuggestionMenu({
   activeIndex,
   onHover,
   onPick,
-  emptyLabel = "没有匹配项",
+  emptyLabel = localize("editor.suggestion.empty", "No matching items"),
   grouped = true,
   className,
 }: SuggestionMenuProps) {
@@ -45,7 +46,7 @@ export function SuggestionMenu({
       <div
         className={[styles.menu, className].filter(Boolean).join(" ")}
         role="listbox"
-        aria-label="命令补全"
+        aria-label={localize("editor.suggestion.ariaLabel", "Command suggestions")}
       >
         <div className={styles.empty}>{emptyLabel}</div>
       </div>
@@ -62,7 +63,7 @@ export function SuggestionMenu({
       ref={listRef}
       className={[styles.menu, className].filter(Boolean).join(" ")}
       role="listbox"
-      aria-label="命令补全"
+      aria-label={localize("editor.suggestion.ariaLabel", "Command suggestions")}
       data-query={query}
     >
       {groups.map((group) => (

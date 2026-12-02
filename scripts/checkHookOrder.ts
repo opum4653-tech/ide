@@ -99,13 +99,13 @@ for (const root of SCAN_ROOTS) {
 
 if (findings.length) {
   const seen = new Set();
-  console.error("hook 顺序门禁失败:return 之后还有顶层 hook(生产包会抛 React #300):");
+  console.error("Hook order gate failed: top-level hook called after early return (causes React #300 in production):");
   for (const f of findings) {
     const key = `${f.path}:${f.returnLine}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    console.error(`  ${f.path}:${f.returnLine} 「${f.ret}」 → hook ${f.hook}@${f.hookLine}`);
+    console.error(`  ${f.path}:${f.returnLine} "${f.ret}" -> hook ${f.hook}@${f.hookLine}`);
   }
   process.exit(1);
 }
-console.log("hook 顺序门禁通过:组件 return 之后无顶层 hook。");
+console.log("Hook order gate passed: no top-level hooks appear after component return.");

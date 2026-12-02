@@ -313,7 +313,7 @@ export class CasdoorAuthService {
       managementUrl,
       ...(enforcerId ? { enforcerId } : {}),
       configured,
-      reason: configured ? undefined : "Casdoor 配置无效：请检查 issuer、client ID、管理地址和 casdoor://localhost/callback",
+      reason: configured ? undefined : "Invalid Casdoor configuration: check issuer, client ID, management URL, and casdoor://localhost/callback",
     };
   }
 
@@ -328,7 +328,7 @@ export class CasdoorAuthService {
       wechatProviderHint: "Wechat",
       managementUrl: `${issuer}/`,
       configured: false,
-      reason: "请配置 Casdoor client ID；可通过账户设置或 NINIDE_CASDOOR_CLIENT_ID 配置",
+      reason: "Configure a Casdoor client ID via Account settings or NINIDE_CASDOOR_CLIENT_ID",
     };
   }
 
@@ -371,7 +371,7 @@ export class CasdoorAuthService {
     const managementUrl = parseHttpUrl(String(next.managementUrl ?? ""));
     const scope = String(next.scope ?? "").trim();
     if (!next.clientId?.trim() || !scope.split(/\s+/).includes("openid") || !issuerUrl || issuerUrl.search || issuerUrl.hash || !isValidRedirectUri(String(next.redirectUri ?? "")) || !managementUrl || managementUrl.search || managementUrl.hash || managementUrl.origin !== issuerUrl.origin) {
-      throw new Error("Casdoor 配置无效：issuer、client ID、管理地址和回调 URI 必须有效且管理地址与 issuer 同源");
+      throw new Error("Invalid Casdoor configuration: issuer, client ID, management URL, and redirect URI must be valid and share the same origin");
     }
     const configChanged = next.issuer !== this.config.issuer || next.clientId !== this.config.clientId || next.redirectUri !== this.config.redirectUri;
     writePersistedConfig(next);
@@ -391,14 +391,14 @@ export class CasdoorAuthService {
     const json = await response.json() as Partial<CasdoorEndpoints>;
     if (!json.authorization_endpoint || !json.token_endpoint) throw new Error("Casdoor discovery lacks OAuth endpoints");
     const issuerUrl = parseHttpUrl(this.config.issuer);
-    if (!issuerUrl) throw new Error("Casdoor issuer 地址无效");
+    if (!issuerUrl) throw new Error("Invalid Casdoor issuer URL");
     if (typeof json.issuer !== "string" || trimSlash(json.issuer) !== this.config.issuer) {
-      throw new Error("Casdoor discovery issuer 与配置不匹配");
+      throw new Error("Casdoor discovery issuer does not match configuration");
     }
     for (const endpoint of [json.authorization_endpoint, json.token_endpoint, json.userinfo_endpoint, json.end_session_endpoint, json.introspection_endpoint, json.jwks_uri]) {
       if (!endpoint) continue;
       const endpointUrl = parseHttpUrl(endpoint);
-      if (!endpointUrl || endpointUrl.origin !== issuerUrl.origin) throw new Error("Casdoor discovery 返回了不受信任的端点");
+      if (!endpointUrl || endpointUrl.origin !== issuerUrl.origin) throw new Error("Casdoor discovery returned an untrusted endpoint");
     }
     this.endpoints = json as CasdoorEndpoints;
     return this.endpoints;
@@ -406,23 +406,23 @@ export class CasdoorAuthService {
 
   async getIntrospectionEndpoint(): Promise<string> {
     const endpoint = (await this.discover()).introspection_endpoint;
-    if (!endpoint) throw new Error("Casdoor discovery 未提供 introspection_endpoint");
+    if (!endpoint) throw new Error("Casdoor discovery did not provide introspection_endpoint");
     return endpoint;
   }
 
   async startLogin(provider: "default" | "sms" | "wechat"): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-    if (provider !== "default" && provider !== "sms" && provider !== "wechat") return { ok: false, error: "不支持的 Casdoor 登录方式" };
-    if (!this.config.configured) return { ok: false, error: this.config.reason ?? "Casdoor 未配置" };
+    if (provider !== "default" && provider !== "sms" && provider !== "wechat") return { ok: false, error: "Unsupported Casdoor login provider" };
+    if (!this.config.configured) return { ok: false, error: this.config.reason ?? "Casdoor is not configured" };
     try {
       const capabilities = await this.getLoginCapabilities();
       const capability = provider === "default"
         ? capabilities.enterprise
         : provider === "sms" ? capabilities.sms : capabilities.wechat;
-      if (!capability.enabled) throw new Error(capability.reason ?? `Casdoor ${provider} 登录未配置`);
+      if (!capability.enabled) throw new Error(capability.reason ?? `Casdoor ${provider} login is not configured`);
       const endpoints = await this.discover();
       const verifier = generateState(48);
       const pkce = await generatePkceS256(verifier);
-      if (pkce.codeChallengeMethod !== "S256") throw new Error("当前运行环境不支持 PKCE S256");
+      if (pkce.codeChallengeMethod !== "S256") throw new Error("PKCE S256 is not supported in this runtime environment");
       const state = generateState(32);
       const nonce = generateState(32);
       const providerHint = provider === "sms" ? this.config.smsProviderHint : (capabilities.wechat.providerHint ?? this.config.wechatProviderHint);
@@ -448,7 +448,7 @@ export class CasdoorAuthService {
   }
 
   async getLoginCapabilities(): Promise<CasdoorLoginCapabilities> {
-    if (!this.config.configured) return casdoorCapabilityError(this.config.reason ?? "Casdoor 未配置");
+    if (!this.config.configured) return casdoorCapabilityError(this.config.reason ?? "Casdoor is not configured");
     if (this.loginCapabilities && Date.now() - this.loginCapabilities.checkedAt < LOGIN_CAPABILITIES_TTL_MS) return this.loginCapabilities;
     try {
       const query = new URLSearchParams({
@@ -465,7 +465,7 @@ export class CasdoorAuthService {
       const response = await this.fetchWithTimeout(`${this.config.issuer}/api/get-app-login?${query.toString()}`);
       const payload = await response.json().catch(() => null) as { status?: string; msg?: string; data?: CasdoorApplicationLoginInfo } | null;
       if (!response.ok || payload?.status === "error" || !payload?.data) {
-        throw new Error(payload?.msg || `Casdoor 应用能力探测失败 (${response.status})`);
+        throw new Error(payload?.msg || `Casdoor login capability probe failed (${response.status})`);
       }
       this.loginCapabilities = deriveCasdoorLoginCapabilities(payload.data, this.config.redirectUri);
       return this.loginCapabilities;
@@ -476,24 +476,24 @@ export class CasdoorAuthService {
 
   async handleCallback(callbackUrl: string): Promise<void> {
     if (!isCasdoorCallbackUrl(callbackUrl, this.config.redirectUri)) {
-      this.lastError = "登录回调地址不匹配";
+      this.lastError = "Login callback URL mismatch";
       return;
     }
     const callback = parseAuthCallback(callbackUrl);
     const callbackState = callback.state;
     const flow = callbackState ? this.pending.get(callbackState) : undefined;
     if (!callbackState || !flow || flow.expiresAt < Date.now()) {
-      this.lastError = "登录回调已过期或 state 无效";
+      this.lastError = "Login callback expired or invalid state";
       if (callbackState) this.pending.delete(callbackState);
       return;
     }
     this.pending.delete(callbackState);
     if (callback.error || !callback.code || callbackState !== flow.state) {
-      this.lastError = callback.error || "Casdoor 未返回授权码";
+      this.lastError = callback.error || "Casdoor did not return an authorization code";
       return;
     }
     try {
-      if (!isCasdoorCallbackUrl(callbackUrl, flow.config.redirectUri)) throw new Error("登录回调地址不匹配");
+      if (!isCasdoorCallbackUrl(callbackUrl, flow.config.redirectUri)) throw new Error("Login callback URL mismatch");
       const token = await this.exchangeCode(flow, callback.code);
       const identity = await this.identityFromToken(flow.endpoints, token, flow.provider, flow.nonce);
       this.identity = identity;
@@ -549,17 +549,17 @@ export class CasdoorAuthService {
     let claims: Record<string, unknown> = {};
     if (token.idToken) {
       const decoded = decodeJwtPayload(token.idToken);
-      if (!decoded) throw new Error("Casdoor ID token 无法解析");
+      if (!decoded) throw new Error("Failed to parse Casdoor ID token");
       await this.validateJwtSignature(token.idToken, endpoints);
       const validation = validateIdTokenClaims(decoded, {
         issuer: this.config.issuer,
         clientId: this.config.clientId,
         nonce,
       });
-      if (!validation.ok) throw new Error(`ID token 校验失败: ${validation.reason}`);
+      if (!validation.ok) throw new Error(`ID token validation failed: ${validation.reason}`);
       claims = decoded;
     } else if (requireIdToken) {
-      throw new Error("Casdoor 未返回 ID token");
+      throw new Error("Casdoor did not return an ID token");
     }
     const userinfo = endpoints.userinfo_endpoint ? await this.fetchUserinfo(endpoints.userinfo_endpoint, token.accessToken) : {};
     if (!token.idToken && trustedIdentity) {
@@ -583,35 +583,35 @@ export class CasdoorAuthService {
         ? mergeCasdoorClaims(claims, userinfo)
         : userinfo;
     const identity = normalizeCasdoorClaims(mergedClaims, provider);
-    if (!identity.subject) throw new Error("Casdoor userinfo 缺少 subject");
-    if (identity.isForbidden) throw new Error("Casdoor 账户已被禁用");
-    if (identity.isDeleted) throw new Error("Casdoor 账户已删除");
+    if (!identity.subject) throw new Error("Casdoor userinfo is missing subject");
+    if (identity.isForbidden) throw new Error("Casdoor account has been disabled");
+    if (identity.isDeleted) throw new Error("Casdoor account has been deleted");
     return identity;
   }
 
   private async validateJwtSignature(token: string, endpoints: CasdoorEndpoints): Promise<void> {
     const header = decodeJwtHeader(token);
-    if (!header?.alg || !header.kid) throw new Error("ID token 缺少签名元数据");
-    if (!["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"].includes(header.alg)) throw new Error(`不支持的 ID token 签名算法: ${header.alg}`);
+    if (!header?.alg || !header.kid) throw new Error("ID token is missing signature metadata");
+    if (!["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"].includes(header.alg)) throw new Error(`Unsupported ID token signing algorithm: ${header.alg}`);
     const jwksUrl = endpoints.jwks_uri ?? `${this.config.issuer}/.well-known/jwks`;
     const response = await this.fetchWithTimeout(jwksUrl);
-    if (!response.ok) throw new Error(`Casdoor JWKS 请求失败 (${response.status})`);
+    if (!response.ok) throw new Error(`Casdoor JWKS request failed (${response.status})`);
     const payload = await response.json() as { keys?: Array<Record<string, unknown>> };
     const jwk = payload.keys?.find((key) => key.kid === header.kid);
-    if (!jwk) throw new Error("找不到匹配的 Casdoor JWKS key");
+    if (!jwk) throw new Error("No matching Casdoor JWKS key found");
     const parts = token.split(".");
     const signature = Buffer.from(parts[2].replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (parts[2].length % 4)) % 4), "base64");
     const hashAlgorithm = ({
       RS256: "RSA-SHA256", RS384: "RSA-SHA384", RS512: "RSA-SHA512",
       ES256: "SHA256", ES384: "SHA384", ES512: "SHA512",
     } as Record<string, string>)[header.alg];
-    if (!hashAlgorithm) throw new Error(`不支持的 ID token 签名算法: ${header.alg}`);
+    if (!hashAlgorithm) throw new Error(`Unsupported ID token signing algorithm: ${header.alg}`);
     const verificationSignature = header.alg.startsWith("ES") ? joseEcdsaSignatureToDer(signature) : signature;
-    if (!verificationSignature) throw new Error("ID token ECDSA 签名格式无效");
+    if (!verificationSignature) throw new Error("Invalid ID token ECDSA signature format");
     const verifier = createVerify(hashAlgorithm);
     verifier.update(`${parts[0]}.${parts[1]}`);
     verifier.end();
-    if (!verifier.verify({ key: createPublicKey({ key: jwk as never, format: "jwk" }), dsaEncoding: "der" }, verificationSignature)) throw new Error("ID token 签名校验失败");
+    if (!verifier.verify({ key: createPublicKey({ key: jwk as never, format: "jwk" }), dsaEncoding: "der" }, verificationSignature)) throw new Error("ID token signature verification failed");
   }
 
   private async persistSession(): Promise<void> {
@@ -664,7 +664,7 @@ export class CasdoorAuthService {
         expiresIn: typeof json.expires_in === "number" ? json.expires_in : undefined,
       };
       const identity = await this.identityFromToken(endpoints, token, this.provider, undefined, false, this.identity);
-      if (previousTenantId && !casdoorTenantMembership(identity, previousTenantId)) throw new Error("Casdoor 当前租户成员资格已失效");
+      if (previousTenantId && !casdoorTenantMembership(identity, previousTenantId)) throw new Error("Current Casdoor tenant membership is no longer valid");
       this.identity = identity;
       this.activeTenantId = buildCasdoorTenantContext(identity, this.activeTenantId).activeTenantId;
       this.accessToken = token.accessToken;
@@ -689,7 +689,7 @@ export class CasdoorAuthService {
       const previousTenantId = this.activeTenantId;
       const endpoints = await this.discover();
       const identity = await this.identityFromToken(endpoints, { accessToken: this.accessToken }, this.provider, undefined, false, this.identity);
-      if (previousTenantId && !casdoorTenantMembership(identity, previousTenantId)) throw new Error("Casdoor 当前租户成员资格已失效");
+      if (previousTenantId && !casdoorTenantMembership(identity, previousTenantId)) throw new Error("Current Casdoor tenant membership is no longer valid");
       this.identity = identity;
       this.activeTenantId = buildCasdoorTenantContext(identity, this.activeTenantId).activeTenantId;
       this.notifyStatusChange("refresh");
@@ -756,7 +756,7 @@ export class CasdoorAuthService {
     return authorizeCasdoorTenant(status.identity, status.tenantContext.activeTenantId, { capability }).allowed;
   }
 
-  assertCapability(capability: CasdoorCapability, message = `当前账户没有 ${capability} 权限`): void {
+  assertCapability(capability: CasdoorCapability, message = `Current account lacks ${capability} permission`): void {
     if (!this.config.configured) return;
     const decision = this.authorizationDecision({ capability });
     if (!decision.allowed) {
@@ -792,7 +792,7 @@ export class CasdoorAuthService {
     return decision;
   }
 
-  assertAuthorized(requirement: CasdoorAuthorizationRequirement, message = "当前账户没有访问当前租户资源的权限"): void {
+  assertAuthorized(requirement: CasdoorAuthorizationRequirement, message = "Current account lacks permission to access this tenant resource"): void {
 
     if (!this.config.configured) return;
     const decision = this.authorizationDecision(requirement);
@@ -875,14 +875,14 @@ export class CasdoorAuthService {
 
   async exchangeForWeKnora(weknoraTenantId: string, sessionId?: string): Promise<WeKnoraExchangeToken> {
     const normalizedWeKnoraTenantId = weknoraTenantId.trim();
-    if (!/^\d{1,20}$/.test(normalizedWeKnoraTenantId)) throw new Error("WeKnora 租户标识无效");
+    if (!/^\d{1,20}$/.test(normalizedWeKnoraTenantId)) throw new Error("Invalid WeKnora tenant identifier");
     const normalizedSessionId = sessionId?.trim();
-    if (normalizedSessionId !== undefined && (normalizedSessionId.length < 1 || normalizedSessionId.length > 200)) throw new Error("会话标识无效");
+    if (normalizedSessionId !== undefined && (normalizedSessionId.length < 1 || normalizedSessionId.length > 200)) throw new Error("Invalid session identifier");
     const token = this.getAccessToken();
     const tenantId = this.status().tenantContext.activeTenantId;
     const endpoint = process.env.NINIDE_WEKNORA_TOKEN_EXCHANGE_URL?.trim();
-    if (!token || !tenantId) throw new Error("请先登录并选择 Casdoor 租户");
-    if (!endpoint) throw new Error("未配置 NinIDE → WeKnora token exchange 地址");
+    if (!token || !tenantId) throw new Error("Sign in and select a Casdoor tenant first");
+    if (!endpoint) throw new Error("NinIDE -> WeKnora token exchange URL is not configured");
     const response = await this.fetchWithTimeout(endpoint, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}` },
@@ -903,9 +903,9 @@ export class CasdoorAuthService {
   }
 
   async refreshWeKnoraExchangeToken(current: WeKnoraExchangeToken, sessionId?: string): Promise<WeKnoraExchangeToken> {
-    if (!current?.accessToken) throw new Error("缺少当前 WeKnora exchange token");
+    if (!current?.accessToken) throw new Error("Missing current WeKnora exchange token");
     const endpoint = process.env.NINIDE_WEKNORA_TOKEN_EXCHANGE_URL?.trim();
-    if (!endpoint) throw new Error("未配置 NinIDE → WeKnora token exchange 地址");
+    if (!endpoint) throw new Error("NinIDE -> WeKnora token exchange URL is not configured");
     const refreshUrl = endpoint.replace(/\/?$/, "") + "/refresh";
     const response = await this.fetchWithTimeout(refreshUrl, {
       method: "POST",
@@ -926,7 +926,7 @@ export class CasdoorAuthService {
     };
   }
 
-  assertResourceAuthorized(request: CasdoorResourceAuthorizationRequest, message = "当前账户没有访问当前租户资源的权限"): void {
+  assertResourceAuthorized(request: CasdoorResourceAuthorizationRequest, message = "Current account lacks permission to access this tenant resource"): void {
      
     if (!this.config.configured) return;
     if (!this.authorizeResource(request)) {
@@ -946,9 +946,9 @@ export class CasdoorAuthService {
   selectTenant(tenantId: string): CasdoorSessionView {
     const normalized = tenantId.trim();
     const status = this.status();
-    if (!status.identity) throw new Error("请先登录 Casdoor 企业账户");
+    if (!status.identity) throw new Error("Sign in with an enterprise Casdoor account first");
     if (!normalized || !status.tenantContext.availableTenantIds.includes(normalized)) {
-      throw new Error("当前账户不属于所选租户");
+      throw new Error("Current account does not belong to the selected tenant");
     }
     this.activeTenantId = normalized;
     void casdoorAudit.record({ event: "tenant.switch", outcome: "success", subject: status.identity.subject, tenantId: normalized });
@@ -970,7 +970,7 @@ export class CasdoorAuthService {
     if (!normalizedTenant || !normalizedSubject) return;
     const active = status.tenantContext.activeTenantId;
     if (status.identity && active === normalizedTenant && status.identity.subject === normalizedSubject) {
-      this.lastError = `当前账户已被租户管理员撤销访问：${reason?.trim() || "请联系管理员"}`;
+      this.lastError = `Tenant administrator revoked access for this account: ${reason?.trim() || "Contact your administrator"}`;
       this.identity = null;
       this.accessToken = null;
       this.refreshToken = null;

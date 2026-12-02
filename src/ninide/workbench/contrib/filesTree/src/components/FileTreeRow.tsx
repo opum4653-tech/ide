@@ -6,7 +6,7 @@
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import type { TreeNode } from "../lib/treeUtils";
-import styles from "./FileTree.module.css";
+import styles from "../styles/FileTree.module.css";
 
 export interface FileTreeRowProps {
   node: TreeNode;

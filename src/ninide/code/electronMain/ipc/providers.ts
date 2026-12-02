@@ -10,6 +10,7 @@ import {
   httpUrl,
   modelId,
   optionalFiniteInteger,
+  optionalFiniteNumber,
   optionalString,
   providerId,
   recordValue,
@@ -17,6 +18,7 @@ import {
 } from "./validation";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { emitRendererEvent } from "./agentHostProxy";
+import { getStoredApiKey } from "../host/hostModules/modelsConfig";
 
 const ANTHROPIC_MESSAGES_KINDS = new Set([
   "anthropic",
@@ -24,6 +26,44 @@ const ANTHROPIC_MESSAGES_KINDS = new Set([
   "minimax",
   "minimax_cn",
 ]);
+
+function normalizeModelInput(value: unknown): Array<"text" | "image"> | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0) throw new Error("model.input must be a non-empty array");
+  return value.map((entry, idx) => enumValue(entry, `model.input[${idx}]`, ["text", "image"] as const));
+}
+
+function normalizeModelCost(value: unknown): { input: number; output: number; cacheRead: number; cacheWrite: number } | undefined {
+  if (value === undefined) return undefined;
+  const cost = recordValue(value, "model.cost");
+  return {
+    input: optionalFiniteNumber(cost.input, "model.cost.input", 0, 0, 1_000_000),
+    output: optionalFiniteNumber(cost.output, "model.cost.output", 0, 0, 1_000_000),
+    cacheRead: optionalFiniteNumber(cost.cacheRead, "model.cost.cacheRead", 0, 0, 1_000_000),
+    cacheWrite: optionalFiniteNumber(cost.cacheWrite, "model.cost.cacheWrite", 0, 0, 1_000_000),
+  };
+}
+
+function normalizeModelCompat(value: unknown): Record<string, unknown> | undefined {
+  if (value === undefined) return undefined;
+  const compat = recordValue(value, "model.compat");
+  return {
+    ...(compat.supportsStore === undefined ? {} : { supportsStore: Boolean(compat.supportsStore) }),
+    ...(compat.supportsDeveloperRole === undefined ? {} : { supportsDeveloperRole: Boolean(compat.supportsDeveloperRole) }),
+    ...(compat.supportsReasoningEffort === undefined ? {} : { supportsReasoningEffort: Boolean(compat.supportsReasoningEffort) }),
+    ...(compat.supportsUsageInStreaming === undefined ? {} : { supportsUsageInStreaming: Boolean(compat.supportsUsageInStreaming) }),
+    ...(compat.supportsFinishReason === undefined ? {} : { supportsFinishReason: Boolean(compat.supportsFinishReason) }),
+    ...(compat.requiresReasoningContentOnAssistantMessages === undefined
+      ? {}
+      : { requiresReasoningContentOnAssistantMessages: Boolean(compat.requiresReasoningContentOnAssistantMessages) }),
+    ...(compat.maxTokensField === undefined
+      ? {}
+      : { maxTokensField: enumValue(compat.maxTokensField, "model.compat.maxTokensField", ["max_completion_tokens", "max_tokens"] as const) }),
+    ...(compat.thinkingFormat === undefined
+      ? {}
+      : { thinkingFormat: enumValue(compat.thinkingFormat, "model.compat.thinkingFormat", ["openai", "openrouter", "deepseek"] as const) }),
+  };
+}
 
 export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
   const { agentHost } = deps;
@@ -58,6 +98,9 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       ...(model.contextWindow === undefined ? {} : { contextWindow: optionalFiniteInteger(model.contextWindow, "contextWindow", 128000, 1, 10_000_000) }),
       ...(model.maxTokens === undefined ? {} : { maxTokens: optionalFiniteInteger(model.maxTokens, "maxTokens", 16384, 1, 2_000_000) }),
       ...(model.reasoning === undefined ? {} : { reasoning: Boolean(model.reasoning) }),
+      ...(model.input === undefined ? {} : { input: normalizeModelInput(model.input) }),
+      ...(model.cost === undefined ? {} : { cost: normalizeModelCost(model.cost) }),
+      ...(model.compat === undefined ? {} : { compat: normalizeModelCompat(model.compat) }),
     });
     emitRendererEvent("ninide://providers-changed", { reason: "model-saved" });
     return savedModel;
@@ -76,7 +119,12 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("agent:providers-fetch-models", async (_e, args: unknown) => {
     const input = recordValue(args, "model discovery payload");
     const baseUrl = httpUrl(input.baseUrl, "baseUrl");
-    const apiKey = requiredString(input.apiKey, "apiKey");
+    const rawProviderId = optionalString(input.providerId, "providerId");
+    const directKey = optionalString(input.apiKey, "apiKey");
+    const apiKey = directKey && !directKey.startsWith("•")
+      ? directKey
+      : (rawProviderId ? await getStoredApiKey(providerId(rawProviderId)) : undefined);
+    if (!apiKey) throw new Error("apiKey must be a non-empty string");
     const providerKind = optionalString(input.providerKind, "providerKind");
     const isAnthropic = providerKind !== undefined && ANTHROPIC_MESSAGES_KINDS.has(providerKind);
     const headers: Record<string, string> = isAnthropic
@@ -112,7 +160,11 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("agent:providers-test", async (_e, args: unknown) => {
     const input = recordValue(args, "provider test payload");
     const baseUrl = httpUrl(input.baseUrl, "baseUrl");
-    const apiKey = optionalString(input.apiKey, "apiKey") ?? "";
+    const rawProviderId = optionalString(input.providerId, "providerId");
+    const directKey = optionalString(input.apiKey, "apiKey");
+    const apiKey = (directKey && !directKey.startsWith("•")
+      ? directKey
+      : (rawProviderId ? await getStoredApiKey(providerId(rawProviderId)) : undefined)) ?? "";
     const providerKind = optionalString(input.providerKind, "providerKind");
     const isAnthropic = providerKind !== undefined && ANTHROPIC_MESSAGES_KINDS.has(providerKind);
     const headers: Record<string, string> = isAnthropic

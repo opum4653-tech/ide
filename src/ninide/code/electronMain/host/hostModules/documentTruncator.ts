@@ -37,8 +37,8 @@ const TRUNCATION_MARKER_TEMPLATE = (
 ): string =>
   `\n\n<document-truncated dropped=${JSON.stringify(dropped)} ` +
   `keptFirst=${JSON.stringify(keptFirst)} keptLast=${JSON.stringify(keptLast)}>\n` +
-  `中间 ${dropped} 个文档块已被截断，仅保留首 ${keptFirst} 块与末 ${keptLast} 块；` +
-  `请不要引用未提供的段落。\n</document-truncated>`;
+  `The middle ${dropped} document block(s) were truncated, keeping the first ${keptFirst} and last ${keptLast}; ` +
+  `do not cite omitted passages.\n</document-truncated>`;
 
 function isMarker(block: string): boolean {
 

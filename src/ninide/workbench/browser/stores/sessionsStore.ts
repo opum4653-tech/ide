@@ -14,6 +14,27 @@ function isDeletedSession(deletedIds: readonly string[], sessionId: string): boo
   return deletedIds.includes(sessionId);
 }
 
+function normalizeStorePath(input: string): string {
+  const trimmed = (input || "").trim();
+  if (!trimmed) return "";
+  const slashed = trimmed.replace(/\\/g, "/");
+  if (slashed === "/" || /^[a-zA-Z]:\/$/.test(slashed)) return slashed.toLowerCase();
+  return slashed.replace(/\/+$/, "").toLowerCase();
+}
+
+function findMatchingWorkspaceKey(
+  workspaceSessions: Record<string, SessionSummary[]>,
+  targetCwd: string,
+): string | null {
+  if (Object.prototype.hasOwnProperty.call(workspaceSessions, targetCwd)) return targetCwd;
+  const norm = normalizeStorePath(targetCwd);
+  if (!norm) return null;
+  for (const existingKey of Object.keys(workspaceSessions)) {
+    if (normalizeStorePath(existingKey) === norm) return existingKey;
+  }
+  return null;
+}
+
 interface SessionsState {
    
   independent: SessionSummary[];
@@ -115,14 +136,18 @@ export const useSessionsStore = create<SessionsState>((set) => ({
     })),
   setWorkspaces: (workspaces) => set({ workspaces }),
   setWorkspaceSessions: (cwd, list) =>
-    set((state) => ({
-      workspaceSessions: {
-        ...state.workspaceSessions,
-        [cwd]: state.deletedIds.length === 0
-          ? list
-          : list.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId)),
-      },
-    })),
+    set((state) => {
+      const existingKey = findMatchingWorkspaceKey(state.workspaceSessions, cwd);
+      const nextSessions = state.deletedIds.length === 0
+        ? list
+        : list.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId));
+      const workspaceSessions = { ...state.workspaceSessions };
+      if (existingKey && existingKey !== cwd) {
+        delete workspaceSessions[existingKey];
+      }
+      workspaceSessions[cwd] = nextSessions;
+      return { workspaceSessions };
+    }),
   setTasksOpen: (tasksOpen) => set({ tasksOpen }),
   setSpacesOpen: (spacesOpen) => set({ spacesOpen }),
   setExpanded: (cwd, b) =>
@@ -191,7 +216,9 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       }
 
       const cwd = s.cwd ?? "";
-      const isInbox = !cwd || cwd === state.homeCwd;
+      const normCwd = normalizeStorePath(cwd);
+      const normHome = normalizeStorePath(state.homeCwd);
+      const isInbox = !normCwd || normCwd === normHome;
       if (isInbox) {
         const inserted: SessionSummary = {
           title: "New Chat",
@@ -203,22 +230,21 @@ export const useSessionsStore = create<SessionsState>((set) => ({
         return { independent: [inserted, ...state.independent] };
       }
 
-      if (Object.prototype.hasOwnProperty.call(state.workspaceSessions, cwd)) {
-        const inserted: SessionSummary = {
-          title: "New Chat",
-          cwd,
-          ...s,
-          updatedAt: s.updatedAt ?? new Date().toISOString(),
-        };
-        return {
-          workspaceSessions: {
-            ...state.workspaceSessions,
-            [cwd]: [inserted, ...state.workspaceSessions[cwd]],
-          },
-        };
-      }
-
-      return {};
+      const existingKey = findMatchingWorkspaceKey(state.workspaceSessions, cwd);
+      const bucketKey = existingKey ?? cwd;
+      const prevBucket = existingKey ? state.workspaceSessions[existingKey] ?? [] : [];
+      const inserted: SessionSummary = {
+        title: "New Chat",
+        cwd: bucketKey,
+        ...s,
+        updatedAt: s.updatedAt ?? new Date().toISOString(),
+      };
+      return {
+        workspaceSessions: {
+          ...state.workspaceSessions,
+          [bucketKey]: [inserted, ...prevBucket],
+        },
+      };
     }),
 
   remove: (id) =>

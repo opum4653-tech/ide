@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { forwardRef, type ReactNode } from "react";
-import styles from "./ToolbarButton.module.css";
+import styles from "../styles/ToolbarButton.module.css";
 
 export interface ToolbarButtonProps {
   label: string;

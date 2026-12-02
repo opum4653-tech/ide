@@ -4,9 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { localize } from "@ninide/nls";
 import Copy from "lucide-react/dist/esm/icons/copy";
 import Check from "lucide-react/dist/esm/icons/check";
-import type { MarkdownConfig, PathType } from "./types";
+import type { MarkdownConfig, PathType } from "../controller/types";
 import { detectPath, truncatePathDisplay } from "./utils/pathDetector";
 
 type Props = {
@@ -185,10 +186,10 @@ export const MarkdownInlineCode = memo(function MarkdownInlineCode({
   if (shouldHighlight && finalType) {
     const titleText =
       finalType === "symbol"
-        ? "跳转到符号"
+        ? localize("markdown.inline.jumpToSymbol", "Jump to symbol")
         : finalType === "file"
-          ? "打开文件"
-          : "打开目录";
+          ? localize("markdown.inline.openFile", "Open file")
+          : localize("markdown.inline.openDir", "Open folder");
     const iconNode = renderPathIcon?.({
       code,
       purePath: pathDetection.purePath || code,
@@ -218,8 +219,8 @@ return (
         className={
           "md-inline-code__copy" + (copied ? " md-inline-code__copy--ok" : "")
         }
-        aria-label={copied ? "已复制" : "复制"}
-        title={copied ? "已复制" : "复制代码"}
+        aria-label={copied ? localize("markdown.code.copied", "Copied") : localize("markdown.code.copy", "Copy")}
+        title={copied ? localize("markdown.code.copied", "Copied") : localize("markdown.inline.copyCode", "Copy code")}
         onClick={handleCopy}
         tabIndex={-1}
       >

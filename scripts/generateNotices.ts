@@ -28,7 +28,7 @@ function collectPackage(pkgDir) {
     let license = manifest.license;
     if (Array.isArray(license)) license = license.join(" OR ");
     if (typeof license !== "string" || license.trim().length === 0) license = "UNKNOWN";
-    // 常见简写归一("MIT License" → "MIT")。
+    // Normalize shorthand ("MIT License" -> "MIT").
     license = license.replace(/\s+license/i, "").trim();
     const repository =
       typeof manifest.repository === "string"

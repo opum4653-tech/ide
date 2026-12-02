@@ -213,17 +213,17 @@ export function registerAutomationIpc(deps: AutomationIpcDeps): void {
     let summary = "";
     try {
       await agentHost.prompt(
-        `${automation.prompt}\n\n(本任务由定时自动化「${automation.name}」触发,完成后请用两三句话总结你做了什么。)`,
+        `${automation.prompt}\n\n(This task was triggered by scheduled automation "${automation.name}". Summarize what you did in two or three sentences when done.)`,
       );
-      summary = `会话 ${sessionId} 已完成`;
+      summary = `Session ${sessionId} completed`;
       await markRun(runId, "success", summary);
        
       await addMemory({
         scope: "workspace",
         cwd,
-        title: `自动化运行:${automation.name}`,
-        body: `${summary}(${new Date().toLocaleString()})`,
-        tags: ["自动化"],
+        title: `Automation Run: ${automation.name}`,
+        body: `${summary} (${new Date().toLocaleString()})`,
+        tags: ["Automation"],
       }).catch(() => undefined);
     } catch (error) {
       await markRun(runId, "failed", String(error).slice(0, 500));

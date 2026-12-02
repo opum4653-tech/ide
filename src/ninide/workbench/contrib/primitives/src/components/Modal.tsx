@@ -5,7 +5,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
-import styles from "./Modal.module.css";
+import styles from "../styles/Modal.module.css";
 
 export interface ModalProps {
   open: boolean;

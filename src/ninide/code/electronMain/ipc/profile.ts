@@ -25,10 +25,10 @@ export function registerProfileIpc(deps: AgentHostIpcDeps): void {
 
     await confirmDangerousAction({
       window: deps.getWindow(),
-      title: "安装 profile 包",
-      message: "应用请求安装一个 profile 包(将执行其中的代码)",
-      detail: `来源:${source}\n请确认来源可信。`,
-      confirmLabel: "允许安装",
+      title: "Install Profile Bundle",
+      message: "The application requests to install a profile bundle (its code will execute)",
+      detail: `Source: ${source}\nConfirm that the source is trusted.`,
+      confirmLabel: "Allow Install",
     });
     return agentHost.installProfileBundle(source);
   });

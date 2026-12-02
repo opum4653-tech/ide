@@ -3,16 +3,16 @@
   "version": "0.16.0",
   "private": true,
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./src/controller/index.ts",
+  "types": "./src/controller/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./client": "./src/client.ts",
-    "./invariant": "./src/invariant.ts",
+    ".": "./src/controller/index.ts",
+    "./client": "./src/controller/client.ts",
+    "./invariant": "./src/controller/invariant.ts",
     "./icons": "./src/icons/index.ts",
     "./package.json": "./package.json",
-    "./ErrorBoundary": "./src/ErrorBoundary.tsx",
-    "./StatusIndicator": "./src/StatusIndicator.tsx"
+    "./ErrorBoundary": "./src/components/ErrorBoundary.tsx",
+    "./StatusIndicator": "./src/components/StatusIndicator.tsx"
   },
   "dependencies": {
     "@ninide/base": "workspace:*",

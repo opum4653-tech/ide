@@ -93,7 +93,7 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 			const input = recordValue(args, "email confirm processing plan payload");
 			const planId = requiredString(input.planId, "planId");
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			requireConfirmation(confirmed, "执行邮件处理计划");
+			requireConfirmation(confirmed, "Execute email processing plan");
 			return (await loadEmailHandlers()).confirmProcessingPlan(planId, confirmed === true);
 		});
 			wrapIpcHandler("email:execute-processing-plan", async (_e, args: unknown) => {
@@ -222,14 +222,14 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("email:create-reminders-from-analysis", async (_e, args: unknown) => {
 			const input = recordValue(args, "email create-reminders-from-analysis payload");
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			requireConfirmation(confirmed, "创建跟进提醒");
+			requireConfirmation(confirmed, "Create follow-up reminder");
 			const actionIndexes = optionalNonNegativeIntegerArray(input.actionIndexes, "actionIndexes");
 			return (await loadEmailHandlers()).createRemindersFromAnalysis({ analysisId: requiredString(input.analysisId, "analysisId"), ...(actionIndexes === undefined ? {} : { actionIndexes }), confirmed: confirmed === true });
 		});
 		wrapIpcHandler("email:prepare-schedule-send", async (_e, args: unknown) => {
 			const input = recordValue(args, "email prepare-schedule-send payload");
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			requireConfirmation(confirmed, "创建计划发送");
+			requireConfirmation(confirmed, "Create scheduled send");
 			return (await loadEmailHandlers()).prepareScheduleSend(requiredString(input.draftId, "draftId"), requiredString(input.scheduledAt, "scheduledAt"), confirmed === true);
 		});
 		wrapIpcHandler("email:schedule-send", async (_e, args: unknown) => {
@@ -262,13 +262,13 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 			const input = emailMutationPayload(args);
 			const destructive = input.kind === "trash" || input.kind === "spam";
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			if (destructive) requireConfirmation(confirmed, input.kind === "trash" ? "删除线程" : "标记垃圾邮件");
+			if (destructive) requireConfirmation(confirmed, input.kind === "trash" ? "Delete thread" : "Mark as spam");
 			return (await loadEmailHandlers()).update({ ...input, confirmed: destructive ? confirmed === true : input.confirmed } as never, destructive && confirmed === true);
 		});
 		wrapIpcHandler("email:unsubscribe", async (_e, args: unknown) => {
 			const input = recordValue(args, "email unsubscribe payload");
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			requireConfirmation(confirmed, "退订邮件列表");
+			requireConfirmation(confirmed, "Unsubscribe from mailing list");
 			return (await loadEmailHandlers()).unsubscribe({ accountId: requiredString(input.accountId, "accountId"), messageId: requiredString(input.messageId, "messageId"), ...(input.threadId === undefined ? {} : { threadId: requiredString(input.threadId, "threadId") }), confirmed: confirmed === true }, confirmed === true);
 		});
 		wrapIpcHandler("email:sender-policy", async (_e, args: unknown) => {
@@ -277,7 +277,7 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 			const senderEmail = requiredString(input.senderEmail, "senderEmail");
 			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) throw new Error("senderEmail must be a valid email address");
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			if (policy === "block") requireConfirmation(confirmed, "阻断发件人");
+			if (policy === "block") requireConfirmation(confirmed, "Block sender");
 			return (await loadEmailHandlers()).setSenderPolicy({ senderEmail, policy, ...(input.accountId === undefined ? {} : { accountId: requiredString(input.accountId, "accountId") }), ...(input.threadId === undefined ? {} : { threadId: requiredString(input.threadId, "threadId") }), confirmed: confirmed === true }, confirmed === true);
 		});
 		wrapIpcHandler("email:share-thread", async (_e, args: unknown) => {
@@ -306,7 +306,7 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("email:prepare-send", async (_e, args: unknown) => {
 			const input = recordValue(args, "email prepare-send payload");
 			const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed");
-			requireConfirmation(confirmed, "发送邮件");
+			requireConfirmation(confirmed, "Send email");
 			return (await loadEmailHandlers()).prepareSend(requiredString(input.draftId, "draftId"), confirmed === true);
 		});
 		wrapIpcHandler("email:queue-send", async (_e, args: unknown) => {
@@ -321,6 +321,6 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("email:audit", async () => (await loadEmailHandlers()).audit());
 
 		const requireConfirmation = (confirmed: boolean | undefined, operation: string): void => {
-			if (confirmed !== true) throw Object.assign(new Error(`${operation}必须经过确认`), { code: "confirmation_required" });
+			if (confirmed !== true) throw Object.assign(new Error(`${operation} requires confirmation`), { code: "confirmation_required" });
 		};
 }

@@ -1,45 +1,29 @@
 # @ninide/ui-settings
 
-> 设置层。承载系统设置项面板、Tabs 导航、设置入口注册与各子面板的聚合入口。
+> Settings UI layer. Hosts system settings panels, tab navigation, settings entry registration, and sub-panel composition.
 
-## 角色与边界
+## Role & Boundaries
 
-本包是 NinIDE UI 插件体系下的一个独立子包,遵循 `src/ninide/workbench/ui/AGENTS.md` 中的约束:
+This package is a standalone UI package under `src/ninide/workbench/contrib/settings/`, following `src/ninide/workbench/ui/AGENTS.md`:
 
-- **命名**: `@ninide/ui-settings`,目录 `src/ninide/workbench/ui/ninide-ui-settings/`
-- **注册面**: 仅通过 `./client` 子路径在 `SlotProvider` 挂载时调用 `apply()` 注入槽位;不在模块顶层副作用中注册 React 组件
-- **可消费 API**: 所有运行时导出都集中在 `src/index.ts`,本文件汇总
-- **样式**: `*.module.css` 由本包自包含;主题令牌跨包读取 `@ninide/ui-theme`
+- **Package Name**: `@ninide/ui-settings`, directory `src/ninide/workbench/contrib/settings/`
+- **Registration Surface**: Only registers slots inside `apply()` exported from `./client` when `SlotProvider` mounts
+- **Public API**: Runtime exports are centralized in `src/index.ts`
+- **Styling**: `*.module.css` is self-contained; theme tokens come from `var(--wb-*)`
 
-## 公共 API 摘要
+## Public API Summary
 
-- 值/组件: `HomePage` ← `./HomePage`
-- 值/组件: `SettingsPanel` ← `./SettingsPanel`
-- 值/组件: `AssistantsPanel` ← `./AssistantsPanel`
-- 值/组件: `PolicySettingsPanel` ← `./PolicySettingsPanel`
-- 多行导出: 10 项 — PersonalizeSettingsPanel, ShortcutsSettingsPanel, HelpSettingsPanel, SecuritySettingsPanel …
+- Components: `HomePage`, `SettingsPanel`, `AssistantsPanel`, `PolicySettingsPanel`, `PersonalizeSettingsPanel`, `ShortcutsSettingsPanel`, `HelpSettingsPanel`, `SecuritySettingsPanel`, and related sections (`src/index.ts`).
 
-> 完整签名见 `src/index.ts`。子路径导入:
+## Subpath Imports
 
-- `@ninide/ui-settings/client` — 槽位注册入口,由 `@ninide/ui-runtime` 调用
-- `@ninide/ui-settings/invariant` — 不变式同伴(开发态类型守卫)
+- `@ninide/ui-settings/client` — slot registration entrypoint invoked by `@ninide/ui-runtime`
+- `@ninide/ui-settings/invariant` — development-time invariant helper
 
-## 协作方式
+## TypeScript Configuration
 
-1. **类型扩展**: 若本包为槽位声明类型(如 `ui-slots`, `ui-settings-models`),其他包可通过 `declare module "@ninide/ui-slots"` 进行声明合并
-2. **跨包消费**: `import { Foo } from "@ninide/ui-other"`,路径别名由 `scripts/sync-ui-aliases.mjs` 自动维护
-3. **样式互通**: 仅消费主题令牌(`var(--wb-*)`);不在本包硬编码颜色 / 间距
+Extends `src/ninide/workbench/contrib/tsconfig.base.client.json` and `build/tsconfigPackageBase.json`.
 
-## TypeScript 配置
+## Tests
 
-本包继承 `src/ninide/workbench/ui/tsconfig.base.client.json`,后者再继承 `tsconfig.base.json`。
-自身 `paths` 由 `sync-ui-aliases.mjs` 自动注入,无需手工维护。
-
-## 测试
-
-本包与根项目共用 vitest 配置。若新增组件,推荐在 `src/__tests__/` 下添加组件渲染或交互测试。
-
-## 参考
-
-- `src/ninide/workbench/ui/AGENTS.md` — UI 包整体约定
-- `deepseek-harness/packages/client/*` — 子包分桶与命名参考
+Covered by the root Vitest configuration under `src/__tests__/`.

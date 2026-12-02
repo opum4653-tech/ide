@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { startProgress, finishProgress } from "../../progressRuns";
+import { extractThinkingBlock } from "../../extensions/context/thinkingState";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 
 export interface HandleSessionEventDeps {
@@ -203,6 +204,20 @@ export function handleSessionEvent(
         status: "running",
       });
     }
+  } else if (event.type === "tool_execution_update") {
+    const toolCallId = event.toolCallId ?? "";
+    const partialResult =
+      (event as { partialResult?: unknown; delta?: unknown; output?: unknown }).partialResult ??
+      (event as { delta?: unknown }).delta ??
+      (event as { output?: unknown }).output;
+    if (toolCallId && partialResult !== undefined) {
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "tool_call_update",
+        toolCallId,
+        update: { partial: true, partialResult },
+      });
+    }
   } else if (event.type === "tool_execution_end") {
     const toolCallId = event.toolCallId ?? "";
     const job = state.jobsRegistry.get(toolCallId);
@@ -262,7 +277,12 @@ export function handleSessionEvent(
         content: [{ type: "thinking_start", ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
       });
     } else if (ameType === "thinking_end" && typeof ame?.content === "string") {
-       
+      const ameExtra = ame as Record<string, unknown>;
+      const normalizedThinking = extractThinkingBlock({
+        thinking: ame.content,
+        ...(typeof ameExtra.signature === "string" ? { signature: ameExtra.signature } : {}),
+        ...(typeof ameExtra.reasoning_opaque === "string" ? { reasoning_opaque: ameExtra.reasoning_opaque } : {}),
+      });
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_thought_chunk",
@@ -272,6 +292,8 @@ export function handleSessionEvent(
           ...(blockId ? { id: blockId } : {}),
           contentIndex: ame?.contentIndex ?? 0,
           deferred: ame?.deferred === true,
+          ...(normalizedThinking?.id ? { signature: normalizedThinking.id } : {}),
+          ...(normalizedThinking?.encrypted ? { encrypted: normalizedThinking.encrypted } : {}),
         }],
       });
     } else if (ameType === "toolcall_start" && ame?.toolCall && typeof ame.toolCall === "object") {
@@ -288,6 +310,7 @@ export function handleSessionEvent(
           status: "in_progress",
           content: [],
           rawInput: tc.arguments ?? {},
+          ...(typeof tc.thoughtSignature === "string" ? { thoughtSignature: tc.thoughtSignature } : {}),
         });
       }
     } else if (ameType === "toolcall_delta" && ame?.toolCall && typeof ame.toolCall === "object") {
@@ -305,16 +328,13 @@ export function handleSessionEvent(
 
       const tc = ame.toolCall;
       if (typeof tc.id === "string" && tc.id.length > 0) {
-        const toolName = typeof tc.name === "string" ? tc.name : "tool";
         emitRendererEvent("pi://update", {
           sessionId: session.sessionId,
-          type: "tool_call",
+          type: "tool_call_update",
           toolCallId: tc.id,
-          title: toolName,
-          kind: toolName,
-          status: "in_progress",
-          content: [],
-          rawInput: tc.arguments ?? {},
+          update: {
+            ...(tc.arguments !== undefined ? { rawInput: tc.arguments } : {}),
+          },
         });
       }
     } else if (ameType === "done") {
@@ -353,15 +373,13 @@ export function handleSessionEvent(
      
   }
 
-  if (event.type === "turn_start" || event.type === "agent_start") {
+  if (event.type === "agent_start") {
     turnCompletedSessions.delete(session);
   }
-  if (event.type === "turn_end" || event.type === "agent_end" || event.type === "agent_settled") {
-    const alreadyCompleted = turnCompletedSessions.has(session);
-    if (event.type === "turn_end" || !alreadyCompleted) {
-      const msg = event.message as { stopReason?: string; errorMessage?: string } | undefined;
-      const stopReason = typeof msg?.stopReason === "string" ? msg.stopReason : "end_turn";
-
+  if (event.type === "agent_end" || event.type === "agent_settled") {
+    const msg = event.message as { stopReason?: string; errorMessage?: string } | undefined;
+    const stopReason = typeof msg?.stopReason === "string" ? msg.stopReason : "end_turn";
+    if (!turnCompletedSessions.has(session)) {
       const errorMessage = typeof msg?.errorMessage === "string" ? msg.errorMessage : undefined;
       turnCompletedSessions.add(session);
       emitRendererEvent("pi://complete", {

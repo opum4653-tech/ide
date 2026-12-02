@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode } from "react";
-import styles from "./Pill.module.css";
+import styles from "../styles/Pill.module.css";
 
 export type PillTone = "neutral" | "info" | "success" | "warning" | "danger";
 

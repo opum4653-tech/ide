@@ -5,6 +5,7 @@
 
 import type { Editor } from "@tiptap/core";
 import { useMemo, type ReactNode } from "react";
+import { localize } from "@ninide/nls";
 import { EditorPopup } from "./EditorPopup";
 import { ToolbarButton } from "./ToolbarButton";
 import { isCurrentBlockEmpty, useEditorTick } from "../lib/useEditorTick";
@@ -55,12 +56,12 @@ export function FloatingToolbar({
       visible
       rect={rect}
       role="menu"
-      ariaLabel="插入内容"
+      ariaLabel={localize("editor.floating.ariaLabel", "Insert content")}
       className="ob-editor-floating"
     >
       {features.table ? (
         <ToolbarButton
-          label="表格"
+          label={localize("editor.floating.table", "Table")}
           onClick={() => editor.chain().focus().insertTable({ ...tableSize, withHeaderRow: true }).run()}
         >
           ▦
@@ -68,7 +69,7 @@ export function FloatingToolbar({
       ) : null}
       {features.mermaid ? (
         <ToolbarButton
-          label="Mermaid 图表"
+          label={localize("editor.floating.mermaid", "Mermaid Diagram")}
           onClick={() => editor.chain().focus().setMermaidBlock().run()}
         >
           ◇
@@ -76,20 +77,20 @@ export function FloatingToolbar({
       ) : null}
       {features.math ? (
         <ToolbarButton
-          label="公式"
+          label={localize("editor.floating.math", "Formula")}
           onClick={() => editor.chain().focus().insertContent({ type: "blockMath", attrs: { latex: "E = mc^2" } }).run()}
         >
           ∑
         </ToolbarButton>
       ) : null}
-      <ToolbarButton label="代码块" onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+      <ToolbarButton label={localize("editor.floating.codeBlock", "Code Block")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
         {"{ }"}
       </ToolbarButton>
-      <ToolbarButton label="引用" onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+      <ToolbarButton label={localize("editor.floating.quote", "Quote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
         ❝
       </ToolbarButton>
       {onInsertImage ? (
-        <ToolbarButton label="图片" onClick={onInsertImage}>
+        <ToolbarButton label={localize("editor.floating.image", "Image")} onClick={onInsertImage}>
           ▣
         </ToolbarButton>
       ) : null}

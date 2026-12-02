@@ -1,30 +1,29 @@
 # @ninide/ui-library
 
-资料库 —— 用户的资料统一入口(我的文件 / 知识库 / 云存储 / 灵感),对标
-WorkBuddy 的 library 面板,但**分区是插件可扩展的**。
+Library — unified entry point for user assets (My Files / Knowledge Base / Cloud Storage / Inspiration), with **extensible plugin-registered sections**.
 
-## 结构
+## Structure
 
 ```
 LibraryPage
-├── 左:分区导航(来自 `library.section` 槽,按 meta.order 排序)
-└── 右:当前分区内容(分区自带标题 / 空态;内层沿用 .placeholder-page--panel 包络)
+├── Left: Section Navigation (from `library.section` slot, sorted by meta.order)
+└── Right: Active Section Content (section provides heading / empty state inside .placeholder-page--panel)
 ```
 
-## 槽位
+## Slots
 
-| 槽位 | kind | 消费者 | 说明 |
+| Slot | kind | Consumer | Description |
 | --- | --- | --- | --- |
-| `placeholder.library` | single | `PlaceholderPage`(资料库 / 更多 / 灵感 路由) | 整页可被插件替换 |
-| `library.section` | list | `LibraryPage` | 分区总线,内置 4 个分区也走它 |
+| `placeholder.library` | single | `PlaceholderPage` (Library / More / Inspiration routes) | Full page override point for plugins |
+| `library.section` | list | `LibraryPage` | Section bus shared by the 4 built-in sections and plugins |
 
-## 追加一个分区(插件)
+## Adding a Section (Plugin)
 
 ```tsx
 import { defineLibrarySection } from "@ninide/ui-library";
 
 export const MySection = defineLibrarySection(
-  { id: "team-wiki", label: "团队知识", icon: "generic", order: 15 },
+  { id: "team-wiki", label: "Team Wiki", icon: "generic", order: 15 },
   function MySection({ onToast, cwd }) {
     return <TeamWiki onToast={onToast} cwd={cwd} />;
   },
@@ -37,6 +36,4 @@ ctx.slots.register(
 );
 ```
 
-`defineLibrarySection` 把元数据挂在组件上:槽位注册值仍然是组件(符合
-`src/ninide/workbench/ui/AGENTS.md`),而宿主能拿到导航列需要的 `label / icon / order`。
-图标只给 id,插件不需要依赖图标表。
+`defineLibrarySection` attaches metadata directly to the component so slot registrations remain pure components (per `src/ninide/workbench/ui/AGENTS.md`) while providing navigation `label`, `icon`, and `order`. Only icon IDs are needed rather than coupling plugins to an icon registry.

@@ -6,8 +6,8 @@
 import type { ExpertItem } from "@ninide/shared-types";
 import { OpenExternalIcon } from "@ninide/ui-primitives/icons";
 import { openUrl } from "@ninide/ui-contract/pi-client";
-import { ThumbImg } from "../shared/ThumbImg";
-import { englishIdentifier, englishText, isEnglishText } from "../shared/englishText";
+import { ThumbImg } from "../shared/components/ThumbImg";
+import { englishIdentifier, englishText, isEnglishText } from "../shared/controller/englishText";
 
 function piDevUrlFor(slug: string | undefined): string | null {
   if (!slug) return null;

@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import styles from "./Resizable.module.css";
+import styles from "../styles/Resizable.module.css";
 
 export interface ResizableProps {
   children: ReactNode;

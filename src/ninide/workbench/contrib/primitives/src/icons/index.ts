@@ -14,4 +14,4 @@ export type {
   CreateIconDefaults,
 } from "./foundation/Icon";
 
-export * from "./foundation/icons";
+export * from "./foundation/controller/icons";

@@ -4,6 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { contextBridge, ipcRenderer } from "electron";
+import {
+  CHANNEL_ALIASES,
+  isAllowedInvokeChannel,
+} from "./ipcAllowlist.ts";
 
 const allowedInvokeChannels = new Set([
 
@@ -131,17 +135,7 @@ const allowedInvokeChannels = new Set([
   "mcp_auth_cancel", "mcp_auth_status", "mcp_auth_trigger", "skills_catalog_default_root", "skills_catalog_list_roots", "skills_catalog_load", "skills_catalog_read_skill", "tasks_list",
 ]);
 
-const channelAliases: Record<string, string> = {
-  open_url: "shell:open-external",
-  open_path: "shellfs:open-path",
-  reveal_in_folder: "shellfs:reveal",
-  browse_directory: "shellfs:browse-directory",
-  list_dir: "shellfs:list-dir",
-  path_stat: "shellfs:stat",
-  read_text_file: "shellfs:read-text",
-  write_text_file: "shellfs:write-text",
-  export_text_file: "shellfs:export-text",
-};
+const channelAliases = CHANNEL_ALIASES;
 
 const allowedEventChannels = new Set([
   "app:auto-update-available",
@@ -259,7 +253,7 @@ const api = {
   },
   invoke: (channel: string, args?: unknown) => {
 		const normalized = channelAliases[channel] ?? channel;
-		if (!allowedInvokeChannels.has(normalized)) {
+		if (!isAllowedInvokeChannel(channel, allowedInvokeChannels, channelAliases)) {
 			return Promise.reject(new Error(`invalid IPC channel: ${channel}`));
 		}
 		if (!bridgeHealth.available) {

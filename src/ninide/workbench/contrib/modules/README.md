@@ -1,88 +1,45 @@
 # @ninide/ui-modules
 
-> 模块管理 UI 层。负责第三方插件 / 扩展模块的浏览、启用、停用与配置编辑,与 NinIDE 的插件加载器协作展示模块状态;并承载
-> **插件 / 扩展市场**的表现层(MarketplaceTab / MarketplaceCard / InstallDialog / CapabilityVersionBadge)。
+> Module management UI layer. Handles browsing, enabling, disabling, and configuring third-party plugins and extension modules alongside NinIDE's plugin loader.
 
-## 角色与边界
+## Role & Boundaries
 
-本包是 NinIDE UI 插件体系下的一个独立子包,遵循 `src/ninide/workbench/ui/AGENTS.md` 中的约束:
+This package is a standalone UI package under `src/ninide/workbench/contrib/modules/`, following `src/ninide/workbench/ui/AGENTS.md`:
 
-- **命名**: `@ninide/ui-modules`,目录 `src/ninide/workbench/ui/ninide-ui-modules/`
-- **注册面**: 仅通过 `./client` 子路径在 `SlotProvider` 挂载时调用 `apply()` 注入槽位;不在模块顶层副作用中注册 React 组件
-- **可消费 API**: 所有运行时导出都集中在 `src/index.ts`,本文件汇总
-- **样式**: `*.module.css` 由本包自包含;主题令牌跨包读取 `@ninide/ui-theme`(`var(--wb-*)`)
+- **Package Name**: `@ninide/ui-modules`, directory `src/ninide/workbench/contrib/modules/`
+- **Registration Surface**: Only registers slots inside `apply()` exported from `./client` when `SlotProvider` mounts; no module-level React side effects
+- **Public API**: Runtime exports are centralized in `src/index.ts`
+- **Styling**: `*.module.css` is self-contained; theme tokens come from `var(--wb-*)`
 
-## 公共 API 摘要
+## Public API Summary
 
-**renderer-host 复用(lazy 兼容层)**
+**renderer-host Compatibility Layer**
 
-- `ClientModuleSystem` / `loadRendererPlugin` 及其类型 — 第三方 `dsh.client` 模块的客户端宿主接口,由
-  `renderer-plugin-runtime` 在 boot 时初始化;本包只做 re-export,不重复实现。
+- `ClientModuleSystem` / `loadRendererPlugin` and their types — client-side host interface for third-party `dsh.client` / `ninide.client` modules initialized by the runtime at boot; this package re-exports them without duplication.
 
-**市场组件(props 驱动,不直接调用 IPC)**
+## Slots
 
-- `MarketplaceTab` — 整版面浏览器:搜索 / 类型 chip(带计数)/ 能力过滤 / 安装状态过滤 / 排序 / 网格·列表切换 / 空态·加载态·错误态。
-- `MarketplaceCard` — 单条目卡片:图标、名称、发布者、描述、能力 chip(按风险排序 + `+N` 截断)、版本徽标、安装状态徽标、
-  主操作按钮(安装 / 更新 / 已安装 / 不可用 / 安装中)、溢出菜单。
-- `InstallDialog` — portal 到 `document.body` 的安装确认框:版本选择、能力与权限清单(风险色调)、依赖清单、磁盘占用提示、
-  高风险能力勾选确认、进度与错误态、Esc 关闭、Tab 焦点环。
-- `CapabilityVersionBadge` — semver 关系徽标(`已是最新` / `可升级` / `可回滚` / `版本不兼容`)+ 破坏性升级提示 + 升级 / 回滚入口。
+`src/index.ts` extends `@ninide/ui-slots` via module augmentation:
 
-**纯函数模型(`src/components/marketplace-model.ts`)**
-
-- 版本:`parseSemver` / `compareSemver` / `classifyVersion` / `isMajorUpgrade` / `sortVersionsDesc`
-- 状态:`resolveInstallState` / `summarizeCapabilities` / `capabilityRisk`
-- 过滤排序:`filterMarketplaceEntries` / `sortMarketplaceEntries` / `selectMarketplaceEntries` / `scoreRelevance`
-- 展示辅助:`collectKindFacets` / `collectCapabilityIds` / `highlightSegments` / `formatBytes` / 各标签常量
-
-> 语义化版本比较是本包自己实现的子集(主/次/修订 + prerelease),不引入 `semver` 依赖:
-> renderer 侧只需要 `update-available` / `downgrade` / `incompatible` 三态判定。
-
-## 槽位
-
-`src/index.ts` 通过声明合并扩展 `@ninide/ui-slots`:
-
-| 槽位                       | kind     | scope           | owner props            |
+| Slot                       | kind     | scope           | owner props            |
 | -------------------------- | -------- | --------------- | ---------------------- |
 | `modules.marketplace`      | `single` | `session-maybe` | `MarketplaceTabProps`  |
 | `modules.marketplace.item` | `list`   | `session-maybe` | `MarketplaceCardProps` |
 
-`scope=session-maybe`:市场是 profile 级资源,不强制要求活跃会话。注册方通过 **owner props** 注入数据与动作,
-因此 `apply()` 本身零 IPC / 零网络副作用 —— 卸载插件即恢复内置实现。
+`scope=session-maybe`: Marketplace resources are profile-scoped and do not require an active session. Registrars inject data and actions via owner props so `apply()` has zero IPC or network side effects.
 
-## 协作方式
+## Subpath Imports
 
-1. **类型扩展**: 若本包为槽位声明类型(如 `ui-slots`, `ui-settings-models`),其他包可通过 `declare module "@ninide/ui-slots"` 进行声明合并
-2. **跨包消费**: `import { MarketplaceTab } from "@ninide/ui-modules/components"`,路径别名由 `scripts/sync-ui-aliases.mjs` 自动维护
-3. **样式互通**: 仅消费主题令牌(`var(--wb-*)`);不在本包硬编码颜色 / 间距
+- `@ninide/ui-modules/client` — slot registration entrypoint invoked by `@ninide/ui-runtime`
+- `@ninide/ui-modules/invariant` — development-time invariant helper
 
-## 子路径导入
+## TypeScript Configuration
 
-- `@ninide/ui-modules/client` — 槽位注册入口,由 `@ninide/ui-runtime` 调用
-- `@ninide/ui-modules/invariant` — 不变式同伴(开发态类型守卫)
-- `@ninide/ui-modules/components` — 组件 + 模型聚合出口
-- `@ninide/ui-modules/components/MarketplaceTab` / `MarketplaceCard` / `InstallDialog` / `CapabilityVersionBadge` / `marketplace-model` — 细粒度入口
+Extends `src/ninide/workbench/contrib/tsconfig.base.client.json` and `build/tsconfigPackageBase.json`. Path aliases are maintained in `tsconfig.json` and `electron.vite.config.ts`.
 
-## TypeScript 配置
+## Tests
 
-本包继承 `src/ninide/workbench/ui/tsconfig.base.client.json`,后者再继承 `tsconfig.base.json`。
-自身 `paths` 由 `sync-ui-aliases.mjs` 自动注入,无需手工维护。
+Shared with the root Vitest configuration under `src/__tests__/`:
 
-## 测试
-
-本包与根项目共用 vitest 配置,覆盖在 `src/__tests__/`:
-
-- `client.test.tsx` — ClientModuleSystem 加载 / 注册契约
-- `index-exports.test.ts` — 顶层导出面与槽位注册
-
-> R97 清理:曾在本目录下导出整套 marketplace 表现层组件 + 测试
-> (`MarketplaceTab` / `MarketplaceCard` / `InstallDialog` / `CapabilityVersionBadge` /
-> `marketplace-model` + 13 个相关测试)。R83 之后 `@ninide/ui-mcp` 的
-> `MarketplacePanel` 是「插件·市场」面板的事实唯一实现,R97 把孤儿
-> 参考实现一并删除,详见 ADR-0011。
-
-## 参考
-
-- `src/ninide/workbench/ui/AGENTS.md` — UI 包整体约定
-- `WORKBUDDY_UI_REFERENCE.md` — WorkBuddy UI 对照
-- `docs/PLUGIN_SYSTEM.md` — 插件 manifest 与加载链路
+- `client.test.tsx` — `ClientModuleSystem` loading and registration contract
+- `index-exports.test.ts` — top-level exports and slot registration

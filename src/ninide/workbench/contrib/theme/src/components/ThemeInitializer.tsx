@@ -8,9 +8,9 @@ import {
   getStoredThemeName,
   getStoredThemeMode,
   getStoredThemePair,
-} from "../themeStore";
-import { initDisplayPreferences } from "../densityStore";
-import { getThemeByName, getThemeColorData } from "../themes";
+} from "../controller/themeStore";
+import { initDisplayPreferences } from "../controller/densityStore";
+import { getThemeByName, getThemeColorData } from "../controller/themes";
 import { applyWorkbenchColorTheme } from "../../../../services/themes/browser/workbenchThemeService.js";
 
 export interface ThemeInitializerProps {
@@ -36,7 +36,7 @@ function pickActiveName(
   return pref === "dark" ? pair.dark : pair.light;
 }
 
-function isThemeName(v: string | null): v is import("../themes").ThemeName {
+function isThemeName(v: string | null): v is import("../controller/themes").ThemeName {
   if (!v) return false;
   return !!getThemeByName(v);
 }

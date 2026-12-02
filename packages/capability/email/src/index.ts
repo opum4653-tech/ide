@@ -1074,13 +1074,13 @@ function normalizePreview(value: unknown, accountId: string, index: number): Ema
 	const item = record(value)
 	const from = address(item.from ?? { email: item.senderEmail ?? item.sender })
 	const labels = list<unknown>(item.labels ?? item.labelIds).filter((entry): entry is string => typeof entry === "string")
-	return { id: stringValue(item.id ?? item.threadId ?? item.messageId) ?? `thread-${index + 1}`, accountId: stringValue(item.accountId ?? item.account) ?? accountId, subject: stringValue(item.subject) ?? "(无主题)", snippet: stringValue(item.snippet ?? item.preview), from, date: iso(item.date ?? item.timestamp ?? item.receivedAt), messageCount: Number(item.messageCount ?? item.count ?? 1) || 1, unread: item.unread === true || item.isRead === false || labels.includes("UNREAD"), starred: item.starred === true || labels.includes("STARRED"), labels, ...(Array.isArray(item.tags) ? { tags: item.tags.filter((entry): entry is string => typeof entry === "string") } : {}), attachments: typeof item.attachments === "number" ? item.attachments : undefined }
+	return { id: stringValue(item.id ?? item.threadId ?? item.messageId) ?? `thread-${index + 1}`, accountId: stringValue(item.accountId ?? item.account) ?? accountId, subject: stringValue(item.subject) ?? "(No subject)", snippet: stringValue(item.snippet ?? item.preview), from, date: iso(item.date ?? item.timestamp ?? item.receivedAt), messageCount: Number(item.messageCount ?? item.count ?? 1) || 1, unread: item.unread === true || item.isRead === false || labels.includes("UNREAD"), starred: item.starred === true || labels.includes("STARRED"), labels, ...(Array.isArray(item.tags) ? { tags: item.tags.filter((entry): entry is string => typeof entry === "string") } : {}), attachments: typeof item.attachments === "number" ? item.attachments : undefined }
 }
 function normalizeMessage(value: unknown, threadId: string, index: number): EmailMessage {
 	const item = record(value)
 	const labels = list<unknown>(item.labels ?? item.labelIds).filter((entry): entry is string => typeof entry === "string")
 	const unsubscribeLinks = list<unknown>(item.unsubscribeLinks ?? item.unsubscribe_links).filter((entry): entry is string => typeof entry === "string" && /^https?:\/\/|^mailto:/i.test(entry)).slice(0, 5)
-	return { id: stringValue(item.id ?? item.messageId) ?? `message-${index + 1}`, threadId, from: address(item.from ?? { email: item.senderEmail ?? item.sender }), to: addresses(item.to ?? item.recipients ?? []), cc: addresses(item.cc ?? []), ...(item.bcc !== undefined ? { bcc: addresses(item.bcc) } : {}), ...(item.replyTo !== undefined || item.reply_to !== undefined ? { replyTo: addresses(item.replyTo ?? item.reply_to) } : {}), subject: stringValue(item.subject) ?? "(无主题)", date: iso(item.date ?? item.timestamp), text: stringValue(item.text ?? item.body ?? item.plainText), html: stringValue(item.html ?? item.htmlBody), unread: item.unread === true || item.isRead === false || labels.includes("UNREAD"), attachments: list<Record<string, unknown>>(item.attachments).map((attachment, attachmentIndex) => ({ id: stringValue(attachment.id ?? attachment.attachmentId) ?? `attachment-${attachmentIndex + 1}`, messageId: stringValue(item.id ?? item.messageId) ?? `message-${index + 1}`, name: stringValue(attachment.name ?? attachment.filename) ?? "附件", mimeType: stringValue(attachment.mimeType ?? attachment.contentType) ?? "application/octet-stream", size: typeof attachment.size === "number" ? attachment.size : undefined })), ...(unsubscribeLinks.length ? { unsubscribeLinks } : {}) }
+	return { id: stringValue(item.id ?? item.messageId) ?? `message-${index + 1}`, threadId, from: address(item.from ?? { email: item.senderEmail ?? item.sender }), to: addresses(item.to ?? item.recipients ?? []), cc: addresses(item.cc ?? []), ...(item.bcc !== undefined ? { bcc: addresses(item.bcc) } : {}), ...(item.replyTo !== undefined || item.reply_to !== undefined ? { replyTo: addresses(item.replyTo ?? item.reply_to) } : {}), subject: stringValue(item.subject) ?? "(No subject)", date: iso(item.date ?? item.timestamp), text: stringValue(item.text ?? item.body ?? item.plainText), html: stringValue(item.html ?? item.htmlBody), unread: item.unread === true || item.isRead === false || labels.includes("UNREAD"), attachments: list<Record<string, unknown>>(item.attachments).map((attachment, attachmentIndex) => ({ id: stringValue(attachment.id ?? attachment.attachmentId) ?? `attachment-${attachmentIndex + 1}`, messageId: stringValue(item.id ?? item.messageId) ?? `message-${index + 1}`, name: stringValue(attachment.name ?? attachment.filename) ?? "attachment", mimeType: stringValue(attachment.mimeType ?? attachment.contentType) ?? "application/octet-stream", size: typeof attachment.size === "number" ? attachment.size : undefined })), ...(unsubscribeLinks.length ? { unsubscribeLinks } : {}) }
 }
 
 export class McpEmailProvider implements EmailProvider {
@@ -1110,14 +1110,14 @@ export class McpEmailProvider implements EmailProvider {
 	async diagnostics(): Promise<EmailProviderDiagnostic> {
 		const discoveredTools = this.availableTools ? [...this.availableTools].sort() : []
 		const required: Record<string, (keyof EmailMcpToolMap)[]> = {
-			"账户读取": ["listAccounts"],
-			"邮件读取": ["listThreads", "search", "getThread"],
-			"标签读取": ["listLabels"],
-			"草稿写入": ["createDraft"],
-			"发送邮件": ["sendDraft"],
-			"附件读取": ["listAttachments"],
-			"附件下载": ["downloadAttachment"],
-			"增量同步": ["sync"],
+			"Read accounts": ["listAccounts"],
+			"Read email": ["listThreads", "search", "getThread"],
+			"Read labels": ["listLabels"],
+			"Create draft": ["createDraft"],
+			"Send email": ["sendDraft"],
+			"List attachments": ["listAttachments"],
+			"Download attachment": ["downloadAttachment"],
+			"Incremental sync": ["sync"],
 		}
 		const operations = Object.entries(required).map(([name, keys]) => {
 			const requiredTools = keys.map((key) => this.toolName(key)).filter(Boolean)
@@ -1130,16 +1130,16 @@ export class McpEmailProvider implements EmailProvider {
 			const profileAllows = PROFILE_MANAGEMENT_OPERATIONS[this.profile]?.includes(kind === "label" ? "label-add" : kind as EmailManagementCapability) ?? true
 			const requiredTools = unifiedUpdateReady && profileAllows ? [this.tools.update] : discoveredTools
 			const unsupportedByProfile = unifiedUpdateReady && !profileAllows ? [`profile does not declare ${kind}`] : []
-			return { name: `管理:${kind}`, ready: requiredTools.length > 0 && profileAllows, requiredTools: [...requiredTools], missingTools: requiredTools.length && profileAllows ? [] : [...unsupportedByProfile, ...(requiredTools.length ? [] : aliases)] }
+			return { name: `Manage:${kind}`, ready: requiredTools.length > 0 && profileAllows, requiredTools: [...requiredTools], missingTools: requiredTools.length && profileAllows ? [] : [...unsupportedByProfile, ...(requiredTools.length ? [] : aliases)] }
 		})
 		const unsubscribeTool = this.toolName("unsubscribe")
 		const unsubscribeAvailable = this.isToolAvailable(unsubscribeTool, "unsubscribe") && (this.profile === "generic" || this.profile === "gmail" || this.profile === "qq-agent-mail")
-		const unsubscribe = { name: "管理:unsubscribe", ready: unsubscribeAvailable, requiredTools: [unsubscribeTool], missingTools: unsubscribeAvailable ? [] : [this.profile === "imap-smtp" || this.profile === "jmap" || this.profile === "outlook" ? `profile does not declare unsubscribe` : unsubscribeTool] }
+		const unsubscribe = { name: "Manage:unsubscribe", ready: unsubscribeAvailable, requiredTools: [unsubscribeTool], missingTools: unsubscribeAvailable ? [] : [this.profile === "imap-smtp" || this.profile === "jmap" || this.profile === "outlook" ? `profile does not declare unsubscribe` : unsubscribeTool] }
 		const allOperations = [...operations, ...management, unsubscribe]
 		let accounts: EmailAccount[] = []
 		let message: string | undefined
 		try { accounts = await this.accounts() } catch (error) { message = error instanceof Error ? error.message : String(error) }
-		const reauthorization = accounts.some((account) => account.status === "reauthorization-required") || /重新授权|unauthori[sz]ed|token expired/i.test(message ?? "")
+		const reauthorization = accounts.some((account) => account.status === "reauthorization-required") || /reauthori[sz]|unauthori[sz]ed|token expired/i.test(message ?? "")
 		const missingCapabilities = allOperations.filter((operation) => !operation.ready).map((operation) => operation.name)
 		const readiness: EmailProviderReadiness = reauthorization ? "reauthorization-required" : message ? "unavailable" : missingCapabilities.length ? "partial" : "ready"
 		return { provider: this.name, serverName: this.serverName, profile: this.profile, toolDiscovery: this.availableTools ? "discovered" : "not-available", discoveredTools, accounts: accounts.map(({ id, address, status, capabilities }) => ({ id, address, status, capabilities, provider: this.name })), operations: allOperations, availableCapabilities: allOperations.filter((operation) => operation.ready).map((operation) => operation.name), missingCapabilities, readiness, ...(message ? { message } : {}) }
@@ -1172,9 +1172,9 @@ export class McpEmailProvider implements EmailProvider {
 	private providerAvailabilityError(toolName: string, error: unknown): EmailError {
 		const retryAfterMs = parseEmailRetryAfter(error)
 		const detail = this.providerErrorDetail(error)
-		if (this.isReauthorizationError(error)) return new EmailError("provider_unavailable", `邮箱 provider ${this.serverName} 需要重新授权后才能调用 ${toolName}${detail ? `：${detail}` : ""}`, retryAfterMs)
-		const waitHint = retryAfterMs === undefined ? "请稍后重试" : `请在约 ${Math.ceil(retryAfterMs / 1000)} 秒后重试`
-		return new EmailError("provider_unavailable", `邮箱 provider ${this.serverName} 暂时不可用，调用 ${toolName} 失败${detail ? `：${detail}` : ""}；${waitHint}`, retryAfterMs)
+		if (this.isReauthorizationError(error)) return new EmailError("provider_unavailable", `Email provider ${this.serverName} requires reauthorization before invoking ${toolName}${detail ? `: ${detail}` : ""}`, retryAfterMs)
+		const waitHint = retryAfterMs === undefined ? "Please try again later" : `Please retry in about ${Math.ceil(retryAfterMs / 1000)} seconds`
+		return new EmailError("provider_unavailable", `Email provider ${this.serverName} is temporarily unavailable; calling ${toolName} failed${detail ? `: ${detail}` : ""}; ${waitHint}`, retryAfterMs)
 	}
 	private async callOnce(toolName: string, args: Record<string, unknown>): Promise<any> {
 		const request = this.mcp.callTool(this.serverName, toolName, args)
@@ -1202,7 +1202,7 @@ export class McpEmailProvider implements EmailProvider {
 				return await this.callOnce(toolName, args)
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error)
-				if (/unknown tool|tool not found|method not found|not implemented|unsupported operation/i.test(message)) throw new EmailError("operation_not_supported", `邮箱 provider 不支持操作 ${toolName}: ${message}`)
+				if (/unknown tool|tool not found|method not found|not implemented|unsupported operation/i.test(message)) throw new EmailError("operation_not_supported", `Email provider does not support operation ${toolName}: ${message}`)
 				if (this.isReauthorizationError(error)) throw this.providerAvailabilityError(toolName, error)
 				if (!retryable || attempt >= attempts || !this.isTransientError(error)) {
 					if (this.isTransientError(error)) throw this.providerAvailabilityError(toolName, error)
@@ -1274,17 +1274,17 @@ export class McpEmailProvider implements EmailProvider {
 	}
 	async threadsPage(input: EmailSearchInput): Promise<EmailThreadPage> { const tool = input.query ? "search" : "listThreads"; const result = await this.call(tool, input as unknown as Record<string, unknown>); const page = pageResult(result); const nextCursor = page.nextCursor && page.nextCursor !== input.cursor ? page.nextCursor : undefined; return { items: threadResultItems(result).map((item, index) => normalizePreview(item, input.accountId ?? "default", index)), ...(nextCursor ? { nextCursor } : {}) } }
 	async threads(input: EmailSearchInput): Promise<EmailThreadPreview[]> { return (await this.threadsPage(input)).items }
-	async thread(accountId: string, threadId: string): Promise<EmailThread> { const raw = await this.call("getThread", { accountId, threadId }); const envelope = record(raw); const result = record(envelope.thread ?? raw); const resolvedThreadId = stringValue(result.threadId) ?? threadId; const rawMessages = listResult(raw); const messages = (rawMessages.length ? rawMessages : [result]).map((item, index) => normalizeMessage(item, resolvedThreadId, index)); const labels = list<unknown>(result.labels ?? result.labelIds).filter((item): item is string => typeof item === "string"); return { id: resolvedThreadId, accountId, subject: stringValue(result.subject) ?? messages[0]?.subject ?? "(无主题)", messages, labels } }
+	async thread(accountId: string, threadId: string): Promise<EmailThread> { const raw = await this.call("getThread", { accountId, threadId }); const envelope = record(raw); const result = record(envelope.thread ?? raw); const resolvedThreadId = stringValue(result.threadId) ?? threadId; const rawMessages = listResult(raw); const messages = (rawMessages.length ? rawMessages : [result]).map((item, index) => normalizeMessage(item, resolvedThreadId, index)); const labels = list<unknown>(result.labels ?? result.labelIds).filter((item): item is string => typeof item === "string"); return { id: resolvedThreadId, accountId, subject: stringValue(result.subject) ?? messages[0]?.subject ?? "(No subject)", messages, labels } }
 	async sync(input: EmailSyncInput): Promise<EmailSyncResult> {
-		if (!this.isToolAvailable(this.tools.sync, "sync")) throw new EmailError("operation_not_supported", `邮箱 provider 不支持增量同步 ${this.tools.sync}`)
+		if (!this.isToolAvailable(this.tools.sync, "sync")) throw new EmailError("operation_not_supported", `Email provider does not support incremental sync ${this.tools.sync}`)
 		const result = syncResult(await this.call("sync", input as unknown as Record<string, unknown>))
 		return { accountId: input.accountId, provider: this.name, status: "synced", ...(result.cursor ? { cursor: result.cursor } : {}), ...(result.added === undefined ? {} : { added: result.added }), ...(result.updated === undefined ? {} : { updated: result.updated }), ...(result.removed === undefined ? {} : { removed: result.removed }) }
 	}
-	async labels(accountId: string): Promise<EmailLabel[]> { return listResult(await this.call("listLabels", { accountId })).map((value, index) => { const item = record(value); return { id: stringValue(item.id ?? item.labelId) ?? `label-${index + 1}`, name: stringValue(item.name ?? item.label) ?? "未命名", system: item.system === true, color: stringValue(item.color) }; }) }
+	async labels(accountId: string): Promise<EmailLabel[]> { return listResult(await this.call("listLabels", { accountId })).map((value, index) => { const item = record(value); return { id: stringValue(item.id ?? item.labelId) ?? `label-${index + 1}`, name: stringValue(item.name ?? item.label) ?? "Untitled", system: item.system === true, color: stringValue(item.color) }; }) }
 	async update(input: EmailMutationInput): Promise<EmailMutationResult> {
-		if (!this.profileAllowsMutation(input)) throw new EmailError("operation_not_supported", `邮箱 provider profile ${this.profile} 不支持操作 ${input.kind}`)
+		if (!this.profileAllowsMutation(input)) throw new EmailError("operation_not_supported", `Email provider profile ${this.profile} does not support operation ${input.kind}`)
 		const mutationTool = this.mutationTool(input)
-		if (!mutationTool) throw new EmailError("operation_not_supported", `邮箱 provider 不支持操作 ${input.kind}`)
+		if (!mutationTool) throw new EmailError("operation_not_supported", `Email provider does not support operation ${input.kind}`)
 		const result = record(await this.callNamed(mutationTool.name, this.mutationArgs(input, mutationTool), false));
 		return { ok: result.ok !== false, provider: stringValue(result.provider) ?? this.name, operation: stringValue(result.operation) ?? input.kind, threadId: stringValue(result.threadId) ?? input.threadId, receipt: stringValue(result.receipt), dryRun: result.dryRun === true, matched: typeof result.matched === "number" ? result.matched : undefined, sampleIds: list<string>(result.sampleIds) };
 	}
@@ -1298,7 +1298,7 @@ export class McpEmailProvider implements EmailProvider {
 		return { ok: result.ok !== false, provider: stringValue(result.provider) ?? this.name, operation: stringValue(result.operation) ?? `sender-policy:${input.policy}`, threadId: stringValue(result.threadId) ?? input.threadId, receipt: stringValue(result.receipt) };
 	}
 	async unsubscribe(input: EmailUnsubscribeInput): Promise<EmailUnsubscribeResult> {
-		if (!this.isToolAvailable(this.tools.unsubscribe, "unsubscribe")) throw new EmailError("operation_not_supported", `邮箱 provider 不支持操作 unsubscribe`)
+		if (!this.isToolAvailable(this.tools.unsubscribe, "unsubscribe")) throw new EmailError("operation_not_supported", `Email provider does not support unsubscribe`)
 		const result = record(await this.call("unsubscribe", input as unknown as Record<string, unknown>));
 		return { ok: result.ok !== false || result.success === true, provider: stringValue(result.provider) ?? this.name, operation: stringValue(result.operation) ?? "unsubscribe", threadId: stringValue(result.threadId) ?? input.threadId, receipt: stringValue(result.receipt), method: stringValue(result.method), detail: stringValue(result.detail ?? result.message) };
 	}
@@ -1315,13 +1315,13 @@ export class McpEmailProvider implements EmailProvider {
 		return { ok: result.ok !== false, provider: stringValue(result.provider) ?? this.name, operation: stringValue(result.operation) ?? "move-to-project", threadId: input.threadId, receipt: stringValue(result.receipt) };
 	}
 	async listAttachments(accountId: string, messageId: string): Promise<EmailAttachment[]> {
-		return listResult(await this.call("listAttachments", { accountId, messageId })).map((value, index) => { const item = record(value); return { id: stringValue(item.id ?? item.attachmentId) ?? `attachment-${index + 1}`, messageId, name: stringValue(item.name ?? item.filename) ?? "附件", mimeType: stringValue(item.mimeType ?? item.contentType) ?? "application/octet-stream", size: typeof item.size === "number" ? item.size : undefined }; });
+		return listResult(await this.call("listAttachments", { accountId, messageId })).map((value, index) => { const item = record(value); return { id: stringValue(item.id ?? item.attachmentId) ?? `attachment-${index + 1}`, messageId, name: stringValue(item.name ?? item.filename) ?? "attachment", mimeType: stringValue(item.mimeType ?? item.contentType) ?? "application/octet-stream", size: typeof item.size === "number" ? item.size : undefined }; });
 	}
 	async downloadAttachment(accountId: string, attachmentId: string, messageId: string, destinationDir?: string): Promise<EmailAttachmentDownload> {
 		const item = record(await this.call("downloadAttachment", { accountId, attachmentId, messageId, ...(destinationDir ? { destinationDir } : {}) }));
 		const localPath = stringValue(item.localPath ?? item.path);
-		if (!localPath) throw new EmailError("operation_failed", "邮箱 provider 未返回附件本地路径");
-		return { attachmentId, messageId, name: stringValue(item.name ?? item.filename) ?? "附件", localPath };
+		if (!localPath) throw new EmailError("operation_failed", "Email provider did not return an attachment local path");
+		return { attachmentId, messageId, name: stringValue(item.name ?? item.filename) ?? "attachment", localPath };
 	}
 }
 
@@ -1357,7 +1357,7 @@ export class CompositeEmailProvider implements EmailProvider {
 	constructor(private readonly sources: readonly EmailProvider[]) {}
 
 	async diagnostics(): Promise<EmailProviderDiagnostic> {
-		const diagnostics = await Promise.all(this.sources.map(async (source) => source.diagnostics ? source.diagnostics() : ({ provider: source.name, serverName: source.name, profile: "generic" as const, toolDiscovery: "not-available" as const, discoveredTools: [], accounts: [], operations: [], availableCapabilities: [], missingCapabilities: [], readiness: "unavailable" as const, message: "该 provider 未暴露诊断信息" })))
+		const diagnostics = await Promise.all(this.sources.map(async (source) => source.diagnostics ? source.diagnostics() : ({ provider: source.name, serverName: source.name, profile: "generic" as const, toolDiscovery: "not-available" as const, discoveredTools: [], accounts: [], operations: [], availableCapabilities: [], missingCapabilities: [], readiness: "unavailable" as const, message: "This provider does not expose diagnostics" })))
 		const readiness = diagnostics.some((item) => item.readiness === "ready") ? "ready" : diagnostics.some((item) => item.readiness === "partial") ? "partial" : diagnostics.some((item) => item.readiness === "reauthorization-required") ? "reauthorization-required" : "unavailable"
 		const operations = [...new Map(diagnostics.flatMap((diagnostic) => diagnostic.operations).map((operation) => [operation.name, operation])).values()].map((operation) => ({ ...operation, ready: diagnostics.some((diagnostic) => diagnostic.operations.find((candidate) => candidate.name === operation.name)?.ready), missingTools: [...new Set(diagnostics.flatMap((diagnostic) => diagnostic.operations.find((candidate) => candidate.name === operation.name)?.missingTools ?? []))] }))
 		const accounts = diagnostics.flatMap((diagnostic, sourceIndex) => diagnostic.accounts.map((account) => ({ ...account, id: `${this.sourceName(this.sources[sourceIndex]!, sourceIndex)}:${account.id}`, provider: this.sourceName(this.sources[sourceIndex]!, sourceIndex) })))
@@ -1392,7 +1392,7 @@ export class CompositeEmailProvider implements EmailProvider {
 		if (existing) return existing
 		await this.refreshAccounts()
 		const resolved = this.bindings.get(accountId)
-		if (!resolved) throw new EmailError("invalid_input", `邮箱账户不存在: ${accountId}`)
+		if (!resolved) throw new EmailError("invalid_input", `Email account does not exist: ${accountId}`)
 		return resolved
 	}
 
@@ -1476,51 +1476,51 @@ export class CompositeEmailProvider implements EmailProvider {
 	}
 
 	async setSenderPolicy(input: EmailSenderPolicyInput): Promise<EmailMutationResult> {
-		if (!input.accountId) throw new EmailError("invalid_input", "多 provider 邮箱设置发件人策略必须指定 accountId")
+		if (!input.accountId) throw new EmailError("invalid_input", "accountId is required when setting sender policy with multiple email providers")
 		const binding = await this.binding(input.accountId)
-		if (!binding.provider.setSenderPolicy) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持发件人策略")
+		if (!binding.provider.setSenderPolicy) throw new EmailError("operation_not_supported", "Current email provider does not support sender policy")
 		return binding.provider.setSenderPolicy({ ...input, accountId: binding.rawAccountId })
 	}
 
 	async unsubscribe(input: EmailUnsubscribeInput): Promise<EmailUnsubscribeResult> {
 		const binding = await this.binding(input.accountId)
-		if (!binding.provider.unsubscribe) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持退订")
+		if (!binding.provider.unsubscribe) throw new EmailError("operation_not_supported", "Current email provider does not support unsubscribe")
 		return binding.provider.unsubscribe({ ...input, accountId: binding.rawAccountId })
 	}
 
 	async shareThread(input: EmailShareInput): Promise<EmailMutationResult> {
 		const binding = await this.binding(input.accountId)
-		if (!binding.provider.shareThread) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持线程分享")
+		if (!binding.provider.shareThread) throw new EmailError("operation_not_supported", "Current email provider does not support thread sharing")
 		return binding.provider.shareThread({ ...input, accountId: binding.rawAccountId })
 	}
 
 	async createReminder(input: EmailReminderInput): Promise<EmailMutationResult> {
 		const binding = await this.binding(input.accountId)
-		if (!binding.provider.createReminder) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持提醒")
+		if (!binding.provider.createReminder) throw new EmailError("operation_not_supported", "Current email provider does not support reminders")
 		return binding.provider.createReminder({ ...input, accountId: binding.rawAccountId })
 	}
 
 	async moveToProject(input: EmailProjectLinkInput): Promise<EmailMutationResult> {
 		const binding = await this.binding(input.accountId)
-		if (!binding.provider.moveToProject) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持项目关联")
+		if (!binding.provider.moveToProject) throw new EmailError("operation_not_supported", "Current email provider does not support moving to a project")
 		return binding.provider.moveToProject({ ...input, accountId: binding.rawAccountId })
 	}
 
 	async listAttachments(accountId: string, messageId: string): Promise<EmailAttachment[]> {
 		const binding = await this.binding(accountId)
-		if (!binding.provider.listAttachments) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持附件读取")
+		if (!binding.provider.listAttachments) throw new EmailError("operation_not_supported", "Current email provider does not support reading attachments")
 		return binding.provider.listAttachments(binding.rawAccountId, messageId)
 	}
 
 	async downloadAttachment(accountId: string, attachmentId: string, messageId: string, destinationDir?: string): Promise<EmailAttachmentDownload> {
 		const binding = await this.binding(accountId)
-		if (!binding.provider.downloadAttachment) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持附件下载")
+		if (!binding.provider.downloadAttachment) throw new EmailError("operation_not_supported", "Current email provider does not support downloading attachments")
 		return binding.provider.downloadAttachment(binding.rawAccountId, attachmentId, messageId, destinationDir)
 	}
 
 	async sync(input: EmailSyncInput): Promise<EmailSyncResult> {
 		const binding = await this.binding(input.accountId)
-		if (!binding.provider.sync) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持原生增量同步")
+		if (!binding.provider.sync) throw new EmailError("operation_not_supported", "Current email provider does not support native incremental sync")
 		const result = await binding.provider.sync({ ...input, accountId: binding.rawAccountId })
 		return { ...result, accountId: binding.qualifiedAccountId }
 	}
@@ -1673,7 +1673,7 @@ export function extractEmailActionCandidates(input: EmailActionCandidateInput): 
 	if (droppedNoise || droppedRejected || droppedCancelled || droppedPassiveFollowup) {
 		return {
 			actions: [],
-			summary: droppedCancelled ? "邮件已被取消,无需行动项" : droppedRejected ? "邮件已被对方拒绝或暂不考虑" : droppedPassiveFollowup ? "邮件仅通报进度,等待对方回复" : "邮件属于订阅或通知类型,无需行动项",
+			summary: droppedCancelled ? "Email was cancelled; no action required" : droppedRejected ? "Email was declined or deferred by recipient" : droppedPassiveFollowup ? "Email is a status update awaiting reply" : "Email is a newsletter or notification; no action required",
 			noise: droppedNoise,
 			extractedAt: now.toISOString(),
 			stats: { candidates: 0, kept: 0, droppedNoise: droppedNoise ? 1 : 0, droppedNoCitation: 0, droppedPassiveFollowup: droppedPassiveFollowup ? 1 : 0, droppedRejected: droppedRejected ? 1 : 0 },
@@ -1697,7 +1697,7 @@ export function extractEmailActionCandidates(input: EmailActionCandidateInput): 
 	if (phraseSource.size === 0) {
 		return {
 			actions: [],
-			summary: "邮件未发现需要我方处理的明确行动项",
+			summary: "No explicit action items found for your attention",
 			noise: false,
 			extractedAt: now.toISOString(),
 			stats: { candidates: 0, kept: 0, droppedNoise: 0, droppedNoCitation: 0, droppedPassiveFollowup: 0, droppedRejected: 0 },
@@ -1712,7 +1712,7 @@ export function extractEmailActionCandidates(input: EmailActionCandidateInput): 
 		if (!content) continue
 		const candidate: EmailActionCandidate = {
 			content,
-			owner: "我",
+			owner: "Me",
 			...(dueDate ? { dueAt: dueDate } : {}),
 			messageId: reference.id,
 			citations: [{ messageId: reference.id, ...(reference.from ? { from: reference.from } : {}), ...(reference.date ? { date: reference.date } : {}), ...(source === "llm-phrase" && phrase ? { quote: phrase.slice(0, 200) } : {}) }],
@@ -1725,7 +1725,7 @@ export function extractEmailActionCandidates(input: EmailActionCandidateInput): 
 	const keptCandidates = candidates.filter((candidate) => candidate.messageId.trim().length > 0)
 	return {
 		actions: keptCandidates,
-		summary: keptCandidates.length === 0 ? "邮件未发现可引用的行动项" : `共发现 ${keptCandidates.length} 项需要我方处理的行动项`,
+		summary: keptCandidates.length === 0 ? "No citable action items found in email" : `Found ${keptCandidates.length} action item(s) requiring follow-up`,
 		noise: false,
 		extractedAt: now.toISOString(),
 		stats: { candidates: candidates.length, kept: keptCandidates.length, droppedNoise: 0, droppedNoCitation: candidates.length - keptCandidates.length, droppedPassiveFollowup: 0, droppedRejected: 0 },
@@ -1755,15 +1755,15 @@ function draftFingerprint(draft: EmailDraft): string { return createHash("sha256
 function processingPlanFingerprint(operations: EmailProcessingPlanOperation[]): string { return createHash("sha256").update(JSON.stringify(operations)).digest("hex") }
 const MAX_DRAFT_ATTACHMENT_BYTES = 25 * 1024 * 1024
 async function validateDraftAttachments(attachments: string[]): Promise<void> {
-	if (attachments.length > 20 || attachments.some((attachment) => !path.isAbsolute(attachment))) throw new EmailError("invalid_input", "邮件附件必须是最多 20 个绝对路径")
+	if (attachments.length > 20 || attachments.some((attachment) => !path.isAbsolute(attachment))) throw new EmailError("invalid_input", "Email attachments must be at most 20 absolute paths")
 	let totalBytes = 0
 	for (const attachment of attachments) {
 		let stats
-		try { stats = await lstat(attachment) } catch { throw new EmailError("invalid_input", `邮件附件不存在或不可读取: ${path.basename(attachment)}`) }
-		if (stats.isSymbolicLink() || !stats.isFile()) throw new EmailError("invalid_input", `邮件附件必须是普通文件: ${path.basename(attachment)}`)
-		if (stats.size > MAX_DRAFT_ATTACHMENT_BYTES) throw new EmailError("invalid_input", `单个邮件附件不能超过 ${MAX_DRAFT_ATTACHMENT_BYTES} 字节`)
+		try { stats = await lstat(attachment) } catch { throw new EmailError("invalid_input", `Email attachment does not exist or is unreadable: ${path.basename(attachment)}`) }
+		if (stats.isSymbolicLink() || !stats.isFile()) throw new EmailError("invalid_input", `Email attachment must be a regular file: ${path.basename(attachment)}`)
+		if (stats.size > MAX_DRAFT_ATTACHMENT_BYTES) throw new EmailError("invalid_input", `Single email attachment cannot exceed ${MAX_DRAFT_ATTACHMENT_BYTES} bytes`)
 		totalBytes += stats.size
-		if (totalBytes > MAX_DRAFT_ATTACHMENT_BYTES) throw new EmailError("invalid_input", `邮件附件总大小不能超过 ${MAX_DRAFT_ATTACHMENT_BYTES} 字节`)
+		if (totalBytes > MAX_DRAFT_ATTACHMENT_BYTES) throw new EmailError("invalid_input", `Total email attachment size cannot exceed ${MAX_DRAFT_ATTACHMENT_BYTES} bytes`)
 	}
 }
 const DRAFT_HTML_TAGS = new Set(["A", "B", "BLOCKQUOTE", "BR", "CODE", "DEL", "DIV", "EM", "H1", "H2", "H3", "HR", "I", "LI", "OL", "P", "PRE", "S", "SPAN", "STRONG", "SUB", "SUP", "TABLE", "TBODY", "TD", "TH", "THEAD", "TR", "U", "UL"])
@@ -1858,7 +1858,7 @@ export class Email extends NinIDEService {
 	registryHandle(): EmailProviderRegistry | null { return this.registry }
 	async providerDiagnostics(): Promise<EmailProviderDiagnostic> {
 		const provider = this.getProvider()
-		if (!provider.diagnostics) throw new EmailError("operation_not_supported", "当前邮箱 provider 未提供连接诊断")
+		if (!provider.diagnostics) throw new EmailError("operation_not_supported", "Current email provider does not expose connection diagnostics")
 		return provider.diagnostics()
 	}
 	private getProvider(): EmailProvider {
@@ -1876,7 +1876,7 @@ export class Email extends NinIDEService {
 				return aggregate
 			}
 		}
-		if (!statuses.length) throw new EmailError("provider_unavailable", "没有已连接的邮箱 MCP 服务，请先在连接器中心完成授权。此错误为终态(配置缺失),AI Agent 不应重试,可在“连接器中心 → 邮箱”授权后再调用")
+		if (!statuses.length) throw new EmailError("provider_unavailable", "No connected email MCP service; complete authorization in Connectors Center first. This configuration error is terminal—authorize under Connectors -> Email before retrying.")
 		const profile = process.env.NINIDE_EMAIL_MCP_PROFILE
 		const providers = statuses.map((status) => {
 			const discovered = this.mcp.listToolNames?.(status.serverName)
@@ -1912,15 +1912,15 @@ export class Email extends NinIDEService {
 		if (bypass) return
 		const ui = this.ctx.get("piUi") as { confirm?: (title: string, message: string) => Promise<boolean> } | undefined
 		if (ui?.confirm) {
-			if (!await ui.confirm(title, message)) throw new EmailError("confirmation_required", "用户拒绝了邮件操作")
+			if (!await ui.confirm(title, message)) throw new EmailError("confirmation_required", "User declined the email operation")
 			return
 		}
-		throw new EmailError("confirmation_required", `${title}必须经过用户确认`)
+		throw new EmailError("confirmation_required", `${title} requires user confirmation`)
 	}
 	private async requireAccountCapability(accountId: string, capability: "write" | "attachments" | "management"): Promise<EmailAccount> {
 		const account = await this.requireConnectedAccount(accountId)
 		const supported = capability === "management" ? account.capabilities.management ?? account.capabilities.write : account.capabilities[capability]
-		if (!supported) throw new EmailError("operation_failed", `当前邮箱账户不支持${capability === "write" ? "写入" : capability === "attachments" ? "附件" : "邮件管理"}操作`)
+		if (!supported) throw new EmailError("operation_failed", `Current email account does not support ${capability === "write" ? "write" : capability === "attachments" ? "attachment" : "mail management"} operations`)
 		return account
 	}
 	private collaborationRuntime(): { createSideEffectIntent: (input: { capability: string; action: string; summary: string; fingerprint: string; resourceId?: string; expiresAt?: string; approvedByUser?: boolean }) => { intentId: string }; consumeSideEffectIntent: (intentId: string, fingerprint: string) => unknown; completeSideEffectIntent: (intentId: string, receipt?: string) => unknown; failSideEffectIntent: (intentId: string, error: string) => unknown; cancelSideEffectIntent?: (intentId: string, reason?: string) => unknown } | undefined {
@@ -1929,14 +1929,14 @@ export class Email extends NinIDEService {
 	private createSendIntent(draft: EmailDraft, expiresAt?: string): string | undefined {
 		const runtime = this.collaborationRuntime()
 		if (!runtime) return undefined
-		return runtime.createSideEffectIntent({ capability: "email:send", action: "external:send", summary: `发送邮件：${draft.subject || draft.id}`, fingerprint: draftFingerprint(draft), resourceId: draft.id, ...(expiresAt ? { expiresAt } : {}), approvedByUser: true }).intentId
+		return runtime.createSideEffectIntent({ capability: "email:send", action: "external:send", summary: `Send email: ${draft.subject || draft.id}`, fingerprint: draftFingerprint(draft), resourceId: draft.id, ...(expiresAt ? { expiresAt } : {}), approvedByUser: true }).intentId
 	}
 	private async requireManagementOperation(accountId: string, input: EmailMutationInput): Promise<EmailAccount> {
 		const account = await this.requireAccountCapability(accountId, "management")
 		const operations = account.capabilities.managementOperations
 		if (!operations?.length) return account
 		const requested: EmailManagementCapability = input.kind === "label" ? (input.value === false ? "label-remove" : "label-add") : input.kind
-		if (!operations.includes(requested)) throw new EmailError("operation_not_supported", `当前邮箱账户不支持邮件操作: ${requested}`)
+		if (!operations.includes(requested)) throw new EmailError("operation_not_supported", `Current email account does not support operation: ${requested}`)
 		return account
 	}
 	private async expireProcessingPlans(): Promise<void> {
@@ -1947,7 +1947,7 @@ export class Email extends NinIDEService {
 			for (const plan of store.processingPlans) {
 				if (plan.status === "pending" && Number.isFinite(Date.parse(plan.expiresAt)) && Date.parse(plan.expiresAt) <= now) {
 					plan.status = "expired"
-					plan.error = "处理计划已过期"
+					plan.error = "Processing plan has expired"
 					expired.push({ ...plan })
 				}
 			}
@@ -1960,8 +1960,8 @@ export class Email extends NinIDEService {
 	}
 	private async requireConnectedAccount(accountId: string): Promise<EmailAccount> {
 		const account = (await this.accounts()).find((item) => item.id === accountId)
-		if (!account) throw new EmailError("invalid_input", `邮箱账户不存在: ${accountId}`)
-		if (account.status !== "connected") throw new EmailError("operation_failed", `邮箱账户当前不可用（${account.status}），请先重新授权`)
+		if (!account) throw new EmailError("invalid_input", `Email account does not exist: ${accountId}`)
+		if (account.status !== "connected") throw new EmailError("operation_failed", `Email account is currently unavailable (${account.status}); please reauthorize`)
 		return account
 	}
 	private async applySenderPolicies(threads: EmailThreadPreview[]): Promise<EmailThreadPreview[]> {
@@ -1993,34 +1993,34 @@ export class Email extends NinIDEService {
 	async rules(): Promise<EmailRule[]> { await this.queue; return (await readStore()).rules.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)) }
 	async saveRule(input: EmailRuleInput): Promise<EmailRule> {
 		const name = input.name.trim()
-		if (!name || name.length > 120) throw new EmailError("invalid_input", "邮件规则名称不能为空且最多 120 个字符")
-		if (!Array.isArray(input.actions) || input.actions.length === 0 || input.actions.length > 5) throw new EmailError("invalid_input", "邮件规则必须包含 1 到 5 个动作")
+		if (!name || name.length > 120) throw new EmailError("invalid_input", "Email rule name cannot be empty and must be at most 120 characters")
+		if (!Array.isArray(input.actions) || input.actions.length === 0 || input.actions.length > 5) throw new EmailError("invalid_input", "Email rule must include 1 to 5 actions")
 		const rawCondition = record(input.condition)
 		const condition: EmailRuleCondition = {}
 		const conditionKeys = new Set(["accountId", "query", "fromContains", "subjectContains", "unread", "hasAttachment", "category", "olderThanDays"])
-		if (Object.keys(rawCondition).some((key) => !conditionKeys.has(key))) throw new EmailError("invalid_input", "邮件规则包含未知条件")
-		for (const key of ["accountId", "query", "fromContains", "subjectContains"] as const) { if (rawCondition[key] !== undefined && typeof rawCondition[key] !== "string") throw new EmailError("invalid_input", `${key} 必须是字符串`); if (typeof rawCondition[key] === "string") condition[key] = rawCondition[key] }
-		for (const key of ["unread", "hasAttachment"] as const) { if (rawCondition[key] !== undefined && typeof rawCondition[key] !== "boolean") throw new EmailError("invalid_input", `${key} 必须是布尔值`); if (typeof rawCondition[key] === "boolean") condition[key] = rawCondition[key] }
-		if (rawCondition.olderThanDays !== undefined && (typeof rawCondition.olderThanDays !== "number" || !Number.isInteger(rawCondition.olderThanDays) || rawCondition.olderThanDays < 1 || rawCondition.olderThanDays > 3650)) throw new EmailError("invalid_input", "olderThanDays 必须是 1 到 3650 之间的整数")
+		if (Object.keys(rawCondition).some((key) => !conditionKeys.has(key))) throw new EmailError("invalid_input", "Email rule contains unknown condition keys")
+		for (const key of ["accountId", "query", "fromContains", "subjectContains"] as const) { if (rawCondition[key] !== undefined && typeof rawCondition[key] !== "string") throw new EmailError("invalid_input", `${key} must be a string`); if (typeof rawCondition[key] === "string") condition[key] = rawCondition[key] }
+		for (const key of ["unread", "hasAttachment"] as const) { if (rawCondition[key] !== undefined && typeof rawCondition[key] !== "boolean") throw new EmailError("invalid_input", `${key} must be a boolean`); if (typeof rawCondition[key] === "boolean") condition[key] = rawCondition[key] }
+		if (rawCondition.olderThanDays !== undefined && (typeof rawCondition.olderThanDays !== "number" || !Number.isInteger(rawCondition.olderThanDays) || rawCondition.olderThanDays < 1 || rawCondition.olderThanDays > 3650)) throw new EmailError("invalid_input", "olderThanDays must be an integer between 1 and 3650")
 		if (typeof rawCondition.olderThanDays === "number") condition.olderThanDays = rawCondition.olderThanDays
-		if (rawCondition.category !== undefined && (typeof rawCondition.category !== "string" || !["urgent", "needs-reply", "waiting-for-reply", "noise", "normal"].includes(rawCondition.category as string))) throw new EmailError("invalid_input", "邮件规则分类无效")
+		if (rawCondition.category !== undefined && (typeof rawCondition.category !== "string" || !["urgent", "needs-reply", "waiting-for-reply", "noise", "normal"].includes(rawCondition.category as string))) throw new EmailError("invalid_input", "Invalid email rule category")
 		if (typeof rawCondition.category === "string") condition.category = rawCondition.category as EmailTriageCategory
 		const actions = input.actions.map((action) => {
-			if (!action || typeof action !== "object" || Array.isArray(action) || typeof action.kind !== "string") throw new EmailError("invalid_input", "邮件规则动作格式无效")
-			if (!["mark-read", "mark-unread", "archive", "restore", "label", "star", "snooze"].includes(action.kind)) throw new EmailError("invalid_input", "邮件规则动作不支持")
-			if (["trash", "spam"].includes(action.kind)) throw new EmailError("invalid_input", "邮件规则禁止删除或标记垃圾邮件")
-			if (action.kind === "label" && !action.labelId) throw new EmailError("invalid_input", "标签规则必须指定 labelId")
-			if (action.value !== undefined && typeof action.value !== "boolean") throw new EmailError("invalid_input", "规则动作 value 必须是布尔值")
-			if (action.snoozeUntil !== undefined && (typeof action.snoozeUntil !== "string" || Date.parse(action.snoozeUntil) <= Date.now())) throw new EmailError("invalid_input", "规则的延后时间必须是未来时间")
-			if (action.rationale !== undefined && typeof action.rationale !== "string") throw new EmailError("invalid_input", "规则动作 rationale 必须是字符串")
+			if (!action || typeof action !== "object" || Array.isArray(action) || typeof action.kind !== "string") throw new EmailError("invalid_input", "Invalid email rule action format")
+			if (!["mark-read", "mark-unread", "archive", "restore", "label", "star", "snooze"].includes(action.kind)) throw new EmailError("invalid_input", "Unsupported email rule action")
+			if (["trash", "spam"].includes(action.kind)) throw new EmailError("invalid_input", "Email rules cannot delete or mark messages as spam")
+			if (action.kind === "label" && !action.labelId) throw new EmailError("invalid_input", "Label rule must specify labelId")
+			if (action.value !== undefined && typeof action.value !== "boolean") throw new EmailError("invalid_input", "Rule action value must be a boolean")
+			if (action.snoozeUntil !== undefined && (typeof action.snoozeUntil !== "string" || Date.parse(action.snoozeUntil) <= Date.now())) throw new EmailError("invalid_input", "Rule snoozeUntil must be in the future")
+			if (action.rationale !== undefined && typeof action.rationale !== "string") throw new EmailError("invalid_input", "Rule action rationale must be a string")
 			return { kind: action.kind as EmailProcessingPlanKind, ...(typeof action.labelId === "string" ? { labelId: action.labelId } : {}), ...(typeof action.value === "boolean" ? { value: action.value } : {}), ...(typeof action.snoozeUntil === "string" ? { snoozeUntil: action.snoozeUntil } : {}), ...(typeof action.rationale === "string" ? { rationale: action.rationale.slice(0, 500) } : {}) }
 		})
 		let schedule: EmailRuleSchedule | undefined
 		if (input.schedule !== undefined && input.schedule !== null) {
 			const intervalMinutes = input.schedule.intervalMinutes
-			if (!Number.isInteger(intervalMinutes) || intervalMinutes < 15 || intervalMinutes > 7 * 24 * 60) throw new EmailError("invalid_input", "规则调度间隔必须是 15 分钟到 7 天之间的整数")
+			if (!Number.isInteger(intervalMinutes) || intervalMinutes < 15 || intervalMinutes > 7 * 24 * 60) throw new EmailError("invalid_input", "Rule schedule interval must be an integer between 15 minutes and 7 days")
 			const nextRunAt = input.schedule.nextRunAt ?? new Date(Date.now() + intervalMinutes * 60_000).toISOString()
-			if (!Number.isFinite(Date.parse(nextRunAt))) throw new EmailError("invalid_input", "规则下次运行时间无效")
+			if (!Number.isFinite(Date.parse(nextRunAt))) throw new EmailError("invalid_input", "Invalid rule nextRunAt timestamp")
 			schedule = { intervalMinutes, nextRunAt }
 		}
 		const now = new Date().toISOString()
@@ -2041,10 +2041,10 @@ export class Email extends NinIDEService {
 				const nextRunAt = this.nextRuleRunAt(rule.schedule!, now)
 				await this.enqueue(async () => { const store = await readStore(); const current = store.rules.find((item) => item.id === rule.id); if (current?.schedule) { current.schedule = { ...current.schedule, nextRunAt, lastScheduledAt: new Date().toISOString(), lastScheduledStatus: "completed", lastScheduledError: undefined }; current.updatedAt = new Date().toISOString() }; await writeStore(store) })
 				await this.audit({ accountId: rule.condition.accountId ?? "all", operation: "scheduled-email-rule", status: "completed", resourceId: rule.id, provider: "ninide-local", details: { matchedCount: result.matchedCount, ...(result.plan ? { planId: result.plan.id } : {}) } })
-				if (result.plan) await this.notify("邮件规则待确认", `规则「${rule.name}」匹配 ${result.matchedCount} 个线程，已生成待确认处理计划 ${result.plan.id}`)
+				if (result.plan) await this.notify("Email rule awaiting confirmation", `Rule "${rule.name}" matched ${result.matchedCount} thread(s) and generated pending plan ${result.plan.id}`)
 				results.push({ ruleId: rule.id, status: "ran", nextRunAt, ...(result.plan ? { planId: result.plan.id } : {}) })
 			} catch (cause) {
-				const error = cause instanceof Error ? cause.message : "规则调度失败"
+				const error = cause instanceof Error ? cause.message : "Rule schedule failed"
 				const nextRunAt = this.nextRuleRunAt(rule.schedule!, now)
 				await this.enqueue(async () => { const store = await readStore(); const current = store.rules.find((item) => item.id === rule.id); if (current?.schedule) { current.schedule = { ...current.schedule, nextRunAt, lastScheduledAt: new Date().toISOString(), lastScheduledStatus: "failed", lastScheduledError: error.slice(0, 500) }; current.updatedAt = new Date().toISOString() }; await writeStore(store) })
 				await this.audit({ accountId: rule.condition.accountId ?? "all", operation: "scheduled-email-rule", status: "failed", resourceId: rule.id, provider: "ninide-local", error })
@@ -2055,7 +2055,7 @@ export class Email extends NinIDEService {
 	}
 	async deleteRule(ruleId: string): Promise<void> {
 		const normalized = ruleId.trim()
-		if (!normalized) throw new EmailError("invalid_input", "邮件规则 ID 不能为空")
+		if (!normalized) throw new EmailError("invalid_input", "Email rule ID cannot be empty")
 		await this.enqueue(async () => { const store = await readStore(); store.rules = store.rules.filter((item) => item.id !== normalized); await writeStore(store) })
 		await this.audit({ accountId: "all", operation: "delete-email-rule", status: "completed", resourceId: normalized, provider: "ninide-local" })
 	}
@@ -2071,8 +2071,8 @@ export class Email extends NinIDEService {
 	}
 	async runRule(ruleId: string): Promise<EmailRuleRunResult> {
 		const rule = (await this.rules()).find((item) => item.id === ruleId)
-		if (!rule) throw new EmailError("invalid_input", `邮件规则不存在: ${ruleId}`)
-		if (!rule.enabled) throw new EmailError("operation_failed", "邮件规则已停用")
+		if (!rule) throw new EmailError("invalid_input", `Email rule does not exist: ${ruleId}`)
+		if (!rule.enabled) throw new EmailError("operation_failed", "Email rule is disabled")
 		const input = rule.condition
 		const pageInput: EmailSearchInput = { ...(input.accountId ? { accountId: input.accountId } : {}), ...(input.query ? { query: input.query } : {}), folder: "inbox", limit: 100 }
 		const pages: EmailThreadPage[] = []
@@ -2107,7 +2107,7 @@ export class Email extends NinIDEService {
 		for (const action of rule.actions) {
 			const byAccount = new Map<string, string[]>()
 			for (const thread of matched) byAccount.set(thread.accountId, [...(byAccount.get(thread.accountId) ?? []), thread.id])
-			for (const [accountId, threadIds] of byAccount) operations.push({ accountId, threadIds, kind: action.kind, ...(action.labelId ? { labelId: action.labelId } : {}), ...(action.value === undefined ? {} : { value: action.value }), ...(action.snoozeUntil ? { snoozeUntil: action.snoozeUntil } : {}), rationale: action.rationale ?? `规则：${rule.name}` })
+			for (const [accountId, threadIds] of byAccount) operations.push({ accountId, threadIds, kind: action.kind, ...(action.labelId ? { labelId: action.labelId } : {}), ...(action.value === undefined ? {} : { value: action.value }), ...(action.snoozeUntil ? { snoozeUntil: action.snoozeUntil } : {}), rationale: action.rationale ?? `Rule: ${rule.name}` })
 		}
 		const plan = operations.length ? await this.prepareProcessingPlan({ operations }) : undefined
 		const lastRunAt = new Date().toISOString()
@@ -2119,9 +2119,9 @@ export class Email extends NinIDEService {
 	}
 	async sync(input: EmailSyncInput): Promise<EmailSyncResult> {
 		const account = await this.requireConnectedAccount(input.accountId)
-		if (account.capabilities.sync !== true) throw new EmailError("operation_not_supported", "当前邮箱账户不支持原生增量同步")
+		if (account.capabilities.sync !== true) throw new EmailError("operation_not_supported", "Current email account does not support native incremental sync")
 		const provider = this.getProvider()
-		if (!provider.sync) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持原生增量同步")
+		if (!provider.sync) throw new EmailError("operation_not_supported", "Current email provider does not support native incremental sync")
 		const startedAt = new Date().toISOString()
 		const syncing: EmailSyncState = { accountId: input.accountId, provider: provider.name, status: "syncing", startedAt }
 		await this.saveSyncState(syncing)
@@ -2133,8 +2133,8 @@ export class Email extends NinIDEService {
 			await this.audit({ accountId: input.accountId, operation: "sync", status: "completed", provider: state.provider })
 			return state
 		} catch (cause) {
-			const error = cause instanceof EmailError ? cause : new EmailError("operation_failed", cause instanceof Error ? cause.message : "邮箱同步失败")
-			const failed: EmailSyncState = { ...syncing, status: error.code === "provider_unavailable" && /重新授权/i.test(error.message) ? "reauthorization-required" : "failed", error: error.message.slice(0, 240), ...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }) }
+			const error = cause instanceof EmailError ? cause : new EmailError("operation_failed", cause instanceof Error ? cause.message : "Email sync failed")
+			const failed: EmailSyncState = { ...syncing, status: error.code === "provider_unavailable" && /reauthoriz/i.test(error.message) ? "reauthorization-required" : "failed", error: error.message.slice(0, 240), ...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }) }
 			await this.saveSyncState(failed)
 			await this.audit({ accountId: input.accountId, operation: "sync", status: "failed", provider: provider.name, error: failed.error })
 			throw error
@@ -2174,7 +2174,7 @@ export class Email extends NinIDEService {
 			const isOutgoing = Boolean(accountAddress && latestFrom === accountAddress)
 			const isAddressedToAccount = Boolean(accountAddress && [...latest.to, ...latest.cc].some((recipient) => recipient.address.toLowerCase() === accountAddress))
 			const category: EmailReplyZeroCategory = !isOutgoing && isAddressedToAccount ? "needs_reply" : isOutgoing ? "waiting_for_reply" : "no_action"
-			const reason = category === "needs_reply" ? "最新邮件来自他人且收件人包含当前账户" : category === "waiting_for_reply" ? "最新邮件由当前账户发出，尚未看到后续回复" : "最新邮件不需要当前账户立即处理"
+			const reason = category === "needs_reply" ? "Latest email is from someone else and includes the current account as a recipient" : category === "waiting_for_reply" ? "Latest email was sent by the current account with no follow-up reply yet" : "Latest email does not require immediate action from the current account"
 			return { category, accountId: preview.accountId, threadId: preview.id, subject: preview.subject, sender: latest.from, date: latest.date, snippet: preview.snippet, reason } satisfies EmailReplyZeroItem
 		})) ).flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : [])
 		return { generatedAt: new Date().toISOString(), items, needsReply: items.filter((item) => item.category === "needs_reply"), waitingForReply: items.filter((item) => item.category === "waiting_for_reply"), noAction: items.filter((item) => item.category === "no_action") }
@@ -2185,8 +2185,8 @@ export class Email extends NinIDEService {
 		return (await readStore()).inboxReceipts.map((receipt) => ({ ...receipt }))
 	}
 	async acknowledgeInbox(accountId: string, threadId: string, messageDate?: string): Promise<EmailInboxReceipt> {
-		if (!accountId.trim() || !threadId.trim()) throw new EmailError("invalid_input", "邮件收件箱回执必须包含 accountId 和 threadId")
-		if (messageDate !== undefined && !Number.isFinite(Date.parse(messageDate))) throw new EmailError("invalid_input", "邮件收件箱回执的 messageDate 无效")
+		if (!accountId.trim() || !threadId.trim()) throw new EmailError("invalid_input", "Inbox receipt must include accountId and threadId")
+		if (messageDate !== undefined && !Number.isFinite(Date.parse(messageDate))) throw new EmailError("invalid_input", "Invalid messageDate for inbox receipt")
 		const receipt = { accountId, threadId, ...(messageDate ? { messageDate } : {}), acknowledgedAt: new Date().toISOString() }
 		await this.enqueue(async () => {
 			const store = await readStore()
@@ -2307,14 +2307,14 @@ export class Email extends NinIDEService {
 			const replyCategory = replyByThread.get(key)
 			const reasons: string[] = []
 			let score = 20
-			if (thread.unread) { score += 25; reasons.push("未读") }
-			if (thread.starred) { score += 15; reasons.push("已加星标") }
-			if (thread.labels.some((label) => /important|priority|signal/i.test(label))) { score += 20; reasons.push("重要或 Signal 标签") }
-			if (thread.attachments) { score += 5; reasons.push("包含附件") }
-			if (Date.parse(thread.date) >= now - 24 * 60 * 60 * 1000) { score += 10; reasons.push("最近 24 小时") }
-			if (thread.labels.some((label) => /noise|spam|promotion/i.test(label))) { score -= 40; reasons.push("Noise/促销标签") }
-			if (replyCategory === "needs_reply") { score += 25; reasons.push("待我回复") }
-			if (replyCategory === "waiting_for_reply") { score -= 5; reasons.push("等待对方") }
+			if (thread.unread) { score += 25; reasons.push("Unread") }
+			if (thread.starred) { score += 15; reasons.push("Starred") }
+			if (thread.labels.some((label) => /important|priority|signal/i.test(label))) { score += 20; reasons.push("Important or Signal label") }
+			if (thread.attachments) { score += 5; reasons.push("Has attachments") }
+			if (Date.parse(thread.date) >= now - 24 * 60 * 60 * 1000) { score += 10; reasons.push("Last 24 hours") }
+			if (thread.labels.some((label) => /noise|spam|promotion/i.test(label))) { score -= 40; reasons.push("Noise / promotion label") }
+			if (replyCategory === "needs_reply") { score += 25; reasons.push("Needs reply") }
+			if (replyCategory === "waiting_for_reply") { score -= 5; reasons.push("Waiting for reply") }
 			const category: EmailTriageCategory = thread.labels.some((label) => /noise|spam|promotion/i.test(label)) ? "noise" : replyCategory === "needs_reply" && score >= 75 ? "urgent" : replyCategory === "needs_reply" ? "needs-reply" : replyCategory === "waiting_for_reply" ? "waiting-for-reply" : score >= 60 ? "urgent" : "normal"
 			return { accountId: thread.accountId, threadId: thread.id, subject: thread.subject, sender: thread.from, date: thread.date, category, score: Math.max(0, Math.min(100, score)), reasons, unread: thread.unread, ...(thread.starred === undefined ? {} : { starred: thread.starred }), labels: thread.labels }
 		}).sort((left, right) => right.score - left.score || right.date.localeCompare(left.date))
@@ -2447,7 +2447,7 @@ export class Email extends NinIDEService {
 		const created: EmailActionCenterReminderItem[] = []
 		const skipped: Array<EmailActionCenterReminderItem & { reason: string }> = []
 		let matchedAnalysisCount = 0
-		if (!dryRun) await this.requireConfirmation("批量创建跟进提醒", `确认将 ${analysisIds.length} 个分析的行动项创建为跟进提醒？`, confirmed === true)
+		if (!dryRun) await this.requireConfirmation("Batch create follow-up reminders", `Confirm creating follow-up reminders for ${analysisIds.length} email analyses?`, confirmed === true)
 		for (const analysisId of analysisIds) {
 			const before = await readStore()
 			const target = before.analyses.find((item) => item.id === analysisId)
@@ -2456,7 +2456,7 @@ export class Email extends NinIDEService {
 			for (const [index, action] of target.actions.entries()) {
 				const dueAt = action.dueAt
 				if (!dueAt || !Number.isFinite(Date.parse(dueAt)) || Date.parse(dueAt) <= now) {
-					skipped.push({ analysisId, threadId: target.threadId, accountId: target.accountId, actionIndex: index, content: action.content, ...(action.owner ? { owner: action.owner } : {}), dueAt: dueAt ?? "", reason: "缺少未来的有效 dueAt" })
+					skipped.push({ analysisId, threadId: target.threadId, accountId: target.accountId, actionIndex: index, content: action.content, ...(action.owner ? { owner: action.owner } : {}), dueAt: dueAt ?? "", reason: "Missing valid future dueAt" })
 					continue
 				}
 				const existing = before.reminders.find((item) => item.analysisId === target.id && item.actionIndex === index)
@@ -2468,7 +2468,7 @@ export class Email extends NinIDEService {
 					created.push({ analysisId: target.id, threadId: target.threadId, accountId: target.accountId, actionIndex: index, content: action.content, ...(action.owner ? { owner: action.owner } : {}), dueAt })
 					continue
 				}
-				const reminder = { id: id("email-reminder"), accountId: target.accountId, threadId: target.threadId, description: `邮件行动项：${action.content}${action.owner ? `；负责人：${action.owner}` : ""}`, remindAt: dueAt, analysisId: target.id, actionIndex: index }
+				const reminder = { id: id("email-reminder"), accountId: target.accountId, threadId: target.threadId, description: `Email action: ${action.content}${action.owner ? `; Owner: ${action.owner}` : ""}`, remindAt: dueAt, analysisId: target.id, actionIndex: index }
 				await mutateStore((next) => { next.reminders = [reminder, ...next.reminders].slice(0, 500) })
 				created.push({ analysisId: target.id, threadId: target.threadId, accountId: target.accountId, actionIndex: index, content: action.content, ...(action.owner ? { owner: action.owner } : {}), dueAt, receipt: reminder.id })
 			}
@@ -2537,7 +2537,7 @@ export class Email extends NinIDEService {
 	}
 	async setSenderPolicy(input: EmailSenderPolicyInput, bypassConfirmation = false): Promise<EmailMutationResult> {
 		const provider = this.getProvider();
-		if (input.policy === "block") await this.requireConfirmation("阻断发件人", `确认阻断 ${input.senderEmail} 的后续邮件？`, bypassConfirmation)
+		if (input.policy === "block") await this.requireConfirmation("Block sender", `Confirm blocking future emails from ${input.senderEmail}?`, bypassConfirmation)
 		const updatedAt = new Date().toISOString()
 		await this.enqueue(async () => { const store = await readStore(); store.senderPolicies = [...store.senderPolicies.filter((entry) => !(entry.senderEmail.toLowerCase() === input.senderEmail.toLowerCase() && entry.accountId === input.accountId)), { accountId: input.accountId, senderEmail: input.senderEmail.toLowerCase(), policy: input.policy, updatedAt }]; await writeStore(store) })
 		try {
@@ -2555,9 +2555,9 @@ export class Email extends NinIDEService {
 	}
 	async unsubscribe(input: EmailUnsubscribeInput, bypassConfirmation = false): Promise<EmailUnsubscribeResult> {
 		const provider = this.getProvider()
-		if (!input.accountId || !input.messageId) throw new EmailError("invalid_input", "退订必须指定账户和消息")
-		await this.requireConfirmation("退订邮件列表", "确认调用邮箱 provider 的退订操作？这可能会影响后续邮件接收。", bypassConfirmation)
-		if (!provider.unsubscribe) throw new EmailError("operation_not_supported", "当前邮箱 provider 不支持退订")
+		if (!input.accountId || !input.messageId) throw new EmailError("invalid_input", "Unsubscribe requires both accountId and messageId")
+		await this.requireConfirmation("Unsubscribe from mailing list", "Confirm running the email provider unsubscribe action? Future emails from this sender may stop arriving.", bypassConfirmation)
+		if (!provider.unsubscribe) throw new EmailError("operation_not_supported", "Current email provider does not support unsubscribe")
 		try {
 			const result = await this.enqueue(() => provider.unsubscribe!(input))
 			await this.audit({ accountId: input.accountId, operation: "unsubscribe", status: result.ok ? "completed" : "failed", resourceId: input.messageId, provider: result.provider })
@@ -2582,12 +2582,12 @@ export class Email extends NinIDEService {
 					console.warn(`[ninide-email] shareThread provider call failed; falling back to local`, err instanceof Error ? err.message : err)
 				}
 			}
-		await this.notify("邮件线程已分享", `${input.threadId} 已分享至协作频道 ${input.channelId}`)
+		await this.notify("Email thread shared", `${input.threadId} shared to collaboration channel ${input.channelId}`)
 		return { ok: true, provider: "ninide-local", operation: "share-thread", threadId: input.threadId, receipt: id("local-share") }
 	}
 	async createReminder(input: EmailReminderInput): Promise<EmailMutationResult> {
 		const provider = this.getProvider();
-		if (!Number.isFinite(Date.parse(input.remindAt))) throw new EmailError("invalid_input", "提醒时间必须是有效的 RFC3339 时间")
+		if (!Number.isFinite(Date.parse(input.remindAt))) throw new EmailError("invalid_input", "Reminder time must be a valid RFC3339 timestamp")
 		const reminder = { id: id("email-reminder"), ...input }
 		await this.enqueue(async () => { const store = await readStore(); store.reminders = [reminder, ...store.reminders].slice(0, 500); await writeStore(store) })
 		if (provider.createReminder) {
@@ -2599,7 +2599,7 @@ export class Email extends NinIDEService {
 				console.warn(`[ninide-email] createReminder provider call failed; falling back to local`, err instanceof Error ? err.message : err)
 			}
 		}
-		await this.notify("邮件跟进提醒已创建", `${input.description} · ${input.remindAt}`)
+		await this.notify("Email follow-up reminder created", `${input.description} · ${input.remindAt}`)
 		return { ok: true, provider: "ninide-local", operation: "create-reminder", threadId: input.threadId, receipt: reminder.id }
 	}
 	async moveToProject(input: EmailProjectLinkInput): Promise<EmailMutationResult> {
@@ -2623,8 +2623,8 @@ export class Email extends NinIDEService {
 	}
 	async projectThreads(projectId: string, limit = 50): Promise<EmailProjectThread[]> {
 		const normalizedProjectId = projectId.trim()
-		if (!normalizedProjectId) throw new EmailError("invalid_input", "项目 ID 不能为空")
-		if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new EmailError("invalid_input", "项目邮件数量必须是 1 到 100")
+		if (!normalizedProjectId) throw new EmailError("invalid_input", "Project ID cannot be empty")
+		if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new EmailError("invalid_input", "Project thread limit must be between 1 and 100")
 		await this.queue
 		const store = await readStore()
 		const links = store.projects.filter((entry) => entry.projectId === normalizedProjectId).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)).slice(0, limit)
@@ -2638,7 +2638,7 @@ export class Email extends NinIDEService {
 		return results.filter((item): item is EmailProjectThread => Boolean(item))
 	}
 	private async notify(title: string, body: string): Promise<void> { const notification = this.ctx.get("notification") as { append?: (kind: string, title: string, body?: string, sessionId?: string, severity?: string) => Promise<unknown> } | undefined; if (notification?.append) await notification.append("info", title, body, undefined, "info") }
-	private async dispatchDueReminders(): Promise<void> { const now = Date.now(); const due = await this.enqueue(async () => { const store = await readStore(); const pending = store.reminders.filter((reminder) => !reminder.notifiedAt && Date.parse(reminder.remindAt) <= now); if (!pending.length) return []; const notifiedAt = new Date(now).toISOString(); const ids = new Set(pending.map((reminder) => reminder.id)); store.reminders = store.reminders.map((reminder) => ids.has(reminder.id) ? { ...reminder, notifiedAt } : reminder); await writeStore(store); return pending }); for (const reminder of due) await this.notify("邮件跟进提醒", reminder.description) }
+	private async dispatchDueReminders(): Promise<void> { const now = Date.now(); const due = await this.enqueue(async () => { const store = await readStore(); const pending = store.reminders.filter((reminder) => !reminder.notifiedAt && Date.parse(reminder.remindAt) <= now); if (!pending.length) return []; const notifiedAt = new Date(now).toISOString(); const ids = new Set(pending.map((reminder) => reminder.id)); store.reminders = store.reminders.map((reminder) => ids.has(reminder.id) ? { ...reminder, notifiedAt } : reminder); await writeStore(store); return pending }); for (const reminder of due) await this.notify("Email follow-up reminder", reminder.description) }
 	private async dispatchDueScheduledSends(): Promise<void> {
 		const due = await this.enqueue(async () => { const store = await readStore(); return store.scheduledSends.filter((item) => item.status === "scheduled" && Date.parse(item.scheduledAt) <= Date.now()) })
 		for (const record of due) {
@@ -2646,7 +2646,7 @@ export class Email extends NinIDEService {
 			this.scheduledSendRuns.add(record.id)
 			try {
 				const store = await readStore(); const draft = store.drafts.find((item) => item.id === record.draftId && item.status === "draft")
-				if (!draft || draftFingerprint(draft) !== record.fingerprint) throw new EmailError("confirmation_required", "计划发送草稿内容已变化，已阻止发送")
+				if (!draft || draftFingerprint(draft) !== record.fingerprint) throw new EmailError("confirmation_required", "Scheduled draft content changed; send aborted")
 				await this.sendAuthorizedDraft(draft, "scheduled-send", record.sideEffectIntentId)
 				await this.enqueue(async () => { const next = await readStore(); const item = next.scheduledSends.find((entry) => entry.id === record.id); if (item) item.status = "sent"; await writeStore(next) })
 			} catch (error) {
@@ -2661,14 +2661,14 @@ export class Email extends NinIDEService {
 	async listAttachments(accountId: string, messageId: string): Promise<EmailAttachment[]> {
 		const provider = this.getProvider();
 		await this.requireAccountCapability(accountId, "attachments")
-		if (!provider.listAttachments) throw new EmailError("operation_failed", "当前邮箱 provider 不支持附件读取");
+		if (!provider.listAttachments) throw new EmailError("operation_failed", "Current email provider does not support reading attachments");
 		return provider.listAttachments(accountId, messageId);
 	}
 	async downloadAttachment(accountId: string, attachmentId: string, messageId: string, destinationDir?: string): Promise<EmailAttachmentDownload> {
 		const provider = this.getProvider();
 		await this.requireAccountCapability(accountId, "attachments")
-		if (!provider.downloadAttachment) throw new EmailError("operation_failed", "当前邮箱 provider 不支持附件下载");
-		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "附件下载必须指定用户选择的本地目录");
+		if (!provider.downloadAttachment) throw new EmailError("operation_failed", "Current email provider does not support downloading attachments");
+		if (!destinationDir || !path.isAbsolute(destinationDir)) throw new EmailError("invalid_input", "Attachment download must specify a user-selected local directory");
 		const result = await provider.downloadAttachment(accountId, attachmentId, messageId, destinationDir);
 		let destinationRoot: string;
 		let target: string;
@@ -2676,18 +2676,18 @@ export class Email extends NinIDEService {
 			destinationRoot = await realpath(destinationDir);
 			target = await realpath(result.localPath);
 		} catch {
-			throw new EmailError("operation_failed", "附件 provider 返回的目录或文件不可用");
+			throw new EmailError("operation_failed", "Attachment path returned by provider is unavailable");
 		}
 		const root = destinationRoot.endsWith(path.sep) ? destinationRoot : `${destinationRoot}${path.sep}`;
-		if (target === destinationRoot || !target.startsWith(root)) throw new EmailError("operation_failed", "附件 provider 返回的路径超出用户选择的目录");
+		if (target === destinationRoot || !target.startsWith(root)) throw new EmailError("operation_failed", "Attachment path returned by provider escaped the user-selected directory");
 		return result;
 	}
 	async prepareProcessingPlan(input: EmailProcessingPlanInput): Promise<EmailProcessingPlan> {
-		if (!Array.isArray(input.operations) || input.operations.length === 0 || input.operations.length > 20) throw new EmailError("invalid_input", "邮件处理计划必须包含 1 到 20 个操作")
+		if (!Array.isArray(input.operations) || input.operations.length === 0 || input.operations.length > 20) throw new EmailError("invalid_input", "Email processing plan must contain 1 to 20 operations")
 		const operations = input.operations.map((operation) => {
-			if (!operation || !operation.accountId || !Array.isArray(operation.threadIds) || operation.threadIds.length === 0 || operation.threadIds.length > 100) throw new EmailError("invalid_input", "邮件处理计划的账户和线程不能为空，单项最多 100 个线程")
-			if (["trash", "spam"].includes(operation.kind)) throw new EmailError("invalid_input", "AI 处理计划禁止删除或标记垃圾邮件")
-			if (operation.kind === "label" && !operation.labelId) throw new EmailError("invalid_input", "标签处理计划必须指定 labelId")
+			if (!operation || !operation.accountId || !Array.isArray(operation.threadIds) || operation.threadIds.length === 0 || operation.threadIds.length > 100) throw new EmailError("invalid_input", "Email processing plan operation must specify accountId and 1 to 100 threadIds")
+			if (["trash", "spam"].includes(operation.kind)) throw new EmailError("invalid_input", "AI processing plan cannot delete or mark messages as spam")
+			if (operation.kind === "label" && !operation.labelId) throw new EmailError("invalid_input", "Label operation in processing plan must specify labelId")
 			return { ...operation, threadIds: [...new Set(operation.threadIds)], ...(operation.rationale ? { rationale: operation.rationale.slice(0, 500) } : {}) }
 		})
 		for (const operation of operations) await this.requireManagementOperation(operation.accountId, { accountId: operation.accountId, threadId: operation.threadIds[0]!, threadIds: operation.threadIds, kind: operation.kind, labelId: operation.labelId, value: operation.value, snoozeUntil: operation.snoozeUntil, dryRun: true })
@@ -2702,9 +2702,9 @@ export class Email extends NinIDEService {
 		await this.expireProcessingPlans()
 		const store = await readStore()
 		const plan = store.processingPlans.find((item) => item.id === planId)
-		if (!plan || plan.status !== "pending") throw new EmailError("invalid_input", `处理计划不可确认: ${planId}`)
-		if (Date.parse(plan.expiresAt) <= Date.now()) throw new EmailError("confirmation_required", "处理计划已过期，请重新生成预览")
-		await this.requireConfirmation("执行 AI 邮件处理计划", `确认处理 ${plan.operations.reduce((total, operation) => total + operation.threadIds.length, 0)} 个线程？`, bypassConfirmation)
+		if (!plan || plan.status !== "pending") throw new EmailError("invalid_input", `Processing plan cannot be confirmed: ${planId}`)
+		if (Date.parse(plan.expiresAt) <= Date.now()) throw new EmailError("confirmation_required", "Processing plan has expired; generate a new preview")
+		await this.requireConfirmation("Execute AI email processing plan", `Confirm processing ${plan.operations.reduce((total, operation) => total + operation.threadIds.length, 0)} thread(s)?`, bypassConfirmation)
 		const token = `email-plan:${randomUUID()}`
 		this.processingPlanTokens.set(token, { planId, fingerprint: processingPlanFingerprint(plan.operations) })
 		await this.audit({ accountId: plan.operations[0]!.accountId, operation: "processing-plan", status: "confirmed", resourceId: plan.id, provider: this.getProvider().name })
@@ -2713,12 +2713,12 @@ export class Email extends NinIDEService {
 	async executeProcessingPlan(planId: string, confirmationToken: string): Promise<EmailProcessingPlan> {
 		await this.expireProcessingPlans()
 		const token = this.processingPlanTokens.get(confirmationToken)
-		if (!token || token.planId !== planId) throw new EmailError("confirmation_required", "处理计划必须先经过用户确认")
+		if (!token || token.planId !== planId) throw new EmailError("confirmation_required", "Processing plan must be confirmed by the user first")
 		this.processingPlanTokens.delete(confirmationToken)
 		const store = await readStore()
 		const plan = store.processingPlans.find((item) => item.id === planId)
-		if (!plan || plan.status !== "pending") throw new EmailError("invalid_input", `处理计划不可执行: ${planId}`)
-		if (Date.parse(plan.expiresAt) <= Date.now() || processingPlanFingerprint(plan.operations) !== token.fingerprint) throw new EmailError("confirmation_required", "处理计划已过期或内容已变化，请重新确认")
+		if (!plan || plan.status !== "pending") throw new EmailError("invalid_input", `Processing plan cannot be executed: ${planId}`)
+		if (Date.parse(plan.expiresAt) <= Date.now() || processingPlanFingerprint(plan.operations) !== token.fingerprint) throw new EmailError("confirmation_required", "Processing plan expired or changed; please reconfirm")
 		const results: EmailMutationResult[] = []
 		try {
 			for (const operation of plan.operations) results.push(await this.update({ accountId: operation.accountId, threadId: operation.threadIds[0]!, threadIds: operation.threadIds, kind: operation.kind, labelId: operation.labelId, value: operation.value, snoozeUntil: operation.snoozeUntil }, true))
@@ -2736,8 +2736,8 @@ export class Email extends NinIDEService {
 		await this.expireProcessingPlans()
 		const store = await readStore()
 		const plan = store.processingPlans.find((item) => item.id === planId)
-		if (!plan) throw new EmailError("invalid_input", `处理计划不存在: ${planId}`)
-		if (plan.status !== "pending") throw new EmailError("invalid_input", `处理计划不可取消: ${planId}`)
+		if (!plan) throw new EmailError("invalid_input", `Processing plan does not exist: ${planId}`)
+		if (plan.status !== "pending") throw new EmailError("invalid_input", `Processing plan cannot be cancelled: ${planId}`)
 		for (const token of [...this.processingPlanTokens.entries()]) if (token[1].planId === planId) this.processingPlanTokens.delete(token[0])
 		plan.status = "cancelled"
 		await this.enqueue(async () => { const next = await readStore(); const item = next.processingPlans.find((entry) => entry.id === planId); if (item) Object.assign(item, plan); await writeStore(next) })
@@ -2745,18 +2745,18 @@ export class Email extends NinIDEService {
 		return plan
 	}
 	async processingPlans(): Promise<EmailProcessingPlan[]> { await this.expireProcessingPlans(); await this.queue; return (await readStore()).processingPlans }
-	async update(input: EmailMutationInput, bypassConfirmation = false): Promise<EmailMutationResult> { const provider = this.getProvider(); const threadIds = [...new Set(input.threadIds?.length ? input.threadIds : [input.threadId])]; if (input.kind === "trash" || input.kind === "spam") await this.requireConfirmation(input.kind === "trash" ? "删除邮件" : "标记垃圾邮件", `确认${input.kind === "trash" ? "删除" : "标记垃圾邮件"}线程 ${input.threadId}？`, bypassConfirmation); if (input.kind === "snooze") { if (!input.snoozeUntil || !Number.isFinite(Date.parse(input.snoozeUntil)) || Date.parse(input.snoozeUntil) <= Date.now()) throw new EmailError("invalid_input", "延后时间必须是未来的有效 RFC3339 时间"); } if (input.dryRun) return { ok: true, provider: provider.name, operation: input.kind, threadId: input.threadId, dryRun: true, matched: threadIds.length, sampleIds: threadIds.slice(0, Math.min(input.sampleLimit ?? 5, 20)) }; await this.requireManagementOperation(input.accountId, input); try { const result = await this.enqueue(() => provider.update({ ...input, threadIds })); await this.audit({ accountId: input.accountId, operation: input.kind, status: result.ok ? "completed" : "failed", resourceId: input.threadId, provider: provider.name }); return result; } catch (error) { await this.audit({ accountId: input.accountId, operation: input.kind, status: "failed", resourceId: input.threadId, provider: provider.name, error: error instanceof Error ? error.message.slice(0, 240) : "provider failure" }); throw error; } }
+	async update(input: EmailMutationInput, bypassConfirmation = false): Promise<EmailMutationResult> { const provider = this.getProvider(); const threadIds = [...new Set(input.threadIds?.length ? input.threadIds : [input.threadId])]; if (input.kind === "trash" || input.kind === "spam") await this.requireConfirmation(input.kind === "trash" ? "Delete email" : "Mark as spam", `Confirm ${input.kind === "trash" ? "deleting" : "marking as spam"} thread ${input.threadId}?`, bypassConfirmation); if (input.kind === "snooze") { if (!input.snoozeUntil || !Number.isFinite(Date.parse(input.snoozeUntil)) || Date.parse(input.snoozeUntil) <= Date.now()) throw new EmailError("invalid_input", "snoozeUntil must be a valid future RFC3339 timestamp"); } if (input.dryRun) return { ok: true, provider: provider.name, operation: input.kind, threadId: input.threadId, dryRun: true, matched: threadIds.length, sampleIds: threadIds.slice(0, Math.min(input.sampleLimit ?? 5, 20)) }; await this.requireManagementOperation(input.accountId, input); try { const result = await this.enqueue(() => provider.update({ ...input, threadIds })); await this.audit({ accountId: input.accountId, operation: input.kind, status: result.ok ? "completed" : "failed", resourceId: input.threadId, provider: provider.name }); return result; } catch (error) { await this.audit({ accountId: input.accountId, operation: input.kind, status: "failed", resourceId: input.threadId, provider: provider.name, error: error instanceof Error ? error.message.slice(0, 240) : "provider failure" }); throw error; } }
 	async createDraft(input: EmailComposeInput): Promise<EmailDraft> { await this.requireAccountCapability(input.accountId, "write"); await validateDraftAttachments(input.attachments ?? []); const safeInput: EmailComposeInput = { ...input, ...(input.bodyHtml === undefined ? {} : { bodyHtml: sanitizeDraftHtml(input.bodyHtml) }) }; const providerDraft = await this.getProvider().createDraft(safeInput); const draft: EmailDraft = { ...providerDraft, body: safeInput.body, ...(providerDraft.bodyHtml === undefined && safeInput.bodyHtml !== undefined ? { bodyHtml: safeInput.bodyHtml } : {}), ...(providerDraft.bodyHtml !== undefined ? { bodyHtml: sanitizeDraftHtml(providerDraft.bodyHtml) } : {}) }; await this.enqueue(async () => { const store = await readStore(); store.drafts = [draft, ...store.drafts.filter((item) => item.id !== draft.id)].slice(0, 200); await writeStore(store) }); await this.audit({ accountId: input.accountId, operation: "create-draft", status: "completed", resourceId: draft.id, provider: this.getProvider().name }); return draft }
 	private validateSchedule(draft: EmailDraft | undefined, scheduledAt: string): { timestamp: number; draft: EmailDraft } {
 		const timestamp = Date.parse(scheduledAt)
-		if (!Number.isFinite(timestamp) || timestamp <= Date.now()) throw new EmailError("invalid_input", "计划发送时间必须是未来的有效 RFC3339 时间")
-		if (!draft || draft.status !== "draft") throw new EmailError("invalid_input", `可计划发送草稿不存在: ${draft?.id ?? "unknown"}`)
+		if (!Number.isFinite(timestamp) || timestamp <= Date.now()) throw new EmailError("invalid_input", "Scheduled send time must be a valid future RFC3339 timestamp")
+		if (!draft || draft.status !== "draft") throw new EmailError("invalid_input", `Schedulable draft does not exist: ${draft?.id ?? "unknown"}`)
 		return { timestamp, draft }
 	}
 	async prepareScheduleSend(draftId: string, scheduledAt: string, bypassConfirmation = false): Promise<string> {
 		const store = await readStore()
 		const { timestamp, draft } = this.validateSchedule(store.drafts.find((item) => item.id === draftId), scheduledAt)
-		await this.requireConfirmation("计划发送", `确认在 ${new Date(timestamp).toLocaleString()} 发送草稿 ${draft.id}？`, bypassConfirmation)
+		await this.requireConfirmation("Schedule email send", `Confirm sending draft ${draft.id} at ${new Date(timestamp).toLocaleString()}?`, bypassConfirmation)
 		const normalizedAt = new Date(timestamp).toISOString()
 		const token = `schedule:${randomUUID()}`
 		const sideEffectIntentId = this.createSendIntent(draft, normalizedAt)
@@ -2769,7 +2769,7 @@ export class Email extends NinIDEService {
 		const draft = store.drafts.find((item) => item.id === draftId && item.status === "draft")
 		const { timestamp: normalizedTimestamp, draft: validatedDraft } = this.validateSchedule(draft, scheduledAt)
 		const token = confirmationToken ? this.scheduleTokens.get(confirmationToken) : undefined
-		if (!token || token.draftId !== draftId || token.scheduledAt !== new Date(normalizedTimestamp).toISOString() || token.fingerprint !== draftFingerprint(validatedDraft)) throw new EmailError("confirmation_required", "计划发送必须先经过用户确认，且草稿或时间变化后需要重新确认")
+		if (!token || token.draftId !== draftId || token.scheduledAt !== new Date(normalizedTimestamp).toISOString() || token.fingerprint !== draftFingerprint(validatedDraft)) throw new EmailError("confirmation_required", "Scheduled send requires user confirmation and must be reconfirmed if the draft or time changes")
 		this.scheduleTokens.delete(confirmationToken!)
 		const record: EmailScheduledSend = { id: id("email-scheduled-send"), draftId, accountId: validatedDraft.accountId, scheduledAt: new Date(normalizedTimestamp).toISOString(), fingerprint: draftFingerprint(validatedDraft), status: "scheduled", createdAt: new Date().toISOString(), ...(token.sideEffectIntentId ? { sideEffectIntentId: token.sideEffectIntentId } : {}) }
 		await this.enqueue(async () => { const next = await readStore(); next.scheduledSends = [record, ...next.scheduledSends.filter((item) => item.draftId !== draftId || item.status !== "scheduled")].slice(0, 200); await writeStore(next) })
@@ -2786,7 +2786,7 @@ export class Email extends NinIDEService {
 			try {
 				const store = await readStore()
 				const draft = store.drafts.find((item) => item.id === record.draftId && item.status === "draft")
-				if (!draft || draftFingerprint(draft) !== record.fingerprint) throw new EmailError("confirmation_required", "撤回窗口内草稿内容已变化，已阻止发送")
+				if (!draft || draftFingerprint(draft) !== record.fingerprint) throw new EmailError("confirmation_required", "Draft content changed during undo window; send aborted")
 				await this.sendAuthorizedDraft(draft, "send-draft", record.sideEffectIntentId)
 				await this.enqueue(async () => { const next = await readStore(); const item = next.pendingSends.find((entry) => entry.id === record.id); if (item) item.status = "sent"; await writeStore(next) })
 			} catch (error) {
@@ -2796,10 +2796,10 @@ export class Email extends NinIDEService {
 		}
 	}
 	async cancelScheduledSend(scheduleId: string): Promise<void> {
-		await this.enqueue(async () => { const store = await readStore(); const record = store.scheduledSends.find((item) => item.id === scheduleId && item.status === "scheduled"); if (!record) throw new EmailError("invalid_input", `计划发送不存在: ${scheduleId}`); record.status = "cancelled"; await writeStore(store); if (record.sideEffectIntentId) this.collaborationRuntime()?.cancelSideEffectIntent?.(record.sideEffectIntentId, "计划发送已取消"); await this.audit({ accountId: record.accountId, operation: "cancel-schedule-send", status: "completed", resourceId: record.draftId, provider: this.getProvider().name }) })
+		await this.enqueue(async () => { const store = await readStore(); const record = store.scheduledSends.find((item) => item.id === scheduleId && item.status === "scheduled"); if (!record) throw new EmailError("invalid_input", `Scheduled send does not exist: ${scheduleId}`); record.status = "cancelled"; await writeStore(store); if (record.sideEffectIntentId) this.collaborationRuntime()?.cancelSideEffectIntent?.(record.sideEffectIntentId, "Scheduled send cancelled"); await this.audit({ accountId: record.accountId, operation: "cancel-schedule-send", status: "completed", resourceId: record.draftId, provider: this.getProvider().name }) })
 	}
 	async cancelPendingSend(pendingId: string): Promise<void> {
-		await this.enqueue(async () => { const store = await readStore(); const record = store.pendingSends.find((item) => item.id === pendingId && item.status === "pending"); if (!record) throw new EmailError("invalid_input", `撤回发送不存在或已提交: ${pendingId}`); if (Date.parse(record.sendAt) <= Date.now()) throw new EmailError("operation_failed", "撤回窗口已结束"); record.status = "cancelled"; await writeStore(store); if (record.sideEffectIntentId) this.collaborationRuntime()?.cancelSideEffectIntent?.(record.sideEffectIntentId, "邮件已在撤回窗口内取消"); await this.audit({ accountId: record.accountId, operation: "undo-send", status: "completed", resourceId: record.draftId, provider: this.getProvider().name }) })
+		await this.enqueue(async () => { const store = await readStore(); const record = store.pendingSends.find((item) => item.id === pendingId && item.status === "pending"); if (!record) throw new EmailError("invalid_input", `Pending send not found or already sent: ${pendingId}`); if (Date.parse(record.sendAt) <= Date.now()) throw new EmailError("operation_failed", "Undo window has expired"); record.status = "cancelled"; await writeStore(store); if (record.sideEffectIntentId) this.collaborationRuntime()?.cancelSideEffectIntent?.(record.sideEffectIntentId, "Email cancelled within undo window"); await this.audit({ accountId: record.accountId, operation: "undo-send", status: "completed", resourceId: record.draftId, provider: this.getProvider().name }) })
 	}
 	private async sendAuthorizedDraft(draft: EmailDraft, operation: "send-draft" | "scheduled-send", sideEffectIntentId?: string): Promise<EmailMutationResult> {
 		const provider = this.getProvider()
@@ -2808,7 +2808,7 @@ export class Email extends NinIDEService {
 		const runtime = this.collaborationRuntime()
 		let consumed = false
 		try {
-			if (runtime && !sideEffectIntentId) throw new EmailError("confirmation_required", "邮件发送缺少协作授权意图")
+			if (runtime && !sideEffectIntentId) throw new EmailError("confirmation_required", "Email send is missing collaboration authorization intent")
 			if (runtime && sideEffectIntentId) { runtime.consumeSideEffectIntent(sideEffectIntentId, draftFingerprint(draft)); consumed = true }
 			const safeDraft = draft.bodyHtml === undefined ? draft : { ...draft, bodyHtml: sanitizeDraftHtml(draft.bodyHtml), body: sanitizeDraftHtml(draft.bodyHtml) }
 			const result = await this.enqueue(() => provider.sendDraft(safeDraft))
@@ -2827,8 +2827,8 @@ export class Email extends NinIDEService {
 	async prepareSend(draftId: string, bypassConfirmation = false): Promise<string> {
 		const store = await readStore();
 		const draft = store.drafts.find((item) => item.id === draftId);
-		if (!draft || draft.status !== "draft") throw new EmailError("invalid_input", `可发送草稿不存在: ${draftId}`);
-		await this.requireConfirmation("发送邮件", `确认发送草稿 ${draft.id}？`, bypassConfirmation)
+		if (!draft || draft.status !== "draft") throw new EmailError("invalid_input", `Sendable draft does not exist: ${draftId}`);
+		await this.requireConfirmation("Send email", `Confirm sending draft ${draft.id}?`, bypassConfirmation)
 		const token = `send:${randomUUID()}`;
 		const sideEffectIntentId = this.createSendIntent(draft);
 		this.sendTokens.set(token, { draftId, fingerprint: draftFingerprint(draft), ...(sideEffectIntentId ? { sideEffectIntentId } : {}) });
@@ -2837,21 +2837,21 @@ export class Email extends NinIDEService {
 	}
 	async sendDraft(draftId: string, confirmationToken?: string): Promise<EmailMutationResult> {
 		const token = confirmationToken ? this.sendTokens.get(confirmationToken) : undefined;
-		if (!token || token.draftId !== draftId) throw new EmailError("confirmation_required", "发送邮件必须先经过用户确认");
+		if (!token || token.draftId !== draftId) throw new EmailError("confirmation_required", "Sending email requires user confirmation first");
 		this.sendTokens.delete(confirmationToken!);
 		const store = await readStore(); const draft = store.drafts.find((item) => item.id === draftId);
-		if (!draft) throw new EmailError("invalid_input", `草稿不存在: ${draftId}`);
-		if (draftFingerprint(draft) !== token.fingerprint) throw new EmailError("confirmation_required", "草稿内容已变化，请重新确认后发送");
+		if (!draft) throw new EmailError("invalid_input", `Draft does not exist: ${draftId}`);
+		if (draftFingerprint(draft) !== token.fingerprint) throw new EmailError("confirmation_required", "Draft content changed; please reconfirm before sending");
 		return this.sendAuthorizedDraft(draft, "send-draft", token.sideEffectIntentId)
 	}
 	async queueSend(draftId: string, confirmationToken: string, undoWindowMs = 5_000): Promise<EmailPendingSend> {
-		if (!Number.isInteger(undoWindowMs) || undoWindowMs < 1_000 || undoWindowMs > 30_000) throw new EmailError("invalid_input", "撤回窗口必须是 1000 到 30000 毫秒")
+		if (!Number.isInteger(undoWindowMs) || undoWindowMs < 1_000 || undoWindowMs > 30_000) throw new EmailError("invalid_input", "Undo window must be between 1000 and 30000 ms")
 		const token = this.sendTokens.get(confirmationToken)
-		if (!token || token.draftId !== draftId) throw new EmailError("confirmation_required", "发送邮件必须先经过用户确认")
+		if (!token || token.draftId !== draftId) throw new EmailError("confirmation_required", "Sending email requires user confirmation first")
 		this.sendTokens.delete(confirmationToken)
 		const store = await readStore(); const draft = store.drafts.find((item) => item.id === draftId && item.status === "draft")
-		if (!draft) throw new EmailError("invalid_input", `草稿不存在: ${draftId}`)
-		if (draftFingerprint(draft) !== token.fingerprint) throw new EmailError("confirmation_required", "草稿内容已变化，请重新确认后发送")
+		if (!draft) throw new EmailError("invalid_input", `Draft does not exist: ${draftId}`)
+		if (draftFingerprint(draft) !== token.fingerprint) throw new EmailError("confirmation_required", "Draft content changed; please reconfirm before sending")
 		const record: EmailPendingSend = { id: id("email-pending-send"), draftId, accountId: draft.accountId, sendAt: new Date(Date.now() + undoWindowMs).toISOString(), fingerprint: token.fingerprint, status: "pending", createdAt: new Date().toISOString(), ...(token.sideEffectIntentId ? { sideEffectIntentId: token.sideEffectIntentId } : {}) }
 		await this.enqueue(async () => { const next = await readStore(); next.pendingSends = [record, ...next.pendingSends.filter((item) => item.draftId !== draftId && item.status === "pending")].slice(0, 200); await writeStore(next) })
 		await this.audit({ accountId: draft.accountId, operation: "send-draft", status: "requested", resourceId: draft.id, provider: this.getProvider().name })
@@ -2859,33 +2859,33 @@ export class Email extends NinIDEService {
 	}
 	async auditLog(): Promise<EmailAuditEntry[]> { await this.queue; return (await readStore()).audit }
 	async saveAnalysis(input: EmailAnalysisSaveInput): Promise<EmailAnalysisRecord> {
-		if (typeof input.confidence !== "number" || !Number.isFinite(input.confidence) || input.confidence < 0 || input.confidence > 1) throw new EmailError("invalid_input", "confidence 必须是 0 到 1 之间的数字")
+		if (typeof input.confidence !== "number" || !Number.isFinite(input.confidence) || input.confidence < 0 || input.confidence > 1) throw new EmailError("invalid_input", "confidence must be a number between 0 and 1")
 		const confidence = input.confidence
 		const facts = analysisFacts(input.facts)
 		const actions = analysisActions(input.actions)
 		const risks = analysisFacts(input.risks)
 		const replyDraft = analysisReplyDraft(input.replyDraft)
 		const meetingProposal = analysisMeetingProposal(input.meetingProposal)
-		if ([...facts, ...risks].some((item) => item.citations.length === 0) || actions.some((item) => item.citations.length === 0) || (replyDraft !== undefined && replyDraft.citations.length === 0) || (meetingProposal !== undefined && meetingProposal.citations.length === 0)) throw new EmailError("invalid_input", "AI 分析事实、行动项、风险、回复草稿和会议提案必须包含来源消息引用")
+		if ([...facts, ...risks].some((item) => item.citations.length === 0) || actions.some((item) => item.citations.length === 0) || (replyDraft !== undefined && replyDraft.citations.length === 0) || (meetingProposal !== undefined && meetingProposal.citations.length === 0)) throw new EmailError("invalid_input", "AI analysis facts, actions, risks, reply draft, and meeting proposal must include source message citations")
 		const citationIds = [...new Set([...analysisCitationIds(facts, actions, risks, replyDraft), ...(meetingProposal?.citations.map((citation) => citation.messageId) ?? [])])]
 		if (citationIds.length) {
 			const sourceThread = await this.thread(input.accountId, input.threadId)
 			const sourceMessages = new Map(sourceThread.messages.map((message) => [message.id, message]))
 			const missing = citationIds.filter((messageId) => !sourceMessages.has(messageId))
-			if (missing.length) throw new EmailError("invalid_input", `AI 分析引用不属于当前邮件线程: ${missing.slice(0, 3).join(", ")}`)
+			if (missing.length) throw new EmailError("invalid_input", `AI analysis citation does not belong to the current email thread: ${missing.slice(0, 3).join(", ")}`)
 			const citations = [...facts.flatMap((item) => item.citations), ...actions.flatMap((item) => item.citations), ...risks.flatMap((item) => item.citations), ...(replyDraft ? replyDraft.citations : []), ...(meetingProposal?.citations ?? [])]
 			const invalidQuote = citations.find((citation) => citation.quote && !citationQuoteMatches(sourceMessages.get(citation.messageId)!, citation.quote))
-			if (invalidQuote) throw new EmailError("invalid_input", `AI 分析引用摘录不属于消息正文: ${invalidQuote.messageId}`)
+			if (invalidQuote) throw new EmailError("invalid_input", `AI analysis quote excerpt does not belong to message body: ${invalidQuote.messageId}`)
 		}
 		const contextCitations = analysisContextCitationEntries(facts, actions, risks, replyDraft)
 		if (contextCitations.length) {
-			if (!this.knowledgeContextValidator) throw new EmailError("invalid_input", "AI 分析包含知识库引用，但当前运行时没有可用的知识库校验器")
+			if (!this.knowledgeContextValidator) throw new EmailError("invalid_input", "AI analysis includes knowledge base citations, but no knowledge base validator is available")
 			for (const citation of contextCitations) {
 				try {
 					const validated = await this.knowledgeContextValidator.validate({ sourceId: citation.sourceId, ...(citation.sourcePath ? { sourcePath: citation.sourcePath } : {}), ...(citation.quote ? { quote: citation.quote } : {}) })
 					Object.assign(citation, validated)
 				} catch (error) {
-					throw new EmailError("invalid_input", `知识库引用未通过校验: ${error instanceof Error ? error.message : "来源不可用"}`)
+					throw new EmailError("invalid_input", `Knowledge base citation failed validation: ${error instanceof Error ? error.message : "source unavailable"}`)
 				}
 			}
 		}
@@ -2933,7 +2933,7 @@ export class Email extends NinIDEService {
 	async reviewAnalysis(input: EmailAnalysisReviewInput): Promise<EmailAnalysisRecord> {
 		const store = await readStore()
 		const target = store.analyses.find((item) => item.id === input.id)
-		if (!target) throw new EmailError("invalid_input", `邮件分析不存在: ${input.id}`)
+		if (!target) throw new EmailError("invalid_input", `Email analysis does not exist: ${input.id}`)
 		target.review = input.review
 		target.reviewedAt = new Date().toISOString()
 		if (input.reviewNote) target.reviewNote = input.reviewNote
@@ -2945,7 +2945,7 @@ export class Email extends NinIDEService {
 		 
 		const target = await mutateStore((store) => {
 			const found = store.analyses.find((item) => item.id === input.id)
-			if (!found) throw new EmailError("invalid_input", `邮件分析不存在: ${input.id}`)
+			if (!found) throw new EmailError("invalid_input", `Email analysis does not exist: ${input.id}`)
 			if (input.linkedDraftId !== undefined) found.linkedDraftId = input.linkedDraftId
 			if (input.linkedReminderId !== undefined) found.linkedReminderId = input.linkedReminderId
 			if (input.linkedReminderIds !== undefined) found.linkedReminderIds = [...new Set(input.linkedReminderIds)]
@@ -2962,22 +2962,22 @@ export class Email extends NinIDEService {
 	async createRemindersFromAnalysis(input: EmailAnalysisReminderInput): Promise<EmailAnalysisReminderResult> {
 		const store = await readStore()
 		const target = store.analyses.find((item) => item.id === input.analysisId)
-		if (!target) throw new EmailError("invalid_input", `邮件分析不存在: ${input.analysisId}`)
-		if (target.kind !== "actions" || target.actions.length === 0) throw new EmailError("invalid_input", "只有包含行动项的分析才能创建提醒")
-		if (target.review === "dismissed") throw new EmailError("operation_failed", "已驳回的分析不能创建提醒")
+		if (!target) throw new EmailError("invalid_input", `Email analysis does not exist: ${input.analysisId}`)
+		if (target.kind !== "actions" || target.actions.length === 0) throw new EmailError("invalid_input", "Only analyses containing action items can create reminders")
+		if (target.review === "dismissed") throw new EmailError("operation_failed", "Dismissed analyses cannot create reminders")
 		const indexes = input.actionIndexes === undefined ? target.actions.map((_, index) => index) : [...new Set(input.actionIndexes)]
-		if (!indexes.length || indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= target.actions.length)) throw new EmailError("invalid_input", "提醒行动项索引无效")
+		if (!indexes.length || indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= target.actions.length)) throw new EmailError("invalid_input", "Invalid action index for reminder")
 		const selected = indexes.map((index) => target.actions[index]!)
-		if (selected.some((action) => !action.dueAt || !Number.isFinite(Date.parse(action.dueAt)) || Date.parse(action.dueAt) <= Date.now())) throw new EmailError("invalid_input", "每个行动项都必须包含未来的有效 dueAt 才能创建提醒")
-		await this.requireConfirmation("创建跟进提醒", `确认将 ${selected.length} 个邮件行动项创建为跟进提醒？`, input.confirmed === true)
+		if (selected.some((action) => !action.dueAt || !Number.isFinite(Date.parse(action.dueAt)) || Date.parse(action.dueAt) <= Date.now())) throw new EmailError("invalid_input", "Every action item must have a valid future dueAt to create a reminder")
+		await this.requireConfirmation("Create follow-up reminders", `Confirm creating follow-up reminders for ${selected.length} email action item(s)?`, input.confirmed === true)
 		const prepared = await this.enqueue(async () => {
 			const next = await readStore()
 			const current = next.analyses.find((item) => item.id === input.analysisId)
-			if (!current) throw new EmailError("invalid_input", `邮件分析不存在: ${input.analysisId}`)
-			if (current.kind !== "actions" || current.actions.length === 0 || current.review === "dismissed") throw new EmailError("operation_failed", "当前分析状态已变化，不能创建提醒")
-			if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= current.actions.length)) throw new EmailError("invalid_input", "提醒行动项索引无效")
+			if (!current) throw new EmailError("invalid_input", `Email analysis does not exist: ${input.analysisId}`)
+			if (current.kind !== "actions" || current.actions.length === 0 || current.review === "dismissed") throw new EmailError("operation_failed", "Analysis status changed; cannot create reminders")
+			if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= current.actions.length)) throw new EmailError("invalid_input", "Invalid action index for reminder")
 			const currentSelected = indexes.map((index) => current.actions[index]!)
-			if (currentSelected.some((action) => !action.dueAt || !Number.isFinite(Date.parse(action.dueAt)) || Date.parse(action.dueAt) <= Date.now())) throw new EmailError("invalid_input", "每个行动项都必须包含未来的有效 dueAt 才能创建提醒")
+			if (currentSelected.some((action) => !action.dueAt || !Number.isFinite(Date.parse(action.dueAt)) || Date.parse(action.dueAt) <= Date.now())) throw new EmailError("invalid_input", "Every action item must have a valid future dueAt to create a reminder")
 			const reminders: EmailMutationResult[] = []
 			const newIndexes: number[] = []
 			for (const index of indexes) {
@@ -2987,7 +2987,7 @@ export class Email extends NinIDEService {
 					reminders.push({ ok: true, provider: "ninide-local", operation: "create-reminder", threadId: current.threadId, receipt: existing.id })
 					continue
 				}
-				const reminder = { id: id("email-reminder"), accountId: current.accountId, threadId: current.threadId, description: `邮件行动项：${action.content}${action.owner ? `；负责人：${action.owner}` : ""}`, remindAt: action.dueAt!, analysisId: current.id, actionIndex: index }
+				const reminder = { id: id("email-reminder"), accountId: current.accountId, threadId: current.threadId, description: `Email action: ${action.content}${action.owner ? `; Owner: ${action.owner}` : ""}`, remindAt: action.dueAt!, analysisId: current.id, actionIndex: index }
 				next.reminders = [reminder, ...next.reminders].slice(0, 500)
 				newIndexes.push(index)
 				reminders.push({ ok: true, provider: "ninide-local", operation: "create-reminder", threadId: current.threadId, receipt: reminder.id })
@@ -3004,12 +3004,12 @@ export class Email extends NinIDEService {
 			const action = prepared.result.analysis.actions[index]!
 			try {
 				const provider = this.getProvider()
-				if (provider.createReminder) await this.enqueue(() => provider.createReminder!({ accountId: prepared.result.analysis.accountId, threadId: prepared.result.analysis.threadId, description: `邮件行动项：${action.content}${action.owner ? `；负责人：${action.owner}` : ""}`, remindAt: action.dueAt! }))
+				if (provider.createReminder) await this.enqueue(() => provider.createReminder!({ accountId: prepared.result.analysis.accountId, threadId: prepared.result.analysis.threadId, description: `Email action: ${action.content}${action.owner ? `; Owner: ${action.owner}` : ""}`, remindAt: action.dueAt! }))
 			} catch (err) {
 				console.warn(`[ninide-email] analysis-create-reminders loop iteration failed (action ${index})`, err instanceof Error ? err.message : err)
 			}
 		}
-		for (const reminder of prepared.result.reminders) await this.notify("邮件跟进提醒已创建", `${reminder.threadId} · ${reminder.receipt ?? ""}`)
+		for (const reminder of prepared.result.reminders) await this.notify("Email follow-up reminder created", `${reminder.threadId} · ${reminder.receipt ?? ""}`)
 		await this.audit({ accountId: prepared.result.analysis.accountId, operation: "analysis-create-reminders", status: "completed", resourceId: prepared.result.analysis.threadId, provider: "ninide-local" })
 		return prepared.result
 	}
@@ -3026,19 +3026,19 @@ export class Email extends NinIDEService {
 		return this.registry.readiness()
 	}
 	async registrySetEnabled(id: string, enabled: boolean): Promise<EmailConnection> {
-		if (!this.registry) throw new EmailError("operation_failed", "邮箱连接注册表未注入")
+		if (!this.registry) throw new EmailError("operation_failed", "Email connection registry is not injected")
 		const connection = await this.registry.setEnabled(id, enabled)
 		await this.persistRegistryConnection(connection)
 		return connection
 	}
 	async registryReauthorize(id: string): Promise<EmailConnection> {
-		if (!this.registry) throw new EmailError("operation_failed", "邮箱连接注册表未注入")
+		if (!this.registry) throw new EmailError("operation_failed", "Email connection registry is not injected")
 		const connection = await this.registry.reauthorize(id)
 		await this.persistRegistryConnection(connection)
 		return connection
 	}
 	async registryRegister(input: EmailRegistryRegisterInput): Promise<EmailConnection> {
-		if (!this.registry) throw new EmailError("operation_failed", "邮箱连接注册表未注入")
+		if (!this.registry) throw new EmailError("operation_failed", "Email connection registry is not injected")
 		const id = input.id?.trim() || `email-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 		const connection = this.registry.register({
 			id,
@@ -3056,7 +3056,7 @@ export class Email extends NinIDEService {
 		return persisted
 	}
 	async registryRemove(id: string): Promise<{ id: string; removed: boolean }> {
-		if (!this.registry) throw new EmailError("operation_failed", "邮箱连接注册表未注入")
+		if (!this.registry) throw new EmailError("operation_failed", "Email connection registry is not injected")
 		const removed = this.registry.remove(id)
 		await this.enqueue(async () => {
 			const store = await readStore()

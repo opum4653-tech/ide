@@ -5,7 +5,8 @@
 
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
-import type { CodeBlockAction } from "./types";
+import { localize } from "@ninide/nls";
+import type { CodeBlockAction } from "../controller/types";
 
 type Props = {
   code: string;
@@ -76,8 +77,8 @@ export const CodeBlockActions = memo(function CodeBlockActions({
         type="button"
         className="md-code-action"
         onClick={handleCopy}
-        aria-label={copied ? "已复制" : "复制"}
-        title={copied ? "已复制" : "复制"}
+        aria-label={copied ? localize("markdown.code.copied", "Copied") : localize("markdown.code.copy", "Copy")}
+        title={copied ? localize("markdown.code.copied", "Copied") : localize("markdown.code.copy", "Copy")}
       >
         {copied ? (
           <Check size={14} className="md-code-action-icon md-code-action-icon--ok" />
@@ -85,7 +86,7 @@ export const CodeBlockActions = memo(function CodeBlockActions({
           <Copy size={14} className="md-code-action-icon" />
         )}
         {!copyIconOnly && (
-          <span className="md-code-action-label">{copied ? "已复制" : "复制"}</span>
+          <span className="md-code-action-label">{copied ? localize("markdown.code.copied", "Copied") : localize("markdown.code.copy", "Copy")}</span>
         )}
       </button>
       {visibleActions.map((action) => {

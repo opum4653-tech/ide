@@ -476,7 +476,7 @@ export interface RegisterNetworkPeerInput {
 const LOCAL_IDENTITY: BuddyIdentity = {
 	id: "buddy-local",
 	handle: "me",
-	displayName: "我的 Buddy",
+	displayName: "My Buddy",
 	ownerUserId: "local-user",
 	organizationId: LOCAL_SCOPE.organizationId,
 	trustLevel: "local",
@@ -487,7 +487,7 @@ const APPEND_FLUSH_MS = 16;
 const APPEND_FLUSH_MAX = 64;        
 const FULL_REWRITE_DEBOUNCE_MS = 200;  
 
-function localRoom(scope: RoomScope, identity: BuddyIdentity, kind: BuddyRoom["kind"] = "personal", handle = "我的工作空间"): BuddyRoom {
+function localRoom(scope: RoomScope, identity: BuddyIdentity, kind: BuddyRoom["kind"] = "personal", handle = "My Workspace"): BuddyRoom {
 	return {
 		id: scope.roomId,
 		handle,
@@ -496,8 +496,8 @@ function localRoom(scope: RoomScope, identity: BuddyIdentity, kind: BuddyRoom["k
 		organizationId: scope.organizationId,
 		visibility: "private",
 		channels: [
-			{ id: "inbox", handle: "收件箱", kind: "channel" },
-			{ id: "work", handle: "工作", kind: "channel" },
+			{ id: "inbox", handle: "Inbox", kind: "channel" },
+			{ id: "work", handle: "Work", kind: "channel" },
 		],
 		members: [{
 			principalId: identity.id,
@@ -708,7 +708,7 @@ export class CollaborationRuntime {
 		const existing = this.projectRooms.get(key);
 		if (existing) return existing;
 		const scope: RoomScope = { ...this.scope, roomId };
-		const room = localRoom(scope, this.identity, mode === "organization" ? "team" : "personal", `项目 ${projectId}`);
+		const room = localRoom(scope, this.identity, mode === "organization" ? "team" : "personal", `Project ${projectId}`);
 		const created = this.rooms.create(scope, room, this.identity);
 		this.persistIfMissing(created.event);
 		this.restoreRoomMembers(scope);
@@ -941,7 +941,7 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 			const verifierIdentity: BuddyIdentity = {
 				id: `${providerIdentity.id}-network-verifier`,
 				handle: `${providerIdentity.handle}-network-verifier`,
-				displayName: "网络独立验证 Buddy",
+				displayName: "Network Verifier Buddy",
 				ownerUserId: this.identity.ownerUserId,
 				organizationId: this.scope.organizationId,
 				trustLevel: "org",
@@ -1133,7 +1133,7 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 		const task = this.taskContracts.get(taskId);
 		if (task && task.roomId !== roomId) throw new Error("side-effect intent room does not match task");
 		const approval = this.requestApproval({ taskId, actions: [action], reason: summary });
-		if (input.approvedByUser === true) this.decideApproval({ approvalId: approval.id, approved: true, reason: "用户确认副作用执行" });
+		if (input.approvedByUser === true) this.decideApproval({ approvalId: approval.id, approved: true, reason: "User approved side-effect execution" });
 		const intent: SideEffectIntent = {
 			intentId: `intent-${randomUUID()}`, taskId, approvalId: approval.id, roomId, capability, action,
 			...(input.resourceId?.trim() ? { resourceId: input.resourceId.trim() } : {}), fingerprint, summary,
@@ -1192,7 +1192,7 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 		return structuredClone(intent);
 	}
 
-	cancelSideEffectIntent(intentId: string, reason = "副作用已取消"): SideEffectIntent {
+	cancelSideEffectIntent(intentId: string, reason = "Side effect cancelled"): SideEffectIntent {
 		const intent = this.requireSideEffectIntent(intentId);
 		if (["consumed", "completed", "failed"].includes(intent.status)) throw new Error(`side-effect intent cannot cancel from ${intent.status}`);
 		const cancelledAt = this.now().toISOString();
@@ -1373,7 +1373,7 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 		const verifierIdentity: BuddyIdentity = {
 			id: `${this.identity.id}-verifier`,
 			handle: `${this.identity.handle}-verifier`,
-			displayName: "独立验证 Buddy",
+			displayName: "Independent Verifier Buddy",
 			ownerUserId: this.identity.ownerUserId,
 			organizationId: this.scope.organizationId,
 			trustLevel: contract.mode === "personal" ? "local" : "org",
@@ -1570,7 +1570,7 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 		if (providerId === this.identity.id) throw new Error("requester cannot execute as provider");
 		const providerSnapshot = (provider as CapabilityProvider & { identitySnapshot?: () => BuddyIdentity; identityForProvider?: (providerId: string) => BuddyIdentity | undefined }).identityForProvider?.(providerId) ?? (provider as CapabilityProvider & { identitySnapshot?: () => BuddyIdentity }).identitySnapshot?.();
 		const providerIdentity: BuddyIdentity = providerSnapshot ? { ...providerSnapshot, status: "working" } : { id: providerId, handle: providerId, displayName: providerId, ownerUserId: this.identity.ownerUserId, organizationId: this.scope.organizationId, trustLevel: contract.mode === "personal" ? "local" : "org", status: "working" };
-		const verifierIdentity: BuddyIdentity = { id: `${this.identity.id}-verifier`, handle: `${this.identity.handle}-verifier`, displayName: "独立验证 Buddy", ownerUserId: this.identity.ownerUserId, organizationId: this.scope.organizationId, trustLevel: contract.mode === "personal" ? "local" : "org", status: "idle" };
+		const verifierIdentity: BuddyIdentity = { id: `${this.identity.id}-verifier`, handle: `${this.identity.handle}-verifier`, displayName: "Independent Verifier Buddy", ownerUserId: this.identity.ownerUserId, organizationId: this.scope.organizationId, trustLevel: contract.mode === "personal" ? "local" : "org", status: "idle" };
 		const executionRef = { ...contract.executionRef, taskId, memberId: contract.agentRef?.id ?? providerId };
 		const envelope: BuddyTaskEnvelope = { protocol: "buddy/1.0", messageType: "task.propose", messageId: `task-message-${taskId}`, traceId: `task-trace-${taskId}`, taskId, nonce: `task:${taskId}:workflow`, sender: this.identity, roomRef: taskScope.roomId, createdAt: contract.createdAt, expiresAt: new Date(this.now().getTime() + 60 * 60_000).toISOString(), objective: contract.objective, capability: capability.id, input: { contextRefs: contract.contextRefs, ...(contract.capabilityInput ? { constraints: { capabilityInput: contract.capabilityInput } } : {}) }, output: { schema: {}, acceptanceTests: [], artifactTypes: contract.artifactTypes }, policy: { dataScopes: contract.dataScopes, allowedActions: capability.id.startsWith("calendar:") ? ["read:room", "write:artifact", "write:calendar"] : ["read:room", "write:artifact"], forbiddenActions: ["external:send"], approval: capability.id.startsWith("calendar:") ? "before_external_commit" : "never", allowDelegation: true, maxDelegationDepth: 1, retention: "task", expiresAt: new Date(this.now().getTime() + 60 * 60_000).toISOString() }, delivery: { acceptedArtifactTypes: contract.artifactTypes, retention: "task", redactionRequired: true }, executionRef };
 		const verifier: TaskVerifier = { id: verifierIdentity.id, identity: verifierIdentity, verify: async (bundle) => ({ accepted: bundle.artifacts.length > 0 && bundle.evidence.length > 0 }) };
@@ -1740,10 +1740,10 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 			roomId: this.scope.roomId,
 			kind: "room.message",
 			actor: this.identity,
-			subject: input.subject?.trim() || `邮件线程 ${threadId}`,
+			subject: input.subject?.trim() || `Email thread ${threadId}`,
 			nonce: `email-share:${threadId}:${randomUUID()}`,
 			createdAt: this.now().toISOString(),
-			payload: { channelId: channel, emailAccountId: accountId, emailThreadId: threadId, summary: input.message?.trim() || "已分享邮件线程" },
+			payload: { channelId: channel, emailAccountId: accountId, emailThreadId: threadId, summary: input.message?.trim() || "Email thread shared" },
 		});
 		this.appendEvent(event);
 		return { eventId: event.id, channelId: channel, threadId };
@@ -1989,7 +1989,7 @@ updateBuddyIdentity(patch: { handle?: string; displayName?: string; organization
 			taskId: bundle.taskId,
 			kind: "task.evidence_verified",
 			actor: verifier,
-			subject: "Buddy 交付已验证",
+			subject: "Buddy delivery verified",
 			nonce: `evidence:${bundle.taskId}`,
 			createdAt: this.now().toISOString(),
 			payload: { providerId: provider.id, verifierId: verifier.id, bundleDigest: bundle.bundleDigest, artifactIds: bundle.artifacts.map((artifact) => artifact.id), evidenceCount: bundle.evidence.length, verification: bundle.verification?.status, ...(executionRef ? { executionRef } : {}) },

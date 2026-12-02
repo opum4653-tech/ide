@@ -51,6 +51,10 @@
 :root {
   --wb-composer-radius: 16px;
   --wb-menu-radius: 12px;
+  --wb-composer-font-size: 14px;
+  --wb-composer-line-height: 22px;
+  --wb-composer-input-min-height: 44px;
+  --wb-composer-input-max-height: 180px;
   --vscode-cornerRadius-large: var(--wb-menu-radius);
   --vscode-shadow-lg: none;
   --vscode-focusBorder: var(--wb-accent);
@@ -260,15 +264,12 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   border-color: var(--wb-composer-focus-border);
 }
 
-/* Single source of truth for all card, message, terminal, and settings surfaces (matches sidebar background). */
+/* Single source of truth for elevated container and settings surfaces (chat-panel cards remain borderless). */
 .wb-composer,
 .composer-suggestion-menu,
 .msg__bubble,
 .msg--user .msg__bubble,
 .msg--assistant .msg__bubble,
-.toolcall,
-.toolcall__output,
-.msg__thought,
 .markdown-body pre,
 .settings-modal,
 .settings-modal--page .settings-modal__nav,
@@ -298,8 +299,7 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .settings-card,
 .project-card2,
 .pd-task-item,
-.msg--user .msg__bubble,
-.toolcall {
+.msg--user .msg__bubble {
   border: var(--wb-card-border);
   border-radius: var(--wb-composer-radius);
   box-shadow: var(--wb-card-shadow);

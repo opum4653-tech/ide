@@ -4,9 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
+import { localize } from "@ninide/nls";
 import type { ConnectorItem } from "@ninide/shared-types";
 import { OpenExternalIcon } from "@ninide/ui-primitives/icons";
-import { ConnectorIcon } from "../shared/ConnectorIcon";
+import { ConnectorIcon } from "../shared/components/ConnectorIcon";
 
 interface Props {
   connector: ConnectorItem;
@@ -41,19 +42,19 @@ export function ConnectorTokenForm({ connector, root, initialValues, onClose, on
     <div className="ec-modal-overlay" ref={overlayRef} role="presentation"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}>
       <form className="ec-modal" onSubmit={handleSubmit}>
-        <button type="button" className="ec-modal-close" onClick={onClose} aria-label="关闭">×</button>
+        <button type="button" className="ec-modal-close" onClick={onClose} aria-label={localize("common.close", "Close")}>×</button>
 
         <div className="ec-modal-header">
           <ConnectorIcon local={connector.iconLocal} name={connector.name} size={48} shape="square" root={root} />
           <div className="ec-modal-info">
-            <div className="ec-modal-title">{schema.title || `${connector.name} 授权`}</div>
+            <div className="ec-modal-title">{schema.title || localize("experts.connector.authTitle", "{0} Authorization", connector.name)}</div>
             {schema.description && <p className="ec-modal-desc">{schema.description}</p>}
           </div>
         </div>
 
         {schema.docUrl && (
           <a className="cn-token-doclink" href={schema.docUrl} target="_blank" rel="noreferrer">
-            <OpenExternalIcon size="sm" /><span>{schema.docLabel || "如何获取？"}</span>
+            <OpenExternalIcon size="sm" /><span>{schema.docLabel || localize("experts.connector.howToGet", "How to obtain?")}</span>
           </a>
         )}
 
@@ -78,7 +79,7 @@ export function ConnectorTokenForm({ connector, root, initialValues, onClose, on
         </div>
 
         <button type="submit" className="ec-modal-summon-btn" disabled={!allRequiredFilled}>
-          连接
+          {localize("experts.connector.connect", "Connect")}
         </button>
       </form>
     </div>

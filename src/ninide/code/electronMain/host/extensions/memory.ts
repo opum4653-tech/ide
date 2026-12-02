@@ -34,7 +34,7 @@ export default function ninIDEMemory(config: NinIDEMemoryConfig = {}): Extension
       parameters: {
         type: "object",
         properties: {
-          title: { type: "string", description: "Short title, e.g. '回答偏好用中文'" },
+          title: { type: "string", description: "Short title, e.g. 'Prefers concise replies'" },
           body: { type: "string", description: "The detail to remember" },
           scope: { type: "string", description: "'user' (default) or 'workspace'" },
           tags: { type: "array", items: { type: "string" }, description: "Optional tags" },
@@ -44,7 +44,7 @@ export default function ninIDEMemory(config: NinIDEMemoryConfig = {}): Extension
       execute: async (_toolCallId: string, params: unknown) => {
         const input = (params ?? {}) as { title?: unknown; body?: unknown; scope?: unknown; tags?: unknown };
         const title = String(input.title ?? "").trim();
-        if (!title) return { content: [{ type: "text" as const, text: "memory_save 需要 title" }], details: { saved: false } };
+        if (!title) return { content: [{ type: "text" as const, text: "memory_save requires title" }], details: { saved: false } };
         const scope = normalizeScope(input.scope);
         const tags = Array.isArray(input.tags) ? input.tags.map((tag) => String(tag)) : [];
         const entry = await addMemory({
@@ -55,7 +55,7 @@ export default function ninIDEMemory(config: NinIDEMemoryConfig = {}): Extension
           tags,
         });
         return {
-          content: [{ type: "text" as const, text: `已记住(${scope === "workspace" ? "工作区" : "全局"}):${entry.title}` }],
+          content: [{ type: "text" as const, text: `Remembered (${scope === "workspace" ? "workspace" : "global"}): ${entry.title}` }],
           details: { saved: true, id: entry.id, scope: entry.scope },
         };
       },
@@ -78,11 +78,11 @@ export default function ninIDEMemory(config: NinIDEMemoryConfig = {}): Extension
       execute: async (_toolCallId: string, params: unknown) => {
         const input = (params ?? {}) as { query?: unknown; limit?: unknown };
         const query = String(input.query ?? "").trim();
-        if (!query) return { content: [{ type: "text" as const, text: "memory_recall 需要 query" }], details: { hits: 0 } };
+        if (!query) return { content: [{ type: "text" as const, text: "memory_recall requires query" }], details: { hits: 0 } };
         const hits = await recallMemories({ query, cwd, limit: Number(input.limit ?? 10) });
         const text = hits.length === 0
-          ? "没有匹配的记忆。"
-          : hits.map((hit) => `- [${hit.scope === "workspace" ? "工作区" : "全局"}] ${hit.title}:${hit.body}`).join("\n");
+          ? "No matching memories."
+          : hits.map((hit) => `- [${hit.scope === "workspace" ? "workspace" : "global"}] ${hit.title}: ${hit.body}`).join("\n");
         return { content: [{ type: "text" as const, text }], details: { hits: hits.length } };
       },
     });

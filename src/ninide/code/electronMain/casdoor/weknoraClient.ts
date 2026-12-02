@@ -58,30 +58,30 @@ function configuredTenantMap(): Record<string, number> {
 
 function resolveTenantId(): number {
   const activeTenantId = casdoorAuth.status().tenantContext.activeTenantId?.trim() ?? "";
-  if (!activeTenantId) throw new Error("请先登录并选择 Casdoor 租户");
+  if (!activeTenantId) throw new Error("Sign in and select a Casdoor tenant first");
   const tenantId = configuredTenantMap()[activeTenantId];
-  if (!tenantId) throw new Error("当前 Casdoor 租户没有配置 WeKnora 空间映射");
+  if (!tenantId) throw new Error("Current Casdoor tenant has no WeKnora workspace mapping configured");
   return tenantId;
 }
 
 async function assertWeKnoraPermission(action: "read" | "contribute"): Promise<void> {
   const tenantId = casdoorAuth.status().tenantContext.activeTenantId?.trim() ?? "";
   if (!tenantId || !await casdoorAuth.authorizeResourceRemotely({ tenantId, resource: "weknora.workspace", action })) {
-    throw new Error(action === "read" ? "当前 Casdoor 租户没有 WeKnora 读取权限" : "当前 Casdoor 租户没有 WeKnora 问答权限");
+    throw new Error(action === "read" ? "Current Casdoor tenant lacks WeKnora read permission" : "Current Casdoor tenant lacks WeKnora ask permission");
   }
 }
 
 export function weknoraStatus(): WeKnoraStatus {
-  if (!configuredApiURL()) return { configured: false, reason: "未配置 NINIDE_WEKNORA_API_URL" };
-  if (!configuredExchangeURL()) return { configured: false, reason: "未配置 NINIDE_WEKNORA_TOKEN_EXCHANGE_URL" };
-  if (Object.keys(configuredTenantMap()).length === 0) return { configured: false, reason: "未配置 NINIDE_WEKNORA_TENANT_MAP" };
+  if (!configuredApiURL()) return { configured: false, reason: "NINIDE_WEKNORA_API_URL is not configured" };
+  if (!configuredExchangeURL()) return { configured: false, reason: "NINIDE_WEKNORA_TOKEN_EXCHANGE_URL is not configured" };
+  if (Object.keys(configuredTenantMap()).length === 0) return { configured: false, reason: "NINIDE_WEKNORA_TENANT_MAP is not configured" };
   return { configured: true };
 }
 
 export async function listWeKnoraKnowledgeBases(query = ""): Promise<WeKnoraKnowledgeBaseEntry[]> {
   const apiURL = configuredApiURL();
-  if (!apiURL) throw new Error("未配置 NINIDE_WEKNORA_API_URL");
-  if (!configuredExchangeURL()) throw new Error("未配置 NINIDE_WEKNORA_TOKEN_EXCHANGE_URL");
+  if (!apiURL) throw new Error("NINIDE_WEKNORA_API_URL is not configured");
+  if (!configuredExchangeURL()) throw new Error("NINIDE_WEKNORA_TOKEN_EXCHANGE_URL is not configured");
   await assertWeKnoraPermission("read");
   const tenantId = resolveTenantId();
   const exchange = await casdoorAuth.exchangeForWeKnora(String(tenantId));
@@ -143,14 +143,14 @@ export async function askWeKnora(
   sessionId?: string,
 ): Promise<WeKnoraAnswer> {
   const apiURL = configuredApiURL();
-  if (!apiURL) throw new Error("未配置 NINIDE_WEKNORA_API_URL");
-  if (!configuredExchangeURL()) throw new Error("未配置 NINIDE_WEKNORA_TOKEN_EXCHANGE_URL");
+  if (!apiURL) throw new Error("NINIDE_WEKNORA_API_URL is not configured");
+  if (!configuredExchangeURL()) throw new Error("NINIDE_WEKNORA_TOKEN_EXCHANGE_URL is not configured");
   await assertWeKnoraPermission("contribute");
   const tenantId = resolveTenantId();
   const normalizedQuery = query.trim();
   const normalizedKnowledgeBaseIds = [...new Set(knowledgeBaseIds.map((id) => id.trim()).filter(Boolean))];
-  if (!normalizedQuery) throw new Error("问题不能为空");
-  if (normalizedKnowledgeBaseIds.length === 0) throw new Error("请先选择 WeKnora 知识库");
+  if (!normalizedQuery) throw new Error("Query cannot be empty");
+  if (normalizedKnowledgeBaseIds.length === 0) throw new Error("Select at least one WeKnora knowledge base");
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
@@ -159,7 +159,7 @@ export async function askWeKnora(
     if (activeSessionId) {
       const boundTenantId = sessionTenantIds.get(activeSessionId);
       if (boundTenantId !== undefined && boundTenantId !== tenantId) {
-        throw new Error("WeKnora 会话不属于当前 Casdoor 租户");
+        throw new Error("WeKnora session does not belong to the current Casdoor tenant");
       }
     }
     if (!activeSessionId) {
@@ -172,7 +172,7 @@ export async function askWeKnora(
           "content-type": "application/json",
           authorization: `${token.tokenType} ${token.accessToken}`,
         },
-        body: JSON.stringify({ title: "NinIDE WeKnora 会话", description: "由 NinIDE 创建" }),
+        body: JSON.stringify({ title: "NinIDE WeKnora Session", description: "Created by NinIDE" }),
         signal: controller.signal,
       });
       const createPayload = await createResponse.json().catch(() => null) as { data?: { id?: unknown }; message?: string; code?: string } | null;
@@ -200,7 +200,7 @@ export async function askWeKnora(
       const payload = await response.json().catch(() => null);
       throw new Error(responseError(payload, `WeKnora knowledge-chat request failed (${response.status})`));
     }
-    if (!response.body) throw new Error("WeKnora 未返回 SSE 流");
+    if (!response.body) throw new Error("WeKnora did not return an SSE stream");
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -214,10 +214,10 @@ export async function askWeKnora(
       try {
         payload = JSON.parse(data) as Record<string, unknown>;
       } catch {
-        throw new Error("WeKnora 返回了无效 SSE 数据");
+        throw new Error("WeKnora returned invalid SSE data");
       }
       const responseType = typeof payload.response_type === "string" ? payload.response_type : "";
-      if (responseType === "error" || payload.error) throw new Error(responseError(payload, "WeKnora 问答失败"));
+      if (responseType === "error" || payload.error) throw new Error(responseError(payload, "WeKnora ask request failed"));
       if (responseType === "answer" && typeof payload.content === "string") answer += payload.content;
       if (Array.isArray(payload.knowledge_references)) {
         for (const value of payload.knowledge_references) {
@@ -246,7 +246,7 @@ export async function askWeKnora(
         break;
       }
     }
-    if (!answer.trim()) throw new Error("WeKnora 未返回有效回答");
+    if (!answer.trim()) throw new Error("WeKnora did not return a valid answer");
     return { sessionId: activeSessionId, answer, references };
   } finally {
     clearTimeout(timeout);

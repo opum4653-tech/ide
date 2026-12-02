@@ -85,17 +85,17 @@ export function checkPolicy(
   switch (action.kind) {
     case "use-model":
       if (!isModelAllowed(set, action.modelId)) {
-        return { allowed: false, reason: `模型 ${action.modelId} 不在白名单` };
+        return { allowed: false, reason: `Model ${action.modelId} is not in the allowlist` };
       }
       return { allowed: true };
     case "upload-skill":
       if (!canUploadSkill(set)) {
-        return { allowed: false, reason: "策略禁止上传技能" };
+        return { allowed: false, reason: "Policy forbids uploading skills" };
       }
       return { allowed: true };
     case "use-feature":
       if (isFeatureDisabled(set, action.feature)) {
-        return { allowed: false, reason: `功能 ${action.feature} 已被策略禁用` };
+        return { allowed: false, reason: `Feature ${action.feature} is disabled by policy` };
       }
       return { allowed: true };
   }

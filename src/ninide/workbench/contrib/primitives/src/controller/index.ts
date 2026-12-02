@@ -1,0 +1,38 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+export { Button } from "../components/Button";
+import type { SlotMap } from "@ninide/ui-slots";
+declare module "@ninide/ui-slots" {
+  interface SlotMap {
+
+    "notifications": { kind: "list"; scope: "root" };
+  }
+}
+export type { ButtonProps, ButtonVariant, ButtonSize } from "../components/Button";
+export { Pill } from "../components/Pill";
+export type { PillProps, PillTone } from "../components/Pill";
+export { Toast } from "../components/Toast";
+export { DropdownMenu, DropdownMenuDivider } from "../components/DropdownMenu";
+export type { DropdownMenuProps } from "../components/DropdownMenu";
+export { Modal } from "../components/Modal";
+export type { ModalProps } from "../components/Modal";
+export { Spinner } from "../components/Spinner";
+export type { SpinnerProps } from "../components/Spinner";
+export { FilterableList } from "../components/FilterableList";
+export type { FilterableListProps, FilterableListItem } from "../components/FilterableList";
+export { ThemePreview } from "../components/ThemePreview";
+export type { ThemePreviewProps, ThemePreviewToken } from "../components/ThemePreview";
+export * from "../icons";
+export { AnimatedTabs } from "../components/AnimatedTabs";
+export type { AnimatedTabsProps, AnimatedTabsItem } from "../components/AnimatedTabs";
+export { Skeleton, SkeletonTheme, SkeletonShapeBlock } from "../components/Skeleton";
+export type { SkeletonProps, SkeletonShape, SkeletonShapeProps } from "../components/Skeleton";
+export { KbdHint } from "../components/KbdHint";
+export type { KbdHintProps } from "../components/KbdHint";
+export { Marquee } from "../components/Marquee";
+export { Resizable, clampWidth } from "../components/Resizable";
+export type { ResizableProps } from "../components/Resizable";
+export type { MarqueeProps } from "../components/Marquee";

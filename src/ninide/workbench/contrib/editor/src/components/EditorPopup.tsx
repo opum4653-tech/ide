@@ -5,8 +5,9 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { localize } from "@ninide/nls";
 import { computePopupPosition, type RectLike } from "../lib/suggestionPopup";
-import styles from "./EditorPopup.module.css";
+import styles from "../styles/EditorPopup.module.css";
 
 export interface EditorPopupProps {
   visible: boolean;
@@ -25,7 +26,7 @@ export function EditorPopup({
   children,
   className,
   role = "toolbar",
-  ariaLabel = "格式工具栏",
+  ariaLabel = localize("editor.popup.defaultAriaLabel", "Format Toolbar"),
 }: EditorPopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ left: 0, top: 0, placement: "bottom-start" });

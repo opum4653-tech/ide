@@ -1,23 +1,23 @@
 # @ninide/ui-files-tree
 
-树状文件 / 知识库浏览器。对标 cabinet 的 `tree-view.tsx`,提供:
+Tree file / knowledge base browser. Provides:
 
-- 虚拟滚动(仅渲染可见节点) — 10k+ 节点不卡顿
-- 多选(Cmd/Ctrl + 点击,Shift 范围选择)
-- 拖拽排序 / 移动(HTML5 drag-and-drop,通过 `onMove` 回调交给宿主)
-- 右键上下文菜单(宿主可注入 menu items)
-- 内联重命名 / 新建节点
-- 键盘导航(↑/↓ 移动,←/→ 折叠展开,Enter 打开)
-- 文件图标使用内置 VS Code Seti 文件图标映射,根据特殊文件名和扩展名自动选择
+- Virtual scrolling (renders only visible nodes) — smooth with 10k+ nodes
+- Multi-select (Cmd/Ctrl + click, Shift range selection)
+- Drag-and-drop sorting / moving (HTML5 drag-and-drop delegated to host via `onMove`)
+- Right-click context menu (host can inject menu items)
+- Inline rename / create node
+- Keyboard navigation (Up/Down move, Left/Right collapse/expand, Enter open)
+- File icons mapped cleanly via VS Code Seti file icon rules by filename and extension
 
-注册到 `files.tree` slot,由 `@ninide/ui-files` 或第三方插件消费。
+Registered to the `files.tree` slot and consumed by `@ninide/ui-files` or extensions.
 
-## 契约
+## Contract
 
-`apply(ctx)` 只注册 slot;组件通过 props 消费数据。宿主负责:
-- 拉取树数据并传入 `nodes`
-- 处理 `onOpen` / `onMove` / `onRename` / `onCreate` / `onDelete`
-- 可选注入 `renderContextMenu`
+`apply(ctx)` only registers the slot; the component consumes data via props. The host is responsible for:
+- Fetching tree data and passing `nodes`
+- Handling `onOpen` / `onMove` / `onRename` / `onCreate` / `onDelete`
+- Optionally injecting `renderContextMenu`
 
 ```tsx
 <FileTree

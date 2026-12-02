@@ -5,8 +5,8 @@
 
 import { useEffect, useRef } from "react";
 import type { ExpertItem } from "@ninide/shared-types";
-import { ThumbImg } from "../shared/ThumbImg";
-import { englishIdentifier, englishText, isEnglishText } from "../shared/englishText";
+import { ThumbImg } from "../shared/components/ThumbImg";
+import { englishIdentifier, englishText, isEnglishText } from "../shared/controller/englishText";
 
 interface Props {
   expert: ExpertItem;

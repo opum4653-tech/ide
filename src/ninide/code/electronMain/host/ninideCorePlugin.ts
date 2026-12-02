@@ -46,7 +46,7 @@ function localCapability(identity: BuddyIdentity, id: string, description: strin
           id: `artifact-${envelope.taskId}-${id}`,
           taskId: envelope.taskId,
           kind: "other",
-          title: `${description}结果`,
+          title: `${description} result`,
           digest: stableDigest(summary),
           visibility: "requester",
         };
@@ -54,7 +54,7 @@ function localCapability(identity: BuddyIdentity, id: string, description: strin
           id: `evidence-${envelope.taskId}-${id}`,
           taskId: envelope.taskId,
           type: "execution",
-          title: `${description}执行证据`,
+          title: `${description} execution evidence`,
           artifactRefs: [artifact.id],
           digest: stableDigest({ capability: id, result: summary }),
           metadata: { providerId: identity.id, resultDigest: artifact.digest },
@@ -77,26 +77,26 @@ function createPersonalProviderRegistry(ctx: Context, runner: OrganizationCapabi
     ...collaborationRuntime.snapshot().data.identity,
     id: "buddy-personal-resources",
     handle: "personal-resources",
-    displayName: "个人资源 Buddy",
+    displayName: "Personal Resource Buddy",
     trustLevel: "local",
   };
   const email = ctx.get("email") as { digest: (input?: { folder?: string; limit?: number }) => Promise<{ total?: number; unread?: number; needsReply?: unknown[] }> } | undefined;
   if (email) {
-    registry.register("email", localReadCapability(identity, "email:digest", "收件箱摘要", async () => {
+    registry.register("email", localReadCapability(identity, "email:digest", "Inbox Digest", async () => {
       const digest = await email.digest({ folder: "inbox", limit: 20 });
       return { total: digest.total ?? 0, unread: digest.unread ?? 0, needsReply: Array.isArray(digest.needsReply) ? digest.needsReply.length : 0 };
     }));
-    cards.push({ id: "email:digest", providerId: identity.id, name: "收件箱摘要", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
+    cards.push({ id: "email:digest", providerId: identity.id, name: "Inbox Digest", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
   }
 
   const task = ctx.get("task") as { list: (sessionId: string) => Promise<unknown[]> } | undefined;
   if (task) {
-    registry.register("tasks", localReadCapability(identity, "tasks:list", "个人任务清单", async (envelope) => {
+    registry.register("tasks", localReadCapability(identity, "tasks:list", "Personal Task List", async (envelope) => {
       const sessionId = envelope.input.contextRefs?.find((ref) => ref.startsWith("session:"))?.slice("session:".length) ?? "current";
       const entries = await task.list(sessionId);
       return { sessionId, tasks: entries };
     }));
-    cards.push({ id: "tasks:list", providerId: identity.id, name: "个人任务清单", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
+    cards.push({ id: "tasks:list", providerId: identity.id, name: "Personal Task List", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
   }
   const calendar = ctx.get("calendar") as {
     list: (input?: { from?: string; to?: string; roomId?: string; contextRef?: string }) => Promise<unknown[]>;
@@ -105,28 +105,28 @@ function createPersonalProviderRegistry(ctx: Context, runner: OrganizationCapabi
     removeInRoom: (id: string, roomId: string) => Promise<unknown>;
   } | undefined;
   if (calendar) {
-    registry.register("calendar", localReadCapability(identity, "calendar:list", "本地日历查询", async (envelope) => {
+    registry.register("calendar", localReadCapability(identity, "calendar:list", "Local Calendar Query", async (envelope) => {
       const refs = envelope.input.contextRefs ?? [];
       const roomId = envelope.roomRef;
       if (!roomId) throw new Error("calendar list requires a task room");
       const contextRef = refs.find((ref) => ref.startsWith("context:"));
       return { events: await calendar.list({ roomId, contextRef }) };
     }));
-    cards.push({ id: "calendar:list", providerId: identity.id, name: "本地日历查询", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
+    cards.push({ id: "calendar:list", providerId: identity.id, name: "Local Calendar Query", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
     const capabilityInput = (envelope: import("@ninide/collaboration-protocol").BuddyTaskEnvelope): Record<string, unknown> => {
       const value = envelope.input.constraints?.capabilityInput;
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("calendar capability input is required");
       return value as Record<string, unknown>;
     };
     const writeOptions = { allowedActions: ["read:room", "write:artifact", "write:calendar"], requiredApproval: "before_external_commit" as const };
-    registry.register("calendar-create", localCapability(identity, "calendar:create", "创建本地日程", writeOptions, async (envelope) => {
+    registry.register("calendar-create", localCapability(identity, "calendar:create", "Create Local Event", writeOptions, async (envelope) => {
       const roomId = envelope.roomRef;
       if (!roomId) throw new Error("calendar create requires a task room");
       const input = capabilityInput(envelope);
       if (input.roomId !== undefined && input.roomId !== roomId) throw new Error("calendar event room must match the task room");
       return calendar.create({ ...input, roomId });
     }));
-    registry.register("calendar-update", localCapability(identity, "calendar:update", "修改本地日程", writeOptions, async (envelope) => {
+    registry.register("calendar-update", localCapability(identity, "calendar:update", "Update Local Event", writeOptions, async (envelope) => {
       const input = capabilityInput(envelope);
       const id = typeof input.id === "string" ? input.id : "";
       const patch = input.patch;
@@ -135,14 +135,14 @@ function createPersonalProviderRegistry(ctx: Context, runner: OrganizationCapabi
       if (!roomId) throw new Error("calendar update requires a task room");
       return calendar.updateInRoom(id, roomId, patch as Record<string, unknown>);
     }));
-    registry.register("calendar-delete", localCapability(identity, "calendar:delete", "删除本地日程", writeOptions, async (envelope) => {
+    registry.register("calendar-delete", localCapability(identity, "calendar:delete", "Delete Local Event", writeOptions, async (envelope) => {
       const input = capabilityInput(envelope);
       if (typeof input.id !== "string" || !input.id) throw new Error("calendar delete requires id");
       const roomId = envelope.roomRef;
       if (!roomId) throw new Error("calendar delete requires a task room");
       return calendar.removeInRoom(input.id, roomId);
     }));
-    for (const [id, name] of [["calendar:create", "创建本地日程"], ["calendar:update", "修改本地日程"], ["calendar:delete", "删除本地日程"]] as const) {
+    for (const [id, name] of [["calendar:create", "Create Local Event"], ["calendar:update", "Update Local Event"], ["calendar:delete", "Delete Local Event"]] as const) {
       cards.push({ id, providerId: identity.id, name, source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
     }
   }
@@ -173,7 +173,7 @@ export function mountCollaborationRuntime(ctx: Context): () => void {
         ...collaborationRuntime.snapshot().data.identity,
         id: "buddy-org-runner",
         handle: "org-runner",
-        displayName: "组织执行 Buddy",
+        displayName: "Org Execution Buddy",
         trustLevel: "org",
       },
       scope,
@@ -185,7 +185,7 @@ export function mountCollaborationRuntime(ctx: Context): () => void {
         ...collaborationRuntime.snapshot().data.identity,
         id: "buddy-personal-runner",
         handle: "personal-runner",
-        displayName: "个人执行 Buddy",
+        displayName: "Personal Execution Buddy",
         trustLevel: "local",
       },
       scope,

@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { registerEditHealingInterceptor } from "./editInterceptor";
 import { registerLoopBreaker } from "./loopBreaker";
 import { registerPostEditVerify } from "./postEditVerify";
 import { registerSecretScrubber } from "./secretScrubber";
@@ -16,7 +17,8 @@ export interface GuardConfig {
 export default function ninIDEGuard(config: GuardConfig = {}): ExtensionFactory {
   const baseCwd = resolve(config.cwd ?? process.cwd());
   return (pi: ExtensionAPI) => {
-    registerLoopBreaker(pi);
+    registerEditHealingInterceptor(pi, baseCwd);
+    registerLoopBreaker(pi, baseCwd);
     registerSecretScrubber(pi);
     registerPostEditVerify(pi, baseCwd);
   };

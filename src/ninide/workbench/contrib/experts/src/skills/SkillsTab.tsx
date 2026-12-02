@@ -16,11 +16,11 @@ import {
 } from "@ninide/ui-contract/pi-client";
 import { useAgentPaths } from "@ninide/ui-shared/use-agent-paths";
 import type { SkillCatalog, SkillItem, SkillInfo } from "@ninide/shared-types";
-import { Chip } from "../shared/ui";
+import { Chip } from "../shared/components/ui";
 import { SkillCatalogCard } from "./SkillCatalogCard";
 import { SkillDetailModal } from "./SkillDetailModal";
 import { ImportSkillModal } from "./ImportSkillModal";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 const LS_ROOT = "skillsCatalogRoot";
 const FEATURED_WINDOW = 8;

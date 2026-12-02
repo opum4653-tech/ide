@@ -5,9 +5,9 @@
 
 import { useEffect, useState } from "react";
 
-import { useTheme } from "../client";
+import { useTheme } from "./client";
 
-import styles from "./ThemePicker.module.css";
+import styles from "../styles/ThemePicker.module.css";
 
 export interface ThemePickerProps {
   className?: string;

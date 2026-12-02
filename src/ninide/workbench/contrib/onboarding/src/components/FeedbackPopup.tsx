@@ -5,8 +5,9 @@
 
 import { useState } from "react";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { localize } from "@ninide/nls";
 
-import styles from "./FeedbackPopup.module.css";
+import styles from "../styles/FeedbackPopup.module.css";
 
 export type FeedbackSentiment = "up" | "down";
 
@@ -38,12 +39,15 @@ export function FeedbackPopup({
   hideComment = false,
   busy = false,
   error,
-  title = "用得还顺手吗?",
-  description = "一句话就够。作为开源项目,这些反馈会直接决定下一个版本做什么。",
-  placeholder = "想吐槽或者点赞的地方…",
+  title,
+  description,
+  placeholder,
   maxLength = 500,
   className,
 }: FeedbackPopupProps) {
+  const resolvedTitle = title ?? localize("onboarding.feedback.title", "How is it working so far?");
+  const resolvedDescription = description ?? localize("onboarding.feedback.description", "One short note is enough. As an open-source project, your feedback directly shapes the next release.");
+  const resolvedPlaceholder = placeholder ?? localize("onboarding.feedback.placeholder", "What works well or needs improvement...");
   const [sentiment, setSentiment] = useState<FeedbackSentiment | null>(null);
   const [comment, setComment] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -53,7 +57,7 @@ export function FeedbackPopup({
 
   function submit() {
     if (!sentiment) {
-      setLocalError("请先选择赞或踩");
+      setLocalError(localize("onboarding.feedback.selectSentimentError", "Please select thumbs up or thumbs down first"));
       return;
     }
     setLocalError(null);
@@ -65,17 +69,17 @@ export function FeedbackPopup({
       className={className ? `${styles.root} ${className}` : styles.root}
       data-testid="feedback-popup"
       role="dialog"
-      aria-label={title}
+      aria-label={resolvedTitle}
     >
       <div className={styles.head}>
-        <h3 className={styles.title}>{title}</h3>
+        <h3 className={styles.title}>{resolvedTitle}</h3>
         {onDismiss && (
           <button
             type="button"
             className={styles.close}
             onClick={onDismiss}
             disabled={busy}
-            aria-label="关闭反馈"
+            aria-label={localize("onboarding.feedback.closeAria", "Close feedback")}
             data-testid="feedback-dismiss-icon"
           >
             ×
@@ -83,9 +87,9 @@ export function FeedbackPopup({
         )}
       </div>
 
-      <p className={styles.description}>{description}</p>
+      <p className={styles.description}>{resolvedDescription}</p>
 
-      <div className={styles.sentiments} role="radiogroup" aria-label="评价">
+      <div className={styles.sentiments} role="radiogroup" aria-label={localize("onboarding.feedback.ratingAria", "Rating")}>
         <button
           type="button"
           role="radio"
@@ -100,7 +104,7 @@ export function FeedbackPopup({
           data-active={sentiment === "up" ? "true" : "false"}
         >
           <ThumbsUp size={16} aria-hidden="true" />
-          <span>有帮助</span>
+          <span>{localize("onboarding.feedback.helpful", "Helpful")}</span>
         </button>
         <button
           type="button"
@@ -116,7 +120,7 @@ export function FeedbackPopup({
           data-active={sentiment === "down" ? "true" : "false"}
         >
           <ThumbsDown size={16} aria-hidden="true" />
-          <span>不太行</span>
+          <span>{localize("onboarding.feedback.needsWork", "Not great")}</span>
         </button>
       </div>
 
@@ -125,11 +129,11 @@ export function FeedbackPopup({
           <textarea
             className={styles.textarea}
             value={comment}
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             maxLength={maxLength}
             rows={3}
             disabled={busy}
-            aria-label="反馈备注(可选)"
+            aria-label={localize("onboarding.feedback.commentAria", "Feedback note (optional)")}
             onChange={(event) => setComment(event.target.value)}
             data-testid="feedback-comment"
           />
@@ -154,7 +158,7 @@ export function FeedbackPopup({
             disabled={busy}
             data-testid="feedback-dismiss"
           >
-            先不填了
+            {localize("onboarding.feedback.skip", "Skip for now")}
           </button>
         )}
         <button
@@ -164,7 +168,7 @@ export function FeedbackPopup({
           disabled={!canSubmit}
           data-testid="feedback-submit"
         >
-          {busy ? "提交中…" : "提交"}
+          {busy ? localize("onboarding.feedback.submitting", "Submitting...") : localize("onboarding.feedback.submit", "Submit")}
         </button>
       </div>
     </div>

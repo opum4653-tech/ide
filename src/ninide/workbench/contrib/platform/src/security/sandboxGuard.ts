@@ -105,10 +105,10 @@ export function precheckCommand(command: string, rules: SandboxRules = DEFAULT_S
       target: tok,
       reason:
         action === "deny"
-          ? `路径受保护(${matched?.pattern ?? "deny"})`
+          ? `Path protected (${matched?.pattern ?? "deny"})`
           : action === "ask"
-            ? "路径需确认"
-            : "路径允许",
+            ? "Path requires confirmation"
+            : "Path allowed",
     };
     if (action === "deny") {
       denyHit = entry;
@@ -121,7 +121,7 @@ export function precheckCommand(command: string, rules: SandboxRules = DEFAULT_S
   }
   if (denyHit) return denyHit;
   if (bestExplicit) return bestExplicit;
-  return { action: rules.defaultAction, target: command, reason: "默认策略" };
+  return { action: rules.defaultAction, target: command, reason: "Default policy" };
 }
 
 export function serializeRules(rules: SandboxRules): string {
@@ -195,13 +195,13 @@ export function resetSandboxExecutor(): void {
 }
 
 /**
- * 安全执行命令:先做 precheck(纯逻辑守卫),deny 直接拒绝;allow/ask 时委托给
- * 当前沙箱执行器(若有 OS 级执行器则隔离执行,否则用传入的 fallback 直通执行)。
+ * Safely execute a command: runs a precheck first (denying restricted paths immediately),
+ * then delegates allow/ask commands to the active sandbox executor (or fallbackExec when no OS sandbox is configured).
  *
- * @param command 命令文本
- * @param rules 沙箱规则集
- * @param fallbackExec 无 OS 级沙箱时的直通执行函数(运行时 = Electron-compatible shell 命令)
- * @param opts 执行选项(cwd)
+ * @param command Command string
+ * @param rules Sandbox rule set
+ * @param fallbackExec Fallback executor when no OS-level sandbox is active
+ * @param opts Execution options (cwd)
  */
 export async function safeExec(
   command: string,
@@ -214,7 +214,7 @@ export async function safeExec(
   if (precheck.action === "deny") {
     return {
       stdout: "",
-      stderr: `命令被沙箱守卫拒绝:${precheck.reason}(路径 ${precheck.target})`,
+      stderr: `Command rejected by sandbox guard: ${precheck.reason} (path ${precheck.target})`,
       exitCode: null,
       sandboxed: false,
     };

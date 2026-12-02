@@ -698,17 +698,17 @@ export function describeCompatibilityAdapterCommandsMarkdown(
 ): string {
   if (activeAdapters.length === 0) return "";
   const sections: string[] = [
-    "## Pi 扩展兼容投影",
+    "## Pi Extension Compatibility Projections",
     "",
-    "NinIDE 通过同名的 slash command 接管下列 Pi 扩展家族。当 `passthrough` 标记为 true 且 spec 声明 `passthrough: true` 时，NinIDE 放行让 Pi 原生包运行；否则第三方包不被解析或执行，handler 委托给 `state.context.get(serviceKey)` 解析的 NinIDE canonical service，未挂载时回退到说明投影的友好提示。",
+    "NinIDE takes over the following Pi extension families via same-named slash commands. When `passthrough` is true and the spec declares `passthrough: true`, NinIDE lets the native Pi package run; otherwise the third-party package is neither resolved nor executed, and the handler delegates to the NinIDE canonical service resolved via `state.context.get(serviceKey)`, falling back to a projection notice when unmounted.",
   ];
   for (const adapter of compatibilityAdapters) {
     if (!activeAdapters.some((id) => adapter.packageNames.includes(id) || id === adapter.capability)) continue;
-    const passthroughTag = adapter.passthrough ? " (passthrough 可放行)" : "";
-    const piPackageHint = adapter.piPackageHint ? ` — 安装 \`${adapter.piPackageHint}\` 后可在 spec 中加 \`passthrough: true\` 让原生 Pi 包接管` : "";
+    const passthroughTag = adapter.passthrough ? " (passthrough allowed)" : "";
+    const piPackageHint = adapter.piPackageHint ? ` — after installing \`${adapter.piPackageHint}\`, add \`passthrough: true\` to the spec to let the native Pi package handle it` : "";
     sections.push("", `### \`${adapter.capability}\` → \`${adapter.owner}\` (serviceKey: \`${adapter.serviceKey}\`)${passthroughTag}${piPackageHint}`);
     for (const command of adapter.commands) {
-      sections.push(`- \`/${command.name}\` — ${command.description}${command.argumentHint ? ` 参数提示：\`${command.argumentHint}\`` : ""}`);
+      sections.push(`- \`/${command.name}\` — ${command.description}${command.argumentHint ? ` argument hint: \`${command.argumentHint}\`` : ""}`);
     }
   }
   return sections.join("\n");
@@ -945,7 +945,7 @@ export const BUILTIN_PI_PLUGIN_MANIFESTS: readonly NinIDEPluginManifest[] = [
     id: "ninide-memory",
     packageName: "@ninide/builtin-memory",
     version: "1.0.0",
-    description: "本地两层记忆(用户级 + 工作区级)的模型侧工具:memory_save / memory_recall。",
+    description: "Model-facing tool for two-tier local memory (user + workspace): memory_save / memory_recall.",
     tracks: [
       {
         kind: "pi",
@@ -1049,14 +1049,14 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
       const reclaimed =
         typeof before === "number" && typeof after === "number" ? before - after : null;
       const lines: string[] = [];
-      lines.push(`[NinIDE] 上下文已压缩 (${reason}${willRetry ? ", 将自动重试" : ""})`);
+      lines.push(`[NinIDE] Context compacted (${reason}${willRetry ? ", retrying automatically" : ""})`);
       if (reclaimed !== null && reclaimed > 0) {
-        lines.push(`节省 tokens: ${reclaimed} (${before} → ${after})`);
+        lines.push(`Tokens saved: ${reclaimed} (${before} → ${after})`);
       }
       const summary = ev.compactionEntry?.summary;
       if (typeof summary === "string" && summary.trim()) {
         const oneLine = summary.replace(/\s+/g, " ").trim();
-        lines.push(`摘要: ${oneLine.length > 240 ? oneLine.slice(0, 240) + "…" : oneLine}`);
+        lines.push(`Summary: ${oneLine.length > 240 ? oneLine.slice(0, 240) + "…" : oneLine}`);
       }
       api.sendUserMessage!(lines.join("\n"), { source: "extension" });
     });
@@ -1109,7 +1109,13 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
             input: ["text", "image"],
             cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
             contextWindow: 1_000_000,
-            maxTokens: 393_216,
+            maxTokens: 384_000,
+            compat: {
+              supportsStore: false,
+              supportsDeveloperRole: false,
+              supportsReasoningEffort: false,
+              maxTokensField: "max_tokens",
+            },
           },
         ],
       });

@@ -67,10 +67,10 @@ export function registerCasdoorIpc(getWindow: () => BrowserWindow | null): void 
 		if (touched.length > 0) {
 			await confirmDangerousAction({
 				window: getWindow(),
-				title: "修改企业登录配置",
-				message: "应用请求修改企业鉴权(Casdoor)配置",
-				detail: `变更字段:${touched.join(", ")}。鉴权配置被改动后,企业资源授权将按新配置重新判定。`,
-				confirmLabel: "允许修改",
+				title: "Modify Enterprise Login Configuration",
+				message: "The application requests to modify enterprise authentication (Casdoor) configuration",
+				detail: `Changed fields: ${touched.join(", ")}. Once authentication configuration changes, enterprise resource authorization will be re-evaluated under the new settings.`,
+				confirmLabel: "Allow Change",
 			});
 		}
 		return casdoorAuth.saveConfig(patch);
@@ -107,10 +107,10 @@ export function registerCasdoorIpc(getWindow: () => BrowserWindow | null): void 
 		wrapIpcHandler("casdoor:refresh", async () => casdoorAuth.refresh());
 		wrapIpcHandler("casdoor:logout", async () => casdoorAuth.logout());
 		wrapIpcHandler("casdoor:open-management", async () => {
-			if (!casdoorAuth.status().config.configured) throw new Error("Casdoor 配置无效，请先完成企业身份配置");
-			casdoorAuth.assertAuthorized({ capability: "admin.portal" }, "当前账户没有 Casdoor 管理权限");
+			if (!casdoorAuth.status().config.configured) throw new Error("Casdoor configuration is invalid; complete enterprise identity setup first");
+			casdoorAuth.assertAuthorized({ capability: "admin.portal" }, "Current account lacks Casdoor admin permission");
 			const url = casdoorAuth.status().config.managementUrl;
-			if (!/^https?:\/\//i.test(url)) throw new Error("Casdoor 管理地址无效");
+			if (!/^https?:\/\//i.test(url)) throw new Error("Invalid Casdoor management URL");
 			await shell.openExternal(url);
 			return { ok: true };
 		});
@@ -132,7 +132,7 @@ export function registerCasdoorIpc(getWindow: () => BrowserWindow | null): void 
 		wrapIpcHandler("weknora:ask", async (_e, input: { query: string; knowledgeBaseIds: string[]; sessionId?: string }) => askWeKnora(input.query, input.knowledgeBaseIds, input.sessionId));
 		wrapIpcHandler("casdoor:tenant-select", async (_e, tenantId: string) => casdoorAuth.selectTenant(tenantId));
 		wrapIpcHandler("casdoor:audit-list", async () => {
-			casdoorAuth.assertAuthorized({ permission: "tenant.audit.read" }, "当前租户没有审计读取权限");
+			casdoorAuth.assertAuthorized({ permission: "tenant.audit.read" }, "Current tenant lacks audit read permission");
 			const status = casdoorAuth.status();
 			return casdoorAudit.list(hasCasdoorCapability(status.identity, "admin.portal") ? undefined : status.tenantContext.activeTenantId);
 		});
@@ -170,10 +170,10 @@ export function registerCasdoorIpc(getWindow: () => BrowserWindow | null): void 
 		wrapIpcHandler("casdoor:rule-add", async (_e, rule: CasdoorRuleInput) => saveCasdoorRule(rule));
 		wrapIpcHandler("casdoor:rule-update", async (_e, rule: CasdoorRuleInput) => updateCasdoorRule(rule));
 	wrapIpcHandler("casdoor:open-membership-management", async () => {
-			if (!casdoorAuth.status().config.configured) throw new Error("Casdoor 配置无效，请先完成企业身份配置");
-			casdoorAuth.assertAuthorized({ permission: "tenant.users.read" }, "当前账户没有成员管理权限");
+			if (!casdoorAuth.status().config.configured) throw new Error("Casdoor configuration is invalid; complete enterprise identity setup first");
+			casdoorAuth.assertAuthorized({ permission: "tenant.users.read" }, "Current account lacks membership management permission");
 			const url = casdoorAuth.status().config.managementUrl;
-			if (!/^https?:\/\//i.test(url)) throw new Error("Casdoor 管理地址无效");
+			if (!/^https?:\/\//i.test(url)) throw new Error("Invalid Casdoor management URL");
 			await shell.openExternal(url);
 			return { ok: true };
 		});

@@ -65,7 +65,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		for (const source of await readStorageSources()) {
 			if (typeof source === "string" && source.trim()) allowed.add(resolve(source));
 		}
-		if (!allowed.has(root)) throw new Error("workspaceRoot 必须是已注册的工作区");
+		if (!allowed.has(root)) throw new Error("workspaceRoot must be a registered workspace");
 		return root;
 	};
 

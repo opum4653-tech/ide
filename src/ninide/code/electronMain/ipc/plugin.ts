@@ -149,10 +149,10 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   const confirmExtensionPolicy = async (allowlist: string[], denylist: string[]) => {
     await confirmDangerousAction({
       window: deps.getWindow(),
-      title: "修改扩展策略",
-      message: "应用请求修改扩展(插件)安装策略",
-      detail: `允许名单 ${allowlist.length} 项 / 拒绝名单 ${denylist.length} 项。放宽 allowlist 等于允许这些来源的代码在本机执行。`,
-      confirmLabel: "允许修改",
+      title: "Modify Extension Policy",
+      message: "The application requests to modify extension (plugin) installation policy",
+      detail: `Allowlist: ${allowlist.length} items / Denylist: ${denylist.length} items. Expanding the allowlist permits code from those sources to execute on this machine.`,
+      confirmLabel: "Allow Change",
     });
   };
   wrapIpcHandler("agent:extension-policy-reload", async (_e, args: unknown) => {

@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { localize } from "@ninide/nls";
 import type { Editor, Extensions } from "@tiptap/core";
 import {
   buildEditorExtensions,
@@ -30,7 +31,7 @@ import {
 import { EditorToolbar } from "./EditorToolbar";
 import { BubbleToolbar } from "./BubbleToolbar";
 import { FloatingToolbar } from "./FloatingToolbar";
-import styles from "./TiptapEditor.module.css";
+import styles from "../styles/TiptapEditor.module.css";
 
 export type EditorValueFormat = "html" | "markdown";
 
@@ -97,7 +98,7 @@ export function TiptapEditor({
   footer,
   onRequestLink,
   toolbarActions: toolbarActionsProp,
-  ariaLabel = "编辑器",
+  ariaLabel = localize("editor.tiptap.ariaLabel", "Editor"),
   className,
   minHeight,
 }: TiptapEditorProps) {

@@ -138,9 +138,9 @@ async function showQuitDialog(
   const body = formatQuitDialogBody(activeTasks as never);
 
   const DIALOG_BUTTONS = [
-    "强制退出（终止任务）",
-    "后台继续运行",
-    "取消退出",
+    "Force Quit (Stop Tasks)",
+    "Keep Running in Background",
+    "Cancel Quit",
   ] as const;
    
   const CANCEL_INDEX = 2;
@@ -156,7 +156,7 @@ async function showQuitDialog(
 
     dialog.showMessageBox({
       type: "warning",
-      title: "有任务正在运行",
+      title: "Tasks Running",
       message: body,
       buttons: [...DIALOG_BUTTONS],
       defaultId: CANCEL_INDEX,

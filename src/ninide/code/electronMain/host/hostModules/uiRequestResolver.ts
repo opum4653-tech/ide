@@ -38,9 +38,9 @@ export function __resetUiRequestResolverForTest(): void {
 }
 
 /**
- * 解析一个 pending UI request.
+ * Resolve a pending UI request.
  *
- * @returns true 如果找到并解析, false 如果 requestId 不在 state.pendingUiRequests.
+ * @returns true if found and resolved, false if requestId is not in state.pendingUiRequests.
  */
 export function resolveUiRequest(requestId: string, value: AgentHostUiRequestValue): boolean {
   if (!state) throw new Error("ui-request-resolver: not installed");

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import styles from "./Button.module.css";
+import styles from "../styles/Button.module.css";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "pill";
 export type ButtonSize = "sm" | "md" | "lg";

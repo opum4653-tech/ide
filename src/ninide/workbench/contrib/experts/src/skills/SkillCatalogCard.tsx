@@ -5,9 +5,9 @@
 
 import type { SkillItem } from "@ninide/shared-types";
 import { AddIcon, CheckIcon, SparklesIcon } from "@ninide/ui-primitives/icons";
-import { ConnectorIcon } from "../shared/ConnectorIcon";
-import { LetterAvatar } from "../shared/LetterAvatar";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { ConnectorIcon } from "../shared/components/ConnectorIcon";
+import { LetterAvatar } from "../shared/components/LetterAvatar";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 export function SkillCatalogCard({
   skill, installed, onAdd, onOpen,

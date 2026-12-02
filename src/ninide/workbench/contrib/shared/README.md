@@ -1,46 +1,25 @@
 # @ninide/ui-shared
 
-> 跨包共享工具层。提供 McpEndpointCard、项目选择器、首页场景模型、横向滚动 hook 等通用 UI 工具。
+> Cross-package shared UI utilities. Provides `McpEndpointCard`, `projectPicker`, `projectTabs`, `homeScenes`, and `useHorizontalScroll`.
 
-## 角色与边界
+## Role & Boundaries
 
-本包是 NinIDE UI 插件体系下的一个独立子包,遵循 `src/ninide/workbench/ui/AGENTS.md` 中的约束:
+This package is a standalone UI package under `src/ninide/workbench/contrib/shared/`, following `src/ninide/workbench/ui/AGENTS.md`:
 
-- **命名**: `@ninide/ui-shared`,目录 `src/ninide/workbench/ui/ninide-ui-shared/`
-- **注册面**: 仅通过 `./client` 子路径在 `SlotProvider` 挂载时调用 `apply()` 注入槽位;不在模块顶层副作用中注册 React 组件
-- **可消费 API**: 所有运行时导出都集中在 `src/index.ts`,本文件汇总
-- **样式**: `*.module.css` 由本包自包含;主题令牌跨包读取 `@ninide/ui-theme`
+- **Package Name**: `@ninide/ui-shared`, directory `src/ninide/workbench/contrib/shared/`
+- **Registration Surface**: Only registers slots inside `apply()` exported from `./client` when `SlotProvider` mounts
+- **Public API**: Exports are centralized in `src/index.ts`
+- **Styling**: `*.module.css` is self-contained; theme tokens come from `var(--wb-*)`
 
-## 公共 API 摘要
+## Subpath Imports
 
-- 整模块透传: `./McpEndpointCard`
-- 整模块透传: `./assistant-workbench-model`
-- 整模块透传: `./home-scenes`
-- 整模块透传: `./project-picker`
-- 整模块透传: `./project-tabs`
-- 整模块透传: `./use-horizontal-scroll`
+- `@ninide/ui-shared/client` — slot registration entrypoint invoked by `@ninide/ui-runtime`
+- `@ninide/ui-shared/invariant` — development-time invariant helper
 
-> 完整签名见 `src/index.ts`。子路径导入:
+## TypeScript Configuration
 
-- `@ninide/ui-shared/client` — 槽位注册入口,由 `@ninide/ui-runtime` 调用
-- `@ninide/ui-shared/invariant` — 不变式同伴(开发态类型守卫)
+Extends `src/ninide/workbench/contrib/tsconfig.base.client.json` and `build/tsconfigPackageBase.json`.
 
-## 协作方式
+## Tests
 
-1. **类型扩展**: 若本包为槽位声明类型(如 `ui-slots`, `ui-settings-models`),其他包可通过 `declare module "@ninide/ui-slots"` 进行声明合并
-2. **跨包消费**: `import { Foo } from "@ninide/ui-other"`,路径别名由 `scripts/sync-ui-aliases.mjs` 自动维护
-3. **样式互通**: 仅消费主题令牌(`var(--wb-*)`);不在本包硬编码颜色 / 间距
-
-## TypeScript 配置
-
-本包继承 `src/ninide/workbench/ui/tsconfig.base.client.json`,后者再继承 `tsconfig.base.json`。
-自身 `paths` 由 `sync-ui-aliases.mjs` 自动注入,无需手工维护。
-
-## 测试
-
-本包与根项目共用 vitest 配置。若新增组件,推荐在 `src/__tests__/` 下添加组件渲染或交互测试。
-
-## 参考
-
-- `src/ninide/workbench/ui/AGENTS.md` — UI 包整体约定
-- `deepseek-harness/packages/client/*` — 子包分桶与命名参考
+Covered by the root Vitest configuration under `src/__tests__/`.

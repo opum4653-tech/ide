@@ -214,7 +214,7 @@ export async function previewWorkBuddyImport(sourceRootInput: string, pluginIdIn
 	].map((member) => typeof member === "string" ? member : member && typeof member === "object" && typeof (member as Record<string, unknown>).agentName === "string" ? (member as Record<string, unknown>).agentName as string : undefined).filter((member): member is string => Boolean(member));
 	for (const declaredMember of declaredMembers) if (!members.some((member) => member.agentId === declaredMember)) errors.push(`team member agent is missing: ${declaredMember}`);
 	const leadPrompt = leadAgent ? await readFile(join(agentsRoot ?? pluginRoot, `${leadAgent}.md`), "utf8").catch(() => "") : "";
-	if (team && leadAgent && !/(TeamCreate|team_create|创建团队)/i.test(leadPrompt)) errors.push(`team lead ${leadAgent} must declare team creation/dispatch contract`);
+	if (team && leadAgent && !/(TeamCreate|team_create|\u521b\u5efa\u56e2\u961f)/i.test(leadPrompt)) errors.push(`team lead ${leadAgent} must declare team creation/dispatch contract`);
 	const skills: string[] = [];
 	const skillsRoot = await regularDirectory(pluginRoot, "skills");
 	const skillDir = await readdir(skillsRoot ?? pluginRoot, { withFileTypes: true }).catch(() => []);
@@ -297,8 +297,8 @@ export async function confirmWorkBuddyImport(previewToken: string): Promise<Work
 		await writeFile(join(staging, ".codebuddy-plugin", "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 		await mkdir(join(staging, "_meta"), { recursive: true });
 		await writeFile(join(staging, "_meta", "_expert_center.json"), `${JSON.stringify({
-			categories: [{ id: "imported", name: { zh: "已导入", en: "Imported" } }],
-			experts: [{ id: preview.pluginId, plugin: preview.pluginId, categoryId: "imported", displayName: preview.pluginId, displayDescription: "从 WorkBuddy 本地配置导入", profession: preview.team ? "专家团" : "专家", expertType: preview.team ? "team" : "agent", agentName: preview.leadAgent ?? preview.members[0]?.agentId }],
+			categories: [{ id: "imported", name: { zh: "Imported", en: "Imported" } }],
+			experts: [{ id: preview.pluginId, plugin: preview.pluginId, categoryId: "imported", displayName: preview.pluginId, displayDescription: "Imported from local WorkBuddy configuration", profession: preview.team ? "Expert Team" : "Expert", expertType: preview.team ? "team" : "agent", agentName: preview.leadAgent ?? preview.members[0]?.agentId }],
 		}, null, 2)}\n`, { mode: 0o600 });
 		await mkdir(dirname(destination), { recursive: true });
 		backupPath = `${destination}.backup-${randomUUID()}`;
@@ -316,9 +316,9 @@ export async function confirmWorkBuddyImport(previewToken: string): Promise<Work
 		centerBefore = await readFile(centerPath, "utf8").catch(() => undefined);
 		const center = await readFile(centerPath, "utf8").then((raw) => JSON.parse(raw) as Record<string, unknown>).catch(() => ({ categories: [], experts: [] }));
 		const experts = Array.isArray(center.experts) ? center.experts.filter((item) => !(item && typeof item === "object" && (item as Record<string, unknown>).plugin === preview.pluginId)) : [];
-		experts.push({ id: preview.pluginId, plugin: preview.pluginId, categoryId: "imported", displayName: preview.pluginId, displayDescription: "从 WorkBuddy 本地配置导入", profession: preview.team ? "专家团" : "专家", expertType: preview.team ? "team" : "agent", agentName: preview.leadAgent ?? preview.members[0]?.agentId });
+		experts.push({ id: preview.pluginId, plugin: preview.pluginId, categoryId: "imported", displayName: preview.pluginId, displayDescription: "Imported from local WorkBuddy configuration", profession: preview.team ? "Expert Team" : "Expert", expertType: preview.team ? "team" : "agent", agentName: preview.leadAgent ?? preview.members[0]?.agentId });
 		await mkdir(dirname(centerPath), { recursive: true });
-		await writeFile(centerPath, `${JSON.stringify({ ...center, categories: [{ id: "imported", name: { zh: "已导入", en: "Imported" } }], experts }, null, 2)}\n`, { mode: 0o600 });
+		await writeFile(centerPath, `${JSON.stringify({ ...center, categories: [{ id: "imported", name: { zh: "Imported", en: "Imported" } }], experts }, null, 2)}\n`, { mode: 0o600 });
 		const record: ImportJournal = { version: 1, importId, pluginId: preview.pluginId, status: "installed", files: installed, ...(hadDestination && backupPath ? { backupPath } : {}), createdAt: Date.now() };
 		await mkdir(importRoot(), { recursive: true });
 		await writeFile(await journalPath(importId), `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });

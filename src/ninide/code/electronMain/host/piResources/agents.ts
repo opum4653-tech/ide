@@ -255,7 +255,7 @@ export async function listExpertCatalog(root: string): Promise<Record<string, un
       }
     }
   }
-  return { root, categories: categories.length ? categories : [{ id: "general", zh: "通用", en: "General" }], experts, featuredScenes: await readFeaturedScenes(root) };
+  return { root, categories: categories.length ? categories : [{ id: "general", zh: "General", en: "General" }], experts, featuredScenes: await readFeaturedScenes(root) };
 }
 
 export async function expertDefaultRoot(cwd: string): Promise<string> {

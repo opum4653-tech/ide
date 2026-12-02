@@ -186,7 +186,7 @@ for (const dir of packages) {
   }
 }
 if (softViolations.length > 0) {
-  console.log("\n  " + softViolations.length + " ui-* packages reference @/" + forbiddenAliasPrefixes.join("|@/") + " (前向共享,留作 L4 拆包路线图)");
+  console.log("\n  " + softViolations.length + " ui-* packages reference @/" + forbiddenAliasPrefixes.join("|@/") + " (shared forward aliases tracked for L4 extraction)");
 }
 
 console.log("\n[verify-ui-boundaries] summary: " + errors + " error(s), " + warnings + " warning(s), " + softViolations.length + " soft violation(s)");

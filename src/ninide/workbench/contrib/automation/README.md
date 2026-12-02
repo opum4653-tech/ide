@@ -1,62 +1,60 @@
 # @ninide/ui-automation
 
-> 自动化任务层。包含自动化面板、调度工具、模板配置、灵感面板等。支持 Cron 表达式、循环调度、单次触发三种模式。
+> Automation tasks layer. Includes the Automation panel, scheduling tools, template configurations, and inspiration panel. Supports Cron expressions, recurring intervals, and one-shot triggers.
 
-## 角色与边界
+## Role and Boundaries
 
-本包是 NinIDE UI 插件体系下的一个独立子包,遵循 `src/ninide/workbench/ui/AGENTS.md` 中的约束:
+This package is an independent subpackage under the NinIDE workbench UI plugin architecture, following the rules in `src/ninide/workbench/ui/AGENTS.md`:
 
-- **命名**: `@ninide/ui-automation`,目录 `src/ninide/workbench/ui/ninide-ui-automation/`
-- **注册面**: 仅通过 `./client` 子路径在 `SlotProvider` 挂载时调用 `apply()` 注入槽位;不在模块顶层副作用中注册 React 组件
-- **可消费 API**: 所有运行时导出都集中在 `src/index.ts`,本文件汇总
-- **样式**: `*.module.css` 由本包自包含;主题令牌跨包读取 `@ninide/ui-theme`
+- **Package Name**: `@ninide/ui-automation`, directory `src/ninide/workbench/contrib/automation/`
+- **Registration Surface**: Only injects slots via the `./client` subpath by calling `apply()` when `SlotProvider` mounts; never registers React components with top-level module side effects
+- **Public API**: All runtime exports are centralized in `src/index.ts`, summarized below
+- **Styling**: `*.module.css` files are self-contained; theme tokens are consumed across packages from `@ninide/ui-theme`
 
-## 公共 API 摘要
+## Public API Summary
 
-- 值/组件: `AutomationPanel` ← `./AutomationPanel`
-- 类型契约: `AutomationPanelProps` ← `./AutomationPanel`
-- 值/组件: `TasksPanel` ← `./TasksPanel`
-- 类型契约: `TasksPanelProps` ← `./TasksPanel`
-- 值/组件: `PlanPanel` ← `./PlanPanel`
-- 类型契约: `PlanPanelProps` ← `./PlanPanel`
-- 值/组件: `QueuePanel` ← `./QueuePanel`
-- 类型契约: `QueuePanelProps` ← `./QueuePanel`
-- 值/组件: `InspirationPanel` ← `./InspirationPanel`
-- 类型契约: `InspirationPanelProps` ← `./InspirationPanel`
-- 值/组件: `AutomationEditPage` ← `./AutomationEditPage`
-- 类型契约: `ModelOption` ← `./AutomationEditPage`
-- 值/组件: `AutomationTemplateGrid` ← `./AutomationTemplateGrid`
-- 值/组件: `AutomationPermissionConfirmDialog` ← `./AutomationPermissionConfirmDialog`
-- 值/组件: `AutomationPermissionPicker` ← `./AutomationPermissionPicker`
-- 值/组件: `ConnectorSelector` ← `./ConnectorSelector`
-- 类型契约: `ConnectorOption` ← `./ConnectorSelector`
-- 值/组件: `Checkbox, Switch, Segmented` ← `./controls`
-- 类型契约: `CustomSelectOption` ← `./controls`
-- 多行导出: 4 项 — AUTOMATION_TEMPLATES, ALL_DAYS, type AutomationTemplate, type WeekdayCode
-- 多行导出: 11 项 — DAY_LABELS, automationFromDraft, buildDraft, describeSchedule, describeValidity …
-- 值/组件: `usePermissionConfirm` ← `./usePermissionConfirm`
+- Components: `AutomationPanel` <- `./AutomationPanel`
+- Types: `AutomationPanelProps` <- `./AutomationPanel`
+- Components: `TasksPanel` <- `./TasksPanel`
+- Types: `TasksPanelProps` <- `./TasksPanel`
+- Components: `PlanPanel` <- `./PlanPanel`
+- Types: `PlanPanelProps` <- `./PlanPanel`
+- Components: `QueuePanel` <- `./QueuePanel`
+- Types: `QueuePanelProps` <- `./QueuePanel`
+- Components: `InspirationPanel` <- `./InspirationPanel`
+- Types: `InspirationPanelProps` <- `./InspirationPanel`
+- Components: `AutomationEditPage` <- `./AutomationEditPage`
+- Types: `ModelOption` <- `./AutomationEditPage`
+- Components: `AutomationTemplateGrid` <- `./AutomationTemplateGrid`
+- Components: `AutomationPermissionConfirmDialog` <- `./AutomationPermissionConfirmDialog`
+- Components: `AutomationPermissionPicker` <- `./AutomationPermissionPicker`
+- Components: `ConnectorSelector` <- `./ConnectorSelector`
+- Types: `ConnectorOption` <- `./ConnectorSelector`
+- Components: `Checkbox, Switch, Segmented` <- `./controls`
+- Types: `CustomSelectOption` <- `./controls`
+- Exports (4): `AUTOMATION_TEMPLATES, ALL_DAYS, type AutomationTemplate, type WeekdayCode`
+- Exports (11): `DAY_LABELS, automationFromDraft, buildDraft, describeSchedule, describeValidity` ...
+- Hook: `usePermissionConfirm` <- `./usePermissionConfirm`
 
-> 完整签名见 `src/index.ts`。子路径导入:
+> See `src/index.ts` for full signatures. Subpath imports:
 
-- `@ninide/ui-automation/client` — 槽位注册入口,由 `@ninide/ui-runtime` 调用
-- `@ninide/ui-automation/invariant` — 不变式同伴(开发态类型守卫)
+- `@ninide/ui-automation/client` — slot registration entrypoint invoked by `@ninide/ui-runtime`
+- `@ninide/ui-automation/invariant` — invariant companion (development-time type guards)
 
-## 协作方式
+## Collaboration Patterns
 
-1. **类型扩展**: 若本包为槽位声明类型(如 `ui-slots`, `ui-settings-models`),其他包可通过 `declare module "@ninide/ui-slots"` 进行声明合并
-2. **跨包消费**: `import { Foo } from "@ninide/ui-other"`,路径别名由 `scripts/sync-ui-aliases.mjs` 自动维护
-3. **样式互通**: 仅消费主题令牌(`var(--wb-*)`);不在本包硬编码颜色 / 间距
+1. **Type Augmentation**: If a package declares slot types (e.g., `ui-slots`, `ui-settings-models`), other packages can extend them via `declare module "@ninide/ui-slots"`
+2. **Cross-package Imports**: `import { Foo } from "@ninide/ui-other"`, with path aliases maintained in `build/tsconfigPackageBase.json`
+3. **Theme Interop**: Consume only theme tokens (`var(--wb-*)`); never hardcode colors or spacing in this package
 
-## TypeScript 配置
+## TypeScript Configuration
 
-本包继承 `src/ninide/workbench/ui/tsconfig.base.client.json`,后者再继承 `tsconfig.base.json`。
-自身 `paths` 由 `sync-ui-aliases.mjs` 自动注入,无需手工维护。
+This package inherits from `src/ninide/workbench/contrib/tsconfig.base.client.json`, which extends `build/tsconfigBase.json`. Workspace path aliases are inherited from `build/tsconfigPackageBase.json`.
 
-## 测试
+## Testing
 
-本包与根项目共用 vitest 配置。若新增组件,推荐在 `src/__tests__/` 下添加组件渲染或交互测试。
+Shares the root Vitest configuration. When adding new components, add rendering or interaction tests under `src/__tests__/`.
 
-## 参考
+## References
 
-- `src/ninide/workbench/ui/AGENTS.md` — UI 包整体约定
-- `deepseek-harness/packages/client/*` — 子包分桶与命名参考
+- `src/ninide/workbench/ui/AGENTS.md` — Workbench UI package conventions

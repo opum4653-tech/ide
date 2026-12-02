@@ -130,7 +130,7 @@ export interface MemoryDraft {
 export async function addMemory(draft: MemoryDraft): Promise<MemoryEntry> {
   const title = draft.title.trim();
   const body = draft.body.trim();
-  if (!title) throw new Error("memory: title 不能为空");
+  if (!title) throw new Error("memory: title cannot be empty");
   const scope: MemoryScope = draft.scope === "workspace" ? "workspace" : "user";
   const now = new Date().toISOString();
   const entry: MemoryEntry = {

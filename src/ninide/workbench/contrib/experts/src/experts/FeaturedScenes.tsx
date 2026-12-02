@@ -6,9 +6,9 @@
 import { useEffect, useState } from "react";
 import type { ExpertItem, FeaturedScene } from "@ninide/shared-types";
 import { expertsImageBytes } from "@ninide/ui-contract/pi-client";
-import { ThumbImg } from "../shared/ThumbImg";
-import { ScrollRow } from "../shared/ui";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { ThumbImg } from "../shared/components/ThumbImg";
+import { ScrollRow } from "../shared/components/ui";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 const bannerCache = new Map<string, string>();
 const bannerInflight = new Map<string, Promise<string>>();

@@ -100,8 +100,8 @@ export function describeDataDir(): DataDirDescription {
 
 export function setDataDir(rawDir: string): { ok: true; path: string; requiresRestart: boolean } {
   const dir = typeof rawDir === "string" ? rawDir.trim() : "";
-  if (!dir) throw new Error("数据目录不能为空");
-  if (!isAbsolute(dir)) throw new Error("数据目录必须是绝对路径");
+  if (!dir) throw new Error("Data directory cannot be empty");
+  if (!isAbsolute(dir)) throw new Error("Data directory must be an absolute path");
   const target = resolve(dir);
 
   const current = app.getPath("userData");
@@ -118,12 +118,12 @@ export function setDataDir(rawDir: string): { ok: true; path: string; requiresRe
   try {
     mkdirSync(target, { recursive: true });
   } catch (cause) {
-    throw new Error(`无法创建目录:${cause instanceof Error ? cause.message : String(cause)}`);
+    throw new Error(`Failed to create directory: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
-  if (!isWritableDir(target)) throw new Error("目录不可写,请换一个位置");
+  if (!isWritableDir(target)) throw new Error("Directory is not writable; choose another location");
 
   const file = pointerFilePath();
-  if (!file) throw new Error("无法定位数据目录指针文件");
+  if (!file) throw new Error("Unable to locate data directory pointer file");
   mkdirSync(dirname(file), { recursive: true });
 
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;

@@ -525,7 +525,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		case "capability.email": {
 			const harness = source === "harness";
 			const requireHarnessConfirmation = (confirmed: boolean | undefined, operation: string) => {
-				if (harness && confirmed !== true) throw Object.assign(new Error(`${operation}必须经过确认`), { code: "confirmation_required" });
+				if (harness && confirmed !== true) throw Object.assign(new Error(`${operation} requires confirmation`), { code: "confirmation_required" });
 			};
 			const action = enumValue(payload.action, "action", ["provider-diagnostics", "accounts", "rules", "save-rule", "delete-rule", "run-rule", "run-scheduled-rules", "sync", "sync-states", "triage", "prepare-processing-plan", "confirm-processing-plan", "execute-processing-plan", "cancel-processing-plan", "processing-plans", "threads", "threads-page", "reply-zero", "action-center-query", "contact-projection", "ack-inbox", "digest", "thread", "drafts", "scheduled-sends", "pending-sends", "prepare-schedule-send", "schedule-send", "cancel-scheduled-send", "cancel-pending-send", "labels", "workspace-tags", "update-workspace-tags", "update", "unsubscribe", "sender-policy", "share-thread", "create-reminder", "move-to-project", "attachments", "attachment-download", "create-draft", "prepare-send", "queue-send", "send-draft", "audit", "analyses", "save-analysis", "review-analysis", "link-analysis", "create-reminders-from-analysis", "registry-list", "registry-readiness", "registry-set-enabled", "registry-reauthorize", "registry-register", "registry-remove", "registry-diagnostics"] as const);
 			const { emailHandlers } = await import("@ninide/capability-email");
@@ -547,7 +547,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			if (action === "contact-projection") return emailHandlers.projectContacts(payload as never);
 			if (action === "prepare-processing-plan") return emailHandlers.prepareProcessingPlan(payload as never);
 			if (action === "confirm-processing-plan") return emailHandlers.confirmProcessingPlan(requiredString(payload.planId, "planId"), harness);
-				if (action === "execute-processing-plan") { if (harness && payload.confirmationToken === undefined) requireHarnessConfirmation(undefined, "邮件处理计划"); return emailHandlers.executeProcessingPlan(requiredString(payload.planId, "planId"), requiredString(payload.confirmationToken, "confirmationToken")); }
+				if (action === "execute-processing-plan") { if (harness && payload.confirmationToken === undefined) requireHarnessConfirmation(undefined, "Email processing plan"); return emailHandlers.executeProcessingPlan(requiredString(payload.planId, "planId"), requiredString(payload.confirmationToken, "confirmationToken")); }
 				if (action === "cancel-processing-plan") return emailHandlers.cancelProcessingPlan(requiredString(payload.planId, "planId"));
 			if (action === "processing-plans") return emailHandlers.processingPlans();
 			if (action === "threads") return emailHandlers.threads(emailSearchPayload(payload) as never);
@@ -560,15 +560,15 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			if (action === "scheduled-sends") return emailHandlers.scheduledSends();
 			if (action === "pending-sends") return emailHandlers.pendingSends();
 			if (action === "prepare-schedule-send") return emailHandlers.prepareScheduleSend(requiredString(payload.draftId, "draftId"), requiredString(payload.scheduledAt, "scheduledAt"), harness);
-			if (action === "schedule-send") { if (harness && payload.confirmationToken === undefined) requireHarnessConfirmation(undefined, "计划发送"); return emailHandlers.scheduleSend(requiredString(payload.draftId, "draftId"), requiredString(payload.scheduledAt, "scheduledAt"), payload.confirmationToken === undefined ? undefined : requiredString(payload.confirmationToken, "confirmationToken")); }
+			if (action === "schedule-send") { if (harness && payload.confirmationToken === undefined) requireHarnessConfirmation(undefined, "Scheduled send"); return emailHandlers.scheduleSend(requiredString(payload.draftId, "draftId"), requiredString(payload.scheduledAt, "scheduledAt"), payload.confirmationToken === undefined ? undefined : requiredString(payload.confirmationToken, "confirmationToken")); }
 			if (action === "cancel-scheduled-send") return emailHandlers.cancelScheduledSend(requiredString(payload.scheduleId, "scheduleId"));
 			if (action === "cancel-pending-send") return emailHandlers.cancelPendingSend(requiredString(payload.pendingId, "pendingId"));
 			if (action === "labels") return emailHandlers.labels(requiredString(payload.accountId, "accountId"));
 			if (action === "workspace-tags") return emailHandlers.workspaceTags();
 			if (action === "update-workspace-tags") return emailHandlers.updateWorkspaceTags(emailTagMutationPayload(payload) as never);
-			if (action === "update") { const input = emailMutationPayload(payload); const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed"); const destructive = input.kind === "trash" || input.kind === "spam"; if (destructive) requireHarnessConfirmation(confirmed, "邮件操作"); return emailHandlers.update(input as never, harness && destructive && confirmed === true); }
-			if (action === "unsubscribe") { const confirmed = payload.confirmed === undefined ? undefined : requiredBoolean(payload.confirmed, "confirmed"); requireHarnessConfirmation(confirmed, "退订邮件列表"); return emailHandlers.unsubscribe({ accountId: requiredString(payload.accountId, "accountId"), messageId: requiredString(payload.messageId, "messageId"), ...(payload.threadId === undefined ? {} : { threadId: requiredString(payload.threadId, "threadId") }), ...(confirmed === undefined ? {} : { confirmed }) }, harness && confirmed === true); }
-			if (action === "sender-policy") { const confirmed = payload.confirmed === undefined ? undefined : requiredBoolean(payload.confirmed, "confirmed"); const destructive = payload.policy === "block"; if (destructive) requireHarnessConfirmation(confirmed, "发件人策略"); return emailHandlers.setSenderPolicy({ senderEmail: requiredString(payload.senderEmail, "senderEmail"), policy: enumValue(payload.policy, "policy", ["signal", "noise", "block"] as const), ...(payload.accountId === undefined ? {} : { accountId: requiredString(payload.accountId, "accountId") }), ...(payload.threadId === undefined ? {} : { threadId: requiredString(payload.threadId, "threadId") }), ...(confirmed === undefined ? {} : { confirmed }) } as never, harness && destructive && confirmed === true); }
+			if (action === "update") { const input = emailMutationPayload(payload); const confirmed = input.confirmed === undefined ? undefined : requiredBoolean(input.confirmed, "confirmed"); const destructive = input.kind === "trash" || input.kind === "spam"; if (destructive) requireHarnessConfirmation(confirmed, "Email action"); return emailHandlers.update(input as never, harness && destructive && confirmed === true); }
+			if (action === "unsubscribe") { const confirmed = payload.confirmed === undefined ? undefined : requiredBoolean(payload.confirmed, "confirmed"); requireHarnessConfirmation(confirmed, "Unsubscribe from mailing list"); return emailHandlers.unsubscribe({ accountId: requiredString(payload.accountId, "accountId"), messageId: requiredString(payload.messageId, "messageId"), ...(payload.threadId === undefined ? {} : { threadId: requiredString(payload.threadId, "threadId") }), ...(confirmed === undefined ? {} : { confirmed }) }, harness && confirmed === true); }
+			if (action === "sender-policy") { const confirmed = payload.confirmed === undefined ? undefined : requiredBoolean(payload.confirmed, "confirmed"); const destructive = payload.policy === "block"; if (destructive) requireHarnessConfirmation(confirmed, "Sender policy"); return emailHandlers.setSenderPolicy({ senderEmail: requiredString(payload.senderEmail, "senderEmail"), policy: enumValue(payload.policy, "policy", ["signal", "noise", "block"] as const), ...(payload.accountId === undefined ? {} : { accountId: requiredString(payload.accountId, "accountId") }), ...(payload.threadId === undefined ? {} : { threadId: requiredString(payload.threadId, "threadId") }), ...(confirmed === undefined ? {} : { confirmed }) } as never, harness && destructive && confirmed === true); }
 			if (action === "share-thread") return emailHandlers.shareThread({ accountId: requiredString(payload.accountId, "accountId"), threadId: requiredString(payload.threadId, "threadId"), channelId: requiredString(payload.channelId, "channelId"), ...(payload.message === undefined ? {} : { message: stringValue(payload.message, "message") }) });
 			if (action === "create-reminder") return emailHandlers.createReminder({ accountId: requiredString(payload.accountId, "accountId"), threadId: requiredString(payload.threadId, "threadId"), description: requiredString(payload.description, "description"), remindAt: requiredString(payload.remindAt, "remindAt") });
 			if (action === "move-to-project") return emailHandlers.moveToProject({ accountId: requiredString(payload.accountId, "accountId"), threadId: requiredString(payload.threadId, "threadId"), ...(payload.projectId === undefined ? {} : { projectId: requiredString(payload.projectId, "projectId") }) });
@@ -582,7 +582,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			if (action === "save-analysis") return emailHandlers.saveAnalysis({ accountId: requiredString(payload.accountId, "accountId"), threadId: requiredString(payload.threadId, "threadId"), kind: enumValue(payload.kind, "kind", ["summary", "actions", "risk", "reply", "meeting"] as const), confidence: optionalFiniteNumber(payload.confidence, "confidence", 0, 0, 1), ...(payload.summary === undefined ? {} : { summary: requiredString(payload.summary, "summary") }), ...(payload.facts === undefined ? {} : { facts: payload.facts as never }), ...(payload.actions === undefined ? {} : { actions: payload.actions as never }), ...(payload.risks === undefined ? {} : { risks: payload.risks as never }), ...(payload.replyDraft === undefined ? {} : { replyDraft: payload.replyDraft as never }), ...(payload.meetingProposal === undefined ? {} : { meetingProposal: payload.meetingProposal as never }), ...(payload.linkedTaskIds === undefined ? {} : { linkedTaskIds: optionalStringArray(payload.linkedTaskIds, "linkedTaskIds") }), ...(payload.linkedProjectTaskIds === undefined ? {} : { linkedProjectTaskIds: optionalStringArray(payload.linkedProjectTaskIds, "linkedProjectTaskIds") }), ...(payload.linkedCalendarTaskId === undefined ? {} : { linkedCalendarTaskId: requiredString(payload.linkedCalendarTaskId, "linkedCalendarTaskId") }), ...(payload.linkedCalendarEventId === undefined ? {} : { linkedCalendarEventId: requiredString(payload.linkedCalendarEventId, "linkedCalendarEventId") }) } as never);
 			if (action === "review-analysis") return emailHandlers.reviewAnalysis({ id: requiredString(payload.id, "id"), review: enumValue(payload.review, "review", ["accepted", "dismissed", "pending"] as const), ...(payload.reviewNote === undefined ? {} : { reviewNote: stringValue(payload.reviewNote, "reviewNote") }) });
 			if (action === "link-analysis") return emailHandlers.linkAnalysis({ id: requiredString(payload.id, "id"), ...(payload.linkedDraftId === undefined ? {} : { linkedDraftId: requiredString(payload.linkedDraftId, "linkedDraftId") }), ...(payload.linkedReminderId === undefined ? {} : { linkedReminderId: requiredString(payload.linkedReminderId, "linkedReminderId") }), ...(payload.linkedTaskControlId === undefined ? {} : { linkedTaskControlId: requiredString(payload.linkedTaskControlId, "linkedTaskControlId") }), ...(payload.linkedTaskIds === undefined ? {} : { linkedTaskIds: optionalStringArray(payload.linkedTaskIds, "linkedTaskIds") }), ...(payload.linkedProjectTaskIds === undefined ? {} : { linkedProjectTaskIds: optionalStringArray(payload.linkedProjectTaskIds, "linkedProjectTaskIds") }), ...(payload.linkedCalendarTaskId === undefined ? {} : { linkedCalendarTaskId: requiredString(payload.linkedCalendarTaskId, "linkedCalendarTaskId") }), ...(payload.linkedCalendarEventId === undefined ? {} : { linkedCalendarEventId: requiredString(payload.linkedCalendarEventId, "linkedCalendarEventId") }) });
-			if (action === "create-reminders-from-analysis") { requireHarnessConfirmation(payload.confirmed === undefined ? undefined : requiredBoolean(payload.confirmed, "confirmed"), "创建跟进提醒"); const actionIndexes = optionalNonNegativeIntegerArray(payload.actionIndexes, "actionIndexes"); return emailHandlers.createRemindersFromAnalysis({ analysisId: requiredString(payload.analysisId, "analysisId"), ...(actionIndexes === undefined ? {} : { actionIndexes }), confirmed: payload.confirmed === true }); }
+			if (action === "create-reminders-from-analysis") { requireHarnessConfirmation(payload.confirmed === undefined ? undefined : requiredBoolean(payload.confirmed, "confirmed"), "Create follow-up reminder"); const actionIndexes = optionalNonNegativeIntegerArray(payload.actionIndexes, "actionIndexes"); return emailHandlers.createRemindersFromAnalysis({ analysisId: requiredString(payload.analysisId, "analysisId"), ...(actionIndexes === undefined ? {} : { actionIndexes }), confirmed: payload.confirmed === true }); }
 			if (action === "registry-list") return emailHandlers.registryList();
 			if (action === "registry-readiness") return emailHandlers.registryReadiness();
 			if (action === "registry-set-enabled") return emailHandlers.registrySetEnabled(requiredString(payload.id, "id"), requiredBoolean(payload.enabled, "enabled"));
@@ -842,6 +842,39 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	const bindAgentEventBridge = async (): Promise<void> => {
 		await ensureAgentHostLoaded();
 
+	const activeToolMeta = new Map<string, { toolName: string; args: unknown }>();
+	const TERMINAL_TOOL_NAME_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command)$/i;
+
+	const extractToolResultText = (value: unknown): string => {
+		if (value == null) return "";
+		if (typeof value === "string") return value;
+		if (typeof value === "object") {
+			const record = value as Record<string, unknown>;
+			if (Array.isArray(record.content)) {
+				const text = record.content
+					.map((item) => {
+						if (typeof item === "string") return item;
+						if (item && typeof item === "object" && typeof (item as { text?: unknown }).text === "string") {
+							return (item as { text: string }).text;
+						}
+						return "";
+					})
+					.filter(Boolean)
+					.join("\n");
+				if (text) return text;
+			}
+			if (typeof record.output === "string") return record.output;
+			if (typeof record.stdout === "string" || typeof record.stderr === "string") {
+				return [record.stdout, record.stderr].filter((part): part is string => typeof part === "string" && part.length > 0).join("\n");
+			}
+		}
+		try {
+			return JSON.stringify(value);
+		} catch {
+			return String(value);
+		}
+	};
+
 		agentHost.onEvent((event: any) => {
 		const win = getWindow();
 		if (!win || win.isDestroyed()) return;
@@ -853,6 +886,9 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		const payload = event as unknown as Record<string, any>;
 
 		if (payload.type === "tool_execution_start") {
+			if (typeof payload.toolCallId === "string") {
+				activeToolMeta.set(payload.toolCallId, { toolName: String(payload.toolName ?? ""), args: payload.args });
+			}
 			const update = { sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [] };
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
@@ -864,8 +900,23 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 			piStream.publish(update);
 		}
 		if (payload.type === "tool_execution_end") {
-
-			const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, status: payload.isError ? "failed" : "completed", content: payload.result !== undefined ? [{ type: "text", text: typeof payload.result === "string" ? payload.result : JSON.stringify(payload.result) }] : [] };
+			const meta = typeof payload.toolCallId === "string" ? activeToolMeta.get(payload.toolCallId) : undefined;
+			if (typeof payload.toolCallId === "string") activeToolMeta.delete(payload.toolCallId);
+			const toolName = String(payload.toolName ?? meta?.toolName ?? "");
+			const argsObj = (meta?.args && typeof meta.args === "object" ? meta.args : {}) as Record<string, unknown>;
+			const resultText = payload.result !== undefined ? extractToolResultText(payload.result) : "";
+			const content = TERMINAL_TOOL_NAME_RE.test(toolName)
+				? [
+					{
+						type: "command_output",
+						command: typeof argsObj.command === "string" ? argsObj.command : typeof argsObj.cmd === "string" ? argsObj.cmd : undefined,
+						output: resultText,
+					},
+				]
+				: payload.result !== undefined
+					? [{ type: "text", text: resultText }]
+					: [];
+			const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, status: payload.isError ? "failed" : "completed", content };
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
 		}
@@ -955,7 +1006,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 				principalId: data.identity.id,
 				communityId: "email",
 				eventId: `email:${item.accountId}:${item.threadId}`,
-				title: `待回复：${item.subject || "（无主题）"}`,
+				title: `Reply Needed: ${item.subject || "(No Subject)"}`,
 				summary: `${item.sender.address} · ${item.reason}`,
 				createdAt: item.date,
 				read: (() => { const receipt = inboxReceipts.get(`${item.accountId}:${item.threadId}`); return Boolean(receipt && (!receipt.messageDate || Date.parse(item.date) <= Date.parse(receipt.messageDate))); })(),

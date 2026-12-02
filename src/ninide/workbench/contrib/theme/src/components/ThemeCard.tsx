@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ThemeDefinition } from "../themes";
-import styles from "./ThemeCard.module.css";
+import type { ThemeDefinition } from "../controller/themes";
+import styles from "../styles/ThemeCard.module.css";
 
 export interface ThemeCardProps {
   theme: ThemeDefinition;

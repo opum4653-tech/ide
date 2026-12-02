@@ -5,8 +5,8 @@
 
 import type { SkillCatalogItem } from "@ninide/shared-types";
 import { AddIcon, CheckIcon } from "@ninide/ui-primitives/icons";
-import { LetterAvatar } from "../shared/LetterAvatar";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { LetterAvatar } from "../shared/components/LetterAvatar";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 export function SkillCard({
   item, installed, onAdd,

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
-import "./AnimatedTabs.module.css";
+import "../styles/AnimatedTabs.module.css";
 
 export interface AnimatedTabsItem<T extends string = string> {
   id: T;

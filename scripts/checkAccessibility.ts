@@ -11,11 +11,11 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 
-const eslintBin =
-  process.env.NINIDE_A11Y_ESLINT ?? join(repoRoot, "node_modules", ".bin", "eslint");
+const eslintScript =
+  process.env.NINIDE_A11Y_ESLINT ?? join(repoRoot, "node_modules", "eslint", "bin", "eslint.js");
 
-if (!existsSync(eslintBin)) {
-  console.error(`找不到本地 eslint:${eslintBin}\n先跑 \`pnpm install\`。`);
+if (!existsSync(eslintScript)) {
+  console.error(`Local eslint not found: ${eslintScript}\nRun \`pnpm install\` first.`);
   process.exit(1);
 }
 
@@ -25,25 +25,32 @@ const targets = files.length ? files : ["src", "packages"];
 const existing = targets.filter((t) => existsSync(join(repoRoot, t)));
 if (existing.length === 0) {
   console.error(
-    `指定的路径一个都不存在:${targets.join("、")} —— 门禁拒绝空跑。\n` +
-      `（若这是 CI,请检查工作目录与上面的路径是否被重命名/移动。）`,
+    `None of the target paths exist: ${targets.join(", ")} -- gate refuses an empty run.\n` +
+      `(If this runs in CI, verify working directory and target paths.)`,
   );
   process.exit(1);
 }
 
-const eslint = spawnSync(eslintBin, [...existing, "--no-warn-ignored", "-f", "json"], {
-  cwd: repoRoot,
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
-});
+const eslint = process.env.NINIDE_A11Y_ESLINT
+  ? spawnSync(eslintScript, [...existing, "--no-warn-ignored", "-f", "json"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      shell: process.platform === "win32",
+    })
+  : spawnSync(process.execPath, [eslintScript, ...existing, "--no-warn-ignored", "-f", "json"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    });
 
 if (eslint.error) {
-  console.error(`无法启动 eslint:${eslint.error.message}`);
+  console.error(`Failed to spawn eslint: ${eslint.error.message}`);
   process.exit(1);
 }
 
 if (eslint.status === 2) {
-  console.error("eslint 自身执行失败(退出码 2),门禁无法判断,按失败处理:");
+  console.error("eslint execution failed (exit code 2); failing gate:");
   console.error((eslint.stderr || eslint.stdout).slice(0, 2000));
   process.exit(1);
 }
@@ -52,7 +59,7 @@ let report;
 try {
   report = JSON.parse(eslint.stdout);
 } catch {
-  console.error("无法解析 eslint 的 JSON 输出:");
+  console.error("Unable to parse eslint JSON output:");
   console.error(eslint.stdout.slice(0, 2000) || eslint.stderr.slice(0, 2000));
   process.exit(1);
 }
@@ -75,21 +82,20 @@ for (const file of report) {
 const total = [...byRule.values()].reduce((a, list) => a + list.length, 0);
 
 if (total === 0) {
-  console.log("无障碍门禁通过:jsx-a11y 零告警。");
+  console.log("Accessibility gate passed: 0 jsx-a11y warnings.");
   process.exit(0);
 }
 
-console.error(`[a11y] ${total} 处 jsx-a11y 告警,分布在 ${byRule.size} 条规则:\n`);
+console.error(`[a11y] ${total} jsx-a11y warning(s) across ${byRule.size} rule(s):\n`);
 for (const [rule, list] of [...byRule].sort((a, b) => b[1].length - a[1].length)) {
-  console.error(`  ${list.length} 处  ${rule}`);
+  console.error(`  ${list.length}x  ${rule}`);
   for (const hit of list.slice(0, 10)) {
     console.error(`      ${hit.path}:${hit.line}:${hit.column}`);
   }
-  if (list.length > 10) console.error(`      ... 另有 ${list.length - 10} 处`);
+  if (list.length > 10) console.error(`      ... and ${list.length - 10} more`);
 }
 console.error(
-  "\n请修真正的缺陷,不要加 eslint-disable-next-line jsx-a11y/*。\n" +
-    "本仓库曾有 12+ 条这样的注释指向当时根本没启用的规则 —— 那不是修复,是掩盖。\n" +
-    "如果某条确实是误报,把理由写进 eslint.config.ts 并在那里关闭该规则。",
+  "\nFix the underlying accessibility issues instead of adding eslint-disable-next-line jsx-a11y/*.\n" +
+    "If a specific rule is a verified false positive, document why in eslint.config.ts.",
 );
 process.exit(1);

@@ -1,43 +1,41 @@
 # @ninide/ui-files
 
-> 文件 UI 层。承载文件浏览器、文件预览、上传/下载等文件交互 UI。
+> File UI layer. Hosts file browser, file preview, and upload/download interactions.
 
-## 角色与边界
+## Role and Boundaries
 
-本包是 NinIDE UI 插件体系下的一个独立子包,遵循 `src/ninide/workbench/ui/AGENTS.md` 中的约束:
+This package is an independent subpackage under the NinIDE workbench UI plugin architecture, following the rules in `src/ninide/workbench/ui/AGENTS.md`:
 
-- **命名**: `@ninide/ui-files`,目录 `src/ninide/workbench/ui/ninide-ui-files/`
-- **注册面**: 仅通过 `./client` 子路径在 `SlotProvider` 挂载时调用 `apply()` 注入槽位;不在模块顶层副作用中注册 React 组件
-- **可消费 API**: 所有运行时导出都集中在 `src/index.ts`,本文件汇总
-- **样式**: `*.module.css` 由本包自包含;主题令牌跨包读取 `@ninide/ui-theme`
+- **Package Name**: `@ninide/ui-files`, directory `src/ninide/workbench/contrib/files/`
+- **Registration Surface**: Only injects slots via the `./client` subpath by calling `apply()` when `SlotProvider` mounts; never registers React components with top-level module side effects
+- **Public API**: All runtime exports are centralized in `src/index.ts`, summarized below
+- **Styling**: `*.module.css` files are self-contained; theme tokens are consumed across packages from `@ninide/ui-theme`
 
-## 公共 API 摘要
+## Public API Summary
 
-- 值/组件: `CloudStoragePanel` ← `./CloudStoragePanel`
-- 值/组件: `KnowledgeBasePanel` ← `./KnowledgeBasePanel`
-- 值/组件: `MyFilesPanel` ← `./MyFilesPanel`
+- Components: `CloudStoragePanel` <- `./CloudStoragePanel`
+- Components: `KnowledgeBasePanel` <- `./KnowledgeBasePanel`
+- Components: `MyFilesPanel` <- `./MyFilesPanel`
 
-> 完整签名见 `src/index.ts`。子路径导入:
+> See `src/index.ts` for full signatures. Subpath imports:
 
-- `@ninide/ui-files/client` — 槽位注册入口,由 `@ninide/ui-runtime` 调用
-- `@ninide/ui-files/invariant` — 不变式同伴(开发态类型守卫)
+- `@ninide/ui-files/client` — slot registration entrypoint invoked by `@ninide/ui-runtime`
+- `@ninide/ui-files/invariant` — invariant companion (development-time type guards)
 
-## 协作方式
+## Collaboration Patterns
 
-1. **类型扩展**: 若本包为槽位声明类型(如 `ui-slots`, `ui-settings-models`),其他包可通过 `declare module "@ninide/ui-slots"` 进行声明合并
-2. **跨包消费**: `import { Foo } from "@ninide/ui-other"`,路径别名由 `scripts/sync-ui-aliases.mjs` 自动维护
-3. **样式互通**: 仅消费主题令牌(`var(--wb-*)`);不在本包硬编码颜色 / 间距
+1. **Type Augmentation**: If a package declares slot types (e.g., `ui-slots`, `ui-settings-models`), other packages can extend them via `declare module "@ninide/ui-slots"`
+2. **Cross-package Imports**: `import { Foo } from "@ninide/ui-other"`, with path aliases maintained in `build/tsconfigPackageBase.json`
+3. **Theme Interop**: Consume only theme tokens (`var(--wb-*)`); never hardcode colors or spacing in this package
 
-## TypeScript 配置
+## TypeScript Configuration
 
-本包继承 `src/ninide/workbench/ui/tsconfig.base.client.json`,后者再继承 `tsconfig.base.json`。
-自身 `paths` 由 `sync-ui-aliases.mjs` 自动注入,无需手工维护。
+This package inherits from `src/ninide/workbench/contrib/tsconfig.base.client.json`, which extends `build/tsconfigBase.json`. Workspace path aliases are inherited from `build/tsconfigPackageBase.json`.
 
-## 测试
+## Testing
 
-本包与根项目共用 vitest 配置。若新增组件,推荐在 `src/__tests__/` 下添加组件渲染或交互测试。
+Shares the root Vitest configuration. When adding new components, add rendering or interaction tests under `src/__tests__/`.
 
-## 参考
+## References
 
-- `src/ninide/workbench/ui/AGENTS.md` — UI 包整体约定
-- `deepseek-harness/packages/client/*` — 子包分桶与命名参考
+- `src/ninide/workbench/ui/AGENTS.md` — Workbench UI package conventions

@@ -18,7 +18,7 @@ export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle("audit:record", async (_e, args?: { event?: string; outcome?: "allow" | "deny" | "success" | "failure" | "info"; subject?: string; detail?: Record<string, unknown> }) => {
     if (!args?.event || typeof args.event !== "string") {
-      return { ok: false, error: "缺少事件名" };
+      return { ok: false, error: "Missing event name" };
     }
     const allowedOutcomes = new Set(["allow", "deny", "success", "failure", "info"] as const);
     const outcome = (args.outcome && allowedOutcomes.has(args.outcome)) ? args.outcome : "info";
@@ -37,10 +37,10 @@ export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
 
     await confirmDangerousAction({
       window: getWindow(),
-      title: "清空审计日志",
-      message: "应用请求清空本地审计日志",
-      detail: "该操作不可撤销(无远端备份)。",
-      confirmLabel: "清空",
+      title: "Clear Audit Logs",
+      message: "The application requests to clear local audit logs",
+      detail: "This operation cannot be undone (no remote backup).",
+      confirmLabel: "Clear",
     });
     await auditTrail.clear();
     return { ok: true };
@@ -48,7 +48,7 @@ export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle("audit:export", async (_e, args?: { path?: string; format?: string; limit?: number }) => {
     if (!args?.path || typeof args.path !== "string") {
-      return { ok: false as const, error: "缺少导出路径:请先在保存对话框里选一个目标文件" };
+      return { ok: false as const, error: "Missing export path: choose a destination file in the save dialog first" };
     }
     let target: string;
     try {

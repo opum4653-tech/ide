@@ -4,9 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { localize } from "@ninide/nls";
 import { CodeBlockActions } from "./CodeBlockActions";
 import { Skeleton } from "@ninide/ui-primitives";
-import type { MarkdownConfig } from "./types";
+import type { MarkdownConfig } from "../controller/types";
 
 type Props = {
   content?: string;
@@ -118,23 +119,23 @@ export const MarkdownPreMermaid = memo(function MarkdownPreMermaid({
                 type="button"
                 className="md-code-action"
                 onClick={() => setMode((m) => (m === "diagram" ? "code" : "diagram"))}
-                title={mode === "diagram" ? "查看源码" : "查看图表"}
+                title={mode === "diagram" ? localize("markdown.mermaid.viewSource", "View source") : localize("markdown.mermaid.viewDiagram", "View diagram")}
               >
                 <span className="md-code-action-label">
-                  {mode === "diagram" ? "源码" : "图表"}
+                  {mode === "diagram" ? localize("markdown.mermaid.sourceLabel", "Source") : localize("markdown.mermaid.diagramLabel", "Diagram")}
                 </span>
               </button>
             ) : (
-              <span className="md-mermaid-pending">生成中…</span>
+              <span className="md-mermaid-pending">{localize("markdown.mermaid.generating", "Generating…")}</span>
             )}
             {svg ? (
               <button
                 type="button"
                 className="md-code-action"
                 onClick={handleDownload}
-                title="下载 SVG"
+                title={localize("markdown.mermaid.downloadSvg", "Download SVG")}
               >
-                <span className="md-code-action-label">下载</span>
+                <span className="md-code-action-label">{localize("markdown.mermaid.download", "Download")}</span>
               </button>
             ) : null}
             <CodeBlockActions
@@ -151,7 +152,7 @@ export const MarkdownPreMermaid = memo(function MarkdownPreMermaid({
         {showSource ? (
           <pre className="md-code-pre md-mermaid-source">
             {children ?? <code className="language-mermaid">{code}</code>}
-            {error ? <div className="md-mermaid-error">Mermaid 渲染失败: {error}</div> : null}
+            {error ? <div className="md-mermaid-error">{localize("markdown.mermaid.renderFailed", "Mermaid render failed")}: {error}</div> : null}
           </pre>
         ) : rendering ? (
           <div className="md-mermaid-loading" role="status" aria-busy="true">

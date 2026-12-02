@@ -61,11 +61,11 @@ function category(entry: JsonObject): string {
 
 function categories() {
   return [
-    { id: "mcp", zh: "MCP 服务" },
-    { id: "cli", zh: "命令行" },
-    { id: "skill", zh: "技能型" },
-    { id: "auth", zh: "需授权" },
-    { id: "other", zh: "其他" },
+    { id: "mcp", zh: "MCP Services" },
+    { id: "cli", zh: "Command Line" },
+    { id: "skill", zh: "Skills" },
+    { id: "auth", zh: "Auth Required" },
+    { id: "other", zh: "Other" },
   ];
 }
 

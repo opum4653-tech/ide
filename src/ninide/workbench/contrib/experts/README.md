@@ -1,69 +1,67 @@
 # @ninide/ui-experts
 
-> 专家(Experts)配置层。管理与调用场景化专家模板、提示词、工具集的 UI 入口。
+> Experts configuration layer. Manages scenario-based expert templates, prompts, skills, and connectors.
 
-## 角色与边界
+## Role and Boundaries
 
-本包是 NinIDE UI 插件体系下的一个独立子包,遵循 `src/ninide/workbench/ui/AGENTS.md` 中的约束:
+This package is an independent subpackage under the NinIDE workbench UI plugin architecture, following the rules in `src/ninide/workbench/ui/AGENTS.md`:
 
-- **命名**: `@ninide/ui-experts`,目录 `src/ninide/workbench/ui/ninide-ui-experts/`
-- **注册面**: 仅通过 `./client` 子路径在 `SlotProvider` 挂载时调用 `apply()` 注入槽位;不在模块顶层副作用中注册 React 组件
-- **可消费 API**: 所有运行时导出都集中在 `src/index.ts`,本文件汇总
-- **样式**: `*.module.css` 由本包自包含;主题令牌跨包读取 `@ninide/ui-theme`
+- **Package Name**: `@ninide/ui-experts`, directory `src/ninide/workbench/contrib/experts/`
+- **Registration Surface**: Only injects slots via the `./client` subpath by calling `apply()` when `SlotProvider` mounts; never registers React components with top-level module side effects
+- **Public API**: All runtime exports are centralized in `src/index.ts`, summarized below
+- **Styling**: `*.module.css` files are self-contained; theme tokens are consumed across packages from `@ninide/ui-theme`
 
-## 公共 API 摘要
+## Public API Summary
 
-- 值/组件: `ExpertsPanel` ← `./ExpertsPanel`
-- 值/组件: `MarketPills` ← `./MarketHeader`
-- 类型契约: `MarketTab` ← `./MarketHeader`
-- 值/组件: `ExpertsTab` ← `./experts/ExpertsTab`
-- 值/组件: `ExpertCard` ← `./experts/ExpertCard`
-- 值/组件: `ExpertDetailModal` ← `./experts/ExpertDetailModal`
-- 值/组件: `FeaturedScenes` ← `./experts/FeaturedScenes`
-- 值/组件: `MyExpertsEmpty` ← `./experts/MyExpertsEmpty`
-- 值/组件: `SkillsTab` ← `./skills/SkillsTab`
-- 值/组件: `SkillCatalogCard` ← `./skills/SkillCatalogCard`
-- 值/组件: `SkillCard` ← `./skills/SkillCard`
-- 值/组件: `SkillDetailModal` ← `./skills/SkillDetailModal`
-- 值/组件: `ImportSkillModal` ← `./skills/ImportSkillModal`
-- 值/组件: `ConnectorsTab` ← `./connectors/ConnectorsTab`
-- 类型契约: `ConnectorAuthState` ← `./connectors/ConnectorsTab`
-- 值/组件: `ConnectorCard` ← `./connectors/ConnectorCard`
-- 值/组件: `ConnectorDetailModal` ← `./connectors/ConnectorDetailModal`
-- 值/组件: `ConnectorTokenForm` ← `./connectors/ConnectorTokenForm`
-- 值/组件: `ConnectorAuthModal` ← `./connectors/ConnectorAuthModal`
-- 值/组件: `ConnectorQrModal` ← `./connectors/ConnectorQrModal`
-- 值/组件: `McpModal` ← `./connectors/McpModal`
-- 值/组件: `McpConfigEditor` ← `./connectors/McpConfigEditor`
-- 值/组件: `ConnectorIcon` ← `./shared/ConnectorIcon`
-- 值/组件: `LetterAvatar` ← `./shared/LetterAvatar`
-- 值/组件: `ThumbImg` ← `./shared/ThumbImg`
-- 值/组件: `Chip, SegmentTabs, ScrollRow` ← `./shared/ui`
-- 值/组件: `CONNECTOR_LIST` ← `./data/connectors-catalog`
-- 值/组件: `FEATURED_SCENES` ← `./data/featured-scenes`
-- 值/组件: `SKILL_CATEGORIES` ← `./data/skills-catalog`
+- Components: `ExpertsPanel` <- `./ExpertsPanel`
+- Components: `MarketPills` <- `./MarketHeader`
+- Types: `MarketTab` <- `./MarketHeader`
+- Components: `ExpertsTab` <- `./experts/ExpertsTab`
+- Components: `ExpertCard` <- `./experts/ExpertCard`
+- Components: `ExpertDetailModal` <- `./experts/ExpertDetailModal`
+- Components: `FeaturedScenes` <- `./experts/FeaturedScenes`
+- Components: `MyExpertsEmpty` <- `./experts/MyExpertsEmpty`
+- Components: `SkillsTab` <- `./skills/SkillsTab`
+- Components: `SkillCatalogCard` <- `./skills/SkillCatalogCard`
+- Components: `SkillCard` <- `./skills/SkillCard`
+- Components: `SkillDetailModal` <- `./skills/SkillDetailModal`
+- Components: `ImportSkillModal` <- `./skills/ImportSkillModal`
+- Components: `ConnectorsTab` <- `./connectors/ConnectorsTab`
+- Types: `ConnectorAuthState` <- `./connectors/ConnectorsTab`
+- Components: `ConnectorCard` <- `./connectors/ConnectorCard`
+- Components: `ConnectorDetailModal` <- `./connectors/ConnectorDetailModal`
+- Components: `ConnectorTokenForm` <- `./connectors/ConnectorTokenForm`
+- Components: `ConnectorAuthModal` <- `./connectors/ConnectorAuthModal`
+- Components: `ConnectorQrModal` <- `./connectors/ConnectorQrModal`
+- Components: `McpModal` <- `./connectors/McpModal`
+- Components: `McpConfigEditor` <- `./connectors/McpConfigEditor`
+- Components: `ConnectorIcon` <- `./shared/ConnectorIcon`
+- Components: `LetterAvatar` <- `./shared/LetterAvatar`
+- Components: `ThumbImg` <- `./shared/ThumbImg`
+- Components: `Chip, SegmentTabs, ScrollRow` <- `./shared/ui`
+- Catalog: `CONNECTOR_LIST` <- `./data/connectorsCatalog`
+- Catalog: `FEATURED_SCENES` <- `./data/featuredScenes`
+- Catalog: `SKILL_CATEGORIES` <- `./data/skillsCatalog`
 
-> 完整签名见 `src/index.ts`。子路径导入:
+> See `src/index.ts` for full signatures. Subpath imports:
 
-- `@ninide/ui-experts/client` — 槽位注册入口,由 `@ninide/ui-runtime` 调用
-- `@ninide/ui-experts/invariant` — 不变式同伴(开发态类型守卫)
+- `@ninide/ui-experts/client` — slot registration entrypoint invoked by `@ninide/ui-runtime`
+- `@ninide/ui-experts/invariant` — invariant companion (development-time type guards)
 
-## 协作方式
+## Collaboration Patterns
 
-1. **类型扩展**: 若本包为槽位声明类型(如 `ui-slots`, `ui-settings-models`),其他包可通过 `declare module "@ninide/ui-slots"` 进行声明合并
-2. **跨包消费**: `import { Foo } from "@ninide/ui-other"`,路径别名由 `scripts/sync-ui-aliases.mjs` 自动维护
-3. **样式互通**: 仅消费主题令牌(`var(--wb-*)`);不在本包硬编码颜色 / 间距
+1. **Type Augmentation**: If a package declares slot types (e.g., `ui-slots`, `ui-settings-models`), other packages can extend them via `declare module "@ninide/ui-slots"`
+2. **Cross-package Imports**: `import { Foo } from "@ninide/ui-other"`, with path aliases maintained in `build/tsconfigPackageBase.json`
+3. **Theme Interop**: Consume only theme tokens (`var(--wb-*)`); never hardcode colors or spacing in this package
 
-## TypeScript 配置
+## TypeScript Configuration
 
-本包继承 `src/ninide/workbench/ui/tsconfig.base.client.json`,后者再继承 `tsconfig.base.json`。
-自身 `paths` 由 `sync-ui-aliases.mjs` 自动注入,无需手工维护。
+This package inherits from `src/ninide/workbench/contrib/tsconfig.base.client.json`, which extends `build/tsconfigBase.json`. Workspace path aliases are inherited from `build/tsconfigPackageBase.json`.
 
-## 测试
+## Testing
 
-本包与根项目共用 vitest 配置。若新增组件,推荐在 `src/__tests__/` 下添加组件渲染或交互测试。
+Shares the root Vitest configuration. When adding new components, add rendering or interaction tests under `src/__tests__/`.
 
-## 参考
+## References
 
-- `src/ninide/workbench/ui/AGENTS.md` — UI 包整体约定
-- `deepseek-harness/packages/client/*` — 子包分桶与命名参考
+- `src/ninide/workbench/ui/AGENTS.md` — Workbench UI package conventions

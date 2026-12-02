@@ -15,7 +15,7 @@ export async function confirmDangerousAction(options: {
 }): Promise<void> {
   const boxOptions = {
     type: "warning" as const,
-    buttons: [options.confirmLabel ?? "允许", "拒绝"],
+    buttons: [options.confirmLabel ?? "Allow", "Deny"],
     defaultId: 1,
     cancelId: 1,
     noLink: true,
@@ -27,6 +27,6 @@ export async function confirmDangerousAction(options: {
     ? await dialog.showMessageBox(options.window, boxOptions)
     : await dialog.showMessageBox(boxOptions);
   if (response !== 0) {
-    throw new Error(`${options.title}: 用户拒绝了该操作`);
+    throw new Error(`${options.title}: User declined the operation`);
   }
 }

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 
-const PRODUCT_LOCALES = ["zh-CN", "en-US"];
+const PRODUCT_LOCALES = ["en-US"];
 const KERNEL_DICT_DIR = "src/ninide/workbench/contrib/locale/src/dictionaries";
 const BASELINE_PATH = "scripts/localization/baseline.json";
 
@@ -28,10 +28,11 @@ const DICTIONARIES = [
 ];
 
 const SKIP_DIRS = new Set([
-  "node_modules", "dist", ".moon", ".git", "_archive", ".worktrees", "coverage", "release",
+  "node_modules", "dist", "target", ".moon", ".git", "_archive", ".worktrees", "coverage", "release",
 ]);
 const SCAN_ROOTS = ["src", "packages"];
-const CJK = /[㐀-䶿一-鿿豈-﫿]/;
+const ALL_CJK_ROOTS = ["src", "packages", "crates", "extensions", "build", "scripts"];
+const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/;
 const PLACEHOLDER = /\{(\w+)\}/g;
 
 const errors = [];
@@ -44,20 +45,20 @@ function flatten(node, prefix = "", out = {}) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (v && typeof v === "object" && !Array.isArray(v)) flatten(v, key, out);
     else if (typeof v === "string") out[key] = v;
-    else fail(`${key}: 词表叶子必须是字符串,收到 ${typeof v}`);
+    else fail(`${key}: dictionary leaf must be string, received ${typeof v}`);
   }
   return out;
 }
 
 function loadDict(path) {
   if (!existsSync(join(repoRoot, path))) {
-    fail(`词表文件缺失:${path}`);
+    fail(`Missing dictionary file: ${path}`);
     return {};
   }
   try {
     return flatten(JSON.parse(readFileSync(join(repoRoot, path), "utf8")));
   } catch (err) {
-    fail(`词表不是合法 JSON:${path} — ${err.message}`);
+    fail(`Invalid dictionary JSON: ${path} -- ${err.message}`);
     return {};
   }
 }
@@ -75,17 +76,17 @@ for (const dict of loaded) {
     const a = dict.byLocale[ref];
     const b = dict.byLocale[locale];
     for (const key of Object.keys(a)) {
-      if (!(key in b)) fail(`[${dict.name}] ${locale} 缺少 key "${key}"(${ref} 里有)`);
+      if (!(key in b)) fail(`[${dict.name}] ${locale} missing key "${key}" (present in ${ref})`);
     }
     for (const key of Object.keys(b)) {
-      if (!(key in a)) fail(`[${dict.name}] ${ref} 缺少 key "${key}"(${locale} 里有)`);
+      if (!(key in a)) fail(`[${dict.name}] ${ref} missing key "${key}" (present in ${locale})`);
     }
     for (const key of Object.keys(a)) {
       if (!(key in b)) continue;
       const pa = [...a[key].matchAll(PLACEHOLDER)].map((m) => m[1]).sort().join(",");
       const pb = [...b[key].matchAll(PLACEHOLDER)].map((m) => m[1]).sort().join(",");
       if (pa !== pb) {
-        fail(`[${dict.name}] "${key}" 占位符不一致:${ref}={${pa}} vs ${locale}={${pb}}`);
+        fail(`[${dict.name}] "${key}" placeholder mismatch: ${ref}={${pa}} vs ${locale}={${pb}}`);
       }
     }
   }
@@ -98,7 +99,7 @@ for (const locale of Object.keys(loaded[0].byLocale)) {
     if (!(key in product)) continue;
     if (product[key] !== kernel[key]) {
       fail(
-        `[duplicate] "${key}" 在 ${locale} 下两套词表取值不一致:` +
+        `[duplicate] "${key}" value differs in ${locale}: ` +
         `product=${JSON.stringify(product[key])} kernel=${JSON.stringify(kernel[key])}`,
       );
     }
@@ -107,14 +108,13 @@ for (const locale of Object.keys(loaded[0].byLocale)) {
 
 for (const dict of loaded) {
   for (const [locale, entries] of Object.entries(dict.byLocale)) {
-    if (locale.startsWith("zh")) continue;
     for (const [key, value] of Object.entries(entries)) {
-      if (CJK.test(value)) fail(`[untranslated] [${dict.name}] ${locale} "${key}" 仍是中文:${value}`);
+      if (CJK.test(value)) fail(`[untranslated] [${dict.name}] ${locale} "${key}" contains CJK: ${value}`);
     }
   }
 }
 
-function walk(dir, acc = []) {
+function walk(dir, acc = [], exts = /\.(ts|tsx)$/) {
   let entries;
   try {
     entries = readdirSync(dir);
@@ -124,8 +124,8 @@ function walk(dir, acc = []) {
   for (const name of entries) {
     if (SKIP_DIRS.has(name)) continue;
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) walk(path, acc);
-    else if (/\.(ts|tsx)$/.test(name) && !/\.(test|spec)\./.test(name)) acc.push(path);
+    if (statSync(path).isDirectory()) walk(path, acc, exts);
+    else if (exts.test(name) && !/\.(test|spec)\./.test(name)) acc.push(path);
   }
   return acc;
 }
@@ -146,32 +146,32 @@ for (const abs of sourceFiles) {
   for (const m of src.matchAll(/\b(?:t|useT|translate|tIn)\(\s*"([a-zA-Z0-9_.-]+)"/g)) {
     referenced.add(m[1]);
     if (!knownKeys.has(m[1])) {
-      fail(`[missing-key] ${rel} 引用了 "${m[1]}",但任何词表里都没有这个 key(t() 会把 key 原文渲染到界面上)`);
+      fail(`[missing-key] ${rel} references "${m[1]}", which does not exist in any dictionary`);
     }
   }
 }
 
-const HARDCODE_PATTERNS = [
-  />([^<>{}\n]*[一-鿿][^<>{}\n]*)</g,           
-  /\b(?:title|label|placeholder|aria-label|alt|description|heading)\s*=\s*"([^"]*[一-鿿][^"]*)"/g,
-];
+const cjkFiles = ALL_CJK_ROOTS.flatMap((r) =>
+  walk(join(repoRoot, r), [], /\.(ts|tsx|js|jsx|mjs|rs|md|json|css|html)$/),
+);
 
-const hardcoded = new Map();  
-for (const abs of sourceFiles) {
+const hardcoded = new Map();
+for (const abs of cjkFiles) {
   const src = readFileSync(abs, "utf8");
+  const lines = src.split(/\r?\n/);
   let count = 0;
-  for (const re of HARDCODE_PATTERNS) {
-    for (const _ of src.matchAll(re)) count += 1;
+  for (const line of lines) {
+    if (CJK.test(line)) count += 1;
   }
-  if (count > 0) hardcoded.set(relative(repoRoot, abs), count);
+  if (count > 0) hardcoded.set(relative(repoRoot, abs).replace(/\\/g, "/"), count);
 }
 const hardcodedTotal = [...hardcoded.values()].reduce((a, b) => a + b, 0);
 
 const unusedKeys = [...knownKeys].filter((k) => !referenced.has(k)).sort();
 if (unusedKeys.length > 0) {
   warn(
-    `词表里有 ${unusedKeys.length} 个 key 没有被任何 t()/useT() 字面量引用` +
-    `(UI 可能仍在写死中文):${unusedKeys.slice(0, 8).join(", ")}${unusedKeys.length > 8 ? " …" : ""}`,
+    `${unusedKeys.length} dictionary key(s) have no literal t()/useT() reference: ` +
+    `${unusedKeys.slice(0, 8).join(", ")}${unusedKeys.length > 8 ? " ..." : ""}`,
   );
 }
 
@@ -181,37 +181,35 @@ let baseline = { hardcodedTotal: 0, files: {} };
 if (existsSync(baselineFile)) {
   baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
 } else if (!updateBaseline) {
-  fail(`基线文件缺失:${BASELINE_PATH}(用 --update-baseline 生成)`);
+  fail(`Baseline file missing: ${BASELINE_PATH} (run with --update-baseline to generate)`);
 }
 
 if (updateBaseline) {
   const next = {
     _comment:
-      "棘轮基线,由 `node --experimental-strip-types scripts/checkLocalization.ts --update-baseline` 生成。" +
-      "硬编码文案只能减少:新增即失败。刻意调高基线等于放弃这笔债,请单独评审。",
+      "Ratchet baseline generated by `node --experimental-strip-types scripts/checkLocalization.ts --update-baseline`. Zero raw CJK characters allowed.",
     hardcodedTotal,
     files: Object.fromEntries([...hardcoded].sort(([a], [b]) => a.localeCompare(b))),
   };
   mkdirSync(dirname(baselineFile), { recursive: true });
   writeFileSync(baselineFile, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`基线已更新:${hardcodedTotal} 处 / ${hardcoded.size} 个文件`);
+  console.log(`Baseline updated: ${hardcodedTotal} CJK line(s) across ${hardcoded.size} file(s)`);
 } else {
   const allowed = baseline.hardcodedTotal ?? 0;
   if (hardcodedTotal > allowed) {
-    const perFile = baseline.files ?? {};
-    const grew = [];
-    for (const [file, count] of hardcoded) {
-      if (count > (perFile[file] ?? 0)) grew.push(`  ${file}: ${perFile[file] ?? 0} → ${count}`);
-    }
+    const details = [...hardcoded.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([file, count]) => `  ${file}: ${count} line(s)`)
+      .slice(0, 30);
     fail(
-      `[hardcoded-cjk] 硬编码中文 ${hardcodedTotal} 处,超过基线 ${allowed}。\n` +
-      `新增的部分要改成 t("key") + 词表条目;若确实要保留,先想清楚为什么。\n` +
-      (grew.length ? `增长的文件:\n${grew.slice(0, 20).join("\n")}` : ""),
+      `[hardcoded-cjk] Found ${hardcodedTotal} raw CJK line(s) across codebase (allowed baseline: ${allowed}).\n` +
+      `Route UI copy via @ninide/nls localize(...) and keep codebase free of raw CJK.\n` +
+      (details.length ? details.join("\n") : ""),
     );
   } else if (hardcodedTotal < allowed) {
     warn(
-      `硬编码中文降到 ${hardcodedTotal}(基线 ${allowed})—— ` +
-      "跑 `node --experimental-strip-types scripts/checkLocalization.ts --update-baseline` 收紧棘轮。",
+      `Raw CJK lines decreased to ${hardcodedTotal} (baseline ${allowed}) -- ` +
+      "run `node --experimental-strip-types scripts/checkLocalization.ts --update-baseline` to tighten the ratchet.",
     );
   }
 }
@@ -220,10 +218,10 @@ for (const w of warnings) console.warn(`warn  ${w}`);
 for (const e of errors) console.error(`ERROR ${e}`);
 
 if (errors.length > 0) {
-  console.error(`\ni18n 门禁失败:${errors.length} 个错误,${warnings.length} 个警告。`);
+  console.error(`\ni18n gate failed: ${errors.length} error(s), ${warnings.length} warning(s).`);
   process.exit(1);
 }
 console.log(
-  `i18n 门禁通过:${knownKeys.size} 个 key / ${PRODUCT_LOCALES.length} 个 locale / ` +
-  `${sourceFiles.length} 个源文件,硬编码中文 ${hardcodedTotal} 处(基线 ${baseline.hardcodedTotal ?? hardcodedTotal})。`,
+  `i18n gate passed: ${knownKeys.size} key(s) / ${PRODUCT_LOCALES.length} locale(s) / ` +
+  `${cjkFiles.length} scanned file(s), ${hardcodedTotal} raw CJK line(s) (baseline ${baseline.hardcodedTotal ?? hardcodedTotal}).`,
 );

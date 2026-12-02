@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Extension } from "@tiptap/core";
+import { localize } from "@ninide/nls";
 import { Suggestion, type SuggestionOptions } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
 import { createRoot } from "react-dom/client";
@@ -80,7 +81,7 @@ export function createSlashCommandMenuRenderer(
               activeIndex: state.activeIndex,
               onHover: state.setActiveIndex,
               onPick: state.onPick,
-              emptyLabel: "没有匹配的命令",
+              emptyLabel: localize("editor.slashCommand.empty", "No matching commands"),
             });
       popup.render(node);
     };

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import Pencil from "lucide-react/dist/esm/icons/pencil";
 import Clock3 from "lucide-react/dist/esm/icons/clock-3";
-import { TooltipButton } from "../TooltipButton";
+import { TooltipButton } from "../components/TooltipButton";
 import { FilePreview } from "@ninide/ui-workbench";
 import type { ChatMessage } from "@ninide/ui-state/session-store";
 import { formatRelativeTime } from "@/lib/ui/duration";

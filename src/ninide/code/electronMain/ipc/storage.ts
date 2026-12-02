@@ -65,14 +65,14 @@ export function registerStorageIpc(getWindow: () => BrowserWindow | null): void 
 			const backupPath = absolutePath(input.backupPath, "backupPath");
 			const { basename } = await import("node:path");
 			const { existsSync, statSync } = await import("node:fs");
-			if (!existsSync(backupPath)) throw new Error(`备份文件不存在: ${backupPath}`);
-			if (!statSync(backupPath).isFile()) throw new Error(`备份路径不是文件: ${backupPath}`);
+			if (!existsSync(backupPath)) throw new Error(`Backup file does not exist: ${backupPath}`);
+			if (!statSync(backupPath).isFile()) throw new Error(`Backup path is not a file: ${backupPath}`);
 			await confirmDangerousAction({
 				window: getWindow(),
-				title: "恢复备份",
-				message: "应用请求用备份覆盖当前数据",
-				detail: `备份文件:${basename(backupPath)}\n当前数据将挪到 .pre-restore-<时间戳> 保留,应用重启后生效。`,
-				confirmLabel: "允许恢复",
+				title: "Restore Backup",
+				message: "The application requests to overwrite current data with a backup",
+				detail: `Backup file: ${basename(backupPath)}\nCurrent data will be moved to .pre-restore-<timestamp> and take effect after restarting the application.`,
+				confirmLabel: "Allow Restore",
 			});
 			const { stageStorageRestore } = await import("@ninide/storage");
 			const staged = await stageStorageRestore({

@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { useTheme } from "../client";
-import styles from "./ThemeStudio.module.css";
+import { localize } from "@ninide/nls";
+import { useTheme } from "./client";
+import styles from "../styles/ThemeStudio.module.css";
 
 export interface OkLChValue {
   l: number;  
@@ -52,10 +53,10 @@ export function parseCustomThemeJson(text: string): ParseCustomThemeResult {
   try {
     raw = JSON.parse(text);
   } catch (err) {
-    return { ok: false, error: `JSON 解析失败：${err instanceof Error ? err.message : String(err)}` };
+    return { ok: false, error: localize("theme.studio.invalidJson", "Invalid JSON: {0}", err instanceof Error ? err.message : String(err)) };
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, error: "主题 JSON 顶层必须是对象" };
+    return { ok: false, error: localize("theme.studio.topLevelMustBeObject", "Theme JSON root must be an object") };
   }
   const obj = raw as Record<string, unknown>;
   const missing: string[] = [];
@@ -63,26 +64,26 @@ export function parseCustomThemeJson(text: string): ParseCustomThemeResult {
     if (!(k in obj)) missing.push(k);
   }
   if (missing.length) {
-    return { ok: false, error: `主题 JSON 缺字段：${missing.join(", ")}` };
+    return { ok: false, error: localize("theme.studio.missingFields", "Theme JSON missing fields: {0}", missing.join(", ")) };
   }
   if (obj.type !== "dark" && obj.type !== "light") {
-    return { ok: false, error: `type 必须是 "dark" 或 "light"，当前是 ${JSON.stringify(obj.type)}` };
+    return { ok: false, error: localize("theme.studio.invalidType", "type must be \"dark\" or \"light\", got {0}", JSON.stringify(obj.type)) };
   }
   if (typeof obj.accent !== "string") {
-    return { ok: false, error: "accent 必须是字符串" };
+    return { ok: false, error: localize("theme.studio.accentMustBeString", "accent must be a string") };
   }
   if (!obj.vars || typeof obj.vars !== "object" || Array.isArray(obj.vars)) {
-    return { ok: false, error: "vars 必须是对象（key=token 名,value=oklch 字符串）" };
+    return { ok: false, error: localize("theme.studio.varsMustBeObject", "vars must be an object (key=token, value=oklch string)") };
   }
   const vars: Record<string, string> = {};
   for (const [k, v] of Object.entries(obj.vars as Record<string, unknown>)) {
     if (typeof v !== "string") {
-      return { ok: false, error: `vars["${k}"] 必须是字符串` };
+      return { ok: false, error: localize("theme.studio.varMustBeString", "vars[\"{0}\"] must be a string", k) };
     }
     vars[k] = v;
   }
   if (typeof obj.name !== "string" || !obj.name.trim()) {
-    return { ok: false, error: "name 必须是非空字符串" };
+    return { ok: false, error: localize("theme.studio.nameMustBeNonEmpty", "name must be a non-empty string") };
   }
   const theme: CustomTheme = {
     name: obj.name,
@@ -287,12 +288,12 @@ export function ThemeStudio({
     const lines: string[] = [];
 
     if (navigator.clipboard?.writeText) {
-      lines.push("剪贴板");
+      lines.push(localize("theme.studio.clipboard", "Clipboard"));
       void navigator.clipboard.writeText(json).catch(() => {
-        setExportStatus(`已导出(部分): 剪贴板失败(权限被拒) · 文件 ${fileName}`);
+        setExportStatus(localize("theme.studio.exportPartial", "Exported (partial): clipboard failed (permission denied) · File {0}", fileName));
       });
     } else {
-      lines.push("剪贴板不可用");
+      lines.push(localize("theme.studio.clipboardUnavailable", "Clipboard unavailable"));
     }
      
     try {
@@ -307,11 +308,11 @@ export function ThemeStudio({
       document.body.removeChild(a);
 
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      lines.push(`文件 ${fileName}`);
+      lines.push(localize("theme.studio.exportFileItem", "File {0}", fileName));
     } catch (err) {
-      lines.push(`下载失败:${err instanceof Error ? err.message : String(err)}`);
+      lines.push(localize("theme.studio.downloadFailed", "Download failed: {0}", err instanceof Error ? err.message : String(err)));
     }
-    setExportStatus(`已导出: ${lines.join(" · ")}`);
+    setExportStatus(localize("theme.studio.exportedSummary", "Exported: {0}", lines.join(" · ")));
   }, [theme]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -351,7 +352,7 @@ export function ThemeStudio({
         applyCustomVars(preview);
         setImportError(null);
       } catch (err) {
-        setImportError(`读取文件失败：${err instanceof Error ? err.message : String(err)}`);
+        setImportError(localize("theme.studio.readFileFailed", "Failed to read file: {0}", err instanceof Error ? err.message : String(err)));
       }
     },
     [],
@@ -374,7 +375,7 @@ export function ThemeStudio({
             tabIndex={-1}
           />
           <button type="button" className={styles.btnGhost} onClick={reset}>
-            还原
+            {localize("theme.studio.reset", "Reset")}
           </button>
           <button
             type="button"
@@ -382,17 +383,17 @@ export function ThemeStudio({
             onClick={handleImportClick}
             data-testid="theme-studio-import"
           >
-            导入 JSON
+            {localize("theme.studio.importJson", "Import JSON")}
           </button>
           <button type="button" className={styles.btnGhost} onClick={handleExport} data-testid="theme-studio-export">
-            导出 JSON
+            {localize("theme.studio.exportJson", "Export JSON")}
           </button>
           <button type="button" className={styles.btn} onClick={handleSave}>
-            保存
+            {localize("theme.studio.save", "Save")}
           </button>
           {onClose ? (
             <button type="button" className={styles.btnGhost} onClick={onClose}>
-              关闭
+              {localize("theme.studio.close", "Close")}
             </button>
           ) : null}
         </div>

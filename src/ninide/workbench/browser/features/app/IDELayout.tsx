@@ -14,7 +14,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Resizable } from "@ninide/ui-primitives";
 import { TruncationBanner } from "@/components/TruncationBanner";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
-import { setEditorTelemetry } from "@ninide/ui-contract/pi-client";
+import { folderTrustIsTrusted, setEditorTelemetry } from "@ninide/ui-contract/pi-client";
 import { IS_MACOS } from "@ninide/platform/platform";
 import type { PluginCommandPayload } from "@ninide/ui-workbench";
 import { useSlotComponent, useSlotPayloadValues } from "./slotBridge";
@@ -327,6 +327,7 @@ export const IDELayout = memo(function IDELayout({
     handleSelectSession,
     handleNavigate,
     handleOpenProjectFromSidebar,
+    handleStartProjectConversation,
     openSettings,
     showToast,
     handlePlaceholder,
@@ -340,6 +341,7 @@ export const IDELayout = memo(function IDELayout({
 
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const pendingTerminalOpenRef = useRef(false);
   const [customCmdModal, setCustomCmdModal] = useState<{ open: boolean; initialName: string }>({
     open: false,
     initialName: "",
@@ -354,11 +356,43 @@ export const IDELayout = memo(function IDELayout({
     [],
   );
 
+  const toggleTerminalWithTrust = useCallback(() => {
+    if (terminalOpen) {
+      pendingTerminalOpenRef.current = false;
+      setTerminalOpen(false);
+      return;
+    }
+    const targetCwd = selectedWorkspaceCwd;
+    if (!targetCwd) {
+      setTerminalOpen(true);
+      return;
+    }
+    void folderTrustIsTrusted(targetCwd)
+      .then((trusted) => {
+        if (trusted) {
+          setTerminalOpen(true);
+          return;
+        }
+        pendingTerminalOpenRef.current = true;
+        setTrustRequest({
+          cwd: targetCwd,
+          reason: "Integrated Terminal requires folder trust to launch a shell in this workspace.",
+        });
+      })
+      .catch(() => {
+        pendingTerminalOpenRef.current = true;
+        setTrustRequest({
+          cwd: targetCwd,
+          reason: "Integrated Terminal requires folder trust to launch a shell in this workspace.",
+        });
+      });
+  }, [terminalOpen, selectedWorkspaceCwd, setTrustRequest]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "`") {
         event.preventDefault();
-        setTerminalOpen((open) => !open);
+        toggleTerminalWithTrust();
       }
     };
     const onOpenCustomCmd = (event: Event) => {
@@ -387,7 +421,7 @@ export const IDELayout = memo(function IDELayout({
       window.removeEventListener("ninide:open-file", onOpenFile);
       window.removeEventListener("ninide:editor-telemetry", onEditorTelemetry);
     };
-  }, [openEditorFile, selectedWorkspaceCwd]);
+  }, [openEditorFile, selectedWorkspaceCwd, toggleTerminalWithTrust]);
 
   const activeNav =
     placeholderView === "Settings"
@@ -463,7 +497,7 @@ export const IDELayout = memo(function IDELayout({
                 className="sidebar__icon-btn"
                 aria-label={terminalOpen ? "Hide terminal" : "Show terminal"}
                 title="Toggle Terminal (Ctrl+`)"
-                onClick={() => setTerminalOpen((open) => !open)}
+                onClick={toggleTerminalWithTrust}
               >
                 <span
                   className={
@@ -505,6 +539,8 @@ export const IDELayout = memo(function IDELayout({
             onNavigate={handleNavigate}
             onOpenSettings={() => openSettings()}
             onOpenSettingsSection={(section: string) => openSettings(section as SettingsSection)}
+            onOpenProject={handleOpenProjectFromSidebar}
+            onStartProjectConversation={handleStartProjectConversation}
             onToggleCollapse={() => setSidebarCollapsed(true)}
             activeNav={activeNav}
           />
@@ -599,7 +635,17 @@ export const IDELayout = memo(function IDELayout({
         />
         <TrustSurface
           request={trustRequest}
-          onResolve={() => setTrustRequest(null)}
+          onResolve={(trusted) => {
+            setTrustRequest(null);
+            if (pendingTerminalOpenRef.current) {
+              pendingTerminalOpenRef.current = false;
+              if (trusted) {
+                setTerminalOpen(true);
+              } else {
+                showToast("Terminal requires a trusted workspace.");
+              }
+            }
+          }}
           onToast={showToast}
         />
         <SignInSurface

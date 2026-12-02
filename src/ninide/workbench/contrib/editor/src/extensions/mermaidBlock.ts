@@ -14,7 +14,7 @@ export interface MermaidBlockOptions {
   defaultCode: string;
 }
 
-export const DEFAULT_MERMAID_CODE = "graph TD\n  A[开始] --> B{判断}\n  B -->|是| C[执行]\n  B -->|否| D[结束]";
+export const DEFAULT_MERMAID_CODE = "graph TD\n  A[Start] --> B{Condition}\n  B -->|Yes| C[Execute]\n  B -->|No| D[End]";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {

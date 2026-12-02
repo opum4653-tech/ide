@@ -54,7 +54,7 @@ export class BuddyIdentityStore {
     const created: BuddyIdentityFile = {
       id: `buddy-${randomUUID()}`,
       handle: "me",
-      displayName: "我的 Buddy",
+      displayName: "My Buddy",
       ownerUserId: `user-${randomUUID()}`,
       organizationId: DEFAULT_ORG_ID,
       trustLevel: "local",

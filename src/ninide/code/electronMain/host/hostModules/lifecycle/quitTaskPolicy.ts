@@ -79,24 +79,24 @@ export function formatQuitDialogBody(
   activeTasks: ActiveTask[],
   maxItems = 5,
 ): string {
-  if (activeTasks.length === 0) return "没有正在运行的任务。";
+  if (activeTasks.length === 0) return "No running tasks.";
 
   const items = activeTasks.slice(0, maxItems);
   const lines = items.map(
     (t) =>
       `• ${t.description || t.id} (${
-        t.status === "running" ? "运行中" : "正在停止"
+        t.status === "running" ? "running" : "stopping"
       })`,
   );
 
   if (activeTasks.length > maxItems) {
-    lines.push(`…还有 ${activeTasks.length - maxItems} 个任务`);
+    lines.push(`...and ${activeTasks.length - maxItems} more task(s)`);
   }
 
   return (
-    `有 ${activeTasks.length} 个任务正在运行：\n` +
+    `${activeTasks.length} task(s) are still running:\n` +
     lines.join("\n") +
-    "\n\n选择操作："
+    "\n\nChoose an action:"
   );
 }
 

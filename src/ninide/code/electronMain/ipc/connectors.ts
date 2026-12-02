@@ -56,7 +56,7 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 		const root = resolve(absolutePath(candidate, "root"));
 		const allowed = candidateRoots(agentHost.getCwd()).map((candidateRoot) => resolve(candidateRoot));
 		const contained = allowed.some((candidateRoot) => root === candidateRoot || root.startsWith(candidateRoot + sep));
-		if (!contained) throw new Error("connector root 不在允许的连接器目录内");
+		if (!contained) throw new Error("connector root is outside allowed connector directories");
 		return root;
 	};
 	const currentWindow = () => getWindow();

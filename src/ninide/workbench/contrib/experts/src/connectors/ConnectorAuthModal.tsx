@@ -5,8 +5,8 @@
 
 import { useEffect, useRef } from "react";
 import type { ConnectorItem } from "@ninide/shared-types";
-import { ConnectorIcon } from "../shared/ConnectorIcon";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { ConnectorIcon } from "../shared/components/ConnectorIcon";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 interface Props {
   connector: ConnectorItem;

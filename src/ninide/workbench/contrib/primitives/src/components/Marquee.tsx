@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useEffect, useState, type ReactNode, Children } from "react";
-import "./Marquee.module.css";
+import "../styles/Marquee.module.css";
 
 export interface MarqueeProps {
   children: ReactNode;

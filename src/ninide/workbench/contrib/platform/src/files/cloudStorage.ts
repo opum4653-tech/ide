@@ -42,7 +42,7 @@ export interface LocalStorageAdapter {
   makeDir(path: string, root: string): Promise<boolean>;
 }
 
-export function createLocalStorageProvider(root: string, adapter: LocalStorageAdapter, label = "本地存储"): StorageProvider {
+export function createLocalStorageProvider(root: string, adapter: LocalStorageAdapter, label = "Local Storage"): StorageProvider {
   const base = root.trim();
   const relativePath = (value: string) => {
     const normalized = normalizePath(value);

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { PathType } from "../types";
+import type { PathType } from "../../controller/types";
 
 const SYMBOL_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const ABSOLUTE_PATH_PATTERN = /^(?:[a-zA-Z]:[\\/]|[\\/])(?:[^\\/]+[\\/])*[^\\/]+[\\/]?/;

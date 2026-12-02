@@ -6,7 +6,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import Copy from "lucide-react/dist/esm/icons/copy";
 import Check from "lucide-react/dist/esm/icons/check";
-import { TooltipButton } from "../TooltipButton";
+import { TooltipButton } from "../components/TooltipButton";
 
 export function CopyIconButton({
   tooltip,

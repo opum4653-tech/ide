@@ -389,7 +389,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     }
   });
 
-  ipcMain.handle("agent:set-thinking-level", async (_e, input: { sessionId?: string; level: "off" | "low" | "medium" | "high"; traceId?: string }) => {
+  ipcMain.handle("agent:set-thinking-level", async (_e, input: { sessionId?: string; level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"; traceId?: string }) => {
     const payload = recordValue(input, "agent:set-thinking-level payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
     if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
@@ -397,7 +397,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const level = thinkingLevel(payload.level, "level");
     hostReceived("agent:set-thinking-level", traceId, sessionId);
     try {
-      const ctx = agentHost.getContext() as { get?: (k: string) => { setThinkingLevel?: (l: "off" | "low" | "medium" | "high") => Promise<"off" | "low" | "medium" | "high"> } | undefined } | undefined;
+      const ctx = agentHost.getContext() as { get?: (k: string) => { setThinkingLevel?: (l: "off" | "minimal" | "low" | "medium" | "high" | "xhigh") => Promise<"off" | "minimal" | "low" | "medium" | "high" | "xhigh"> } | undefined } | undefined;
       const piSession = ctx?.get?.("piSession");
       if (!piSession?.setThinkingLevel) throw new Error("Pi session setThinkingLevel is unavailable");
 

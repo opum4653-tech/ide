@@ -3,18 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type HTMLAttributes,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type HTMLAttributes, type ReactNode } from "react";
+import { localize } from "@ninide/nls";
 import { CodeBlockActions } from "./CodeBlockActions";
 import { extractCodeFromChildren } from "./utils/collectText";
-import type { MarkdownConfig } from "./types";
+import type { MarkdownConfig } from "../controller/types";
 
 type FileInfo = {
   startLine: number;
@@ -200,10 +193,10 @@ export const MarkdownPre = memo(function MarkdownPre({
       type="button"
       className="md-code-action"
       onClick={handleApply}
-      aria-label="应用到对话"
-      title="应用"
+      aria-label={localize("markdown.code.applyToChat", "Apply to conversation")}
+      title={localize("markdown.code.apply", "Apply")}
     >
-      <span className="md-code-action-label">应用</span>
+      <span className="md-code-action-label">{localize("markdown.code.apply", "Apply")}</span>
     </button>
   ) : undefined;
 
@@ -260,7 +253,7 @@ export const MarkdownPre = memo(function MarkdownPre({
           ) : latexError ? (
             <pre className={["md-code-pre", className].filter(Boolean).join(" ")} {...preProps}>
               <code className="language-latex">{code}</code>
-              <div className="md-latex-error">LaTeX 渲染失败: {latexError}</div>
+              <div className="md-latex-error">{localize("markdown.latex.renderFailed", "LaTeX render failed")}: {latexError}</div>
             </pre>
           ) : (
             <div

@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
+import { localize } from "@ninide/nls";
 
-import styles from "./DataDirPrompt.module.css";
+import styles from "../styles/DataDirPrompt.module.css";
 
 export interface DataDirPromptProps {
    
@@ -31,12 +32,15 @@ export function DataDirPrompt({
   onCancel,
   busy = false,
   error,
-  title = "NinIDE 把文件放在哪里?",
-  description = "会话、工作区文件与产物都会保存在这个目录里。可以随时在设置中更改。",
-  confirmLabel = "使用此目录",
+  title,
+  description,
+  confirmLabel,
   placeholder = "/Users/you/NinIDE",
   className,
 }: DataDirPromptProps) {
+  const resolvedTitle = title ?? localize("onboarding.dataDir.title", "Where should NinIDE store files?");
+  const resolvedDescription = description ?? localize("onboarding.dataDir.description", "Sessions, workspace files, and artifacts will be saved in this directory. You can change it anytime in Settings.");
+  const resolvedConfirmLabel = confirmLabel ?? localize("onboarding.dataDir.confirm", "Use this directory");
   const [value, setValue] = useState(() => initialPath ?? defaultPaths?.[0] ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -50,7 +54,7 @@ export function DataDirPrompt({
   function handleSubmit() {
     const trimmed = value.trim();
     if (trimmed.length === 0) {
-      setLocalError("请选择或输入一个目录");
+      setLocalError(localize("onboarding.dataDir.emptyError", "Please select or enter a directory"));
       return;
     }
     setLocalError(null);
@@ -63,11 +67,11 @@ export function DataDirPrompt({
       data-testid="data-dir-prompt"
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={resolvedTitle}
     >
       <div className={styles.card}>
-        <h2 className={styles.title}>{title}</h2>
-        <p className={styles.description}>{description}</p>
+        <h2 className={styles.title}>{resolvedTitle}</h2>
+        <p className={styles.description}>{resolvedDescription}</p>
 
         {paths.length > 0 && (
           <div className={styles.chips} data-testid="data-dir-defaults">
@@ -90,7 +94,7 @@ export function DataDirPrompt({
         )}
 
         <label className={styles.fieldLabel} htmlFor="ninide-data-dir">
-          数据目录
+          {localize("onboarding.dataDir.fieldLabel", "Data directory")}
         </label>
         <input
           id="ninide-data-dir"
@@ -113,7 +117,7 @@ export function DataDirPrompt({
           data-testid="data-dir-input"
         />
 
-        <p className={styles.note}>所有内容都留在这台设备上,NinIDE 不会上传你的文件。</p>
+        <p className={styles.note}>{localize("onboarding.dataDir.localNote", "Everything stays on this device; NinIDE never uploads your files.")}</p>
 
         {shown && (
           <p className={styles.error} role="alert" data-testid="data-dir-error">
@@ -130,7 +134,7 @@ export function DataDirPrompt({
               disabled={busy}
               data-testid="data-dir-cancel"
             >
-              稍后再说
+              {localize("onboarding.dataDir.later", "Maybe later")}
             </button>
           )}
           <button
@@ -140,7 +144,7 @@ export function DataDirPrompt({
             disabled={busy}
             data-testid="data-dir-submit"
           >
-            {busy ? "保存中…" : confirmLabel}
+            {busy ? localize("onboarding.dataDir.saving", "Saving...") : resolvedConfirmLabel}
           </button>
         </div>
       </div>

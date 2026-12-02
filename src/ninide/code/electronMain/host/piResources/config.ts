@@ -143,16 +143,16 @@ export async function validateKnowledgeContextCitation(input: {
   const { extractOfficeText, isAnyKnowledgeFile, isOfficeFile } = await import("@ninide/files-kb");
   const configuredRoots = (await readKnowledgeSources()).filter((root): root is string => typeof root === "string" && isAbsolute(root));
   const requestedPath = input.sourcePath?.trim() || input.sourceId.trim();
-  if (!requestedPath || !isAbsolute(requestedPath)) throw new Error("知识库引用必须指向已授权根目录下的绝对路径");
+  if (!requestedPath || !isAbsolute(requestedPath)) throw new Error("Knowledge base reference must point to an absolute path under an authorized root directory");
   const safePath = await assertResourcePath(requestedPath, configuredRoots);
-  if (!isAnyKnowledgeFile(basename(safePath))) throw new Error("知识库引用文件类型不受支持");
+  if (!isAnyKnowledgeFile(basename(safePath))) throw new Error("Unsupported knowledge base reference file type");
   const bytes = isOfficeFile(safePath) ? await readFile(safePath) : undefined;
   const text = bytes ? extractOfficeText(bytes, safePath) : await readFile(safePath, "utf8");
-  if (text === null || text === undefined) throw new Error("知识库引用文件无法读取");
+  if (text === null || text === undefined) throw new Error("Unable to read knowledge base reference file");
   if (input.quote?.trim()) {
     const normalizedText = text.replace(/\s+/g, " ").trim().toLocaleLowerCase();
     const normalizedQuote = input.quote.replace(/\s+/g, " ").trim().toLocaleLowerCase();
-    if (!normalizedQuote || !normalizedText.includes(normalizedQuote)) throw new Error("知识库引用摘录不属于真实文件内容");
+    if (!normalizedQuote || !normalizedText.includes(normalizedQuote)) throw new Error("Knowledge base excerpt does not match the actual file content");
   }
   return {
     sourceId: safePath,

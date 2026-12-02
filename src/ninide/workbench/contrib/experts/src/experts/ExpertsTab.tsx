@@ -17,14 +17,14 @@ import {
 import { useAgentPaths } from "@ninide/ui-shared/use-agent-paths";
 import type { AgentEntry, ExpertCatalog, ExpertItem, FeaturedScene, WorkBuddyImportPreview } from "@ninide/shared-types";
 import { FEATURED_SCENES } from "../data/featuredScenes";
-import { Chip, SegmentTabs } from "../shared/ui";
-import { ThumbImg } from "../shared/ThumbImg";
+import { Chip, SegmentTabs } from "../shared/components/ui";
+import { ThumbImg } from "../shared/components/ThumbImg";
 import { ExpertCard } from "./ExpertCard";
 import { ExpertDetailModal } from "./ExpertDetailModal";
 import { FeaturedScenes } from "./FeaturedScenes";
 import { MyExpertsEmpty } from "./MyExpertsEmpty";
 import { usePendingExpertStore } from "@ninide/ui-state/pending-expert-store";
-import { englishIdentifier, englishText } from "../shared/englishText";
+import { englishIdentifier, englishText } from "../shared/controller/englishText";
 
 type ListTab = "expert" | "team";
 type Sort = "popular" | "newest";

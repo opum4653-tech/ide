@@ -31,9 +31,9 @@ const versionHeading = (line) => {
   return match ? { level: match[1].length, version: match[2] } : null;
 };
 
-const HISTORY_BOUNDARY = /^(#{2,4})\s+(Earlier releases|早期版本)\s*$/i;
+const HISTORY_BOUNDARY = /^(#{2,4})\s+(Earlier releases)\s*$/i;
  
-const MILESTONE_HEADING = /^(#{3,5})\s+(Milestone\b|里程碑)/i;
+const MILESTONE_HEADING = /^(#{3,5})\s+(Milestone\b)/i;
 
 let start = -1;
 let level = 0;

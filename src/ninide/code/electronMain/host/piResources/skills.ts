@@ -192,7 +192,7 @@ export async function listSkillCatalog(root: string, builtinRoot = ""): Promise<
       } catch {   }
     }
   }
-  return { root, builtinRoot, categories: [{ id: "general", zh: "通用" }], skills };
+  return { root, builtinRoot, categories: [{ id: "general", zh: "General" }], skills };
 }
 
 export async function readSkillCatalogSkill(dir: string, roots: string[]): Promise<string> {

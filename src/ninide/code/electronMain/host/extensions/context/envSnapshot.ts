@@ -5,8 +5,10 @@
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildWorkspaceRepoMap } from "../../../ipc/repomap";
+import { formatLiveTerminalStateBlock } from "../terminal/terminalState";
 
 export interface ActiveEditorContext {
   activeFile?: string;
@@ -24,7 +26,13 @@ export function getActiveEditorContext(): ActiveEditorContext {
   return cachedEditorContext;
 }
 
-function quickGitSummary(cwd: string): Promise<{ branch: string; dirtyCount: number } | null> {
+interface GitSummary {
+  branch: string;
+  dirtyCount: number;
+  dirtyPreview: string[];
+}
+
+function quickGitSummary(cwd: string): Promise<GitSummary | null> {
   if (!existsSync(join(cwd, ".git"))) return Promise.resolve(null);
   return new Promise((resolvePromise) => {
     execFile(
@@ -36,11 +44,71 @@ function quickGitSummary(cwd: string): Promise<{ branch: string; dirtyCount: num
         const lines = stdout.split(/\r?\n/).filter(Boolean);
         const head = lines[0] ?? "";
         const branch = head.startsWith("## ") ? head.slice(3).split("...")[0]!.trim() : "HEAD";
-        const dirtyCount = Math.max(0, lines.length - 1);
-        resolvePromise({ branch, dirtyCount });
+        const fileLines = lines.slice(1);
+        const dirtyPreview = fileLines.slice(0, 12).map((l) => l.trim());
+        resolvePromise({ branch, dirtyCount: fileLines.length, dirtyPreview });
       },
     );
   });
+}
+
+interface PackageSummary {
+  name?: string;
+  scripts: string[];
+  frameworks: string[];
+}
+
+let cachedPkgSummary: { cwd: string; value: PackageSummary | null; at: number } | null = null;
+
+async function readPackageSummary(cwd: string): Promise<PackageSummary | null> {
+  const now = Date.now();
+  if (cachedPkgSummary && cachedPkgSummary.cwd === cwd && now - cachedPkgSummary.at < 30_000) {
+    return cachedPkgSummary.value;
+  }
+  const pkgPath = join(cwd, "package.json");
+  if (!existsSync(pkgPath)) {
+    cachedPkgSummary = { cwd, value: null, at: now };
+    return null;
+  }
+  try {
+    const raw = await readFile(pkgPath, "utf8");
+    const parsed = JSON.parse(raw) as {
+      name?: unknown;
+      scripts?: Record<string, unknown>;
+      dependencies?: Record<string, unknown>;
+      devDependencies?: Record<string, unknown>;
+    };
+    const scripts = parsed.scripts && typeof parsed.scripts === "object"
+      ? Object.keys(parsed.scripts).slice(0, 14)
+      : [];
+    const allDeps = new Set([
+      ...Object.keys(parsed.dependencies ?? {}),
+      ...Object.keys(parsed.devDependencies ?? {}),
+    ]);
+    const frameworkHints = [
+      ["electron", "Electron"],
+      ["react", "React"],
+      ["next", "Next.js"],
+      ["vite", "Vite"],
+      ["vitest", "Vitest"],
+      ["jest", "Jest"],
+      ["typescript", "TypeScript"],
+      ["tailwindcss", "TailwindCSS"],
+      ["playwright", "Playwright"],
+    ]
+      .filter(([dep]) => allDeps.has(dep))
+      .map(([, label]) => label);
+    const value: PackageSummary = {
+      name: typeof parsed.name === "string" ? parsed.name : undefined,
+      scripts,
+      frameworks: frameworkHints,
+    };
+    cachedPkgSummary = { cwd, value, at: now };
+    return value;
+  } catch {
+    cachedPkgSummary = { cwd, value: null, at: now };
+    return null;
+  }
 }
 
 let cachedRepoSummary: { cwd: string; text: string; at: number } | null = null;
@@ -67,7 +135,11 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
   if (existsSync(join(cwd, "Cargo.toml"))) stacks.push("Rust/Cargo");
   if (existsSync(join(cwd, "pyproject.toml")) || existsSync(join(cwd, "requirements.txt"))) stacks.push("Python");
 
-  const [git, repoTop] = await Promise.all([quickGitSummary(cwd), cachedTopRepoMap(cwd)]);
+  const [git, repoTop, pkg] = await Promise.all([
+    quickGitSummary(cwd),
+    cachedTopRepoMap(cwd),
+    readPackageSummary(cwd),
+  ]);
   const editor = getActiveEditorContext();
 
   const lines: string[] = [
@@ -76,7 +148,17 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
     `os: ${process.platform} (${process.arch}), node: ${process.version}`,
     `stack: ${stacks.join(", ") || "Generic"}`,
   ];
-  if (git) lines.push(`git: branch=${git.branch}, dirtyFiles=${git.dirtyCount}`);
+  if (pkg) {
+    if (pkg.name) lines.push(`projectName: ${pkg.name}`);
+    if (pkg.frameworks.length > 0) lines.push(`frameworks: ${pkg.frameworks.join(", ")}`);
+    if (pkg.scripts.length > 0) lines.push(`packageScripts: ${pkg.scripts.join(", ")}`);
+  }
+  if (git) {
+    lines.push(`git: branch=${git.branch}, dirtyFiles=${git.dirtyCount}`);
+    if (git.dirtyPreview.length > 0) {
+      lines.push(`dirtyPaths:\n${git.dirtyPreview.map((p) => `- ${p}`).join("\n")}`);
+    }
+  }
   if (editor.activeFile) {
     lines.push(`activeFile: ${editor.activeFile}${editor.cursorLine ? `:${editor.cursorLine}` : ""}`);
     if (editor.selectionPreview) {
@@ -85,6 +167,10 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
   }
   if (repoTop) {
     lines.push(`keyModules:\n${repoTop}`);
+  }
+  const terminalsBlock = formatLiveTerminalStateBlock();
+  if (terminalsBlock) {
+    lines.push(terminalsBlock);
   }
   lines.push(`</environment>`);
   return lines.join("\n");

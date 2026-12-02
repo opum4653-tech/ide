@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useThemeSnapshot } from "@ninide/ui-theme/client";
-import { ConversationMarkdown } from "../conversationSlots";
+import { ConversationMarkdown } from "../components/conversationSlots";
 import type { MessagePartRenderProps } from "./registryDefaults";
 
 export function TextMessagePart(props: MessagePartRenderProps) {

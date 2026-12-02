@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
+import { localize } from "@ninide/nls";
 import { Skeleton } from "@ninide/ui-primitives";
 import { ChevronLeftIcon } from "@ninide/ui-primitives/icons";
 import { mcpConfigPath, mcpConfigRead, mcpConfigSave } from "@ninide/ui-contract/pi-client";
@@ -36,7 +37,7 @@ export function McpConfigEditor({
         setContent(file.content || EMPTY);
         setOriginal(file.content || EMPTY);
       } catch (e) {
-        onToast?.(`读取配置失败：${String(e).replace(/^Error:\s*/, "")}`);
+        onToast?.(localize("experts.mcp.readConfigFailed", "Failed to read config: {0}", String(e).replace(/^Error:\s*/, "")));
         setContent(EMPTY);
         setOriginal(EMPTY);
       } finally {
@@ -53,7 +54,7 @@ export function McpConfigEditor({
   };
 
   const doBack = async () => {
-    if (hasChanges && !await confirm("有未保存的修改，确定放弃？", { tone: "warning" })) return;
+    if (hasChanges && !await confirm(localize("experts.mcp.discardConfirm", "You have unsaved changes. Discard them?"), { tone: "warning" })) return;
     onBack();
   };
 
@@ -61,7 +62,7 @@ export function McpConfigEditor({
     const trimmed = content.trim();
     if (trimmed) {
       try { JSON.parse(trimmed); }
-      catch (e) { setError(`无效的 JSON：${(e as Error).message}`); return; }
+      catch (e) { setError(localize("experts.mcp.invalidJson", "Invalid JSON: {0}", (e as Error).message)); return; }
     }
     setError("");
     setSaving(true);
@@ -69,7 +70,7 @@ export function McpConfigEditor({
 
       await mcpConfigSave(content, useSessionStore.getState().sessionId ?? undefined);
       setOriginal(content);
-      onToast?.("已保存，正在同步到 MCP 服务…");
+      onToast?.(localize("experts.mcp.syncing", "Saved; syncing to MCP service…"));
       onSaved?.();
     } catch (e) {
       setError(String(e).replace(/^Error:\s*/, ""));
@@ -82,20 +83,20 @@ export function McpConfigEditor({
     <div className="mcp-editor">
       <div className="mcp-editor-head">
         <button type="button" className="mcp-editor-back" onClick={doBack}>
-          <ChevronLeftIcon size="sm" /><span>返回 MCP 列表</span>
+          <ChevronLeftIcon size="sm" /><span>{localize("experts.mcp.backToList", "Back to MCP List")}</span>
         </button>
         <div className="mcp-editor-actions">
-          <button type="button" className="um-btn um-btn--grey" onClick={doBack}>取消</button>
+          <button type="button" className="um-btn um-btn--grey" onClick={doBack}>{localize("common.cancel", "Cancel")}</button>
           <button type="button" className="um-btn um-btn--primary"
             disabled={!hasChanges || saving} onClick={doSave}>
-            {saving ? "保存中…" : "保存"}
+            {saving ? localize("common.saving", "Saving…") : localize("common.save", "Save")}
           </button>
         </div>
       </div>
       <div className="mcp-editor-path">
-        <span className="mcp-editor-path-label">配置文件路径</span>
+        <span className="mcp-editor-path-label">{localize("experts.mcp.configPath", "Config File Path")}</span>
         <span className="mcp-editor-path-value">{filePath}</span>
-        {hasChanges && <span className="mcp-editor-unsaved">未保存</span>}
+        {hasChanges && <span className="mcp-editor-unsaved">{localize("experts.mcp.unsaved", "Unsaved")}</span>}
       </div>
       <div className="mcp-editor-body">
         {loading ? (

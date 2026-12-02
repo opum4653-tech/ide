@@ -25,7 +25,7 @@ function fail(message) {
   process.exit(1);
 }
 
-const REMOVAL_MESSAGE = /throw\s+new\s+Error\(\s*[`"'][^)]*(?:removed|retired|已移除|已下线|has been retired)/i;
+const REMOVAL_MESSAGE = /throw\s+new\s+Error\(\s*[`"'][^)]*(?:removed|retired|\u5df2\u79fb\u9664|\u5df2\u4e0b\u7ebf|has been retired)/i;
  
 const INDIRECT_THROW = /throw\s+new\s+Error\(\s*([A-Za-z_$][\w$]*)\s*\)/;
 
@@ -36,7 +36,7 @@ function classifyBody(body, fileSource) {
   if (REMOVAL_MESSAGE.test(body)) return "removed";
   const indirect = body.match(INDIRECT_THROW);
   if (indirect && fileSource) {
-    const definition = new RegExp(`const\\s+${indirect[1]}\\s*=\\s*[\\s\\S]{0,200}?(?:removed|retired|已移除|已下线)`);
+    const definition = new RegExp(`const\\s+${indirect[1]}\\s*=\\s*[\\s\\S]{0,200}?(?:removed|retired|\\u5df2\\u79fb\\u9664|\\u5df2\\u4e0b\\u7ebf)`);
     if (definition.test(fileSource)) return "removed";
   }
   if (returnsEmpty && !hasAwait && !hasThrow) return "stub";
@@ -50,7 +50,7 @@ function isCommentLine(lineText) {
 const REGISTRATION_SITE = /(?:register\w*|wrapIpcHandler|ipcMain\s*\.\s*(?:handle|on))\s*\(\s*$/;
 
 function readMainHandlers() {
-  if (!existsSync(MAIN_DIR)) fail(`找不到 main 目录:${MAIN_DIR}`);
+  if (!existsSync(MAIN_DIR)) fail(`Main directory not found: ${MAIN_DIR}`);
   const handlers = new Map();  
   const rank = { real: 0, stub: 1, removed: 2 };
   for (const file of walk(MAIN_DIR)) {
@@ -87,10 +87,10 @@ function readMainHandlers() {
 const CHANNEL_LITERAL = /["'`]([A-Za-z][A-Za-z0-9_:.\-/]{2,80})["'`]/g;
 
 function readAllowlist() {
-  if (!existsSync(PRELOAD_FILE)) fail(`找不到 preload:${PRELOAD_FILE}`);
+  if (!existsSync(PRELOAD_FILE)) fail(`Preload file not found: ${PRELOAD_FILE}`);
   const source = readFileSync(PRELOAD_FILE, "utf8");
   const block = source.match(/allowedInvokeChannels[^=]*=\s*new Set\(\[([\s\S]*?)\]/);
-  if (!block) fail("在 preload/index.ts 里找不到 allowedInvokeChannels 数组");
+  if (!block) fail("Could not locate allowedInvokeChannels array in preload/index.ts");
   const channels = new Set();
 
   const uncommented = block[1]
@@ -98,7 +98,7 @@ function readAllowlist() {
     .map((line) => line.replace(/\/\/.*$/, ""))
     .join("\n");
   for (const match of uncommented.matchAll(CHANNEL_LITERAL)) channels.add(match[1]);
-  if (channels.size === 0) fail("allowedInvokeChannels 解析出 0 条 —— 解析坏了(测试 fixture 也要求非空)");
+  if (channels.size === 0) fail("allowedInvokeChannels parsed 0 entries (parser failure)");
   return channels;
 }
 
@@ -185,26 +185,26 @@ const problems = [];
 
 for (const [channel, where] of outsideAllowlist) {
   problems.push(
-    `[通道不在 allowlist] ${channel} — UI 在 ${where} 调用它,但 src/ninide/code/electronPreload/index.ts 没放行,` +
-    `运行时会被 preload 直接拒绝(preload-not-loaded)。要么把通道接回来(处理器 + allowlist),要么删掉调用点。`,
+    `[channel-not-allowlisted] ${channel} -- invoked by UI at ${where}, but not permitted in src/ninide/code/electronPreload/index.ts ` +
+    `(runtime will reject with preload-not-loaded). Add to allowlist with handler or remove the caller.`,
   );
 }
 for (const item of fakeSuccess) {
   problems.push(
-    `[假成功] ${item.channel} — UI 在 ${item.where} 调用它,但 ${item.file}:${item.line} 是空桩。` +
-    `UI 会拿到 null 并当作成功。要么接真实实现,要么让 UI 停止调用。`,
+    `[fake-success-stub] ${item.channel} -- invoked by UI at ${item.where}, but ${item.file}:${item.line} is an empty stub ` +
+    `returning null. Implement the handler or remove the UI caller.`,
   );
 }
 for (const item of unregistered) {
-  problems.push(`[无处理器] ${item.channel} — UI 在 ${item.where} 调用它,但 src/ninide/code/electronMain 里没有注册。`);
+  problems.push(`[missing-handler] ${item.channel} -- invoked by UI at ${item.where}, but not registered in src/ninide/code/electronMain.`);
 }
 
 const declared = baseline.removedButReferenced;
 for (const item of removedReferenced) {
   if (!(item.channel in declared)) {
     problems.push(
-      `[未登记的显式移除] ${item.channel} — UI 在 ${item.where} 调用它,实现是"已移除"抛出。` +
-      `若知情保留,请把原因写进 scripts/ipc-stub-baseline.json 的 removedButReferenced。`,
+      `[undeclared-removed-channel] ${item.channel} -- invoked by UI at ${item.where}, handler throws retired error. ` +
+      `Document reason in scripts/ipcStubBaseline.json under removedButReferenced if intentional.`,
     );
   }
 }
@@ -212,34 +212,34 @@ const stillReferenced = new Set(removedReferenced.map((i) => i.channel));
 for (const channel of Object.keys(declared)) {
   if (!stillReferenced.has(channel)) {
     problems.push(
-      `[基线腐烂] ${channel} 登记在 baseline 里,但已经没有 UI 引用它了(或实现变了)。请从 ${relative(repoRoot, BASELINE_FILE)} 删除该条。`,
+      `[stale-baseline] ${channel} is listed in baseline, but no UI caller references it anymore. Remove it from ${relative(repoRoot, BASELINE_FILE)}.`,
     );
   }
 }
 
 console.log(
-  `IPC 桩门禁:扫描 ${handlers.size} 个已注册通道 / ${allowlist.size} 条 allowlist / ` +
-  `${referenced.size} 个被 UI 引用的通道。`,
+  `IPC stub gate: scanned ${handlers.size} registered channel(s) / ${allowlist.size} allowlist entry(s) / ` +
+  `${referenced.size} UI-referenced channel(s).`,
 );
 console.log(
-  `  UI 引用+空桩 ${fakeSuccess.length} · UI 引用+无处理器 ${unregistered.length} · ` +
-  `显式移除(已登记 ${Object.keys(declared).length}) ${removedReferenced.length} · 无引用空桩 ${deadStubs.length}`,
+  `  UI+stub=${fakeSuccess.length} · UI+missing=${unregistered.length} · ` +
+  `retired(baselined ${Object.keys(declared).length})=${removedReferenced.length} · unreferenced-stubs=${deadStubs.length}`,
 );
 
 if (LIST_ALL && deadStubs.length > 0) {
-  console.log("\n无 UI 引用的空桩(死面,建议清理但不阻塞):");
+  console.log("\nUnreferenced stubs (dead surface; cleanup recommended):");
   for (const item of deadStubs) console.log(`  ${item.channel}  ${item.file}:${item.line}`);
 }
 if (LIST_ALL && removedReferenced.length > 0) {
-  console.log("\n显式移除但 UI 仍引用(需按阶段偿还):");
-  for (const item of removedReferenced) console.log(`  ${item.channel}  ← ${item.where}  ${item.file}:${item.line}`);
+  console.log("\nRetired channels still referenced by UI:");
+  for (const item of removedReferenced) console.log(`  ${item.channel}  <- ${item.where}  ${item.file}:${item.line}`);
 }
 
 if (problems.length > 0) {
-  console.error(`\n发现 ${problems.length} 个问题:\n`);
-  for (const problem of problems) console.error(`  • ${problem}`);
-  console.error("\n这类缺陷的共同后果是「用户以为做成了,其实没发生」——不要用注释或 toast 文案绕过它。");
+  console.error(`\nFound ${problems.length} IPC stub issue(s):\n`);
+  for (const problem of problems) console.error(`  * ${problem}`);
+  console.error("\nSilent null stubs mislead the UI into believing an action succeeded.");
   process.exit(1);
 }
 
-console.log("\nIPC 桩门禁通过:没有被 UI 引用的空桩,也没有未登记的显式移除。");
+console.log("\nIPC stub gate passed: no UI-referenced stubs or undeclared retired channels.");

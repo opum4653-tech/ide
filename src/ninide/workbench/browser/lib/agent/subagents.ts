@@ -20,10 +20,10 @@ export interface SubagentActivity {
 export function parseSubagentName(title: string, rawInput?: unknown): string {
   const t = (title || "").trim();
    
-  let m = t.match(/spawn\s+subagent\s*[:：]\s*(.+)/i);
+  let m = t.match(/spawn\s+subagent\s*[:\uff1a]\s*(.+)/i);
   if (m?.[1]) return m[1].trim();
    
-  m = t.match(/^task\s*[:：]\s*(.+)/i);
+  m = t.match(/^task\s*[:\uff1a]\s*(.+)/i);
   if (m?.[1]) return parseSubagentType(rawInput) ?? m[1].trim();
    
   m = t.match(/^(?:\u4f7f\u7528|\u7528)\s*(.+?)\s*(?:\u6267\u884c|\u5b8c\u6210|\u5904\u7406)/);
@@ -70,7 +70,7 @@ export function isSubagentTool(tc: ToolCallView): boolean {
    
   const title = (tc.title || "").toLowerCase();
 
-  if (title.startsWith("task:") || title.startsWith("task：")) return true;
+  if (title.startsWith("task:") || title.startsWith("task\uff1a")) return true;
   if (title.includes("spawn subagent")) return true;
    
   if (tc.rawInput && typeof tc.rawInput === "object") {

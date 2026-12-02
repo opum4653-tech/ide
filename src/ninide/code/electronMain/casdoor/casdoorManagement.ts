@@ -244,7 +244,7 @@ async function callCasdoorApi<T>(endpoint: string, query: CasdoorListQuery): Pro
   };
   try {
     const token = casdoorAuth.getAccessToken();
-    if (!token) throw new Error("Casdoor 会话不可用，请先登录或刷新企业会话");
+    if (!token) throw new Error("Casdoor session is unavailable; sign in or refresh your enterprise session first");
     const params = new URLSearchParams({
       p: String(Math.max(1, query.page ?? 1)),
       pageSize: String(Math.max(1, Math.min(200, query.pageSize ?? 50))),
@@ -261,7 +261,7 @@ async function callCasdoorApi<T>(endpoint: string, query: CasdoorListQuery): Pro
     });
     const json = (await response.json().catch(() => null)) as CasdoorAdminPayload | null;
     if (!response.ok || !json || json.status === "error") {
-      throw new Error(json?.msg || `Casdoor ${endpoint} 请求失败 (${response.status})`);
+      throw new Error(json?.msg || `Casdoor ${endpoint} request failed (${response.status})`);
     }
     const list = Array.isArray(json.data2) ? json.data2 : Array.isArray(json.data) ? (json.data as T[]) : [];
     audit("success");
@@ -288,7 +288,7 @@ async function writeCasdoorApi(endpoint: string, payload: Record<string, unknown
   };
   try {
     const token = casdoorAuth.getAccessToken();
-    if (!token) throw new Error("Casdoor 会话不可用，请先登录或刷新企业会话");
+    if (!token) throw new Error("Casdoor session is unavailable; sign in or refresh your enterprise session first");
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { accept: "application/json", authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -297,10 +297,10 @@ async function writeCasdoorApi(endpoint: string, payload: Record<string, unknown
     });
     const json = (await response.json().catch(() => null)) as CasdoorAdminPayload | null;
     if (!response.ok || !json || json.status === "error") {
-      throw new Error(json?.msg || `Casdoor ${endpoint} 请求失败 (${response.status})`);
+      throw new Error(json?.msg || `Casdoor ${endpoint} request failed (${response.status})`);
     }
     const session = await casdoorAuth.revalidateCurrentSession();
-    if (session.status !== "signed_in") throw new Error("CASDOOR_SESSION_INVALIDATED: Casdoor 会话在管理变更后已失效");
+    if (session.status !== "signed_in") throw new Error("CASDOOR_SESSION_INVALIDATED: Casdoor session became invalid after management change");
     audit("success");
   } catch (error) {
     audit("failure", error instanceof Error ? error.message : String(error));
@@ -339,8 +339,8 @@ function endpointFor(kind: FetchKind, issuer: string): string {
 }
 
 function requireTenantPermission(permission: CasdoorTenantPermission): void {
-  if (!casdoorAuth.status().config.configured) throw new Error("Casdoor 配置无效，请先完成企业身份配置");
-  casdoorAuth.assertAuthorized({ permission }, `当前租户缺少 ${permission} 权限`);
+  if (!casdoorAuth.status().config.configured) throw new Error("Invalid Casdoor configuration; complete enterprise identity setup first");
+  casdoorAuth.assertAuthorized({ permission }, `Current tenant lacks ${permission} permission`);
 }
 
 function ownerScopes(): Set<string> {
@@ -357,17 +357,17 @@ function ownerScopes(): Set<string> {
 
 function assertOwnerScope(owner: string): void {
   const normalizedOwner = owner.trim();
-  if (!normalizedOwner || normalizedOwner.includes("/")) throw new Error("Casdoor 组织标识无效");
+  if (!normalizedOwner || normalizedOwner.includes("/")) throw new Error("Invalid Casdoor organization identifier");
   const identity = casdoorAuth.status().identity;
   if (identity?.isAdmin) return;
-  if (normalizedOwner === "built-in") throw new Error("非超级管理员不能管理 Casdoor 内置组织");
-  if (!ownerScopes().has(normalizedOwner)) throw new Error("当前账户不能管理当前租户之外的 Casdoor 组织");
+  if (normalizedOwner === "built-in") throw new Error("Non-super-administrators cannot manage the built-in Casdoor organization");
+  if (!ownerScopes().has(normalizedOwner)) throw new Error("Current account cannot manage Casdoor organizations outside the active tenant");
 }
 
 function scopedListQuery(query: CasdoorListQuery): CasdoorListQuery {
   if (casdoorAuth.status().identity?.isAdmin) return query;
   const owner = query.owner?.trim() || casdoorAuth.status().tenantContext.activeTenantId;
-  if (!owner) throw new Error("当前账户没有可管理的 Casdoor 组织");
+  if (!owner) throw new Error("Current account has no manageable Casdoor organization");
   assertOwnerScope(owner);
   return { ...query, owner };
 }
@@ -414,7 +414,7 @@ function objectId(owner: string, name: string): string {
   const normalizedOwner = owner.trim();
   const normalizedName = name.trim();
   if (!normalizedOwner || !normalizedName || normalizedOwner.includes("/") || normalizedName.includes("/")) {
-    throw new Error("Casdoor 对象标识无效");
+    throw new Error("Invalid Casdoor object identifier");
   }
   return `${encodeURIComponent(normalizedOwner)}/${encodeURIComponent(normalizedName)}`;
 }
@@ -431,14 +431,14 @@ function optionalText(value: string | undefined): string | undefined {
 function assertMutableUser(owner: string, name: string, isForbidden: boolean | undefined): void {
   objectId(owner, name);
   if (isForbidden && owner.trim() === "built-in" && name.trim() === "admin") {
-    throw new Error("不能禁用 Casdoor 内置管理员");
+    throw new Error("Cannot disable the built-in Casdoor admin");
   }
 }
 
 function assertDeletableUser(owner: string, name: string): void {
   objectId(owner, name);
   if (owner.trim() === "built-in" && name.trim() === "admin") {
-    throw new Error("不能删除 Casdoor 内置管理员");
+    throw new Error("Cannot delete the built-in Casdoor admin");
   }
 }
 
@@ -450,26 +450,26 @@ function assertDeletableObject(owner: string, name: string, kind: "role" | "perm
     ? new Set(["admin", "administrator", "super_admin", "role-built-in"])
     : new Set(["permission-built-in"]);
   if (normalizedOwner === "built-in" && protectedNames.has(normalizedName)) {
-    throw new Error(`不能删除 Casdoor 内置${kind === "role" ? "角色" : "权限"}`);
+    throw new Error(`Cannot delete built-in Casdoor ${kind}`);
   }
 }
 
 function assertDeletableOrganization(owner: string, name: string): void {
   objectId(owner, name);
   if (name.trim() === "built-in") {
-    throw new Error("不能删除 Casdoor 内置组织");
+    throw new Error("Cannot delete the built-in Casdoor organization");
   }
 }
 
 function assertDeletableGroup(owner: string, name: string): void {
   objectId(owner, name);
-  if (owner.trim() === "built-in") throw new Error("不能从 NinIDE 删除 Casdoor 内置群组");
+  if (owner.trim() === "built-in") throw new Error("Cannot delete built-in Casdoor groups from NinIDE");
 }
 
 function assertDeletableRule(owner: string, name: string): void {
   objectId(owner, name);
   if (owner.trim() === "admin" || owner.trim() === "built-in") {
-    throw new Error("不能从 NinIDE 删除全局 Casdoor 规则");
+    throw new Error("Cannot delete global Casdoor rules from NinIDE");
   }
 }
 
@@ -502,7 +502,7 @@ export async function saveCasdoorUser(user: CasdoorUserInput): Promise<void> {
   };
   objectId(payload.owner, payload.name);
   assertOwnerScope(payload.owner);
-  if (!payload.displayName && !payload.email && !payload.phone) throw new Error("新用户至少需要显示名、邮箱或手机号");
+  if (!payload.displayName && !payload.email && !payload.phone) throw new Error("New user requires at least a displayName, email, or phone number");
   await writeCasdoorApi(`${casdoorAuth.status().config.issuer}/api/add-user`, payload);
 }
 
@@ -703,7 +703,7 @@ export async function saveCasdoorRule(rule: CasdoorRuleInput): Promise<void> {
   };
   objectId(payload.owner, payload.name);
   assertOwnerScope(payload.owner);
-  if (!payload.type) throw new Error("Casdoor 规则类型不能为空");
+  if (!payload.type) throw new Error("Casdoor rule type cannot be empty");
   await writeCasdoorApi(`${casdoorAuth.status().config.issuer}/api/add-rule`, payload);
 }
 
@@ -721,7 +721,7 @@ export async function updateCasdoorRule(rule: CasdoorRuleInput): Promise<void> {
   };
   const id = objectId(payload.owner, payload.name);
   assertOwnerScope(payload.owner);
-  if (!payload.type) throw new Error("Casdoor 规则类型不能为空");
+  if (!payload.type) throw new Error("Casdoor rule type cannot be empty");
   await writeCasdoorApi(`${casdoorAuth.status().config.issuer}/api/update-rule?id=${id}`, payload);
 }
 
@@ -772,9 +772,9 @@ export async function inviteCasdoorUser(invite: CasdoorUserInvite): Promise<Casd
   const status = casdoorAuth.status();
   const owner = invite.owner.trim();
   const email = invite.email.trim();
-  if (!owner) throw new Error("Casdoor 组织标识不能为空");
-  if (!email) throw new Error("邀请邮箱不能为空");
-  if (!EMAIL_PATTERN.test(email)) throw new Error("邀请邮箱格式不合法");
+  if (!owner) throw new Error("Casdoor organization identifier cannot be empty");
+  if (!email) throw new Error("Invitation email cannot be empty");
+  if (!EMAIL_PATTERN.test(email)) throw new Error("Invalid invitation email format");
   assertOwnerScope(owner);
   const payload: Record<string, unknown> = { owner, email };
   if (invite.role && invite.role.trim()) payload.role = invite.role.trim();
@@ -797,7 +797,7 @@ export async function inviteCasdoorUser(invite: CasdoorUserInvite): Promise<Casd
   };
   try {
     const token = casdoorAuth.getAccessToken();
-    if (!token) throw new Error("Casdoor 会话不可用，请先登录或刷新企业会话");
+    if (!token) throw new Error("Casdoor session is unavailable; sign in or refresh your enterprise session first");
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { accept: "application/json", authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -806,7 +806,7 @@ export async function inviteCasdoorUser(invite: CasdoorUserInvite): Promise<Casd
     });
     const json = (await response.json().catch(() => null)) as CasdoorAdminPayload | null;
     if (!response.ok || !json || json.status === "error") {
-      throw new Error(json?.msg || `Casdoor ${endpoint} 请求失败 (${response.status})`);
+      throw new Error(json?.msg || `Casdoor ${endpoint} request failed (${response.status})`);
     }
     const result = sanitizeInviteResult(owner, email, json.data);
     audit("success");
@@ -849,7 +849,7 @@ export async function listCasdoorAccountLinking(owner: string, name: string): Pr
   requireTenantPermission("tenant.users.read");
   const normalizedOwner = owner.trim();
   const normalizedName = name.trim();
-  if (!normalizedOwner || !normalizedName) throw new Error("Casdoor 用户标识不能为空");
+  if (!normalizedOwner || !normalizedName) throw new Error("Casdoor user identifier cannot be empty");
   assertOwnerScope(normalizedOwner);
   const status = casdoorAuth.status();
   const endpoint = `${status.config.issuer.replace(/\/$/, "")}/api/get-account-linking-options`;
@@ -876,7 +876,7 @@ export async function unlinkCasdoorAccount(input: CasdoorAccountLinkingInput): P
   const name = input.name.trim();
   const type = input.type.trim();
   const identifier = input.identifier.trim();
-  if (!owner || !name || !type || !identifier) throw new Error("解绑请求缺少 owner / name / type / identifier");
+  if (!owner || !name || !type || !identifier) throw new Error("Unlink request is missing owner, name, type, or identifier");
   assertOwnerScope(owner);
   const payload: Record<string, unknown> = {
     owner,
@@ -916,13 +916,13 @@ export async function getCasdoorOrganization(owner: string, name: string): Promi
   requireTenantPermission("tenant.organizations.read");
   const normalizedOwner = owner.trim();
   const normalizedName = name.trim();
-  if (!normalizedOwner || !normalizedName) throw new Error("Casdoor 组织标识不能为空");
+  if (!normalizedOwner || !normalizedName) throw new Error("Casdoor organization identifier cannot be empty");
   assertOwnerScope(normalizedOwner);
   const id = objectId(normalizedOwner, normalizedName);
   const status = casdoorAuth.status();
   const endpoint = `${status.config.issuer.replace(/\/$/, "")}/api/get-organization?id=${encodeURIComponent(id)}`;
   const token = casdoorAuth.getAccessToken();
-  if (!token) throw new Error("Casdoor 会话不可用，请先登录或刷新企业会话");
+  if (!token) throw new Error("Casdoor session is unavailable; sign in or refresh your enterprise session first");
   const response = await fetch(endpoint, {
     method: "GET",
     headers: { accept: "application/json", authorization: `Bearer ${token}` },
@@ -930,7 +930,7 @@ export async function getCasdoorOrganization(owner: string, name: string): Promi
   });
   const json = (await response.json().catch(() => null)) as CasdoorAdminPayload | null;
   if (!response.ok || !json || json.status === "error") {
-    throw new Error(json?.msg || `Casdoor ${endpoint} 请求失败 (${response.status})`);
+    throw new Error(json?.msg || `Casdoor ${endpoint} request failed (${response.status})`);
   }
   void casdoorAudit.record({
     event: "casdoor.management",
@@ -985,8 +985,8 @@ export async function listCasdoorSessions(owner: string, name: string): Promise<
   requireTenantPermission("tenant.users.read");
   const normalizedOwner = owner.trim();
   const normalizedName = name.trim();
-  if (!normalizedOwner) throw new Error("Casdoor 组织标识不能为空");
-  if (!normalizedName) throw new Error("Casdoor 用户名不能为空");
+  if (!normalizedOwner) throw new Error("Casdoor organization identifier cannot be empty");
+  if (!normalizedName) throw new Error("Casdoor username cannot be empty");
   assertOwnerScope(normalizedOwner);
   const status = casdoorAuth.status();
   const endpoint = `${status.config.issuer.replace(/\/$/, "")}/api/get-sessions`;
@@ -1003,7 +1003,7 @@ export async function deleteCasdoorSession(input: CasdoorSessionRevokeInput): Pr
   const owner = input.owner.trim();
   const name = input.name.trim();
   const sessionId = input.sessionId.trim();
-  if (!owner || !name || !sessionId) throw new Error("撤销 session 请求缺少 owner / name / sessionId");
+  if (!owner || !name || !sessionId) throw new Error("Session revoke request is missing owner, name, or sessionId");
   assertOwnerScope(owner);
   await writeCasdoorApi(`${casdoorAuth.status().config.issuer.replace(/\/$/, "")}/api/delete-session`, { owner, name, sessionId });
 }
@@ -1019,14 +1019,14 @@ export async function deleteAllCasdoorSessions(owner: string, name: string): Pro
   requireTenantPermission("tenant.users.write");
   const normalizedOwner = owner.trim();
   const normalizedName = name.trim();
-  if (!normalizedOwner || !normalizedName) throw new Error("批量撤销 session 请求缺少 owner / name");
+  if (!normalizedOwner || !normalizedName) throw new Error("Bulk session revoke request is missing owner or name");
   assertOwnerScope(normalizedOwner);
   const sessions = await listCasdoorSessions(normalizedOwner, normalizedName);
   const result: CasdoorSessionBulkRevokeResult = { requested: sessions.length, revoked: 0, failed: 0, failures: [] };
   for (const session of sessions) {
     if (!session.sessionId) {
       result.failed += 1;
-      result.failures.push("缺少 sessionId");
+      result.failures.push("Missing sessionId");
       continue;
     }
     try {
@@ -1090,11 +1090,11 @@ function sanitizeIntrospection(row: unknown): CasdoorTokenIntrospection {
 export async function introspectCasdoorToken(input: CasdoorIntrospectInput): Promise<CasdoorTokenIntrospection> {
   requireTenantPermission("tenant.users.read");
   const token = (input.token ?? "").trim();
-  if (!token) throw new Error("introspection 需要非空 token");
+  if (!token) throw new Error("Introspection requires a non-empty token");
   const status = casdoorAuth.status();
   const endpoint = await casdoorAuth.getIntrospectionEndpoint();
   const callerToken = casdoorAuth.getAccessToken();
-  if (!callerToken) throw new Error("Casdoor 会话不可用，请先登录或刷新企业会话");
+  if (!callerToken) throw new Error("Casdoor session is unavailable; sign in or refresh your enterprise session first");
   const body = new URLSearchParams({ token });
   if (input.tokenTypeHint) body.set("token_type_hint", input.tokenTypeHint);
   const response = await fetch(endpoint, {
@@ -1105,7 +1105,7 @@ export async function introspectCasdoorToken(input: CasdoorIntrospectInput): Pro
   });
   const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   if (!response.ok || !json) {
-    throw new Error(`Casdoor introspection 请求失败 (${response.status})`);
+    throw new Error(`Casdoor introspection request failed (${response.status})`);
   }
   await casdoorAudit.record({
     event: "casdoor.management",
@@ -1254,7 +1254,7 @@ export interface CasdoorWebhookSubscriptionSnapshot {
 export function listCasdoorWebhookSubscriptions(tenantId: string): CasdoorWebhookSubscriptionSnapshot {
   requireTenantPermission("tenant.settings.read");
   const normalizedTenantId = tenantId.trim();
-  if (!normalizedTenantId) throw new Error("读取 webhook 订阅需要非空 tenantId");
+  if (!normalizedTenantId) throw new Error("Reading webhook subscriptions requires a non-empty tenantId");
   assertOwnerScope(normalizedTenantId);
   loadWebhookSubscriptions();
   const bucket = webhookSubscriptions.get(webhookSubscriptionStorageKey(normalizedTenantId));
@@ -1265,7 +1265,7 @@ export function listCasdoorWebhookSubscriptions(tenantId: string): CasdoorWebhoo
 export function updateCasdoorWebhookSubscriptions(input: { tenantId: string; eventTypes: string[] }): CasdoorWebhookSubscriptionSnapshot {
   requireTenantPermission("tenant.settings.write");
   const tenantId = (input.tenantId ?? "").trim();
-  if (!tenantId) throw new Error("订阅 webhook 需要非空 tenantId");
+  if (!tenantId) throw new Error("Updating webhook subscriptions requires a non-empty tenantId");
   assertOwnerScope(tenantId);
   loadWebhookSubscriptions();
   const normalized = (Array.isArray(input.eventTypes) ? input.eventTypes : []).map(normalizeEventType).filter((type): type is CasdoorWebhookEventType => Boolean(type));

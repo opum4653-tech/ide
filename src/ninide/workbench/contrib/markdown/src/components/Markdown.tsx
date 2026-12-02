@@ -101,7 +101,7 @@ type RehypePlugin = unknown;
 type LowlightCommon = Record<string, unknown>;
 type LinkifyItInstance = import("linkify-it").LinkifyIt;
 
-import { preprocessMarkdown } from "./preprocess";
+import { preprocessMarkdown } from "../controller/preprocess";
 import { remarkCodeLanguage } from "./plugins/remarkCodeLanguage";
 import { remarkLinkifyIt } from "./plugins/remarkLinkifyIt";
 import { rehypeCodeBlock } from "./plugins/rehypeCodeBlock";
@@ -113,7 +113,7 @@ const MarkdownPreMermaid = lazy(() =>
   import("./MarkdownPreMermaid").then((m) => ({ default: m.MarkdownPreMermaid })),
 );
 import { MarkdownInlineCode } from "./MarkdownInlineCode";
-import type { MarkdownConfig, MarkdownProps } from "./types";
+import type { MarkdownConfig, MarkdownProps } from "../controller/types";
 
 function buildSanitizeSchema(
   defaultSchema: MarkdownRuntime["defaultSchema"],
@@ -772,4 +772,4 @@ export const Markdown = memo(MarkdownInner, (prev, next) => {
   );
 });
 
-export type { MarkdownProps, MarkdownConfig, MarkdownTheme } from "./types";
+export type { MarkdownProps, MarkdownConfig, MarkdownTheme } from "../controller/types";

@@ -26,12 +26,12 @@ export interface UnifiedDiffResult {
 }
 
 /**
- * 计算两组文本行的 diff(基于 Myers diff 算法的简化版)。
- * 返回带 +/-/context 标记的行列表。
+ * Compute a line-level diff between two strings (simplified Myers diff algorithm).
+ * Returns lines annotated with added/removed/context markers.
  *
- * @param oldText 旧文本
- * @param newText 新文本
- * @param contextLines 上下文行数(默认 3)
+ * @param oldText Original text
+ * @param newText Updated text
+ * @param contextLines Number of context lines (default 3)
  */
 export function computeUnifiedDiff(
   oldText: string,

@@ -38,7 +38,7 @@ export function approveSavePath(candidate: string | null): string | null {
 
 export function requireApprovedSavePath(candidate: string): string {
   const resolved = resolve(candidate);
-  if (!approvedSavePaths.has(resolved)) throw new Error("导出路径必须来自保存对话框");
+  if (!approvedSavePaths.has(resolved)) throw new Error("Export path must come from the Save dialog");
   approvedSavePaths.delete(resolved);
   return resolved;
 }
