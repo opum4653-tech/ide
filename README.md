@@ -40,9 +40,11 @@ pnpm electron:dir:win
 
 ## Architecture
 
-- **Main Process**: `electron/main/` — Background orchestration, IPC, and workspace services.
-- **Renderer Process**: `src/` — React desktop UI, canvas, editor, and chat interfaces.
+- **Main Process**: `src/ninide/code/electronMain/` — Background orchestration, IPC, and workspace services.
+- **Preload**: `src/ninide/code/electronPreload/` — Typed IPC allowlist bridge.
+- **Renderer**: `src/ninide/workbench/browser/` + `contrib/` — React desktop UI, canvas, editor, and chat.
 - **Packages**: `packages/` — Modular workspace libraries under the `@ninide/*` scope.
+- **Native host**: `crates/` — Rust `ninide-host-core` and related subsystems.
 
 ## License
 

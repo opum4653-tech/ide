@@ -1,4 +1,4 @@
-# src/ninide/workbench/ui — UI plugin tier
+# src/ninide/workbench/contrib — UI plugin tier
 
 Browser-side product UI packages. Each child owns one self-contained UI
 domain; composition happens through the slot system in
@@ -12,16 +12,14 @@ product UI ships without recreating the load-and-compose machinery.
 ## Conventions
 
 - **Name:** `@ninide/ui-<domain>`, directory
-  `src/ninide/workbench/ui/ninide-ui-<domain>/`. The directory prefix and the
-  package scope both encode "ui".
-- **Three registration surfaces** (mirrors deepseek-harness "new plugin
-  package checklist"):
-  1. `src/ninide/workbench/ui/tsconfig.json` project-references entry
-  2. App-side declaration in `src/App.tsx`'s SlotTree mount (or via
-     `@ninide/ui-runtime`'s auto-discovery)
-  3. The dependency entry in the consuming root `package.json` /
-     `tsconfig.json` paths (kept in sync by
-     `scripts/sync-ui-aliases.mjs`).
+  `src/ninide/workbench/contrib/<domain>/`. The package scope encodes "ui";
+  the folder uses the plain domain name (VS Code-style, no hyphens).
+- **Registration surfaces:**
+  1. Workspace/`pnpm-workspace` discovery for the contrib package
+  2. App-side declaration in `src/ninide/workbench/browser/App.tsx`'s
+     SlotTree mount (or via `@ninide/ui-runtime`'s auto-discovery)
+  3. Root `package.json` / `tsconfig.json` path aliases kept in sync with
+     existing workspace tooling
 
 - **Slot-only composition.** A package composes UI only through
   `ctx.slots.register({ name, children?, store?, inject? }, Component)` —
@@ -45,7 +43,7 @@ product UI ships without recreating the load-and-compose machinery.
 - **CSS modules** (`*.module.css`) for component-local styles. Token-level
   styles live in `@ninide/ui-theme` (the only place `data-theme` and
   `--wb-*` CSS variables are touched). Global resets / utilities come
-  from the host's `src/styles/*`.
+  from the host's `src/ninide/workbench/browser/styles/*`.
 - **i18n keys** live in the package's `locales/<pkg>.json` (when the
   package ships its own vocabulary) and are bound through
   `@ninide/ui-locale`'s `bindNamespace()`. The `@ninide/ui-locale`
@@ -57,7 +55,7 @@ Every package ships this minimal skeleton — copy / paste to start a new
 `ui-*`:
 
 ```
-src/ninide/workbench/ui/ninide-ui-<name>/
+src/ninide/workbench/contrib/<name>/
 ├── package.json
 ├── tsconfig.json
 ├── README.md
@@ -89,24 +87,25 @@ same loader.
 
 ## Adding a new ui-* package
 
-1. Copy the template directory above.
+1. Copy the template directory above under `contrib/<name>/`.
 2. Update `package.json` name (`@ninide/ui-<name>`) and add any
    workspace dependencies.
 3. Update `tsconfig.json` references (only for workspace deps the
    package actually imports).
-4. Run `node scripts/sync-ui-aliases.mjs` to refresh paths / Vite
-   aliases — it scans `src/ninide/workbench/ui/*` and updates
-   `tsconfig.json` + `electron.vite.config.ts` automatically.
+4. Confirm workspace discovery / path aliases (`pnpm-workspace.yaml`,
+   root `tsconfig.json`, `electron.vite.config.ts`) include the package.
 5. Implement `apply` in `src/index.ts` and the component(s) in
    `src/client.ts`.
-6. Register the package in `src/App.tsx`'s SlotTree (or via
-   `@ninide/ui-runtime`'s `registerBuiltinUi()`).
+6. Register the package in `src/ninide/workbench/browser/App.tsx`'s
+   SlotTree (or via `@ninide/ui-runtime`'s `registerBuiltinUi()`).
+7. Validate with `node scripts/verifyUiBoundaries.ts` when touching
+   package boundaries.
 
 ## What this tier is NOT
 
 - **Not a runtime replacement.** `@ninide/renderer-host` owns the
   slot core, IPC, plugin loader, and dsh.client compatibility. The
-  `src/ninide/workbench/ui/*` tier only adds product UI packages on top.
+  `src/ninide/workbench/contrib/*` tier only adds product UI packages on top.
 - **Not an internal-only seam.** Third-party UI plugins can ship against
   the same slot surface — composition is symmetric.
 - **Not a replacement for capability packages.** Capability packages
