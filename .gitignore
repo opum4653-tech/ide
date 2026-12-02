@@ -190,7 +190,7 @@ playwright-report/
 .worktrees/
 
 # Local evidence artifacts (machine-local, not for commit)
-evidence/
+/evidence/
 
 # pi-goal runtime state (machine-local, not for commit)
 .pi-glla/
