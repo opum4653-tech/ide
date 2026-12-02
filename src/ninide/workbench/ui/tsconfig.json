@@ -28,79 +28,79 @@
   "include": [],
   "references": [
     {
-      "path": "./ninide-ui-account"
+      "path": "./account"
     },
     {
-      "path": "./ninide-ui-automation"
+      "path": "./automation"
     },
     {
-      "path": "./ninide-ui-billing"
+      "path": "./billing"
     },
     {
-      "path": "./ninide-ui-collaboration"
+      "path": "./collaboration"
     },
     {
-      "path": "./ninide-ui-conversation"
+      "path": "./conversation"
     },
     {
-      "path": "./ninide-ui-dialogs"
+      "path": "./dialogs"
     },
     {
-      "path": "./ninide-ui-experts"
+      "path": "./experts"
     },
     {
-      "path": "./ninide-ui-files"
+      "path": "./files"
     },
     {
-      "path": "./ninide-ui-hmr"
+      "path": "./hmr"
     },
     {
-      "path": "./ninide-ui-home"
+      "path": "./home"
     },
     {
-      "path": "./ninide-ui-layout"
+      "path": "./layout"
     },
     {
-      "path": "./ninide-ui-locale"
+      "path": "./locale"
     },
     {
-      "path": "./ninide-ui-markdown"
+      "path": "./markdown"
     },
     {
-      "path": "./ninide-ui-mcp"
+      "path": "./mcp"
     },
     {
-      "path": "./ninide-ui-modules"
+      "path": "./modules"
     },
     {
-      "path": "./ninide-ui-primitives"
+      "path": "./primitives"
     },
     {
-      "path": "./ninide-ui-runtime"
+      "path": "./runtime"
     },
     {
-      "path": "./ninide-ui-settings"
+      "path": "./settings"
     },
     {
-      "path": "./ninide-ui-settings-models"
+      "path": "./settingsModels"
     },
     {
-      "path": "./ninide-ui-shared"
+      "path": "./shared"
     },
     {
-      "path": "./ninide-ui-shell"
+      "path": "./shell"
     },
     {
-      "path": "./ninide-ui-sidebar"
+      "path": "./sidebar"
     },
     {
-      "path": "./ninide-ui-slots"
+      "path": "./slots"
     },
     {
-      "path": "./ninide-ui-theme"
+      "path": "./theme"
     },
     {
-      "path": "./ninide-ui-workbench"
+      "path": "./workbench"
     }
   ]
 }

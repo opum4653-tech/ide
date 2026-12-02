@@ -1,27 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
@@ -31,14 +11,14 @@ import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../host/agent-host-log";
+} from "../host/agentHostLog";
 import {
   absolutePath,
   optionalString,
   recordValue,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerLifecycleIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
@@ -63,11 +43,6 @@ export function registerLifecycleIpc(deps: AgentHostIpcDeps): void {
     }
   });
 
-   
-   
-   
-   
-   
   ipcMain.handle("agent:ensure-new-session", async (_e, input?: string | { cwd?: string; modelId?: string; traceId?: string }) => {
     await ensureAgentHost();
     const payload = typeof input === "string" ? undefined : recordValue(input, "agent:ensure-new-session payload");

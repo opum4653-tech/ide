@@ -1,0 +1,485 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import logoMarkUrl from "@/assets/ninide-logo.svg";
+import { APP_BRAND_NAME } from "@/lib/platform/appVersion";
+import { getCurrentWindow, invoke, openOne } from "@/lib/platform/electronApi";
+import { piCreateWorkspace, piListWorkspaces } from "@/lib/agent/piClient";
+import { useSessionsStore } from "@/stores/sessionsStore";
+import {
+  AnchorAlignment,
+  AnchorPosition,
+  getContextViewMaxHeight,
+  layout2d,
+} from "@ninide/base/layout";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+
+interface MenuItem {
+  id: string;
+  label?: string;
+  type?: "separator";
+  shortcut?: string;
+  action?: "minimize" | "maximize" | "close";
+  fileAction?:
+    | "newChat"
+    | "openFile"
+    | "openFolder"
+    | "addFolder"
+    | "closeFolder"
+    | "openSettings"
+    | "openShortcuts"
+    | "toggleDevTools"
+    | "exit";
+  edit?: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll" | "find";
+}
+const MENUS: Record<"File" | "Edit" | "Window" | "Help", MenuItem[]> = {
+  File: [
+    { id: "newChat", label: "New Chat", shortcut: "Ctrl+N", fileAction: "newChat" },
+    { id: "sep-file-1", type: "separator" },
+    { id: "openFile", label: "Open File...", shortcut: "Ctrl+O", fileAction: "openFile" },
+    { id: "openFolder", label: "Open Folder...", shortcut: "Ctrl+K Ctrl+O", fileAction: "openFolder" },
+    { id: "addFolder", label: "Add Folder to Workspace...", fileAction: "addFolder" },
+    { id: "sep-file-2", type: "separator" },
+    { id: "settings", label: "Settings", shortcut: "Ctrl+,", fileAction: "openSettings" },
+    { id: "shortcuts", label: "Keyboard Shortcuts", fileAction: "openShortcuts" },
+    { id: "sep-file-3", type: "separator" },
+    { id: "closeWindow", label: "Close Window", shortcut: "Alt+F4", action: "close" },
+    { id: "exit", label: "Exit", fileAction: "exit" },
+  ],
+  Edit: [
+    { id: "undo", label: "Undo", shortcut: "Ctrl+Z", edit: "undo" },
+    { id: "redo", label: "Redo", shortcut: "Ctrl+Y", edit: "redo" },
+    { id: "sep-edit-1", type: "separator" },
+    { id: "cut", label: "Cut", shortcut: "Ctrl+X", edit: "cut" },
+    { id: "copy", label: "Copy", shortcut: "Ctrl+C", edit: "copy" },
+    { id: "paste", label: "Paste", shortcut: "Ctrl+V", edit: "paste" },
+    { id: "sep-edit-2", type: "separator" },
+    { id: "find", label: "Find", shortcut: "Ctrl+F", edit: "find" },
+    { id: "sep-edit-3", type: "separator" },
+    { id: "selectAll", label: "Select All", shortcut: "Ctrl+A", edit: "selectAll" },
+  ],
+  Window: [
+    { id: "minimize", label: "Minimize", action: "minimize" },
+    { id: "maximize", label: "Maximize", action: "maximize" },
+    { id: "close", label: "Close", action: "close" },
+  ],
+  Help: [
+    { id: "shortcuts-help", label: "Keyboard Shortcuts", fileAction: "openShortcuts" },
+    { id: "devtools", label: "Toggle Developer Tools", fileAction: "toggleDevTools" },
+  ],
+};
+type MenuName = keyof typeof MENUS;
+
+async function win(action: "minimize" | "maximize" | "close") {
+  try {
+    const w = getCurrentWindow();
+    if (action === "minimize") void w.minimize();
+    else if (action === "maximize") void w.toggleMaximize();
+    else void w.close();
+  } catch {
+     
+  }
+}
+
+function isEditableElement(element: Element | null): element is HTMLTextAreaElement | HTMLInputElement {
+  return element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement;
+}
+
+function insertTextAtFocus(text: string, preferredElement?: HTMLTextAreaElement | HTMLInputElement | null) {
+  const el = preferredElement ?? (isEditableElement(document.activeElement) ? document.activeElement : null);
+  if (!el || (el.tagName !== "TEXTAREA" && el.tagName !== "INPUT")) {
+     
+    try {
+      document.execCommand("insertText", false, text);
+    } catch {
+       
+    }
+    return;
+  }
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  const next = el.value.slice(0, start) + text + el.value.slice(end);
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
+  if (setter) setter.call(el, next);
+  else el.value = next;
+  el.focus();
+  const caret = start + text.length;
+  el.selectionStart = el.selectionEnd = caret;
+   
+  el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }));
+}
+
+export function TitleBar({
+  onPlaceholder,
+  onGoHome,
+  onNewSession,
+  onSelectWorkspace,
+  onCloseFolder,
+  hasOpenFolder = false,
+  onOpenSettings,
+  onOpenShortcuts,
+  onOpenSearch,
+  canNavigateBack,
+  canNavigateForward,
+  onNavigateBack,
+  onNavigateForward,
+  actions,
+}: {
+  onPlaceholder: (label: string) => void;
+  onGoHome?: () => void;
+  onNewSession?: () => void;
+  onSelectWorkspace?: (cwd: string) => void;
+  onCloseFolder?: () => void;
+  hasOpenFolder?: boolean;
+  onOpenSettings?: () => void;
+  onOpenShortcuts?: () => void;
+  onOpenSearch?: () => void;
+  canNavigateBack?: boolean;
+  canNavigateForward?: boolean;
+  onNavigateBack?: () => void;
+  onNavigateForward?: () => void;
+  actions?: ReactNode;
+}) {
+  const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{
+    left: number;
+    top: number;
+    maxHeight: number;
+  } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRefs = useRef<Partial<Record<MenuName, HTMLButtonElement | null>>>({});
+  const menuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    const rememberEditable = (event: FocusEvent) => {
+      if (isEditableElement(event.target as Element | null)) {
+        (window as Window & { __ninideLastEditable?: HTMLTextAreaElement | HTMLInputElement }).__ninideLastEditable = event.target as HTMLTextAreaElement | HTMLInputElement;
+      }
+    };
+    document.addEventListener("focusin", rememberEditable, true);
+    return () => document.removeEventListener("focusin", rememberEditable, true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!openMenu) {
+      setMenuPosition(null);
+      return;
+    }
+
+    const trigger = triggerRefs.current[openMenu];
+    const menu = menuRef.current;
+    if (!trigger || !menu) return;
+
+    const positionMenu = () => {
+      const triggerRect = trigger.getBoundingClientRect();
+      const container =
+        trigger.closest<HTMLElement>(".app") ?? document.body;
+      const containerTop = container.getBoundingClientRect().top;
+      const maxHeight = Math.min(
+        440,
+        getContextViewMaxHeight(window.innerHeight, containerTop),
+      );
+      menu.style.maxHeight = `${maxHeight}px`;
+      const menuRect = menu.getBoundingClientRect();
+      const position = layout2d(
+        {
+          top: containerTop,
+          left: 0,
+          width: window.innerWidth,
+          height: window.innerHeight - containerTop,
+        },
+        { width: menuRect.width, height: menuRect.height },
+        {
+          top: triggerRect.top,
+          left: triggerRect.left,
+          width: triggerRect.width,
+          height: triggerRect.height,
+        },
+        {
+          anchorAlignment: AnchorAlignment.LEFT,
+          anchorPosition: AnchorPosition.BELOW,
+        },
+      );
+
+      setMenuPosition({ left: position.left, top: position.top, maxHeight });
+    };
+
+    positionMenu();
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    return () => {
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+    };
+  }, [openMenu]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    menuItemRefs.current[0]?.focus({ preventScroll: true });
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (menuRef.current?.contains(target) || triggerRefs.current[openMenu]?.contains(target)) return;
+      setOpenMenu(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpenMenu(null);
+      triggerRefs.current[openMenu]?.focus();
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [openMenu]);
+
+  const getMenuItems = (name: MenuName): MenuItem[] => {
+    if (name !== "File") return MENUS[name];
+    if (!hasOpenFolder) return MENUS.File;
+    const items = [...MENUS.File];
+    const targetIndex = items.findIndex((i) => i.id === "addFolder");
+    const closeFolderItem: MenuItem = {
+      id: "closeFolder",
+      label: "Close Folder",
+      shortcut: "Ctrl+K F",
+      fileAction: "closeFolder",
+    };
+    if (targetIndex !== -1) {
+      items.splice(targetIndex + 1, 0, closeFolderItem);
+    } else {
+      items.push(closeFolderItem);
+    }
+    return items;
+  };
+
+  const runItem = (item: MenuItem) => {
+    if (item.type === "separator") return;
+    if (item.action) {
+      win(item.action);
+      return;
+    }
+    if (item.fileAction) {
+      switch (item.fileAction) {
+        case "newChat":
+          onNewSession?.();
+          return;
+        case "openFile":
+          void openOne({ title: "Open File" }).then((picked) => {
+            if (!picked) return;
+            window.dispatchEvent(new CustomEvent("ninide:open-file", { detail: { path: picked } }));
+          });
+          return;
+        case "openFolder":
+        case "addFolder":
+          void openOne({ directory: true, title: "Open Folder" }).then(async (picked) => {
+            if (!picked) return;
+            await piCreateWorkspace(picked).catch(() => null);
+            const ws = await piListWorkspaces().catch(() => null);
+            if (ws) useSessionsStore.getState().setWorkspaces(ws);
+            onSelectWorkspace?.(picked);
+          });
+          return;
+        case "closeFolder":
+          onCloseFolder?.();
+          return;
+        case "openSettings":
+          onOpenSettings?.();
+          return;
+        case "openShortcuts":
+          onOpenShortcuts?.();
+          return;
+        case "toggleDevTools":
+          void invoke("debug:toggle-devtools").catch(() => {});
+          return;
+        case "exit":
+          void invoke("app:quit").catch(() => win("close"));
+          return;
+      }
+    }
+    if (item.edit) {
+      if (item.edit === "find") {
+        onOpenSearch?.();
+        return;
+      }
+      const target = isEditableElement(document.activeElement)
+        ? document.activeElement
+        : (window as Window & { __ninideLastEditable?: HTMLTextAreaElement | HTMLInputElement }).__ninideLastEditable;
+      if (item.edit === "paste") {
+        invoke<string>("clipboard:read-text")
+          .catch(() => navigator.clipboard?.readText() ?? "")
+          .then((text) => insertTextAtFocus(text, target))
+          .catch(() => {
+            console.error("Unable to read clipboard for Edit → Paste");
+          });
+      } else {
+        target?.focus();
+        try {
+          document.execCommand(item.edit);
+        } catch (error) {
+          console.error(`Unable to run Edit → ${item.label ?? item.id}`, error);
+        }
+      }
+      return;
+    }
+    onPlaceholder(item.label ?? item.id);
+  };
+
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    if (items.length === 0) return;
+
+    const activeIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowDown") nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length;
+    else if (event.key === "ArrowUp") nextIndex = activeIndex < 0 ? items.length - 1 : (activeIndex - 1 + items.length) % items.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = items.length - 1;
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    items[nextIndex]?.focus();
+  };
+
+  return (
+    <div
+      className="titlebar"
+      data-ninide-drag
+      onScroll={(e) => {
+        e.currentTarget.scrollLeft = 0;
+      }}
+    >
+      <div
+        className="titlebar__menus menubar monaco-dropdown"
+        data-ninide-nodrag
+      >
+        <button
+          className="titlebar__brand"
+          data-ninide-nodrag
+          onClick={() => onGoHome?.()}
+          aria-label="Home"
+          title="Home"
+        >
+          <img
+            src={logoMarkUrl}
+            alt=""
+            width={18}
+            height={18}
+            className="titlebar__brand-logo"
+            draggable={false}
+          />
+        </button>
+        {(Object.keys(MENUS) as MenuName[]).map((name) => (
+          <button
+            key={name}
+            type="button"
+            id={`titlebar-menu-${name.toLowerCase()}`}
+            className="titlebar__menu menubar-menu-button"
+            data-ninide-nodrag
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenMenu((current) => current === name ? null : name);
+            }}
+            aria-label={name}
+            aria-haspopup="menu"
+            aria-expanded={openMenu === name}
+            aria-controls="titlebar-menu-popup"
+            ref={(element) => { triggerRefs.current[name] = element; }}
+          >
+            <span className="menubar-menu-title">{name}</span>
+          </button>
+        ))}
+        {openMenu && (
+          <div
+            id="titlebar-menu-popup"
+            ref={menuRef}
+            className="titlebar__menu-dropdown menubar-menu-items-holder ninide-dropdown dropdown-menu"
+            role="menu"
+            tabIndex={-1}
+            aria-labelledby={`titlebar-menu-${openMenu.toLowerCase()}`}
+            onKeyDown={handleMenuKeyDown}
+            data-placement="bottom"
+            data-ready={menuPosition ? "true" : "false"}
+            data-ninide-nodrag
+            style={{
+              left: menuPosition?.left ?? 8,
+              top: menuPosition?.top ?? 8,
+              zIndex: 3000,
+              maxHeight: menuPosition?.maxHeight ?? 320,
+              maxWidth: "calc(100vw - 16px)",
+              overflowY: "auto",
+              visibility: menuPosition ? "visible" : "hidden",
+            }}
+          >
+            {getMenuItems(openMenu).map((item, index) =>
+              item.type === "separator" ? (
+                <div key={item.id} className="ninide-dropdown__divider" role="separator" />
+              ) : (
+                <button
+                  key={item.id}
+                  ref={(element) => { menuItemRefs.current[index] = element; }}
+                  type="button"
+                  className="titlebar__menu-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    runItem(item);
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {item.shortcut && <span className="titlebar__menu-shortcut">{item.shortcut}</span>}
+                </button>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+
+      {onNavigateBack && onNavigateForward && (
+        <div className="titlebar__navigation" data-ninide-nodrag>
+          <button
+            type="button"
+            className="titlebar__navigation-button"
+            aria-label="Go Back"
+            title="Go Back"
+            disabled={!canNavigateBack}
+            onClick={onNavigateBack}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M18 10H4m7 7-7-7 7-7" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="titlebar__navigation-button"
+            aria-label="Go Forward"
+            title="Go Forward"
+            disabled={!canNavigateForward}
+            onClick={onNavigateForward}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M2 10h14m-7-7 7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {null}
+      <div className="titlebar__spacer" data-ninide-drag />
+
+      {actions && (
+        <div className="titlebar__actions" data-ninide-nodrag>
+          {actions}
+        </div>
+      )}
+
+    </div>
+  );
+}

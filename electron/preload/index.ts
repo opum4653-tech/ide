@@ -1,16 +1,12 @@
- 
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { contextBridge, ipcRenderer } from "electron";
 
 const allowedInvokeChannels = new Set([
-   
-   
-   
+
   "plugin:hash-content",
    
   "agent:abort", "agent:auth-status", "agent:commands-list", "agent:current-model", "agent:deepseek-cordis-invoke", "agent:deepseek-cordis-snapshot", "agent:deepseek-pi-describe", "agent:dispose",
@@ -32,20 +28,19 @@ const allowedInvokeChannels = new Set([
   "progress:list", "progress:cancel", "progress:retry",
    
   "audit:list", "audit:record", "audit:clear", "audit:export",
+  // Rust host core native channels
+  "rust-agent:prompt", "rust-agent:abort", "rust-agent:approve", "rust-agent:rewind", "rust-agent:inline",
+  "rust-secrets:set", "rust-secrets:get", "rust-secrets:delete", "rust-secrets:list",
+  "rust-session:search", "rust-session:message", "rust-session:set-root",
+  "rust-workspace:resolve", "rust-workspace:check", "rust-workspace:list-ignored", "rust-workspace:set-root",
+  "rust-model:route", "rust-permissions:evaluate",
+  "rust-permissions:read-rules", "rust-permissions:write-rules", "rust-permissions:read-mode", "rust-permissions:write-mode",
+  "rust-audit:append", "rust-audit:tail",
    
   "host:data-dir", "host:data-dir-set", "host:data-dir-reset", "host:relaunch",
    
   "agent:paths",
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
+
   "plugin:hash-content",
    
   "casdoor:ai-capabilities", "casdoor:audit-list", "casdoor:authorize", "casdoor:authorize-decision", "casdoor:authorize-resource", "casdoor:billing-order-create", "casdoor:billing-order-expire", "casdoor:billing-order-refund",
@@ -69,13 +64,9 @@ const allowedInvokeChannels = new Set([
   "collaboration:workflow-status",
    
   "prompt_history", "rewind_execute", "rewind_points", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
-  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
+  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
   "workspace:insert-session-before", "workspace:list", "workspace:rename",
-   
-   
-   
-   
-   
+
   "mcp:config-path", "mcp:config-read", "mcp:config-save",
   "mcp:delete", "mcp:list", "mcp:status", "mcp:toggle", "mcp:upsert",
   "ninide:channel", "permission:get-scope", "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission:set-scope", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
@@ -99,11 +90,15 @@ const allowedInvokeChannels = new Set([
   "memory:add", "memory:delete", "memory:list", "memory:update",
    
   "storage:backup-create", "storage:backup-restore",
-  "terminal:create", "terminal:input", "terminal:kill", "terminal:resize",
+  "terminal:profiles", "terminal:create", "terminal:input", "terminal:kill", "terminal:resize",
    
   "artifacts:index", "artifacts:history", "artifacts:restore", "artifacts:diff",
    
   "git:status", "git:diff", "git:log", "git:stage", "git:commit",
+  "git:branches", "git:checkout", "git:discard", "git:worktrees", "git:worktree-add", "git:worktree-remove", "git:generate-commit-msg",
+  "repomap:summary", "repomap:symbols",
+  "checkpoint:create", "checkpoint:list", "checkpoint:restore",
+  "commands:list-custom", "commands:save-custom", "commands:delete-custom",
   "teams:create", "teams:delete", "teams:status",
    
   "automation_records_archive", "automation_records_delete",
@@ -167,9 +162,7 @@ const allowedEventChannels = new Set([
   "pi://notification",
   "pi://permission",
   "pi://question",
-   
-   
-   
+
   "pi://request-resolved",
   "pi://summary",
   "pi://turn-error",
@@ -187,19 +180,12 @@ const allowedEventChannels = new Set([
   "casdoor://auth",
   "casdoor://lifecycle",
   "ninide://workbench-scope",
-   
-   
-   
+
   "ninide://providers-changed",
   "casdoor://member-revocation",
   "casdoor://casdoor-webhook",
 ]);
 
- 
- 
- 
- 
- 
 const BRIDGE_FAILURE_THRESHOLD = 3;
 
 const bridgeHealth = {
@@ -207,21 +193,10 @@ const bridgeHealth = {
   consecutiveFailures: 0,
   lastError: null as Error | null,
   lastUpdated: Date.now(),
-   
-   
-   
+
   hostCore: null as { mode: "ok" | "degraded" | "unavailable"; crashes: number; lastReason?: string } | null,
 };
 
- 
- 
- 
- 
- 
- 
- 
- 
- 
 function recordBridgeFailure(error: unknown): { available: boolean; lastError: Error | null; poisoned: boolean } {
   bridgeHealth.consecutiveFailures += 1;
   bridgeHealth.lastError = error instanceof Error ? error : new Error(String(error));
@@ -244,10 +219,7 @@ function recordBridgeSuccess(): void {
 function isElectronBridgeUnavailable(error: unknown): boolean {
   if (!error) return false;
   const message = error instanceof Error ? error.message : String(error);
-   
-   
-   
-   
+
   return /An object could not be cloned|could not be cloned|No handler registered|IPC channel is empty|preload script/i.test(message);
 }
 
@@ -297,11 +269,7 @@ const api = {
 		pending.then(
 			() => recordBridgeSuccess(),
 			(error: unknown) => {
-				 
-				 
-				 
-				 
-				 
+
 				recordBridgeFailure(error);
 				if (isElectronBridgeUnavailable(error)) {
 					const wrapped = new Error(`electron bridge unavailable: ${error instanceof Error ? error.message : String(error)}`);
@@ -528,8 +496,7 @@ const api = {
         try {
           handler(payload);
         } catch (error) {
-           
-           
+
           recordBridgeFailure(error);
         }
       };
@@ -559,9 +526,7 @@ const api = {
       return () => ipcRenderer.off("ninide://plugin-event", wrapped);
     },
     onPiTelemetryEvent: (handler: (event: unknown) => void) => {
-       
-       
-       
+
       const wrapped = (_event: unknown, payload: unknown) => {
         try {
           handler(payload);
@@ -573,18 +538,6 @@ const api = {
       return () => ipcRenderer.off("pi://telemetry", wrapped);
     },
   },
-
-   
-
-
-
-
-
-
-
-
-
-
 
   pi: {
     text: {
@@ -627,9 +580,6 @@ const api = {
 
 contextBridge.exposeInMainWorld("api", api);
 
- 
- 
- 
 ipcRenderer.on("electron-bridge-status", (_event, payload: unknown) => {
   const hostCore = (payload as { hostCore?: unknown } | null)?.hostCore;
   if (!hostCore || typeof hostCore !== "object") return;

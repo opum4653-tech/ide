@@ -1,21 +1,19 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { lazy, Suspense, useCallback, useMemo } from "react";
 import { AgentToolIcon } from "@ninide/ui-primitives/icons";
 import { Skeleton } from "@ninide/ui-primitives";
 import { assistantWorkspaceSectionFromRoute } from "@ninide/ui-shared";
-import { invoke } from "@/lib/platform/electron-api";
-import { useRendererContributions } from "@/lib/runtime/renderer-plugin-runtime";
-import { useSlotComponent } from "@/features/app/slot-bridge";
+import { invoke } from "@/lib/platform/electronApi";
+import { useRendererContributions } from "@/lib/runtime/rendererPluginRuntime";
+import { useSlotComponent } from "@/features/app/slotBridge";
 import type { AgentEntry } from "@ninide/shared-types";
 import type { ModelOption } from "@ninide/ui-workbench";
-import { EXPERTS_ROUTE_LABEL } from "@/lib/navigation/placeholder-routes";
-import type { ProjectMeta } from "@/stores/projects-store";
-
- 
-
-
-
-
-
+import { EXPERTS_ROUTE_LABEL } from "@/lib/navigation/placeholderRoutes";
+import type { ProjectMeta } from "@/stores/projectsStore";
 
 const MemoryPanelLazy = lazy(() => import("@ninide/ui-memory").then((m) => ({ default: m.MemoryPanel })));
 const LocalAssistantView = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.LocalAssistantView })));
@@ -23,15 +21,9 @@ const AssistantWorkspacePanel = lazy(() => import("@ninide/ui-workbench").then((
 const AssistantExtensionPanel = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.AssistantExtensionPanel })));
 const BrowserPreview = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.BrowserPreview })));
 const ProjectsPanel = lazy(() => import("@ninide/ui-collaboration").then((m) => ({ default: m.ProjectsPanel })));
- 
- 
- 
+
 import { ProjectTemplatesPanel } from "@ninide/ui-home";
 
- 
- 
- 
- 
 const ExpertsPanel = lazy(() => import("@ninide/ui-experts").then((m) => ({ default: m.ExpertsPanel })));
 const AutomationPanel = lazy(() => import("@ninide/ui-automation").then((m) => ({ default: m.AutomationPanel })));
 const MyFilesPanel = lazy(() => import("@ninide/ui-files").then((m) => ({ default: m.MyFilesPanel })));
@@ -65,7 +57,6 @@ interface PlaceholderPageProps {
   onLaunch?: (prompt: string, agent?: AgentEntry) => void;
    
   onSend?: (text: string) => void;
-   
 
   onSendContent?: (content: Array<{ type: "text"; text: string } | { type: "image"; mediaType: string; data: string; name?: string }>) => void | Promise<void>;
    
@@ -86,7 +77,6 @@ interface PlaceholderPageProps {
   onStartProjectConversation?: (projectId: string, message: string) => void;
 }
 
- 
 export function PlaceholderPage(props: PlaceholderPageProps) {
   return (
     <Suspense fallback={<PanelSuspenseFallback label={props.label} />}>
@@ -136,14 +126,9 @@ function PlaceholderPageInner({
 }: PlaceholderPageProps) {
   const assistantSection = assistantWorkspaceSectionFromRoute(label);
   const assistantExtension = useRendererContributions("assistant").find((contribution) => contribution.payload.route === label);
-   
-   
-   
+
   const ExpertsPanelSlot = useSlotComponent("experts.panel", ExpertsPanel);
-   
-   
-   
-   
+
   const ProjectsSlot = useSlotComponent("placeholder.projects", ProjectsPanel);
   const MyFilesSlot = useSlotComponent("placeholder.my-files", MyFilesPanel);
   const KnowledgeBaseSlot = useSlotComponent("placeholder.knowledge-base", KnowledgeBasePanel);
@@ -151,13 +136,9 @@ function PlaceholderPageInner({
   const DiscoverSlot = useSlotComponent("placeholder.discover", DiscoverPanel);
   const NotifyChannelsSlot = useSlotComponent("placeholder.notify-channels", NotifyChannelsPanel);
   const UsageQuotaSlot = useSlotComponent("placeholder.usage-quota", UsageQuotaPanel);
-   
-   
-   
+
   const LibrarySlot = useSlotComponent("placeholder.library", LibraryPage);
 
-   
-   
   const openKnowledgeEntry = useCallback(
     (id: string, url?: string) => {
       if (url) {
@@ -248,7 +229,6 @@ function PlaceholderPageInner({
     );
   }
 
-
   if (label === "项目" || label === "Projects") {
     return (
       <div className="placeholder-page-stack">
@@ -300,8 +280,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
-   
   if (label === "更多" || label === "资料库") {
     return (
       <LibrarySlot
@@ -315,8 +293,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
-   
   if (label === "灵感") {
     return (
       <LibrarySlot
@@ -334,7 +310,6 @@ function PlaceholderPageInner({
     return <MyFilesSlot cwd={cwd} onToast={onToast} />;
   }
 
-   
   if (label === "知识库") {
     return (
       <div className="placeholder-page placeholder-page--panel">
@@ -343,7 +318,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
   if (label === "网页预览") {
     return (
       <div className="placeholder-page placeholder-page--panel">
@@ -352,7 +326,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
   if (label === "用量统计") {
     return (
       <div className="placeholder-page placeholder-page--panel">
@@ -361,7 +334,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
   if (label === "通知渠道") {
     return (
       <div className="placeholder-page placeholder-page--panel">
@@ -370,7 +342,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
   if (label === "策略设置") {
     return (
       <div className="placeholder-page placeholder-page--panel">
@@ -379,7 +350,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
   if (label === "云存储") {
     return (
       <div className="placeholder-page placeholder-page--panel">
@@ -388,8 +358,6 @@ function PlaceholderPageInner({
     );
   }
 
-   
-   
   return (
     <div className="placeholder-page">
       <AgentToolIcon size="xl" color="var(--wb-text-tertiary)" />

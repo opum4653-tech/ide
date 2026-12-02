@@ -1,20 +1,17 @@
- 
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
-import { writeAgentPresetDefault } from "../host/pi-resources";
+import { writeAgentPresetDefault } from "../host/piResources";
 import {
   absolutePath,
   recordValue,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerPresetIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;

@@ -1,4 +1,9 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/shell.css
  *  Styles: Top-level application shell grid (.app, .app__body, .app__main, .app__workspace-content, .app__right-sidebar*), and main topbar layout.
  *  Controllers / Consumers: src/styles/globals.css; src/features/app/AppShell.tsx; src/features/app/RightSidebar.tsx; src/features/app/MainToolbar.tsx.
@@ -41,7 +46,7 @@
   height: 40px;
   margin: 0;
   padding: 0 8px;
-  border-bottom: 1px solid var(--wb-border-subtle, rgba(0, 0, 0, 0.08));
+  border-bottom: 0;
   background: var(--wb-bg-primary);
   box-sizing: border-box;
 }
@@ -56,7 +61,7 @@
   max-width: 240px;
   padding: 0 8px 0 12px;
   background: var(--wb-bg-primary);
-  border-right: 1px solid var(--wb-border-subtle, rgba(0, 0, 0, 0.08));
+  border-right: 0;
   color: var(--wb-text-strong);
   box-sizing: border-box;
 }
@@ -230,6 +235,110 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.app__right-sidebar-content--full {
+  height: 100%;
+}
+.app__right-sidebar-content > * {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+}
+.app__right-sidebar-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.app__right-sidebar-back {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+  flex: none;
+}
+.app__right-sidebar-back:hover {
+  background: var(--wb-hover-bg);
+  color: var(--wb-text-strong);
+}
+.app__right-changes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.app__right-changes-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--wb-border-default);
+}
+.app__right-changes-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--wb-font-size-xs);
+  font-weight: 500;
+  color: var(--wb-text-medium);
+}
+.app__right-changes-refresh {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+}
+.app__right-changes-refresh:hover {
+  background: var(--wb-hover-bg);
+  color: var(--wb-text-strong);
+}
+.app__right-changes-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app__right-changes-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-text-strong);
+}
+.app__right-changes-item:hover {
+  background: var(--wb-hover-bg);
+}
+.app__right-changes-badge {
+  width: 18px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--wb-accent);
+  flex: none;
+}
+.app__right-changes-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .app__right-sidebar-content .browser-preview {
   width: 100%;
@@ -337,9 +446,10 @@
   contain: layout;
 }
 .app__workspace-panel > :last-child {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+  height: 100%;
 }
 .main-topbar__left {
   display: flex;
@@ -504,8 +614,19 @@
 .app__body--collapsed .app__sidebar-shell {
   display: none;
 }
-.app__body--settings .app__sidebar-shell {
-  display: none;
+
+.app__right-sidebar-empty {
+  padding: 20px 14px;
+  font-size: var(--wb-font-size-sm);
+  color: var(--wb-text-weak);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.app__activitybar-action--active {
+  background: var(--wb-hover-bg);
+  color: var(--wb-brand-primary);
+  border-color: var(--wb-brand-primary);
 }
 
 .main-topbar__breadcrumb {

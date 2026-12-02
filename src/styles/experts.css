@@ -1,4 +1,9 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/experts.css
  *  Styles: Expert/agent persona cards, discovery grid, and quick-launch controls.
  *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-experts.

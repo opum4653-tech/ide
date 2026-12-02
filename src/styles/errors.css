@@ -1,4 +1,9 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/errors.css
  *  Styles: Error banners, inline failure states, and recovery action layouts.
  *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-primitives/src/ErrorBoundary.tsx.

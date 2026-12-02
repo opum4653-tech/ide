@@ -1,0 +1,24 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+export {
+  extractDocxFromZip,
+  extractPptxFromZip,
+  extractSheetFromZip,
+  readZipFromBase64,
+  makeDocZipReader,
+  searchKb,
+  listKbProvidersWithStats,
+  registerKbProvider,
+  unregisterKbProvider,
+  rebuildAllKbProviders,
+  createLocalKbProvider,
+} from "../index";
+
+export type {
+  ZipReader,
+  KbEntry,
+  KbIndexStats,
+} from "../index";

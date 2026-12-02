@@ -1,18 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-
-
-import { useSessionStore } from "@/stores/session-store";
-import type { AgentPhaseEvent } from "@/lib/stream/agent-phase";
-
- 
-
+import { useSessionStore } from "@/stores/sessionStore";
+import type { AgentPhaseEvent } from "@/lib/stream/agentPhase";
 
 export function toPhaseEvent(
   update: { type?: string } & Record<string, unknown>,
@@ -30,13 +22,7 @@ export function toPhaseEvent(
         toolName: String((update as { title?: unknown }).title ?? "tool"),
       };
     case "tool_call_update": {
-       
-       
-       
-       
-       
-       
-       
+
       const statusRaw = (update as { status?: unknown }).status;
       const toolCallId = String((update as { toolCallId?: unknown }).toolCallId ?? "");
       if (statusRaw === "completed" || statusRaw === "failed") {
@@ -46,9 +32,7 @@ export function toPhaseEvent(
           status: statusRaw === "failed" ? "failed" : "completed",
         };
       }
-       
-       
-       
+
       const progressRaw = (update as { update?: { progress?: unknown } }).update?.progress;
       return {
         type: "tool_update",
@@ -69,9 +53,7 @@ export function toPhaseEvent(
       };
     case "bash_end":
       return { type: "bash_end" };
-     
-     
-     
+
     case "usage_update": {
       const errMsg = (update as { errorMessage?: unknown }).errorMessage;
       if (typeof errMsg === "string" && errMsg.length > 0) {
@@ -83,8 +65,6 @@ export function toPhaseEvent(
       return null;
   }
 }
-
- 
 
 export function dispatchPhaseEvent(event: AgentPhaseEvent): void {
   useSessionStore.getState().applyPhaseEvent(event);

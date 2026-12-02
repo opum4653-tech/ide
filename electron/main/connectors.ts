@@ -1,3 +1,8 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { agentPath } from "@ninide/storage";
 import { spawn, type ChildProcess } from "node:child_process";
 import { access, readFile, readdir, realpath, stat } from "node:fs/promises";
@@ -223,35 +228,18 @@ function processSet(source: string): Set<ChildProcess> {
   return set;
 }
 
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
 function shellCommand(command: string): { file: string; args: string[] } {
   const trimmed = command.trim();
    
   const hasShellOperators = /[|;&`$()]|&&|\|\||\bd\b/.test(trimmed);
   if (!hasShellOperators) {
-     
-     
+
     const parts = trimmed.split(/\s+/).filter(Boolean);
     if (parts.length > 0) {
       return { file: parts[0], args: parts.slice(1) };
     }
   }
-   
-   
-   
+
   return process.platform === "win32"
     ? { file: "cmd.exe", args: ["/d", "/s", "/c", command] }
     : { file: "/bin/sh", args: ["-c", command] };

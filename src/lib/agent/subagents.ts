@@ -1,15 +1,11 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-import type { ChatMessage, ToolCallView } from "@/stores/session-store";
+import type { ChatMessage, ToolCallView } from "@/stores/sessionStore";
 import type { RunningTask } from "@ninide/shared-types";
 
- 
 export interface SubagentActivity {
    
   id: string;
@@ -20,13 +16,6 @@ export interface SubagentActivity {
    
   isSpawn: boolean;
 }
-
- 
-
-
-
-
-
 
 export function parseSubagentName(title: string, rawInput?: unknown): string {
   const t = (title || "").trim();
@@ -45,7 +34,6 @@ export function parseSubagentName(title: string, rawInput?: unknown): string {
   return t.length > 40 ? t.slice(0, 40) + "…" : t || "(subagent)";
 }
 
- 
 function parseSubagentType(rawInput?: unknown): string | null {
   if (!rawInput || typeof rawInput !== "object") return null;
   const obj = rawInput as Record<string, unknown>;
@@ -53,7 +41,6 @@ function parseSubagentType(rawInput?: unknown): string | null {
   return typeof t === "string" && t.trim() ? t.trim() : null;
 }
 
- 
 export function deriveSubagents(messages: ChatMessage[]): SubagentActivity[] {
   const seen = new Set<string>();
   const out: SubagentActivity[] = [];
@@ -76,19 +63,13 @@ export function deriveSubagents(messages: ChatMessage[]): SubagentActivity[] {
   return out;
 }
 
- 
-
-
-
-
 export function isSubagentTool(tc: ToolCallView): boolean {
   const k = (tc.kind || "").toLowerCase();
   if (k === "task" || k === "spawn_subagent") return true;
   if (k.includes("subagent") || k.includes("spawn")) return true;
    
   const title = (tc.title || "").toLowerCase();
-   
-   
+
   if (title.startsWith("task:") || title.startsWith("task：")) return true;
   if (title.includes("spawn subagent")) return true;
    
@@ -99,7 +80,6 @@ export function isSubagentTool(tc: ToolCallView): boolean {
   return false;
 }
 
- 
 export function tasksToActivities(tasks: RunningTask[]): SubagentActivity[] {
   return tasks.map((t) => ({
     id: t.id,
@@ -109,7 +89,6 @@ export function tasksToActivities(tasks: RunningTask[]): SubagentActivity[] {
   }));
 }
 
- 
 export function taskStatusToToolStatus(
   status?: string,
 ): "in_progress" | "completed" | "failed" {
@@ -119,7 +98,6 @@ export function taskStatusToToolStatus(
   return "in_progress";
 }
 
- 
 export function mergeActivities(
   subagents: SubagentActivity[],
   tasks: SubagentActivity[],
@@ -134,9 +112,6 @@ export function mergeActivities(
   return out;
 }
 
- 
-
-
 export function subagentStatusClass(status: string | undefined): string {
   const s = (status ?? "").toLowerCase();
   if (s === "running") return "running";
@@ -146,7 +121,6 @@ export function subagentStatusClass(status: string | undefined): string {
   return "unknown";
 }
 
- 
 export function formatSubagentDuration(ms: number | undefined): string {
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "—";
   if (ms < 1000) return `${ms}ms`;
@@ -157,12 +131,10 @@ export function formatSubagentDuration(ms: number | undefined): string {
   return `${m}m${rem.toString().padStart(2, "0")}s`;
 }
 
- 
 export function shortSubagentId(id: string): string {
   return id.length > 6 ? id.slice(-6) : id;
 }
 
- 
 export function activityStats(list: SubagentActivity[]): {
   total: number;
   running: number;

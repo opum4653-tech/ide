@@ -1,0 +1,40 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-editor/src/components/EditorToolbar.module.css
+ *  Styles: Scoped component styles for EditorToolbar (EditorToolbar.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-editor/src/components/EditorToolbar.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--wb-border-soft, rgba(128, 128, 128, 0.14));
+  background: var(--wb-bg-secondary, rgba(128, 128, 128, 0.05));
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.group + .group {
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--wb-border-soft, rgba(128, 128, 128, 0.14));
+}
+
+.trailing {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

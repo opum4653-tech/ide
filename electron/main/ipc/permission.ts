@@ -1,13 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
@@ -17,7 +11,7 @@ import {
   requiredBoolean,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, casdoorAuth, ensureAgentHost } = deps;
@@ -60,34 +54,34 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("permission_list", async () => {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-    return (await import("../host/agent-permission-bridge")).agentPermissionBridge.readRules();
+    return (await import("../host/agentPermissionBridge")).agentPermissionBridge.readRules();
   });
   ipcMain.handle("permission_save", async (_e, args: { rules: unknown }) => {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     const input = recordValue(args, "permission_save payload");
-    return (await import("../host/agent-permission-bridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
+    return (await import("../host/agentPermissionBridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
   });
   ipcMain.handle("permission:get-scope", async () => {
-    const { getExecutionScope } = await import("../host/execution-scope");
+    const { getExecutionScope } = await import("../host/executionScope");
     return { scope: getExecutionScope() };
   });
   ipcMain.handle("permission:set-scope", async (_e, args: { scope?: unknown }) => {
-    const { setExecutionScope } = await import("../host/execution-scope");
+    const { setExecutionScope } = await import("../host/executionScope");
     return { scope: setExecutionScope(args?.scope) };
   });
 
-  void import("./channel-router").then(async ({ registerIpcChannel }) => {
+  void import("./channelRouter").then(async ({ registerIpcChannel }) => {
     const { ProxyChannel } = await import("../../../src/ninide/base/parts/ipc/common/ipc");
     registerIpcChannel(
       "permission",
       ProxyChannel.fromService({
         async getScope() {
-          const { getExecutionScope } = await import("../host/execution-scope");
+          const { getExecutionScope } = await import("../host/executionScope");
           return { scope: getExecutionScope() };
         },
         async setScope(arg: { scope?: unknown } | unknown) {
-          const { setExecutionScope } = await import("../host/execution-scope");
+          const { setExecutionScope } = await import("../host/executionScope");
           const raw =
             arg && typeof arg === "object" && "scope" in arg
               ? (arg as { scope?: unknown }).scope

@@ -1,16 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef } from "react";
 
@@ -31,15 +22,6 @@ export interface EventStreamGraceHandle {
    
   stopGrace: () => void;
 }
-
- 
-
-
-
-
-
-
-
 
 export function useEventStreamGrace({
   active,
@@ -75,19 +57,16 @@ export function useEventStreamGrace({
 
   const recordActivity = useCallback(() => {
     if (timerRef.current === null) return;
-     
-     
+
     startGrace();
   }, [startGrace]);
 
-   
   useEffect(() => {
     return () => {
       stopGrace();
     };
   }, [stopGrace]);
 
-   
   useEffect(() => {
     if (!active) stopGrace();
   }, [active, stopGrace]);

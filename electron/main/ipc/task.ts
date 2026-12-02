@@ -1,30 +1,19 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
 import {
   optionalString,
   recordValue,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
-import { ensureAgentHostLoaded } from "./agent-host-proxy";
-import { defaultTaskService, type TaskService } from "../host/host-modules/task-service";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
+import { ensureAgentHostLoaded } from "./agentHostProxy";
+import { defaultTaskService, type TaskService } from "../host/hostModules/taskService";
 
 export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   const { agentHost } = deps;
@@ -46,13 +35,11 @@ export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   });
 }
 
- 
 let todoService: TaskService | null = null;
 function sessionTasks(): TaskService {
   return (todoService ??= defaultTaskService());
 }
 
- 
 export function __resetTodoServiceForTests(): void {
   todoService = null;
 }

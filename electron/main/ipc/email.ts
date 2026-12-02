@@ -1,10 +1,10 @@
- 
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { type BrowserWindow } from "electron";
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
 import {
 	absolutePath,
 	assertPolicyModelAllowed,
@@ -42,10 +42,7 @@ import {
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";
- 
- 
- 
- 
+
 import type * as CapabilityEmail from "@ninide/capability-email";
 
 type EmailHandlers = typeof CapabilityEmail.emailHandlers;
@@ -322,20 +319,6 @@ export function registerEmailIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("email:invalidate-provider", async () => (await loadEmailHandlers()).invalidateProvider());
 		wrapIpcHandler("email:audit", async () => (await loadEmailHandlers()).audit());
-		 
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 		const requireConfirmation = (confirmed: boolean | undefined, operation: string): void => {
 			if (confirmed !== true) throw Object.assign(new Error(`${operation}必须经过确认`), { code: "confirmation_required" });

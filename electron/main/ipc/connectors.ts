@@ -1,15 +1,15 @@
- 
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { type BrowserWindow } from "electron";
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent-host-proxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
 import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../connectors";
-import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/pi-resources";
-import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../workbuddy-import";
+import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/piResources";
+import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../workbuddyImport";
 
 import {
 	absolutePath,
@@ -51,10 +51,7 @@ import {
 
 export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): void {
 	const ensureAgentHost = async () => { await ensureAgentHostLoaded(); };
-	 
-	 
-	 
-	 
+
 	const assertConnectorRoot = (candidate: unknown): string => {
 		const root = resolve(absolutePath(candidate, "root"));
 		const allowed = candidateRoots(agentHost.getCwd()).map((candidateRoot) => resolve(candidateRoot));
@@ -236,19 +233,12 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			return rollbackWorkBuddyImport(requiredString(input.importId, "importId"));
 		});
 		wrapIpcHandler("marketplace_list", async (_e, opts?: { force?: boolean; maxPages?: number }) => {
-			 
-			 
-			 
-			 
-			 
-			 
+
 			const safeOpts = opts && typeof opts === "object" ? opts : {};
 			const maxPages = safeOpts.maxPages;
 			const force = safeOpts.force === true;
-			 
-			 
-			 
-			const { marketplaceScan } = await import("../host/pi-resources/marketplace");
+
+			const { marketplaceScan } = await import("../host/piResources/marketplace");
 			return marketplaceScan({
 				...(force ? { force: true } : {}),
 				...(typeof maxPages === "number" && Number.isInteger(maxPages) && maxPages > 0
@@ -268,9 +258,8 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			if (action.sourceUrlOrPath !== undefined && action.sourceUrlOrPath !== null) normalized.sourceUrlOrPath = requiredString(action.sourceUrlOrPath, "sourceUrlOrPath");
 			if (action.url !== undefined) normalized.url = requiredString(action.url, "url");
 			if (action.pluginRelativePath !== undefined) normalized.pluginRelativePath = requiredString(action.pluginRelativePath, "pluginRelativePath");
-			 
-			 
-			const { marketplaceAction, marketplaceScan } = await import("../host/pi-resources/marketplace");
+
+			const { marketplaceAction, marketplaceScan } = await import("../host/piResources/marketplace");
 			const result = await marketplaceAction(normalized);
 			if (normalizedType === "install" || normalizedType === "update" || normalizedType === "uninstall") {
 				await agentHost.reloadPiExtensions();

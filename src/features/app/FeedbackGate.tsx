@@ -1,24 +1,14 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { lazy, useCallback, useMemo, useState, type ComponentType } from "react";
 
-import { auditRecord } from "@/lib/audit/audit-client";
-import { APP_VERSION } from "@/lib/platform/app-version";
+import { auditRecord } from "@/lib/audit/auditClient";
+import { APP_VERSION } from "@/lib/platform/appVersion";
 
-import { useSlotComponent } from "./slot-bridge";
+import { useSlotComponent } from "./slotBridge";
 
 const FeedbackPopup = lazy(() =>
   import("@ninide/ui-onboarding").then((m) => ({ default: m.FeedbackPopup })),
@@ -69,7 +59,6 @@ export function FeedbackGate({ open, onClose, onToast }: FeedbackGateProps) {
     [onClose, onToast],
   );
 
-   
   const Fallback = useMemo(
     () => FeedbackPopup as unknown as ComponentType<Record<string, unknown>>,
     [],

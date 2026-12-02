@@ -1,0 +1,440 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { startProgress, finishProgress } from "../../progressRuns";
+import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+
+export interface HandleSessionEventDeps {
+   
+  state: {
+    queueMirror: unknown;
+    eventHandlers: Set<(event: AgentSessionEvent) => void>;
+    jobsRegistry: Map<string, {
+      id: string;
+      kind?: string;
+      label?: string;
+      status?: string;
+      sessionId?: string;
+      startedAt?: number;
+      finishedAt?: number;
+      controller?: AbortController;
+    }>;
+    runningTasks: Map<string, {
+      id: string;
+      kind: string;
+      description: string;
+      status: string;
+      sessionId?: string;
+      startedAt: number;
+      abortController: AbortController;
+    }>;
+  };
+   
+  context: { emit: (channel: string, payload: unknown) => void };
+   
+  publicQueueItems: (session: AgentSession | null) => readonly unknown[];
+   
+  captureFileSnapshot: (sessionId: string, toolCallId: string, toolName: string, args: unknown) => Promise<void>;
+   
+  emitPluginEvent: (channel: string, payload: unknown) => { sequence: number; sessionSequence: number; eventVersion: number; timestamp: number };
+   
+  emitRendererEvent: (channel: string, payload: unknown) => void;
+   
+  emitPiSessionEvent: (
+    context: HandleSessionEventDeps["context"],
+    session: AgentSession,
+    event: unknown,
+    payload: unknown,
+    errorHandler: (eventName: string, error: unknown) => void,
+  ) => void;
+   
+  eventNamespace: (rawType: string) => string;
+   
+  canonicalEventNamespace: (rawType: string) => string | null;
+}
+
+interface PiSessionEventLike {
+  type?: string;
+  message?: unknown;
+  toolCallId?: string;
+  toolName?: string;
+  args?: unknown;
+  isError?: boolean;
+  name?: string;
+  finalError?: unknown;
+  success?: unknown;
+
+  assistantMessageEvent?: {
+    type?: string;
+    contentIndex?: number;
+     
+    id?: string;
+    delta?: string;
+    content?: string;
+     
+    deferred?: boolean;
+     
+    reason?: string;
+     
+    errorMessage?: string;
+     
+    partial?: unknown;
+     
+    message?: {
+      usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
+      stopReason?: string;
+      errorMessage?: string;
+    };
+    toolCall?: {
+      type?: string;
+      id?: string;
+      name?: string;
+      arguments?: Record<string, unknown>;
+      thoughtSignature?: string;
+      namespace?: string;
+    };
+  };
+  [key: string]: unknown;
+}
+
+const turnCompletedSessions = new WeakSet<object>();
+
+export function handleSessionEvent(
+  deps: HandleSessionEventDeps,
+  activeSession: AgentSession,
+  event: PiSessionEventLike,
+): void {
+  const {
+    state, context, publicQueueItems, captureFileSnapshot,
+    emitPluginEvent, emitRendererEvent, emitPiSessionEvent,
+    eventNamespace, canonicalEventNamespace,
+  } = deps;
+
+  const session = activeSession;
+  const sessionEvent = { ...event, sessionId: session.sessionId };
+
+  if (event.type === "message_end") {
+    const m = (event.message as { role?: string; api?: string; provider?: string; model?: string; stopReason?: string; errorMessage?: string; usage?: { totalTokens?: number }; content?: unknown } | undefined);
+    const contentSummary = Array.isArray(m?.content)
+      ? m!.content!.map((c: { type?: string }) => c?.type ?? "?").join(",")
+      : "none";
+    console.log("[ninide] pi message_end", {
+      sessionId: session.sessionId,
+      role: m?.role,
+      api: m?.api,
+      provider: m?.provider,
+      model: m?.model,
+      stopReason: m?.stopReason,
+      errorMessage: m?.errorMessage,
+      usageTokens: m?.usage?.totalTokens,
+      contentTypes: contentSummary,
+    });
+  } else if (event.type === "turn_end") {
+    const m = (event.message as { stopReason?: string; errorMessage?: string; usage?: { totalTokens?: number } } | undefined);
+    console.log("[ninide] pi turn_end", {
+      sessionId: session.sessionId,
+      stopReason: m?.stopReason,
+      errorMessage: m?.errorMessage,
+      usageTokens: m?.usage?.totalTokens,
+    });
+  } else if (event.type === "auto_retry_start") {
+    console.log("[ninide] pi auto_retry_start", { sessionId: session.sessionId });
+  }
+
+  if (event.type === "queue_update") {
+    const items = publicQueueItems(session);
+    if (state.queueMirror) {
+      state.queueMirror = items.map((value) => {
+        const item = value as { mode: "queue" | "steer"; content: Array<{ type: "text"; text: string } | { type: "image"; mediaType: string; data?: string; name?: string }> };
+        return {
+          mode: item.mode,
+          content: item.content.map((part) =>
+            part.type === "text"
+              ? { type: "text" as const, text: part.text }
+              : { type: "image" as const, mediaType: part.mediaType, data: part.data ?? "", ...(part.name ? { name: part.name } : {}) },
+          ),
+        };
+      });
+    }
+    emitPluginEvent("session/queue", { sessionId: session.sessionId, items });
+  }
+
+  if (event.type === "tool_execution_start") {
+    const toolCallId = event.toolCallId ?? "";
+    const toolName = event.toolName ?? "";
+    const abortController = new AbortController();
+    startProgress(toolCallId, session.sessionId, abortController);
+
+    state.runningTasks.set(toolCallId, {
+      id: toolCallId,
+      kind: toolName,
+      description: toolName,
+      status: "running",
+      sessionId: session.sessionId,
+      startedAt: Date.now(),
+      abortController,
+    });
+    state.jobsRegistry.set(toolCallId, {
+      id: toolCallId,
+      kind: toolName,
+      label: toolName,
+      status: "running",
+      sessionId: session.sessionId,
+      startedAt: Date.now(),
+      controller: abortController,
+    });
+    emitPluginEvent("session/jobs", { sessionId: session.sessionId });
+    void captureFileSnapshot(session.sessionId, toolCallId, toolName, event.args).catch((error) => {
+      console.warn("[ninide] failed to capture rewind snapshot:", error);
+    });
+
+    const subagentTypeHint = (event.args as { subagentType?: unknown } | undefined)?.subagentType;
+    const looksLikeSubagent =
+      typeof subagentTypeHint === "string" ||
+      /subagent|team[_-]member|agent[_-]runner/i.test(String(toolName));
+    if (looksLikeSubagent) {
+      emitRendererEvent("pi://subagent", {
+        sessionId: session.sessionId,
+        phase: "spawned",
+        subagentId: toolCallId,
+        subagentType: typeof subagentTypeHint === "string" ? subagentTypeHint : String(toolName),
+        status: "running",
+      });
+    }
+  } else if (event.type === "tool_execution_end") {
+    const toolCallId = event.toolCallId ?? "";
+    const job = state.jobsRegistry.get(toolCallId);
+    finishProgress(toolCallId, event.isError ? "failed" : "completed", event.isError ? String(event.message ?? "tool execution failed") : undefined);
+
+    if (job) {
+      job.status = event.isError ? "failed" : "completed";
+      job.finishedAt = Date.now();
+    }
+    state.runningTasks.delete(toolCallId);
+    emitPluginEvent("session/jobs", { sessionId: session.sessionId });
+    if (job && /subagent|team[_-]member|agent[_-]runner/i.test(String(job.kind ?? ""))) {
+      emitRendererEvent("pi://subagent", {
+        sessionId: session.sessionId,
+        phase: "finished",
+        subagentId: toolCallId,
+        status: event.isError ? "failed" : "completed",
+      });
+    }
+  }
+
+  if (event.type === "message_update") {
+    const ame = event.assistantMessageEvent;
+    const ameType = ame?.type;
+    const blockId = typeof ame?.id === "string" ? ame.id : undefined;
+
+    if (ameType === "text_delta" && typeof ame?.delta === "string") {
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_message_chunk",
+        content: [{ type: "text_delta", text: ame.delta, ...(blockId ? { id: blockId } : {}) }],
+      });
+    } else if (ameType === "text_start") {
+       
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_message_chunk",
+        content: [{ type: "text_start", ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
+      });
+    } else if (ameType === "text_end" && typeof ame?.content === "string") {
+       
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_message_chunk",
+        content: [{ type: "text_end", content: ame.content, ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
+      });
+    } else if (ameType === "thinking_delta" && typeof ame?.delta === "string") {
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_thought_chunk",
+        content: [{ type: "thinking_delta", text: ame.delta, ...(blockId ? { id: blockId } : {}) }],
+      });
+    } else if (ameType === "thinking_start") {
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_thought_chunk",
+        content: [{ type: "thinking_start", ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
+      });
+    } else if (ameType === "thinking_end" && typeof ame?.content === "string") {
+       
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_thought_chunk",
+        content: [{
+          type: "thinking_end",
+          content: ame.content,
+          ...(blockId ? { id: blockId } : {}),
+          contentIndex: ame?.contentIndex ?? 0,
+          deferred: ame?.deferred === true,
+        }],
+      });
+    } else if (ameType === "toolcall_start" && ame?.toolCall && typeof ame.toolCall === "object") {
+
+      const tc = ame.toolCall;
+      if (typeof tc.id === "string" && tc.id.length > 0) {
+        const toolName = typeof tc.name === "string" ? tc.name : "tool";
+        emitRendererEvent("pi://update", {
+          sessionId: session.sessionId,
+          type: "tool_call",
+          toolCallId: tc.id,
+          title: toolName,
+          kind: toolName,
+          status: "in_progress",
+          content: [],
+          rawInput: tc.arguments ?? {},
+        });
+      }
+    } else if (ameType === "toolcall_delta" && ame?.toolCall && typeof ame.toolCall === "object") {
+
+      const tc = ame.toolCall;
+      if (typeof tc.id === "string" && tc.id.length > 0) {
+        emitRendererEvent("pi://update", {
+          sessionId: session.sessionId,
+          type: "tool_call_update",
+          toolCallId: tc.id,
+          update: { partial: true, partialResult: tc.arguments ?? {} },
+        });
+      }
+    } else if (ameType === "toolcall_end" && ame?.toolCall && typeof ame.toolCall === "object") {
+
+      const tc = ame.toolCall;
+      if (typeof tc.id === "string" && tc.id.length > 0) {
+        const toolName = typeof tc.name === "string" ? tc.name : "tool";
+        emitRendererEvent("pi://update", {
+          sessionId: session.sessionId,
+          type: "tool_call",
+          toolCallId: tc.id,
+          title: toolName,
+          kind: toolName,
+          status: "in_progress",
+          content: [],
+          rawInput: tc.arguments ?? {},
+        });
+      }
+    } else if (ameType === "done") {
+
+      const usage = (ame?.message?.usage ?? undefined) as
+        | { promptTokens?: number; completionTokens?: number; totalTokens?: number }
+        | undefined;
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "usage_update",
+        usage: {
+          ...(typeof usage?.promptTokens === "number" ? { promptTokens: usage.promptTokens } : {}),
+          ...(typeof usage?.completionTokens === "number" ? { completionTokens: usage.completionTokens } : {}),
+          ...(typeof usage?.totalTokens === "number" ? { totalTokens: usage.totalTokens } : {}),
+        },
+        reason: typeof ame?.reason === "string" ? ame.reason : "stop",
+      });
+    } else if (ameType === "error") {
+
+      const errMsg = typeof ame?.errorMessage === "string"
+        ? ame.errorMessage
+        : (typeof ame?.message?.errorMessage === "string" ? ame.message.errorMessage : "provider error");
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "usage_update",
+        usage: {},
+        errorMessage: errMsg,
+        reason: typeof ame?.reason === "string" ? ame.reason : "error",
+      });
+      emitPluginEvent("turn/error", {
+        sessionId: session.sessionId,
+        kind: "error",
+        detail: errMsg,
+      });
+    }
+     
+  }
+
+  if (event.type === "turn_start" || event.type === "agent_start") {
+    turnCompletedSessions.delete(session);
+  }
+  if (event.type === "turn_end" || event.type === "agent_end" || event.type === "agent_settled") {
+    const alreadyCompleted = turnCompletedSessions.has(session);
+    if (event.type === "turn_end" || !alreadyCompleted) {
+      const msg = event.message as { stopReason?: string; errorMessage?: string } | undefined;
+      const stopReason = typeof msg?.stopReason === "string" ? msg.stopReason : "end_turn";
+
+      const errorMessage = typeof msg?.errorMessage === "string" ? msg.errorMessage : undefined;
+      turnCompletedSessions.add(session);
+      emitRendererEvent("pi://complete", {
+        sessionId: session.sessionId,
+        promptId: "",
+        stopReason,
+        errorMessage,
+      });
+    }
+  }
+
+  emitPiSessionEvent(context, session, sessionEvent, undefined, (eventName: string, error: unknown) => {
+    emitPluginEvent("agent/error", {
+      sessionId: session.sessionId,
+      operation: "event-dispatch",
+      eventName,
+      error: String(error),
+    });
+  });
+
+  const eventRecord = emitPluginEvent(eventNamespace(event.type ?? ""), sessionEvent);
+  const canonicalType = canonicalEventNamespace(event.type ?? "");
+  if (canonicalType) emitPluginEvent(canonicalType, sessionEvent);
+
+  if (event.type === "session_info_changed" && typeof event.name === "string") {
+    emitPluginEvent("session/summary", { sessionId: session.sessionId, title: event.name });
+    emitRendererEvent("pi://summary", { sessionId: session.sessionId, title: event.name });
+  }
+
+  if (event.type === "auto_retry_end" && event.success === false) {
+    const error = event.finalError;
+    emitPluginEvent("turn/error", {
+      sessionId: session.sessionId,
+      kind: "error",
+      ...(error ? { detail: String(error) } : {}),
+    });
+    emitRendererEvent("pi://turn-error", {
+      sessionId: session.sessionId,
+      kind: "error",
+      ...(error ? { detail: String(error) } : {}),
+    });
+  }
+
+  const wireEvent = {
+    ...sessionEvent,
+    eventVersion: eventRecord.eventVersion,
+    sequence: eventRecord.sequence,
+    sessionSequence: eventRecord.sessionSequence,
+    timestamp: eventRecord.timestamp,
+  };
+  for (const handler of [...state.eventHandlers]) {
+    try {
+      handler(wireEvent as AgentSessionEvent);
+    } catch (error) {
+      console.error("[ninide] agent event handler failed", error);
+      emitPluginEvent("agent/error", {
+        sessionId: session.sessionId,
+        operation: "renderer-event-dispatch",
+        eventType: event.type,
+        error: String(error),
+      });
+      emitRendererEvent("pi://agent-died", {
+        sessionId: session.sessionId,
+        reason: "session-event-handler-threw",
+        detail: String(error),
+        eventType: event.type,
+      });
+    }
+  }
+}
+
+export function buildSessionEventSubscriber(
+  deps: HandleSessionEventDeps,
+): (event: PiSessionEventLike, session: AgentSession) => void {
+  return (event, session) => handleSessionEvent(deps, session, event);
+}

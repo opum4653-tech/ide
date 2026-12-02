@@ -1,11 +1,11 @@
- 
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent-host-proxy";
-import { getActiveHarnessServer, getHarnessServerAddress } from "../harness/harness-server";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
+import { getActiveHarnessServer, getHarnessServerAddress } from "../harness/harnessServer";
 import {
 	absolutePath,
 	assertPolicyModelAllowed,

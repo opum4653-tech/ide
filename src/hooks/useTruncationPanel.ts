@@ -1,28 +1,19 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { useCallback, useEffect, useRef, useState } from "react";
-import { agentOnPluginEvent } from "../lib/agent/pi-client";
+import { agentOnPluginEvent } from "../lib/agent/piClient";
 import {
   createTruncationAccumulator,
   type TruncationAccumulator,
   type TruncationPluginEvent,
-} from "../lib/agent/truncation-accumulator";
+} from "../lib/agent/truncationAccumulator";
 import type {
   TruncationEvent,
   TruncationSummary,
-} from "../lib/agent/truncation-event-parser";
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
+} from "../lib/agent/truncationEventParser";
 
 export interface UseTruncationPanelResult {
   events: TruncationEvent[];
@@ -59,8 +50,7 @@ export function useTruncationPanel(): UseTruncationPanelResult {
         }
         unlisten = dispose;
       } catch {
-         
-         
+
       }
     })();
     return () => {

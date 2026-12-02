@@ -1,39 +1,30 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/chrome.css
  *  Styles: Window chrome, custom TitleBar (.titlebar, .titlebar__brand, .titlebar__menus, .titlebar__navigation, .titlebar__actions), MainToolbar, right-sidebar toggle, and truncation banner.
  *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-shell/src/TitleBar.tsx; src/features/app/AppShell.tsx; src/features/app/MainToolbar.tsx.
  *  Integration: Icon-button sizing and :hover backgrounds are controlled centrally in src/styles/globals.css (--wb-icon-btn-*). Do not add duplicate :hover backgrounds here.
  *--------------------------------------------------------------------------------------------*/
 
-.main-toolbar {
-  position: absolute;
-  top: 0;
-  right: calc(
-    var(--ob-work-panel-width, 0px) +
-    var(--ninide-chat-sidepane-width, 0px)
-  );
-  left: 0;
-  z-index: 30;
-  flex: none;
-  height: 52px;
-  min-height: 52px;
+.conversation-surface-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  padding: 0 20px;
-  box-sizing: border-box;
-  background: var(--ninide-color-main, var(--wb-bg-primary));
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-  pointer-events: none;
+  flex-direction: column;
 }
-.main-toolbar > * {
-  pointer-events: auto;
-}
-.app__right-sidebar-toggle {
+.conversation-body-actions {
   position: absolute;
   top: 10px;
-  right: 8px;
-  z-index: 31;
+  right: 48px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .main-topbar__left {
   display: flex;
@@ -297,17 +288,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-width: 240px;
 }
 .startup-splash__logo {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.startup-splash__brand {
-  font-size: 13px;
-  color: var(--wb-text-medium, #6e6e80);
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  user-select: none;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.25));
 }
 .startup-splash__progress {
   width: 220px;
@@ -321,10 +310,6 @@
   border-radius: inherit;
   background: var(--wb-brand-primary, #00c29a);
   transition: width 240ms var(--wb-ease-out-expo, cubic-bezier(.16, 1, .3, 1));
-}
-.startup-splash__stage {
-  font-size: 12px;
-  color: var(--wb-text-weak, #9aa0a6);
 }
 
 .onboarding-checklist {
@@ -379,12 +364,15 @@
   color: var(--wb-text-medium);
   background: var(--ninide-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
   user-select: none;
+  overflow: hidden;
   -webkit-app-region: drag;
 }
 .titlebar__menus {
   display: flex;
   align-items: center;
-  flex: none;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  min-width: max-content;
   height: 100%;
   -webkit-app-region: no-drag;
 }
@@ -491,7 +479,8 @@
   align-items: center;
   height: 100%;
   padding: 0 8px;
-  flex: none;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
   -webkit-app-region: no-drag;
 }
 .titlebar__navigation-button {
@@ -543,6 +532,14 @@
 .titlebar__settings-button:focus-visible {
   outline: 2px solid var(--wb-brand-primary);
   outline-offset: -2px;
+}
+.titlebar__actions .sidebar__icon-btn .codicon {
+  font-size: 16px;
+  line-height: 16px;
+  transition: transform 120ms ease;
+}
+.titlebar__actions .sidebar__icon-btn:active .codicon {
+  transform: scale(0.9);
 }
 
 .truncation-banner {

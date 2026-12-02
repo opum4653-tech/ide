@@ -1,26 +1,20 @@
- 
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { Check, Eye, FolderLock, Shield, ShieldAlert } from "lucide-react";
+import { Check, Shield, ShieldAlert } from "lucide-react";
 import { StatusBar, type StatusItem, type StatusBarProps } from "@ninide/ui-shell";
 import { DropdownMenu } from "@ninide/ui-primitives";
-import { GlobalWarningDialog } from "@ninide/ui-dialogs";
-import { useSlotComponent } from "./slot-bridge";
+import { useSlotComponent } from "./slotBridge";
 import { useThemeSnapshotV2 } from "@ninide/ui-theme/client";
-import { useBridgeHealthStore } from "@/stores/bridge-health-store";
+import { useBridgeHealthStore } from "@/stores/bridgeHealthStore";
 import {
   piGetExecutionScope,
   piSetExecutionScope,
   type ExecutionScope,
-} from "@/lib/agent/pi-client";
+} from "@/lib/agent/piClient";
 import type { AppShellRuntime } from "./types";
 
 const SCOPE_OPTIONS: ReadonlyArray<{
@@ -30,28 +24,16 @@ const SCOPE_OPTIONS: ReadonlyArray<{
   tone: StatusItem["tone"];
 }> = [
   {
-    id: "project_strict",
-    label: "Project Strict",
-    desc: "Locked inside added project folders only",
-    tone: "ok",
-  },
-  {
-    id: "project_ask",
-    label: "Project Only (Ask)",
-    desc: "Ask before accessing outside project folders",
-    tone: "ok",
-  },
-  {
-    id: "read_only",
-    label: "Read-Only",
-    desc: "Inspect files only; block edits and commands",
-    tone: "busy",
-  },
-  {
-    id: "desktop",
-    label: "Full Desktop",
-    desc: "Full access across all Windows folders",
+    id: "full_access",
+    label: "Full Access",
+    desc: "Full access for all tools and terminal commands without asking",
     tone: "warn",
+  },
+  {
+    id: "ask",
+    label: "Ask",
+    desc: "Ask for permission before running commands or modifying files",
+    tone: "ok",
   },
 ];
 
@@ -61,9 +43,8 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
   const hostCore = useBridgeHealthStore((s) => s.hostCore);
   const refresh = useBridgeHealthStore((s) => s.refresh);
   const themeSnap = useThemeSnapshotV2();
-  const [executionScope, setExecutionScope] = useState<ExecutionScope>("project_ask");
+  const [executionScope, setExecutionScope] = useState<ExecutionScope>("ask");
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
-  const [confirmDesktopOpen, setConfirmDesktopOpen] = useState(false);
   const scopeAnchorRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
@@ -78,8 +59,6 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
     return () => window.removeEventListener("ninide:execution-scope-changed", onScopeChanged);
   }, []);
 
-   
-   
   useEffect(() => {
     const id = window.setInterval(() => refresh(), 5_000);
     return () => window.clearInterval(id);
@@ -89,9 +68,6 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
   const initError = runtime.initError;
   const initState = initError ? "error" : init ? "ready" : "idle";
 
-   
-   
-   
   const hostCoreDegraded = hostCore?.mode === "degraded" || hostCore?.mode === "unavailable";
   const bridgeItem: StatusItem = hostCoreDegraded
     ? {
@@ -126,14 +102,7 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
 
   const currentScopeMeta =
     SCOPE_OPTIONS.find((opt) => opt.id === executionScope) ?? SCOPE_OPTIONS[1];
-  const ScopeIcon =
-    executionScope === "project_strict"
-      ? FolderLock
-      : executionScope === "read_only"
-        ? Eye
-        : executionScope === "desktop"
-          ? ShieldAlert
-          : Shield;
+  const ScopeIcon = executionScope === "full_access" ? ShieldAlert : Shield;
 
   const right: StatusItem[] = [
     {
@@ -182,14 +151,7 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
       >
         {SCOPE_OPTIONS.map((opt) => {
           const active = opt.id === executionScope;
-          const Icon =
-            opt.id === "project_strict"
-              ? FolderLock
-              : opt.id === "read_only"
-                ? Eye
-                : opt.id === "desktop"
-                  ? ShieldAlert
-                  : Shield;
+          const Icon = opt.id === "full_access" ? ShieldAlert : Shield;
           return (
             <button
               key={opt.id}
@@ -200,10 +162,6 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
               onClick={() => {
                 setScopeMenuOpen(false);
                 if (opt.id === executionScope) return;
-                if (opt.id === "desktop") {
-                  setConfirmDesktopOpen(true);
-                  return;
-                }
                 void piSetExecutionScope(opt.id).then(setExecutionScope);
               }}
             >
@@ -214,19 +172,6 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
           );
         })}
       </DropdownMenu>
-      <GlobalWarningDialog
-        open={confirmDesktopOpen}
-        tone="warning"
-        title="Enable Full Desktop?"
-        description="Agents will be allowed to read, edit, and run commands anywhere on your Windows desktop outside added project folders."
-        confirmLabel="Enable"
-        cancelLabel="Cancel"
-        onConfirm={() => {
-          setConfirmDesktopOpen(false);
-          void piSetExecutionScope("desktop").then(setExecutionScope);
-        }}
-        onCancel={() => setConfirmDesktopOpen(false)}
-      />
     </>
   );
 }

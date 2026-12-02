@@ -37,7 +37,7 @@
     "packages\\ui\\ninide-ui-workbench\\src\\WorkflowBlackboard.tsx": 4,
     "src\\lib\\collaboration\\share.ts": 4,
     "src\\styles\\a11y.css": 2,
-    "src\\styles\\automation-wb.css": 83,
+    "src\\styles\\automationWb.css": 83,
     "src\\styles\\errors.css": 4,
     "src\\styles\\experts.css": 6,
     "src\\styles\\globals.css": 126,
@@ -47,10 +47,10 @@
     "src\\styles\\modals.css": 7,
     "src\\styles\\plugins.css": 12,
     "src\\styles\\prose.css": 50,
-    "src\\styles\\sidebar-menus.css": 40,
+    "src\\styles\\sidebarMenus.css": 40,
     "src\\styles\\sidebar.css": 8,
     "src\\styles\\tokens.css": 131,
-    "src\\styles\\tool-call.css": 2,
-    "src\\styles\\work-panel.css": 5
+    "src\\styles\\toolCall.css": 2,
+    "src\\styles\\workPanel.css": 5
   }
 }

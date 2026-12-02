@@ -1,21 +1,11 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString } from "./validation";
 import {
   computeNextRunAt,
@@ -26,8 +16,8 @@ import {
   refreshNextRun,
   startAutomationScheduler,
   type Automation,
-} from "../automation/automation-store";
-import { addMemory } from "../memory/memory-store";
+} from "../automation/automationStore";
+import { addMemory } from "../memory/memoryStore";
 import type { AutomationRunRecord } from "@ninide/shared-types";
 
 interface AutomationIpcDeps {
@@ -52,7 +42,6 @@ const DEFAULT_SCHEDULE = {
   intervalHours: 1,
 } as const;
 
- 
 function normalizeAutomation(input: Record<string, unknown>, fallbackCwd: string): Automation {
   const scheduleInput = (input.schedule ?? {}) as Record<string, unknown>;
   const freq = String(scheduleInput.freq ?? "DAILY");
@@ -102,7 +91,6 @@ function randomId(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
- 
 function currentCwd(agentHost: AutomationIpcDeps["agentHost"]): string {
   try {
     return agentHost.getCwd() || process.cwd();
@@ -114,7 +102,6 @@ function currentCwd(agentHost: AutomationIpcDeps["agentHost"]): string {
 export function registerAutomationIpc(deps: AutomationIpcDeps): void {
   const { ensureAgentHost, agentHost } = deps;
 
-   
   wrapIpcHandler("automations_snapshot", async () => ({
     automations: await listAutomations(),
     records: await listRunRecords(),
@@ -169,7 +156,6 @@ export function registerAutomationIpc(deps: AutomationIpcDeps): void {
     return { ok: true, automation: updated };
   });
 
-   
   wrapIpcHandler("automations_run", async (_e, args: unknown) => {
     const input = recordValue(args, "automations_run payload");
     const id = requiredString(input.id, "id");
@@ -201,10 +187,6 @@ export function registerAutomationIpc(deps: AutomationIpcDeps): void {
     return { deleted };
   });
 
-   
-
-
-
   async function executeAutomation(automation: Automation, existingRunId?: string): Promise<string> {
     await ensureAgentHost();
     const cwd = automation.cwds.split(",").map((item) => item.trim()).find(Boolean) || currentCwd(agentHost);
@@ -227,8 +209,7 @@ export function registerAutomationIpc(deps: AutomationIpcDeps): void {
       const target = file.automations.find((item) => item.id === automation.id);
       if (target) target.lastRunAt = record.startedAt;
     });
-     
-     
+
     let summary = "";
     try {
       await agentHost.prompt(

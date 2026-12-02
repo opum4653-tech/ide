@@ -1,0 +1,297 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { auditAppendViaBridge } from "../agentAuditBridge";
+import { DEFAULT_TRUNCATION_OPTIONS, truncateDocumentBlocks } from "../hostModules/documentTruncator";
+
+export type ToolAccessLevel = "readonly" | "write" | "exec" | "network" | "destructive";
+
+const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
+  // Existing core & built-in tools
+  ["read", "readonly"],
+  ["grep", "readonly"],
+  ["find", "readonly"],
+  ["ls", "readonly"],
+  ["write", "write"],
+  ["edit", "write"],
+  ["bash", "exec"],
+  ["powershell", "exec"],
+  ["apply_patch", "write"],
+  ["apply_command", "exec"],
+  ["git_status", "readonly"],
+  ["git_diff", "readonly"],
+  ["git_log", "readonly"],
+  ["workspace_diagnostics", "readonly"],
+  ["workspace_repomap", "readonly"],
+  ["web_search", "network"],
+  ["web_fetch", "network"],
+  ["memory_save", "write"],
+  ["memory_recall", "readonly"],
+  ["toolSearch", "readonly"],
+  ["mcpListResources", "readonly"],
+  ["mcpReadResource", "readonly"],
+  ["mcpListPrompts", "readonly"],
+  ["mcpGetPrompt", "readonly"],
+
+  // Phase 1: Filesystem, Archives & Documents
+  ["fsStat", "readonly"],
+  ["fsTree", "readonly"],
+  ["fsCopy", "write"],
+  ["fsMove", "write"],
+  ["fsTrash", "destructive"],
+  ["fsRenameBatch", "write"],
+  ["fsHash", "readonly"],
+  ["fsDiff", "readonly"],
+  ["zipCreate", "write"],
+  ["zipExtract", "write"],
+  ["docRead", "readonly"],
+
+  // Phase 2: TypeScript / Code Intelligence & AST
+  ["astOutline", "readonly"],
+  ["astDef", "readonly"],
+  ["astRefs", "readonly"],
+  ["astRenamePreview", "readonly"],
+  ["astRename", "write"],
+  ["astCalls", "readonly"],
+  ["astTypecheck", "readonly"],
+  ["astImports", "write"],
+  ["astDeadCode", "readonly"],
+  ["astFnBody", "readonly"],
+  ["codeFormat", "write"],
+
+  // Phase 3: Git Workflow
+  ["gitBranches", "readonly"],
+  ["gitBranch", "write"],
+  ["gitSwitch", "write"],
+  ["gitStage", "write"],
+  ["gitCommit", "write"],
+  ["gitStash", "write"],
+  ["gitBlame", "readonly"],
+  ["gitSearch", "readonly"],
+  ["gitConflicts", "readonly"],
+  ["gitWorktree", "write"],
+  ["gitRemote", "network"],
+
+  // Phase 4: Terminal, PTY & Process Control
+  ["ptySpawn", "exec"],
+  ["ptySend", "exec"],
+  ["ptyRead", "readonly"],
+  ["ptyList", "readonly"],
+  ["ptyKill", "exec"],
+  ["procList", "readonly"],
+  ["procKill", "destructive"],
+  ["portCheck", "readonly"],
+  ["envRead", "readonly"],
+  ["bgStart", "exec"],
+  ["bgLogs", "readonly"],
+
+  // Phase 5: Build, Tests, Lint & Packages
+  ["testFind", "readonly"],
+  ["testRun", "exec"],
+  ["covRead", "readonly"],
+  ["buildRun", "exec"],
+  ["lintCheck", "exec"],
+  ["lintFix", "write"],
+  ["pkgInfo", "readonly"],
+  ["pkgOutdated", "network"],
+  ["pkgInstall", "exec"],
+  ["pkgAudit", "network"],
+  ["monoGraph", "readonly"],
+
+  // Phase 6: Live Debugger & Crash Forensics
+  ["dbgAttach", "exec"],
+  ["dbgBreak", "write"],
+  ["dbgStep", "exec"],
+  ["dbgStack", "readonly"],
+  ["dbgEval", "readonly"],
+  ["logTail", "readonly"],
+  ["stackParse", "readonly"],
+  ["cpuProf", "exec"],
+  ["heapSnap", "readonly"],
+  ["httpProbe", "network"],
+  ["crashBundle", "readonly"],
+
+  // Phase 7: Browser & Visual Verification
+  ["webOpen", "exec"],
+  ["webClick", "exec"],
+  ["webType", "exec"],
+  ["webWait", "readonly"],
+  ["webShot", "readonly"],
+  ["webDom", "readonly"],
+  ["webConsole", "readonly"],
+  ["webNet", "readonly"],
+  ["webCss", "readonly"],
+  ["webA11y", "readonly"],
+  ["webDiff", "readonly"],
+
+  // Phase 8: SQLite, Config & API Testing
+  ["dbSchema", "readonly"],
+  ["dbQuery", "readonly"],
+  ["dbExec", "write"],
+  ["cfgQuery", "readonly"],
+  ["cfgPatch", "write"],
+  ["envCheck", "readonly"],
+  ["apiCall", "network"],
+  ["gqlCall", "network"],
+  ["rxTest", "readonly"],
+  ["cronNext", "readonly"],
+  ["sshCheck", "readonly"],
+
+  // Phase 9: Plans, Checkpoints, Artifacts & Session Workflow
+  ["planSet", "write"],
+  ["planGet", "readonly"],
+  ["ckptSave", "write"],
+  ["ckptDiff", "readonly"],
+  ["ckptLoad", "destructive"],
+  ["artWrite", "write"],
+  ["artRead", "readonly"],
+  ["taskSet", "write"],
+  ["sessExport", "write"],
+  ["sessFork", "write"],
+  ["ctxPin", "write"],
+
+  // Phase 10: Knowledge, Skills, Subagents & Orchestration
+  ["codeRank", "readonly"],
+  ["dtsLookup", "readonly"],
+  ["skillRead", "readonly"],
+  ["skillWrite", "write"],
+  ["subRun", "exec"],
+  ["subWait", "readonly"],
+  ["swarmRun", "exec"],
+  ["swarmWorktree", "exec"],
+  ["cronAdd", "write"],
+  ["cronManage", "write"],
+  ["ctxCompact", "write"],
+  ["verifyGate", "exec"],
+]);
+
+const FALLBACK_READONLY_RE =
+  /(^|[_:.])(read|glob|grep|search|list|find|snapshot|describe|status|info|usage|history|preview|query|fetch|export|view)|(^(fsStat|fsTree|fsHash|fsDiff|docRead|astOutline|astDef|astRefs|astRenamePreview|astCalls|astTypecheck|astDeadCode|astFnBody|gitBranches|gitBlame|gitSearch|gitConflicts|ptyRead|ptyList|procList|portCheck|envRead|bgLogs|testFind|covRead|pkgInfo|monoGraph|dbgStack|dbgEval|logTail|stackParse|heapSnap|crashBundle|webWait|webShot|webDom|webConsole|webNet|webCss|webA11y|webDiff|dbSchema|dbQuery|cfgQuery|envCheck|rxTest|cronNext|sshCheck|planGet|ckptDiff|artRead|codeRank|dtsLookup|skillRead|subWait)$)/i;
+
+export function registerToolSafetyLevel(toolName: string, level: ToolAccessLevel): void {
+  TOOL_SAFETY_MAP.set(toolName, level);
+}
+
+export function getToolAccessLevel(toolName: string): ToolAccessLevel {
+  const mapped = TOOL_SAFETY_MAP.get(toolName);
+  if (mapped) return mapped;
+  return FALLBACK_READONLY_RE.test(toolName) ? "readonly" : "exec";
+}
+
+export function isToolReadonly(toolName: string): boolean {
+  return getToolAccessLevel(toolName) === "readonly";
+}
+
+export interface GuardedToolSpec {
+  name: string;
+  label: string;
+  description: string;
+  access: ToolAccessLevel;
+  timeoutMs?: number;
+  parameters: Record<string, unknown>;
+  execute: (
+    toolCallId: string,
+    params: Record<string, unknown>,
+    signal?: AbortSignal,
+    onUpdate?: (update: unknown) => void,
+    ctx?: unknown,
+  ) => Promise<{
+    content: Array<{ type: "text"; text: string }>;
+    details?: Record<string, unknown>;
+  }>;
+}
+
+export function truncateToolText(text: string, maxChars = DEFAULT_TRUNCATION_OPTIONS.maxChars): string {
+  if (text.length <= maxChars) return text;
+  const lines = text.split("\n");
+  if (lines.length > 16) {
+    const res = truncateDocumentBlocks(
+      lines.map((l) => `${l}\n`),
+      { maxChars, keepFirst: 25, keepLast: 25 },
+    );
+    return res.blocks.join("").trimEnd();
+  }
+  const omitted = text.length - maxChars;
+  return `${text.slice(0, maxChars)}\n\n... [truncated ${omitted} characters]`;
+}
+
+export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): void {
+  const api = pi as unknown as {
+    registerTool?: (def: ToolDefinition | Record<string, unknown>) => void;
+  };
+  if (typeof api.registerTool !== "function") return;
+  registerToolSafetyLevel(spec.name, spec.access);
+
+  const timeoutMs = spec.timeoutMs ?? 60_000;
+  api.registerTool({
+    name: spec.name,
+    label: spec.label,
+    description: spec.description,
+    parameters: spec.parameters as ToolDefinition["parameters"],
+    execute: async (
+      toolCallId: string,
+      params: unknown,
+      signal?: AbortSignal,
+      onUpdate?: (update: unknown) => void,
+      ctx?: unknown,
+    ) => {
+      const controller = new AbortController();
+      const onParentAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener("abort", onParentAbort, { once: true });
+      }
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const startedAt = Date.now();
+      try {
+        onUpdate?.({ status: "running", tool: spec.name });
+        const input = (params && typeof params === "object" ? params : {}) as Record<string, unknown>;
+        const result = await Promise.race([
+          spec.execute(toolCallId, input, controller.signal, onUpdate, ctx),
+          new Promise<never>((_, reject) => {
+            controller.signal.addEventListener(
+              "abort",
+              () => reject(new Error(`${spec.name} aborted or exceeded timeout (${timeoutMs}ms)`)),
+              { once: true },
+            );
+          }),
+        ]);
+        const normalizedContent = (result.content ?? []).map((item) => ({
+          type: "text" as const,
+          text: truncateToolText(String(item.text ?? "")),
+        }));
+        void auditAppendViaBridge({
+          kind: "tool",
+          outcome: "success",
+          action: spec.name,
+          target: spec.access,
+          detail: { durationMs: Date.now() - startedAt, toolCallId },
+        }).catch(() => {});
+        return {
+          content: normalizedContent,
+          details: { ...(result.details ?? {}), access: spec.access, durationMs: Date.now() - startedAt },
+        };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        void auditAppendViaBridge({
+          kind: "tool",
+          outcome: "failure",
+          action: spec.name,
+          target: spec.access,
+          reason: message,
+          detail: { durationMs: Date.now() - startedAt, toolCallId },
+        }).catch(() => {});
+        return {
+          content: [{ type: "text" as const, text: `${spec.name} error: ${message}` }],
+          details: { ok: false, error: message, access: spec.access, durationMs: Date.now() - startedAt },
+        };
+      } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onParentAbort);
+      }
+    },
+  });
+}

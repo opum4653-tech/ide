@@ -1,6 +1,11 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { useEffect, useRef, useState } from "react";
 
-import { invoke } from "@/lib/platform/electron-api";
+import { invoke } from "@/lib/platform/electronApi";
 
 type ContextMenuState = {
   x: number;

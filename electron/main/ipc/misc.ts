@@ -1,19 +1,20 @@
- 
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { app, clipboard, dialog, shell, type BrowserWindow } from "electron";
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
+import { setScaledTitleBarOverlay } from "../zoom";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
-import { approveSavePath, requireApprovedSavePath } from "./save-path-approval";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent-host-proxy";
-import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/pi-resources";
-import type { NinIDESubagentsConfig } from "../host/pi-resources";
+import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
+import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/piResources";
+import type { NinIDESubagentsConfig } from "../host/piResources";
 import { dispatchMainNotifications } from "../notifications";
-import { piHome } from "../host/host-modules/_host-paths";
-import { casdoorAuth } from "../casdoor/casdoor-auth";
+import { piHome } from "../host/hostModules/hostPaths";
+import { casdoorAuth } from "../casdoor/casdoorAuth";
 import {
 	absolutePath,
 	assertPolicyModelAllowed,
@@ -50,12 +51,6 @@ import {
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";
- 
- 
- 
- 
- 
- 
 
 export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 	const ensureAgentHost = async () => {
@@ -63,13 +58,6 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 	};
 	const currentWindow = () => getWindow();
 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
 	const resolveWriteRoot = async (candidate: unknown): Promise<string> => {
 		await ensureAgentHost();
 		const root = resolve(writeAllowedRoot(absolutePath(candidate, "workspaceRoot")));
@@ -91,7 +79,11 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			const result = win
 				? await dialog.showOpenDialog(win, safeOptions)
 				: await dialog.showOpenDialog(safeOptions);
-			return result.canceled ? null : result.filePaths;
+			if (!result.canceled) {
+				approveOpenPaths(result.filePaths);
+				return result.filePaths;
+			}
+			return null;
 		});
 		wrapIpcHandler("dialog:save", async (_event, options?: Electron.SaveDialogOptions) => {
 			const safeOptions = saveDialogOptions(options);
@@ -113,7 +105,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			if (!win || win.isDestroyed() || process.platform === "darwin") return false;
 			const color = requiredString(input.color, "titlebar overlay color");
 			const symbolColor = requiredString(input.symbolColor, "titlebar overlay symbolColor");
-			win.setTitleBarOverlay({ color, symbolColor, height: 32 });
+			setScaledTitleBarOverlay(win, color, symbolColor);
 			return true;
 		});
 		wrapIpcHandler("debug:toggle-devtools", async () => {
@@ -161,13 +153,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 				userAgent: win?.webContents.getUserAgent() ?? "",
 			};
 		});
-		 
-		 
-		 
-		 
-		 
-		 
-		 
+
 		let folderTrustModule: typeof import("@ninide/folder-trust") | null = null;
 		const folderTrust = async () => {
 			folderTrustModule ??= await import("@ninide/folder-trust");
@@ -296,11 +282,24 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
 			const input = recordValue(args, "read text payload");
 			const pathValue = requiredString(input.path, "path");
-			const cwd = resolvedCwd(input, () => agentHost.getCwd());
-			if (cwd && resolve(cwd) === resolve(cwd, "..")) throw new Error("cwd cannot be the filesystem root");
 			const maxBytes = input.maxBytes === undefined || input.maxBytes === null
 				? undefined
 				: optionalFiniteInteger(input.maxBytes, "maxBytes", 256 * 1024, 1, 50 * 1024 * 1024);
+			if (isApprovedOpenPath(pathValue)) {
+				const resolved = resolve(pathValue);
+				const st = await fs.stat(resolved, { throwIfNoEntry: false });
+				if (!st) throw new Error(`File does not exist: ${resolved}`);
+				if (!st.isFile()) throw new Error(`Not a file: ${resolved}`);
+				const data = await fs.readFile(resolved);
+				const cap = maxBytes ?? 256 * 1024;
+				const truncated = data.length > cap;
+				const slice = truncated ? data.subarray(0, cap) : data;
+				let text = slice.toString("utf-8");
+				if (truncated) text += "\n\n...(truncated for preview)";
+				return text;
+			}
+			const cwd = resolvedCwd(input, () => agentHost.getCwd());
+			if (cwd && resolve(cwd) === resolve(cwd, "..")) throw new Error("cwd cannot be the filesystem root");
 			return shellFsHandlers.readTextFile(pathValue, cwd, maxBytes);
 		});
 		wrapIpcHandler("shellfs:read-file-base64", async (_e, args: { path: string; cwd?: string; maxBytes?: number }) => {
@@ -313,7 +312,15 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("shellfs:write-text", async (_e, args: unknown) => {
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
 			const input = recordValue(args, "write text payload");
-			return shellFsHandlers.writeTextFile(requiredString(input.path, "path"), stringValue(input.content, "content"), await resolveWriteRoot(input.workspaceRoot));
+			const pathValue = requiredString(input.path, "path");
+			const content = stringValue(input.content, "content");
+			if (isApprovedOpenPath(pathValue)) {
+				const resolved = resolve(pathValue);
+				await fs.writeFile(resolved, content, "utf-8");
+				return resolved;
+			}
+			const rootCandidate = input.workspaceRoot ?? input.cwd;
+			return shellFsHandlers.writeTextFile(pathValue, content, await resolveWriteRoot(rootCandidate));
 		});
 		wrapIpcHandler("shellfs:export-text", async (_e, args: unknown) => {
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
@@ -390,8 +397,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			await shell.openExternal(httpUrl(url, "url"));
 			return { ok: true };
 		});
-		 
-		 
+
 		wrapIpcHandler("subagents_config_get", async () => readSubagentsConfig());
 		wrapIpcHandler("subagents_config_save", async (_e, args: unknown) => {
 			const input = recordValue(args, "subagents_config_save payload");
@@ -399,13 +405,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			if (input.maxDepth !== undefined) patch.maxDepth = optionalFiniteInteger(input.maxDepth, "maxDepth", 1, 1, 8);
 			return writeSubagentsConfig(patch);
 		});
-		 
-		 
-		 
-		 
-		 
-		 
-		 
+
 		wrapIpcHandler("calendar:list", async (_e, args?: { from?: string; to?: string; roomId?: string; contextRef?: string }) => {
 			const input = args === undefined ? {} : recordValue(args, "calendar list payload");
 			const { calendarHandlers } = await import("@ninide/capability-calendar");
@@ -457,25 +457,25 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("permission:list", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agent-permission-bridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
 			return permissionHandlers.readRules();
 		});
 		wrapIpcHandler("permission:save", async (_e, rules: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agent-permission-bridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
 			return permissionHandlers.writeRules(permissionRules(rules) as never);
 		});
 		wrapIpcHandler("permission:mode-get", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agent-permission-bridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
 			return fromPiPermissionMode(await permissionHandlers.readMode());
 		});
 		wrapIpcHandler("permission:mode-set", async (_e, mode: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agent-permission-bridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
 			return permissionHandlers.writeMode(toPiPermissionMode(publicPermissionMode(mode)));
 		});
 }

@@ -1,6 +1,11 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { useEffect, useState } from "react";
-import { agentOnPluginEvent, agentPluginEvents, progressRunsGet, progressRunCancel, progressRunRetry } from "../lib/agent/pi-client";
-import { handleProgressEvent, type ProgressRun } from "../lib/agent/progress-runs";
+import { agentOnPluginEvent, agentPluginEvents, progressRunsGet, progressRunCancel, progressRunRetry } from "../lib/agent/piClient";
+import { handleProgressEvent, type ProgressRun } from "../lib/agent/progressRuns";
 
 export function ProgressPanel() {
   const [runs, setRuns] = useState<ProgressRun[]>([]);

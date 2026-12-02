@@ -1,0 +1,102 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import type { SlotMap } from "@ninide/ui-slots";
+import type { PolicySectionProps } from "./policy/sectionContract";
+export type { SlotMap };
+
+export { HomePage } from "./HomePage";
+export { SettingsPanel } from "./SettingsPanel";
+export { AuditSettingsPanel } from "./AuditSettingsPanel.js";
+export { AssistantsPanel } from "./AssistantsPanel";
+export { PolicySettingsPanel } from "./PolicySettingsPanel";
+
+export {
+  EXTENSION_POLICY_SECTIONS,
+  ExtensionAuditPanel,
+  ExtensionPolicyEditor,
+  ExtensionPolicySection,
+  ExtensionAuditSection,
+  POLICY_SECTION_IDS,
+  definePolicySection,
+  readPolicySectionMeta,
+} from "./policy";
+export type {
+  ExtensionAuditPanelProps,
+  ExtensionPolicyEditorProps,
+  PolicySectionComponent,
+  PolicySectionMeta,
+  PolicySectionProps,
+} from "./policy";
+
+export {
+  PersonalizeSettingsPanel,
+  ShortcutsSettingsPanel,
+  HelpSettingsPanel,
+  SecuritySettingsPanel,
+  DataSettingsPanel,
+  GeneralSettingsPanel,
+  AccountSettingsPanel,
+  AgentSettingsPanel,
+  AssistantSettingsPanel,
+} from "./SettingsSections";
+
+declare module "@ninide/ui-slots" {
+  interface SlotMap {
+
+    "overlay.settings": { kind: "single"; scope: "root" };
+
+    "home": {
+      kind: "single";
+      scope: "session-maybe";
+      owner: {
+        onSend: (text: string) => void;
+        streaming: boolean;
+        apiReady: boolean;
+        onOpenSettings: () => void;
+        onPlaceholder: (label: string) => void;
+        modelId?: string;
+        models?: readonly unknown[];
+        onModelChange?: (id: string) => void;
+        cwd?: string;
+        workspaces?: readonly unknown[];
+        onSelectWorkspace?: (cwd: string) => void;
+        onSelectMode?: (modeId: string) => void;
+        onSelectExpert?: (agent: unknown) => void;
+        onNavigateConnectors?: () => void;
+      };
+    };
+
+    "home.scene.tab": {
+      kind: "list";
+      scope: "root";
+      owner: {
+        id: string;
+        label: string;
+        icon?: unknown;
+        description?: string;
+        onActivate?: () => void;
+      };
+    };
+     
+    "home.scene-tabs": {
+      kind: "single";
+      scope: "root";
+      owner: { modes: readonly { id: string; label: string }[]; activeMode: string; onSelect: (id: never) => void };
+    };
+     
+    "home.practice-cases": {
+      kind: "single";
+      scope: "root";
+      owner: { onSelect: (prompt: string) => void };
+    };
+
+    "settings.policy.section": {
+      kind: "list";
+      scope: "root";
+      owner: PolicySectionProps;
+    };
+  }
+}

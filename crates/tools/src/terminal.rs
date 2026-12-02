@@ -53,11 +53,33 @@ impl Tool for RunCommandTool {
             c
         };
         cmd.current_dir(&ctx.workspace_root);
+        cmd.stdout(std::process::Stdio::piped());
+        cmd.stderr(std::process::Stdio::piped());
+        cmd.kill_on_drop(true);
+
+        let child = cmd.spawn()?;
+        let job_guard = security::ProcessJobGuard::new().ok();
+        if let (Some(ref job), Some(pid)) = (&job_guard, child.id()) {
+            let _ = job.assign_pid(pid);
+        }
 
         let output = tokio::select! {
-            _ = ctx.cancel.cancelled() => bail!("command cancelled"),
-            res = tokio::time::timeout(timeout, cmd.output()) => {
-                res.map_err(|_| anyhow::anyhow!("command timed out after {}s", timeout.as_secs()))??
+            _ = ctx.cancel.cancelled() => {
+                if let Some(ref job) = job_guard {
+                    job.terminate(1);
+                }
+                bail!("command cancelled")
+            }
+            res = tokio::time::timeout(timeout, child.wait_with_output()) => {
+                match res {
+                    Ok(inner) => inner?,
+                    Err(_) => {
+                        if let Some(ref job) = job_guard {
+                            job.terminate(1);
+                        }
+                        bail!("command timed out after {}s", timeout.as_secs())
+                    }
+                }
             }
         };
 

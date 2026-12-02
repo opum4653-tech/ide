@@ -508,6 +508,7 @@ export default defineConfig({
          
         external: [
           "electron",
+          "node-pty",
           /^node:/,
           /^@earendil-works\/pi-/,
            
@@ -678,12 +679,8 @@ export default defineConfig({
    
    
   renderer: {
-     
-     
-     
-     
-
     root: repoRoot,
+    publicDir: resolve(repoRoot, "resources/static"),
     base: "./",
     build: {
       outDir: "dist/renderer",
@@ -723,6 +720,7 @@ export default defineConfig({
         input: resolve(repoRoot, "workbench.html"),
         treeshake: {
           moduleSideEffects: (id: string) => {
+            if (id.replace(/\\/g, "/").includes("monaco-editor")) return true;
             if (id.endsWith("/main.tsx")) return true;
             if (id.endsWith("/preload/index.ts")) return true;
             if (id.endsWith("/workbench.html")) return true;
@@ -754,7 +752,7 @@ export default defineConfig({
                  
                  
                 name: "host-shared-utils",
-                test: /\/src\/lib\/(notify|billing|audit)\/|ninide-platform\/src\/(billing|notify|audit)\/|ninide-agent-rpc\/src\/navigation\/|ninide-ui-experts\/src\/(shared|data)\/|tanstack[\/+]react-virtual/,
+                test: /\/src\/lib\/(notify|billing|audit)\/|workbench\/ui\/platform\/src\/(billing|notify|audit)\/|workbench\/ui\/agentRpc\/src\/navigation\/|workbench\/ui\/experts\/src\/(shared|data)\/|tanstack[\/+]react-virtual/,
                 priority: 40,
               },
               {

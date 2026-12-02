@@ -1,4 +1,9 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/messages.css
  *  Styles: User and assistant message bubbles, timestamps, streaming indicators, message action bars, and turn separators.
  *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-conversation/src/ChatView.tsx & message components.
@@ -62,16 +67,7 @@
   letter-spacing: 0.02em;
 }
 .chat-rail__menu {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 160px;
-  padding: 6px;
-  background: color-mix(in srgb, var(--wb-bg-primary, #ffffff) 96%, transparent);
-  border: 1px solid var(--wb-border-soft, rgba(0, 0, 0, 0.08));
-  border-radius: 10px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  min-width: 176px;
 }
 .chat-rail__menu-item {
   display: inline-flex;
@@ -98,9 +94,6 @@
 .chat-rail__menu-item:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--wb-brand, #00c29a) 50%, transparent);
   outline-offset: -2px;
-}
-.chat-rail__menu {
-  display: none;
 }
 
 .chatview__extension-widgets,
@@ -235,37 +228,10 @@
   z-index: 1;
   display: block;
 }
-.chatview__scroll::before {
-  top: 0;
-  margin-bottom: -24px;
-  background: linear-gradient(
-    to bottom,
-    var(--wb-bg-primary, #ffffff),
-    transparent
-  );
-}
+.chatview__scroll::before,
 .chatview__scroll::after {
-  bottom: 0;
-  margin-top: -24px;
-  background: linear-gradient(
-    to top,
-    var(--wb-bg-primary, #ffffff),
-    transparent
-  );
-}
-[data-theme="dark"] .chatview__scroll::before {
-  background: linear-gradient(
-    to bottom,
-    var(--wb-bg-primary, #0f0f12),
-    transparent
-  );
-}
-[data-theme="dark"] .chatview__scroll::after {
-  background: linear-gradient(
-    to top,
-    var(--wb-bg-primary, #0f0f12),
-    transparent
-  );
+  content: none !important;
+  display: none !important;
 }
 .chatview__inner {
   max-width: var(--ninide-chat-card-width, 800px);

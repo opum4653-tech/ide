@@ -1,85 +1,14 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
 
-import { agentHost, ensureAgentHostLoaded } from "./agent-host-proxy";
-import { casdoorAuth } from "../casdoor/casdoor-auth";
- 
- 
- 
-import { registerAgentInfoIpc } from "./agent-info";
+import { agentHost, ensureAgentHostLoaded } from "./agentHostProxy";
+import { casdoorAuth } from "../casdoor/casdoorAuth";
+
+import { registerAgentInfoIpc } from "./agentInfo";
 import { registerCompactionIpc } from "./compaction";
 import { registerDeepSeekIpc } from "./deepseek";
 import { registerLifecycleIpc } from "./lifecycle";
@@ -88,19 +17,14 @@ import { registerPermissionIpc } from "./permission";
 import { registerPluginIpc } from "./plugin";
 import { registerPresetIpc } from "./preset";
 import { registerProfileIpc } from "./profile";
-import { registerPromptCycleIpc } from "./prompt-cycle";
+import { registerPromptCycleIpc } from "./promptCycle";
 import { registerProvidersIpc } from "./providers";
-import { registerSessionMiscIpc } from "./session-misc";
+import { registerSessionMiscIpc } from "./sessionMisc";
 import { registerSessionsIpc } from "./sessions";
+import { registerStartupActionsIpc } from "./startupActions";
 import { registerSessionTaskIpc, registerTaskIpc } from "./task";
 import { registerWorkspaceIpc } from "./workspace";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
-
- 
-
-
-
-
+import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerAgentIpc(getWindow: () => BrowserWindow | null): void {
   const ensureAgentHost = async () => {
@@ -128,20 +52,12 @@ export function registerAgentIpc(getWindow: () => BrowserWindow | null): void {
   registerProvidersIpc(sharedDeps);
   registerModelIpc(sharedDeps);
   registerCompactionIpc(sharedDeps);
-   
-   
-   
-   
-   
-   
+
   registerSessionsIpc(sharedDeps);
+  registerStartupActionsIpc();
   registerWorkspaceIpc(sharedDeps);
   registerLifecycleIpc(sharedDeps);
   registerPromptCycleIpc(sharedDeps);
 
-   
-   
-   
-   
   void ipcMain;
 }

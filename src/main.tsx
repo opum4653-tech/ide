@@ -1,47 +1,33 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import "./desktopGuard";
+import "./rendererNodeShim";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { GlobalContextMenu } from "./components/GlobalContextMenu";
 import { SkeletonTheme } from "@ninide/ui-primitives";
- 
- 
+
 import "@ninide/ui-theme/styles";
 import { initializeThemeSync } from "@ninide/ui-theme/client";
 
- 
- 
- 
- 
 initializeThemeSync();
-import { startRendererPluginEventBridge } from "./lib/runtime/renderer-plugin-runtime";
+import { startRendererPluginEventBridge } from "./lib/runtime/rendererPluginRuntime";
 import { installPluginSdkBridge } from "@ninide/ui-runtime/client";
-import { setToast } from "./stores/toast-store";
-import { useSessionStore } from "./stores/session-store";
-import { abandonInFlightStream } from "./lib/agent/abandon-stream";
- 
- 
- 
- 
- 
- 
+import { setToast } from "./stores/toastStore";
+import { useSessionStore } from "./stores/sessionStore";
+import { abandonInFlightStream } from "./lib/agent/abandonStream";
+
 import "./styles/globals.css";
 
- 
- 
- 
 installPluginSdkBridge();
 
- 
- 
-import { bootDraftsPersistence } from "./stores/drafts-persistence";
+import { bootDraftsPersistence } from "./stores/draftsPersistence";
 bootDraftsPersistence();
 
- 
- 
- 
- 
- 
- 
 let stopRendererPluginBridge: (() => void) | null = null;
 const viteHot = (import.meta as ImportMeta & { hot?: { dispose: (cb: () => void) => void } }).hot;
 if (viteHot) {
@@ -56,12 +42,6 @@ void startRendererPluginEventBridge().then((stop) => {
   console.error("[ninide] renderer plugin bridge failed", error);
 });
 
- 
- 
- 
- 
- 
- 
 let lastUnhandledToastKey = "";
 window.addEventListener("unhandledrejection", (event) => {
   const reason = event.reason;
@@ -97,12 +77,9 @@ window.addEventListener("unhandledrejection", (event) => {
   }
 });
 
- 
- 
 let lastWindowErrorKey = "";
 window.addEventListener("error", (event) => {
-   
-   
+
   if (!event.error) return;
   console.error("[NinIDE] window error:", event.error);
   const message = event.error instanceof Error ? event.error.message : String(event.error);
@@ -120,10 +97,7 @@ window.addEventListener("error", (event) => {
 
 if (!(window as unknown as { __NINIDE_BROWSER_BLOCKED__?: boolean }).__NINIDE_BROWSER_BLOCKED__) {
   ReactDOM.createRoot(document.getElementById("root")!).render(
-     
-     
-     
-     
+
     <SkeletonTheme baseColor="var(--wb-skeleton-base)" highlightColor="var(--wb-skeleton-highlight)">
       <ErrorBoundary>
         <App />
@@ -133,36 +107,20 @@ if (!(window as unknown as { __NINIDE_BROWSER_BLOCKED__?: boolean }).__NINIDE_BR
   );
 }
 
- 
- 
- 
- 
- 
- 
 const STREAM_WATCHDOG_MS = 60_000;
 const STREAM_WATCHDOG_TICK_MS = 10_000;
 let lastStreamChange = Date.now();
 let lastStreaming = false;
- 
- 
- 
- 
- 
+
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 const fireWatchdog = (): void => {
   lastStreamChange = Date.now();
   const message = "The AI request stopped responding. The current turn was ended. Try again or reload the app.";
   useSessionStore.getState().setError(message);
-   
-   
-   
+
   const focusedSessionId = useSessionStore.getState().sessionId;
   if (focusedSessionId) {
-     
-     
-     
-     
-     
+
     abandonInFlightStream({
       sessionId: focusedSessionId,
       reason: "60-second stream watchdog",
@@ -172,8 +130,7 @@ const fireWatchdog = (): void => {
       },
     });
   } else {
-     
-     
+
     useSessionStore.getState().setStreaming(false);
   }
 };
@@ -184,8 +141,7 @@ useSessionStore.subscribe((state) => {
     lastStreamChange = now;
     lastStreaming = streaming;
     if (streaming) {
-       
-       
+
       if (watchdogTimer) clearTimeout(watchdogTimer);
       watchdogTimer = setTimeout(fireWatchdog, STREAM_WATCHDOG_MS);
     } else if (watchdogTimer) {
@@ -194,9 +150,7 @@ useSessionStore.subscribe((state) => {
     }
     return;
   }
-   
-   
-   
+
   if (streaming && now - lastStreamChange >= STREAM_WATCHDOG_MS) {
     if (watchdogTimer) clearTimeout(watchdogTimer);
     watchdogTimer = null;

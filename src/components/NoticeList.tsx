@@ -1,29 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import {
   createContext,
@@ -43,11 +21,6 @@ import {
   type NoticeState,
   type NoticeType,
 } from "@/lib/stream/notices/noticeReducer";
-
- 
-
-
-
 
 export interface NoticeStore {
   state: NoticeState;
@@ -83,8 +56,7 @@ export function NoticeStoreProvider({ children }: { children: ReactNode }) {
 export function useNoticeStore(): NoticeStore {
   const ctx = useContext(NoticeStoreContext);
   if (ctx) return ctx;
-   
-   
+
   const [state, dispatch] = useReducer(noticeReducer, INITIAL_NOTICE_STATE);
   return useMemo<NoticeStore>(
     () => ({
@@ -101,20 +73,9 @@ export function useNoticeStore(): NoticeStore {
   );
 }
 
- 
-
-
-
-
-
-
-
 export function NoticeList({ className }: { className?: string }) {
   const { state, markOldestExiting, remove } = useNoticeStore();
 
-   
-   
-   
   const visibleIds = state.visible.map((n) => n.id).join("|");
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -133,9 +94,7 @@ export function NoticeList({ className }: { className?: string }) {
       }
     });
     return () => timers.forEach(clearTimeout);
-     
-     
-     
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleIds]);
 

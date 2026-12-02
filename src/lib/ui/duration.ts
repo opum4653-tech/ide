@@ -1,11 +1,7 @@
- 
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 export function formatDurationMs(ms: number): string {
   const totalSec = Math.max(0, Math.round(ms / 1000));
@@ -15,9 +11,6 @@ export function formatDurationMs(ms: number): string {
   return `${minutes}m ${seconds}s`;
 }
 
- 
-
-
 export function formatThroughput(tps: number): string {
   if (tps >= 1000) return `${(tps / 1000).toFixed(tps >= 10000 ? 0 : 1)}k`;
   if (tps >= 100) return `${Math.round(tps)}`;
@@ -25,19 +18,11 @@ export function formatThroughput(tps: number): string {
   return tps.toFixed(2);
 }
 
- 
-
-
-
 export function formatTokenCount(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}m`;
   if (n >= 1000) return `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k`;
   return `${Math.round(n)}`;
 }
-
- 
-
-
 
 export function formatRelativeTime(deltaMs: number): string {
   const ms = Math.max(0, deltaMs);

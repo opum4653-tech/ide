@@ -1,0 +1,25 @@
+{
+  "name": "@ninide/ui-files-tree",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.tsx",
+    "./invariant": "./src/invariant.ts",
+    "./components": "./src/components/index.ts",
+    "./components/FileTree": "./src/components/FileTree.tsx",
+    "./components/LazyFileTree": "./src/components/LazyFileTree.tsx",
+    "./lib/tree-utils": "./src/lib/treeUtils.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@ninide/cordis": "workspace:*",
+    "@ninide/ui-slots": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  }
+}

@@ -1,30 +1,13 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-import { wrapIpcHandler } from "./_wrap";
-import { confirmDangerousAction } from "./native-confirm";
-import { progressSnapshot, cancelProgress, retryProgress } from "../host/progress-runs";
-import { MultiSurfaceSessionRegistry } from "../host/multi-surface-session";
-import { pluginEventLogCursor } from "../host/plugin-event-log-cursor";
-
-
-
+import { wrapIpcHandler } from "./wrap";
+import { confirmDangerousAction } from "./nativeConfirm";
+import { progressSnapshot, cancelProgress, retryProgress } from "../host/progressRuns";
+import { MultiSurfaceSessionRegistry } from "../host/multiSurfaceSession";
+import { pluginEventLogCursor } from "../host/pluginEventLogCursor";
 
 import {
   optionalFiniteInteger,
@@ -32,10 +15,10 @@ import {
   requiredBoolean,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
-import { getNeedsReviewGate } from "../host/host-modules/needs-review-singleton";
-import { summarizeNeedsReviewState } from "../host/host-modules/needs-review-gate";
-import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../host/pi-resources";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
+import { getNeedsReviewGate } from "../host/hostModules/needsReviewSingleton";
+import { summarizeNeedsReviewState } from "../host/hostModules/needsReviewGate";
+import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../host/piResources";
 
 export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
@@ -83,16 +66,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   });
   wrapIpcHandler("agent:tools-list", async () => {
     await ensureAgentHost();
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
+
     const ninidePrefix = /^(ninide_|calendar_|team_|buddy_|email_|mcp_)/;
     const tools = agentHost.listTools();
     return tools.map((tool) => {
@@ -154,12 +128,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     return pluginEventLogCursor.detachSurface(requiredString(input.sessionId, "sessionId"), requiredString(input.surfaceId, "surfaceId"));
   });
   wrapIpcHandler("agent:event-log-replay", async (_e, args?: unknown) => {
-     
-     
-     
-     
-     
-     
+
     const input = args === undefined || args === null ? {} : recordValue(args, "event-log-replay payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
     const surfaceId = requiredString(input.surfaceId, "surfaceId");
@@ -176,9 +145,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     return agentHost.reloadPlugin(requiredString(recordValue(args, "plugin-reload payload").id, "plugin id"));
   });
   wrapIpcHandler("agent:extensions-reload", async () => agentHost.reloadPiExtensions());
-   
-   
-   
+
   const confirmExtensionPolicy = async (allowlist: string[], denylist: string[]) => {
     await confirmDangerousAction({
       window: deps.getWindow(),
@@ -234,7 +201,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   });
   wrapIpcHandler("plugins_list", async () => {
      
-    const { listPlugins } = await import("../host/pi-resources/marketplace");
+    const { listPlugins } = await import("../host/piResources/marketplace");
     return { plugins: await listPlugins(agentHost.getCwd()) };
   });
   wrapIpcHandler("plugins_action", async (_e, args: unknown) => {
@@ -243,7 +210,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     const pluginName = requiredString(action.pluginName, "pluginName");
     if (action.type === "enable" || action.type === "disable") {
        
-      const { setPluginEnabled } = await import("../host/pi-resources/marketplace");
+      const { setPluginEnabled } = await import("../host/piResources/marketplace");
       await setPluginEnabled(pluginName, action.type === "enable");
       return agentHost.setPluginEnabled(pluginName, action.type === "enable");
     }
@@ -251,14 +218,6 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     throw new Error(`unsupported plugin action: ${action.type ?? "unknown"}`);
   });
 
-   
-   
-   
-   
-   
-   
-   
-   
   wrapIpcHandler("extension:needs-review-state", async () => {
     return summarizeNeedsReviewState(getNeedsReviewGate().snapshot());
   });
@@ -267,10 +226,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     const id = requiredString(input.id, "id");
     const gate = getNeedsReviewGate();
     if (gate.gate({ id }) !== "pending") {
-       
-       
-       
-       
+
       return { ok: true, id, state: gate.gate({ id }), summary: summarizeNeedsReviewState(gate.snapshot()) };
     }
     gate.approve(id);

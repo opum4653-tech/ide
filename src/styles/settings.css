@@ -1,4 +1,9 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/settings.css
  *  Styles: Settings modal/page navigation, model provider configuration forms, account/billing sections, and preference controls.
  *  Controllers / Consumers: src/styles/globals.css; src/ninide/workbench/ui/ninide-ui-settings.
@@ -32,7 +37,7 @@
 .settings-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.56);
+  background: color-mix(in srgb, var(--wb-text-strong) 45%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -109,20 +114,23 @@
 .settings-modal--page .settings-navigation {
   padding-top: 34px;
 }
-.settings-modal--page .settings-section__body {
+.settings-modal--page .settings-section__body,
+.settings-modal--page .models-settings-panel__card {
   gap: 0;
   overflow: hidden;
+  background: var(--wb-card-bg);
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-composer-radius);
+}
+.settings-modal--page .settings-row,
+.settings-modal--page .models-settings-panel__card-row {
+  padding: 14px 18px;
   background: transparent;
-  border: 0;
   border-radius: 0;
 }
-.settings-modal--page .settings-row {
-  padding: 16px 18px;
-  background: transparent;
-  border-radius: 0;
-}
-.settings-modal--page .settings-row + .settings-row {
-  border-top: 1px solid var(--wb-border-subtle);
+.settings-modal--page .settings-row + .settings-row,
+.settings-modal--page .models-settings-panel__card-row + .models-settings-panel__card-row {
+  border-top: 1px solid var(--wb-border-default);
 }
 .settings-navigation {
   list-style: none;
@@ -343,17 +351,22 @@
 }
 
 .models-settings-panel__card {
-  background: var(--wb-bg-tertiary, #f9fafb);
-  border-radius: 4px;
-  margin-bottom: 12px;
+  background: var(--wb-card-bg);
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-composer-radius);
+  overflow: hidden;
+  margin-bottom: 14px;
 }
 .models-settings-panel__card-row {
-  padding: 12px;
-  border-radius: 4px;
+  padding: 14px 18px;
+  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.models-settings-panel__card-row + .models-settings-panel__card-row {
+  border-top: 1px solid var(--wb-border-default);
 }
 .models-settings-panel__card-left {
   display: flex;
@@ -399,18 +412,10 @@
   padding-right: 0;
 }
 .settings-modal--page .models-settings-panel__empty {
-  padding: 20px 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-.settings-modal--page .models-settings-panel__card {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-.settings-modal--page .models-settings-panel__card-row {
-  padding: 16px 0;
+  padding: 20px 18px;
+  background: var(--wb-card-bg);
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-composer-radius);
 }
 .models-settings-panel__empty-title {
   font-size: 14px;

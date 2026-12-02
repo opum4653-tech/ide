@@ -1,22 +1,14 @@
- 
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow } from "electron";
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { piHome } from "../host/host-modules/_host-paths";
- 
- 
- 
- 
- 
+import { piHome } from "../host/hostModules/hostPaths";
+
 import {
   agentHost,
   agentHostReady,
@@ -24,20 +16,18 @@ import {
   bindRendererEventEmitter,
   bindRendererEventEmitterFn,
   ensureAgentHostLoaded,
-} from "./agent-host-proxy";
+} from "./agentHostProxy";
 
- 
- 
 export { agentHostReady, bindAgentHost, bindRendererEventEmitterFn, ensureAgentHostLoaded };
 
-import { getActiveHarnessServer, getHarnessServerAddress } from "../harness/harness-server";
+import { getActiveHarnessServer, getHarnessServerAddress } from "../harness/harnessServer";
 import { dispatchMainNotifications } from "../notifications";
 import { createRpcId, parseRpcMessage, rpcError, rpcValue, RpcId, serverResponse, validateRpcRequestPayload, type ClientRequest } from "@ninide/plugin-host";
-import { hashPluginContent } from "../../../packages/runtime/ninide-plugin-host/src/plugin-security";
-import { registerPluginHashIpc } from "../plugin-hash";
-import { remoteRequestFromHarnessRequest } from "../harness/harness-remote-request";
-import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseek-runtime";
-import { describeTypertCatalog } from "../host/typert-catalog";
+import { hashPluginContent } from "../../../packages/runtime/pluginHost/src/pluginSecurity";
+import { registerPluginHashIpc } from "../pluginHash";
+import { remoteRequestFromHarnessRequest } from "../harness/harnessRemoteRequest";
+import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
+import { describeTypertCatalog } from "../host/typertCatalog";
 import {
   addSkill,
   forkSession,
@@ -49,15 +39,15 @@ import {
   removeSkill,
   searchSessions,
   toggleSkill,
-} from "../host/pi-resources";
-import { paginateHistoryEntries as paginateHistory } from "../host/host-modules/pagination";
-import { casdoorAuth } from "../casdoor/casdoor-auth";
-import { casdoorAudit } from "../casdoor/casdoor-audit";
-import { casdoorResources } from "../casdoor/casdoor-resources";
-import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor/weknora-client";
+} from "../host/piResources";
+import { paginateHistoryEntries as paginateHistory } from "../host/hostModules/pagination";
+import { casdoorAuth } from "../casdoor/casdoorAuth";
+import { casdoorAudit } from "../casdoor/casdoorAudit";
+import { casdoorResources } from "../casdoor/casdoorResources";
+import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor/weknoraClient";
 import { hasCasdoorCapability } from "@ninide/auth-casdoor";
-import { sendSafe } from "../collaboration/send-safe";
-import { createPiStreamTransport } from "../pi-stream-transport";
+import { sendSafe } from "../collaboration/sendSafe";
+import { createPiStreamTransport } from "../piStreamTransport";
 import {
 	listCasdoorGroups,
 	listCasdoorOrganizations,
@@ -104,14 +94,14 @@ import {
 	type CasdoorOrganizationInput,
 	type CasdoorGroupInput,
 	type CasdoorRuleInput,
-} from "../casdoor/casdoor-management";
+} from "../casdoor/casdoorManagement";
 import {
   rendererList,
   rendererRead,
   rendererRemove,
   rendererWriteVersioned,
-} from "../storage/renderer-storage";
-import { loadCollaborationBootstrap, loadTaskBootstrap, loadWorkspaceBootstrap, recentStorageMetrics } from "../storage/workspace-bootstrap";
+} from "../storage/rendererStorage";
+import { loadCollaborationBootstrap, loadTaskBootstrap, loadWorkspaceBootstrap, recentStorageMetrics } from "../storage/workspaceBootstrap";
 import { closeStorage, openStorage } from "@ninide/storage";
 import {
 	absolutePath,
@@ -160,24 +150,20 @@ import { registerAgentsIpc } from "./agents";
 import { registerConnectorsIpc } from "./connectors";
 import { registerMiscIpc } from "./misc";
 import { registerMemoryIpc } from "./memory";
-import { killAllTerminalSessions, registerTerminalPanelIpc } from "./terminal-panel";
+import { killAllTerminalSessions, registerTerminalPanelIpc } from "./terminalPanel";
 import { registerAutomationIpc } from "./automations";
 import { registerArtifactsIpc } from "./artifacts";
-import { registerGitPanelIpc } from "./git-panel";
+import { registerGitPanelIpc } from "./gitPanel";
+import { registerRepoMapIpc } from "./repomap";
+import { registerCheckpointsIpc } from "./checkpoints";
+import { registerCustomCommandsIpc } from "./customCommands";
 import { registerAuditIpc } from "./audit";
-import { registerDataDirIpc } from "./data-dir";
-import { registerAgentPathsIpc } from "./agent-paths";
- 
- 
- 
- 
+import { registerDataDirIpc } from "./dataDir";
+import { registerAgentPathsIpc } from "./agentPaths";
+
 import { app } from "electron";
 
- 
- 
- 
-import { registerPiBridgeIpc } from "../host/pi-bridge";
-
+import { registerPiBridgeIpc } from "../host/piBridge";
 
 function rpcPayload(value: unknown): RecordValue {
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("RPC payload must be an object");
@@ -236,11 +222,7 @@ function uiInteractionValue(value: unknown, method: string): string | boolean | 
 export async function dispatchTypedRpc(request: ClientRequest, source: "renderer" | "harness" = "renderer"): Promise<unknown> {
   validateRpcRequestPayload(request.method, request.payload);
 	const payload = rpcPayload(request.payload);
-	 
-	 
-	 
-	 
-	 
+
 	await ensureAgentHostLoaded();
 		switch (request.method) {
 		case "host.describe":
@@ -492,10 +474,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			await agentHost.reloadMcp();
 			return mcpList(agentHost.getCwd());
 		}
-		 
-		 
-		 
-		 
+
 		case "capability.plugins": {
 			const action = enumValue(payload.action, "action", ["list", "inventory", "readiness", "reload", "set-enabled"] as const);
 			if (action === "list") return agentHost.listPlugins();
@@ -515,7 +494,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		case "capability.snapshot": {
 			const sessionId = payload.sessionId === undefined ? agentHost.getSession()?.sessionId : requiredString(payload.sessionId, "sessionId");
 			const context = agentHost.getContext();
-			const permission = (await import("../host/agent-permission-bridge")).agentPermissionBridge;
+			const permission = (await import("../host/agentPermissionBridge")).agentPermissionBridge;
 			const [catalog, rules, mode, plugins, pluginInventory, resources, mcp, commands] = await Promise.all([
 				agentHost.providerCatalog(),
 				permission.readRules(),
@@ -615,7 +594,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		}
 		case "capability.collaboration": {
 			const action = enumValue(payload.action, "action", ["snapshot", "propose-task", "ack-inbox"] as const);
-			const { collaborationRuntime } = await import("../collaboration/collaboration-runtime");
+			const { collaborationRuntime } = await import("../collaboration/collaborationRuntime");
 			if (action === "snapshot") return collaborationRuntime.snapshot();
 			if (action === "propose-task") return collaborationRuntime.proposeTask({
 				title: requiredString(payload.title, "title"),
@@ -634,7 +613,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 				"a2a-card", "a2a-submit", "a2a-get",
 				"federated-grants", "federated-grant-issue", "federated-grant-revoke",
 			] as const);
-			const { collaborationRuntime } = await import("../collaboration/collaboration-runtime");
+			const { collaborationRuntime } = await import("../collaboration/collaborationRuntime");
 			if (action === "snapshot") return collaborationRuntime.snapshot();
 			if (action === "propose") return collaborationRuntime.proposeCollaboration({ mode: enumValue(payload.mode, "mode", ["personal", "organization", "network"] as const), title: requiredString(payload.title, "title"), objective: requiredString(payload.objective, "objective"), capability: payload.capability === undefined ? undefined : requiredString(payload.capability, "capability"), projectId: payload.projectId === undefined ? undefined : requiredString(payload.projectId, "projectId") });
 			if (action === "org-member") return collaborationRuntime.addOrganizationMember({ id: requiredString(payload.id, "id"), handle: requiredString(payload.handle, "handle"), displayName: requiredString(payload.displayName, "displayName"), ownerUserId: requiredString(payload.ownerUserId, "ownerUserId"), role: payload.role === undefined ? undefined : enumValue(payload.role, "role", ["owner", "admin", "member", "auditor"] as const) });
@@ -674,9 +653,9 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 					expiresAt: requiredString(payload.expiresAt, "expiresAt"),
 				});
 				if (action === "federated-grant-revoke") return collaborationRuntime.revokeFederatedRoomGrant(requiredString(payload.grantId, "grantId"));
-			if (action === "a2a-card") { const { createA2ARuntimeFacade } = await import("../collaboration/a2a-runtime-adapter"); return createA2ARuntimeFacade(collaborationRuntime).getAgentCard(); }
-			if (action === "a2a-get") { const { createA2ARuntimeFacade } = await import("../collaboration/a2a-runtime-adapter"); return createA2ARuntimeFacade(collaborationRuntime).getTask(requiredString(payload.taskId, "taskId")); }
-			const { createA2ARuntimeFacade } = await import("../collaboration/a2a-runtime-adapter");
+			if (action === "a2a-card") { const { createA2ARuntimeFacade } = await import("../collaboration/a2aRuntimeAdapter"); return createA2ARuntimeFacade(collaborationRuntime).getAgentCard(); }
+			if (action === "a2a-get") { const { createA2ARuntimeFacade } = await import("../collaboration/a2aRuntimeAdapter"); return createA2ARuntimeFacade(collaborationRuntime).getTask(requiredString(payload.taskId, "taskId")); }
+			const { createA2ARuntimeFacade } = await import("../collaboration/a2aRuntimeAdapter");
 			return createA2ARuntimeFacade(collaborationRuntime).submitTask(payload as never);
 		}
 		case "capability.clipboard": {
@@ -686,7 +665,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			return { written: true as const };
 		}
 		case "capability.permission": {
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agent-permission-bridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
 			const action = enumValue(payload.action, "action", ["mode", "rules"] as const);
 			if (action === "mode") return permissionHandlers.readMode();
 			return permissionHandlers.readRules();
@@ -723,16 +702,9 @@ export async function dispatchHarnessRpc(request: ClientRequest, context: DeepSe
 	}
 }
 
-
- 
-
-
-
-
-
 export async function registerIpc(getWindow: () => BrowserWindow | null): Promise<void> {
 	const pendingServerRequests = new Map<string, { method: string; timer: ReturnType<typeof setTimeout> }>();
-	void import("../collaboration/collaboration-runtime").then(({ collaborationRuntime }) => {
+	void import("../collaboration/collaborationRuntime").then(({ collaborationRuntime }) => {
 		collaborationRuntime.onUpdate((update) => {
 			const win = getWindow();
 			if (!win || win.isDestroyed()) return;
@@ -765,10 +737,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		piStream.attach(win);
 		return { attached: true };
 	});
-	 
-	 
-	 
-	 
+
 	if (process.env.NINIDE_STREAM_SMOKE === "1") {
 		ipcMain.handle("stream-smoke:publish", (_event, payload) => {
 			piStream.publish(payload);
@@ -807,10 +776,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		"experts_default_root", "experts_list_roots", "experts_load", "experts_thumbnail", "experts_image_bytes", "experts_read_agent_prompt", "experts_link_agents", "pi_set_session_expert", "pi_clear_session_expert", "workbuddy_import_preview", "workbuddy_import_confirm", "workbuddy_import_status", "workbuddy_import_rollback",
 		"permission_list", "permission_save", "permission:get-scope", "permission:set-scope",
 		"policy:get", "policy:save", "notify-channels:list", "notify-channels:save", "notify:dispatch", "knowledge-sources:list", "knowledge-sources:save", "storage-sources:list", "storage-sources:save",
-		 
-		 
-		 
-		 
+
 		"plugins_list", "plugins_action", "marketplace_list", "marketplace_action",
 	]) ipcMain.removeHandler(channel);
 	for (const channel of [
@@ -826,9 +792,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	});
 	ipcMain.handle("dsh:remote-unregister", async (_e, args: unknown) => {
 		const input = recordValue(args, "DeepSeek remote unregister payload");
-		 
-		 
-		 
+
 		const packageName = input.package === undefined
 			? requiredString(input.packageName, "packageName")
 			: requiredString(input.package, "package");
@@ -878,89 +842,34 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	const bindAgentEventBridge = async (): Promise<void> => {
 		await ensureAgentHostLoaded();
 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
-	 
 		agentHost.onEvent((event: any) => {
 		const win = getWindow();
 		if (!win || win.isDestroyed()) return;
 		const contents = win.webContents;
 		const sessionId = (event as { sessionId?: string }).sessionId ?? agentHost.getSession()?.sessionId ?? "";
 		emitServerRequest("session.event", event, "event");
-		 
-		 
-		 
-		 
-		 
-		 
-		 
+
 		win.webContents.send("ninide://agent-event", event);
 		const payload = event as unknown as Record<string, any>;
-		 
-		 
-		 
+
 		if (payload.type === "tool_execution_start") {
 			const update = { sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [] };
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
 		}
-		 
-		 
-		 
-		 
-		 
-		 
-		 
+
 		if (payload.type === "tool_execution_update") {
 			const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, update: { partial: true, partialResult: payload.partialResult } };
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
 		}
 		if (payload.type === "tool_execution_end") {
-			 
-			 
-			 
+
 			const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, status: payload.isError ? "failed" : "completed", content: payload.result !== undefined ? [{ type: "text", text: typeof payload.result === "string" ? payload.result : JSON.stringify(payload.result) }] : [] };
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
 		}
-		 
-		 
-		 
-		 
+
 	});
 	agentHost.onPluginEvent((event: any) => {
 		const win = getWindow();
@@ -992,9 +901,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 			piStream.publish(payload);
 			if (win) sendSafe(win, channel, payload);
 		} else {
-			 
-			 
-			 
+
 			piStream.flush();
 			if (win) sendSafe(win, channel, payload);
 		}
@@ -1005,12 +912,8 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		console.error("[ninide-ipc] agent event bridge bind failed", error);
 	});
 
-	 
-	 
-	 
-	 
 	ipcMain.handle("collaboration:snapshot", async () => {
-		const { collaborationRuntime } = await import("../collaboration/collaboration-runtime");
+		const { collaborationRuntime } = await import("../collaboration/collaborationRuntime");
 		await ensureAgentHostLoaded();
 		const resources = await agentHost.resourceInventory();
 		collaborationRuntime.setCapabilityCards([
@@ -1076,46 +979,6 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		};
 	});
 
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-	 
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-	 
-
-
-	 
 	registerCasdoorIpc(getWindow);
 	registerStorageIpc(getWindow);
 	registerEmailIpc(getWindow);
@@ -1151,43 +1014,53 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 			return mod.folderTrustHandlers.isTrusted(cwd);
 		},
 	});
+	const resolveTrusted = async (cwd: string) => {
+		const mod = await import("@ninide/folder-trust");
+		if (!mod.getFolderTrustStore()) {
+			mod.mountFolderTrust({ storagePath: join(piHome(), "folder-trust.json") });
+		}
+		return mod.folderTrustHandlers.isTrusted(cwd);
+	};
+	registerRepoMapIpc({
+		getTrustedRoot: () => agentHost.getCwd() ?? null,
+		isTrustedCwd: resolveTrusted,
+	});
+	registerCheckpointsIpc({
+		getTrustedRoot: () => agentHost.getCwd() ?? null,
+		isTrustedCwd: resolveTrusted,
+	});
+	registerCustomCommandsIpc();
 	registerAutomationIpc({
 		ensureAgentHost: async () => { await ensureAgentHostLoaded(); },
 		agentHost: agentHost as never,
 	});
 	registerMiscIpc(getWindow);
 
-	 
 	registerAuditIpc(getWindow);
 
-	 
 	registerDataDirIpc();
 
-	 
-	 
-	 
 	registerAgentPathsIpc();
 
-	 
 	registerPiBridgeIpc();
 
-	 
-	 
-	 
-	 
+	void import("../lsp/serverManager").then(({ registerLspIpcChannel }) => {
+		registerLspIpcChannel(() => agentHost.getCwd() ?? process.cwd());
+	});
+	void import("./mentionProviders").then(({ registerMentionIpcChannel }) => {
+		registerMentionIpcChannel(() => agentHost.getCwd() ?? process.cwd());
+	});
+	void import("./editorAi").then(({ registerEditorAiIpcChannel }) => {
+		registerEditorAiIpcChannel(
+			() => agentHost.getCwd() ?? process.cwd(),
+			() => agentHost.getSession()?.sessionId,
+		);
+	});
+
 	const dataDir = app.getPath("userData");
-	 
-	 
-	 
-	 
-	 
+
 	const _meta = { hostVersion: app.getVersion() };
 	void _meta;
-	 
-	 
-	 
-	 
-	 
-	 
+
 	registerPluginHashIpc(hashPluginContent);
 }

@@ -21,11 +21,10 @@
   },
   "permission": {
     "modes": {
-      "default": "Always Ask",
-      "acceptEdits": "Auto-edit Files",
-      "dontAsk": "Trusted Tools",
-      "plan": "Plan Mode",
-      "bypassPermissions": "Super Agent"
+      "agent": "Agent",
+      "plan": "Plan",
+      "debug": "Debug",
+      "ask": "Ask"
     },
     "descriptions": {
       "bypassPermissions": "Run every tool call without any approval prompt."

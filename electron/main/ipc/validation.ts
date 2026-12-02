@@ -1,13 +1,11 @@
- 
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import { readPolicyConfig } from "../host/pi-resources";
+import { readPolicyConfig } from "../host/piResources";
 import {
 	WorkspaceInvalidPathError,
 	WorkspaceMoveInvalidError,
@@ -15,13 +13,12 @@ import {
 	WorkspaceOrderInvalidError,
 	WorkspaceTitleInvalidError,
 	WorkspaceUnknownSessionError,
-} from "../deepseek/deepseek-runtime";
+} from "../deepseek/deepseekRuntime";
 
 export type RecordValue = Record<string, unknown>;
 export type PublicPermissionMode = (typeof permissionModes)[number];
 export type WorkspaceIpcError = Error & { code?: string; details?: Record<string, unknown> };
-export const permissionModes = ["default", "acceptEdits", "dontAsk", "plan", "bypassPermissions"] as const;
-
+export const permissionModes = ["agent", "plan", "debug", "ask"] as const;
 
 export function throwWorkspaceIpcError(error: unknown, details: Record<string, unknown> = {}): never {
 	const source = error instanceof Error ? error : new Error(String(error));
@@ -140,30 +137,9 @@ export function absolutePath(value: unknown, label: string): string {
 	return result;
 }
 
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export function dialogDefaultPath(value: unknown, label: string): string | undefined {
 	if (value === undefined || value === null) return undefined;
-	 
-	 
-	 
+
 	if (typeof value !== "string") throw new Error(`${label} must be a string`);
 	const raw = value.trim();
 	if (!raw) return undefined;
@@ -370,11 +346,8 @@ export function saveDialogOptions(value: unknown): Electron.SaveDialogOptions {
 	};
 }
 
- 
- 
-
 export function publicPermissionMode(value: unknown, label = "permission mode"): PublicPermissionMode {
-		return enumValue(value, label, permissionModes);
+		return enumValue(fromPiPermissionMode(value), label, permissionModes);
 }
 
 export function toPiPermissionMode(mode: PublicPermissionMode): PublicPermissionMode {
@@ -383,35 +356,25 @@ export function toPiPermissionMode(mode: PublicPermissionMode): PublicPermission
 
 export function fromPiPermissionMode(mode: unknown): PublicPermissionMode {
 		switch (mode) {
+			case "agent":
+			case "plan":
+			case "debug":
+			case "ask":
+				return mode;
 			case "default":
+				return "ask";
 			case "acceptEdits":
 			case "dontAsk":
-			case "plan":
 			case "bypassPermissions":
-				return mode as PublicPermissionMode;
+				return "agent";
 			default:
-				return "default";
+				return "agent";
 		}
 }
 
 export function optionalCwd(input: RecordValue, label = "cwd"): string | undefined {
 		return input[label] === undefined || input[label] === null ? undefined : absolutePath(input[label], label);
 }
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 export function resolvedCwd(input: RecordValue, fallback: () => string, label = "cwd"): string {
 	return optionalCwd(input, label) ?? fallback();
@@ -432,19 +395,10 @@ export function permissionRules(value: unknown): Array<{ action: "allow" | "deny
 		};
 	});
 }
- 
- 
- 
- 
- 
- 
 
 export const NINIDE_MAX_IMAGE_BYTES = 16 * 1024 * 1024;
 
- 
 export const NINIDE_MAX_FILE_BYTES = 8 * 1024 * 1024;
-
- 
 
 const SUPPORTED_FILE_MIME = /^(application\/pdf|text\/(plain|markdown|csv|html|xml)|application\/(json|xml|yaml)|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))$/i;
 
@@ -469,9 +423,6 @@ export function promptImagePart(
 		...(input.name === undefined ? {} : { name: requiredString(input.name, `${label}.name`) }),
 	};
 }
-
- 
-
 
 export function promptFilePart(
 	input: RecordValue,
@@ -536,8 +487,6 @@ export function optionalPromptContent(
 	if (value === undefined || value === null) return undefined;
 	return promptContent(value, label);
 }
-
- 
 
 export type NinIDEThinkingLevel = "off" | "low" | "medium" | "high";
 

@@ -1,49 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import {
   useCallback,
@@ -53,7 +11,7 @@ import {
   type MutableRefObject,
 } from "react";
 import type { SessionUpdate } from "@ninide/shared-types";
-import type { PiEventDelivery } from "@/lib/agent/pi-client";
+import type { PiEventDelivery } from "@/lib/agent/piClient";
 import {
   subscribePiEvents,
   dispatchPiEvent,
@@ -72,49 +30,34 @@ import {
   multiSurfaceSessionAcquire,
   multiSurfaceSessionRelease,
   type SurfaceEventLogReplayResponse,
-} from "@/lib/agent/pi-client";
-import { isElectronBridgeUnavailable } from "@/lib/platform/electron-api";
-import { APP_BRAND_NAME } from "@/lib/platform/app-version";
-import { createPiEventReplayCoordinator, detectReplayCoverageGap } from "@/lib/agent/pi-event-replay";
-import { useSessionStore } from "@/stores/session-store";
-import { useSessionsStore } from "@/stores/sessions-store";
-import { usePermissionStore } from "@/stores/permission-store";
-import { useQuestionStore } from "@/stores/question-store";
-import { useSubagentStore } from "@/stores/subagent-store";
-import { useMessageQueueStore, hasActiveItems } from "@/stores/message-queue-store";
-import { useProjectsStore } from "@/stores/projects-store";
-import { dispatchNotification } from "@/lib/notify/notify-channels";
-import { reportEvent } from "@/lib/telemetry/telemetry-contract";
-import { recordUsage, loadUsage, loadQuotaConfig } from "@/lib/billing/usage-quota";
-import { createUpdateCoalescer, type UpdateCoalescer } from "@/lib/stream/update-coalescer";
-import { friendlyError, formatPiError } from "@/lib/platform/error-format";
-import { abandonInFlightStream } from "@/lib/agent/abandon-stream";
+} from "@/lib/agent/piClient";
+import { isElectronBridgeUnavailable } from "@/lib/platform/electronApi";
+import { APP_BRAND_NAME } from "@/lib/platform/appVersion";
+import { createPiEventReplayCoordinator, detectReplayCoverageGap } from "@/lib/agent/piEventReplay";
+import { useSessionStore } from "@/stores/sessionStore";
+import { useSessionsStore } from "@/stores/sessionsStore";
+import { usePermissionStore } from "@/stores/permissionStore";
+import { useQuestionStore } from "@/stores/questionStore";
+import { useSubagentStore } from "@/stores/subagentStore";
+import { useMessageQueueStore, hasActiveItems } from "@/stores/messageQueueStore";
+import { useProjectsStore } from "@/stores/projectsStore";
+import { dispatchNotification } from "@/lib/notify/notifyChannels";
+import { reportEvent } from "@/lib/telemetry/telemetryContract";
+import { recordUsage, loadUsage, loadQuotaConfig } from "@/lib/billing/usageQuota";
+import { createUpdateCoalescer, type UpdateCoalescer } from "@/lib/stream/updateCoalescer";
+import { friendlyError, formatPiError } from "@/lib/platform/errorFormat";
+import { abandonInFlightStream } from "@/lib/agent/abandonStream";
 import { withTrace, createRendererLogger } from "@ninide/logging-renderer";
 import type {
   PermissionRequest,
   SubagentLiveEvent,
 } from "@ninide/shared-types";
-import type { QuestionRequest } from "@/stores/question-store";
+import type { QuestionRequest } from "@/stores/questionStore";
 
 const appLogger = createRendererLogger({
   devMode: ((typeof import.meta !== "undefined" && (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV) || false),
   name: "useAgentSession",
 });
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 export function acceptTextShape(
   shapeRef: { current: string | null },
@@ -127,7 +70,6 @@ export function acceptTextShape(
   return shapeRef.current === partType;
 }
 
- 
 function isStreamDebugEnabled(): boolean {
   if (typeof localStorage === "undefined") return false;
   try { return localStorage.getItem("ninide.debug.stream") === "1"; }
@@ -145,14 +87,6 @@ export type ExtensionUiBySessionValue = {
   toolsExpanded?: boolean;
 };
 
- 
-
-
-
-
-
-
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySetter = (value: any) => void;
 
@@ -167,26 +101,16 @@ export interface UseAgentSessionOptions {
   setWorkspaces: AnySetter;
   setTheme: AnySetter;
 
-   
-
-
   setToast: (msg: string, opts?: any) => void;
-
-   
-
 
   extensionTextBySessionRef: MutableRefObject<Record<string, string>>;
 
-   
   refreshModels: () => Promise<void>;
 
-   
   notifyBridgeUnavailable: () => void;
 
-   
   handleAgentDied: (payload: { reason: string }) => void;
 
-   
   cwdRef: MutableRefObject<string>;
   currentModelIdRef: MutableRefObject<string | undefined>;
 }
@@ -198,22 +122,9 @@ export interface UseAgentSessionReturn {
   restoreTruncation: (sessionId: string) => Promise<void>;
   advanceSince: (eventId: string) => void;
   reconnect: () => Promise<SurfaceEventLogReplayResponse | null>;
-   
-
 
   resubscribe: () => Promise<void>;
 }
-
- 
-
-
-
-
-
-
-
-
-
 
 export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessionReturn {
   const {
@@ -302,43 +213,23 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     };
   }, [useSessionStore((state) => state.sessionId)]);
 
-
-   
-   
   const setToastRef = useRef(setToast);
   setToastRef.current = setToast;
 
-   
   const refreshModelsRef = useRef(refreshModels);
   refreshModelsRef.current = refreshModels;
 
-   
   const handleAgentDiedRef = useRef(handleAgentDied);
   handleAgentDiedRef.current = handleAgentDied;
 
-   
   const updateCoalescerRef = useRef<UpdateCoalescer<SessionUpdate & { __sessionId?: string }> | null>(null);
 
-   
-   
   const piUnlistenRef = useRef<(() => void) | null>(null);
    
   const piReplayRef = useRef(createPiEventReplayCoordinator());
 
-   
-   
-   
-   
-   
-   
-   
   const abortedRef = useRef(false);
 
-   
-   
-   
-   
-   
   const STREAMING_WATCHDOG_MS = 15_000;
   const streamingWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetStreamingWatchdog = () => {
@@ -346,25 +237,17 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       clearTimeout(streamingWatchdogRef.current);
     }
     streamingWatchdogRef.current = setTimeout(() => {
-       
-       
-       
-       
+
       streamingWatchdogRef.current = null;
       const store = useSessionStore.getState();
       if (!store.streaming) return;
       // eslint-disable-next-line no-console
       console.warn("[NinIDE] streaming watchdog 15s timeout — finalising orphan message");
-       
-       
-       
-      void import("@/lib/agent/abandon-stream").then(({ abandonInFlightStream }) => {
+
+      void import("@/lib/agent/abandonStream").then(({ abandonInFlightStream }) => {
         const sid = store.sessionId;
         if (sid) {
-           
-           
-           
-           
+
           abandonInFlightStream({
             sessionId: sid,
             reason: "watchdog-15s",
@@ -377,9 +260,6 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       });
     }, STREAMING_WATCHDOG_MS);
   };
-   
-
-
 
   const textShapeRef = useRef<string | null>(null);
    
@@ -392,9 +272,6 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     }
   };
 
-   
-   
-   
   const buildHandlersRef = useRef<() => Parameters<typeof subscribePiEvents>[0]>(() => {
     return {
       onUpdate: (u: unknown) => {
@@ -402,8 +279,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         updateCoalescerRef.current?.push(u as SessionUpdate & { __sessionId?: string });
       },
       onPermission: (p: { sessionId: string; options?: { title?: string }[] }) => {
-         
-         
+
         reportEvent("permission_request", "warn", { sessionId: p.sessionId });
         usePermissionStore.getState().request(p as unknown as PermissionRequest);
         void notificationAppend(
@@ -416,33 +292,37 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       },
       onComplete: (p: { sessionId: string; stopReason?: string; errorMessage?: string; usage?: { promptTokens?: number; completionTokens?: number } }) => {
         if (p.stopReason === "error" || p.stopReason === "rate_limit") {
-           
-           
-           
+
           console.warn("[NinIDE] pi turn completed with failure stopReason", p);
-           
-           
-           
+
           const rawDetail = p.errorMessage ?? "";
           const code = rawDetail ? inferErrorCodeSafe(rawDetail) : p.stopReason === "rate_limit" ? "rate_limit_error" : undefined;
           const bannerMsg =
             formatPiError(rawDetail) ??
-            (rawDetail ? `本轮执行出错：${rawDetail}` : "本轮执行出错，请重试。");
-          useSessionStore.getState().setError(bannerMsg);
+            (rawDetail ? `Turn failed: ${rawDetail}` : "Turn failed. Please retry.");
           reportEvent("turn_error", "error", { sessionId: p.sessionId, stopReason: p.stopReason });
-          clearStreamingWatchdog();
-          abortedRef.current = true;
-          useSessionStore.getState().abandonStreamingMessage(
-            rawDetail || "本轮执行出错",
-            { message: rawDetail || "本轮执行出错", ...(code ? { code } : {}) },
-          );
-          useSessionStore.getState().setStreaming(false);
-          textShapeRef.current = null;
-          thoughtShapeRef.current = null;
+          const currentSessionId = useSessionStore.getState().sessionId;
+          if (!currentSessionId || !p.sessionId || p.sessionId === currentSessionId) {
+            clearStreamingWatchdog();
+            abortedRef.current = true;
+            const hasConversationTurn = useSessionStore.getState().messages.length > 0;
+            if (hasConversationTurn) {
+              useSessionStore.getState().abandonStreamingMessage(
+                rawDetail || "Turn failed",
+                { message: rawDetail || "Turn failed", ...(code ? { code } : {}) },
+              );
+              useSessionStore.getState().setError(null);
+            } else {
+              useSessionStore.getState().setError(bannerMsg);
+            }
+            useSessionStore.getState().setStreaming(false);
+            textShapeRef.current = null;
+            thoughtShapeRef.current = null;
+          }
           useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "completed" });
           void notificationAppend(
             "turn_error",
-            `会话失败（${(rawDetail || p.stopReason || "error").slice(0, 80)}）`,
+            `Turn failed (${(rawDetail || p.stopReason || "error").slice(0, 80)})`,
             undefined,
             p.sessionId,
             "warn",
@@ -452,57 +332,21 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         reportEvent("session_complete", "info", { sessionId: p.sessionId, stopReason: p.stopReason });
         const currentSessionId = useSessionStore.getState().sessionId;
         if (currentSessionId && p.sessionId && p.sessionId !== currentSessionId) return;
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
+
         const preState = useSessionStore.getState();
         if (!preState.streaming && !preState.streamingMessageId) return;
-         
-         
-         
+
         clearStreamingWatchdog();
         abortedRef.current = true;
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
+
         useSessionStore.getState().finishStreamingMessage({
           modelId: currentModelIdRef.current,
           outputTokens: p.usage?.completionTokens,
-           
-           
+
           inputTokens: p.usage?.promptTokens,
         });
         useSessionStore.getState().setStreaming(false);
-         
-         
-         
+
         textShapeRef.current = null;
         thoughtShapeRef.current = null;
         useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "completed" });
@@ -526,22 +370,13 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
           level: "info",
           sessionId: p.sessionId,
         }).catch(() => {   });
-         
-         
+
         const q = useMessageQueueStore.getState().getQueue(p.sessionId);
         if (hasActiveItems(q)) {
           const next = useMessageQueueStore.getState().shiftNext(p.sessionId);
           if (next) {
             useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "working" });
-             
-             
-             
-             
-             
-             
-             
-             
-             
+
             const isFocused = useSessionStore.getState().sessionId === p.sessionId;
             if (isFocused) {
               useSessionStore.getState().pushOptimisticUser(next.text);
@@ -634,18 +469,14 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         );
       },
       onQuestion: (q: unknown) => {
-         
-         
-         
+
         useQuestionStore.getState().request(q as unknown as QuestionRequest);
       },
       onAgentDied: (payload: { reason: string }) => {
         handleAgentDiedRef.current(payload);
       },
       onSubagent: (e: unknown) => {
-         
-         
-         
+
         useSubagentStore.getState().applyEvent(e as SubagentLiveEvent);
       },
       onTurnError: (e: { traceId?: string; sessionId: string; kind: string; detail?: string }) => {
@@ -653,46 +484,34 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         log.warn("pi://turn-error", { msg: "pi.turn-error.received", traceId: e.traceId, sessionId: e.sessionId, kind: e.kind });
         const currentSessionId = useSessionStore.getState().sessionId;
         if (currentSessionId && e.sessionId && e.sessionId !== currentSessionId) return;
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
+
         const rawDetail = e.detail ?? "";
         const inferredCode = rawDetail ? inferErrorCodeSafe(rawDetail) : undefined;
         const code = inferredCode ?? (e.kind === "rate_limit" ? "rate_limit_error" : undefined);
         const bannerMsg =
           formatPiError(rawDetail) ??
           (e.kind === "rate_limit"
-            ? "API 速率限制已触发（执行工具期间）。请等待 1-2 分钟后重试，或缩短对话上下文（新建会话）。"
+            ? "Rate limit reached while running tools. Wait 1-2 minutes and retry or start a shorter chat."
             : rawDetail
-              ? `本轮执行出错：${rawDetail}`
-              : "本轮执行出错，请重试。");
-        useSessionStore.getState().setError(bannerMsg);
+              ? `Turn failed: ${rawDetail}`
+              : "Turn failed. Please retry.");
         reportEvent("turn_error", "error", { sessionId: e.sessionId, kind: e.kind });
-         
-         
-         
-         
-         
-         
+
         const cardMessage =
           rawDetail ||
           (e.kind === "rate_limit"
-            ? "API 速率限制已触发（执行工具期间）。"
-            : "本轮执行出错，请重试。");
-        abandonInFlightStream({
-          sessionId: e.sessionId,
-          reason: `turn-error: ${e.kind ?? "error"}`,
-          error: { message: cardMessage, ...(code ? { code } : {}) },
-        });
+            ? "Rate limit reached while running tools."
+            : "Turn failed. Please retry.");
+        if (useSessionStore.getState().messages.length > 0) {
+          abandonInFlightStream({
+            sessionId: e.sessionId,
+            reason: `turn-error: ${e.kind ?? "error"}`,
+            error: { message: cardMessage, ...(code ? { code } : {}) },
+          });
+          useSessionStore.getState().setError(null);
+        } else {
+          useSessionStore.getState().setError(bannerMsg);
+        }
       },
       onExtensionUi: (event: { sessionId?: string; method: string; key?: string; text?: string; statusKey?: string; widgetKey?: string; widgetLines?: string[]; widgetPlacement?: string; content?: string[]; statusText?: string; message?: string; visible?: boolean; options?: unknown; label?: string; expanded?: boolean; title?: string; theme?: string; value?: string }) => {
         const sid = event.sessionId ?? useSessionStore.getState().sessionId;
@@ -703,10 +522,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
           setExtensionText(text);
           setExtensionTextNonce((nonce: number) => nonce + 1);
         } else if (event.method === "pasteToEditor") {
-           
-           
-           
-           
+
           const text = event.value ?? `${extensionTextBySessionRef.current[sid ?? ""] ?? ""}${event.text ?? ""}`;
           if (sid) setExtensionTextBySession((prev: Record<string, string>) => ({ ...prev, [sid]: text }));
           setExtensionText(text);
@@ -745,16 +561,6 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
           return;
         }
       },
-       
-
-
-
-
-
-
-
-
-
 
       onRequestResolved: (payload: unknown) => {
         const resolved = (payload ?? {}) as { kind?: string; requestId?: string; sessionId?: string };
@@ -769,10 +575,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
   });
 
   const gateLivePiEvent = useCallback((delivery: PiEventDelivery): boolean => {
-     
-     
-     
-     
+
     return piReplayRef.current.acceptLive(delivery.payload, delivery.dispatch);
   }, []);
 
@@ -787,9 +590,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       const result = await agentEventLogReplay(sessionId, fromSequence, 2000);
       const gap = detectReplayCoverageGap(fromSequence, result.entries, result.cursor);
       if (gap) {
-         
-         
-         
+
         appLogger.warn("pi.replay.gap", {
           msg: "pi.replay.gap",
           sessionId,
@@ -802,7 +603,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
           const { messages: history } = sessionEntriesToChatMessages(entries);
           useSessionStore.getState().loadHistoryMessages(
             sessionId,
-            history as unknown as import("@/stores/session-store").ChatMessage[],
+            history as unknown as import("@/stores/sessionStore").ChatMessage[],
           );
         } catch (historyError) {
           appLogger.warn("pi.replay.gap.history-failed", {
@@ -843,9 +644,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         try { unlisten(); } catch {   }
         piUnlistenRef.current = null;
       };
-       
-       
-       
+
       return true;
     } catch (err) {
       if (isElectronBridgeUnavailable(err)) {
@@ -860,30 +659,14 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
   useEffect(() => {
     if (updateCoalescerRef.current === null) {
       updateCoalescerRef.current = createUpdateCoalescer((batch) => {
-         
-         
-         
-         
-         
-         
-         
-         
-         
-         
+
         for (const u of batch) {
-           
-           
-           
-           
-           
+
           try {
           const store = useSessionStore.getState();
           const sid = (u as { __sessionId?: string }).__sessionId ?? store.sessionId;
           if (sid !== store.sessionId) {
-             
-             
-             
-             
+
             if (STREAM_DEBUG) {
               console.log("[NinIDE] DROP update (session mismatch):", {
                 type: (u as { type?: string }).type,
@@ -906,85 +689,44 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
             case "agent_message_chunk": {
               const content = (u as { content?: Array<{ type?: string; text?: string; id?: string; contentIndex?: number; content?: string }> }).content ?? [];
               for (const part of content) {
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
-                 
+
                 const partType = part.type;
                 if ((partType === "text_delta" || partType === "text") && part.text
                   && acceptTextShape(textShapeRef, partType)) {
                   if (!store.streamingMessageId) store.beginStreamingMessage();
-                   
-                   
-                   
+
                   resetStreamingWatchdog();
                   store.appendStreamingDelta(part.text);
                 }
-                 
-                 
-                 
+
               }
               break;
             }
             case "agent_thought_chunk": {
               const content = (u as { content?: Array<{ type?: string; text?: string; id?: string; contentIndex?: number; deferred?: boolean }> }).content ?? [];
               for (const part of content) {
-                 
-                 
-                 
+
                 const partType = part.type;
                 if ((partType === "thinking_delta" || partType === "text") && part.text
                   && acceptTextShape(thoughtShapeRef, partType)) {
                   if (!store.streamingMessageId) store.beginStreamingMessage();
                   resetStreamingWatchdog();
-                   
-                   
-                   
-                   
-                   
-                   
-                   
+
                   store.appendStreamingDelta(part.text, "thought");
                 }
-                 
-                 
+
               }
               break;
             }
             case "usage_update": {
-               
-               
-               
-               
-               
+
               const usagePayload = u as {
                 usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
                 errorMessage?: string;
                 reason?: string;
               };
               if (usagePayload.errorMessage) {
-                 
-                 
-                 
-                 
-                 
-                 
+
                 const raw = usagePayload.errorMessage;
                 const code = inferErrorCodeSafe(raw);
                 useSessionStore.getState().abandonStreamingMessage(
@@ -992,10 +734,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                   { message: raw, ...(code ? { code } : {}) },
                 );
               }
-               
-               
-               
-               
+
               break;
             }
             case "tool_call": {
@@ -1007,17 +746,12 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                 content: unknown;
                 rawInput: unknown;
               };
-               
-               
-               
-               
+
               const startedAt = Date.now();
-               
-               
+
               const streamingId = useSessionStore.getState().streamingMessageId;
               if (!streamingId) {
-                 
-                 
+
                 store.beginStreamingMessage();
               }
               const targetId = useSessionStore.getState().streamingMessageId;
@@ -1034,12 +768,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                   ...(tc.rawInput != null ? { rawInput: tc.rawInput } : {}),
                 },
               };
-               
-               
-               
-               
-               
-               
+
               useSessionStore.setState((s) => {
                 const messageIdx = s.messages.findIndex((m) => m.id === targetId);
                 if (messageIdx === -1) return s;
@@ -1065,10 +794,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               const content = upd.content;
               const partial = Boolean(upd.update?.partial);
               const partialResult = upd.update?.partialResult;
-               
-               
-               
-               
+
               useSessionStore.setState((s) => {
                 const loc = s.toolCallIndex.get(toolCallId);
                 if (!loc) return s;
@@ -1078,13 +804,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                 const part = msg.parts[partIdx];
                 if (!part || part.kind !== "tool_call") return s;
                 const toolCall = part.toolCall as typeof part.toolCall & { partial?: boolean; partialResult?: unknown };
-                 
-                 
-                 
-                 
-                 
-                 
-                 
+
                 const reachedTerminal =
                   (status === "completed" || status === "failed") &&
                   toolCall.completedAt === undefined;
@@ -1116,9 +836,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
             }
           }
           } catch (err) {
-             
-             
-             
+
             if (STREAM_DEBUG) {
               console.warn("[NinIDE] coalescer update failed:", {
                 type: (u as { type?: string }).type,
@@ -1135,16 +853,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     })();
 
     return () => {
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
       const store = useSessionStore.getState();
       if (store.streaming && !abortedRef.current) {
         const sid = store.sessionId;
@@ -1156,23 +865,19 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
           }
         }
       }
-       
-       
+
       clearStreamingWatchdog();
       try { piUnlistenRef.current?.(); } catch {   }
       piUnlistenRef.current = null;
       updateCoalescerRef.current?.dispose();
       updateCoalescerRef.current = null;
     };
-     
-     
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const resubscribe = useCallback(async (): Promise<void> => {
-     
-     
-     
+
     try { piUnlistenRef.current?.(); } catch {   }
     piUnlistenRef.current = null;
     piReplayRef.current.begin();
@@ -1194,10 +899,6 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     }
   }, [gateLivePiEvent, replayMissedPiEvents]);
 
-   
-   
-   
-   
   void cwdRef;
 
   return { resubscribe, replayEvents, advanceSince, reconnect, truncations, dismissTruncation, restoreTruncation };

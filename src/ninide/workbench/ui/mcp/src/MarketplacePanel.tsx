@@ -1,0 +1,600 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Skeleton } from "@ninide/ui-primitives";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  Store,
+  RefreshCw,
+  PlusCircle,
+  Trash2,
+  Download,
+  Check,
+  X,
+  Globe,
+  Search as SearchIcon,
+} from "lucide-react";
+import {
+  marketplaceAction,
+  marketplaceList,
+} from "@/lib/agent/piClient";
+import { confirm } from "@/lib/platform/electronApi";
+import {
+  findPiPackageCatalogEntry,
+  type MarketplacePluginEntry,
+  type MarketplaceScanResult,
+  type PiPackageCatalogEntry,
+} from "@ninide/shared-types";
+import { describeMarketplaceResult } from "./marketplacePriorityToast";
+import { buildInstallPreflight, type InstallPreflight } from "./installPreflight";
+import { InstallPreflightDialog } from "./InstallPreflightDialog";
+import { auditRecord } from "@/lib/audit/auditClient";
+
+interface MarketplacePanelProps {
+
+  sessionId?: string;
+  onToast?: (msg: string) => void;
+}
+
+export function MarketplacePanel({ sessionId: _sessionId, onToast }: MarketplacePanelProps) {
+  const [sources, setSources] = useState<MarketplaceScanResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [addingSource, setAddingSource] = useState(false);
+  const [newSourceUrl, setNewSourceUrl] = useState("");
+   
+  const [pending, setPending] = useState<
+    | {
+        kind: "install" | "update";
+        source: MarketplaceScanResult;
+        plugin: MarketplacePluginEntry;
+        plan: InstallPreflight;
+      }
+    | null
+  >(null);
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+       
+      const resp = await marketplaceList();
+      setSources(resp.sources ?? []);
+    } catch (e) {
+      onToast?.(`加载市场失败：${String(e).replace(/^Error:\s*/, "")}`);
+    } finally {
+      setLoading(false);
+    }
+   }, [onToast]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const runInstall = useCallback(
+    async (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => {
+      const key = `${source.sourceName}/${plugin.name}`;
+      setBusy(key);
+      try {
+        const result = await marketplaceAction(null, {
+          type: "install",
+          sourceUrlOrPath: source.sourceUrlOrPath,
+          pluginRelativePath: plugin.relativePath,
+        });
+        onToast?.(describeMarketplaceResult(plugin.name, "install", result));
+        reload();
+      } catch (e) {
+        onToast?.(`安装失败：${String(e).replace(/^Error:\s*/, "")}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [onToast, reload],
+  );
+
+  const handleUninstall = useCallback(
+    async (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => {
+      if (!await confirm(`确定卸载「${plugin.name}」？`, { tone: "danger" })) return;
+      const key = `${source.sourceName}/${plugin.name}`;
+      setBusy(key);
+      try {
+        const result = await marketplaceAction(null, {
+          type: "uninstall",
+          sourceUrlOrPath: source.sourceUrlOrPath,
+          pluginRelativePath: plugin.relativePath,
+        });
+        onToast?.(describeMarketplaceResult(plugin.name, "uninstall", result));
+        reload();
+      } catch (e) {
+        onToast?.(`卸载失败：${String(e).replace(/^Error:\s*/, "")}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [onToast, reload],
+  );
+
+  const runUpdate = useCallback(
+    async (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => {
+      const key = `${source.sourceName}/${plugin.name}`;
+      setBusy(key);
+      try {
+        const result = await marketplaceAction(null, {
+          type: "update",
+          sourceUrlOrPath: source.sourceUrlOrPath,
+          pluginRelativePath: plugin.relativePath,
+        });
+        onToast?.(describeMarketplaceResult(plugin.name, "update", result));
+        reload();
+      } catch (e) {
+        onToast?.(`更新失败：${String(e).replace(/^Error:\s*/, "")}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [onToast, reload],
+  );
+
+  const requestAction = useCallback(
+    (kind: "install" | "update", source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => {
+      const plan = buildInstallPreflight(source, plugin);
+      try {
+        void auditRecord({
+          event: "plugin.install.preflight",
+          outcome: plan.blockers.length > 0 ? "deny" : "info",
+          subject: `${source.sourceName}/${plugin.name}`,
+          detail: {
+            action: plan.action,
+            kind,
+            sourceKind: plan.sourceKind,
+            risks: plan.risks.map((risk) => risk.id),
+            blockers: plan.blockers.map((blocker) => blocker.id),
+            takeover: plan.takeover?.capability ?? null,
+            requiresConfirmation: plan.requiresConfirmation,
+          },
+        }).catch(() => undefined);
+      } catch {
+         
+      }
+      if (plan.blockers.length > 0) {
+        onToast?.(`无法安装「${plugin.name}」：${plan.blockers[0]?.detail ?? ""}`);
+        return;
+      }
+      if (!plan.requiresConfirmation) {
+        void (kind === "install" ? runInstall(source, plugin) : runUpdate(source, plugin));
+        return;
+      }
+      setPending({ kind, source, plugin, plan });
+    },
+    [onToast, runInstall, runUpdate],
+  );
+
+  const handleInstall = useCallback(
+    (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => requestAction("install", source, plugin),
+    [requestAction],
+  );
+
+  const handleUpdate = useCallback(
+    (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => requestAction("update", source, plugin),
+    [requestAction],
+  );
+
+  const handleRefreshSource = useCallback(
+    async (source?: MarketplaceScanResult) => {
+      setBusy(`refresh:${source?.sourceName ?? "all"}`);
+      try {
+        await marketplaceAction(null, {
+          type: "refresh",
+          sourceUrlOrPath: source?.sourceUrlOrPath ?? null,
+        });
+        onToast?.(source ? `已刷新「${source.sourceName}」` : "已刷新所有源");
+        reload();
+      } catch (e) {
+        onToast?.(`刷新失败：${String(e).replace(/^Error:\s*/, "")}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [onToast, reload],
+  );
+
+  const handleRemoveSource = useCallback(
+    async (source: MarketplaceScanResult) => {
+      if (!await confirm(`确定移除市场源「${source.sourceName}」？`, { tone: "warning", description: "已安装的插件不会被删除。" })) return;
+      setBusy(`remove:${source.sourceName}`);
+      try {
+        await marketplaceAction(null, {
+          type: "remove_source",
+          sourceUrlOrPath: source.sourceUrlOrPath,
+        });
+        onToast?.(`已移除源「${source.sourceName}」`);
+        reload();
+      } catch (e) {
+        onToast?.(`移除失败：${String(e).replace(/^Error:\s*/, "")}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [onToast, reload],
+  );
+
+  const handleAddSource = useCallback(async () => {
+    const url = newSourceUrl.trim();
+    if (!url) return;
+    setBusy("add-source");
+    try {
+      await marketplaceAction(null, { type: "add_source", url });
+      onToast?.(`已添加源 ${url}`);
+      setNewSourceUrl("");
+      setAddingSource(false);
+      reload();
+    } catch (e) {
+      onToast?.(`添加失败：${String(e).replace(/^Error:\s*/, "")}`);
+    } finally {
+      setBusy(null);
+    }
+  }, [newSourceUrl, onToast, reload]);
+
+  const allPlugins = useMemo(
+    () =>
+      sources.flatMap((s) =>
+        s.plugins.map((p) => ({ source: s, plugin: p })),
+      ),
+    [sources],
+  );
+  const queryKey = query.trim().toLowerCase();
+  const filtered = useMemo(() => {
+    if (!queryKey) return allPlugins;
+    return allPlugins.filter(
+      ({ plugin }) =>
+        plugin.name.toLowerCase().includes(queryKey) ||
+        (plugin.description ?? "").toLowerCase().includes(queryKey) ||
+        (plugin.category ?? "").toLowerCase().includes(queryKey) ||
+        (plugin.tags ?? []).some((t) => t.toLowerCase().includes(queryKey)),
+    );
+  }, [allPlugins, queryKey]);
+
+  const totalPlugins = allPlugins.length;
+  const installedCount = useMemo(
+    () =>
+      allPlugins.reduce(
+        (count, { plugin }) =>
+          plugin.installStatus === "installed" ? count + 1 : count,
+        0,
+      ),
+    [allPlugins],
+  );
+
+  const remoteTotalPackages = useMemo(
+    () =>
+      sources.reduce((sum, src) => {
+        if (src.sourceKindValue !== "remote") return sum;
+        const total = src.totalPackages;
+        return sum + (typeof total === "number" && total > 0 ? total : 0);
+      }, 0),
+    [sources],
+  );
+
+  const pluginListScrollRef = useRef<HTMLDivElement>(null);
+  const virtualRows = useMemo(
+    () =>
+      sources.flatMap((source) =>
+        source.plugins.map((plugin) => ({ source, plugin })),
+      ),
+    [sources],
+  );
+
+  const virtualCount = query ? filtered.length : virtualRows.length;
+  const pluginVirtualizer = useVirtualizer({
+    count: virtualCount,
+    getScrollElement: () => pluginListScrollRef.current,
+    estimateSize: () => 96,
+    overscan: 8,
+    getItemKey: (index) => {
+      const row = query ? filtered[index] : virtualRows[index];
+      return row
+        ? `${row.source.sourceUrlOrPath}/${row.plugin.relativePath}`
+        : String(index);
+    },
+  });
+  const virtualTotalHeight = pluginVirtualizer.getTotalSize();
+  const virtualItems = pluginVirtualizer.getVirtualItems();
+
+  return (
+    <div className="marketplace-panel">
+      {null}
+      <div className="marketplace-panel__header">
+        <h2 className="marketplace-panel__title">Marketplace</h2>
+        <div className="marketplace-panel__actions">
+          <button
+            className="marketplace-panel__action-btn"
+            onClick={() => handleRefreshSource()}
+            disabled={loading || busy === "refresh:all"}
+            title="Refresh all sources"
+          >
+            <RefreshCw size={14} /> Refresh All
+          </button>
+          <button
+            className="marketplace-panel__action-btn marketplace-panel__action-btn--primary"
+            onClick={() => setAddingSource((v) => !v)}
+            title="Add market source"
+          >
+            <PlusCircle size={14} /> Add Source
+          </button>
+        </div>
+      </div>
+
+      {addingSource && (
+        <div className="marketplace-panel__add-source">
+          <input
+            type="text"
+            className="marketplace-panel__add-input"
+              placeholder="https://pi.dev/packages 或本地路径"
+            value={newSourceUrl}
+            onChange={(e) => setNewSourceUrl(e.target.value)}
+            autoFocus
+          />
+          <button
+            className="marketplace-panel__action-btn marketplace-panel__action-btn--primary"
+            onClick={handleAddSource}
+            disabled={busy === "add-source" || !newSourceUrl.trim()}
+          >
+            {busy === "add-source" ? "Adding…" : "Add"}
+          </button>
+          <button
+            className="marketplace-panel__action-btn"
+            onClick={() => {
+              setAddingSource(false);
+              setNewSourceUrl("");
+            }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <div className="marketplace-panel__search">
+        <SearchIcon size={16} className="marketplace-panel__search-icon" />
+        <input
+          type="text"
+          className="marketplace-panel__search-input"
+          placeholder="Search plugins..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+
+      <div className="marketplace-panel__stats">
+        {sources.length} sources · {totalPlugins} plugins · {installedCount} installed
+        {remoteTotalPackages > 0
+          ? ` · 远端共 ${remoteTotalPackages.toLocaleString("zh-CN")} 个`
+          : ""}
+      </div>
+
+      {null}
+
+      {sources.length === 0 && !loading && (
+        <div className="marketplace-panel__empty">
+          <Store size={48} color="var(--wb-text-tertiary)" />
+          <p>No marketplace sources configured.</p>
+          <p className="marketplace-panel__hint">
+            点「添加源」注册一个本地市场目录。源列表保存在 NinIDE 数据目录，重启后仍在。
+          </p>
+        </div>
+      )}
+
+      {null}
+      {!query && sources.length > 0 && (
+        <div
+          ref={pluginListScrollRef}
+          className="marketplace-panel__virtual-scroll"
+          style={{ height: "70vh", overflowY: "auto", position: "relative" }}
+        >
+          <div style={{ height: `${virtualTotalHeight}px`, position: "relative", width: "100%" }}>
+            {virtualItems.map((vi) => {
+              const row = virtualRows[vi.index];
+              if (!row) return null;
+              const { source, plugin } = row;
+              return (
+                <div
+                  key={`${source.sourceUrlOrPath}/${plugin.relativePath}`}
+                  style={{
+                    position: "absolute",
+                    top: `${vi.start}px`,
+                    left: 0,
+                    right: 0,
+                    height: `${vi.size}px`,
+                  }}
+                >
+                  <MarketplacePluginCard
+                    plugin={plugin}
+                    sourceName={source.sourceName}
+                    busy={busy === `${source.sourceName}/${plugin.name}`}
+                    onInstall={handleInstall}
+                    onUninstall={handleUninstall}
+                    onUpdate={handleUpdate}
+                    sourceRef={source}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {null}
+      {query && filtered.length > 0 && (
+        <div
+          ref={pluginListScrollRef}
+          className="marketplace-panel__virtual-scroll"
+          style={{ height: "70vh", overflowY: "auto", position: "relative", border: "1px solid #ddd" }}
+        >
+          <div style={{ height: `${filtered.length * 96}px`, position: "relative", width: "100%" }}>
+            {(pluginVirtualizer.getVirtualItems() ?? []).map((vi) => {
+              const row = filtered[vi.index];
+              if (!row) return null;
+              const { source, plugin } = row;
+              return (
+                <div
+                  key={`${source.sourceUrlOrPath}/${plugin.relativePath}`}
+                  style={{
+                    position: "absolute",
+                    top: `${vi.start}px`,
+                    left: 0,
+                    right: 0,
+                    height: `${vi.size}px`,
+                  }}
+                >
+                  <MarketplacePluginCard
+                    plugin={plugin}
+                    sourceName={source.sourceName}
+                    busy={busy === `${source.sourceName}/${plugin.name}`}
+                    onInstall={handleInstall}
+                    onUninstall={handleUninstall}
+                    onUpdate={handleUpdate}
+                    sourceRef={source}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {query && filtered.length === 0 && !loading && (
+        <div className="marketplace-panel__empty">No matching plugins found</div>
+      )}
+      {loading && (
+        <div className="marketplace-panel__empty" aria-busy="true">
+          <Skeleton count={4} width="80%" height={13} borderRadius={4} />
+        </div>
+      )}
+
+      <InstallPreflightDialog
+        open={pending !== null}
+        plan={pending?.plan ?? null}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          const action = pending;
+          setPending(null);
+          if (!action) return;
+          void (action.kind === "install" ? runInstall(action.source, action.plugin) : runUpdate(action.source, action.plugin));
+        }}
+      />
+    </div>
+  );
+}
+
+const MarketplacePluginCard = memo(function MarketplacePluginCard({
+  plugin,
+  sourceName,
+  busy,
+  onInstall,
+  onUninstall,
+  onUpdate,
+  sourceRef,
+}: {
+  plugin: MarketplacePluginEntry;
+  sourceName?: string;
+  busy: boolean;
+  onInstall: (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => void;
+  onUninstall: (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => void;
+  onUpdate: (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => void;
+  sourceRef: MarketplaceScanResult;
+}) {
+  const installed = plugin.installStatus === "installed";
+
+  const piPriorityEntry: PiPackageCatalogEntry | undefined = useMemo(
+    () => (installed ? findPiPackageCatalogEntry(plugin.name) : undefined),
+    [installed, plugin.name],
+  );
+  const showPiPriorityChip = !!piPriorityEntry?.passthrough;
+  return (
+    <div className={`mp-plugin ${installed ? "mp-plugin--installed" : ""}`}>
+      <div className="mp-plugin__body">
+        <div className="mp-plugin__name">
+          {plugin.name}
+          {plugin.version && (
+            <span className="mp-plugin__version">v{plugin.version}</span>
+          )}
+          {installed && (
+            <span className="mp-plugin__badge mp-plugin__badge--installed">
+              <Check size={10} /> Installed
+              {plugin.installedVersion && plugin.installedVersion !== plugin.version
+                ? ` (v${plugin.installedVersion})`
+                : ""}
+            </span>
+          )}
+          {showPiPriorityChip && piPriorityEntry && (
+            <span
+              className="mp-plugin__badge mp-plugin__badge--pi-priority"
+              title={`NinIDE 将优先使用原生 pi 实现 (capability: ${piPriorityEntry.capability})`}
+              data-capability={piPriorityEntry.capability}
+            >
+              <span className="mp-plugin__pi-glyph" aria-hidden="true">π</span>
+              Native · {piPriorityEntry.capabilityLabel}
+            </span>
+          )}
+          {plugin.category && (
+            <span className="mp-plugin__badge">{plugin.category}</span>
+          )}
+        </div>
+        {plugin.description && (
+          <div className="mp-plugin__desc">{plugin.description}</div>
+        )}
+        <div className="mp-plugin__meta">
+          {sourceName && <span>Source: {sourceName}</span>}
+          {plugin.author && <span>Author: {plugin.author}</span>}
+          {plugin.skillCount > 0 && <span>{plugin.skillCount} Skills</span>}
+          {plugin.hasAgents && <span>Agents</span>}
+          {plugin.hasHooks && <span>Hooks</span>}
+          {plugin.hasMcp && <span>MCP</span>}
+          {plugin.homepage && (
+            <a
+              href={plugin.homepage}
+              target="_blank"
+              rel="noreferrer"
+              className="mp-plugin__link"
+            >
+              主页
+            </a>
+          )}
+        </div>
+      </div>
+      <div className="mp-plugin__actions">
+        {busy ? (
+          <span className="mp-plugin__busy">Processing…</span>
+        ) : installed ? (
+          <>
+            {plugin.installedVersion &&
+              plugin.installedVersion !== plugin.version && (
+                <button
+                  className="mp-plugin__btn mp-plugin__btn--update"
+                  onClick={() => onUpdate(sourceRef, plugin)}
+                  title={`更新到 v${plugin.version}`}
+                >
+                  更新
+                </button>
+              )}
+            <button
+              className="mp-plugin__btn mp-plugin__btn--danger"
+              onClick={() => onUninstall(sourceRef, plugin)}
+            >
+              卸载
+            </button>
+          </>
+        ) : (
+          <button
+            className="mp-plugin__btn mp-plugin__btn--install"
+            onClick={() => onInstall(sourceRef, plugin)}
+          >
+            <Download size={12} /> Install
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  },
+);

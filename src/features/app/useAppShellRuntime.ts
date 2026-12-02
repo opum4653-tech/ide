@@ -1,10 +1,7 @@
- 
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -27,35 +24,34 @@ import {
   sessionEntriesToChatMessages,
   type InitResult,
   type WorkspaceInfo,
-} from "@/lib/agent/pi-client";
-import { useSessionStore, type UserContentPart } from "@/stores/session-store";
-import { useSessionsStore } from "@/stores/sessions-store";
-import { useFeedbackStore } from "@/stores/feedback-store";
-import { usePendingExpertStore } from "@/stores/pending-expert-store";
-import { setToast as pushToast, useToastStore } from "@/stores/toast-store";
-import { useProjectsStore, type ProjectMeta } from "@/stores/projects-store";
+} from "@/lib/agent/piClient";
+import { useSessionStore, type UserContentPart } from "@/stores/sessionStore";
+import { useSessionsStore } from "@/stores/sessionsStore";
+import { useFeedbackStore } from "@/stores/feedbackStore";
+import { usePendingExpertStore } from "@/stores/pendingExpertStore";
+import { setToast as pushToast, useToastStore } from "@/stores/toastStore";
+import { useProjectsStore, type ProjectMeta } from "@/stores/projectsStore";
 import { getStoredThemeName, useTheme } from "@ninide/ui-theme/client";
-import { clearRequestedMarketTab, requestMarketTab } from "@/lib/navigation/market-tab";
+import { clearRequestedMarketTab, requestMarketTab } from "@/lib/navigation/marketTab";
 import { useAgentSession } from "@/hooks/useAgentSession";
 import { useOptimisticNewSession } from "@/hooks/useOptimisticNewSession";
-import { newSessionFlow, composeDiscoverBody } from "@/lib/agent/new-session-flow";
-import { abandonInFlightStream } from "@/lib/agent/abandon-stream";
-import { listenSafe, isElectronBridgeUnavailable, getElectronBridgeStatus } from "@/lib/platform/electron-api";
-import { friendlyError } from "@/lib/platform/error-format";
- 
- 
-import { casdoorLogout, casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoor-client";
-import { auditRecord } from "@/lib/audit/audit-client";
+import { newSessionFlow, composeDiscoverBody } from "@/lib/agent/newSessionFlow";
+import { abandonInFlightStream } from "@/lib/agent/abandonStream";
+import { invoke, listenSafe, isElectronBridgeUnavailable, getElectronBridgeStatus } from "@/lib/platform/electronApi";
+import { friendlyError } from "@/lib/platform/errorFormat";
+
+import { casdoorLogout, casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
+import { auditRecord } from "@/lib/audit/auditClient";
 import type { CasdoorLifecycleEvent } from "@ninide/auth-casdoor";
-import { getRendererPluginRuntime } from "@/lib/runtime/renderer-plugin-runtime";
+import { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
 import { createRendererLogger, generateTrace, withTrace } from "@ninide/logging-renderer";
 import {
   registerTelemetryProvider,
   createConsoleTelemetryProvider,
   reportEvent,
   type TelemetryProvider,
-} from "@/lib/telemetry/telemetry-contract";
-import { exportEventsBatch, type OtlpConfig } from "@/lib/telemetry/otlp-exporter";
+} from "@/lib/telemetry/telemetryContract";
+import { exportEventsBatch, type OtlpConfig } from "@/lib/telemetry/otlpExporter";
 import type { ModelOption } from "@ninide/ui-workbench";
 import type { AgentEntry } from "@ninide/shared-types";
 import type { AppShellRuntime, ExtensionUiBySession, SettingsSection, ToastOptions } from "./types";
@@ -65,9 +61,9 @@ import {
   pushNavigationLocation,
   sameNavigationLocation,
   type NavigationLocation,
-} from "./navigation-history";
+} from "./navigationHistory";
 
-export { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "@/lib/agent/persona-markers";
+export { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "@/lib/agent/personaMarkers";
 
 const ACTIVE_SESSION_STORAGE_KEY = "ninide.active-session";
 type PersistedActiveSession = { sessionId: string; cwd: string };
@@ -87,10 +83,8 @@ function readPersistedActiveSession(): PersistedActiveSession | null {
 
 function deriveTitle(text: string): string {
   const trimmed = text.trim();
-  if (!trimmed) return "新会话";
-   
-   
-   
+  if (!trimmed) return "New Chat";
+
   const stripped = trimmed
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -113,7 +107,7 @@ const appLogger = createRendererLogger({ devMode: false, name: "ninide-app" });
 
 function isPlaceholderTitle(title?: string | null): boolean {
   if (!title) return true;
-  return /^(新会话|分叉会话|未命名会话)$/i.test(title);
+  return /^(New Chat|Forked Chat|Untitled Chat|NinIDE|Pi 会话|新会话|分叉会话|未命名会话)$/i.test(title);
 }
 
 function extractMarkdownBody(raw: string): string {
@@ -128,15 +122,12 @@ export function useAppShellRuntime(): AppShellRuntime {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("model");
-   
-   
+
   const [casdoorSession, setCasdoorSession] = useState<CasdoorSessionView | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-   
-   
+
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-   
-   
+
   const [signInOpen, setSignInOpen] = useState(false);
    
   const [dataDirOpen, setDataDirOpen] = useState(false);
@@ -157,14 +148,12 @@ export function useAppShellRuntime(): AppShellRuntime {
   const [extensionTextBySession, setExtensionTextBySession] = useState<Record<string, string>>({});
   const [extensionUiBySession, setExtensionUiBySession] = useState<Record<string, ExtensionUiBySession>>({});
 
-   
   const cwdRef = useRef<string>("");
   const currentModelIdRef = useRef<string | undefined>(undefined);
   const extensionTextBySessionRef = useRef<Record<string, string>>({});
   const handleAgentDiedRef = useRef<(payload: { reason: string }) => void>(() => {});
   const refreshModelsRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
-   
   const rendererRuntime = getRendererPluginRuntime();
   const { setTheme } = useTheme();
   const optimisticSession = useOptimisticNewSession();
@@ -206,7 +195,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     }
   }, [currentSessionId, placeholderView, settingsSection]);
 
-   
   const setToast = useCallback((message: string, opts?: ToastOptions) => {
     return pushToast(message, { kind: opts?.kind, ttlMs: opts?.ttlMs, id: opts?.id, action: opts?.action });
   }, []);
@@ -243,7 +231,6 @@ export function useAppShellRuntime(): AppShellRuntime {
   }, []);
   refreshModelsRef.current = refreshModels;
 
-   
   const sessionEvents = useAgentSession({
     setTrustRequest,
     setTaskRefreshSignal,
@@ -262,7 +249,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     currentModelIdRef,
   });
 
-   
   useEffect(() => {
     let lastBridgeToastKey: string | null = null;
     let cancelled = false;
@@ -298,7 +284,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     return () => { cancelled = true; clearInterval(timer); };
   }, [setToast]);
 
-   
   useEffect(() => {
     void casdoorStatus().then(setCasdoorSession).catch(() => setCasdoorSession(null));
     let disposed = false;
@@ -332,11 +317,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     return () => { disposed = true; unlisten?.(); };
   }, [sessionStore, sessionsStore, setToast, notifyBridgeUnavailable]);
 
-   
-   
-   
-   
-   
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
@@ -368,7 +348,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     return () => { disposed = true; unlisten?.(); };
   }, [sessionStore, sessionsStore, setToast, notifyBridgeUnavailable]);
 
-   
   useEffect(() => {
     let cancelled = false;
     let stop: (() => void) | undefined;
@@ -400,11 +379,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       const theme = rendererRuntime.context.get("theme") as { getTheme?: () => { active?: { colorScheme?: string } }; subscribe?: (l: (s: { active?: { colorScheme?: string } }) => void) => () => void } | undefined;
       if (!theme?.getTheme) return;
       const getSnapshot = theme.getTheme.bind(theme);
-       
-       
-       
-       
-       
+
       const sync = (snapshot = getSnapshot()): void => {
         if (cancelled || getStoredThemeName()) return;
         const c = snapshot.active?.colorScheme;
@@ -419,7 +394,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     return () => { cancelled = true; offLoaded(); offProfile(); stop?.(); };
   }, [rendererRuntime, setTheme]);
 
-   
   useEffect(() => {
     registerTelemetryProvider(createConsoleTelemetryProvider({ sink: (e) => console.debug(`[telemetry] ${e.level.toUpperCase()} ${e.name}`, e.props ?? "") }));
     const otlpEndpoint = typeof localStorage !== "undefined" ? localStorage.getItem("ninide.otlp.endpoint") : null;
@@ -436,7 +410,7 @@ export function useAppShellRuntime(): AppShellRuntime {
     let telemetryUnlisten: (() => void) | null = null;
     void agentOnPiTelemetryEvent((event) => { if (!event || typeof event.name !== "string") return; reportEvent(event.name, event.level ?? "info", event.props, { ts: event.ts }); })
       .then((unlisten) => { telemetryUnlisten = unlisten; }).catch(() => {});
-    void import("@/lib/security/sandbox-init").then((m) => m.tryActivateSandbox()).then((status) => { if (status.activated) console.log(`[NinIDE] OS 级沙箱已激活`); }).catch(() => {});
+    void import("@/lib/security/sandboxInit").then((m) => m.tryActivateSandbox()).then((status) => { if (status.activated) console.log(`[NinIDE] OS 级沙箱已激活`); }).catch(() => {});
     sessionsStore.getState().setLoading(true);
     (async () => {
       try {
@@ -484,7 +458,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     })();
   }, [sessionStore, sessionsStore, notifyBridgeUnavailable]);
 
-   
   const currentEntry = sessionsStore((s) => {
     const id = s.currentSessionId;
     if (!id) return undefined;
@@ -534,25 +507,18 @@ export function useAppShellRuntime(): AppShellRuntime {
     return () => { cancelled = true; clearTimeout(handle); };
   }, [initCwd, currentSessionId, sessionsStore]);
 
-   
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isEditable = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-       
-       
-       
-       
-       
+
       const typedIntoEditable =
         isEditable &&
         (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
           ? target.value.length > 0
           : (target?.textContent?.length ?? 0) > 0);
       if (e.key === "?" && !typedIntoEditable && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setShortcutsOpen((v) => !v); }
-       
-       
-       
+
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key === "/") { e.preventDefault(); setShortcutsOpen((v) => !v); }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); setSearchOpen(true); }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ",") {
@@ -578,7 +544,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
 
-   
   function lookupSessionTitle(sessionId: string): string | undefined {
     const s = sessionsStore.getState();
     const inTasks = s.independent.find((x) => x.sessionId === sessionId);
@@ -590,16 +555,11 @@ export function useAppShellRuntime(): AppShellRuntime {
     return undefined;
   }
 
-   
-   
-   
-
   const openSettings = useCallback((section?: SettingsSection) => {
     setSettingsSection(section ?? "model");
     setSettingsOpen(false);
     setPlaceholderView("设置");
-     
-     
+
     void auditRecord({
       event: "settings.open",
       outcome: "info",
@@ -607,10 +567,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     }).catch(() => undefined);
   }, []);
 
-   
-   
-   
-   
   const openAccountSettings = useCallback(() => {
     setSettingsSection("account");
     setSettingsOpen(false);
@@ -618,23 +574,10 @@ export function useAppShellRuntime(): AppShellRuntime {
     void casdoorStatus().then(setCasdoorSession).catch(() => setCasdoorSession(null));
   }, []);
 
-   
-   
-   
-   
-   
-   
   const openSignIn = useCallback(() => {
     setSignInOpen(true);
   }, []);
 
-   
-   
-   
-   
-   
-   
-   
   const handleLogin = useCallback(() => {
     setSignInOpen(true);
     void auditRecord({
@@ -664,11 +607,7 @@ export function useAppShellRuntime(): AppShellRuntime {
   }, [setToast]);
 
   const showToast = useCallback((message: string) => {
-     
-     
-     
-     
-     
+
     setToast(message, { ttlMs: 2000 });
   }, [setToast]);
 
@@ -679,9 +618,7 @@ export function useAppShellRuntime(): AppShellRuntime {
 
   const handleNavigate = useCallback((label: string, options?: { tab?: string }) => {
     localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-     
-     
-     
+
     if (options?.tab) requestMarketTab(options.tab);
     else clearRequestedMarketTab();
     setPlaceholderView(label);
@@ -740,6 +677,13 @@ export function useAppShellRuntime(): AppShellRuntime {
       }
       sessionStore.getState().pushOptimisticUser(text);
       sessionStore.getState().setStreaming(true);
+      if (cwdRef.current) {
+        void invoke("checkpoint:create", {
+          sessionId: currentSessionId,
+          cwd: cwdRef.current,
+          label: text.slice(0, 60),
+        }).catch(() => undefined);
+      }
       await piSend(currentSessionId, text, { traceId, autoMode: autoModelMode });
     } catch (e) {
       sessionStore.getState().setError(friendlyError(e));
@@ -768,6 +712,13 @@ export function useAppShellRuntime(): AppShellRuntime {
       }
       sessionStore.getState().pushOptimisticUserContent(content);
       sessionStore.getState().setStreaming(true);
+      if (cwdRef.current) {
+        void invoke("checkpoint:create", {
+          sessionId: currentSessionId,
+          cwd: cwdRef.current,
+          label: (textForLog || "Attachment turn").slice(0, 60),
+        }).catch(() => undefined);
+      }
       await piSendContent(currentSessionId, content, { traceId, mode: "queue", autoMode: autoModelMode });
     } catch (e) {
       sessionStore.getState().setError(friendlyError(e));
@@ -854,6 +805,14 @@ export function useAppShellRuntime(): AppShellRuntime {
 
   const handleNewSession = useCallback(() => { localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY); setPlaceholderView(null); sessionsStore.getState().setCurrent(null); }, [sessionsStore]);
   const handleGoHome = useCallback(() => { localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY); setPlaceholderView(null); sessionsStore.getState().setCurrent(null); }, [sessionsStore]);
+  const handleCloseWorkspace = useCallback(() => {
+    cwdRef.current = "";
+    setSelectedWorkspaceCwd(null);
+    sessionsStore.getState().setHomeCwd("");
+    sessionsStore.getState().setCurrent(null);
+    localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    setPlaceholderView(null);
+  }, [sessionsStore]);
 
   const handleSelectSession = useCallback(async (sessionId: string, sessionCwd?: string) => {
     setPlaceholderView(null);
@@ -864,7 +823,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       await piLoadSession(sessionId, sessionCwd ?? "");
       const entries = await agentSessionMessages(sessionId);
       const { messages: history } = sessionEntriesToChatMessages(entries);
-      useSessionStore.getState().loadHistoryMessages(sessionId, history as unknown as import("@/stores/session-store").ChatMessage[]);
+      useSessionStore.getState().loadHistoryMessages(sessionId, history as unknown as import("@/stores/sessionStore").ChatMessage[]);
     } catch (e) { sessionStore.getState().setError(friendlyError(e)); }
     finally { sessionStore.getState().setHistoryLoading(sessionId, false); }
   }, [sessionStore, sessionsStore]);
@@ -877,7 +836,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       await piLoadSession(id, cwdRef.current);
       const entries = await agentSessionMessages(id);
       const { messages: history } = sessionEntriesToChatMessages(entries);
-      useSessionStore.getState().loadHistoryMessages(id, history as unknown as import("@/stores/session-store").ChatMessage[]);
+      useSessionStore.getState().loadHistoryMessages(id, history as unknown as import("@/stores/sessionStore").ChatMessage[]);
     } catch (e) { sessionStore.getState().setError(friendlyError(e)); }
     finally { sessionStore.getState().setHistoryLoading(id, false); }
   }, [sessionStore]);
@@ -887,7 +846,7 @@ export function useAppShellRuntime(): AppShellRuntime {
     const oldId = sessionStore.getState().sessionId;
     setPlaceholderView(null);
     sessionsStore.getState().setCurrent(newId);
-    sessionsStore.getState().upsert({ sessionId: newId, title: "分叉会话", cwd });
+    sessionsStore.getState().upsert({ sessionId: newId, title: "Forked Chat", cwd });
     sessionStore.getState().setSession(newId);
     if (oldId && oldId !== newId) useFeedbackStore.getState().renameSession(oldId, newId);
     void piLoadSession(newId, cwd).catch((e) => sessionStore.getState().setError(friendlyError(e)));
@@ -999,12 +958,7 @@ export function useAppShellRuntime(): AppShellRuntime {
 
   const handleAgentDied = useCallback(({ reason }: { reason: string }) => {
     console.error('[NinIDE] Agent thread died:', reason);
-     
-     
-     
-     
-     
-     
+
     const focusedSessionId = sessionStore.getState().sessionId;
     const bannerMsg = `AI 引擎异常退出：${reason}`;
     sessionStore.getState().setError(bannerMsg);
@@ -1024,7 +978,6 @@ export function useAppShellRuntime(): AppShellRuntime {
   }, [sessionStore, setToast, sessionEvents]);
   handleAgentDiedRef.current = handleAgentDied;
 
-   
   return {
     init, initError, apiReady: init?.auth.ready ?? false,
     toastQueue, dismissToast,
@@ -1046,7 +999,7 @@ export function useAppShellRuntime(): AppShellRuntime {
     handleNavigate, handleGoHome, handleNewSession, handlePlaceholder, handleOpenProjectFromSidebar,
     navigateBack, navigateForward,
     handleSendNew, handleSendCurrent, handleSendContent, handleCancel,
-    handleSelectSession, handleRenameTitle, handleModelChange, handleAutoModelModeChange, handleSelectWorkspace,
+    handleSelectSession, handleRenameTitle, handleModelChange, handleAutoModelModeChange, handleSelectWorkspace, handleCloseWorkspace,
     handleRewound, handleForked, handleStartWithExpert, handleLaunchDiscover, handleStartProject,
     handleStartProjectConversation, handleSelectKnowledgeFromSearch,
     refreshModels, sessionEvents,

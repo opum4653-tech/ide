@@ -1,36 +1,10 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-import { listen, type UnlistenFn } from "@/lib/platform/electron-api";
-import { isElectronBridgeUnavailable } from "@/lib/platform/electron-api";
+import { listen, type UnlistenFn } from "@/lib/platform/electronApi";
+import { isElectronBridgeUnavailable } from "@/lib/platform/electronApi";
 
 export type AgentEventConnectionStatus = "ready" | "ready_timeout" | "startup_error" | "closed";
 
@@ -61,7 +35,6 @@ export interface AgentEventConnectionOptions {
   onUnexpectedError?: (error: unknown) => void;
 }
 
- 
 export const EVENT_STREAM_READY_TIMEOUT_MS = 60_000;
  
 export const EVENT_STREAM_RECONNECT_DELAY_MS = 1_000;
@@ -71,11 +44,6 @@ interface Connection {
   ready: boolean;
 }
 
- 
-
-
-
-
 export class AgentEventConnection {
   private current: Connection | null = null;
   private retry: { timer: ReturnType<typeof setTimeout> | null } = { timer: null };
@@ -83,14 +51,9 @@ export class AgentEventConnection {
 
   constructor(private readonly options: AgentEventConnectionOptions) {}
 
-   
   get isConnected(): boolean {
     return this.current !== null && this.current.ready;
   }
-
-   
-
-
 
   async ensureConnected(): Promise<UnlistenFn> {
     if (this.current && this.current.ready) return this.current.unlisten!;
@@ -100,7 +63,6 @@ export class AgentEventConnection {
     return this.open();
   }
 
-   
   close(): void {
     this.stopRetrying();
     if (this.current) {
@@ -113,7 +75,6 @@ export class AgentEventConnection {
     }
   }
 
-   
   scheduleRetry(): void {
     this.stopRetrying();
     const myGen = this.retryGeneration;

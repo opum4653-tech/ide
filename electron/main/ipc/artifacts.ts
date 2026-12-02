@@ -1,26 +1,16 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString } from "./validation";
-import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../host/host-modules/rewind-snapshot";
- 
- 
-import { state as agentHostState } from "../host/agent-host";
+import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../host/hostModules/rewindSnapshot";
+
+import { state as agentHostState } from "../host/agentHost";
 
 export interface ArtifactIndexEntry {
   path: string;
@@ -88,7 +78,6 @@ export function registerArtifactsIpc(): void {
     };
   });
 
-   
   wrapIpcHandler("artifacts:restore", async (_e, args: unknown) => {
     const input = recordValue(args, "artifacts:restore payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
@@ -97,7 +86,6 @@ export function registerArtifactsIpc(): void {
     return { ...result };
   });
 
-   
   wrapIpcHandler("artifacts:diff", async (_e, args: unknown) => {
     const input = recordValue(args, "artifacts:diff payload");
     const path = requiredString(input.path, "path");
@@ -109,7 +97,6 @@ export function registerArtifactsIpc(): void {
   });
 }
 
- 
 async function readCurrent(path: string): Promise<string> {
   const absolute = resolve(isAbsolute(path) ? path : resolve(process.cwd(), path));
   try {
@@ -121,7 +108,6 @@ async function readCurrent(path: string): Promise<string> {
   }
 }
 
- 
 function buildUnified(path: string, before: string, after: string): string {
   const beforeLines = before.split("\n");
   const afterLines = after.split("\n");

@@ -1,9 +1,7 @@
- 
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
@@ -17,26 +15,8 @@ import {
   recordValue,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
-import { emitRendererEvent } from "./agent-host-proxy";
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import type { AgentHostIpcDeps } from "./agentHostDeps";
+import { emitRendererEvent } from "./agentHostProxy";
 
 const ANTHROPIC_MESSAGES_KINDS = new Set([
   "anthropic",
@@ -63,12 +43,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       ...(provider.contextWindow === undefined ? {} : { contextWindow: optionalFiniteInteger(provider.contextWindow, "contextWindow", 128000, 1, 10_000_000) }),
     };
     const result = await agentHost.saveProvider(normalized);
-     
-     
-     
-     
-     
-     
+
     emitRendererEvent("ninide://providers-changed", { reason: "provider-saved", id: normalized.id });
     return result;
   });
@@ -81,12 +56,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       modelId: modelId(model.modelId),
       ...(model.name === undefined ? {} : { name: requiredString(model.name, "name") }),
       ...(model.contextWindow === undefined ? {} : { contextWindow: optionalFiniteInteger(model.contextWindow, "contextWindow", 128000, 1, 10_000_000) }),
-       
-       
-       
-       
-       
-       
+      ...(model.maxTokens === undefined ? {} : { maxTokens: optionalFiniteInteger(model.maxTokens, "maxTokens", 16384, 1, 2_000_000) }),
       ...(model.reasoning === undefined ? {} : { reasoning: Boolean(model.reasoning) }),
     });
     emitRendererEvent("ninide://providers-changed", { reason: "model-saved" });
@@ -113,13 +83,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       ? { "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
       : { Authorization: `Bearer ${apiKey}` };
     const normalizedBase = baseUrl.replace(/\/$/, "");
-     
-     
-     
-     
-     
-     
-     
+
     if (isAnthropic) {
       const probe = await fetch(`${normalizedBase}/v1/messages/count_tokens`, {
         method: "POST",
@@ -131,18 +95,13 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
         signal: AbortSignal.timeout(10_000),
       });
       if (probe.status === 404) {
-         
-         
-         
+
         return [];
       }
       if (probe.status === 401 || probe.status === 403) {
         throw new Error(`Model catalog request failed (${probe.status})`);
       }
-       
-       
-       
-       
+
       return [];
     }
     const response = await fetch(`${normalizedBase}/models`, { headers });
@@ -161,16 +120,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       : { Authorization: apiKey ? `Bearer ${apiKey}` : "Bearer " };
     const startedAt = Date.now();
     try {
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
+
       const probeUrl = isAnthropic
         ? `${baseUrl.replace(/\/$/, "")}/v1/messages`
         : `${baseUrl.replace(/\/$/, "")}/models`;
@@ -188,11 +138,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       const response = await fetch(probeUrl, { ...probeInit, signal: AbortSignal.timeout(10_000) });
       const latencyMs = Date.now() - startedAt;
       if (!response.ok) {
-         
-         
-         
-         
-         
+
         if (isAnthropic && response.status === 400) {
           const body = await response.json().catch(() => ({})) as { error?: { type?: string } };
           const recoverable = body?.error?.type === "invalid_request_error";
@@ -215,8 +161,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
           checkedAt: new Date().toISOString(),
         };
       }
-       
-       
+
       if (!isAnthropic) {
         const payload = await response.json().catch(() => ({})) as { data?: unknown[] };
         const modelsCount = Array.isArray(payload.data) ? payload.data.length : undefined;

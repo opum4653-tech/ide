@@ -1,21 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef } from "react";
 
@@ -31,10 +17,6 @@ export interface PromptSettleOptions {
    
   onComplete: (settled: { reason: "agent-streaming" | "timeout" }) => void;
 }
-
- 
-
-
 
 export function usePromptSettle({
   active,
@@ -76,8 +58,7 @@ export function usePromptSettle({
     };
 
     initialTimer = setTimeout(() => {
-       
-       
+
       tick();
       pollTimer = setInterval(tick, PROMPT_SETTLE_POLL_MS);
     }, PROMPT_SETTLE_INITIAL_DELAY_MS);

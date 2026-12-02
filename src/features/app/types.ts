@@ -1,28 +1,17 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import type { Dispatch, SetStateAction } from "react";
-import type { InitResult, WorkspaceInfo } from "@/lib/agent/pi-client";
+import type { InitResult, WorkspaceInfo } from "@/lib/agent/piClient";
 import type { ModelOption } from "@ninide/ui-workbench";
-import type { CasdoorSessionView } from "@/lib/casdoor/casdoor-client";
+import type { CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorLifecycleEvent } from "@ninide/auth-casdoor";
-import type { UserContentPart } from "@/stores/session-store";
-import type { ProjectMeta } from "@/stores/projects-store";
+import type { UserContentPart } from "@/stores/sessionStore";
+import type { ProjectMeta } from "@/stores/projectsStore";
 import type { AgentEntry } from "@ninide/shared-types";
 
- 
 export type SettingsSection =
   | "model"
   | "account"
@@ -49,14 +38,12 @@ export type SettingsSection =
   | "wallet"
   | "webhooks";
 
- 
 export interface ToastActionSpec {
   label: string;
   hint?: string;
   onClick: () => void;
 }
 
- 
 export interface ToastOptions {
   action?: ToastActionSpec;
   kind?: "info" | "warning" | "error";
@@ -64,7 +51,6 @@ export interface ToastOptions {
   id?: string;
 }
 
- 
 export interface ExtensionUiBySession {
   statuses: Record<string, string>;
   widgets: Record<string, string[]>;
@@ -75,7 +61,6 @@ export interface ExtensionUiBySession {
   toolsExpanded?: boolean;
 }
 
- 
 export interface AgentSessionEvents {
   resubscribe(): Promise<void>;
   truncations: Map<string, import("@/components/TruncationBanner").TruncationInfo>;
@@ -83,35 +68,19 @@ export interface AgentSessionEvents {
   restoreTruncation(sessionId: string): Promise<void>;
 }
 
- 
-
-
-
-
-
-
-
-
-
-
-
-
 export interface AppShellRuntime {
    
   init: InitResult | null;
   initError: string | null;
   apiReady: boolean;
 
-   
-  toastQueue: readonly import("@/stores/toast-store").ToastEntry[];
+  toastQueue: readonly import("@/stores/toastStore").ToastEntry[];
   dismissToast(id: string): void;
 
-   
   setShortcutsOpen: Dispatch<SetStateAction<boolean>>;
   setSettingsSection: Dispatch<SetStateAction<SettingsSection>>;
   settingsSection: SettingsSection;
 
-   
   settingsOpen: boolean;
   shortcutsOpen: boolean;
   searchOpen: boolean;
@@ -138,11 +107,9 @@ export interface AppShellRuntime {
   setTrustRequest: Dispatch<SetStateAction<{ cwd?: string; reason?: string } | null>>;
   setPlaceholderView: Dispatch<SetStateAction<string | null>>;
 
-   
   sidebarCollapsed: boolean;
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
 
-   
   currentModelId: string | undefined;
   setCurrentModelId: Dispatch<SetStateAction<string | undefined>>;
   autoModelMode: boolean;
@@ -150,30 +117,23 @@ export interface AppShellRuntime {
   workspaces: WorkspaceInfo[];
   switchingWorkspace: string | null;
 
-   
   currentSessionId: string | undefined;
   currentTitle: string;
   streaming: boolean;
 
-   
   casdoorSession: CasdoorSessionView | null;
 
-   
   taskRefreshSignal: number;
 
-   
   extensionText: string;
   extensionTextNonce: number;
   extensionUiBySession: Record<string, ExtensionUiBySession>;
 
-   
   notifyBridgeUnavailable(): void;
 
-   
   openSettings(section?: SettingsSection): void;
   showToast(message: string): void;
   setToast(message: string, opts?: ToastOptions): void;
-   
 
   openAccountSettings(): void;
    
@@ -181,8 +141,6 @@ export interface AppShellRuntime {
    
   handleLogout(): Promise<void>;
 
-   
-   
   handleNavigate(label: string, options?: { tab?: string }): void;
   handleGoHome(): void;
   navigateBack(): void;
@@ -191,7 +149,6 @@ export interface AppShellRuntime {
   handlePlaceholder(label: string): void;
   handleOpenProjectFromSidebar(projectId: string): void;
 
-   
   handleSendNew(text: string, content?: UserContentPart[]): Promise<void>;
   handleSendCurrent(text: string): Promise<void>;
   handleSendContent(content: UserContentPart[]): Promise<void>;
@@ -201,6 +158,7 @@ export interface AppShellRuntime {
   handleModelChange(modelId: string): Promise<void>;
   handleAutoModelModeChange(enabled: boolean): Promise<void>;
   handleSelectWorkspace(newCwd: string): void;
+  handleCloseWorkspace(): void;
   handleRewound(): Promise<void>;
   handleForked(newId: string): void;
   handleStartWithExpert(agent: AgentEntry, meta?: { expertId?: string; source?: string }): void;
@@ -209,14 +167,11 @@ export interface AppShellRuntime {
   handleStartProjectConversation(projectId: string, message?: string): Promise<void>;
   handleSelectKnowledgeFromSearch(entryId: string, url?: string): void;
 
-   
   refreshModels(): Promise<void>;
 
-   
   sessionEvents: AgentSessionEvents;
 }
 
- 
 export interface ShellKeyboardShortcutsOptions {
   onToggleShortcuts(): void;
   onToggleSearch(): void;

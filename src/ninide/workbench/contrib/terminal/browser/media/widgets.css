@@ -1,0 +1,46 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Copied from VS Code src/vs/workbench/contrib/terminal/browser/media/widgets.css at 3c3f56db86a4034c108ae3642c8a58173d31b1ae.
+ *  Licensed under the MIT License. See ../LICENSE.txt or src/ninide/base/LICENSE.txt.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-workbench .terminal-widget-container {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	right: 0;
+	top: 0;
+	overflow: visible;
+}
+
+.monaco-workbench .terminal-overlay-widget {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	color: var(--vscode-focusBorder);
+}
+
+.monaco-workbench .terminal-hover-target {
+	position: absolute;
+	z-index: 33;
+}
+
+.monaco-workbench .terminal-env-var-info {
+	position: absolute;
+	right: 10px; /* room for scroll bar */
+	top: 0;
+	width: 28px;
+	height: 28px;
+	text-align: center;
+	z-index: 32;
+	opacity: 0.5;
+}
+
+.monaco-workbench .terminal-env-var-info:hover,
+.monaco-workbench .terminal-env-var-info.requires-action {
+	opacity: 1;
+}
+
+.monaco-workbench .terminal-env-var-info.codicon {
+	line-height: 28px;
+}

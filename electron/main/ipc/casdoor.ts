@@ -1,15 +1,15 @@
- 
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { shell, type BrowserWindow } from "electron";
-import { wrapIpcHandler } from "./_wrap";
-import { confirmDangerousAction } from "./native-confirm";
-import { casdoorAuth } from "../casdoor/casdoor-auth";
-import { casdoorAudit } from "../casdoor/casdoor-audit";
-import { casdoorResources } from "../casdoor/casdoor-resources";
-import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor/weknora-client";
+import { wrapIpcHandler } from "./wrap";
+import { confirmDangerousAction } from "./nativeConfirm";
+import { casdoorAuth } from "../casdoor/casdoorAuth";
+import { casdoorAudit } from "../casdoor/casdoorAudit";
+import { casdoorResources } from "../casdoor/casdoorResources";
+import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor/weknoraClient";
 import { hasCasdoorCapability } from "@ninide/auth-casdoor";
 import {
 	listCasdoorGroups,
@@ -57,12 +57,10 @@ import {
 	type CasdoorOrganizationInput,
 	type CasdoorGroupInput,
 	type CasdoorRuleInput,
-} from "../casdoor/casdoor-management";
+} from "../casdoor/casdoorManagement";
 
 export function registerCasdoorIpc(getWindow: () => BrowserWindow | null): void {
-	 
-	 
-	 
+
 	const AUTH_FIELDS = ["issuer", "clientId", "clientSecret", "scope", "redirectUri"] as const;
 	wrapIpcHandler("casdoor:config-save", async (_e, patch: Record<string, unknown>) => {
 		const touched = AUTH_FIELDS.filter((field) => field in (patch ?? {}));

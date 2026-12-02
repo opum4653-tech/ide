@@ -1,4 +1,9 @@
 /*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
  *  File: src/styles/globals.css
  *  Styles: Master stylesheet entry point, VS Code CSS variable bridges, centralized light/dark theme tokens (--wb-*), icon-button sizing/hover rules (--wb-icon-btn-*), global context menu, and focus/menu overrides.
  *  Controllers / Consumers: src/main.tsx (imported globally); src/ninide/workbench/ui/ninide-ui-theme (theme switching via data-theme & body[data-vscode-theme-name]).
@@ -6,22 +11,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 @import "@vscode/codicons/dist/codicon.css";
-@import "./file-icons.css";
+@import "./fileIcons.css";
 @import "./tokens.css";
 @import "./base.css";
 @import "./scrollbars.css";
-@import "./theme-dark-overrides.css";
+@import "./themeDarkOverrides.css";
 @import "./chrome.css";
 @import "./shell.css";
-@import "./ui-kit.css";
+@import "./uiKit.css";
 @import "./sidebar.css";
-@import "./sidebar-menus.css";
+@import "./sidebarMenus.css";
 @import "./composer.css";
-@import "./chat-shell.css";
+@import "./chatShell.css";
 @import "./messages.css";
 @import "./prose.css";
-@import "./tool-call.css";
-@import "./work-panel.css";
+@import "./toolCall.css";
+@import "./workPanel.css";
 @import "./canvas.css";
 @import "./modals.css";
 @import "./settings.css";
@@ -31,20 +36,21 @@
 @import "./home.css";
 @import "./automation.css";
 @import "./misc.css";
-@import "./workbuddy-parity.css";
-@import "./home-widgets.css";
+@import "./workbuddyParity.css";
+@import "./homeWidgets.css";
 
-@import "./automation-wb.css";
+@import "./automationWb.css";
 
 @import "./interactions.css";
 @import "./a11y.css";
 @import "./errors.css";
 @import "./menubar.css";
 @import "./dropdown.css";
+@import "./workbenchFeatures.css";
 
 :root {
-  --wb-composer-radius: 12px;
-  --wb-menu-radius: var(--wb-composer-radius);
+  --wb-composer-radius: 16px;
+  --wb-menu-radius: 12px;
   --vscode-cornerRadius-large: var(--wb-menu-radius);
   --vscode-shadow-lg: none;
   --vscode-focusBorder: var(--wb-accent);
@@ -62,9 +68,10 @@
   --wb-icon-btn-hover-bg: var(--wb-bg-hover);
   --wb-icon-btn-active-bg: var(--wb-bg-hover);
   --wb-control-gap: 4px;
-  --wb-composer-border: var(--wb-border-default);
-  --wb-composer-focus-border: color-mix(in srgb, var(--wb-sidebar-bg) 65%, var(--wb-sidebar-border));
-  --wb-card-bg: var(--wb-sidebar-bg);
+  --wb-composer-border: color-mix(in srgb, var(--wb-border-default) 78%, var(--wb-text-weak) 22%);
+  --wb-composer-focus-border: color-mix(in srgb, var(--wb-accent) 55%, var(--wb-border-default));
+  --wb-card-shadow: none;
+  --wb-card-shadow-hover: none;
 }
 
 .react-loading-skeleton {
@@ -145,7 +152,7 @@
 }
 
 [role="menu"],
-[role="listbox"],
+[role="listbox"]:not(.tabs-list),
 [role="radiogroup"],
 [class$="-menu"],
 [class$="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu),
@@ -161,32 +168,32 @@
 }
 
 [role="menu"] [role^="menuitem"],
-[role="listbox"] [role="option"],
+[role="listbox"]:not(.tabs-list) [role="option"],
 [role="radiogroup"] [role="radio"] {
   color: var(--vscode-menu-foreground);
 }
 
 [role="menu"] [role^="menuitem"]:hover,
 [role="menu"] [role^="menuitem"]:focus-visible,
-[role="listbox"] [role="option"]:hover,
-[role="listbox"] [role="option"]:focus-visible,
+[role="listbox"]:not(.tabs-list) [role="option"]:hover,
+[role="listbox"]:not(.tabs-list) [role="option"]:focus-visible,
 [role="radiogroup"] [role="radio"]:hover,
 [role="radiogroup"] [role="radio"]:focus-visible,
-[role="listbox"]:not(.model-selector__menu) [aria-selected="true"],
+[role="listbox"]:not(.model-selector__menu):not(.tabs-list) [aria-selected="true"],
 [role="radiogroup"] [aria-checked="true"],
 .model-selector__item--focused {
-  background-color: var(--vscode-menu-selectionBackground);
-  color: var(--vscode-menu-selectionForeground);
+  background-color: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
 }
 
 [role="menu"] [role^="menuitem"]:focus-visible,
-[role="listbox"] [role="option"]:focus-visible,
+[role="listbox"]:not(.tabs-list) [role="option"]:focus-visible,
 [role="radiogroup"] [role="radio"]:focus-visible,
 .model-selector__item--focused {
   outline: none;
 }
 
-[role="listbox"] [role="option"] {
+[role="listbox"]:not(.tabs-list) [role="option"] {
   min-height: 22px;
   box-sizing: border-box;
 }
@@ -266,14 +273,43 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .settings-modal,
 .settings-modal--page .settings-modal__nav,
 .models-settings-panel__card,
+.models-settings-panel__empty,
+.settings-section__body,
 .settings-section__card,
 .settings-card,
 .project-card2,
 .pd-task-item,
 .pd-collaboration__form,
 .pd-collaboration__list,
+.startup-cursor__card,
+.app__activitybar-action,
+.wb-composer,
 .error-boundary {
   background: var(--wb-card-bg);
+}
+
+.wb-composer,
+.startup-cursor__card,
+.app__activitybar-action,
+.models-settings-panel__card,
+.models-settings-panel__empty,
+.settings-section__body,
+.settings-section__card,
+.settings-card,
+.project-card2,
+.pd-task-item,
+.msg--user .msg__bubble,
+.toolcall {
+  border: var(--wb-card-border);
+  border-radius: var(--wb-composer-radius);
+  box-shadow: var(--wb-card-shadow);
+}
+
+.wb-composer:focus-within,
+.startup-cursor__card:hover,
+.app__activitybar-action:hover,
+.project-card2:hover {
+  box-shadow: var(--wb-card-shadow-hover);
 }
 
 .msg--assistant .msg__bubble {
@@ -324,206 +360,113 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 
 /* Reduced motion is handled via @media (prefers-reduced-motion: reduce) and [data-reduce-motion="true"] in tokens.css. */
 
+/* Official VS Code JSON Theme -> Workbench CSS Variable Bridge */
 :root,
-body[data-vscode-theme-name="IDE Light"] {
-  --ninide-color-sidebar: var(--wb-sidebar-bg);
-  --ninide-color-page: var(--wb-home-bg-primary);
-  --ninide-color-main: var(--wb-bg-primary);
-  --ninide-color-surface: var(--wb-bg-elevated);
-  --ninide-color-surface-subtle: var(--wb-bg-secondary);
-  --ninide-color-card: var(--wb-sidebar-bg);
-  --ninide-color-border: var(--wb-border-default);
-  --ninide-color-text: var(--wb-text-strong);
-  --ninide-color-text-muted: var(--wb-text-medium);
-  --ninide-color-accent: var(--wb-accent);
-  --ninide-color-danger: var(--wb-status-error);
-  --ninide-color-warning: var(--wb-status-warning);
-  --ninide-color-success: var(--wb-status-success);
-}
-:root,
-[data-theme="light"],
-body[data-vscode-theme-name="IDE Light"] {
-  --wb-palette-gray-1: #FFFFFF;
-  --wb-palette-gray-2: #F8F8F8;
-  --wb-palette-gray-3: #F8F8F8;
-  --wb-palette-gray-4: #F2F2F2;
-  --wb-palette-gray-5: #E5E5E5;
-  --wb-palette-brand-1: #F5F5F5;
-  --wb-palette-brand-2: #EBEBEB;
-  --wb-palette-brand-3: #E0E0E0;
-  --wb-palette-brand-4: #D0D0D0;
-  --wb-palette-brand-5: #B8B8B8;
-  --wb-palette-brand-6: #777777;
-  --wb-palette-brand-7: #444444;
-  --wb-palette-brand-8: #1A1A1A;
-  --wb-palette-brand-9: #111111;
-  --wb-palette-brand-10: #000000;
-  --wb-color-bg-primary-default: #F8F8F8;
-  --wb-color-bg-primary-hover: #F2F2F2;
-  --wb-color-bg-primary-active: #E5E5E5;
-  --wb-color-bg-secondary-default: #F8F8F8;
-  --wb-color-bg-secondary-hover-active: #FFFFFF;
-  --wb-color-border-primary: #E5E5E5;
-  --wb-color-border-secondary: #CECECE;
-  --wb-color-border-tertiary: #F2F2F2;
-  --wb-color-border-focus: #171717;
-  --wb-focus: #171717;
-  --wb-color-text-primary: #3B3B3B;
-  --wb-color-text-secondary: #616161;
-  --wb-color-text-tertiary: #767676;
-  --wb-color-text-disabled: #A6A6A6;
-  --wb-color-text-brand-default: #1A1A1A;
-  --wb-color-text-brand-hover: #000000;
-  --wb-color-text-brand-disabled: rgba(0, 0, 0, 0.25);
-  --wb-color-text-link-default: #1A1A1A;
-  --wb-color-text-link-hover: #000000;
-  --wb-accent: #1A1A1A;
-  --wb-brand: #1A1A1A;
-  --wb-brand-primary: #1A1A1A;
-  --wb-text-brand: #1A1A1A;
-  --wb-accent-soft: rgba(0, 0, 0, 0.08);
-  --wb-accent-fg: #FFFFFF;
-  --wb-button-primary-bg: #1A1A1A;
-  --wb-button-primary-bg-hover: #000000;
-  --wb-button-primary-fg: #FFFFFF;
-  --wb-control-selected-bg: #1A1A1A;
-  --wb-control-selected-bg-hover: #000000;
-  --wb-control-selected-fg: #FFFFFF;
-  --wb-icon-primary: #3B3B3B;
-  --wb-icon-secondary: #616161;
-  --wb-icon-medium: #616161;
-  --wb-status-success: #369432;
-  --wb-status-success-soft: #E7F8F0;
-  --wb-status-warning: #895503;
-  --wb-status-error: #F85149;
-  --wb-status-info: #333333;
-  --wb-badge-success-bg: #E7F8F0;
-  --wb-badge-success-fg: #369432;
-  --wb-bg-primary: #FFFFFF;
-  --wb-bg-secondary: #F8F8F8;
-  --wb-bg-tertiary: #F2F2F2;
-  --wb-bg-elevated: var(--wb-sidebar-bg);
-  --wb-bg-hover: #F2F2F2;
-  --wb-bg-active: #E5E5E5;
+.monaco-workbench {
+  --vscode-spacing-size40: 4px;
+  --vscode-spacing-size200: 16px;
+  --separator-border: var(--vscode-panel-border, var(--vscode-sideBar-border));
+
+  --wb-bg-primary: var(--vscode-editor-background);
+  --wb-main-bg: var(--vscode-editor-background);
+  --wb-bg-base: var(--vscode-editor-background);
+  --wb-bg-secondary: var(--vscode-sideBar-background);
+  --wb-bg-tertiary: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background));
+  --wb-bg-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --wb-sidebar-bg: var(--vscode-sideBar-background);
+  --wb-sidebar-border: var(--vscode-sideBar-border, var(--vscode-panel-border));
+  --wb-home-bg-primary: var(--vscode-editor-background);
+  --wb-home-bg-secondary: var(--vscode-sideBar-background);
+  --wb-card-bg: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --wb-card-border: 1px solid var(--vscode-panel-border, var(--vscode-sideBar-border));
+  --wb-bg-hover: var(--vscode-list-hoverBackground);
+  --wb-bg-active: var(--vscode-list-activeSelectionBackground);
+  --wb-color-bg-primary-default: var(--vscode-sideBar-background);
+  --wb-color-bg-primary-hover: var(--vscode-list-hoverBackground);
+  --wb-color-bg-primary-active: var(--vscode-list-activeSelectionBackground);
+  --wb-color-bg-secondary-default: var(--vscode-sideBar-background);
+  --wb-color-bg-secondary-hover-active: var(--vscode-editor-background);
+
+  --wb-text-strong: var(--vscode-foreground, var(--vscode-editor-foreground));
+  --wb-fg-primary: var(--vscode-foreground, var(--vscode-editor-foreground));
+  --wb-color-text-primary: var(--vscode-foreground, var(--vscode-editor-foreground));
+  --wb-text-medium: var(--vscode-descriptionForeground, var(--vscode-sideBar-foreground));
+  --wb-fg-secondary: var(--vscode-descriptionForeground, var(--vscode-sideBar-foreground));
+  --wb-color-text-secondary: var(--vscode-descriptionForeground, var(--vscode-sideBar-foreground));
+  --wb-text-weak: var(--vscode-input-placeholderForeground);
+  --wb-fg-tertiary: var(--vscode-input-placeholderForeground);
+  --wb-color-text-tertiary: var(--vscode-input-placeholderForeground);
+  --wb-text-disable: var(--vscode-disabledForeground);
+  --wb-color-text-disabled: var(--vscode-disabledForeground);
+
+  --wb-border: var(--vscode-panel-border, var(--vscode-sideBar-border));
+  --wb-border-default: var(--vscode-panel-border, var(--vscode-sideBar-border));
+  --wb-border-soft: var(--vscode-panel-border, var(--vscode-sideBar-border));
+  --wb-border-subtle: var(--vscode-sideBar-border, var(--vscode-panel-border));
+  --wb-color-border-primary: var(--vscode-panel-border);
+  --wb-color-border-secondary: var(--vscode-input-border, var(--vscode-panel-border));
+  --wb-color-border-tertiary: var(--vscode-sideBar-border, var(--vscode-panel-border));
+  --wb-color-border-focus: var(--vscode-focusBorder);
+  --wb-focus: var(--vscode-focusBorder);
+
+  --wb-accent: var(--vscode-focusBorder, var(--vscode-button-background));
+  --wb-brand: var(--vscode-button-background, var(--vscode-focusBorder));
+  --wb-brand-primary: var(--vscode-button-background, var(--vscode-focusBorder));
+  --wb-text-brand: var(--vscode-textLink-foreground, var(--vscode-focusBorder));
+  --wb-accent-soft: var(--vscode-editor-selectionHighlightBackground, var(--vscode-list-hoverBackground));
+  --wb-accent-fg: var(--vscode-button-foreground);
+  --wb-text-on-primary: var(--vscode-button-foreground);
+  --wb-button-primary-bg: var(--vscode-button-background);
+  --wb-button-primary-bg-hover: var(--vscode-button-hoverBackground);
+  --wb-button-primary-fg: var(--vscode-button-foreground);
+  --wb-control-selected-bg: var(--vscode-button-background);
+  --wb-control-selected-bg-hover: var(--vscode-button-hoverBackground);
+  --wb-control-selected-fg: var(--vscode-button-foreground);
+
+  --wb-menu-bg: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  --wb-menu-fg: var(--vscode-menu-foreground, var(--vscode-foreground));
+  --wb-menu-border: var(--vscode-menu-border, var(--vscode-panel-border));
+  --wb-icon-primary: var(--vscode-icon-foreground);
+  --wb-icon-secondary: var(--vscode-descriptionForeground);
+  --wb-icon-medium: var(--vscode-descriptionForeground);
+
+  --wb-scrollbar-thumb-idle: var(--vscode-scrollbarSlider-background);
+  --wb-scrollbar-thumb: var(--vscode-scrollbarSlider-hoverBackground);
+  --wb-scrollbar-thumb-hover: var(--vscode-scrollbarSlider-activeBackground);
+
+  --wb-status-success: var(--vscode-editorGutter-addedBackground, #2EA043);
+  --wb-status-warning: var(--vscode-editorWarning-foreground, #CCA700);
+  --wb-status-error: var(--vscode-errorForeground, #F85149);
+  --wb-status-info: var(--vscode-editorInfo-foreground, #3794FF);
   --wb-list-item-gap: 4px;
   --wb-font-size-xs: 11px;
   --wb-font-size-sm: 12px;
   --wb-font-size-base: 13px;
   --wb-font-size-md: 14px;
   --wb-font-size-lg: 16px;
-  --wb-overlay-backdrop: rgba(0, 0, 0, 0.35);
-  --wb-bg-base: #FFFFFF;
-  --wb-skeleton-base: #E8E8E8;
-  --wb-skeleton-highlight: #F7F7F7;
-  --wb-shimmer-text-base: rgba(0, 0, 0, 0.36);
-  --wb-shimmer-text-highlight: #000000;
-  --wb-border-default: #E5E5E5;
-  --wb-border-soft: #E5E5E5;
-  --wb-border-subtle: #E5E5E5;
-  --wb-sidebar-bg: #F8F8F8;
-  --wb-sidebar-border: #E5E5E5;
-  --wb-home-bg-primary: #FFFFFF;
-  --wb-home-bg-secondary: #FFFFFF;
-  --ninide-color-page: #FFFFFF;
-  --ninide-color-main: #FFFFFF;
-  --ninide-color-surface: var(--wb-sidebar-bg);
-  --ninide-color-card: var(--wb-sidebar-bg);
-}
-[data-theme="dark"],
-body[data-vscode-theme-name="IDE Night"],
-body.vscode-dark,
-.vscode-dark,
-body.dark,
-.dark {
-  --wb-palette-gray-1: #1F1F1F;
-  --wb-palette-gray-2: #1F1F1F;
-  --wb-palette-gray-3: #181818;
-  --wb-palette-gray-4: #2B2B2B;
-  --wb-palette-gray-5: #3C3C3C;
-  --wb-palette-brand-1: #242424;
-  --wb-palette-brand-2: #333333;
-  --wb-palette-brand-3: #454545;
-  --wb-palette-brand-4: #5A5A5A;
-  --wb-palette-brand-5: #777777;
-  --wb-palette-brand-6: #9E9E9E;
-  --wb-palette-brand-7: #C7C7C7;
-  --wb-palette-brand-8: #E6E6E6;
-  --wb-palette-brand-9: #F2F2F2;
-  --wb-palette-brand-10: #FFFFFF;
-  --wb-color-bg-primary-default: #181818;
-  --wb-color-bg-primary-hover: #2B2B2B;
-  --wb-color-bg-primary-active: #3C3C3C;
-  --wb-color-bg-secondary-default: #181818;
-  --wb-color-bg-secondary-hover-active: #1F1F1F;
-  --wb-color-border-primary: #2B2B2B;
-  --wb-color-border-secondary: #3C3C3C;
-  --wb-color-border-tertiary: #2B2B2B;
-  --wb-color-border-focus: #FFFFFF;
-  --wb-color-text-primary: #CCCCCC;
-  --wb-color-text-secondary: #9D9D9D;
-  --wb-color-text-tertiary: #767676;
-  --wb-color-text-disabled: #6E6E6E;
-  --wb-color-text-brand-default: #E6E6E6;
-  --wb-color-text-brand-hover: #FFFFFF;
-  --wb-color-text-brand-disabled: rgba(255, 255, 255, 0.35);
-  --wb-color-text-link-default: #E6E6E6;
-  --wb-color-text-link-hover: #FFFFFF;
-  --wb-accent: #E6E6E6;
-  --wb-brand: #E6E6E6;
-  --wb-brand-primary: #E6E6E6;
-  --wb-text-brand: #E6E6E6;
-  --wb-focus: #FFFFFF;
-  --wb-accent-soft: rgba(255, 255, 255, 0.14);
-  --wb-accent-fg: #111111;
-  --wb-text-on-primary: #111111;
-  --wb-button-primary-bg: #E6E6E6;
-  --wb-button-primary-bg-hover: #FFFFFF;
-  --wb-button-primary-fg: #111111;
-  --wb-control-selected-bg: #E6E6E6;
-  --wb-control-selected-bg-hover: #FFFFFF;
-  --wb-control-selected-fg: #111111;
-  --wb-icon-primary: #CCCCCC;
-  --wb-icon-secondary: #9D9D9D;
-  --wb-icon-medium: #9D9D9D;
-  --wb-status-success: #3FB950;
-  --wb-status-success-soft: rgba(63, 185, 80, 0.18);
-  --wb-status-warning: #E2C08D;
-  --wb-status-error: #F85149;
-  --wb-status-info: #E6E6E6;
-  --wb-badge-success-bg: rgba(63, 185, 80, 0.18);
-  --wb-badge-success-fg: #3FB950;
-  --wb-bg-primary: #1F1F1F;
-  --wb-bg-secondary: #181818;
-  --wb-bg-tertiary: #2B2B2B;
-  --wb-bg-elevated: var(--wb-sidebar-bg);
-  --wb-bg-hover: #2B2B2B;
-  --wb-bg-active: #3C3C3C;
-  --wb-overlay-backdrop: rgba(0, 0, 0, 0.52);
-  --wb-bg-base: #1F1F1F;
-  --wb-skeleton-base: #262626;
-  --wb-skeleton-highlight: #3D3D3D;
-  --wb-shimmer-text-base: rgba(255, 255, 255, 0.38);
-  --wb-shimmer-text-highlight: #FFFFFF;
-  --wb-border-default: #2B2B2B;
-  --wb-border-soft: #2B2B2B;
-  --wb-border-subtle: #2B2B2B;
-  --wb-sidebar-bg: #181818;
-  --wb-sidebar-border: #2B2B2B;
-  --wb-home-bg-primary: #1F1F1F;
-  --wb-home-bg-secondary: #1F1F1F;
-  --ninide-color-sidebar: var(--wb-sidebar-bg);
-  --ninide-color-page: #1F1F1F;
-  --ninide-color-main: #1F1F1F;
-  --ninide-color-surface: var(--wb-sidebar-bg);
-  --ninide-color-surface-subtle: var(--wb-bg-secondary);
-  --ninide-color-card: var(--wb-sidebar-bg);
-  --ninide-color-border: var(--wb-border-default);
-  --ninide-color-text: var(--wb-text-strong);
-  --ninide-color-text-muted: var(--wb-text-medium);
-  --ninide-color-accent: var(--wb-accent);
-  --ninide-color-danger: var(--wb-status-error);
-  --ninide-color-warning: var(--wb-status-warning);
-  --ninide-color-success: var(--wb-status-success);
+  --wb-overlay-backdrop: rgba(0, 0, 0, 0.4);
+
+  --card-bg: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --input-bg: var(--vscode-input-background, var(--vscode-editor-background));
+  --modal-bg: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  --secondary-panel-bg: var(--vscode-sideBar-background);
+  --subtle-bg: var(--vscode-list-hoverBackground);
+  --pill-bg: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+
+  --ninide-shell-chrome-bg: var(--vscode-titleBar-activeBackground, var(--vscode-sideBar-background));
+  --ninide-color-sidebar: var(--vscode-sideBar-background);
+  --ninide-color-page: var(--vscode-editor-background);
+  --ninide-color-main: var(--vscode-editor-background);
+  --ninide-color-surface: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --ninide-color-surface-subtle: var(--vscode-sideBar-background);
+  --ninide-color-card: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --ninide-color-border: var(--vscode-panel-border);
+  --ninide-color-text: var(--vscode-foreground);
+  --ninide-color-text-muted: var(--vscode-descriptionForeground);
+  --ninide-color-accent: var(--vscode-focusBorder);
+  --ninide-color-danger: var(--vscode-errorForeground);
+  --ninide-color-warning: var(--vscode-editorWarning-foreground);
+  --ninide-color-success: var(--vscode-editorGutter-addedBackground);
 }
 
 @keyframes ob-fade-in-up {

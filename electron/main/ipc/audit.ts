@@ -1,21 +1,12 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
-import { auditTrail } from "../audit/audit-log";
-import { confirmDangerousAction } from "./native-confirm";
-import { requireApprovedSavePath } from "./save-path-approval";
+import { auditTrail } from "../audit/auditLog";
+import { confirmDangerousAction } from "./nativeConfirm";
+import { requireApprovedSavePath } from "./savePathApproval";
 
 const LIST_LIMIT_MAX = 1000;
 
@@ -38,14 +29,12 @@ export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
       detail: args.detail && typeof args.detail === "object" ? args.detail : undefined,
       source: "renderer",
     });
-     
-     
+
     return { ok: true as const, id: event.id, at: event.at };
   });
 
   ipcMain.handle("audit:clear", async () => {
-     
-     
+
     await confirmDangerousAction({
       window: getWindow(),
       title: "清空审计日志",

@@ -1,32 +1,21 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { lazy, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 
-import { APP_RELEASES, WHATS_NEW_STORAGE_KEY, decideWhatsNew } from "@/lib/changelog/app-changelog";
-import type { ChangelogRelease } from "@/lib/changelog/parse-changelog";
-import { invoke } from "@/lib/platform/electron-api";
-import { APP_VERSION } from "@/lib/platform/app-version";
+import { APP_RELEASES, WHATS_NEW_STORAGE_KEY, decideWhatsNew } from "@/lib/changelog/appChangelog";
+import type { ChangelogRelease } from "@/lib/changelog/parseChangelog";
+import { invoke } from "@/lib/platform/electronApi";
+import { APP_VERSION } from "@/lib/platform/appVersion";
 
-import { useSlotComponent } from "./slot-bridge";
+import { useSlotComponent } from "./slotBridge";
 
 const WhatsNewCard = lazy(() =>
   import("@ninide/ui-onboarding").then((m) => ({ default: m.WhatsNewCard })),
 );
 
- 
 const CHANGELOG_URL = "https://github.com/ninide/ninide/blob/main/CHANGELOG.md";
 
 function readLastSeen(): string | null {
@@ -60,8 +49,6 @@ export function WhatsNewGate() {
     if (decision.show && decision.release) setRelease(decision.release);
   }, []);
 
-   
-   
   const dismiss = useCallback(() => {
     setRelease((current) => {
       if (current) writeLastSeen(current.version);
@@ -75,7 +62,6 @@ export function WhatsNewGate() {
     });
   }, []);
 
-   
   const Fallback = useMemo(
     () => WhatsNewCard as unknown as ComponentType<Record<string, unknown>>,
     [],

@@ -1,20 +1,20 @@
- 
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
-import { confirmDangerousAction } from "./native-confirm";
+import { confirmDangerousAction } from "./nativeConfirm";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { readStorageSources, writeStorageSources } from "../host/pi-resources";
+import { readStorageSources, writeStorageSources } from "../host/piResources";
 import {
   rendererList,
   rendererRead,
   rendererRemove,
   rendererWriteVersioned,
-} from "../storage/renderer-storage";
-import { loadCollaborationBootstrap, loadTaskBootstrap, loadWorkspaceBootstrap, recentStorageMetrics } from "../storage/workspace-bootstrap";
+} from "../storage/rendererStorage";
+import { loadCollaborationBootstrap, loadTaskBootstrap, loadWorkspaceBootstrap, recentStorageMetrics } from "../storage/workspaceBootstrap";
 import { closeStorage, openStorage, agentHome } from "@ninide/storage";
 import {
 	absolutePath,
@@ -55,10 +55,7 @@ import {
 } from "./validation";
 
 export function registerStorageIpc(getWindow: () => BrowserWindow | null): void {
-		 
-		 
-		 
-		 
+
 		ipcMain.handle("storage:backup-create", async () => {
 			const { createStorageBackup } = await import("@ninide/storage");
 			return createStorageBackup(join(agentHome(), "ninide.sqlite"));
@@ -88,8 +85,7 @@ export function registerStorageIpc(getWindow: () => BrowserWindow | null): void 
 		ipcMain.handle("storage-sources:save", async (_e, args: unknown) => {
 			const input = recordValue(args, "storage sources save payload");
 			if (!Array.isArray(input.sources)) throw new Error("sources must be an array");
-			 
-			 
+
 			const sources = input.sources.map((source, index) => writeAllowedRoot(absolutePath(source, `sources[${index}]`)));
 			return writeStorageSources([...new Set(sources)]);
 		});
@@ -152,9 +148,7 @@ export function registerStorageIpc(getWindow: () => BrowserWindow | null): void 
 				return { ok: false, error: String(error instanceof Error ? error.message : error) };
 			}
 		});
-		 
-		 
-		 
+
 		ipcMain.handle("storage:collaboration-bootstrap", async () => {
 			try {
 				return { ok: true, snapshot: loadCollaborationBootstrap() };

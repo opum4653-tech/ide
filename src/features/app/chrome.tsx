@@ -1,22 +1,13 @@
- 
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode } from "react";
 import { memo } from "react";
 import { SidebarToggleIcon } from "@ninide/ui-primitives/icons";
 import { Skeleton } from "@ninide/ui-primitives";
 
- 
 export const RoutePending = memo(function RoutePending({
   label = "Loading",
 }: {
@@ -35,7 +26,6 @@ export const RoutePending = memo(function RoutePending({
   );
 });
 
- 
 export interface MainTopbarActionsProps {
   sidebarCollapsed: boolean;
   onExpandSidebar(): void;
@@ -58,13 +48,6 @@ export const MainTopbarActions = memo(function MainTopbarActions({
   );
 });
 
- 
-
-
-
-
-
-
 export interface MainTopbarCenterProps {
   onOpenSearch(): void;
 }
@@ -75,10 +58,6 @@ export const MainTopbarCenter = memo(function MainTopbarCenter({
   return null;
 });
 
- 
-
-
- 
 export const MacOSTitleBarPlaceholder = memo(function MacOSTitleBarPlaceholder({
   children,
 }: {
@@ -87,7 +66,6 @@ export const MacOSTitleBarPlaceholder = memo(function MacOSTitleBarPlaceholder({
   return <div className="app-titlebar app-titlebar--macos">{children}</div>;
 });
 
- 
 export interface InitNoticeProps {
   tone: "info" | "error";
   message: string;

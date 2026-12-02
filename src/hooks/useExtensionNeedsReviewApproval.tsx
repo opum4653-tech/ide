@@ -1,3 +1,8 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -9,23 +14,7 @@ import {
   type NeedsReviewPendingEntry,
   type NeedsReviewStateSummary,
   type NinIDEPluginEvent,
-} from "../lib/agent/pi-client";
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+} from "../lib/agent/piClient";
 
 export interface UseExtensionNeedsReviewApprovalResult extends NeedsReviewStateSummary {
   approve: (id: string) => Promise<void>;
@@ -60,23 +49,14 @@ export function useExtensionNeedsReviewApproval(): UseExtensionNeedsReviewApprov
     });
   }, []);
 
-   
-   
-   
-   
   const userTouchedRef = useRef(false);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
-     
-     
-     
-     
+
     let sawAnyEvent = false;
-     
-     
-     
+
     (async () => {
       try {
         const dispose = await agentOnPluginEvent((event: NinIDEPluginEvent) => {
@@ -93,8 +73,7 @@ export function useExtensionNeedsReviewApproval(): UseExtensionNeedsReviewApprov
       } catch {
         return;
       }
-       
-       
+
       try {
         const cached = await agentPluginEvents();
         if (cancelled) return;
@@ -105,15 +84,9 @@ export function useExtensionNeedsReviewApproval(): UseExtensionNeedsReviewApprov
           }
         }
       } catch {
-         
-         
+
       }
-       
-       
-       
-       
-       
-       
+
       if (sawAnyEvent || userTouchedRef.current) return;
       try {
         const snapshot = await agentNeedsReviewState();

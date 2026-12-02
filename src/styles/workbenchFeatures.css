@@ -1,0 +1,841 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/workbench-features.css
+ *  Styles: Multi-tab editor pane, diff lines, integrated terminal drawer, right-sidebar feature panels, browser console drawer, and custom slash-command modal.
+ *  Controllers / Consumers: src/styles/globals.css; src/features/app/WorkspaceEditorPane.tsx; src/features/app/TerminalDrawer.tsx; src/features/app/Right*Panel.tsx.
+ *  Integration: All colors, radii, and font sizes consume centralized --wb-* tokens from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.workspace-editor-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--wb-bg-primary);
+}
+
+.workspace-editor-pane__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-secondary);
+}
+
+.workspace-editor-pane__path {
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-editor-pane__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.workspace-editor-pane__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  cursor: pointer;
+}
+
+.workspace-editor-pane__btn:hover:not(:disabled) {
+  background: var(--wb-bg-hover);
+}
+
+.workspace-editor-pane__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.workspace-editor-pane__btn--primary {
+  background: var(--wb-accent);
+  color: var(--wb-accent-fg);
+  border-color: var(--wb-accent);
+}
+
+.workspace-editor-pane__editor {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+}
+
+.workspace-editor-pane__monaco {
+  width: 100%;
+  height: 100%;
+}
+
+.workspace-editor-pane__empty,
+.workspace-editor-pane__error {
+  padding: 24px;
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-medium);
+}
+
+.workspace-editor-pane__error {
+  color: var(--wb-status-error);
+}
+
+.workspace-diff-view {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 0;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--wb-font-size-sm, 12px);
+  line-height: 1.5;
+  color: var(--wb-text-strong);
+}
+
+.workspace-diff-line {
+  padding: 0 14px;
+  white-space: pre;
+}
+
+.workspace-diff-line--add {
+  background: color-mix(in srgb, var(--wb-status-success) 14%, transparent);
+}
+
+.workspace-diff-line--del {
+  background: color-mix(in srgb, var(--wb-status-error) 14%, transparent);
+}
+
+.workspace-diff-line--hunk {
+  color: var(--wb-accent);
+  background: var(--wb-bg-subtle);
+}
+
+/* Official VS Code Terminal Panel Host Layout */
+.vscode-terminal-workbench-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  border-top: 1px solid var(--vscode-panel-border, var(--wb-border-default));
+  background: var(--vscode-terminal-background, var(--wb-bg-primary));
+  color: var(--vscode-terminal-foreground, var(--wb-text-strong));
+}
+
+.vscode-terminal-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--vscode-terminal-background, var(--wb-bg-primary)) !important;
+  border: none !important;
+}
+
+.monaco-workbench .pane-body.integrated-terminal .xterm .xterm-viewport {
+  background-color: var(--vscode-terminal-background, var(--wb-bg-primary)) !important;
+}
+
+.monaco-workbench .pane-body.integrated-terminal .xterm canvas {
+  max-width: none !important;
+}
+
+.terminal-panel-sash {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  z-index: 50;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.vscode-terminal-panel .monaco-sash,
+.vscode-terminal-panel .monaco-sash:hover,
+.vscode-terminal-panel .monaco-sash.active,
+.vscode-terminal-panel .monaco-sash.hover {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+}
+
+.vscode-terminal-panel .monaco-sash::before,
+.vscode-terminal-panel .monaco-sash::after {
+  content: none !important;
+  display: none !important;
+  background: transparent !important;
+}
+
+.terminal-composite-title {
+  position: relative;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 35px;
+  padding: 0 8px 0 12px;
+  flex-shrink: 0;
+  background: var(--vscode-panel-background, var(--wb-bg-primary));
+}
+
+.terminal-composite-title .composite-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.terminal-panel-heading {
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--wb-text-strong);
+  border-bottom: 1px solid var(--vscode-tab-activeBorder, var(--wb-accent));
+  padding-bottom: 4px;
+}
+
+.terminal-composite-title .single-terminal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.terminal-composite-title .monaco-action-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-control-gap, 4px);
+}
+
+.terminal-composite-title .action-label,
+.terminal-find-widget .action-label,
+.tabs-list .actions .action-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wb-icon-btn-size, 24px);
+  height: var(--wb-icon-btn-size, 24px);
+  border: none;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+}
+
+.terminal-composite-title .action-label:hover,
+.terminal-find-widget .action-label:hover,
+.tabs-list .actions .action-label:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--wb-bg-hover));
+  color: var(--wb-text-strong);
+}
+
+.app__workspace-panel > .vscode-terminal-workbench-host {
+  flex: 0 0 auto;
+  height: auto;
+}
+
+.terminal-new-action-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.terminal-find-widget {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--vscode-panel-border, var(--wb-border-default));
+  border-bottom: 1px solid var(--vscode-panel-border, var(--wb-border-default));
+  background: var(--wb-sidebar-bg);
+}
+
+.terminal-find-widget .input {
+  flex: 1;
+  min-width: 140px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-strong);
+  background: var(--wb-bg-primary);
+  border-radius: var(--wb-radius-sm, 6px);
+}
+
+.vscode-terminal-panel .pane-body.integrated-terminal {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.terminal-split-root {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.terminal-tabs-sash {
+  position: relative;
+  flex: 0 0 4px;
+  height: 100%;
+  z-index: 35;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.vscode-terminal-panel .tabs-container {
+  flex: 0 0 auto;
+  height: 100%;
+  border-left: 1px solid var(--vscode-terminal-border, var(--wb-border-default));
+  background: var(--vscode-terminal-background, var(--wb-bg-primary));
+}
+
+.vscode-terminal-panel .tabs-list .monaco-list-row {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--wb-text-medium);
+}
+
+.vscode-terminal-panel .tabs-list .monaco-list-row:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--wb-bg-hover));
+  color: var(--wb-text-strong);
+}
+
+.vscode-terminal-panel .tabs-list .monaco-list-row.selected {
+  background: var(--vscode-list-activeSelectionBackground, var(--wb-bg-hover));
+  color: var(--wb-text-strong);
+}
+
+.vscode-terminal-panel .tabs-list .terminal-tabs-entry {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  font-size: var(--wb-font-size-xs, 11px);
+}
+
+.vscode-terminal-panel .terminal-split-annotation {
+  font-family: monospace;
+  color: var(--wb-text-medium);
+}
+
+.vscode-terminal-panel .terminal-rename-input {
+  width: 100%;
+  height: 18px;
+  padding: 0 4px;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-strong);
+  background: var(--wb-bg-primary);
+}
+
+/* Right Sidebar Feature Panels */
+.right-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.right-panel-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 600;
+  color: var(--wb-text-medium);
+}
+
+.right-panel-divider {
+  height: 1px;
+  background: var(--wb-border-default);
+  margin: 2px 0;
+}
+
+.right-panel-muted {
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-weak);
+  line-height: 1.4;
+}
+
+.right-panel-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-accent);
+  cursor: pointer;
+}
+
+.right-panel-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: var(--wb-bg-elevated);
+  color: var(--wb-text-medium);
+}
+
+.right-panel-badge--busy {
+  color: var(--wb-status-success);
+}
+
+.right-panel-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  font: inherit;
+  font-size: var(--wb-font-size-sm, 12px);
+}
+
+.right-panel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-elevated);
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.right-panel-btn--primary {
+  background: var(--wb-accent);
+  color: var(--wb-accent-fg);
+  border-color: var(--wb-accent);
+}
+
+.right-panel-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.right-panel-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+}
+
+.right-panel-icon-btn:hover:not(:disabled) {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+
+.right-panel-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-elevated);
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  cursor: pointer;
+}
+
+.right-plan-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--wb-bg-hover);
+  overflow: hidden;
+}
+
+.right-plan-progress__fill {
+  height: 100%;
+  background: var(--wb-status-success);
+  transition: width 0.2s ease;
+}
+
+.right-plan-list,
+.right-subagent-tree,
+.right-task-list,
+.right-worktree-list,
+.right-symbols-list,
+.right-checkpoints-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.right-plan-item,
+.right-subagent-node {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-secondary);
+}
+
+.right-subagent-node {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.right-subagent-node__row,
+.right-plan-item__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-strong);
+}
+
+.right-subagent-node__title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.right-subagent-node__meta,
+.right-plan-item__summary,
+.right-plan-item__dur {
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-weak);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.right-task-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.right-search-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-medium);
+}
+
+.right-search-wrap .right-panel-input {
+  border: none;
+  padding-left: 0;
+}
+
+.right-task-item,
+.right-worktree-item,
+.right-checkpoint-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--wb-radius-sm, 6px);
+}
+
+.right-task-check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-accent-fg);
+  cursor: pointer;
+}
+
+.right-task-check--done {
+  background: var(--wb-accent);
+  border-color: var(--wb-accent);
+}
+
+.right-task-text {
+  flex: 1;
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-strong);
+}
+
+.right-task-text--done {
+  text-decoration: line-through;
+  color: var(--wb-text-weak);
+}
+
+.right-worktree-item__branch {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-sm, 12px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.right-symbol-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: none;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.right-symbol-item:hover {
+  background: var(--wb-bg-hover);
+}
+
+.right-symbol-kind {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--wb-bg-elevated);
+  color: var(--wb-accent);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+}
+
+.right-symbol-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.right-symbol-loc {
+  color: var(--wb-text-weak);
+  font-size: 10px;
+}
+
+.app__right-changes-branch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-sm, 6px);
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  cursor: pointer;
+}
+
+.app__right-changes-path-btn {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app__right-changes-path-btn:hover {
+  text-decoration: underline;
+}
+
+.right-git-commit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.right-git-commit-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.right-git-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.right-checkpoint-item__meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+}
+
+.right-checkpoint-item__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Browser Preview Console Drawer */
+.browser-preview__badge {
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: var(--wb-status-error);
+  color: var(--wb-accent-fg);
+}
+
+.browser-preview__console {
+  flex: 0 0 150px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-secondary);
+}
+
+.browser-preview__console-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--wb-border-default);
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+}
+
+.browser-preview__console-head button {
+  border: none;
+  background: transparent;
+  color: var(--wb-accent);
+  font-size: var(--wb-font-size-xs, 11px);
+  cursor: pointer;
+}
+
+.browser-preview__console-list {
+  flex: 1 1 0;
+  overflow-y: auto;
+  padding: 4px 8px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+}
+
+.browser-preview__console-empty {
+  color: var(--wb-text-weak);
+  padding: 8px 4px;
+}
+
+.browser-preview__console-row {
+  display: flex;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.browser-preview__console-row--error {
+  color: var(--wb-status-error);
+}
+
+.browser-preview__console-row--warn {
+  color: var(--wb-status-warning, var(--wb-text-strong));
+}
+
+.browser-preview__console-time {
+  color: var(--wb-text-weak);
+  flex-shrink: 0;
+}
+
+/* Custom Command Modal */
+.custom-cmd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.custom-cmd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-medium);
+}
+
+.custom-cmd-textarea {
+  resize: vertical;
+}
+
+.custom-cmd-error {
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-status-error);
+}
+
+.custom-cmd-footer-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.composer-suggestion-menu__item--create {
+  border-top: 1px solid var(--wb-border-default);
+  margin-top: 4px;
+  padding-top: 8px;
+}

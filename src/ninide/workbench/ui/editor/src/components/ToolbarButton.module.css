@@ -1,0 +1,43 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-editor/src/components/ToolbarButton.module.css
+ *  Styles: Scoped component styles for ToolbarButton (ToolbarButton.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-editor/src/components/ToolbarButton.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: var(--wb-fg-secondary, inherit);
+  font-size: 12px;
+  font-family: var(--wb-font, inherit);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--wb-bg-tertiary, rgba(128, 128, 128, 0.16));
+  color: var(--wb-fg-primary, inherit);
+}
+
+.active {
+  background: var(--wb-accent-soft, rgba(0, 194, 154, 0.18));
+  color: var(--wb-accent-fg, inherit);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

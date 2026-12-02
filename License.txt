@@ -1,0 +1,38 @@
+NinIDE Software License
+
+Copyright (c) NinIDE Corporation. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+Third-Party Open Source Notices
+================================================================================
+
+NinIDE incorporates or depends on the following open-source technologies:
+
+- Microsoft Visual Studio Code (MIT License) - Copyright (c) Microsoft Corporation
+- Electron (MIT License) - Copyright (c) Electron contributors
+- React / React DOM (MIT License) - Copyright (c) Meta Platforms, Inc. and affiliates
+- TypeScript (Apache-2.0 License) - Copyright (c) Microsoft Corporation
+- Vite / electron-vite (MIT License) - Copyright (c) Evan You & Vite contributors
+- xterm.js (@xterm/xterm & addons) (MIT License) - Copyright (c) The xterm.js authors
+- @vscode/codicons (CC-BY-4.0 / MIT) - Copyright (c) Microsoft Corporation
+- node-pty (MIT License) - Copyright (c) Microsoft Corporation & Daniel Imms
+- Radix UI / Lucide Icons / Monaco Editor (MIT / ISC Licenses)
+- Vendored skills in .agents/skills/ (Apache-2.0 License, see per-skill LICENSE.txt / SOURCE.md)

@@ -1,23 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
@@ -27,7 +11,7 @@ import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../host/agent-host-log";
+} from "../host/agentHostLog";
 import {
   absolutePath,
   optionalFiniteInteger,
@@ -37,7 +21,7 @@ import {
   requiredString,
   resolvedCwd,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, casdoorAuth, ensureAgentHost } = deps;
@@ -103,15 +87,13 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     return agentHost.setSessionExpert(id, binding);
   });
 
-   
-   
   ipcMain.handle("agent:workspace-search", async (_e, input: { query: string; cwd: string; limit?: number; kinds?: Array<"file" | "folder" | "symbol">; traceId?: string }) => {
     const payload = recordValue(input, "agent:workspace-search payload");
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const cwd = absolutePath(payload.cwd, "cwd");
     hostReceived("agent:workspace-search", traceId);
     try {
-      const { workspaceSearch } = await import("../host/workspace-search");
+      const { workspaceSearch } = await import("../host/workspaceSearch");
       const kinds = Array.isArray(payload.kinds)
         ? (payload.kinds.filter((k): k is "file" | "folder" | "symbol" => k === "file" || k === "folder" || k === "symbol"))
         : undefined;

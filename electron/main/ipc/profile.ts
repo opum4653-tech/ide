@@ -1,19 +1,17 @@
- 
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
 
-import { confirmDangerousAction } from "./native-confirm";
+import { confirmDangerousAction } from "./nativeConfirm";
 import {
   absolutePath,
   recordValue,
   requiredString,
 } from "./validation";
-import type { AgentHostIpcDeps } from "./_agent-host-deps";
+import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerProfileIpc(deps: AgentHostIpcDeps): void {
   const { agentHost } = deps;
@@ -24,8 +22,7 @@ export function registerProfileIpc(deps: AgentHostIpcDeps): void {
     const source = input.source !== undefined
       ? requiredString(input.source, "source")
       : absolutePath(input.sourcePath, "sourcePath");
-     
-     
+
     await confirmDangerousAction({
       window: deps.getWindow(),
       title: "安装 profile 包",

@@ -1,0 +1,47 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-shell/src/ThemeMenuButton.module.css
+ *  Styles: Scoped component styles for ThemeMenuButton (ThemeMenuButton.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-shell/src/ThemeMenuButton.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.host {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+.host button {
+  height: 28px;
+  min-width: 28px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--wb-radius-md, 6px);
+  background: transparent;
+  color: var(--wb-fg-secondary);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--wb-bg-hover, rgba(127, 127, 127, 0.1));
+  color: var(--wb-fg-primary);
+}
+
+.buttonDisabled {
+  opacity: 0.5;
+  cursor: default;
+}

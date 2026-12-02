@@ -1,24 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState, type ReactNode } from "react";
 import { getOrCreateLocaleService } from "@ninide/ui-locale/client";
@@ -28,27 +11,15 @@ export type Locale = "en-US" | string;
 
 const service = getOrCreateLocaleService();
 
- 
 service.merge("en-US", enUS as Record<string, unknown>);
 
 export const DEFAULT_LOCALE: Locale = "en-US";
 export const SUPPORTED_LOCALES: readonly string[] = ["en-US"] as const;
 export { LOCALE_STORAGE_KEY } from "@ninide/ui-locale/client";
 
- 
-
-
-
-
-
-
 export function registerLanguage(locale: string, label: string, dictionary: Record<string, unknown>): void {
   service.registerLocale(locale, label, dictionary);
 }
-
- 
-
-
 
 export const l10n = {
   t: (key: string, ...args: Array<string | number | boolean | Record<string, unknown>>): string => {
@@ -65,7 +36,6 @@ export const l10n = {
   bundle: undefined,
 };
 
- 
 export function t(key: string, locale?: Locale): string {
   return locale ? service.tIn(locale, key) : service.t(key);
 }
@@ -105,10 +75,6 @@ export function useT(key: string): string {
   const { t: translate } = useLocale();
   return translate(key);
 }
-
- 
-
-
 
 export function I18nProvider({ children }: { children: ReactNode }): ReactNode {
   const [, force] = useState(0);

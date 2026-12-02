@@ -1,0 +1,26 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Pill.module.css
+ *  Styles: Scoped component styles for Pill (Pill.module.css).
+ *  Controllers / Consumers: src/ninide/workbench/ui/ninide-ui-primitives/src/components/Pill.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.t_neutral { background: var(--wb-bg-tertiary, #ebedf2); color: var(--wb-fg-secondary, #57606a); }
+.t_info    { background: rgba(47, 111, 235, 0.1); color: var(--wb-accent, #2f6feb); }
+.t_success { background: rgba(26, 127, 55, 0.1); color: var(--wb-success, #1a7f37); }
+.t_warning { background: rgba(154, 103, 0, 0.12); color: var(--wb-warning, #9a6700); }
+.t_danger  { background: rgba(207, 34, 46, 0.1); color: var(--wb-danger, #cf222e); }

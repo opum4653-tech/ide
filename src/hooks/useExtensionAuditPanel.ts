@@ -1,32 +1,22 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   agentOnPluginEvent,
   agentPluginEvents,
-} from "../lib/agent/pi-client";
+} from "../lib/agent/piClient";
 import {
   createExtensionAuditAccumulator,
   type ExtensionAuditAccumulator,
   type ExtensionAuditPluginEvent,
-} from "../lib/agent/extension-audit-accumulator";
+} from "../lib/agent/extensionAuditAccumulator";
 import type {
   ExtensionAuditReport,
   ExtensionAuditSummary,
-} from "../lib/agent/extension-audit-event-parser";
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
+} from "../lib/agent/extensionAuditEventParser";
 
 export interface UseExtensionAuditPanelResult {
   reports: ExtensionAuditReport[];
@@ -51,10 +41,7 @@ export function useExtensionAuditPanel(): UseExtensionAuditPanelResult {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
-     
-     
-     
-     
+
     (async () => {
       try {
         const dispose = await agentOnPluginEvent((event: ExtensionAuditPluginEvent) => {
@@ -67,16 +54,10 @@ export function useExtensionAuditPanel(): UseExtensionAuditPanelResult {
         }
         unlisten = dispose;
       } catch {
-         
-         
+
         return;
       }
-       
-       
-       
-       
-       
-       
+
       try {
         const cached = await agentPluginEvents();
         if (cancelled) return;
@@ -85,9 +66,7 @@ export function useExtensionAuditPanel(): UseExtensionAuditPanelResult {
         }
         refresh();
       } catch {
-         
-         
-         
+
       }
     })();
     return () => {

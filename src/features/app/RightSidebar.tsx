@@ -1,13 +1,35 @@
-import { FileDiff, FolderTree, Globe, ListTodo, PanelRight, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
+import {
+  ArrowLeft,
+  CheckSquare,
+  Code2,
+  FileDiff,
+  FolderTree,
+  Globe,
+  ListTodo,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Resizable } from "@ninide/ui-primitives";
-import { BrowserPreview } from "@ninide/ui-workbench";
-import { WorkspacePicker } from "@ninide/ui-shell";
-import type { WorkspaceInfo } from "@/lib/agent/pi-client";
+import { BrowserPreview, FileTreeView } from "@ninide/ui-workbench";
+import type { WorkspaceInfo } from "@/lib/agent/piClient";
+import {
+  getRightToolLabel,
+  RIGHT_TOOL_LIST,
+  type RightToolTab,
+} from "./rightSidebarController";
+import { useWorkspaceTabsStore } from "./workspaceTabsController";
+import { RightPlanPanel } from "./RightPlanPanel";
+import { RightTasksPanel } from "./RightTasksPanel";
+import { RightSymbolsPanel } from "./RightSymbolsPanel";
+import { RightChangesPanel } from "./RightChangesPanel";
 
 interface RightSidebarProps {
-  visible: boolean;
+  visible?: boolean;
   open: boolean;
   showHomePane: boolean;
   onToggle(): void;
@@ -16,9 +38,28 @@ interface RightSidebarProps {
   onSelectWorkspace(cwd: string): void;
 }
 
-export function RightSidebar({ visible, open, showHomePane, onToggle, cwd, workspaces, onSelectWorkspace }: RightSidebarProps) {
+const TOOL_ICONS: Record<RightToolTab, ReactNode> = {
+  files: <FolderTree size={16} strokeWidth={1.75} />,
+  symbols: <Code2 size={16} strokeWidth={1.75} />,
+  plan: <ListTodo size={16} strokeWidth={1.75} />,
+  tasks: <CheckSquare size={16} strokeWidth={1.75} />,
+  changes: <FileDiff size={16} strokeWidth={1.75} />,
+  browser: <Globe size={16} strokeWidth={1.75} />,
+};
+
+export function RightSidebar({
+  open,
+  showHomePane,
+  onToggle,
+  cwd,
+  onSelectWorkspace,
+}: RightSidebarProps) {
   const [browserUrl, setBrowserUrl] = useState("");
+  const [activeTool, setActiveTool] = useState<RightToolTab | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
+  const openFile = useWorkspaceTabsStore((s) => s.openFile);
+  const activeTabId = useWorkspaceTabsStore((s) => s.activeTabId);
+  const selectedFilePath = activeTabId?.startsWith("file:") ? activeTabId.slice(5) : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -41,40 +82,50 @@ export function RightSidebar({ visible, open, showHomePane, onToggle, cwd, works
     };
   }, [open]);
 
+  const handleSelectTool = (tool: RightToolTab) => {
+    setActiveTool(tool);
+    if (!open) onToggle();
+  };
+
   return (
     <>
-      {visible && (
-        <button
-          type="button"
-          className="main-topbar__btn app__right-sidebar-toggle"
-          aria-label={open ? "Hide right sidebar" : "Show right sidebar"}
-          aria-controls="ob-right-activity-tools"
-          aria-expanded={open}
-          aria-pressed={open}
-          title={open ? "Hide right sidebar" : "Show right sidebar"}
-          onClick={onToggle}
+      {open && (
+        <Resizable
+          edge="left"
+          min={260}
+          max={540}
+          defaultWidth={340}
+          storageKey="ninide.rightSidebar.width"
+          className="app__right-sidebar-shell app__right-sidebar-shell--open"
+          handleClassName="app__right-sidebar-handle"
+          handleLabel="Drag to resize right sidebar"
         >
-          <PanelRight size={16} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-      )}
-      {visible && open && <Resizable
-        edge="left"
-        min={260}
-        max={480}
-        defaultWidth={320}
-        storageKey="ninide.rightSidebar.width"
-        className="app__right-sidebar-shell app__right-sidebar-shell--open"
-        handleClassName="app__right-sidebar-handle"
-        handleLabel="Drag to resize right sidebar"
-      >
-        <aside
-          ref={sidebarRef}
-          className="app__right-sidebar app__right-sidebar--open"
-          aria-label="Right sidebar"
-        >
-          {open && (
+          <aside
+            ref={sidebarRef}
+            className="app__right-sidebar app__right-sidebar--open"
+            aria-label="Right sidebar"
+          >
             <header className="app__right-sidebar-header">
-              <span>{showHomePane ? "Workspace tools" : "Conversation tools"}</span>
+              <div className="app__right-sidebar-header-left">
+                {activeTool ? (
+                  <button
+                    type="button"
+                    className="app__right-sidebar-back"
+                    aria-label="Back to Workspace tools"
+                    title="Back to Workspace tools"
+                    onClick={() => setActiveTool(null)}
+                  >
+                    <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                ) : null}
+                <span>
+                  {activeTool
+                    ? getRightToolLabel(activeTool)
+                    : showHomePane
+                      ? "Workspace tools"
+                      : "Conversation tools"}
+                </span>
+              </div>
               <button
                 type="button"
                 className="app__right-sidebar-close"
@@ -85,98 +136,54 @@ export function RightSidebar({ visible, open, showHomePane, onToggle, cwd, works
                 <X size={16} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </header>
-          )}
-          <div className="app__right-sidebar-tools" id="ob-right-activity-tools">
-            {showHomePane && (
-              <HomeActivityBarActions open={open} onOpenSidebar={onToggle} />
+
+            {activeTool === null ? (
+              <div className="app__right-sidebar-tools">
+                <div className="app__activitybar-actions" role="toolbar" aria-label="Workspace tools">
+                  {RIGHT_TOOL_LIST.map(({ id, label, title }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="app__activitybar-action"
+                      aria-label={label}
+                      title={title}
+                      onClick={() => handleSelectTool(id)}
+                    >
+                      {TOOL_ICONS[id]}
+                      <span className="app__activitybar-label">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="app__right-sidebar-content app__right-sidebar-content--full">
+                {activeTool === "browser" && (
+                  <BrowserPreview url={browserUrl} onUrlChange={setBrowserUrl} />
+                )}
+                {activeTool === "files" && (
+                  cwd ? (
+                    <FileTreeView
+                      rootPath={cwd}
+                      selectedPath={selectedFilePath}
+                      onFileSelect={(filePath) => void openFile(filePath, cwd)}
+                    />
+                  ) : (
+                    <div className="app__right-sidebar-empty">
+                      Select a project folder below to browse workspace files.
+                    </div>
+                  )
+                )}
+                {activeTool === "symbols" && <RightSymbolsPanel cwd={cwd} />}
+                {activeTool === "plan" && <RightPlanPanel />}
+                {activeTool === "tasks" && (
+                  <RightTasksPanel cwd={cwd} onSelectWorkspace={onSelectWorkspace} />
+                )}
+                {activeTool === "changes" && <RightChangesPanel cwd={cwd} />}
+              </div>
             )}
-          </div>
-          {open && showHomePane && (
-            <div className="app__right-sidebar-content">
-              <BrowserPreview url={browserUrl} onUrlChange={setBrowserUrl} />
-            </div>
-          )}
-          {open && (
-            <div className="app__right-sidebar-project">
-              <WorkspacePicker
-                cwd={cwd}
-                workspaces={workspaces}
-                onSelectWorkspace={onSelectWorkspace}
-              />
-            </div>
-          )}
-        </aside>
-      </Resizable>}
+          </aside>
+        </Resizable>
+      )}
     </>
-  );
-}
-
-function HomeActivityBarActions({
-  open,
-  onOpenSidebar,
-}: {
-  open: boolean;
-  onOpenSidebar(): void;
-}) {
-  const actions: {
-    label: string;
-    disabled?: boolean;
-    title?: string;
-    icon: ReactNode;
-    onClick?: () => void;
-  }[] = [
-    {
-      label: "Plan",
-      disabled: true,
-      title: "Available after starting a conversation",
-      icon: <ListTodo size={16} strokeWidth={1.75} />,
-    },
-    {
-      label: "Tasks",
-      disabled: true,
-      title: "Available after starting a conversation",
-      icon: <ListTodo size={16} strokeWidth={1.75} />,
-    },
-    {
-      label: "File changes",
-      disabled: true,
-      title: "Available after starting a conversation",
-      icon: <FileDiff size={16} strokeWidth={1.75} />,
-    },
-    {
-      label: "File tree",
-      disabled: true,
-      title: "Available after starting a conversation",
-      icon: <FolderTree size={16} strokeWidth={1.75} />,
-    },
-    {
-      label: "Browser",
-      title: "Browser preview",
-      icon: <Globe size={16} strokeWidth={1.75} />,
-      onClick: open ? undefined : onOpenSidebar,
-    },
-  ];
-
-  return (
-    <div className="app__activitybar-actions" role="toolbar" aria-label="Workspace tools">
-      {actions.map(({ label, disabled, title, icon, onClick }) => (
-        <button
-          key={label}
-          type="button"
-          className={
-            "app__activitybar-action" +
-            ""
-          }
-          aria-label={label}
-          aria-pressed={false}
-          disabled={disabled}
-          title={title ?? label}
-          onClick={onClick}
-        >
-          {icon}
-          <span className="app__activitybar-label">{label}</span>
-        </button>
-      ))}
-    </div>
   );
 }

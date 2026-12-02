@@ -1,27 +1,7 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 export type NoticeType = "info" | "success" | "warning" | "error";
 
@@ -43,25 +23,18 @@ export type NoticeAction =
   | { type: "mark_oldest_exiting" }
   | { type: "remove"; id: string };
 
- 
 export const MAX_NOTICES = 5;
  
 export const NOTICE_VISIBLE_MS = 5_000;
  
 export const NOTICE_EXIT_ANIMATION_MS = 180;
 
- 
 export function createNoticeId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
-
- 
-
-
-
 
 export function markOldestNoticeExiting(notices: NoticeItem[]): NoticeItem[] {
   const index = notices.findIndex((notice) => !notice.exiting);
@@ -70,11 +43,6 @@ export function markOldestNoticeExiting(notices: NoticeItem[]): NoticeItem[] {
     i === index ? { ...notice, exiting: true } : notice,
   );
 }
-
- 
-
-
-
 
 export function fillPendingNotices(
   visible: NoticeItem[],
@@ -106,9 +74,7 @@ export function noticeReducer(state: NoticeState, action: NoticeAction): NoticeS
       return { ...state, visible: [...state.visible, action.notice] };
     }
     case "mark_oldest_exiting": {
-       
-       
-       
+
       const visible = markOldestNoticeExiting(state.visible);
       return visible === state.visible ? state : { ...state, visible };
     }
@@ -121,13 +87,8 @@ export function noticeReducer(state: NoticeState, action: NoticeAction): NoticeS
   }
 }
 
- 
-
-
-
 export function makeNotice(message: string, type: NoticeType = "info"): NoticeItem {
   return { id: createNoticeId(), message, type };
 }
 
- 
 export const INITIAL_NOTICE_STATE: NoticeState = { visible: [], pending: [] };

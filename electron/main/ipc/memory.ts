@@ -1,12 +1,11 @@
- 
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
-
-
-
-
-import { wrapIpcHandler } from "./_wrap";
+import { wrapIpcHandler } from "./wrap";
 import { recordValue, optionalString, requiredString, optionalStringArray } from "./validation";
-import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryScope } from "../memory/memory-store";
+import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryScope } from "../memory/memoryStore";
 
 function memoryScope(value: unknown): MemoryScope | undefined {
   if (value === undefined || value === null) return undefined;

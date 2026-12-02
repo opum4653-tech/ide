@@ -206,3 +206,37 @@
   color: var(--wb-text-tertiary);
   text-align: center;
 }
+
+.terminal-profile-dropdown {
+  position: absolute;
+  top: 34px;
+  right: 12px;
+  min-width: 200px;
+  z-index: 1200;
+}
+
+.terminal-profile-dropdown .monaco-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font-size: var(--wb-font-size-sm, 12px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.terminal-profile-dropdown .monaco-menu-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--wb-bg-hover));
+  color: var(--vscode-menu-selectionForeground, var(--wb-text-strong));
+}
+
+.terminal-profile-default {
+  margin-left: auto;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+}

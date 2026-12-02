@@ -1,0 +1,152 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/workbuddy-parity.css
+ *  Styles: Visual parity adjustments aligning workbench components with the desktop layout specification.
+ *  Controllers / Consumers: src/styles/globals.css; AppShell / ChatView / Sidebar.
+ *  Integration: Use --wb-* tokens from src/styles/globals.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.project-templates-panel__header {
+  margin-bottom: 14px;
+}
+.project-templates-panel__title {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+}
+.project-templates-panel__subtitle {
+  font-size: 13px;
+  color: var(--wb-text-muted, #555);
+  margin: 0;
+}
+.project-templates-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.project-template-card {
+  background: var(--wb-bg-elevated, var(--wb-bg-primary, #fff));
+  border: 1px solid var(--wb-border, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 160ms var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+              box-shadow 160ms var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.project-template-card:hover {
+  transform: translateY(-2px);
+}
+.project-template-card__title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.project-template-card__description {
+  font-size: 12px;
+  color: var(--wb-text-muted, #555);
+  margin: 0;
+  line-height: 1.5;
+}
+.project-template-card__chips {
+  display: flex;
+  gap: 4px;
+}
+.project-template-card__chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--wb-bg-subtle, rgba(0, 0, 0, 0.04));
+  color: var(--wb-text-muted, #555);
+}
+.project-template-card__action {
+  margin-top: auto;
+  padding: 6px 12px;
+  background: var(--wb-button-primary-bg);
+  color: var(--wb-button-primary-fg);
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity 160ms;
+}
+.project-template-card__action:hover {
+  opacity: 0.85;
+}
+
+.experts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.expert-card {
+  background: var(--wb-bg-elevated, var(--wb-bg-primary, #fff));
+  border: 1px solid var(--wb-border, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.expert-card__avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--wb-bg-subtle, rgba(0, 0, 0, 0.04));
+}
+.expert-card__name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.expert-card__role {
+  font-size: 12px;
+  color: var(--wb-text-muted, #555);
+}
+.expert-card__chips {
+  display: flex;
+  gap: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-template-card {
+    transition: none;
+  }
+  .project-template-card:hover {
+    transform: none;
+  }
+}
+
+.home__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0;
+  flex-wrap: wrap;
+}
+.home__title-sep {
+  margin: 0 8px 0 0;
+}
+.home__title-greet {
+  margin-left: 0;
+}
+
+.wb-composer__input:focus-visible {
+  outline: none;
+}
+
+.experts-grid-host {
+  padding: 12px 16px 0 16px;
+}
+
+.project-templates-host {
+  padding: 12px 16px 0 16px;
+}
+
+.placeholder-page-stack > * + * {
+  margin-top: 12px;
+}

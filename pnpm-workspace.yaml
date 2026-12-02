@@ -52,7 +52,7 @@ packages:
   - 'packages/shared/*'
   - 'packages/team/*'
   - 'src/ninide/base'
-  - 'src/ninide/platform/renderer-host'
+  - 'src/ninide/platform/rendererHost'
   - 'src/ninide/workbench/ui/*'
   # `experimental/` is deliberately OUT of the workspace. Those packages are
   # never imported by anything; keeping them out of the workspace is what keeps

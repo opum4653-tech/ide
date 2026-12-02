@@ -1,27 +1,11 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 
- 
 export interface CrashReportLike {
   start(options: { uploadToServer: boolean; crashpadDir: string; submitURL?: string }): void;
   getLastCrashReport(): Electron.CrashReport | null;
@@ -38,13 +22,6 @@ export interface CrashpadOptions {
   crashpadDir?: string;
 }
 
- 
-
-
-
-
-
- 
 function pruneCrashpadDir(crashpadDir: string): void {
   try {
     const jsonlPath = join(crashpadDir, "renderer-crashes.jsonl");
@@ -75,12 +52,10 @@ export function startCrashpad(opts: CrashpadOptions): { crashpadDir: string } {
     return { crashpadDir: activeCrashpadDir ?? opts.crashpadDir ?? join(opts.dataDir, "crash-dumps") };
   }
   const crashpadDir = opts.crashpadDir ?? join(opts.dataDir, "crash-dumps");
-   
-   
+
   try {
     if (!existsSync(crashpadDir)) mkdirSync(crashpadDir, { recursive: true });
-     
-     
+
     pruneCrashpadDir(crashpadDir);
   } catch (error) {
     // eslint-disable-next-line no-console
@@ -108,15 +83,9 @@ export function startCrashpad(opts: CrashpadOptions): { crashpadDir: string } {
   return { crashpadDir };
 }
 
- 
 export function getCrashpadDir(): string | null {
   return activeCrashpadDir;
 }
-
- 
-
-
-
 
 export interface RendererCrashEntry {
   schema: "ninide.crashpad.renderer.v1";
@@ -143,8 +112,7 @@ export function recordRendererCrash(
   if (!existsSync(dirname(jsonlPath))) mkdirSync(dirname(jsonlPath), { recursive: true });
   if (!existsSync(crashpadDir)) mkdirSync(crashpadDir, { recursive: true });
   appendFileSync(jsonlPath, JSON.stringify(full) + "\n");
-   
-   
+
   const stamp = full.capturedAt.replace(/[:.]/g, "-");
   writeFileSync(
     join(crashpadDir, `renderer-${full.windowLabel}-${stamp}.json`),
@@ -152,18 +120,6 @@ export function recordRendererCrash(
   );
   return full;
 }
-
- 
-
-
-
-
-
-
-
-
-
-
 
 export interface MainCrashEntry {
   schema: "ninide.crashpad.main.v1";
@@ -193,9 +149,7 @@ export function recordMainCrash(
     pid: process.pid,
   };
   if (!existsSync(crashpadDir)) mkdirSync(crashpadDir, { recursive: true });
-   
-   
-   
+
   const jsonlPath = join(crashpadDir, "main-crashes.jsonl");
   appendFileSync(jsonlPath, JSON.stringify(full) + "\n");
   const stamp = full.capturedAt.replace(/[:.]/g, "-");
@@ -206,16 +160,10 @@ export function recordMainCrash(
   return full;
 }
 
- 
 export function _resetForTests(): void {
   started = false;
   activeCrashpadDir = null;
 }
-
- 
-
-
-
 
 export const MAIN_CRASH_EXIT_CODE = 1;
 
@@ -225,26 +173,6 @@ export interface MainCrashHandlerDeps {
   exit?: (code: number) => void;
   log?: (...args: unknown[]) => void;
 }
-
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 export function installMainCrashHandlers(deps: MainCrashHandlerDeps): () => void {
   const exit = deps.exit ?? ((code: number): void => process.exit(code));
@@ -259,8 +187,7 @@ export function installMainCrashHandlers(deps: MainCrashHandlerDeps): () => void
         stack: err instanceof Error ? err.stack : undefined,
       });
     } catch (dumpErr) {
-       
-       
+
       log("[ninide-crashpad] failed to persist dump:", dumpErr);
     }
     log(`[ninide-crashpad] main ${kind}:`, err);

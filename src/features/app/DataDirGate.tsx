@@ -1,18 +1,10 @@
- 
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { lazy, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
-import { APP_BRAND_NAME } from "@/lib/platform/app-version";
+import { APP_BRAND_NAME } from "@/lib/platform/appVersion";
 
 import {
   dataDirDescribe,
@@ -20,9 +12,9 @@ import {
   dataDirSet,
   relaunchApp,
   type DataDirDescription,
-} from "@/lib/platform/data-dir-client";
+} from "@/lib/platform/dataDirClient";
 
-import { useSlotComponent } from "./slot-bridge";
+import { useSlotComponent } from "./slotBridge";
 
 const DataDirPrompt = lazy(() =>
   import("@ninide/ui-onboarding").then((m) => ({ default: m.DataDirPrompt })),
@@ -103,7 +95,6 @@ export function DataDirGate({ open, onClose, onToast }: DataDirGateProps) {
     }
   }, [info?.defaultPath]);
 
-   
   const Fallback = useMemo(
     () => DataDirPrompt as unknown as ComponentType<Record<string, unknown>>,
     [],

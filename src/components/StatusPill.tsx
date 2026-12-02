@@ -1,61 +1,27 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { memo, useMemo } from "react";
-import { phaseLabel, type AgentPhase } from "@/lib/stream/agent-phase";
-import { useSessionStore } from "@/stores/session-store";
+import { phaseLabel, type AgentPhase } from "@/lib/stream/agentPhase";
+import { useSessionStore } from "@/stores/sessionStore";
 
 export interface StatusPillProps {
-   
-
-
-
 
   phase?: AgentPhase;
    
   className?: string;
-   
-
-
 
   showLabel?: boolean;
 }
 
- 
 function toneForPhase(phase: AgentPhase): "idle" | "waiting" | "running" | "error" {
   if (!phase || phase.kind === "idle") return "idle";
   if (phase.kind === "waiting_model") return "waiting";
    
   return "running";
 }
-
- 
-
-
-
 
 function renderRunningToolsLabel(phase: Extract<AgentPhase, { kind: "running_tools" }>): string {
   const count = phase.tools.length;
@@ -67,9 +33,7 @@ function renderRunningToolsLabel(phase: Extract<AgentPhase, { kind: "running_too
 }
 
 function StatusPillInner({ phase: phaseProp, className, showLabel = true }: StatusPillProps) {
-   
-   
-   
+
   const storePhase = useSessionStore((s) => s.phase);
   const phase = phaseProp ?? storePhase;
 
@@ -88,8 +52,7 @@ function StatusPillInner({ phase: phaseProp, className, showLabel = true }: Stat
       data-testid="status-pill"
       aria-live="polite"
       aria-atomic="true"
-       
-       
+
       hidden={isIdle && !showLabel ? true : undefined}
     >
       <span className="status-pill__dot" aria-hidden="true" />

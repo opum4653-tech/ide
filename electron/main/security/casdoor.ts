@@ -1,55 +1,18 @@
- 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
 
 import { app, type BrowserWindow } from "electron";
-import { casdoorAuth } from "../casdoor/casdoor-auth";
-import { workbenchScopeKey } from "./workbench-scope";
+import { casdoorAuth } from "../casdoor/casdoorAuth";
+import { workbenchScopeKey } from "./workbenchScope";
 import type { CasdoorLifecycleEvent, CasdoorLifecycleKind } from "@ninide/auth-casdoor";
-
- 
-
-
-
-
-
-
-
-
-
-
 
 export interface CasdoorSecurityDeps {
   getMainWindow: () => BrowserWindow | null;
   syncWorkbenchScope: (force?: boolean) => Promise<void>;
   bindCurrentSessionToTenant: () => void | Promise<void>;
 }
-
- 
-
-
 
 export interface CasdoorSecurityController {
   casdoorScope: () => string;
@@ -62,23 +25,11 @@ export interface CasdoorSecurityController {
   setLastScope: (scope: string) => void;
    
   getLastScope: () => string | undefined;
-   
-
-
-
 
   appendLifecycle: <T>(task: () => Promise<T>) => Promise<T>;
    
   setStatusListener: () => void;
 }
-
- 
-
-
-
-
-
-
 
 export function initCasdoorSecurity(deps: CasdoorSecurityDeps): CasdoorSecurityController {
   let casdoorInitialized = false;
@@ -174,9 +125,6 @@ export function initCasdoorSecurity(deps: CasdoorSecurityDeps): CasdoorSecurityC
     });
   }
 
-   
-   
-   
   if (process.platform === "darwin") {
     app.on("open-url", (event, url) => {
       event.preventDefault();

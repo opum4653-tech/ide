@@ -1,10 +1,38 @@
-import { app, type WebContents } from "electron";
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { app, type BrowserWindow, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ZOOM_MIN = -8;
 const ZOOM_MAX = 5;
+const BASE_TITLEBAR_HEIGHT = 32;
 const ZOOM_FILE = () => join(app.getPath("userData"), "ninide.zoom.json");
+
+const overlayColorsByWindow = new WeakMap<BrowserWindow, { color: string; symbolColor: string }>();
+
+export function setScaledTitleBarOverlay(
+  win: BrowserWindow,
+  color?: string,
+  symbolColor?: string,
+): void {
+  if (win.isDestroyed() || process.platform === "darwin") return;
+  const prev = overlayColorsByWindow.get(win) ?? { color: "#ffffff", symbolColor: "#202020" };
+  const next = {
+    color: color ?? prev.color,
+    symbolColor: symbolColor ?? prev.symbolColor,
+  };
+  overlayColorsByWindow.set(win, next);
+  const factor = win.webContents.getZoomFactor();
+  win.setTitleBarOverlay({
+    color: next.color,
+    symbolColor: next.symbolColor,
+    height: Math.max(20, Math.round(BASE_TITLEBAR_HEIGHT * factor)),
+  });
+}
 
 export interface ZoomController {
   get(): number;
@@ -14,13 +42,18 @@ export interface ZoomController {
   reset(): number;
 }
 
-export function createZoomController(contents: WebContents): ZoomController {
+export function createZoomController(
+  contents: WebContents,
+  onZoomApplied?: () => void,
+): ZoomController {
   let zoomLevel = readZoomLevel();
   contents.setZoomLevel(zoomLevel);
+  onZoomApplied?.();
 
   const set = (level: number): number => {
     zoomLevel = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
     contents.setZoomLevel(zoomLevel);
+    onZoomApplied?.();
     persistZoomLevel(zoomLevel);
     return zoomLevel;
   };
