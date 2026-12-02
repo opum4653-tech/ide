@@ -1,0 +1,522 @@
+{
+  // =====================================================================
+  // build/tsconfigPackageBase.json — NinIDE workspace package compilation base
+  //
+  // Root, Electron, and packages/* projects extend this file to share compiler
+  // options and the workspace alias map.
+  //
+  // Design rationale:
+  //   - paths are consolidated here so TypeScript and build tools share aliases
+  //   - composite / outDir / rootDir remain per-package settings
+  //   - Single source of truth consumed by Vite and TypeScript
+  // =====================================================================
+  "extends": "./tsconfigBase.json",
+  // Shared ambient declarations, injected into every package program via
+  // the one key that MERGES down the extends chain (`include` is replaced).
+  //   - types/ambient.d.ts — must stay a script (no top-level import)
+  //   - types/setup-types.d.ts — the jest-dom side that does need imports
+  //   - types/vite-env.d.ts — Vite injects `import.meta.env` into every
+  //     bundled module; without it a package that pulls such a store in
+  //     through a `paths` alias fails TS2339, because the store's own
+  //     src/viteEnv.d.ts is only in the program when it sits inside that
+  //     package's own include.
+  //   - electron/main/ws.d.ts — the ambient `declare module "ws"` shim
+  //     lives next to its main consumer; without it any package program
+  //     that reaches the harness gets an implicit-any TS7016.
+  "files": [
+    "../src/types/ambient.d.ts",
+    "../src/types/setupTypes.d.ts",
+    "../src/types/viteEnv.d.ts",
+    "../src/ninide/code/electronMain/ws.d.ts"
+  ],
+  "compilerOptions": {
+    "noEmit": true,
+    // ES2022 made the compiler reject code that Node 24 / esbuild already run:
+    // `findLast` is ES2023 and `Promise.withResolvers` is ES2024. The old lib
+    // declaration was simply out of date — widen it rather than rewrite working
+    // code (overrides tsconfig.base.json's ES2022).
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    // NOTE: there is deliberately no `include` here. A relative `include` in an
+    // extended config resolves against THIS file's directory (the repo root),
+    // so `["src/**/*"]` would mean the root `src/`, not the deriving package's.
+    // Worse, `files` suppresses the default `**/*` include entirely, so a
+    // package that declares only `files` compiles nothing and still reports
+    // zero errors. Each package therefore declares its own `include`.
+    // Targets are relative to this root config; `baseUrl` is not required.
+    "paths": {
+      "@/*": [
+        "../src/ninide/workbench/browser/*"
+      ],
+      "@ninide/auth-casdoor": [
+        "../packages/auth/casdoor/src/index.ts"
+      ],
+      "@ninide/capability-email/renderer": [
+        "../packages/capability/email/src/renderer/index.ts"
+      ],
+      "@ninide/files-kb/renderer": [
+        "../packages/shared/filesKb/src/renderer/index.ts"
+      ],
+      "@ninide/auth-casdoor/renderer": [
+        "../packages/auth/casdoor/src/renderer/index.ts"
+      ],
+      "@ninide/auth-permission": [
+        "../packages/auth/permission/src/index.ts"
+      ],
+      "@ninide/base": [
+        "../src/ninide/base/index.ts"
+      ],
+      "@ninide/bundle-base": [
+        "../packages/bundle/base/src/index.ts"
+      ],
+      "@ninide/capability-authorization": [
+        "../packages/capability/authorization/src/index.ts"
+      ],
+      "@ninide/capability-calendar": [
+        "../packages/capability/calendar/src/index.ts"
+      ],
+      "@ninide/capability-email": [
+        "../packages/capability/email/src/index.ts"
+      ],
+      "@ninide/capability-mcp-client": [
+        "../packages/capability/mcpClient/src/index.ts"
+      ],
+      "@ninide/collaboration-coordinator": [
+        "../packages/collaboration/coordinator/src/index.ts"
+      ],
+      "@ninide/collaboration-evidence": [
+        "../packages/collaboration/evidence/src/index.ts"
+      ],
+      "@ninide/collaboration-inbox": [
+        "../packages/collaboration/inbox/src/index.ts"
+      ],
+      "@ninide/collaboration-policy": [
+        "../packages/collaboration/policy/src/index.ts"
+      ],
+      "@ninide/collaboration-protocol": [
+        "../packages/collaboration/protocol/src/index.ts"
+      ],
+      "@ninide/collaboration-room": [
+        "../packages/collaboration/room/src/index.ts"
+      ],
+      "@ninide/collaboration-task": [
+        "../packages/collaboration/task/src/index.ts"
+      ],
+      "@ninide/cordis": [
+        "../packages/runtime/cordis/src/index.ts"
+      ],
+      "@ninide/dsh-core": [
+        "../packages/runtime/dshCore/src/index.ts"
+      ],
+      "@ninide/dsh-core/state": [
+        "../packages/runtime/dshCore/src/state.ts"
+      ],
+      "@ninide/dsh-core/goals": [
+        "../packages/runtime/dshCore/src/goals.ts"
+      ],
+      "@ninide/dsh-core/message-feedback": [
+        "../packages/runtime/dshCore/src/messageFeedback.ts"
+      ],
+      "@ninide/core-session": [
+        "../packages/core/session/src/index.ts"
+      ],
+      "@ninide/logging-shared": [
+        "../packages/shared/loggingShared/src/index.ts"
+      ],
+      "@ninide/logging-main": [
+        "../packages/core/loggingMain/src/index.ts"
+      ],
+      "@ninide/logging-renderer": [
+        "../packages/core/loggingRenderer/src/index.ts"
+      ],
+      "@ninide/files-kb": [
+        "../packages/shared/filesKb/src/index.ts"
+      ],
+      "@ninide/fs-fs-local": [
+        "../packages/fs/local/src/index.ts"
+      ],
+      "@ninide/plugin-host": [
+        "../packages/runtime/pluginHost/src/index.ts"
+      ],
+      "@ninide/plugin-host/remote-codec": [
+        "../packages/runtime/pluginHost/src/remoteCodec.ts"
+      ],
+      "@ninide/plugin-host/plugin-manifest": [
+        "../packages/runtime/pluginHost/src/ninidePluginManifest.ts"
+      ],
+      "@ninide/plugin-sdk": [
+        "../packages/runtime/pluginSdk/src/index.ts"
+      ],
+      "@ninide/renderer-host": [
+        "../src/ninide/platform/rendererHost/src/index.ts"
+      ],
+      "@ninide/shared-types": [
+        "../packages/shared/types/src/index.ts"
+      ],
+      "@ninide/storage": [
+        "../packages/runtime/storage/src/index.ts"
+      ],
+      "@ninide/team-team": [
+        "../packages/team/team/src/index.ts"
+      ],
+      "@ninide/ui-account": [
+        "../src/ninide/workbench/contrib/account/src/controller/index.ts"
+      ],
+      "@ninide/ui-audit-center": [
+        "../src/ninide/workbench/contrib/auditCenter/src/controller/index.ts"
+      ],
+      "@ninide/ui-account/client": [
+        "../src/ninide/workbench/contrib/account/src/components/client.tsx"
+      ],
+      "@ninide/ui-account/invariant": [
+        "../src/ninide/workbench/contrib/account/src/controller/invariant.ts"
+      ],
+      // Stage G-1c: ninide-ui-automation restored per user directive
+      // Automation UI shells are preserved; keep paths intact.
+      // is owned by pi-background-tasks + pi-goal (passthrough).
+      "@ninide/ui-automation": [
+        "../src/ninide/workbench/contrib/automation/src/controller/index.ts"
+      ],
+      "@ninide/ui-automation/client": [
+        "../src/ninide/workbench/contrib/automation/src/components/client.tsx"
+      ],
+      "@ninide/ui-automation/invariant": [
+        "../src/ninide/workbench/contrib/automation/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-automation/schedule-utils": [
+        "../src/ninide/workbench/contrib/automation/src/controller/scheduleUtils.ts"
+      ],
+      "@ninide/ui-automation/template-config": [
+        "../src/ninide/workbench/contrib/automation/src/controller/templateConfig.ts"
+      ],
+      "@ninide/ui-billing": [
+        "../src/ninide/workbench/contrib/billing/src/controller/index.ts"
+      ],
+      "@ninide/ui-billing/client": [
+        "../src/ninide/workbench/contrib/billing/src/components/client.tsx"
+      ],
+      "@ninide/ui-billing/invariant": [
+        "../src/ninide/workbench/contrib/billing/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-collaboration": [
+        "../src/ninide/workbench/contrib/collaboration/src/controller/index.ts"
+      ],
+      "@ninide/ui-collaboration/client": [
+        "../src/ninide/workbench/contrib/collaboration/src/components/client.tsx"
+      ],
+      "@ninide/ui-collaboration/invariant": [
+        "../src/ninide/workbench/contrib/collaboration/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-conversation": [
+        "../src/ninide/workbench/contrib/conversation/src/controller/index.ts"
+      ],
+      "@ninide/ui-conversation/client": [
+        "../src/ninide/workbench/contrib/conversation/src/components/client.tsx"
+      ],
+      "@ninide/ui-conversation/invariant": [
+        "../src/ninide/workbench/contrib/conversation/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-dialogs": [
+        "../src/ninide/workbench/contrib/dialogs/src/controller/index.ts"
+      ],
+      "@ninide/ui-dialogs/client": [
+        "../src/ninide/workbench/contrib/dialogs/src/components/client.tsx"
+      ],
+      "@ninide/ui-dialogs/invariant": [
+        "../src/ninide/workbench/contrib/dialogs/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-experts": [
+        "../src/ninide/workbench/contrib/experts/src/controller/index.ts"
+      ],
+      "@ninide/ui-experts/client": [
+        "../src/ninide/workbench/contrib/experts/src/components/client.tsx"
+      ],
+      "@ninide/ui-experts/first-screen": [
+        "../src/ninide/workbench/contrib/experts/src/controller/firstScreen.ts"
+      ],
+      "@ninide/ui-experts/invariant": [
+        "../src/ninide/workbench/contrib/experts/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-files": [
+        "../src/ninide/workbench/contrib/files/src/controller/index.ts"
+      ],
+      "@ninide/ui-files/client": [
+        "../src/ninide/workbench/contrib/files/src/components/client.tsx"
+      ],
+      "@ninide/ui-files/invariant": [
+        "../src/ninide/workbench/contrib/files/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-home": [
+        "../src/ninide/workbench/contrib/home/src/controller/index.ts"
+      ],
+      "@ninide/ui-home/client": [
+        "../src/ninide/workbench/contrib/home/src/components/client.tsx"
+      ],
+      "@ninide/ui-home/invariant": [
+        "../src/ninide/workbench/contrib/home/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-layout": [
+        "../src/ninide/workbench/contrib/layout/src/controller/index.ts"
+      ],
+      "@ninide/ui-layout/client": [
+        "../src/ninide/workbench/contrib/layout/src/components/client.tsx"
+      ],
+      "@ninide/ui-layout/invariant": [
+        "../src/ninide/workbench/contrib/layout/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-locale": [
+        "../src/ninide/workbench/contrib/locale/src/controller/index.ts"
+      ],
+      "@ninide/ui-locale/client": [
+        "../src/ninide/workbench/contrib/locale/src/components/client.tsx"
+      ],
+      "@ninide/ui-locale/invariant": [
+        "../src/ninide/workbench/contrib/locale/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-markdown": [
+        "../src/ninide/workbench/contrib/markdown/src/controller/index.ts"
+      ],
+      "@ninide/ui-markdown/client": [
+        "../src/ninide/workbench/contrib/markdown/src/components/client.tsx"
+      ],
+      "@ninide/ui-markdown/components": [
+        "../src/ninide/workbench/contrib/markdown/src/controller/components.ts"
+      ],
+      "@ninide/ui-markdown/components/CodeBlockActions": [
+        "../src/ninide/workbench/contrib/markdown/src/components/CodeBlockActions.tsx"
+      ],
+      "@ninide/ui-markdown/components/Markdown": [
+        "../src/ninide/workbench/contrib/markdown/src/components/Markdown.tsx"
+      ],
+      "@ninide/ui-markdown/components/MarkdownInlineCode": [
+        "../src/ninide/workbench/contrib/markdown/src/components/MarkdownInlineCode.tsx"
+      ],
+      "@ninide/ui-markdown/components/MarkdownPre": [
+        "../src/ninide/workbench/contrib/markdown/src/components/MarkdownPre.tsx"
+      ],
+      "@ninide/ui-markdown/components/MarkdownPreMermaid": [
+        "../src/ninide/workbench/contrib/markdown/src/components/MarkdownPreMermaid.tsx"
+      ],
+      "@ninide/ui-markdown/components/preprocess": [
+        "../src/ninide/workbench/contrib/markdown/src/controller/preprocess.ts"
+      ],
+      "@ninide/ui-markdown/components/types": [
+        "../src/ninide/workbench/contrib/markdown/src/controller/types.ts"
+      ],
+      "@ninide/ui-markdown/invariant": [
+        "../src/ninide/workbench/contrib/markdown/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-mcp": [
+        "../src/ninide/workbench/contrib/mcp/src/controller/index.ts"
+      ],
+      "@ninide/ui-mcp/client": [
+        "../src/ninide/workbench/contrib/mcp/src/components/client.tsx"
+      ],
+      "@ninide/ui-mcp/invariant": [
+        "../src/ninide/workbench/contrib/mcp/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-modules": [
+        "../src/ninide/workbench/contrib/modules/src/controller/index.ts"
+      ],
+      "@ninide/ui-modules/client": [
+        "../src/ninide/workbench/contrib/modules/src/controller/client.ts"
+      ],
+      "@ninide/ui-modules/invariant": [
+        "../src/ninide/workbench/contrib/modules/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-primitives": [
+        "../src/ninide/workbench/contrib/primitives/src/controller/index.ts"
+      ],
+      "@ninide/ui-primitives/client": [
+        "../src/ninide/workbench/contrib/primitives/src/controller/client.ts"
+      ],
+      "@ninide/ui-primitives/icons": [
+        "../src/ninide/workbench/contrib/primitives/src/icons/index.ts"
+      ],
+      "@ninide/ui-primitives/invariant": [
+        "../src/ninide/workbench/contrib/primitives/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-runtime": [
+        "../src/ninide/workbench/contrib/runtime/src/controller/index.ts"
+      ],
+      "@ninide/ui-runtime/client": [
+        "../src/ninide/workbench/contrib/runtime/src/components/client.tsx"
+      ],
+      "@ninide/ui-runtime/invariant": [
+        "../src/ninide/workbench/contrib/runtime/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-settings": [
+        "../src/ninide/workbench/contrib/settings/src/controller/index.ts"
+      ],
+      "@ninide/ui-settings-models": [
+        "../src/ninide/workbench/contrib/settingsModels/src/controller/index.ts"
+      ],
+      "@ninide/ui-settings-models/client": [
+        "../src/ninide/workbench/contrib/settingsModels/src/components/client.tsx"
+      ],
+      "@ninide/ui-settings-models/invariant": [
+        "../src/ninide/workbench/contrib/settingsModels/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-settings/client": [
+        "../src/ninide/workbench/contrib/settings/src/components/client.tsx"
+      ],
+      "@ninide/ui-settings/invariant": [
+        "../src/ninide/workbench/contrib/settings/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-shared": [
+        "../src/ninide/workbench/contrib/shared/src/controller/index.ts"
+      ],
+      "@ninide/ui-shared/client": [
+        "../src/ninide/workbench/contrib/shared/src/components/client.tsx"
+      ],
+      "@ninide/ui-shared/invariant": [
+        "../src/ninide/workbench/contrib/shared/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-shell": [
+        "../src/ninide/workbench/contrib/shell/src/controller/index.ts"
+      ],
+      "@ninide/ui-shell/client": [
+        "../src/ninide/workbench/contrib/shell/src/components/client.tsx"
+      ],
+      "@ninide/ui-shell/invariant": [
+        "../src/ninide/workbench/contrib/shell/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-sidebar": [
+        "../src/ninide/workbench/contrib/sidebar/src/controller/index.ts"
+      ],
+      "@ninide/ui-sidebar/client": [
+        "../src/ninide/workbench/contrib/sidebar/src/components/client.tsx"
+      ],
+      "@ninide/ui-sidebar/invariant": [
+        "../src/ninide/workbench/contrib/sidebar/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-slots": [
+        "../src/ninide/workbench/contrib/slots/src/controller/index.ts"
+      ],
+      "@ninide/ui-slots/client": [
+        "../src/ninide/workbench/contrib/slots/src/controller/client.ts"
+      ],
+      "@ninide/ui-slots/invariant": [
+        "../src/ninide/workbench/contrib/slots/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-theme": [
+        "../src/ninide/workbench/contrib/theme/src/controller/index.ts"
+      ],
+      "@ninide/ui-theme/client": [
+        "../src/ninide/workbench/contrib/theme/src/components/client.tsx"
+      ],
+      "@ninide/ui-theme/invariant": [
+        "../src/ninide/workbench/contrib/theme/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-theme/styles": [
+        "../src/ninide/workbench/contrib/theme/src/styles/index.css"
+      ],
+      "@ninide/ui-workbench": [
+        "../src/ninide/workbench/contrib/workbench/src/controller/index.ts"
+      ],
+      "@ninide/ui-workbench/client": [
+        "../src/ninide/workbench/contrib/workbench/src/components/client.tsx"
+      ],
+      "@ninide/ui-workbench/invariant": [
+        "../src/ninide/workbench/contrib/workbench/src/controller/invariant.ts"
+      ],
+      "@ninide/ui-files-tree": ["../src/ninide/workbench/contrib/filesTree/src/controller/index.ts"],
+      "@ninide/ui-files-tree/client": ["../src/ninide/workbench/contrib/filesTree/src/components/client.tsx"],
+      "@ninide/ui-files-tree/components": ["../src/ninide/workbench/contrib/filesTree/src/controller/components.ts"],
+      "@ninide/ui-files-tree/components/FileTree": ["../src/ninide/workbench/contrib/filesTree/src/components/FileTree.tsx"],
+      "@ninide/ui-files-tree/invariant": ["../src/ninide/workbench/contrib/filesTree/src/controller/invariant.ts"],
+      "@ninide/ui-files-tree/lib/tree-utils": ["../src/ninide/workbench/contrib/filesTree/src/lib/treeUtils.ts"],
+      "@ninide/ui-theme/components": ["../src/ninide/workbench/contrib/theme/src/controller/components.ts"],
+      "@ninide/ui-theme/components/ThemeCard": ["../src/ninide/workbench/contrib/theme/src/components/ThemeCard.tsx"],
+      "@ninide/ui-theme/components/ThemeInitializer": ["../src/ninide/workbench/contrib/theme/src/components/ThemeInitializer.tsx"],
+      "@ninide/ui-theme/components/ThemePicker": ["../src/ninide/workbench/contrib/theme/src/components/ThemePicker.tsx"],
+      "@ninide/ui-editor": ["../src/ninide/workbench/contrib/editor/src/controller/index.ts"],
+      "@ninide/ui-editor/client": ["../src/ninide/workbench/contrib/editor/src/components/client.tsx"],
+      "@ninide/ui-editor/components": ["../src/ninide/workbench/contrib/editor/src/controller/components.ts"],
+      "@ninide/ui-editor/components/TiptapEditor": ["../src/ninide/workbench/contrib/editor/src/components/TiptapEditor.tsx"],
+      "@ninide/ui-editor/extensions": ["../src/ninide/workbench/contrib/editor/src/extensions/index.ts"],
+      "@ninide/ui-editor/invariant": ["../src/ninide/workbench/contrib/editor/src/controller/invariant.ts"],
+      "@ninide/ui-editor/lib/markdown-bridge": ["../src/ninide/workbench/contrib/editor/src/lib/markdownBridge.ts"],
+      "@ninide/ui-editor/lib/mention": ["../src/ninide/workbench/contrib/editor/src/lib/mention.ts"],
+      "@ninide/ui-editor/lib/slash-command": ["../src/ninide/workbench/contrib/editor/src/lib/slashCommand.ts"],
+      "@ninide/ui-editor/styles": ["../src/ninide/workbench/contrib/editor/src/styles/index.css"],
+      "@ninide/ui-modules/components": ["../src/ninide/workbench/contrib/modules/src/controller/components.ts"],
+      "@ninide/ui-onboarding": ["../src/ninide/workbench/contrib/onboarding/src/controller/index.ts"],
+      "@ninide/ui-onboarding/client": ["../src/ninide/workbench/contrib/onboarding/src/components/client.tsx"],
+      "@ninide/ui-onboarding/components": ["../src/ninide/workbench/contrib/onboarding/src/controller/components.ts"],
+      "@ninide/ui-onboarding/components/DataDirPrompt": ["../src/ninide/workbench/contrib/onboarding/src/components/DataDirPrompt.tsx"],
+      "@ninide/ui-onboarding/components/FeedbackPopup": ["../src/ninide/workbench/contrib/onboarding/src/components/FeedbackPopup.tsx"],
+      "@ninide/ui-onboarding/components/OnboardingWizard": ["../src/ninide/workbench/contrib/onboarding/src/components/OnboardingWizard.tsx"],
+      "@ninide/ui-onboarding/components/WhatsNewCard": ["../src/ninide/workbench/contrib/onboarding/src/components/WhatsNewCard.tsx"],
+      "@ninide/ui-onboarding/invariant": ["../src/ninide/workbench/contrib/onboarding/src/controller/invariant.ts"],
+      "@ninide/ui-onboarding/lib/onboarding-reducer": ["../src/ninide/workbench/contrib/onboarding/src/lib/onboardingReducer.ts"],
+      "@ninide/ui-onboarding/tour/tour-steps": ["../src/ninide/workbench/contrib/onboarding/src/tour/controller/tourSteps.ts"],
+      "@ninide/ui-onboarding/tour/TourModal": ["../src/ninide/workbench/contrib/onboarding/src/tour/components/TourModal.tsx"],
+      "@ninide/ui-onboarding/tour/TourSpotlight": ["../src/ninide/workbench/contrib/onboarding/src/tour/components/TourSpotlight.tsx"],
+      "@ninide/ui-files-tree/components/LazyFileTree": ["../src/ninide/workbench/contrib/filesTree/src/components/LazyFileTree.tsx"],
+      "@ninide/ui-library": ["../src/ninide/workbench/contrib/library/src/controller/index.ts"],
+      "@ninide/ui-library/client": ["../src/ninide/workbench/contrib/library/src/components/client.tsx"],
+      "@ninide/ui-library/invariant": ["../src/ninide/workbench/contrib/library/src/controller/invariant.ts"],
+      "@ninide/ui-shared/agent-paths": ["../src/ninide/workbench/contrib/shared/src/controller/agentPaths.ts"],
+      "@ninide/ui-shared/use-agent-paths": ["../src/ninide/workbench/contrib/shared/src/controller/useAgentPaths.ts"],
+      "@ninide/agent-rpc": ["../src/ninide/workbench/contrib/agentRpc/src/controller/index.ts"],
+      "@ninide/platform": ["../src/ninide/workbench/contrib/platform/src/controller/index.ts"],
+      "@ninide/ui-contract": ["../src/ninide/workbench/contrib/contract/src/controller/index.ts"],
+      "@ninide/ui-state": ["../src/ninide/workbench/contrib/state/src/controller/index.ts"],
+      "@ninide/agent-rpc/extension-audit-accumulator": ["../src/ninide/workbench/contrib/agentRpc/src/controller/extensionAuditAccumulator.ts"],
+      "@ninide/agent-rpc/extension-audit-event-parser": ["../src/ninide/workbench/contrib/agentRpc/src/controller/extensionAuditEventParser.ts"],
+      "@ninide/agent-rpc/navigation/market-tab": ["../src/ninide/workbench/contrib/agentRpc/src/navigation/marketTab.ts"],
+      "@ninide/agent-rpc/stream/agent-phase": ["../src/ninide/workbench/contrib/agentRpc/src/stream/agentPhase.ts"],
+      "@ninide/agent-rpc/stream/streaming-message": ["../src/ninide/workbench/contrib/agentRpc/src/stream/streamingMessage.ts"],
+      "@ninide/agent-rpc/voice-contract": ["../src/ninide/workbench/contrib/agentRpc/src/controller/voiceContract.ts"],
+      "@ninide/platform/billing/usage-quota": ["../src/ninide/workbench/contrib/platform/src/billing/usageQuota.ts"],
+      "@ninide/platform/browser-preview": ["../src/ninide/workbench/contrib/platform/src/controller/browserPreview.ts"],
+      "@ninide/platform/error-format": ["../src/ninide/workbench/contrib/platform/src/controller/errorFormat.ts"],
+      "@ninide/platform/files/cloud-storage": ["../src/ninide/workbench/contrib/platform/src/files/cloudStorage.ts"],
+      "@ninide/platform/files/drop-utils": ["../src/ninide/workbench/contrib/platform/src/files/dropUtils.ts"],
+      "@ninide/platform/files/file-kind": ["../src/ninide/workbench/contrib/platform/src/files/fileKind.ts"],
+      "@ninide/platform/files/file-utils": ["../src/ninide/workbench/contrib/platform/src/files/fileUtils.ts"],
+      "@ninide/platform/files/unified-diff": ["../src/ninide/workbench/contrib/platform/src/files/unifiedDiff.ts"],
+      "@ninide/platform/loading-tips": ["../src/ninide/workbench/contrib/platform/src/controller/loadingTips.ts"],
+      "@ninide/platform/platform": ["../src/ninide/workbench/contrib/platform/src/controller/platform.ts"],
+      "@ninide/platform/security/command-risk": ["../src/ninide/workbench/contrib/platform/src/security/commandRisk.ts"],
+      "@ninide/platform/security/policy-engine": ["../src/ninide/workbench/contrib/platform/src/security/policyEngine.ts"],
+      "@ninide/platform/security/sandbox-guard": ["../src/ninide/workbench/contrib/platform/src/security/sandboxGuard.ts"],
+      "@ninide/ui-contract/input-history": ["../src/ninide/workbench/contrib/contract/src/controller/inputHistory.ts"],
+      "@ninide/ui-contract/markdown/content-blocks": ["../src/ninide/workbench/contrib/contract/src/markdown/contentBlocks.ts"],
+      "@ninide/ui-contract/plan-utils": ["../src/ninide/workbench/contrib/contract/src/controller/planUtils.ts"],
+      "@ninide/ui-contract/yield-state": ["../src/ninide/workbench/contrib/contract/src/controller/yieldState.ts"],
+      "@ninide/ui-contract/pi-client": ["../src/ninide/workbench/contrib/contract/src/controller/piClient.ts"],
+      "@ninide/ui-contract/pi-client-email": ["../src/ninide/workbench/contrib/contract/src/controller/piClientEmail.ts"],
+      "@ninide/ui-contract/pi-client-collaboration": ["../src/ninide/workbench/contrib/contract/src/controller/piClientCollaboration.ts"],
+      "@ninide/ui-contract/pi-client-providers": ["../src/ninide/workbench/contrib/contract/src/controller/piClientProviders.ts"],
+      "@ninide/ui-contract/progress-runs": ["../src/ninide/workbench/contrib/contract/src/controller/progressRuns.ts"],
+      "@ninide/ui-contract/pi-bridge-client": ["../src/ninide/workbench/contrib/contract/src/controller/piBridgeClient.ts"],
+      "@ninide/ui-primitives/ErrorBoundary": ["../src/ninide/workbench/contrib/primitives/src/components/ErrorBoundary.tsx"],
+      "@ninide/ui-primitives/StatusIndicator": ["../src/ninide/workbench/contrib/primitives/src/components/StatusIndicator.tsx"],
+      "@ninide/ui-state/canvas-store": ["../src/ninide/workbench/contrib/state/src/controller/canvasStore.ts"],
+      "@ninide/ui-state/feedback-store": ["../src/ninide/workbench/contrib/state/src/controller/feedbackStore.ts"],
+      "@ninide/ui-state/global-confirm-store": ["../src/ninide/workbench/contrib/state/src/controller/globalConfirmStore.ts"],
+      "@ninide/ui-state/pending-expert-store": ["../src/ninide/workbench/contrib/state/src/controller/pendingExpertStore.ts"],
+      "@ninide/ui-state/permission-store": ["../src/ninide/workbench/contrib/state/src/controller/permissionStore.ts"],
+      "@ninide/ui-state/projects-store": ["../src/ninide/workbench/contrib/state/src/controller/projectsStore.ts"],
+      "@ninide/ui-state/question-store": ["../src/ninide/workbench/contrib/state/src/controller/questionStore.ts"],
+      "@ninide/ui-state/subagent-store": ["../src/ninide/workbench/contrib/state/src/controller/subagentStore.ts"],
+      "@ninide/ui-state/toast-store": ["../src/ninide/workbench/contrib/state/src/controller/toastStore.ts"],
+      "@ninide/platform/app-version": ["../src/ninide/workbench/contrib/platform/src/controller/appVersion.ts"],
+      "@ninide/platform/electron-api": ["../src/ninide/workbench/contrib/platform/src/controller/electronApi.ts"],
+      "@ninide/ui-state/session-store": ["../src/ninide/workbench/contrib/state/src/controller/sessionStore.ts"],
+      "@ninide/core-session/lifecycle": ["../packages/core/session/src/lifecycle.ts"],
+      "@ninide/folder-trust": ["../packages/capability/folderTrust/src/index.ts"],
+      "@ninide/host-runtime": ["../packages/runtime/hostRuntime/src/index.ts"],
+      "@ninide/shared-error-codes": ["../packages/shared/errorCodes/src/index.ts"],
+      "@ninide/ui-contract/memory-client": ["../src/ninide/workbench/contrib/contract/src/controller/memoryClient.ts"],
+      "@ninide/ui-memory": ["../src/ninide/workbench/contrib/memory/src/controller/index.ts"],
+      "@ninide/editor/WorkspaceEditorPane": ["../src/ninide/editor/WorkspaceEditorPane.tsx"],
+      "@ninide/editor/workspaceTabsController": ["../src/ninide/editor/workspaceTabsController.ts"],
+      "@ninide/nls": ["../src/ninide/nls.ts"],
+      "@ninide/nls/messages": ["../src/ninide/nlsMessages.ts"],
+      "@ninide/terminal/TerminalViewHost": ["../src/ninide/workbench/contrib/terminal/components/TerminalViewHost.tsx"],
+      "@ninide/terminal/terminalInstance": ["../src/ninide/workbench/contrib/terminal/browser/terminalInstance.ts"]
+            }
+  }
+}

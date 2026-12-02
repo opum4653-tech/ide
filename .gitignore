@@ -177,6 +177,10 @@ build/*
 !build/icon.icns
 !build/icon.ico
 !build/entitlements.mac.plist
+!build/tsconfigBase.json
+!build/tsconfigPackageBase.json
+!build/electronBuilder.yml
+!build/electronBuilderUnsigned.yml
 
 # Playwright MCP server runtime artifacts (machine-local state)
 .playwright-mcp/

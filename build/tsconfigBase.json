@@ -1,0 +1,59 @@
+{
+  // =====================================================================
+  // build/tsconfigBase.json — NinIDE shared compiler options base
+  //
+  // All workspace packages and the root tsconfig.json extend this file.
+  // Contains only shared compilerOptions (target, strictness, module resolution).
+  // Path mappings live in build/tsconfigPackageBase.json.
+  // =====================================================================
+  "compilerOptions": {
+    // Target: ES2022 top-level await, class fields, and Error.cause
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+
+    // Module resolution: ESNext + Bundler for Vite / electron-vite
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+
+    // Classes and JSX
+    "useDefineForClassFields": true,
+    "jsx": "react-jsx",
+
+    // Interop
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+
+    // Emit control: handled by vite / electron-vite; tsc runs in --noEmit mode
+    "noEmit": true,
+    "skipLibCheck": true,
+
+    // Strictness
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": false,
+    "alwaysStrict": true,
+    "noImplicitThis": true,
+    "useUnknownInCatchVariables": true,
+
+    // Consistency
+    "noFallthroughCasesInSwitch": true,
+
+    // Extended type safety checks (staged per package)
+    "noUncheckedIndexedAccess": false,
+    "noImplicitOverride": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "forceConsistentCasingInFileNames": true,
+
+    // Unused checks controlled per package
+    "noUnusedLocals": false,
+    "noUnusedParameters": false
+  }
+}
