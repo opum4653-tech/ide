@@ -493,7 +493,7 @@ export class OrganizationTaskExecutor {
 			const verifiedBundle = buildVerifiedBundle({ taskId: input.envelope.taskId, providerId: input.providerId, verifierId: input.verifier.id, artifacts: delivery.artifacts, evidence: delivery.evidence, accepted: verdict.accepted, reason: verdict.reason, now: this.now() })
 			if (!verdict.accepted) {
 				transition(input.verifier.identity, "task.dispute", { providerId: input.providerId, verifierId: input.verifier.id })
-				if (input.envelope.sideEffectIntentId) input.failSideEffectIntent?.(input.envelope.sideEffectIntentId, verdict.reason ?? "交付未通过独立验证")
+				if (input.envelope.sideEffectIntentId) input.failSideEffectIntent?.(input.envelope.sideEffectIntentId, verdict.reason ?? "Delivery failed independent verification")
 					return { state, bundle: verifiedBundle, events, status: "rejected", ...(executionRef ? { executionRef: structuredClone(executionRef) } : {}) }
 				}
 				if (input.envelope.sideEffectIntentId) input.completeSideEffectIntent?.(input.envelope.sideEffectIntentId, executionRef?.sessionId)

@@ -124,7 +124,7 @@ export {
 	type A2ATaskState,
 	type A2ATaskView,
 	type A2ABuddyTaskProjection,
-} from "./a2aAdapter"
+} from "./agentToAgentAdapter"
 export {
 	agentCardKeyRef,
 	createEd25519AgentCardVerifier,

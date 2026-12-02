@@ -58,7 +58,7 @@ async function hmacSha256Hex(message: string, secret: string): Promise<string> {
 function safeUrl(value: string): string {
   const url = new URL(value);
   if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash) {
-    throw new Error("企业资源 API 地址无效");
+    throw new Error("Invalid enterprise resource API URL");
   }
   return url.toString().replace(/\/+$/, "");
 }
@@ -245,7 +245,7 @@ function randomHex(length: number): string {
 }
 
 function redactMessage(value: unknown): string {
-  if (typeof value !== "string") return "企业资源 API 请求失败";
+  if (typeof value !== "string") return "Enterprise resource API request failed";
   return value
     .replace(/(bearer\s+)[^\s]+/gi, "$1[redacted]")
     .replace(/(token|secret|password|credential)(\s*[=:]\s*)[^\s,;]+/gi, "$1$2[redacted]")
@@ -298,7 +298,7 @@ export class CasdoorResourceBackend {
     });
     const body = await response.json().catch(() => null) as Record<string, unknown> | null;
     if (!response.ok || body?.status === "error") {
-      const message = redactMessage(body?.message ?? body?.msg ?? `企业资源 API 请求失败 (${response.status})`);
+      const message = redactMessage(body?.message ?? body?.msg ?? `Enterprise resource API request failed (${response.status})`);
       const code = typeof body?.code === "string" && /^[A-Z0-9_:-]{2,80}$/.test(body.code) ? body.code : undefined;
       const error = new Error(`${code ? `${code}: ` : ""}${message}`) as Error & { code?: string; statusCode?: number };
       if (code) error.code = code;
@@ -317,7 +317,7 @@ export class CasdoorResourceBackend {
 
   async get(token: string, tenantId: string, id: string): Promise<CasdoorResourceRecord> {
     const resource = normalizeRemoteResource(await this.request(token, resourceEndpoint(this.baseUrl, tenantId, id)));
-    if (!resource || resource.tenantId !== tenantId) throw new Error("企业资源 API 返回了无效资源");
+    if (!resource || resource.tenantId !== tenantId) throw new Error("Enterprise resource API returned an invalid resource");
     return resource;
   }
 
@@ -327,7 +327,7 @@ export class CasdoorResourceBackend {
       headers: normalizeCasdoorResourceIdempotencyKey(input.idempotencyKey) ? { "idempotency-key": normalizeCasdoorResourceIdempotencyKey(input.idempotencyKey)! } : {},
       body: JSON.stringify({ type: input.type, name: normalizeCasdoorResourceName(input.name), metadata: normalizeCasdoorResourceMetadata(input.metadata) }),
     }));
-    if (!resource || resource.tenantId !== tenantId) throw new Error("企业资源 API 返回了无效资源");
+    if (!resource || resource.tenantId !== tenantId) throw new Error("Enterprise resource API returned an invalid resource");
     return resource;
   }
 
@@ -340,7 +340,7 @@ export class CasdoorResourceBackend {
         ...(input.metadata === undefined ? {} : { metadata: normalizeCasdoorResourceMetadata(input.metadata) }),
       }),
     }));
-    if (!resource || resource.tenantId !== tenantId) throw new Error("企业资源 API 返回了无效资源");
+    if (!resource || resource.tenantId !== tenantId) throw new Error("Enterprise resource API returned an invalid resource");
     return resource;
   }
 
@@ -386,7 +386,7 @@ export class CasdoorResourceBackend {
 
   async listCreditWallets(token: string, tenantId: string): Promise<CasdoorCreditWallet[]> {
     const data = await this.request<unknown>(token, walletsEndpoint(this.baseUrl, tenantId));
-    if (!Array.isArray(data)) throw new Error("共享钱包 API 返回无效");
+    if (!Array.isArray(data)) throw new Error("Shared wallet API returned an invalid response");
     return data.flatMap((entry) => {
       if (!entry || typeof entry !== "object") return [];
       const item = entry as Record<string, unknown>;
@@ -452,7 +452,7 @@ export class CasdoorResourceBackend {
     });
     const body = await response.text();
     if (!response.ok) {
-      let message = `企业资源 API 请求失败 (${response.status})`;
+      let message = `Enterprise resource API request failed (${response.status})`;
       try {
         const parsed = JSON.parse(body) as Record<string, unknown>;
         message = redactMessage(parsed.message ?? parsed.msg ?? message);
@@ -461,7 +461,7 @@ export class CasdoorResourceBackend {
       error.statusCode = response.status;
       throw error;
     }
-    if (body.length > 10 * 1024 * 1024) throw new Error("对账导出文件超过大小限制");
+    if (body.length > 10 * 1024 * 1024) throw new Error("Reconciliation export exceeds size limit");
     return {
       filename: response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "ninide-reconciliation.csv",
       contentType: response.headers.get("content-type") ?? "text/csv; charset=utf-8",
@@ -511,7 +511,7 @@ export class CasdoorResourceBackend {
 
   async listBillingPlans(token: string, tenantId: string): Promise<CasdoorBillingPlan[]> {
     const data = await this.request<unknown>(token, billingEndpoint(this.baseUrl, tenantId, "plans"));
-    if (!Array.isArray(data)) throw new Error("套餐目录 API 返回无效");
+    if (!Array.isArray(data)) throw new Error("Billing plans API returned an invalid response");
     return data.flatMap((entry) => {
       const plan = normalizeBillingPlan(entry);
       return plan ? [plan] : [];
@@ -521,7 +521,7 @@ export class CasdoorResourceBackend {
   async getBillingSubscription(token: string, tenantId: string): Promise<CasdoorBillingSubscription | null> {
     const data = await this.request<unknown>(token, `${this.baseUrl}/v1/tenants/${encodeURIComponent(tenantId)}/billing/subscription`);
     if (data === null) return null;
-    if (!data || typeof data !== "object") throw new Error("当前订阅 API 返回无效");
+    if (!data || typeof data !== "object") throw new Error("Billing subscription API returned an invalid response");
     const item = data as Record<string, unknown>;
     const entitlements = normalizeBillingEntitlements(item.entitlements) ?? {};
     const status = item.status === "active" || item.status === "cancelled" ? item.status : undefined;
@@ -530,7 +530,7 @@ export class CasdoorResourceBackend {
     const planId = normalizeBillingPlanId(item.planId);
     const orderNo = normalizeBillingOrderNo(item.orderNo);
     const startedAt = typeof item.startedAt === "string" && item.startedAt ? item.startedAt : "";
-    if (!tenant || !subject || !planId || !orderNo || !status || !startedAt) throw new Error("当前订阅 API 返回无效");
+    if (!tenant || !subject || !planId || !orderNo || !status || !startedAt) throw new Error("Billing subscription API returned an invalid response");
     const entitlementsExpiresAt = typeof item.entitlementsExpiresAt === "string" && item.entitlementsExpiresAt ? item.entitlementsExpiresAt : undefined;
     return { tenantId: tenant, subject, planId, orderNo, status, entitlements, startedAt, ...(entitlementsExpiresAt ? { entitlementsExpiresAt } : {}), ...(typeof item.endedAt === "string" ? { endedAt: item.endedAt } : {}), ...(typeof item.appliedPolicyVersion === "number" && Number.isSafeInteger(item.appliedPolicyVersion) ? { appliedPolicyVersion: item.appliedPolicyVersion } : {}) };
   }
@@ -541,7 +541,7 @@ export class CasdoorResourceBackend {
       body: JSON.stringify(input),
     });
     const plan = normalizeBillingPlan(data);
-    if (!plan) throw new Error("套餐目录 API 返回无效");
+    if (!plan) throw new Error("Billing plans API returned an invalid response");
     return plan;
   }
 
@@ -550,7 +550,7 @@ export class CasdoorResourceBackend {
     if (subject) query.set("subject", subject);
     query.set("limit", String(Math.max(1, Math.min(500, Math.floor(limit)))));
     const data = await this.request<unknown>(token, `${billingEndpoint(this.baseUrl, tenantId, "orders")}?${query}`);
-    if (!Array.isArray(data)) throw new Error("订单列表 API 返回无效");
+    if (!Array.isArray(data)) throw new Error("Billing orders API returned an invalid response");
     return data.flatMap((entry) => {
       const order = normalizeBillingOrder(entry);
       return order ? [order] : [];
@@ -563,23 +563,23 @@ export class CasdoorResourceBackend {
       body: JSON.stringify(input),
     });
     const order = normalizeBillingOrder(data);
-    if (!order) throw new Error("订单创建 API 返回无效");
+    if (!order) throw new Error("Create billing order API returned an invalid response");
     return order;
   }
 
   async refundBillingOrder(token: string, tenantId: string, orderNo: string): Promise<CasdoorBillingOrder> {
-    if (!normalizeBillingOrderNo(orderNo)) throw new Error("订单号无效");
+    if (!normalizeBillingOrderNo(orderNo)) throw new Error("Invalid billing order number");
     const data = await this.request<unknown>(token, billingOrderEndpoint(this.baseUrl, tenantId, orderNo, "refund"), { method: "POST" });
     const order = normalizeBillingOrder(data);
-    if (!order) throw new Error("退款 API 返回无效");
+    if (!order) throw new Error("Refund billing order API returned an invalid response");
     return order;
   }
 
   async expireBillingOrder(token: string, tenantId: string, orderNo: string): Promise<CasdoorBillingOrder> {
-    if (!normalizeBillingOrderNo(orderNo)) throw new Error("订单号无效");
+    if (!normalizeBillingOrderNo(orderNo)) throw new Error("Invalid billing order number");
     const data = await this.request<unknown>(token, billingOrderEndpoint(this.baseUrl, tenantId, orderNo, "expire"), { method: "POST" });
     const order = normalizeBillingOrder(data);
-    if (!order) throw new Error("订单过期 API 返回无效");
+    if (!order) throw new Error("Expire billing order API returned an invalid response");
     return order;
   }
 
@@ -590,18 +590,18 @@ export class CasdoorResourceBackend {
 
   async setMemberRevocation(token: string, tenantId: string, subject: string, revoked: boolean, reason?: string): Promise<CasdoorMemberRevocation> {
     const normalizedSubject = subject.trim();
-    if (!normalizedSubject) throw new Error("成员主体标识不能为空");
+    if (!normalizedSubject) throw new Error("Member subject cannot be empty");
     const data = await this.request<CasdoorMemberRevocation>(token, memberRevocationEndpoint(this.baseUrl, tenantId, normalizedSubject), {
       method: "PATCH",
       body: JSON.stringify({ revoked, ...(reason?.trim() ? { reason: reason.trim() } : {}) }),
     });
-    if (!data || data.subject !== normalizedSubject || data.revoked !== revoked) throw new Error("成员撤销 API 返回无效");
+    if (!data || data.subject !== normalizedSubject || data.revoked !== revoked) throw new Error("Member revocation API returned an invalid response");
     return data;
   }
 
   async listMemberRevocations(token: string, tenantId: string): Promise<CasdoorMemberRevocation[]> {
     const data = await this.request<unknown>(token, memberRevocationsEndpoint(this.baseUrl, tenantId));
-    if (!Array.isArray(data)) throw new Error("成员撤销 API 返回无效");
+    if (!Array.isArray(data)) throw new Error("Member revocation API returned an invalid response");
     return data.flatMap((entry) => {
       if (!entry || typeof entry !== "object") return [];
       const item = entry as Record<string, unknown>;
@@ -615,7 +615,7 @@ export class CasdoorResourceBackend {
 
   async listSessions(token: string, tenantId: string, limit: number): Promise<CasdoorSessionBinding[]> {
     const data = await this.request<unknown>(token, `${sessionsEndpoint(this.baseUrl, tenantId)}?limit=${limit}`);
-    if (!Array.isArray(data)) throw new Error("会话注册 API 返回无效");
+    if (!Array.isArray(data)) throw new Error("Session registry API returned an invalid response");
     return data.flatMap((entry) => {
       if (!entry || typeof entry !== "object") return [];
       const parsed = normalizeRemoteSession(entry);
@@ -632,7 +632,7 @@ export class CasdoorResourceBackend {
     if (binding.metadata) payload.metadata = binding.metadata;
     const data = await this.request<unknown>(token, sessionsEndpoint(this.baseUrl, tenantId), { method: "POST", body: JSON.stringify(payload) });
     const parsed = normalizeRemoteSession(data);
-    if (!parsed) throw new Error("会话注册 API 返回无效");
+    if (!parsed) throw new Error("Session registry API returned an invalid response");
     return parsed;
   }
 
@@ -666,19 +666,19 @@ export class CasdoorResourceBackend {
       body: payload,
     });
     const body = await response.json().catch(() => null) as { data?: { received: string; action: string; impacted: string[] } } | null;
-    if (!response.ok || !body?.data) throw new Error(`Webhook 投递失败：${response.status}`);
+    if (!response.ok || !body?.data) throw new Error(`Webhook delivery failed: ${response.status}`);
     return body.data;
   }
 }
 
 function normalizeTenantPolicy(value: unknown): CasdoorTenantPolicy {
-  if (!value || typeof value !== "object") throw new Error("企业租户策略返回无效");
+  if (!value || typeof value !== "object") throw new Error("Enterprise tenant policy response is invalid");
   const entry = value as Record<string, unknown>;
   const status = entry.status === "suspended" || entry.status === "archived" ? entry.status : entry.status === "active" ? "active" : undefined;
   const maxResources = typeof entry.maxResources === "number" && Number.isInteger(entry.maxResources) ? entry.maxResources : 0;
   const version = typeof entry.version === "number" && Number.isInteger(entry.version) && entry.version >= 1 ? entry.version : 1;
   const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : "";
-  if (!status || maxResources < 1 || !updatedAt) throw new Error("企业租户策略返回无效");
+  if (!status || maxResources < 1 || !updatedAt) throw new Error("Enterprise tenant policy response is invalid");
   const modelAllowlist = Array.isArray(entry.modelAllowlist) ? [...new Set(entry.modelAllowlist.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))].slice(0, 256) : undefined;
   const mcpAllowlist = Array.isArray(entry.mcpAllowlist) ? [...new Set(entry.mcpAllowlist.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))].slice(0, 256) : undefined;
   const maxTokensPerDay = typeof entry.maxTokensPerDay === "number" && Number.isInteger(entry.maxTokensPerDay) && entry.maxTokensPerDay >= 0 ? entry.maxTokensPerDay : undefined;
@@ -691,7 +691,7 @@ function normalizeTenantPolicy(value: unknown): CasdoorTenantPolicy {
 }
 
 function normalizeAiCapabilities(value: unknown): CasdoorAiCapabilities {
-  if (!value || typeof value !== "object") throw new Error("AI 能力目录返回无效");
+  if (!value || typeof value !== "object") throw new Error("AI capabilities catalog response is invalid");
   const entry = value as Record<string, unknown>;
   const capabilitySource = entry.capabilitySource === "gateway-config" ? "gateway-config" : "unconfigured";
   const models = Array.isArray(entry.models) ? entry.models.flatMap((rawModel) => {
@@ -721,7 +721,7 @@ function normalizeAiCapabilities(value: unknown): CasdoorAiCapabilities {
 }
 
 function normalizeCommercialModelCatalog(value: unknown): CasdoorCommercialModelCatalog {
-  if (!value || typeof value !== "object") throw new Error("商业模型目录返回无效");
+  if (!value || typeof value !== "object") throw new Error("Commercial model catalog response is invalid");
   const entry = value as Record<string, unknown>;
   const models = Array.isArray(entry.models) ? entry.models.flatMap((rawModel) => {
     if (!rawModel || typeof rawModel !== "object") return [];

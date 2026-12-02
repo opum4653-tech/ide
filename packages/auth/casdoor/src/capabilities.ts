@@ -84,9 +84,9 @@ export function deriveCasdoorLoginCapabilities(
   const scopesConfigured = !Array.isArray(info.scopes) || REQUIRED_ENTERPRISE_SCOPES.every((scope) => normalizedScopes.has(scope));
   const missingScopes = REQUIRED_ENTERPRISE_SCOPES.filter((scope) => !normalizedScopes.has(scope));
   const enterpriseReason = !redirectConfigured
-    ? `Casdoor 应用未登记回调 URI ${redirectUri || "casdoor://localhost/callback"}；请在应用 Redirect URIs 中添加完全一致的地址`
+    ? `Casdoor application has not registered callback URI ${redirectUri || "casdoor://localhost/callback"}; add the exact URI under Redirect URIs.`
     : !scopesConfigured
-      ? `Casdoor 应用未配置必需 OIDC scopes：${missingScopes.join(", ")}；请在应用 scopes 中启用 openid、profile、email、phone、offline_access`
+      ? `Casdoor application is missing required OIDC scopes (${missingScopes.join(", ")}); enable openid, profile, email, phone, and offline_access.`
       : undefined;
   const smsMethodEnabled = enabledSigninMethod(info.signinMethods, "Verification code");
   const smsProvider = info.providers?.find((item) => item.canSignIn === true && item.provider?.category === "SMS");
@@ -94,18 +94,18 @@ export function deriveCasdoorLoginCapabilities(
   const smsReason = smsEnabled
     ? undefined
     : info.enableCodeSignin !== true
-      ? "Casdoor 应用未启用 Verification code；请在应用 Sign-in methods 中启用短信验证码"
+      ? "Casdoor application has not enabled Verification code; enable SMS verification code under Sign-in methods."
       : !smsMethodEnabled
-        ? "Casdoor 应用未启用可用的 Verification code 登录规则"
-        : "Casdoor 应用未绑定可用的真实 SMS Provider；请配置短信网关并绑定到应用";
+        ? "Casdoor application does not have an active Verification code sign-in rule."
+        : "Casdoor application is not bound to a real SMS Provider; configure an SMS gateway and attach it to the application.";
   const wechatProvider = info.providers?.find((item) => item.canSignIn === true && item.provider?.category === "OAuth" && item.provider.type === "WeChat");
   const wechatCredentialsReady = Boolean(wechatProvider?.provider?.clientId?.trim() && wechatProvider.provider.clientSecret?.trim());
   const wechatEnabled = Boolean(wechatProvider && wechatCredentialsReady);
   const wechatReason = wechatEnabled
     ? undefined
     : !wechatProvider
-      ? "Casdoor 应用未绑定可登录的 WeChat OAuth Provider；WeChat 与 WeCom 不可互换"
-      : "Casdoor WeChat Provider 缺少 client ID 或 client secret";
+      ? "Casdoor application is not bound to a sign-in-enabled WeChat OAuth Provider; WeChat and WeCom are not interchangeable."
+      : "Casdoor WeChat Provider is missing client ID or client secret.";
   const enterpriseEnabled = redirectConfigured && scopesConfigured;
   return {
     status: enterpriseEnabled || smsEnabled || wechatEnabled ? "available" : "misconfigured",

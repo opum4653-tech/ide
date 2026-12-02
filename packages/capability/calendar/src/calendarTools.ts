@@ -28,14 +28,14 @@ function buildReadOnlyTools(handlers: CalendarToolHandlers): ToolDefinition[] {
     {
       name: "calendar_list",
       label: "List calendar events",
-      description: "列出指定时间范围 / 房间 / 上下文引用的日历事件。",
+      description: "List calendar events filtered by time range, room, or context reference.",
       parameters: {
         ...objectSchema,
         properties: {
-          from: { type: "string", description: "ISO 起始时间（可选）" },
-          to: { type: "string", description: "ISO 结束时间（可选）" },
-          roomId: { type: "string", description: "按 roomId 过滤（可选）" },
-          contextRef: { type: "string", description: "按 contextRef 过滤（可选）" },
+          from: { type: "string", description: "ISO start timestamp (optional)" },
+          to: { type: "string", description: "ISO end timestamp (optional)" },
+          roomId: { type: "string", description: "Filter by roomId (optional)" },
+          contextRef: { type: "string", description: "Filter by contextRef (optional)" },
         },
       } as ToolDefinition["parameters"],
       execute: async (_id, args: ToolArgs) => toolResult(await handlers.list(args ?? {})),
@@ -48,14 +48,14 @@ function buildMutationTools(handlers: CalendarToolHandlers): ToolDefinition[] {
     {
       name: "calendar_create",
       label: "Create calendar event",
-      description: "创建日历事件；发送前需要用户确认。",
+      description: "Create a calendar event; requires user confirmation before sending.",
       parameters: {
         ...objectSchema,
         required: ["title", "start", "end"],
         properties: {
           title: { type: "string" },
-          start: { type: "string", description: "ISO 起始时间" },
-          end: { type: "string", description: "ISO 结束时间" },
+          start: { type: "string", description: "ISO start timestamp" },
+          end: { type: "string", description: "ISO end timestamp" },
           timeZone: { type: "string" },
           allDay: { type: "boolean" },
           status: { type: "string", enum: ["confirmed", "tentative", "cancelled"] },
@@ -71,7 +71,7 @@ function buildMutationTools(handlers: CalendarToolHandlers): ToolDefinition[] {
     {
       name: "calendar_update",
       label: "Update calendar event",
-      description: "按 eventId 更新事件字段；需要用户确认。",
+      description: "Update calendar event fields by eventId; requires user confirmation.",
       parameters: {
         ...objectSchema,
         required: ["id"],
@@ -99,7 +99,7 @@ function buildMutationTools(handlers: CalendarToolHandlers): ToolDefinition[] {
     {
       name: "calendar_remove",
       label: "Remove calendar event",
-      description: "按 eventId 删除事件；需要用户确认。",
+      description: "Delete a calendar event by eventId; requires user confirmation.",
       parameters: {
         ...objectSchema,
         required: ["id"],

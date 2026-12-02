@@ -180,7 +180,7 @@ export function createLocalKbProvider(
   };
   return {
     id: options.providerId ?? "local",
-    label: options.label ?? "本地文件夹",
+    label: options.label ?? "Local folder",
     isEnabled: () => !!root,
     async list(query) {
       if (!root) return [];

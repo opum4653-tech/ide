@@ -1,34 +1,21 @@
 // =====================================================================
-// tsconfig.json — NinIDE 根项目(单 project, tsc --noEmit)
+// tsconfig.json — NinIDE root project (tsc --noEmit)
 //
-// 整个仓库的 tsconfig 体系(2026 改造后):
-//   1. ./tsconfig.base.json                       — shared compiler options
-//   2. ./tsconfig.package-base.json               — shared workspace aliases
-//   3. ./src/ninide/workbench/ui/tsconfig.base.client.json    — UI aggregate project base
-//   4. ./tsconfig.json(本文件)                    — 根 App 与 Vite config typecheck
-//   5. ./packages/*/tsconfig.json                  — 极简 extends package-base.json
-//
-// 本文件是 root app 的 typecheck 入口:
-//   - include      all renderer source + Vite configs
-//   - aliases      inherit from tsconfig.package-base.json
-//   - typecheck    `tsc --noEmit` 单 project 模式(2026-09 改回 solution-style:
-//                  composite 引用方案见 moon.yml typecheck 注释)
-//
-// L3 改造记录(2026-09):
-//   - UI implementation lives under src/ninide/workbench/ui; package boundaries remain
-//   - 34 份非 ui-* 包 tsconfig.json 从 ~10 行精简到 3 行 extends
-//   - root, Electron, and package configs share aliases from tsconfig.package-base.json
-//   - vite / vitest / electron-vite use the shared alias map
-//   - 删除 scripts/sync-ui-aliases.mjs(已被单源 paths 取代)
+// Repository tsconfig hierarchy:
+//   1. ./build/tsconfigBase.json                              — shared compiler options
+//   2. ./build/tsconfigPackageBase.json                       — shared workspace aliases
+//   3. ./src/ninide/workbench/contrib/tsconfig.base.client.json — UI aggregate project base
+//   4. ./tsconfig.json (this file)                            — root App and Vite config typecheck
+//   5. ./packages/*/tsconfig.json                             — per-package extends
 // =====================================================================
 {
-  "extends": "./tsconfig.package-base.json",
+  "extends": "./build/tsconfigPackageBase.json",
   "files": [],
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["src", "vite.config.ts", "electron.vite.config.ts"],
+  "include": ["src", "electron.vite.config.ts"],
   "exclude": [
     "**/node_modules/**",
     "**/dist/**",

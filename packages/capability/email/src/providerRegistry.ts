@@ -91,10 +91,10 @@ export class EmailProviderRegistry {
 	}
 
 	register(connection: EmailConnection): EmailConnection {
-		if (!connection.id.trim()) throw new EmailError("invalid_input", "邮箱连接 id 不能为空")
-		if (!connection.displayName.trim()) throw new EmailError("invalid_input", "邮箱连接 displayName 不能为空")
-		if (connection.providerType !== "mcp" && !connection.credentialRef?.trim()) throw new EmailError("invalid_input", "API 邮箱连接必须配置 credentialRef")
-		if (connection.providerType === "mcp" && !connection.mcpServerName?.trim()) throw new EmailError("invalid_input", "MCP 邮箱连接必须配置 mcpServerName")
+		if (!connection.id.trim()) throw new EmailError("invalid_input", "Email connection id cannot be empty")
+		if (!connection.displayName.trim()) throw new EmailError("invalid_input", "Email connection displayName cannot be empty")
+		if (connection.providerType !== "mcp" && !connection.credentialRef?.trim()) throw new EmailError("invalid_input", "API email connection must configure credentialRef")
+		if (connection.providerType === "mcp" && !connection.mcpServerName?.trim()) throw new EmailError("invalid_input", "MCP email connection must configure mcpServerName")
 		const next: EmailConnection = {
 			...connection,
 		enabled: connection.enabled !== false,
@@ -136,7 +136,7 @@ export class EmailProviderRegistry {
 
 	async reauthorize(id: string): Promise<EmailConnection> {
 		const connection = this.requireConnection(id)
-		if (!connection.credentialRef || !this.options.credentialResolver?.authorize) throw new EmailError("operation_not_supported", "当前邮箱连接未配置可用的重授权流程")
+		if (!connection.credentialRef || !this.options.credentialResolver?.authorize) throw new EmailError("operation_not_supported", "Current email connection does not have a reauthorization flow configured")
 		await this.options.credentialResolver.authorize(connection.credentialRef)
 		return this.connect(id).then(() => this.get(id)!)
 	}

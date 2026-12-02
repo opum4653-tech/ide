@@ -4,8 +4,8 @@
     "description": "NinIDE - Autonomous AI Development Environment built on Electron.",
     "main": "./dist/main/index.js",
     "bin": {
-        "ninide": "./bin/ninide",
-        "ninide-cli": "./bin/ninideCli.ts"
+        "ninide": "./scripts/cli/ninide",
+        "ninide-cli": "./scripts/cli/ninideCli.ts"
     },
     "type": "module",
     "private": true,
@@ -15,7 +15,7 @@
         "preview": "node ./node_modules/electron-vite/bin/electron-vite.js preview",
         "start": "pnpm run build && node ./node_modules/electron/cli.js .",
         "test": "node ./node_modules/vitest/vitest.mjs run",
-        "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc -p electron/tsconfig.json --noEmit",
+        "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc -p src/ninide/code/tsconfig.json --noEmit",
         "lint": "pnpm run typecheck",
         "lint:eslint": "eslint .",
         "lint:eslint:fix": "eslint . --fix",
@@ -23,7 +23,7 @@
         "format:check": "prettier --check .",
         "clean": "node --experimental-strip-types scripts/cleanBuildArtifacts.ts",
         "clean:build": "node --experimental-strip-types scripts/cleanBuildArtifacts.ts",
-        "app:typecheck": "node ./node_modules/typescript/bin/tsc -p electron/tsconfig.json --noEmit",
+        "app:typecheck": "node ./node_modules/typescript/bin/tsc -p src/ninide/code/tsconfig.json --noEmit",
         "electron:dev": "node --experimental-strip-types scripts/electron/dev.ts",
         "electron:start": "pnpm run start",
         "electron:build": "pnpm run build && bash scripts/electronBuilder.sh --config build/electronBuilder.yml",

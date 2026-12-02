@@ -1,0 +1,35 @@
+{
+  "name": "@ninide/ui-contract",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderer UI helper contract surface (UI helpers, markdown, renderer plugin runtime)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./markdown/content-blocks": "./src/markdown/contentBlocks.ts",
+    "./input-history": "./src/inputHistory.ts",
+    "./plan-utils": "./src/planUtils.ts",
+    "./yield-state": "./src/yieldState.ts",
+    "./pi-client": "./src/piClient.ts",
+    "./pi-client-email": "./src/piClientEmail.ts",
+    "./pi-client-collaboration": "./src/piClientCollaboration.ts",
+    "./pi-client-providers": "./src/piClientProviders.ts",
+    "./progress-runs": "./src/progressRuns.ts",
+    "./pi-bridge-client": "./src/piBridgeClient.ts",
+    "./memory-client": "./src/memoryClient.ts"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.4.1",
+    "typescript": "^5.6.3",
+    "vitest": "2.1.9"
+  }
+}

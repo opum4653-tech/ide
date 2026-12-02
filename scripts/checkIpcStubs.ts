@@ -13,10 +13,10 @@ const repoRoot = process.env.NINIDE_IPC_GATE_ROOT
   ? resolve(process.env.NINIDE_IPC_GATE_ROOT)
   : resolve(scriptDir, "..");
 
-const MAIN_DIR = join(repoRoot, "electron", "main");
-const PRELOAD_FILE = join(repoRoot, "electron", "preload", "index.ts");
+const MAIN_DIR = join(repoRoot, "src", "ninide", "code", "electronMain");
+const PRELOAD_FILE = join(repoRoot, "src", "ninide", "code", "electronPreload", "index.ts");
 const BASELINE_FILE = join(repoRoot, "scripts", "ipcStubBaseline.json");
-const UI_DIRS = ["src", "src/ninide/workbench/ui", "packages/bundle"].map((d) => join(repoRoot, d));
+const UI_DIRS = ["src", "src/ninide/workbench/contrib", "packages/bundle"].map((d) => join(repoRoot, d));
 
 const LIST_ALL = process.argv.includes("--list");
 
@@ -105,7 +105,7 @@ function readAllowlist() {
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === "__fixtures__" || entry === "__tests__") continue;
+    if (entry === "node_modules" || entry === "fixtures" || entry === "__tests__") continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) walk(full, out);
     else if ([".ts", ".tsx", ".mts", ".mjs"].includes(extname(full)) && !/\.test\.[cm]?tsx?$/.test(entry)) {
@@ -185,7 +185,7 @@ const problems = [];
 
 for (const [channel, where] of outsideAllowlist) {
   problems.push(
-    `[通道不在 allowlist] ${channel} — UI 在 ${where} 调用它,但 electron/preload/index.ts 没放行,` +
+    `[通道不在 allowlist] ${channel} — UI 在 ${where} 调用它,但 src/ninide/code/electronPreload/index.ts 没放行,` +
     `运行时会被 preload 直接拒绝(preload-not-loaded)。要么把通道接回来(处理器 + allowlist),要么删掉调用点。`,
   );
 }
@@ -196,7 +196,7 @@ for (const item of fakeSuccess) {
   );
 }
 for (const item of unregistered) {
-  problems.push(`[无处理器] ${item.channel} — UI 在 ${item.where} 调用它,但 electron/main 里没有注册。`);
+  problems.push(`[无处理器] ${item.channel} — UI 在 ${item.where} 调用它,但 src/ninide/code/electronMain 里没有注册。`);
 }
 
 const declared = baseline.removedButReferenced;

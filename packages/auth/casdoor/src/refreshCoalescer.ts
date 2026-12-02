@@ -7,11 +7,11 @@ import type { TokenResponse } from "./oidcAuth.ts";
 
 export interface RefreshCoalescer {
   /**
-   * 同步合并并执行 refresh。
+   * Coalesces concurrent token refresh calls and runs the refresh handler once.
    *
-   * @param refreshKey 用于合并幂等的 key(默认 = refresh_token 字符串本身)
-   * @param args 透传给 refreshFn 的参数(例如 http client、config)
-   * @returns 新的 TokenResponse
+   * @param refreshKey Idempotency key for coalescing (defaults to the refresh token string).
+   * @param args Arguments forwarded to refreshFn (such as the HTTP client and config).
+   * @returns Updated TokenResponse.
    */
   (...args: unknown[]): Promise<TokenResponse>;
 }

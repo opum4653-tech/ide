@@ -11,7 +11,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const SOURCE = join(ROOT, "src/assets/logo-mark.svg");
+const SOURCE = join(ROOT, "src/ninide/workbench/browser/assets/logoMark.svg");
 
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
 

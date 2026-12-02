@@ -53,7 +53,7 @@ packages:
   - 'packages/team/*'
   - 'src/ninide/base'
   - 'src/ninide/platform/rendererHost'
-  - 'src/ninide/workbench/ui/*'
+  - 'src/ninide/workbench/contrib/*'
   # `experimental/` is deliberately OUT of the workspace. Those packages are
   # never imported by anything; keeping them out of the workspace is what keeps
   # them out of `pnpm install`, out of moon's `packages/*/*` glob, and out of

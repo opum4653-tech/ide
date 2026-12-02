@@ -12,15 +12,14 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 const BASELINE_PATH = "scripts/colors/baseline.json";
 
 const EXCLUDED = new Set([
-   
-  "src/styles/tokens.css",
-  "src/ninide/workbench/ui/theme/src/themes.ts",
+  "src/ninide/workbench/browser/styles/tokens.css",
+  "src/ninide/workbench/contrib/theme/src/themes.ts",
 ]);
  
 const EXCLUDED_PREFIXES = [
   "src/ninide/platform/theme/common/colors/",
-  "src/ninide/workbench/ui/settings/src/HomePage.tsx",
-  "src/ninide/workbench/ui/experts/src/data/",
+  "src/ninide/workbench/contrib/settings/src/HomePage.tsx",
+  "src/ninide/workbench/contrib/experts/src/data/",
 ];
 
 const SKIP_DIRS = new Set([

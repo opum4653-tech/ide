@@ -10,7 +10,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = join(fileURLToPath(import.meta.url), "../..");
-const SCAN_ROOTS = ["src/ninide/workbench/ui", "src", "electron"];
+const SCAN_ROOTS = ["src/ninide/workbench/contrib", "src/ninide/workbench/browser", "src/ninide/code"];
 const HOOK_NAMES = new Set([
   "useState", "useEffect", "useMemo", "useCallback", "useRef", "useContext",
   "useLayoutEffect", "useReducer", "useSyncExternalStore", "useId",

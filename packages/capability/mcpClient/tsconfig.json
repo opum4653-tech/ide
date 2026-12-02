@@ -1,5 +1,5 @@
 {
-  "extends": "../../../tsconfig.package-base.json",
+  "extends": "../../../build/tsconfigPackageBase.json",
   // MUST be declared here, not inherited: a relative `include` in
   // tsconfig.package-base.json resolves against the REPO ROOT, so an
   // inherited one type-checks the renderer `src/` (and its electron/

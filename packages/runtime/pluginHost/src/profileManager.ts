@@ -408,7 +408,7 @@ async function dependencyDiagnostics(
       ? await resolveDependencyPackage(packagePath, dependency.name, anchors)
       : undefined;
     if (!isPackageSpecifier(dependency.name)) {
-      diagnostics.push({ name: dependency.name, requested: dependency.requested, kind, health: "invalid", message: "依赖名称不是有效的 package specifier" });
+      diagnostics.push({ name: dependency.name, requested: dependency.requested, kind, health: "invalid", message: "Dependency name is not a valid package specifier" });
       continue;
     }
     if (!resolved) {
@@ -417,7 +417,7 @@ async function dependencyDiagnostics(
         requested: dependency.requested,
         kind,
         health: "missing",
-        message: kind === "dependency" ? `缺少必需依赖 ${dependency.name}` : `未提供${kind === "peer" ? " peer" : " optional"} 依赖 ${dependency.name}`,
+        message: kind === "dependency" ? `Missing required dependency ${dependency.name}` : `Missing${kind === "peer" ? " peer" : " optional"} dependency ${dependency.name}`,
       });
       continue;
     }
@@ -425,17 +425,17 @@ async function dependencyDiagnostics(
     try {
       installedManifest = await readManifest(resolved.path);
     } catch {
-      diagnostics.push({ name: dependency.name, requested: dependency.requested, kind, health: "invalid", message: `无法读取已安装依赖 ${dependency.name} 的 manifest` });
+      diagnostics.push({ name: dependency.name, requested: dependency.requested, kind, health: "invalid", message: `Unable to read manifest for installed dependency ${dependency.name}` });
       continue;
     }
     const installed = typeof installedManifest.version === "string" ? installedManifest.version : undefined;
     const match = installed ? satisfiesVersion(installed, dependency.requested) : undefined;
     if (!installed || match === undefined) {
-      diagnostics.push({ name: dependency.name, requested: dependency.requested, ...(installed ? { installed } : {}), kind, health: "invalid", message: `依赖 ${dependency.name} 的版本范围无法诊断` });
+      diagnostics.push({ name: dependency.name, requested: dependency.requested, ...(installed ? { installed } : {}), kind, health: "invalid", message: `Cannot evaluate version range for dependency ${dependency.name}` });
     } else if (!match) {
-      diagnostics.push({ name: dependency.name, requested: dependency.requested, installed, kind, health: "version-mismatch", message: `需要 ${dependency.requested}，实际为 ${installed}` });
+      diagnostics.push({ name: dependency.name, requested: dependency.requested, installed, kind, health: "version-mismatch", message: `Expected ${dependency.requested}, found ${installed}` });
     } else {
-      diagnostics.push({ name: dependency.name, requested: dependency.requested, installed, kind, health: "ok", message: `已满足 ${dependency.requested}` });
+      diagnostics.push({ name: dependency.name, requested: dependency.requested, installed, kind, health: "ok", message: `Satisfied ${dependency.requested}` });
     }
   }
   return diagnostics;

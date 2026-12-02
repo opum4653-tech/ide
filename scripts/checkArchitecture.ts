@@ -67,7 +67,7 @@ function visit(dir, extensions, kind, allowlist) {
     const rel = relative(ROOT, p);
     let defaultLimit;
     if (kind === "electron") {
-      defaultLimit = rel === "electron/main/index.ts"
+      defaultLimit = rel === "src/ninide/code/electronMain/index.ts"
         ? ELECTRON_INDEX_DEFAULT
         : ELECTRON_MAIN_DEFAULT;
     } else {
@@ -101,7 +101,7 @@ function countLines(p) {
 }
 
 const allowlist = readAllowlist();
-visit(join(ROOT, "electron/main"), TYPESCRIPT_EXTS, "electron", allowlist);
+visit(join(ROOT, "src/ninide/code/electronMain"), TYPESCRIPT_EXTS, "electron", allowlist);
 visit(join(ROOT, "crates"), RUST_EXTS, "rust", allowlist);
 
 const result = {

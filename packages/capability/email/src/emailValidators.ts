@@ -57,11 +57,11 @@ function addresses(value: unknown): Array<{ name?: string; address: string }> {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 50).map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      throw new EmailError("invalid_input", "AI 会议出席者必须是对象");
+      throw new EmailError("invalid_input", "AI meeting attendee must be an object");
     }
     const item = entry as Record<string, unknown>;
     if (typeof item.address !== "string" || !item.address.trim()) {
-      throw new EmailError("invalid_input", "AI 会议出席者必须包含 address");
+      throw new EmailError("invalid_input", "AI meeting attendee must include address");
     }
     const address = item.address.trim();
     if (!EMAIL_ADDRESS_REGEX.test(address)) {
@@ -78,11 +78,11 @@ export function analysisCitations(value: unknown): EmailAnalysisCitation[] {
   if (!Array.isArray(value)) return [];
   return value.slice(0, CITATION_LIMIT).map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      throw new EmailError("invalid_input", "AI 分析引用必须是对象");
+      throw new EmailError("invalid_input", "AI analysis citation must be an object");
     }
     const item = entry as Record<string, unknown>;
     if (typeof item.messageId !== "string" || !item.messageId.trim()) {
-      throw new EmailError("invalid_input", "AI 分析引用必须包含 messageId");
+      throw new EmailError("invalid_input", "AI analysis citation must include messageId");
     }
     const from = trim(item.from, CITATION_FROM_MAX);
     const date = trim(item.date, CITATION_DATE_MAX);
@@ -100,11 +100,11 @@ export function analysisContextCitations(value: unknown): EmailAnalysisContextCi
   if (!Array.isArray(value)) return [];
   return value.slice(0, CITATION_LIMIT).map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      throw new EmailError("invalid_input", "AI 知识库引用必须是对象");
+      throw new EmailError("invalid_input", "AI knowledge base citation must be an object");
     }
     const item = entry as Record<string, unknown>;
     if (typeof item.sourceId !== "string" || !item.sourceId.trim()) {
-      throw new EmailError("invalid_input", "AI 知识库引用必须包含 sourceId");
+      throw new EmailError("invalid_input", "AI knowledge base citation must include sourceId");
     }
     const quote = trim(item.quote, CONTEXT_QUOTE_MAX);
     const sourcePath = trim(item.sourcePath, CONTEXT_SOURCE_PATH_MAX);
@@ -122,11 +122,11 @@ export function analysisFacts(value: unknown): EmailAnalysisFact[] {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 50).map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      throw new EmailError("invalid_input", "AI 事实必须是对象");
+      throw new EmailError("invalid_input", "AI fact must be an object");
     }
     const item = entry as Record<string, unknown>;
     if (typeof item.statement !== "string" || !item.statement.trim()) {
-      throw new EmailError("invalid_input", "AI 事实必须包含 statement");
+      throw new EmailError("invalid_input", "AI fact must include statement");
     }
     const contextCitations = analysisContextCitations(item.contextCitations);
     return {
@@ -141,11 +141,11 @@ export function analysisActions(value: unknown): EmailAnalysisAction[] {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 50).map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      throw new EmailError("invalid_input", "AI 行动项必须是对象");
+      throw new EmailError("invalid_input", "AI action item must be an object");
     }
     const item = entry as Record<string, unknown>;
     if (typeof item.content !== "string" || !item.content.trim()) {
-      throw new EmailError("invalid_input", "AI 行动项必须包含 content");
+      throw new EmailError("invalid_input", "AI action item must include content");
     }
     const contextCitations = analysisContextCitations(item.contextCitations);
     const owner = trim(item.owner, ACTION_OWNER_MAX);
@@ -163,11 +163,11 @@ export function analysisActions(value: unknown): EmailAnalysisAction[] {
 export function analysisReplyDraft(value: unknown): EmailAnalysisReplyDraft | undefined {
   if (value === undefined || value === null) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new EmailError("invalid_input", "AI 回复草稿必须是对象");
+    throw new EmailError("invalid_input", "AI reply draft must be an object");
   }
   const item = value as Record<string, unknown>;
   if (typeof item.subject !== "string" || typeof item.body !== "string") {
-    throw new EmailError("invalid_input", "AI 回复草稿必须包含 subject 和 body");
+    throw new EmailError("invalid_input", "AI reply draft must include subject and body");
   }
   const tone = item.tone === "neutral" || item.tone === "warm" || item.tone === "formal" ? item.tone : undefined;
   const contextCitations = analysisContextCitations(item.contextCitations);
@@ -183,16 +183,16 @@ export function analysisReplyDraft(value: unknown): EmailAnalysisReplyDraft | un
 export function analysisMeetingProposal(value: unknown): EmailAnalysisMeetingProposal | undefined {
   if (value === undefined || value === null) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new EmailError("invalid_input", "AI 会议提案必须是对象");
+    throw new EmailError("invalid_input", "AI meeting proposal must be an object");
   }
   const item = value as Record<string, unknown>;
   if (typeof item.title !== "string" || !item.title.trim() || typeof item.start !== "string" || typeof item.end !== "string") {
-    throw new EmailError("invalid_input", "AI 会议提案必须包含 title、start 和 end");
+    throw new EmailError("invalid_input", "AI meeting proposal must include title, start, and end");
   }
   const start = Date.parse(item.start);
   const end = Date.parse(item.end);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-    throw new EmailError("invalid_input", "AI 会议提案时间范围无效");
+    throw new EmailError("invalid_input", "AI meeting proposal time range is invalid");
   }
   const meetingUrlRaw = typeof item.meetingUrl === "string" && item.meetingUrl.trim() ? item.meetingUrl.trim() : undefined;
   if (meetingUrlRaw) {
@@ -202,7 +202,7 @@ export function analysisMeetingProposal(value: unknown): EmailAnalysisMeetingPro
         throw new Error("unsupported");
       }
     } catch {
-      throw new EmailError("invalid_input", "会议链接必须是 http(s) URL");
+      throw new EmailError("invalid_input", "Meeting link must be an http(s) URL");
     }
   }
   const timeZone = trimNonEmpty(item.timeZone, MEETING_TIMEZONE_MAX);

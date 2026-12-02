@@ -95,7 +95,7 @@ export interface RendererContribution {
 }
 
 export interface AssistantRendererContributionPayload extends RendererContributionPayload {
-  route: `助理·${string}`;
+  route: `Assistant·${string}`;
   order?: number;
   modes?: Array<"personal" | "organization" | "network">;
   capabilityIds?: string[];
@@ -236,8 +236,22 @@ export class RendererContributionRegistry {
     if (!contribution.id) throw new Error("renderer-plugin: contribution id is required");
     if (contribution.kind === "assistant") {
       const route = contribution.payload.route;
-      const reservedRoutes = new Set(["助理", "助理·收件箱", "助理·日程", "助理·跨项目任务", "助理·工作流", "助理·Rooms", "助理·助理与 Buddy", "助理·开放网络", "助理·能力与策略", "助理·证据与审计", "助理·副作用恢复"]);
-      if (typeof route !== "string" || !/^助理·\S(?:.*\S)?$/u.test(route)) throw new Error("renderer-plugin: assistant contribution route must be a non-empty 助理 submenu");
+      const reservedRoutes = new Set([
+        "Assistant",
+        "Assistant·Inbox",
+        "Assistant·Calendar",
+        "Assistant·Cross-Project Tasks",
+        "Assistant·Workflows",
+        "Assistant·Rooms",
+        "Assistant·Assistants & Buddy",
+        "Assistant·Open Network",
+        "Assistant·Capabilities & Policy",
+        "Assistant·Evidence & Audit",
+        "Assistant·Side-Effect Recovery",
+      ]);
+      if (typeof route !== "string" || !/^Assistant·\S(?:.*\S)?$/u.test(route)) {
+        throw new Error("renderer-plugin: assistant contribution route must be a non-empty Assistant submenu");
+      }
       if (reservedRoutes.has(route)) throw new Error("renderer-plugin: assistant contribution route is reserved by the core workbench");
       if (!contribution.payload.label && !contribution.payload.title) throw new Error("renderer-plugin: assistant contribution label or title is required");
       const duplicate = [...this.values.values()].find((value) => value.kind === "assistant" && value.payload.route === route && value.id !== contribution.id);

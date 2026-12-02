@@ -47,41 +47,38 @@ export const sheriffConfig: SheriffConfig = {
     "packages/runtime/pluginHost/src": ["plugin:host"],
 
      
-    "electron/main/host/hostModules/bootstrap": ["microkernel:bootstrap"],
-    "electron/main/host/hostModules/facade": ["microkernel:facade"],
-    "electron/main/host/hostModules": ["microkernel:host-modules"],
-    "electron/main/host/extensions": ["microkernel:extensions"],
-    "electron/main/host/piResources": ["microkernel:pi-resources"],
-    "electron/main/host/piBridge": ["microkernel:pi-bridge"],
-    "electron/main/host": ["microkernel:agent"],
+    "src/ninide/code/electronMain/host/hostModules/bootstrap": ["microkernel:bootstrap"],
+    "src/ninide/code/electronMain/host/hostModules/facade": ["microkernel:facade"],
+    "src/ninide/code/electronMain/host/hostModules": ["microkernel:host-modules"],
+    "src/ninide/code/electronMain/host/extensions": ["microkernel:extensions"],
+    "src/ninide/code/electronMain/host/piResources": ["microkernel:pi-resources"],
+    "src/ninide/code/electronMain/host/piBridge": ["microkernel:pi-bridge"],
+    "src/ninide/code/electronMain/host": ["microkernel:agent"],
 
      
-    "electron/main/deepseek": ["dsh:residual"],
+    "src/ninide/code/electronMain/deepseek": ["dsh:residual"],
 
      
-    "electron/main/ipc": ["ipc:adapter"],
+    "src/ninide/code/electronMain/ipc": ["ipc:adapter"],
 
      
-    "src/ninide/workbench/ui/conversation/src": ["ui:conversation"],
-    "src/ninide/workbench/ui/workbench/src": ["ui:workbench"],
-    "src/ninide/workbench/ui/experts/src": ["ui:experts"],
-    "src/ninide/workbench/ui/settings/src": ["ui:settings"],
-    "src/ninide/workbench/ui/sidebar/src": ["ui:sidebar"],
-    "src/ninide/workbench/ui/ninide-ui-email/src": ["ui:email"],
-    "src/ninide/workbench/ui/runtime/src": ["ui:runtime"],
+    "src/ninide/workbench/contrib/conversation/src": ["ui:conversation"],
+    "src/ninide/workbench/contrib/workbench/src": ["ui:workbench"],
+    "src/ninide/workbench/contrib/experts/src": ["ui:experts"],
+    "src/ninide/workbench/contrib/settings/src": ["ui:settings"],
+    "src/ninide/workbench/contrib/sidebar/src": ["ui:sidebar"],
+    "src/ninide/workbench/contrib/email/src": ["ui:email"],
+    "src/ninide/workbench/contrib/runtime/src": ["ui:runtime"],
 
-     
-     
-     
-    "src/lib/agent/piClient.ts": ["core:agent-rpc"],
-    "src/lib/agent/piSessionEvents.ts": ["core:agent-rpc"],
-    "src/lib/agent": ["core:agent"],
-    "src/stores/sessionStore.ts": ["core:ui-state"],
-    "src/stores": ["core:ui-state"],
-    "src/lib/platform/loadingTips.ts": ["core:platform"],
-    "src/lib/security/commandRisk.ts": ["core:platform"],
-    "src/lib/files/extractText.ts": ["core:platform"],
-    "src/lib": ["core:lib"],
+    "src/ninide/workbench/browser/lib/agent/piClient.ts": ["core:agent-rpc"],
+    "src/ninide/workbench/browser/lib/agent/piSessionEvents.ts": ["core:agent-rpc"],
+    "src/ninide/workbench/browser/lib/agent": ["core:agent"],
+    "src/ninide/workbench/browser/stores/sessionStore.ts": ["core:ui-state"],
+    "src/ninide/workbench/browser/stores": ["core:ui-state"],
+    "src/ninide/workbench/browser/lib/platform/loadingTips.ts": ["core:platform"],
+    "src/ninide/workbench/browser/lib/security/commandRisk.ts": ["core:platform"],
+    "src/ninide/workbench/browser/lib/files/extractText.ts": ["core:platform"],
+    "src/ninide/workbench/browser/lib": ["core:lib"],
   },
 
    

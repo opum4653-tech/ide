@@ -277,7 +277,7 @@ export class Session extends NinIDEService {
 				sessionId: id,
 				title: typeof header?.name === "string" && header.name.trim()
 					? header.name
-					: typeof header?.title === "string" && header.title.trim() ? header.title : "Pi 会话",
+					: typeof header?.title === "string" && header.title.trim() ? header.title : "Pi Session",
 				updatedAt: typeof header?.timestamp === "string" ? header.timestamp : new Date(modified).toISOString(),
 				cwd: sessionCwd,
 			})

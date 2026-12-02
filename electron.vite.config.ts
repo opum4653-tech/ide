@@ -79,13 +79,17 @@ function loadTsconfigAliases(repoRoot: string): Record<string, string> {
     );
   }
   const paths = parsed.options.paths ?? {};
+  const pathsBase =
+    typeof parsed.options.pathsBasePath === "string" && parsed.options.pathsBasePath.length > 0
+      ? parsed.options.pathsBasePath
+      : repoRoot;
   const out: Record<string, string> = {};
   for (const [alias, targets] of Object.entries(paths)) {
     if (!Array.isArray(targets) || targets.length === 0) continue;
      
     const a = alias.replace(/\/?\*$/, "");
     const t = String(targets[0]).replace(/\/?\*$/, "");
-    out[a] = t.startsWith(".") ? resolve(repoRoot, t) : t;
+    out[a] = t.startsWith(".") ? resolve(pathsBase, t) : t;
   }
   return out;
 }
@@ -103,7 +107,7 @@ const uiRendererAliases = buildUiRendererAliases(repoRoot);
  
 const rendererOnlyAliases: Array<{ find: string; replacement: string }> = [
    
-  { find: "@", replacement: resolve(repoRoot, "src") },
+  { find: "@", replacement: resolve(repoRoot, "src/ninide/workbench/browser") },
 ];
 
  
@@ -492,7 +496,8 @@ export default defineConfig({
     build: {
       outDir: "dist/main",
       lib: {
-        entry: resolve(repoRoot, "electron/main/index.ts"),
+        entry: resolve(repoRoot, "src/main.ts"),
+        fileName: "index",
         formats: ["es"],
       },
        
@@ -659,7 +664,7 @@ export default defineConfig({
     build: {
       outDir: "dist/preload",
       lib: {
-        entry: resolve(repoRoot, "electron/preload/index.ts"),
+        entry: resolve(repoRoot, "src/ninide/code/electronPreload/index.ts"),
         formats: ["cjs"],
       },
       externalizeDeps: false,
@@ -679,11 +684,11 @@ export default defineConfig({
    
    
   renderer: {
-    root: repoRoot,
+    root: resolve(repoRoot, "src/ninide/code/electronBrowser"),
     publicDir: resolve(repoRoot, "resources/static"),
     base: "./",
     build: {
-      outDir: "dist/renderer",
+      outDir: resolve(repoRoot, "dist/renderer"),
        
        
       minify: process.env.OB_NO_MINIFY ? false : undefined,
@@ -717,12 +722,12 @@ export default defineConfig({
        
        
       rollupOptions: {
-        input: resolve(repoRoot, "workbench.html"),
+        input: resolve(repoRoot, "src/ninide/code/electronBrowser/workbench.html"),
         treeshake: {
           moduleSideEffects: (id: string) => {
             if (id.replace(/\\/g, "/").includes("monaco-editor")) return true;
             if (id.endsWith("/main.tsx")) return true;
-            if (id.endsWith("/preload/index.ts")) return true;
+            if (id.endsWith("/electronPreload/index.ts")) return true;
             if (id.endsWith("/workbench.html")) return true;
             if (id.endsWith("/client.tsx") || id.endsWith("/client.ts")) return true;
             if (id.endsWith("/invariant.ts") || id.endsWith("/invariant.tsx")) return true;
@@ -752,7 +757,7 @@ export default defineConfig({
                  
                  
                 name: "host-shared-utils",
-                test: /\/src\/lib\/(notify|billing|audit)\/|workbench\/ui\/platform\/src\/(billing|notify|audit)\/|workbench\/ui\/agentRpc\/src\/navigation\/|workbench\/ui\/experts\/src\/(shared|data)\/|tanstack[\/+]react-virtual/,
+                test: /\/workbench\/browser\/lib\/(notify|billing|audit)\/|workbench\/contrib\/platform\/src\/(billing|notify|audit)\/|workbench\/contrib\/agentRpc\/src\/navigation\/|workbench\/contrib\/experts\/src\/(shared|data)\/|tanstack[\/+]react-virtual/,
                 priority: 40,
               },
               {

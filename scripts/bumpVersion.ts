@@ -65,14 +65,14 @@ for (const service of ["services/casdoor-resource-gateway/package.json"]) {
   if (existsSync(join(repoRoot, service))) manifestPaths.add(service);
 }
 
-const isFixture = (relative) => relative.includes("__fixtures__/") || relative.includes("tests/fixtures/");
+const isFixture = (relative) => relative.includes("fixtures/") || relative.includes("tests/fixtures/");
 
 const SITES = [
    
   ...[
-    "docs/examples/hello",
-    "docs/examples/toolbar",
-    "docs/examples/slash",
+    "extensions/hello",
+    "extensions/toolbar",
+    "extensions/slash",
   ].flatMap((dir) => [
     {
       path: `${dir}/manifest.json`,
@@ -87,7 +87,7 @@ const SITES = [
   ]),
 
   {
-    path: "electron/main/ipc/index.ts",
+    path: "src/ninide/code/electronMain/ipc/index.ts",
     why: "Pi 扩展市场 hostVersion 应该读 `app.getVersion()`,不能有字面量",
     expectNoLiteral: /(hostVersion:\s*")[0-9][^"]*(")/,
   },

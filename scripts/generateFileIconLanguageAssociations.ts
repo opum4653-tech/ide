@@ -13,7 +13,7 @@ const languageRoot = resolve(
 );
 const outputPath = resolve(
   root,
-  "src/lib/files/file-icon-language-associations.json",
+  "src/ninide/workbench/browser/lib/files/fileIconLanguageAssociations.json",
 );
 const monacoPackage = JSON.parse(
   await readFile(

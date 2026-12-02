@@ -1,0 +1,27 @@
+{
+  "name": "@ninide/agent-rpc",
+  "version": "0.16.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderer <-> Main agent RPC contract surface",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension-audit-accumulator": "./src/extensionAuditAccumulator.ts",
+    "./extension-audit-event-parser": "./src/extensionAuditEventParser.ts",
+    "./voice-contract": "./src/voiceContract.ts",
+    "./navigation/market-tab": "./src/navigation/marketTab.ts",
+    "./stream/agent-phase": "./src/stream/agentPhase.ts",
+    "./stream/streaming-message": "./src/stream/streamingMessage.ts"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "26.4.1",
+    "typescript": "^5.6.3",
+    "vitest": "2.1.9"
+  }
+}

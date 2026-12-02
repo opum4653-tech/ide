@@ -1,0 +1,33 @@
+{
+  "extends": "../../../build/tsconfigPackageBase.json",
+  "files": [],
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [
+      "node",
+      "electron"
+    ]
+  },
+  "include": [
+    "../../main.ts",
+    "../../cli.ts",
+    "../../bootstrapCli.ts",
+    "../../bootstrapEsm.ts",
+    "../../bootstrapFork.ts",
+    "../../bootstrapImport.ts",
+    "../../bootstrapNode.ts",
+    "../../bootstrapWindow.ts",
+    "electronMain/**/*.ts",
+    "electronPreload/**/*.ts"
+  ]
+}

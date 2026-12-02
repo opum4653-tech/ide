@@ -1,0 +1,9 @@
+{
+  "nameShort": "NinIDE",
+  "nameLong": "NinIDE",
+  "applicationName": "ninide",
+  "dataFolderName": ".ninide",
+  "win32MutexName": "ninide",
+  "licenseName": "MIT",
+  "version": "0.16.0"
+}

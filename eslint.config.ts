@@ -39,7 +39,7 @@ export default [
     settings: {
       react: { version: "18.3" },
       "import/resolver": {
-        typescript: { alwaysTryTypes: true, project: ["./tsconfig.json", "./electron/tsconfig.json"] },
+        typescript: { alwaysTryTypes: true, project: ["./tsconfig.json", "./src/ninide/code/tsconfig.json"] },
         node: { extensions: [".ts", ".tsx", ".js"] },
       },
     },
@@ -88,8 +88,8 @@ export default [
   },
   {
     files: [
-      "src/ninide/workbench/ui/primitives/src/components/Resizable.tsx",
-      "src/ninide/workbench/ui/conversation/src/canvas/CanvasPanel.tsx",
+      "src/ninide/workbench/contrib/primitives/src/components/Resizable.tsx",
+      "src/ninide/workbench/contrib/conversation/src/canvas/CanvasPanel.tsx",
     ],
     rules: {
       "jsx-a11y/no-noninteractive-element-interactions": [

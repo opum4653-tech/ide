@@ -79,7 +79,7 @@ async function ensureUnderWorkspace(root: string, candidate: string): Promise<st
 	})
 	const boundary = path.relative(rootCanon, realCandidate)
 	if (boundary !== "" && (boundary === ".." || boundary.startsWith(`..${path.sep}`) || path.isAbsolute(boundary))) {
-		throw new Error(`拒绝写入工作区之外的路径:${realCandidate}`)
+		throw new Error(`Refusing to write outside workspace: ${realCandidate}`)
 	}
 	return realCandidate
 }
@@ -154,23 +154,23 @@ export class FsLocal extends NinIDEService {
 
 	async openUrl(url: string): Promise<void> {
 		const trimmed = url.trim()
-		if (!trimmed) throw new Error("URL 为空")
+		if (!trimmed) throw new Error("URL is empty")
 		const lower = trimmed.toLowerCase()
 		if (!(lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("mailto:"))) {
-			throw new Error(`不支持的 URL 协议:${url}`)
+			throw new Error(`Unsupported URL protocol: ${url}`)
 		}
 		await openWithOS(trimmed)
 	}
 
 	async openPath(p: string, cwd?: string | null): Promise<void> {
 		const resolved = await ensureReadablePath(p, cwd)
-		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`路径不存在:${resolved}`)
+		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`Path does not exist: ${resolved}`)
 		await openWithOS(resolved)
 	}
 
 	async reveal(p: string, cwd?: string | null): Promise<void> {
 		const resolved = await ensureReadablePath(p, cwd)
-		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`路径不存在:${resolved}`)
+		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`Path does not exist: ${resolved}`)
 		await revealInFolder(resolved)
 	}
 
@@ -195,22 +195,22 @@ export class FsLocal extends NinIDEService {
 		maxBytes = 256 * 1024,
 	): Promise<string> {
 		const resolved = await ensureReadablePath(p, cwd)
-		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`文件不存在:${resolved}`)
+		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`File does not exist: ${resolved}`)
 		const s = await fs.stat(resolved)
-		if (!s.isFile()) throw new Error(`不是文件:${resolved}`)
+		if (!s.isFile()) throw new Error(`Not a file: ${resolved}`)
 		const data = await fs.readFile(resolved)
 		const truncated = data.length > maxBytes
 		const slice = truncated ? data.subarray(0, maxBytes) : data
 		let text = slice.toString("utf-8")
-		if (truncated) text += "\n\n…(已截断，仅预览前部分内容)"
+		if (truncated) text += "\n\n...(truncated, showing preview only)"
 		return text
 	}
 
 	async readFileBase64(p: string, cwd?: string | null, maxBytes = 20 * 1024 * 1024): Promise<string> {
 		const resolved = await ensureReadablePath(p, cwd)
-		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`文件不存在:${resolved}`)
+		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`File does not exist: ${resolved}`)
 		const s = await fs.stat(resolved)
-		if (!s.isFile()) throw new Error(`不是文件:${resolved}`)
+		if (!s.isFile()) throw new Error(`Not a file: ${resolved}`)
 		const limit = Math.max(1, Math.min(maxBytes, 50 * 1024 * 1024))
 		const data = await fs.readFile(resolved)
 		if (data.byteLength > limit) throw new Error(`file exceeds maxBytes (${limit})`)
@@ -218,8 +218,8 @@ export class FsLocal extends NinIDEService {
 	}
 
 	async writeTextFile(p: string, content: string, workspaceRoot: string): Promise<string> {
-		if (!workspaceRoot.trim()) throw new Error("未设置工作区，无法安全写入")
-		if (!path.isAbsolute(workspaceRoot)) throw new Error("工作区路径必须是绝对路径")
+		if (!workspaceRoot.trim()) throw new Error("Workspace is not set; cannot write safely")
+		if (!path.isAbsolute(workspaceRoot)) throw new Error("Workspace path must be absolute")
 		const resolved = resolvePath(p, workspaceRoot)
 		const safe = await ensureUnderWorkspace(workspaceRoot, resolved)
 		const parent = path.dirname(safe)
@@ -230,7 +230,7 @@ export class FsLocal extends NinIDEService {
 	}
 
 	async exportTextFile(p: string, content: string): Promise<string> {
-		if (!path.isAbsolute(p)) throw new Error("导出路径必须是绝对路径")
+		if (!path.isAbsolute(p)) throw new Error("Export path must be absolute")
 		const parent = path.dirname(p)
 		if (parent && !(await fs.stat(parent, { throwIfNoEntry: false }))) await fs.mkdir(parent, { recursive: true })
 		await atomicWrite(p, content)
@@ -240,9 +240,9 @@ export class FsLocal extends NinIDEService {
 
 	async listDir(p: string, cwd?: string | null, maxEntries = 2000): Promise<DirEntry[]> {
 		const resolved = await ensureReadablePath(p, cwd)
-		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`目录不存在:${resolved}`)
+		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`Directory does not exist: ${resolved}`)
 		const s = await fs.stat(resolved)
-		if (!s.isDirectory()) throw new Error(`不是目录:${resolved}`)
+		if (!s.isDirectory()) throw new Error(`Not a directory: ${resolved}`)
 		const items = await fs.readdir(resolved, { withFileTypes: true })
 		const out: DirEntry[] = []
 		for (const item of items) {
@@ -267,7 +267,7 @@ export class FsLocal extends NinIDEService {
 	}
 
 	async makeDirectory(p: string, workspaceRoot: string): Promise<string> {
-		if (!workspaceRoot.trim() || !path.isAbsolute(workspaceRoot)) throw new Error("工作区路径必须是绝对路径")
+		if (!workspaceRoot.trim() || !path.isAbsolute(workspaceRoot)) throw new Error("Workspace path must be absolute")
 		const safe = await ensureUnderWorkspace(workspaceRoot, resolvePath(p, workspaceRoot))
 		await fs.mkdir(safe, { recursive: true })
 		return safe
@@ -275,7 +275,7 @@ export class FsLocal extends NinIDEService {
 
 	async browseDirectory(p: string, cwd?: string | null): Promise<void> {
 		const resolved = await ensureReadablePath(p, cwd)
-		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`路径不存在:${resolved}`)
+		if (!(await fs.stat(resolved, { throwIfNoEntry: false }))) throw new Error(`Path does not exist: ${resolved}`)
 		const s = await fs.stat(resolved)
 		const target = s.isDirectory() ? resolved : path.dirname(resolved)
 		await openWithOS(target)

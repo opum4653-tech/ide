@@ -875,18 +875,18 @@ export interface PiPackageCatalogEntry {
 }
 
 export const PI_PACKAGE_CATALOG: readonly PiPackageCatalogEntry[] = [
-  { packageNames: ["pi-mcp-adapter"], capability: "mcp", owner: "ninide-mcp-client", passthrough: true, piPackageHint: "pi-mcp-adapter", capabilityLabel: "MCP 客户端" },
-  { packageNames: ["pi-permission-system"], capability: "permission", owner: "ninide-authorization", passthrough: true, piPackageHint: "pi-permission-system", capabilityLabel: "权限系统" },
-  { packageNames: ["pi-goal", "pi-goal-x", "@narumitw/pi-goal"], capability: "goal", owner: "ninide-team", passthrough: true, piPackageHint: "pi-goal", capabilityLabel: "目标 / 团队" },
-  { packageNames: ["pi-plan-mode", "@narumitw/pi-plan-mode", "@arvoretech/pi-plan-mode", "@plannotator/pi-extension"], capability: "plan", owner: "pi-plan-mode", passthrough: true, piPackageHint: "pi-plan-mode", capabilityLabel: "规划模式" },
-  { packageNames: ["pi-todo", "pi-tasks", "pi-tasklist", "@narumitw/pi-todo", "@anthropic/pi-todo"], capability: "task", owner: "ninide-task", passthrough: true, piPackageHint: "@juicesharp/rpiv-todo", capabilityLabel: "任务清单" },
-  { packageNames: ["pi-session", "pi-sessions", "pi-history", "pi-bookmark", "pi-session-manager", "@anthropic/pi-session"], capability: "session", owner: "ninide-session", passthrough: true, piPackageHint: "pi-session", capabilityLabel: "会话管理" },
-  { packageNames: ["pi-fs", "pi-filesystem", "pi-fs-tools", "pi-file-tools", "pi-filetree", "@anthropic/pi-fs"], capability: "fs", owner: "ninide-fs-local", passthrough: true, piPackageHint: "pi-fs", capabilityLabel: "文件系统" },
-  { packageNames: ["pi-lens"], capability: "lens", owner: "pi-lens", passthrough: true, piPackageHint: "pi-lens", capabilityLabel: "代码检视" },
-  { packageNames: ["pi-simplify"], capability: "simplify", owner: "pi-simplify", passthrough: true, piPackageHint: "pi-simplify", capabilityLabel: "代码简化" },
-  { packageNames: ["pi-hashline-edit-pro", "pi-hashline-edit"], capability: "hashline", owner: "pi-hashline-edit-pro", passthrough: true, piPackageHint: "pi-hashline-edit-pro", capabilityLabel: "Hashline 编辑" },
-  { packageNames: ["@dietrichgebert/ponytail", "ponytail"], capability: "worktree", owner: "@dietrichgebert/ponytail", passthrough: true, piPackageHint: "@dietrichgebert/ponytail", capabilityLabel: "Worktree 工作区" },
-  { packageNames: ["pi-goal-list-loop-audit"], capability: "automation", owner: "pi-goal-list-loop-audit", passthrough: true, piPackageHint: "pi-goal-list-loop-audit", capabilityLabel: "自动化队列审计" },
+  { packageNames: ["pi-mcp-adapter"], capability: "mcp", owner: "ninide-mcp-client", passthrough: true, piPackageHint: "pi-mcp-adapter", capabilityLabel: "MCP Client" },
+  { packageNames: ["pi-permission-system"], capability: "permission", owner: "ninide-authorization", passthrough: true, piPackageHint: "pi-permission-system", capabilityLabel: "Permission System" },
+  { packageNames: ["pi-goal", "pi-goal-x", "@narumitw/pi-goal"], capability: "goal", owner: "ninide-team", passthrough: true, piPackageHint: "pi-goal", capabilityLabel: "Goals / Teams" },
+  { packageNames: ["pi-plan-mode", "@narumitw/pi-plan-mode", "@arvoretech/pi-plan-mode", "@plannotator/pi-extension"], capability: "plan", owner: "pi-plan-mode", passthrough: true, piPackageHint: "pi-plan-mode", capabilityLabel: "Plan Mode" },
+  { packageNames: ["pi-todo", "pi-tasks", "pi-tasklist", "@narumitw/pi-todo", "@anthropic/pi-todo"], capability: "task", owner: "ninide-task", passthrough: true, piPackageHint: "@juicesharp/rpiv-todo", capabilityLabel: "Task List" },
+  { packageNames: ["pi-session", "pi-sessions", "pi-history", "pi-bookmark", "pi-session-manager", "@anthropic/pi-session"], capability: "session", owner: "ninide-session", passthrough: true, piPackageHint: "pi-session", capabilityLabel: "Session Management" },
+  { packageNames: ["pi-fs", "pi-filesystem", "pi-fs-tools", "pi-file-tools", "pi-filetree", "@anthropic/pi-fs"], capability: "fs", owner: "ninide-fs-local", passthrough: true, piPackageHint: "pi-fs", capabilityLabel: "File System" },
+  { packageNames: ["pi-lens"], capability: "lens", owner: "pi-lens", passthrough: true, piPackageHint: "pi-lens", capabilityLabel: "Code Lens" },
+  { packageNames: ["pi-simplify"], capability: "simplify", owner: "pi-simplify", passthrough: true, piPackageHint: "pi-simplify", capabilityLabel: "Code Simplification" },
+  { packageNames: ["pi-hashline-edit-pro", "pi-hashline-edit"], capability: "hashline", owner: "pi-hashline-edit-pro", passthrough: true, piPackageHint: "pi-hashline-edit-pro", capabilityLabel: "Hashline Edit" },
+  { packageNames: ["@dietrichgebert/ponytail", "ponytail"], capability: "worktree", owner: "@dietrichgebert/ponytail", passthrough: true, piPackageHint: "@dietrichgebert/ponytail", capabilityLabel: "Worktree Workspace" },
+  { packageNames: ["pi-goal-list-loop-audit"], capability: "automation", owner: "pi-goal-list-loop-audit", passthrough: true, piPackageHint: "pi-goal-list-loop-audit", capabilityLabel: "Automation Queue Audit" },
 ];
 
 export function findPiPackageCatalogEntry(packageName: string): PiPackageCatalogEntry | undefined {

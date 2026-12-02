@@ -100,7 +100,7 @@ export async function generatePkceS256(verifier: string): Promise<PkceVerifier> 
     const codeChallenge = base64Url(new Uint8Array(hash));
     return { codeVerifier: verifier, codeChallenge, codeChallengeMethod: "S256" };
   }
-  throw new Error("当前运行环境不支持 PKCE S256");
+  throw new Error("PKCE S256 is not supported in this runtime environment");
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -231,7 +231,7 @@ export function generateState(length = 32): string {
     crypto.getRandomValues(arr);
     return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
   }
-  throw new Error("当前运行环境不支持安全随机数");
+  throw new Error("Cryptographically secure random values are not supported in this runtime environment");
 }
 
 export function decodeJwtPayload(token: string): OidcClaims | null {

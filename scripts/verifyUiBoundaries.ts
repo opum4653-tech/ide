@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
-const uiDir = join(repoRoot, "src/ninide/workbench/ui");
+const uiDir = join(repoRoot, "src/ninide/workbench/contrib");
 
 const STUB_PACKAGES = new Set([
   "agentRpc",
@@ -76,7 +76,7 @@ function readTsconfig(configPath) {
 const allPackages = listUiPackages();
 const packages = allPackages.filter((p) => !STUB_PACKAGES.has(p));
 const tsconfig = readTsconfig(join(uiDir, "tsconfig.json"));
-const aliasesConfig = readTsconfig(join(repoRoot, "tsconfig.package-base.json"));
+const aliasesConfig = readTsconfig(join(repoRoot, "build/tsconfigPackageBase.json"));
 const tsconfigRefs = new Set(
   (tsconfig.references ?? []).map((r) => String(r.path ?? "").replace(/^\.\//, "").replace(/\/$/, ""))
 );

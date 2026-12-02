@@ -222,16 +222,16 @@ export class Team extends NinIDEService {
 
 	private requireTenantId(): string {
 		if (!this.tenantContext.canUseTeamWorkspace()) {
-			throw new Error("当前账户没有团队工作区权限")
+			throw new Error("Current account does not have team workspace permission")
 		}
 		const tenantId = this.tenantContext.getActiveTenantId()?.trim()
-		if (!tenantId) throw new Error("未选择有效租户，无法访问团队工作区")
+		if (!tenantId) throw new Error("No valid tenant selected; cannot access team workspace")
 		return tenantId
 	}
 
 	private async requireResourceAccess(request: { tenantId: string; resource: string; resourceId?: string; action: "create" | "read" | "delete" }): Promise<void> {
 		if (this.tenantContext.authorizeResource && !(await this.tenantContext.authorizeResource(request))) {
-			throw new Error("当前账户没有当前租户团队资源权限")
+			throw new Error("Current account does not have permission for this tenant team resource")
 		}
 	}
 }

@@ -5,6 +5,7 @@
 
 import type { Context } from "@ninide/cordis";
 import type { RendererContributionRegistry, RendererPlugin } from "@ninide/renderer-host";
+import { localize } from "@ninide/nls";
 
 type ContributionKind = "project" | "message" | "settings" | "command";
 
@@ -31,8 +32,8 @@ function contributionPlugin(
 
 export const rendererProjectCrossOrgDeliveriesPlugin: RendererPlugin & { id: string } =
   contributionPlugin("ninide-project-cross-org-deliveries", "project", {
-    label: "跨组织交付",
-    description: "项目维度查看 Federated Room Grant、Pending 任务和审计事件。",
+    label: localize("contrib.project.crossOrg.label", "Cross-Org Deliveries"),
+    description: localize("contrib.project.crossOrg.description", "Inspect Federated Room Grants, pending tasks, and audit events per project."),
     projectTab: "cross-org-deliveries",
     order: 510,
     modes: ["organization", "network"],
@@ -42,8 +43,8 @@ export const rendererProjectCrossOrgDeliveriesPlugin: RendererPlugin & { id: str
 
 export const rendererProjectWorkflowBlackboardPlugin: RendererPlugin & { id: string } =
   contributionPlugin("ninide-project-workflow-blackboard", "project", {
-    label: "工作流黑板",
-    description: "项目内多 Buddy 工作流拓扑、依赖边、Provider ≠ Verifier 高亮。",
+    label: localize("contrib.project.blackboard.label", "Workflow Blackboard"),
+    description: localize("contrib.project.blackboard.description", "Visualize multi-agent workflow topology, dependency edges, and Provider != Verifier checks."),
     projectTab: "workflow-blackboard",
     order: 520,
     modes: ["personal", "organization"],
@@ -53,8 +54,8 @@ export const rendererProjectWorkflowBlackboardPlugin: RendererPlugin & { id: str
 
 export const rendererMessageDelegateToBuddyPlugin: RendererPlugin & { id: string } =
   contributionPlugin("ninide-message-delegate-to-buddy", "message", {
-    label: "委托给 Buddy",
-    description: "把当前消息作为 TaskEnvelope 委托给其他 Buddy，保留稳定 ID + 摘要，不复制完整 prompt。",
+    label: localize("contrib.message.delegate.label", "Delegate to Agent"),
+    description: localize("contrib.message.delegate.description", "Delegate this message as a TaskEnvelope preserving stable ID and summary without copying full prompt."),
     order: 600,
     modes: ["personal", "organization", "network"],
     capabilityIds: ["task:propose", "buddy:delegate"],
@@ -63,8 +64,8 @@ export const rendererMessageDelegateToBuddyPlugin: RendererPlugin & { id: string
 
 export const rendererSettingsCollaborationPlugin: RendererPlugin & { id: string } =
   contributionPlugin("ninide-settings-collaboration", "settings", {
-    label: "协作与多智能体",
-    description: "查看 effectivePolicy、组织成员、Federated Room Grant 与跨组织信任根。",
+    label: localize("contrib.settings.collaboration.label", "Collaboration & Agents"),
+    description: localize("contrib.settings.collaboration.description", "View effectivePolicy, organization members, Federated Room Grants, and cross-org trust roots."),
     section: "collaboration",
     order: 700,
     modes: ["personal", "organization", "network"],
@@ -75,10 +76,10 @@ export const rendererSettingsCollaborationPlugin: RendererPlugin & { id: string 
 export const rendererCommandBuddyProposePlugin: RendererPlugin & { id: string } =
   contributionPlugin("ninide-command-buddy-propose", "command", {
     label: "/buddy-propose",
-    description: "通过统一协作合同提出一个 personal / organization / network 任务。",
+    description: localize("contrib.command.buddyPropose.description", "Propose a personal / organization / network collaboration task."),
     command: "buddy-propose",
     insertText: "/buddy-propose ",
-    placeholder: "输入目标 / 能力 / 模式",
+    placeholder: localize("contrib.command.buddyPropose.placeholder", "Enter goal / capability / mode"),
     order: 800,
     modes: ["personal", "organization", "network"],
     capabilityIds: ["task:propose"],
@@ -88,7 +89,7 @@ export const rendererCommandBuddyProposePlugin: RendererPlugin & { id: string } 
 export const rendererCommandFederatedGrantPlugin: RendererPlugin & { id: string } =
   contributionPlugin("ninide-command-federated-grant", "command", {
     label: "/federated-grant",
-    description: "颁发 / 撤销 Federated Room Grant，仅 known_peer，公网 Relay 仍 not_configured。",
+    description: localize("contrib.command.federatedGrant.description", "Issue or revoke a Federated Room Grant (known_peer only; public relay not configured)."),
     command: "federated-grant",
     insertText: "/federated-grant ",
     placeholder: "projectId · roomId · principalId · expiresAt",

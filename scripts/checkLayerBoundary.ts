@@ -48,7 +48,7 @@ const TIER_BY_PACKAGE = {
   "@ninide/platform": 3,
 };
 
-const uiDir = join(repoRoot, "src/ninide/workbench/ui");
+const uiDir = join(repoRoot, "src/ninide/workbench/contrib");
 if (existsSync(uiDir)) {
   for (const ent of readdirSync(uiDir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
@@ -100,7 +100,7 @@ function fileToPackage(file) {
     return "@ninide/" + m[1].replace(/^ninide-/, "");
   }
   if (file.includes("/apps/")) return null;
-  if (file.includes("/electron/")) return null;
+  if (file.includes("/src/ninide/code/")) return null;
   if (file.includes("/src/")) return null;
   return null;
 }

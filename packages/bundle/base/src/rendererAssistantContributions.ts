@@ -5,6 +5,7 @@
 
 import type { Context } from "@ninide/cordis";
 import type { RendererContributionRegistry, RendererPlugin } from "@ninide/renderer-host";
+import { localize } from "@ninide/nls";
 
 interface AssistantContributionRegistry extends RendererContributionRegistry {
   register(value: {
@@ -13,7 +14,7 @@ interface AssistantContributionRegistry extends RendererContributionRegistry {
     payload: {
       label: string;
       description: string;
-      route: `助理·${string}`;
+      route: `Assistant·${string}`;
       order: number;
       modes?: Array<"personal" | "organization" | "network">;
       capabilityIds?: string[];
@@ -27,7 +28,7 @@ function assistantContributionPlugin(
   payload: {
     label: string;
     description: string;
-    route: `助理·${string}`;
+    route: `Assistant·${string}`;
     order: number;
     modes?: Array<"personal" | "organization" | "network">;
     capabilityIds?: string[];
@@ -48,9 +49,9 @@ function assistantContributionPlugin(
 
 export const rendererAssistantCrossOrgDeliveriesPlugin: RendererPlugin & { id: string } =
   assistantContributionPlugin("ninide-assistant-cross-org-deliveries", {
-    label: "跨组织交付",
-    description: "查看跨组织 Pending 任务、已颁发 Federated Room Grant 和双向交付状态。",
-    route: "助理·跨组织交付",
+    label: localize("assistant.contrib.crossOrg.label", "Cross-Org Deliveries"),
+    description: localize("assistant.contrib.crossOrg.description", "Inspect cross-organization pending tasks, issued Federated Room Grants, and two-way delivery status."),
+    route: "Assistant·Cross-Org Delivery",
     order: 410,
     modes: ["organization", "network"],
     capabilityIds: ["federated-room-grant", "network-deliveries"],
@@ -59,9 +60,9 @@ export const rendererAssistantCrossOrgDeliveriesPlugin: RendererPlugin & { id: s
 
 export const rendererAssistantResearchBuddyPlugin: RendererPlugin & { id: string } =
   assistantContributionPlugin("ninide-assistant-research-buddy", {
-    label: "研究 Buddy",
-    description: "汇总本地记忆 + 已知 Peer 公开能力，长跑研究任务；交付物走 Artifact/Evidence 链。",
-    route: "助理·研究 Buddy",
+    label: localize("assistant.contrib.research.label", "Research Agent"),
+    description: localize("assistant.contrib.research.description", "Combine local memory with known peer public capabilities for long-running research; artifacts follow the Evidence chain."),
+    route: "Assistant·Research Agent",
     order: 420,
     modes: ["personal", "organization", "network"],
     capabilityIds: ["research:brief", "web-search"],
@@ -70,9 +71,9 @@ export const rendererAssistantResearchBuddyPlugin: RendererPlugin & { id: string
 
 export const rendererAssistantTeamWorkflowPlugin: RendererPlugin & { id: string } =
   assistantContributionPlugin("ninide-assistant-team-workflow", {
-    label: "团队工作流编排",
-    description: "为项目编排多 Buddy 工作流，强制 Provider ≠ Verifier 与证据验收。",
-    route: "助理·团队工作流编排",
+    label: localize("assistant.contrib.teamWorkflow.label", "Team Workflow"),
+    description: localize("assistant.contrib.teamWorkflow.description", "Orchestrate multi-agent workflows for projects with Provider != Verifier enforcement and evidence verification."),
+    route: "Assistant·Team Workflow",
     order: 430,
     modes: ["organization"],
     capabilityIds: ["workflow:propose", "workflow:execute"],

@@ -14,7 +14,6 @@ const targets = [
   { path: "out",                      why: "electron-vite output" },
   { path: "release",                  why: "electron-builder artifacts" },
   { path: "build/icon.iconset",       why: "transient sips scratch directory" },
-  { path: ".moon/cache",              why: "moon action cache (force rebuild)" },
 ];
 
 let removed = 0;

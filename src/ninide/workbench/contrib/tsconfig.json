@@ -1,0 +1,99 @@
+// =====================================================================
+// src/ninide/workbench/contrib/tsconfig.json — contrib aggregate project
+//
+// Provides a unified TypeScript entry across contrib packages while bundling
+// is handled by vite / electron-vite (noEmit, non-composite).
+// =====================================================================
+{
+  "extends": "./tsconfig.base.client.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "lib/types",
+    "paths": {
+      "@ninide/ui-*": [
+        "./ninide-ui-*/src/index.ts"
+      ],
+      "@ninide/ui-*/client": [
+        "./ninide-ui-*/src/client.ts"
+      ],
+      "@ninide/ui-*/invariant": [
+        "./ninide-ui-*/src/invariant.ts"
+      ]
+    }
+  },
+  "include": [],
+  "references": [
+    {
+      "path": "./account"
+    },
+    {
+      "path": "./automation"
+    },
+    {
+      "path": "./billing"
+    },
+    {
+      "path": "./collaboration"
+    },
+    {
+      "path": "./conversation"
+    },
+    {
+      "path": "./dialogs"
+    },
+    {
+      "path": "./experts"
+    },
+    {
+      "path": "./files"
+    },
+    {
+      "path": "./home"
+    },
+    {
+      "path": "./layout"
+    },
+    {
+      "path": "./locale"
+    },
+    {
+      "path": "./markdown"
+    },
+    {
+      "path": "./mcp"
+    },
+    {
+      "path": "./modules"
+    },
+    {
+      "path": "./primitives"
+    },
+    {
+      "path": "./runtime"
+    },
+    {
+      "path": "./settings"
+    },
+    {
+      "path": "./settingsModels"
+    },
+    {
+      "path": "./shared"
+    },
+    {
+      "path": "./shell"
+    },
+    {
+      "path": "./sidebar"
+    },
+    {
+      "path": "./slots"
+    },
+    {
+      "path": "./theme"
+    },
+    {
+      "path": "./workbench"
+    }
+  ]
+}
