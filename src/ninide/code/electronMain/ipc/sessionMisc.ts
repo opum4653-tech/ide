@@ -126,4 +126,16 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
       input.mode === undefined ? undefined : requiredString(input.mode, "rewind mode"),
     );
   });
+  ipcMain.handle("session:keep-file", async (_e, args: { sessionId: string; filePath?: string }) => {
+    const input = recordValue(args, "session keep file payload");
+    const sessionId = requiredString(input.sessionId, "session id");
+    const filePath = input.filePath === undefined || input.filePath === null ? undefined : requiredString(input.filePath, "filePath");
+    return agentHost.acceptFiles(sessionId, filePath);
+  });
+  ipcMain.handle("session:undo-file", async (_e, args: { sessionId: string; filePath: string }) => {
+    const input = recordValue(args, "session undo file payload");
+    const sessionId = requiredString(input.sessionId, "session id");
+    const filePath = requiredString(input.filePath, "filePath");
+    return agentHost.restoreSingleFile(sessionId, filePath);
+  });
 }

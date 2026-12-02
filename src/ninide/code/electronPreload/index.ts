@@ -67,7 +67,7 @@ const allowedInvokeChannels = new Set([
   "collaboration:side-effect-cancel", "collaboration:side-effect-complete", "collaboration:side-effect-create", "collaboration:snapshot", "collaboration:task-control", "collaboration:workflow-control", "collaboration:workflow-execute", "collaboration:workflow-propose",
   "collaboration:workflow-status",
    
-  "prompt_history", "rewind_execute", "rewind_points", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
+  "prompt_history", "rewind_execute", "rewind_points", "session:keep-file", "session:undo-file", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
   "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
   "workspace:insert-session-before", "workspace:list", "workspace:rename",
 

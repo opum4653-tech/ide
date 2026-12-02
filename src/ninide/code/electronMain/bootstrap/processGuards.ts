@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createMainLogger } from "@ninide/logging-main";
+import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 
 let installed = false;
 
@@ -13,8 +14,8 @@ export function installProcessGuards(): void {
 
   const logger = createMainLogger({ serviceName: "process-guards" });
 
-  process.on("unhandledRejection", (reason, promise) => {
-     
+  process.on("unhandledRejection", (reason, _promise) => {
+    writeTerminalDiagnostic("ninide-crash", "main process unhandledRejection", reason);
     logger.error(
       {
         err: reason,
@@ -26,7 +27,7 @@ export function installProcessGuards(): void {
   });
 
   process.on("uncaughtException", (err, origin) => {
-
+    writeTerminalDiagnostic("ninide-crash", `main process uncaughtException (${typeof origin === "string" ? origin : "unknown"})`, err);
     logger.fatal(
       {
         err,

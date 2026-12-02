@@ -126,7 +126,7 @@ export function UnifiedChatCard({
             />
           )}
           <span className="chat-card__icon" aria-hidden="true">
-            {icon}
+            {active ? <span className="codicon codicon-loading codicon-modifier-spin" /> : icon}
           </span>
           <span className={labelCls}>{verb}</span>
           {target && (
@@ -291,14 +291,14 @@ function ToolCallCardInner({
   const pendingPermission = usePermissionStore(selectPermissionForSession(sessionId));
   const dismissPermission = usePermissionStore((s) => s.dismiss);
 
+  const presentation = useMemo(() => formatToolCardPresentation(tc, now), [tc, now]);
+  const isTerminal = presentation.category === "terminal" || isTerminalToolKind(tc.kind);
+
   const pendingMatchesCard = useMemo(() => {
     if (!pendingPermission || tc.status !== "in_progress") return false;
     const reqToolCallId = (pendingPermission as { toolCallId?: unknown }).toolCallId;
-    if (typeof reqToolCallId === "string" && reqToolCallId.length > 0) {
-      return reqToolCallId === tc.toolCallId;
-    }
-    return isTerminal || presentation.category === "edit" || presentation.category === "tool";
-  }, [pendingPermission, tc.status, tc.toolCallId, isTerminal, presentation.category]);
+    return typeof reqToolCallId === "string" && reqToolCallId.length > 0 && reqToolCallId === tc.toolCallId;
+  }, [pendingPermission, tc.status, tc.toolCallId]);
 
   const handleInlinePermission = async (cancelled: boolean, optionKind: "allow" | "allow_always" | "deny") => {
     if (!pendingPermission || approvalBusy) return;
@@ -316,9 +316,6 @@ function ToolCallCardInner({
       setApprovalBusy(false);
     }
   };
-
-  const presentation = useMemo(() => formatToolCardPresentation(tc, now), [tc, now]);
-  const isTerminal = presentation.category === "terminal" || isTerminalToolKind(tc.kind);
 
   const [expanded, setExpanded] = useState(
     expandMode === "expanded" || (isTerminal && expandMode !== "compact"),
@@ -445,9 +442,14 @@ function ToolCallCardInner({
           )}
           {pendingMatchesCard && pendingPermission && (
             <InlineCardApproval
-              title={pendingPermission.toolCall?.title || "Approval required"}
+              title={
+                (pendingPermission as { title?: string; toolName?: string }).title ||
+                (pendingPermission as { toolName?: string }).toolName ||
+                "Approval required"
+              }
               allowAlways={pendingPermission.options.some((o) => o.kind === "allow_always")}
               busy={approvalBusy}
+              commandHint={termInfo?.commandLine || termInfo?.presentedCommand || presentation.target}
               onResolve={handleInlinePermission}
             />
           )}
@@ -483,9 +485,14 @@ function ToolCallCardInner({
       )}
       {!isTerminal && pendingMatchesCard && pendingPermission && (
         <InlineCardApproval
-          title={pendingPermission.toolCall?.title || "Approval required"}
+          title={
+            (pendingPermission as { title?: string; toolName?: string }).title ||
+            (pendingPermission as { toolName?: string }).toolName ||
+            "Approval required"
+          }
           allowAlways={pendingPermission.options.some((o) => o.kind === "allow_always")}
           busy={approvalBusy}
+          commandHint={presentation.target}
           onResolve={handleInlinePermission}
         />
       )}
@@ -497,40 +504,90 @@ function InlineCardApproval({
   title,
   allowAlways,
   busy,
+  commandHint,
   onResolve,
 }: {
   title: string;
   allowAlways: boolean;
   busy: boolean;
+  commandHint?: string;
   onResolve: (cancelled: boolean, kind: "allow" | "allow_always" | "deny") => Promise<void>;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const compactHint = commandHint
+    ? commandHint.length > 44 ? `${commandHint.slice(0, 41)}...` : commandHint
+    : undefined;
+
   return (
     <div className="chat-card__approval" data-testid="chat-card-inline-approval">
-      <span className="chat-card__approval-label">{title}</span>
+      <div className="chat-card__approval-info">
+        <span className="chat-card__approval-label">{title}</span>
+        {commandHint && (
+          <code className="chat-card__approval-preview" title={commandHint}>
+            {commandHint}
+          </code>
+        )}
+      </div>
       <div className="chat-card__approval-actions">
-        <button
-          type="button"
-          className="chat-card__approval-btn chat-card__approval-btn--allow"
-          disabled={busy}
-          onClick={() => void onResolve(false, "allow")}
-        >
-          Allow once
-        </button>
-        {allowAlways && (
+        <div className="chat-card__approval-split">
           <button
             type="button"
-            className="chat-card__approval-btn"
+            className="chat-card__approval-btn chat-card__approval-btn--allow chat-card__approval-btn--split-main"
             disabled={busy}
-            onClick={() => void onResolve(false, "allow_always")}
+            onClick={() => {
+              setMenuOpen(false);
+              void onResolve(false, "allow");
+            }}
           >
-            Always allow
+            Allow
           </button>
-        )}
+          {allowAlways && (
+            <button
+              type="button"
+              className="chat-card__approval-btn chat-card__approval-btn--allow chat-card__approval-caret"
+              disabled={busy}
+              aria-label="More allow options"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <span className="codicon codicon-chevron-down" aria-hidden="true" />
+            </button>
+          )}
+          {menuOpen && allowAlways && (
+            <div className="chat-card__approval-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="chat-card__approval-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void onResolve(false, "allow");
+                }}
+              >
+                Allow in This Session
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="chat-card__approval-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void onResolve(false, "allow_always");
+                }}
+              >
+                {compactHint ? `Always Allow "${compactHint}"` : "Always Allow in Workspace"}
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="chat-card__approval-btn chat-card__approval-btn--deny"
           disabled={busy}
-          onClick={() => void onResolve(true, "deny")}
+          onClick={() => {
+            setMenuOpen(false);
+            void onResolve(true, "deny");
+          }}
         >
           Deny
         </button>

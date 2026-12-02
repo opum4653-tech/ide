@@ -155,16 +155,23 @@ let deltaTimeoutId: ReturnType<typeof setTimeout> | null = null;
 type StreamingDeltaKind = "text" | "thought";
 let pendingDeltaKind: StreamingDeltaKind = "text";
 
-const DELTA_FLUSH_FALLBACK_MS = 32;
+const TEXT_DELTA_THROTTLE_MS = 32;
+const THOUGHT_DELTA_THROTTLE_MS = 64;
 
-function scheduleDeltaFlush(): number {
-  const run = () => {
-    clearDeltaSchedulers();
-    flushStreamingBuffer();
-  };
-  deltaTimeoutId = setTimeout(run, DELTA_FLUSH_FALLBACK_MS);
-  if (typeof requestAnimationFrame === "function") return requestAnimationFrame(run);
-
+function scheduleDeltaFlush(kind: StreamingDeltaKind = pendingDeltaKind): number {
+  const delayMs = kind === "thought" ? THOUGHT_DELTA_THROTTLE_MS : TEXT_DELTA_THROTTLE_MS;
+  deltaTimeoutId = setTimeout(() => {
+    deltaTimeoutId = null;
+    if (typeof requestAnimationFrame === "function") {
+      deltaRafId = requestAnimationFrame(() => {
+        clearDeltaSchedulers();
+        flushStreamingBuffer();
+      });
+    } else {
+      clearDeltaSchedulers();
+      flushStreamingBuffer();
+    }
+  }, delayMs);
   return -1;
 }
 

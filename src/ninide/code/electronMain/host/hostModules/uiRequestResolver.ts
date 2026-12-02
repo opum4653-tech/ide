@@ -55,18 +55,16 @@ export function resolveUiRequest(requestId: string, value: AgentHostUiRequestVal
       ? (value as any).decision
       : value === true ? "allow" : "deny";
     if (decision === "allow_always") {
-
       const pattern = request.permission?.pattern;
-      if (pattern) {
-        void permissionReadRulesImpl().then((rules) => permissionWriteRulesImpl([
-          ...rules,
-          { action: "allow", tool: request.permission?.toolName ?? "", pattern },
-        ])).catch((error: unknown) => console.warn("[ninide] failed to persist hook permission", error));
-        state.hookPermissionSessionRules.set(request.sessionId, [
-          ...(state.hookPermissionSessionRules.get(request.sessionId) ?? []),
-          { action: "allow", tool: request.permission!.toolName, pattern },
-        ]);
-      }
+      const toolName = request.permission?.toolName ?? "";
+      const rule = { action: "allow" as const, tool: toolName, ...(pattern ? { pattern } : {}) };
+      void permissionReadRulesImpl()
+        .then((rules) => permissionWriteRulesImpl([...rules, rule]))
+        .catch((error: unknown) => console.warn("[ninide] failed to persist hook permission", error));
+      state.hookPermissionSessionRules.set(request.sessionId, [
+        ...(state.hookPermissionSessionRules.get(request.sessionId) ?? []),
+        rule,
+      ]);
     } else if (decision === "allow") {
       const sessionRules = state.hookPermissionSessionRules.get(request.sessionId) ?? [];
       state.hookPermissionSessionRules.set(request.sessionId, [...sessionRules, {

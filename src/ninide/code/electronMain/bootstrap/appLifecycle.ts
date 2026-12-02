@@ -7,6 +7,7 @@ import { app, BrowserWindow } from "electron";
 import type { BridgeStatusPayload } from "../collaboration/sendSafe";
 import { hostCoreHealth } from "../runtime/hostHealth";
 import { perfTraceMark } from "../observability/perfTrace";
+import { startEventLoopWatchdog, stopEventLoopWatchdog, writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { installProcessGuards } from "./processGuards";
 import { quitGateState } from "../host/hostModules/bootstrap/installHostModules";
 
@@ -35,6 +36,16 @@ export interface AppLifecycleDeps {
 export function installAppLifecycle(deps: AppLifecycleDeps): void {
 
   installProcessGuards();
+  startEventLoopWatchdog();
+
+  app.on("child-process-gone", (_event, details) => {
+    writeTerminalDiagnostic("ninide-child-gone", `Child process exited (${details.type})`, {
+      reason: details.reason,
+      exitCode: details.exitCode,
+      name: details.name,
+      serviceName: details.serviceName,
+    });
+  });
 
   const {
     createMainWindow,
@@ -95,6 +106,7 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
   });
 
   app.on("before-quit", () => {
+    stopEventLoopWatchdog();
     onBeforeQuit?.();
   });
 }

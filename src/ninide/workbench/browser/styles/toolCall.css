@@ -1065,6 +1065,18 @@
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--wb-bg-subtle);
+  position: relative;
+}
+.chat-card__approval--banner {
+  margin-bottom: 6px;
+  border: 1px solid var(--wb-border-default);
+}
+.chat-card__approval-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
 }
 .chat-card__approval-label {
   font-size: var(--wb-font-size-xs, 11px);
@@ -1075,11 +1087,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chat-card__approval-preview {
+  font-family: var(--wb-font-code-family);
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .chat-card__approval-actions {
   display: inline-flex;
   align-items: center;
   gap: var(--wb-control-gap, 4px);
   flex: none;
+  position: relative;
+}
+.chat-card__approval-split {
+  display: inline-flex;
+  align-items: stretch;
+  position: relative;
 }
 .chat-card__approval-btn {
   padding: 3px 10px;
@@ -1096,6 +1122,54 @@
   background: var(--wb-button-primary-bg);
   color: var(--wb-button-primary-fg);
   border-color: transparent;
+}
+.chat-card__approval-btn--split-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.chat-card__approval-caret {
+  padding: 3px 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid color-mix(in srgb, var(--wb-button-primary-fg) 24%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chat-card__approval-caret .codicon {
+  font-size: 11px;
+}
+.chat-card__approval-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-menu-radius, 12px);
+  background: var(--wb-bg-primary);
+  box-shadow: var(--wb-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chat-card__approval-item {
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-xs, 11px);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-card__approval-item:hover {
+  background: var(--wb-bg-hover);
 }
 .chat-card__approval-btn--deny {
   color: var(--wb-status-error);

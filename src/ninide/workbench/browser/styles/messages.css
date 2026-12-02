@@ -415,6 +415,34 @@
   flex: none;
   font-size: 12px;
 }
+.file-changes-composer-bar__row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.file-changes-composer-bar__row-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+}
+.file-changes-composer-bar__row-btn:hover {
+  background: var(--wb-bg-subtle);
+  color: var(--wb-text-strong);
+}
+.file-changes-composer-bar__row-btn--undo:hover {
+  color: var(--wb-status-error);
+}
+.file-changes-composer-bar__row-btn .codicon {
+  font-size: 13px;
+}
 
 .chatview__toolbar {
   display: flex;

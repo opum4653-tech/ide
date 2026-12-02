@@ -7,6 +7,7 @@ import { app, BrowserWindow, shell } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
+import { writeTerminalDiagnostic } from "./runtime/stallWatchdog";
 import { installDragRegion } from "./window";
 import { createZoomController, setScaledTitleBarOverlay } from "./zoom";
 
@@ -155,7 +156,17 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     showFailurePage(`${APP_BRAND_NAME} bridge failed to load`, `Electron preload bridge unavailable\n\n${preload}\n${String(error)}`);
     notifyBridgeUnavailable("preload-error");
   });
+  win.on("unresponsive", () => {
+    writeTerminalDiagnostic("ninide-freeze", "BrowserWindow became UNRESPONSIVE (UI thread blocked)");
+  });
+  win.on("responsive", () => {
+    writeTerminalDiagnostic("ninide-freeze", "BrowserWindow became responsive again");
+  });
   win.webContents.on("render-process-gone", (_event, details) => {
+    writeTerminalDiagnostic("ninide-crash", "Renderer process gone", {
+      reason: details.reason,
+      exitCode: details.exitCode,
+    });
     console.error("[ninide-pi] renderer process gone:", details);
     if (details.reason !== "clean-exit") {
       showFailurePage(

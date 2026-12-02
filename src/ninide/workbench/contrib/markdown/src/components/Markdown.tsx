@@ -98,6 +98,74 @@ function useStableConfigParts(config?: MarkdownConfig) {
 type ReactMarkdownComponent = typeof import("react-markdown").default;
 type RemarkPlugin = unknown;
 type RehypePlugin = unknown;
+
+function splitStreamingMarkdownBlocks(source: string): string[] {
+  const lines = source.split("\n");
+  const blocks: string[] = [];
+  let current: string[] = [];
+  let inFence = false;
+  let fenceChar = "";
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+      const ch = trimmed[0]!;
+      if (!inFence) {
+        inFence = true;
+        fenceChar = ch;
+      } else if (ch === fenceChar) {
+        inFence = false;
+        fenceChar = "";
+      }
+    }
+    if (!inFence && line.trim() === "" && current.length > 0) {
+      blocks.push(current.join("\n"));
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+  if (current.length > 0) {
+    blocks.push(current.join("\n"));
+  }
+  return blocks;
+}
+
+const MemoizedMarkdownChunk = memo(
+  function MemoizedMarkdownChunk({
+    ReactMarkdown,
+    remarkPlugins,
+    rehypePlugins,
+    components,
+    urlTransform,
+    content,
+  }: {
+    ReactMarkdown: ReactMarkdownComponent;
+    remarkPlugins: readonly unknown[];
+    rehypePlugins: readonly unknown[];
+    components: Record<string, unknown>;
+    urlTransform: (url: string) => string;
+    content: string;
+  }) {
+    return (
+      <ReactMarkdown
+        remarkPlugins={remarkPlugins as never}
+        rehypePlugins={rehypePlugins as never}
+        components={components as never}
+        urlTransform={urlTransform}
+      >
+        {content}
+      </ReactMarkdown>
+    );
+  },
+  (prev, next) =>
+    prev.content === next.content &&
+    prev.ReactMarkdown === next.ReactMarkdown &&
+    prev.components === next.components &&
+    prev.remarkPlugins === next.remarkPlugins &&
+    prev.rehypePlugins === next.rehypePlugins,
+);
 type LowlightCommon = Record<string, unknown>;
 type LinkifyItInstance = import("linkify-it").LinkifyIt;
 
@@ -735,6 +803,12 @@ function MarkdownContent({
       ? "markdown-body md-font-size-fixed"
       : "markdown-body";
 
+  const streamingBlocks = useMemo(() => {
+    if (complete || preprocessed.length <= 1200) return null;
+    const parts = splitStreamingMarkdownBlocks(preprocessed);
+    return parts.length > 1 ? parts : null;
+  }, [complete, preprocessed]);
+
   return (
     <div className={themeClass} data-md-theme={markdownTheme}>
       <MarkdownErrorBoundary
@@ -745,14 +819,28 @@ function MarkdownContent({
         urlTransform={urlTransform}
         ReactMarkdown={ReactMarkdown}
       >
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins as never}
-          rehypePlugins={rehypePlugins as never}
-          components={components as never}
-          urlTransform={urlTransform}
-        >
-          {preprocessed}
-        </ReactMarkdown>
+        {streamingBlocks ? (
+          streamingBlocks.map((block, idx) => (
+            <MemoizedMarkdownChunk
+              key={`md-blk-${idx}`}
+              ReactMarkdown={ReactMarkdown}
+              remarkPlugins={remarkPlugins}
+              rehypePlugins={rehypePlugins}
+              components={components as Record<string, unknown>}
+              urlTransform={urlTransform}
+              content={block}
+            />
+          ))
+        ) : (
+          <ReactMarkdown
+            remarkPlugins={remarkPlugins as never}
+            rehypePlugins={rehypePlugins as never}
+            components={components as never}
+            urlTransform={urlTransform}
+          >
+            {preprocessed}
+          </ReactMarkdown>
+        )}
       </MarkdownErrorBoundary>
     </div>
   );

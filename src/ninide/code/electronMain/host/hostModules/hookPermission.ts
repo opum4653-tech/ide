@@ -107,10 +107,17 @@ async function requestHookPermission(title: string, message: string, request?: a
       });
       emitPluginEvent("session/permission", { requestId, sessionId, title, hasMessage: Boolean(message), source: "hook", toolName: request.toolName, optionCount: 3 });
       emitRendererEvent("pi://permission", {
-        requestId, sessionId, toolCallId: "", title, message, source: "hook", toolKind: request.toolName,
+        requestId,
+        sessionId,
+        toolCallId: "",
+        title,
+        message,
+        source: "hook",
+        toolKind: request.toolName,
+        rawInput: request.pattern ? { command: request.pattern, tool: request.toolName } : { tool: request.toolName },
         options: [
-          { optionId: "allow", kind: "allow", title: "Allow Once" },
-          { optionId: "allow_always", kind: "allow_always", title: "Always Allow" },
+          { optionId: "allow", kind: "allow", title: "Allow" },
+          { optionId: "allow_always", kind: "allow_always", title: request.pattern ? `Always Allow "${request.pattern}"` : "Always Allow" },
           { optionId: "deny", kind: "deny", title: "Deny" },
         ],
       });
@@ -133,10 +140,17 @@ async function requestHookPermission(title: string, message: string, request?: a
     });
     emitPluginEvent("session/permission", { requestId, sessionId, title, hasMessage: Boolean(message), source: "hook", toolName: request.toolName, optionCount: 3 });
     emitRendererEvent("pi://permission", {
-      requestId, sessionId, toolCallId: "", title, message, source: "hook", toolKind: request.toolName,
+      requestId,
+      sessionId,
+      toolCallId: "",
+      title,
+      message,
+      source: "hook",
+      toolKind: request.toolName,
+      rawInput: request.pattern ? { command: request.pattern, tool: request.toolName } : { tool: request.toolName },
       options: [
-        { optionId: "allow", kind: "allow", title: "Allow Once" },
-        { optionId: "allow_always", kind: "allow_always", title: "Always Allow" },
+        { optionId: "allow", kind: "allow", title: "Allow" },
+        { optionId: "allow_always", kind: "allow_always", title: request.pattern ? `Always Allow "${request.pattern}"` : "Always Allow" },
         { optionId: "deny", kind: "deny", title: "Deny" },
       ],
     });

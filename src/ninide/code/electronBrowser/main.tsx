@@ -98,6 +98,24 @@ window.addEventListener("error", (event) => {
   }
 });
 
+if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("longtask")) {
+  try {
+    const longTaskObserver = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (entry.duration >= 400) {
+          const st = useSessionStore.getState();
+          console.warn(
+            `[ninide-renderer-stall] UI thread blocked ${Math.round(entry.duration)}ms (streaming=${st.streaming}, phase=${st.phase.kind}, msgs=${st.messages.length})`,
+          );
+        }
+      }
+    });
+    longTaskObserver.observe({ type: "longtask", buffered: false });
+  } catch {
+    // Ignore if longtask observer is unavailable
+  }
+}
+
 if (!(window as unknown as { __NINIDE_BROWSER_BLOCKED__?: boolean }).__NINIDE_BROWSER_BLOCKED__) {
   ReactDOM.createRoot(document.getElementById("root")!).render(
 

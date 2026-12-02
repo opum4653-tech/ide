@@ -475,6 +475,8 @@ import {
 
 import {
   captureFileSnapshot as captureFileSnapshotImpl,
+  restoreSingleFileSnapshot as restoreSingleFileSnapshotImpl,
+  acceptFileSnapshots as acceptFileSnapshotsImpl,
 } from "./hostModules/rewindSnapshot";
 const captureFileSnapshot = captureFileSnapshotImpl;
 
@@ -1080,6 +1082,8 @@ export const agentHost = buildAgentHostFacade({
 
   sessionFile: sessionFileResultImpl,
   rewindSession: rewindSessionImpl,
+  restoreSingleFile: (sessionId: string, filePath: string) => restoreSingleFileSnapshotImpl(state, sessionId, filePath),
+  acceptFiles: (sessionId: string, filePath?: string) => acceptFileSnapshotsImpl(state, sessionId, filePath),
   reloadMcp: () => reloadMcpImpl(state),
   authorizeMcp: (serverName, signal) => authorizeMcpImpl(state, serverName, signal),
   cancelMcpAuthorization: (serverName) => cancelMcpAuthorizationImpl(state, serverName),

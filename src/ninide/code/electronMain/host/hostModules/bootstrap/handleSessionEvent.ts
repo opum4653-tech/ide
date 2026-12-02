@@ -5,7 +5,62 @@
 
 import { startProgress, finishProgress } from "../../progressRuns";
 import { extractThinkingBlock } from "../../extensions/context/thinkingState";
+import { recordAgentActivity } from "../../../runtime/stallWatchdog";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+
+interface PendingDeltaBatch {
+  sessionId: string;
+  kind: "text_delta" | "thinking_delta";
+  blockId?: string;
+  text: string;
+  emitRendererEvent: (channel: string, payload: unknown) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+const DELTA_BATCH_MS = 24;
+const pendingDeltaBatches = new Map<string, PendingDeltaBatch>();
+
+function flushDeltaBatch(sessionId: string): void {
+  const batch = pendingDeltaBatches.get(sessionId);
+  if (!batch) return;
+  pendingDeltaBatches.delete(sessionId);
+  clearTimeout(batch.timer);
+  if (!batch.text) return;
+  const eventType = batch.kind === "thinking_delta" ? "agent_thought_chunk" : "agent_message_chunk";
+  batch.emitRendererEvent("pi://update", {
+    sessionId: batch.sessionId,
+    type: eventType,
+    content: [{ type: batch.kind, text: batch.text, ...(batch.blockId ? { id: batch.blockId } : {}) }],
+  });
+}
+
+function enqueueDeltaBatch(
+  sessionId: string,
+  kind: "text_delta" | "thinking_delta",
+  text: string,
+  blockId: string | undefined,
+  emitRendererEvent: (channel: string, payload: unknown) => void,
+): void {
+  const existing = pendingDeltaBatches.get(sessionId);
+  if (existing && (existing.kind !== kind || existing.blockId !== blockId || existing.emitRendererEvent !== emitRendererEvent)) {
+    flushDeltaBatch(sessionId);
+  }
+  const active = pendingDeltaBatches.get(sessionId);
+  if (active) {
+    active.text += text;
+    return;
+  }
+  const timer = setTimeout(() => flushDeltaBatch(sessionId), DELTA_BATCH_MS);
+  timer.unref?.();
+  pendingDeltaBatches.set(sessionId, {
+    sessionId,
+    kind,
+    blockId,
+    text,
+    emitRendererEvent,
+    timer,
+  });
+}
 
 export interface HandleSessionEventDeps {
    
@@ -115,6 +170,16 @@ export function handleSessionEvent(
 
   const session = activeSession;
   const sessionEvent = { ...event, sessionId: session.sessionId };
+  const rawType = event.type ?? "unknown";
+  const subType = event.type === "message_update" ? `:${event.assistantMessageEvent?.type ?? "delta"}` : "";
+  recordAgentActivity({
+    sessionId: session.sessionId,
+    eventType: `${rawType}${subType}`,
+    ...(event.type === "tool_execution_start" ? { activeTool: event.toolName ?? event.toolCallId ?? "tool" } : {}),
+    ...(event.type === "tool_execution_end" || event.type === "agent_end" || event.type === "agent_settled"
+      ? { activeTool: null }
+      : {}),
+  });
 
   if (event.type === "message_end") {
     const m = (event.message as { role?: string; api?: string; provider?: string; model?: string; stopReason?: string; errorMessage?: string; usage?: { totalTokens?: number }; content?: unknown } | undefined);
@@ -245,38 +310,32 @@ export function handleSessionEvent(
     const blockId = typeof ame?.id === "string" ? ame.id : undefined;
 
     if (ameType === "text_delta" && typeof ame?.delta === "string") {
-      emitRendererEvent("pi://update", {
-        sessionId: session.sessionId,
-        type: "agent_message_chunk",
-        content: [{ type: "text_delta", text: ame.delta, ...(blockId ? { id: blockId } : {}) }],
-      });
+      enqueueDeltaBatch(session.sessionId, "text_delta", ame.delta, blockId, emitRendererEvent);
     } else if (ameType === "text_start") {
-       
+      flushDeltaBatch(session.sessionId);
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_message_chunk",
         content: [{ type: "text_start", ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
       });
     } else if (ameType === "text_end" && typeof ame?.content === "string") {
-       
+      flushDeltaBatch(session.sessionId);
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_message_chunk",
         content: [{ type: "text_end", content: ame.content, ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
       });
     } else if (ameType === "thinking_delta" && typeof ame?.delta === "string") {
-      emitRendererEvent("pi://update", {
-        sessionId: session.sessionId,
-        type: "agent_thought_chunk",
-        content: [{ type: "thinking_delta", text: ame.delta, ...(blockId ? { id: blockId } : {}) }],
-      });
+      enqueueDeltaBatch(session.sessionId, "thinking_delta", ame.delta, blockId, emitRendererEvent);
     } else if (ameType === "thinking_start") {
+      flushDeltaBatch(session.sessionId);
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_thought_chunk",
         content: [{ type: "thinking_start", ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
       });
     } else if (ameType === "thinking_end" && typeof ame?.content === "string") {
+      flushDeltaBatch(session.sessionId);
       const ameExtra = ame as Record<string, unknown>;
       const normalizedThinking = extractThinkingBlock({
         thinking: ame.content,
@@ -297,6 +356,7 @@ export function handleSessionEvent(
         }],
       });
     } else if (ameType === "toolcall_start" && ame?.toolCall && typeof ame.toolCall === "object") {
+      flushDeltaBatch(session.sessionId);
 
       const tc = ame.toolCall;
       if (typeof tc.id === "string" && tc.id.length > 0) {
@@ -353,6 +413,7 @@ export function handleSessionEvent(
         reason: typeof ame?.reason === "string" ? ame.reason : "stop",
       });
     } else if (ameType === "error") {
+      flushDeltaBatch(session.sessionId);
 
       const errMsg = typeof ame?.errorMessage === "string"
         ? ame.errorMessage
@@ -377,7 +438,12 @@ export function handleSessionEvent(
     turnCompletedSessions.delete(session);
   }
   if (event.type === "agent_end" || event.type === "agent_settled") {
-    const msg = event.message as { stopReason?: string; errorMessage?: string } | undefined;
+    flushDeltaBatch(session.sessionId);
+    const evWithMessages = event as { messages?: Array<{ role?: string; stopReason?: string; errorMessage?: string }>; message?: { stopReason?: string; errorMessage?: string } };
+    const lastArrayMsg = Array.isArray(evWithMessages.messages)
+      ? [...evWithMessages.messages].reverse().find((m) => m && m.role === "assistant") ?? evWithMessages.messages[evWithMessages.messages.length - 1]
+      : undefined;
+    const msg = evWithMessages.message ?? lastArrayMsg;
     const stopReason = typeof msg?.stopReason === "string" ? msg.stopReason : "end_turn";
     if (!turnCompletedSessions.has(session)) {
       const errorMessage = typeof msg?.errorMessage === "string" ? msg.errorMessage : undefined;

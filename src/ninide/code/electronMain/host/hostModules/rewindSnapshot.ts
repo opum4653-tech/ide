@@ -84,7 +84,12 @@ async function captureFileSnapshot(
   for (const pathValue of paths) {
     const absolute = resolve(workspace, pathValue);
     if (!isWithinWorkspace(workspace, absolute)) continue;
-    const existing = await stat(absolute, { throwIfNoEntry: false });
+    let existing: Awaited<ReturnType<typeof stat>> | undefined;
+    try {
+      existing = await stat(absolute);
+    } catch {
+      existing = undefined;
+    }
     if (existing && !existing.isFile()) continue;
     if (bucket.some((entry) => entry.toolCallId === toolCallId && entry.path === absolute)) continue;
     let content: string | null = null;
@@ -134,12 +139,34 @@ function extractBashMutationPaths(command: string): string[] {
 
 function extractFileMutationPaths(toolName: string, args: unknown): string[] {
   if (!args || typeof args !== "object") return [];
+  const obj = args as Record<string, unknown>;
   if (toolName === "write" || toolName === "edit") {
-    const pathValue = (args as { path?: unknown }).path;
+    const pathValue = obj.path ?? obj.file_path ?? obj.file;
     return typeof pathValue === "string" && pathValue ? [pathValue] : [];
   }
+  if (toolName === "multiEdit") {
+    const out = new Set<string>();
+    if (typeof obj.path === "string" && obj.path) out.add(obj.path);
+    if (Array.isArray(obj.edits)) {
+      for (const item of obj.edits) {
+        if (item && typeof item === "object" && typeof (item as { path?: unknown }).path === "string") {
+          const p = (item as { path: string }).path;
+          if (p) out.add(p);
+        }
+      }
+    }
+    return [...out];
+  }
+  if (toolName === "apply_patch") {
+    const patch = typeof obj.patchText === "string" ? obj.patchText : typeof obj.patch === "string" ? obj.patch : "";
+    const out = new Set<string>();
+    for (const m of patch.matchAll(/^(?:\+\+\+\s+(?:b\/)?|\*\*\*\s+(?:Update|Add|Delete)\s+File:\s*)([^\r\n]+)/gm)) {
+      if (m[1]) out.add(m[1].trim());
+    }
+    return [...out];
+  }
   if (toolName === "bash") {
-    const command = (args as { command?: unknown }).command;
+    const command = obj.command;
     return typeof command === "string" ? extractBashMutationPaths(command) : [];
   }
   return [];
@@ -217,9 +244,83 @@ async function listFileSnapshots(sessionId: string): Promise<FileSnapshot[]> {
   return out.sort((a, b) => b.capturedAt - a.capturedAt);
 }
 
+async function restoreSingleFileSnapshot(
+  state: AgentHostState,
+  sessionId: string,
+  targetPath: string,
+): Promise<{ ok: boolean; restored: boolean; deleted: boolean }> {
+  const snapshot = await loadRewindSnapshots();
+  const sessionMap = snapshot.sessions[sessionId];
+  if (!sessionMap) return { ok: false, restored: false, deleted: false };
+
+  const workspace = state.cwd ? resolve(state.cwd) : resolve(process.cwd());
+  const absTarget = resolve(workspace, targetPath);
+  if (!isWithinWorkspace(workspace, absTarget)) {
+    return { ok: false, restored: false, deleted: false };
+  }
+
+  let earliest: FileSnapshot | null = null;
+  for (const entries of Object.values(sessionMap)) {
+    for (const entry of entries) {
+      if (resolve(entry.path) === absTarget) {
+        if (!earliest || entry.capturedAt < earliest.capturedAt) {
+          earliest = entry;
+        }
+      }
+    }
+  }
+  if (!earliest) return { ok: false, restored: false, deleted: false };
+
+  let deleted = false;
+  if (earliest.exists) {
+    await mkdir(dirname(absTarget), { recursive: true });
+    await writeFile(absTarget, earliest.content ?? "", "utf8");
+  } else {
+    await rm(absTarget, { force: true });
+    deleted = true;
+  }
+
+  for (const [promptId, entries] of Object.entries(sessionMap)) {
+    const remaining = entries.filter((entry) => resolve(entry.path) !== absTarget);
+    if (remaining.length === 0) delete sessionMap[promptId];
+    else sessionMap[promptId] = remaining;
+  }
+  await persistRewindSnapshots();
+  return { ok: true, restored: true, deleted };
+}
+
+async function acceptFileSnapshots(
+  state: AgentHostState,
+  sessionId: string,
+  targetPath?: string,
+): Promise<{ ok: boolean; cleared: number }> {
+  const snapshot = await loadRewindSnapshots();
+  const sessionMap = snapshot.sessions[sessionId];
+  if (!sessionMap) return { ok: true, cleared: 0 };
+
+  let cleared = 0;
+  if (!targetPath) {
+    for (const entries of Object.values(sessionMap)) cleared += entries.length;
+    delete snapshot.sessions[sessionId];
+  } else {
+    const workspace = state.cwd ? resolve(state.cwd) : resolve(process.cwd());
+    const absTarget = resolve(workspace, targetPath);
+    for (const [promptId, entries] of Object.entries(sessionMap)) {
+      const remaining = entries.filter((entry) => resolve(entry.path) !== absTarget);
+      cleared += entries.length - remaining.length;
+      if (remaining.length === 0) delete sessionMap[promptId];
+      else sessionMap[promptId] = remaining;
+    }
+  }
+  await persistRewindSnapshots();
+  return { ok: true, cleared };
+}
+
 export {
   captureFileSnapshot,
   restoreFileSnapshots,
   listFileSnapshots,
+  restoreSingleFileSnapshot,
+  acceptFileSnapshots,
 };
 export type { FileSnapshot };

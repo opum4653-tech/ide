@@ -6,7 +6,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { extname, resolve } from "node:path";
-import { createWorkspaceTsContext, offsetToLineCol } from "../ast/program";
+import { runPostEditDiagWorker } from "./diagWorker";
 import { recordFileEdit, recordVerification } from "../context/sessionTracker";
 import { detectModelFamily } from "../context/modelPrompts";
 import { recordEditToolOutcome } from "../fs/multiEditTool";
@@ -70,22 +70,7 @@ export function registerPostEditVerify(pi: ExtensionAPI, baseCwd: string): void 
       .filter((abs) => TS_JS_EXT_RE.test(extname(abs)) && existsSync(abs));
     if (tsTargets.length === 0) return undefined;
 
-    const diagLines: string[] = [];
-    for (const file of tsTargets.slice(0, 3)) {
-      try {
-        const { ts, service } = createWorkspaceTsContext(baseCwd, file);
-        const raw = [
-          ...service.getSyntacticDiagnostics(file),
-          ...service.getSemanticDiagnostics(file),
-        ].slice(0, 12);
-        for (const d of raw) {
-          const lc = d.file && d.start !== undefined ? offsetToLineCol(d.file, d.start) : { line: 0, column: 0 };
-          diagLines.push(`${file}:${lc.line}:${lc.column} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`);
-        }
-      } catch {
-        // Ignore if file sits outside compilable tsconfig context
-      }
-    }
+    const diagLines = await runPostEditDiagWorker(baseCwd, tsTargets.slice(0, 3), 4000);
 
     if (diagLines.length === 0) return undefined;
     const warningBlock = `\n<postEditDiagnostics count="${diagLines.length}">\n${diagLines.join("\n")}\nFix these diagnostics before concluding.\n</postEditDiagnostics>`;

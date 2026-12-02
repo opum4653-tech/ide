@@ -8,15 +8,31 @@ import { localize } from "@ninide/nls";
 import { usePermissionStore, selectPermissionForSession } from "@ninide/ui-state/permission-store";
 import { piResolvePermission } from "@ninide/ui-contract/pi-client";
 
+function extractCommandHint(rawInput: unknown): string | undefined {
+  if (!rawInput || typeof rawInput !== "object") return undefined;
+  const obj = rawInput as Record<string, unknown>;
+  for (const key of ["command", "cmd", "path", "file", "file_path", "url"]) {
+    const val = obj[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  return undefined;
+}
+
+/**
+ * Non-modal inline permission confirmation bar (Copilot-style, zero popup overlays).
+ * Supports Allow once + split dropdown (Allow in Session / Always Allow command / Workspace) + Deny.
+ */
 export function PermissionInlineCard({ sessionId }: { sessionId: string | null }) {
   const head = usePermissionStore(selectPermissionForSession(sessionId));
   const dismiss = usePermissionStore((s) => s.dismiss);
   const [busy, setBusy] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const resolve = async (optionId?: string, cancelled = false) => {
     if (!head || busy) return;
     setBusy(true);
+    setMenuOpen(false);
     const id = head.requestId;
     dismiss(id, head.sessionId);
     try {
@@ -29,56 +45,94 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
   };
 
   useEffect(() => {
-    if (!head) return;
-    cancelRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) void resolve(undefined, true);
+    setMenuOpen(false);
+  }, [head?.requestId]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [head?.requestId, busy]);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => window.removeEventListener("mousedown", onPointerDown);
+  }, [menuOpen]);
 
   if (!head) return null;
 
-  return (
+  const allowOpt = head.options.find((o) => o.kind === "allow");
+  const allowAlwaysOpt = head.options.find((o) => o.kind === "allow_always");
+  const denyOpt = head.options.find((o) => o.kind === "deny");
+  const commandHint = extractCommandHint(head.rawInput);
+  const compactCommand = commandHint
+    ? commandHint.length > 48 ? `${commandHint.slice(0, 45)}...` : commandHint
+    : undefined;
 
-    <div className="request-modal-overlay" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !busy) void resolve(undefined, true);
-    }}>
-      <div className="request-modal request-modal--permission" role="dialog" aria-modal="true" aria-labelledby="permission-dialog-title">
-        <div className="request-modal__head">
-          <div className="request-modal__identity">
-            <span className="request-modal__icon request-modal__icon--permission" aria-hidden="true">!</span>
-            <div>
-              <span className="request-modal__eyebrow">{localize("dialogs.permission.eyebrow", "Confirmation required")}</span>
-              <h2 id="permission-dialog-title" className="request-modal__title">{head.title || localize("dialogs.permission.defaultTitle", "Allow agent to run action?")}</h2>
+  return (
+    <div className="chat-card__approval chat-card__approval--banner" role="region" aria-label={localize("dialogs.permission.eyebrow", "Confirmation required")} data-testid="permission-inline-card">
+      <div className="chat-card__approval-info">
+        <span className="chat-card__approval-label">
+          {head.title || localize("dialogs.permission.defaultTitle", "Allow agent to run action?")}
+        </span>
+        {commandHint && (
+          <code className="chat-card__approval-preview" title={commandHint}>
+            {commandHint}
+          </code>
+        )}
+      </div>
+
+      <div className="chat-card__approval-actions" ref={menuRef}>
+        <div className="chat-card__approval-split">
+          <button
+            type="button"
+            className="chat-card__approval-btn chat-card__approval-btn--allow chat-card__approval-btn--split-main"
+            disabled={busy}
+            onClick={() => void resolve(allowOpt?.optionId ?? "allow", false)}
+          >
+            {localize("common.allow", "Allow")}
+          </button>
+          <button
+            type="button"
+            className="chat-card__approval-btn chat-card__approval-btn--allow chat-card__approval-caret"
+            disabled={busy}
+            aria-label={localize("dialogs.permission.moreOptions", "More allow options")}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <span className="codicon codicon-chevron-down" aria-hidden="true" />
+          </button>
+          {menuOpen && (
+            <div className="chat-card__approval-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="chat-card__approval-item"
+                onClick={() => void resolve(allowOpt?.optionId ?? "allow", false)}
+              >
+                {localize("dialogs.permission.allowSession", "Allow in This Session")}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="chat-card__approval-item"
+                onClick={() => void resolve(allowAlwaysOpt?.optionId ?? "allow_always", false)}
+              >
+                {compactCommand
+                  ? `Always Allow "${compactCommand}"`
+                  : localize("dialogs.permission.alwaysAllowWorkspace", "Always Allow in Workspace")}
+              </button>
             </div>
-          </div>
-          <span className="request-modal__kind">{head.toolKind}</span>
-        </div>
-        <div className="request-modal__body">
-          <p className="request-modal__description">{localize("dialogs.permission.description", "The agent requested permission to execute the action below. Review the details before allowing or denying.")}</p>
-          {head.rawInput != null && (
-            <pre className="request-modal__raw">{JSON.stringify(head.rawInput, null, 2)}</pre>
           )}
         </div>
-        <div className="request-modal__footer">
-          <span className="request-modal__hint">{localize("dialogs.permission.escHint", "Press Esc to cancel")}</span>
-          <div className="request-modal__actions">
-            <button ref={cancelRef} type="button" className="btn btn--ghost" onClick={() => void resolve(undefined, true)} disabled={busy}>{localize("common.cancel", "Cancel")}</button>
-            <button type="button" className="btn btn--danger" onClick={() => {
-              const deny = head.options.find((o) => o.kind === "deny");
-              void resolve(deny?.optionId);
-            }} disabled={busy}>{localize("common.deny", "Deny")}</button>
-            {head.options
-              .filter((o) => o.kind === "allow" || o.kind === "allow_always")
-              .map((o) => (
-                <button key={o.optionId} type="button" className={"btn " + (o.kind === "allow_always" ? "btn--ghost" : "btn--primary")} onClick={() => void resolve(o.optionId)} disabled={busy}>
-                  {o.title}
-                </button>
-              ))}
-          </div>
-        </div>
+        <button
+          type="button"
+          className="chat-card__approval-btn chat-card__approval-btn--deny"
+          disabled={busy}
+          onClick={() => void resolve(denyOpt?.optionId ?? "deny", true)}
+        >
+          {localize("common.deny", "Deny")}
+        </button>
       </div>
     </div>
   );

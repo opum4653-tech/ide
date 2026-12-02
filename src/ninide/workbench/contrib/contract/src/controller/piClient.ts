@@ -1531,6 +1531,26 @@ export async function rewindExecute(
   });
 }
 
+export async function sessionKeepFile(
+  sessionId: string,
+  filePath?: string,
+): Promise<{ ok: boolean; cleared: number }> {
+  return invoke<{ ok: boolean; cleared: number }>("session:keep-file", {
+    sessionId,
+    ...(filePath ? { filePath } : {}),
+  });
+}
+
+export async function sessionUndoFile(
+  sessionId: string,
+  filePath: string,
+): Promise<{ ok: boolean; restored: boolean; deleted: boolean }> {
+  return invoke<{ ok: boolean; restored: boolean; deleted: boolean }>("session:undo-file", {
+    sessionId,
+    filePath,
+  });
+}
+
 export async function sessionFork(sessionId: string, cwd?: string): Promise<string> {
   return invoke<string>("session_fork", { sessionId, cwd: cwd ?? null });
 }

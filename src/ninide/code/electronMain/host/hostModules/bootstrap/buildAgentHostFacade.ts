@@ -171,6 +171,8 @@ export interface AgentHostFacade {
   readSessionEntries: (sessionId: SessionId) => Promise<SessionReadEntriesResult>;
   sessionFile: (sessionId: SessionId) => Promise<SessionFileResult>;
   rewindSession: (sessionId: SessionId, messageId: number | string, mode?: string) => Promise<RewindSessionResult>;
+  restoreSingleFile: (sessionId: string, filePath: string) => Promise<{ ok: boolean; restored: boolean; deleted: boolean }>;
+  acceptFiles: (sessionId: string, filePath?: string) => Promise<{ ok: boolean; cleared: number }>;
   renameSession: (sessionId: SessionId, name: string, cwd?: string) => Promise<RenameSessionResult>;
   deleteSession: (sessionId: SessionId, cwd?: string) => Promise<DeleteSessionResult>;
   setSessionPinned: (sessionId: SessionId, pinned: boolean) => Promise<SetSessionFlagResult>;
