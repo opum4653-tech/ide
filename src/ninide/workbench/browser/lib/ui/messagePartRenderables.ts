@@ -13,7 +13,29 @@ export type PartRenderable =
   | { type: "part"; part: MessagePart }
   | { type: "cluster"; cluster: Extract<ToolCallCluster, { kind: "parallel" }> };
 
-export const DEFAULT_PARALLEL_WINDOW_MS = 3000;
+export const DEFAULT_PARALLEL_WINDOW_MS = 15000;
+
+const EDIT_TOOL_KINDS = new Set([
+  "edit",
+  "edit_file",
+  "multiedit",
+  "multi_edit",
+  "write",
+  "write_file",
+  "create_file",
+  "insert_edit",
+  "apply_patch",
+  "astrename",
+  "astimports",
+  "codeformat",
+]);
+
+export function isEditToolKind(tc: Pick<ToolCallView, "kind" | "content">): boolean {
+  const k = (tc.kind || "").trim().toLowerCase();
+  if (EDIT_TOOL_KINDS.has(k)) return true;
+  if (Array.isArray(tc.content) && tc.content.some((c) => c.type === "diff")) return true;
+  return false;
+}
 
 export function clusterToolCalls(
   parts: readonly MessagePart[],
@@ -44,6 +66,12 @@ export function clusterToolCalls(
       continue;
     }
     const tc = p.toolCall;
+    if (isEditToolKind(tc)) {
+      flushBuffer();
+      clusters.push({ kind: "single", toolCallId: tc.toolCallId, toolCall: tc });
+      prevStart = null;
+      continue;
+    }
     const startedAt = tc.startedAt;
      
     if (typeof startedAt !== "number") {

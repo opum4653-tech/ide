@@ -9,5 +9,9 @@
     ".": "./index.ts",
     "./lifecycle": "./common/lifecycle.ts",
     "./layout": "./common/layout.ts"
+  },
+  "dependencies": {
+    "@microsoft/tiktokenizer": "^1.0.10",
+    "jsonc-parser": "^3.3.1"
   }
 }

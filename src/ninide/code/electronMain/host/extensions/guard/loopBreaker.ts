@@ -50,25 +50,59 @@ function isOscillatingPattern(recent: readonly string[]): boolean {
   return tail[2] === a && tail[3] === b && tail[4] === a && tail[5] === b;
 }
 
-export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.cwd()): void {
-  const counts = new Map<string, number>();
-  const failureStreaks = new Map<string, number>();
-  const recentSignatures: string[] = [];
+interface SessionLoopState {
+  counts: Map<string, number>;
+  failureStreaks: Map<string, number>;
+  recentSignatures: string[];
+}
 
-  pi.on("agent_start", () => {
-    counts.clear();
-    failureStreaks.clear();
-    recentSignatures.length = 0;
-    resetWorkingMemory(baseCwd);
+function resolveCtxSessionId(ctx: unknown): string {
+  const rec = ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined;
+  return rec?.sessionManager?.getSessionId?.() ?? rec?.sessionId ?? "default";
+}
+
+function resolveCtxCwd(ctx: unknown, fallbackCwd: string): string {
+  const rec = ctx as { cwd?: string } | undefined;
+  return rec?.cwd && typeof rec.cwd === "string" ? rec.cwd : fallbackCwd;
+}
+
+export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.cwd()): void {
+  const bySession = new Map<string, SessionLoopState>();
+
+  function stateFor(sessionId: string): SessionLoopState {
+    let entry = bySession.get(sessionId);
+    if (!entry) {
+      entry = {
+        counts: new Map<string, number>(),
+        failureStreaks: new Map<string, number>(),
+        recentSignatures: [],
+      };
+      bySession.set(sessionId, entry);
+      if (bySession.size > 12) {
+        const oldest = bySession.keys().next().value;
+        if (oldest && oldest !== sessionId) bySession.delete(oldest);
+      }
+    }
+    return entry;
+  }
+
+  pi.on("agent_start", (_event, ctx) => {
+    const sid = resolveCtxSessionId(ctx);
+    const s = stateFor(sid);
+    s.counts.clear();
+    s.failureStreaks.clear();
+    s.recentSignatures.length = 0;
+    resetWorkingMemory(resolveCtxCwd(ctx, baseCwd));
   });
 
-  pi.on("tool_call", (event) => {
+  pi.on("tool_call", (event, ctx) => {
+    const s = stateFor(resolveCtxSessionId(ctx));
     const raw = JSON.stringify({ toolName: event.toolName, input: event.input ?? {} });
     const sig = createHash("sha1").update(raw).digest("hex");
-    const nextCount = (counts.get(sig) ?? 0) + 1;
-    counts.set(sig, nextCount);
-    recentSignatures.push(sig);
-    if (recentSignatures.length > 16) recentSignatures.shift();
+    const nextCount = (s.counts.get(sig) ?? 0) + 1;
+    s.counts.set(sig, nextCount);
+    s.recentSignatures.push(sig);
+    if (s.recentSignatures.length > 16) s.recentSignatures.shift();
 
     if (nextCount > MAX_IDENTICAL_REPEATS) {
       return {
@@ -77,7 +111,7 @@ export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.
       };
     }
 
-    if (isOscillatingPattern(recentSignatures)) {
+    if (isOscillatingPattern(s.recentSignatures)) {
       return {
         block: true,
         reason: `[loopBreaker] Detected repeating alternation loop ending on '${event.toolName}'. Step back, review prior tool results, and choose a different strategy.`,
@@ -86,16 +120,17 @@ export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.
     return undefined;
   });
 
-  pi.on("tool_result", (event) => {
+  pi.on("tool_result", (event, ctx) => {
+    const s = stateFor(resolveCtxSessionId(ctx));
     if (!event.isError) {
-      failureStreaks.delete(event.toolName);
+      s.failureStreaks.delete(event.toolName);
       return undefined;
     }
 
-    const streak = (failureStreaks.get(event.toolName) ?? 0) + 1;
-    failureStreaks.set(event.toolName, streak);
+    const streak = (s.failureStreaks.get(event.toolName) ?? 0) + 1;
+    s.failureStreaks.set(event.toolName, streak);
     const resultText = extractResultText(event.content);
-    recordToolFailure(baseCwd, event.toolName, resultText || "Tool returned error");
+    recordToolFailure(resolveCtxCwd(ctx, baseCwd), event.toolName, resultText || "Tool returned error");
 
     const hint = recoveryHintForFailure(event.toolName, resultText, streak);
     if (!hint) return undefined;

@@ -30,6 +30,7 @@ import {
   resumeDeepSeekAgent,
 } from "../deepseek/agentRuntime";
 import { sessionInfo, sessionUsage } from "../sessionStore";
+import { captureFileSnapshot } from "../rewindSnapshot";
 import { listWorkspaces } from "../workbenchScope";
 import { runMcpAuthorization } from "../mcpRuntime";
 import * as piResources from "../../piResources";
@@ -104,7 +105,8 @@ export function wireContextServices(deps: WireContextServicesDeps): void {
     listSessionHeaders: deps.listPersistedSessionHeadersImpl,
     readSessionHeader: readPersistedSessionHeaderImpl,
     readSessionEntries: async (sessionId: string) => {
-      if (state.session?.sessionId === sessionId) return state.session.sessionManager.getEntries();
+      const active = state.resolveSession?.(sessionId) ?? (state.session?.sessionId === sessionId ? state.session : null);
+      if (active) return active.sessionManager.getEntries();
       return readPersistedSessionEntriesImpl(sessionId);
     },
     readSessionRaw: readPersistedSessionRawImpl,
@@ -163,4 +165,8 @@ export function wireContextServices(deps: WireContextServicesDeps): void {
   });
   context.provide("teamRunner", deps.createTeamRunner(modelRuntime, cwd, () => state.model));
   context.provide("collaborationRuntimeBridge", deps.ninIDECorePlugin.collaborationRuntimeBridge());
+  context.provide("rewind", {
+    captureBeforeMutation: (sessionId: string, toolCallId: string, toolName: string, args: unknown) =>
+      captureFileSnapshot(state, sessionId, toolCallId, toolName, args),
+  });
 }

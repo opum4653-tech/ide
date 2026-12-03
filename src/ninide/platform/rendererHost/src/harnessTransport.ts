@@ -189,14 +189,36 @@ function eventFromFrame(
 export function createWebHarnessTransport(options: WebHarnessTransportOptions = {}): HarnessTransport {
   let lastSequence = 0;
   const lastSessionSequences = new Map<string, number>();
+  const dirtySessionIds = new Set<string>();
   let openGeneration = 0;
   let retryNotBefore = 0;
   let persistTimer: ReturnType<typeof setTimeout> | undefined;
-  const persistDebounceMs = options.persistDebounceMs ?? 500;
+  let persistInFlight: Promise<void> | null = null;
+  let persistPendingAgain = false;
+  const persistDebounceMs = options.persistDebounceMs ?? 2500;
   const flushPersist = async (): Promise<void> => {
     if (!options.persistCursors) return;
-    const snapshot = Object.fromEntries(lastSessionSequences);
-    await options.persistCursors(snapshot);
+    if (dirtySessionIds.size === 0) return;
+    if (persistInFlight) {
+      persistPendingAgain = true;
+      return;
+    }
+    const delta: Record<string, number> = {};
+    for (const id of dirtySessionIds) {
+      const seq = lastSessionSequences.get(id);
+      if (seq !== undefined) delta[id] = seq;
+    }
+    dirtySessionIds.clear();
+    if (Object.keys(delta).length === 0) return;
+    const run = Promise.resolve(options.persistCursors(delta)).finally(() => {
+      if (persistInFlight === run) persistInFlight = null;
+      if (persistPendingAgain) {
+        persistPendingAgain = false;
+        schedulePersist();
+      }
+    });
+    persistInFlight = run;
+    await run;
   };
   const schedulePersist = (): void => {
     if (!options.persistCursors) return;
@@ -315,6 +337,7 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
           && sessionId && typeof sessionSequence === "number" && Number.isSafeInteger(sessionSequence)) {
           if (sessionSequence <= (lastSessionSequences.get(sessionId) ?? -1)) return;
           lastSessionSequences.set(sessionId, sessionSequence);
+          dirtySessionIds.add(sessionId);
           schedulePersist();
         } else if (mappedEvent.type === "plugin/event" && typeof sequence === "number" && Number.isSafeInteger(sequence)) {
           if (sequence <= lastSequence) return;
@@ -323,8 +346,12 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
         if (mappedEvent.type === "session/projection"
           && eventPayload.snapshot !== true
           && sessionId && typeof sessionSequence === "number" && Number.isSafeInteger(sessionSequence)) {
-          lastSessionSequences.set(sessionId, Math.max(lastSessionSequences.get(sessionId) ?? -1, sessionSequence));
-          schedulePersist();
+          const prev = lastSessionSequences.get(sessionId) ?? -1;
+          if (sessionSequence > prev) {
+            lastSessionSequences.set(sessionId, sessionSequence);
+            dirtySessionIds.add(sessionId);
+            schedulePersist();
+          }
         }
         if (mappedEvent.type === "session/cursor-gap") {
           const payload = mappedEvent.payload && typeof mappedEvent.payload === "object" ? mappedEvent.payload as { sessionId?: unknown; lastSeq?: unknown; reason?: unknown; earliestSeq?: unknown } : {};
@@ -336,6 +363,7 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
               ? payload.earliestSeq
               : undefined;
             lastSessionSequences.set(sessionId, earliestSeq === undefined ? lastSeq : earliestSeq - 1);
+            dirtySessionIds.add(sessionId);
             schedulePersist();
           }
         }
@@ -346,7 +374,10 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
             : undefined;
           if (cursor?.sessions && typeof cursor.sessions === "object" && !Array.isArray(cursor.sessions)) {
             for (const [sessionId, sequence] of Object.entries(cursor.sessions)) {
-              if (Number.isSafeInteger(sequence) && sequence >= -1) lastSessionSequences.set(sessionId, Number(sequence));
+              if (Number.isSafeInteger(sequence) && sequence >= -1) {
+                lastSessionSequences.set(sessionId, Number(sequence));
+                dirtySessionIds.add(sessionId);
+              }
             }
             schedulePersist();
           }
@@ -555,8 +586,8 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
               clearTimeout(persistTimer);
               persistTimer = undefined;
             }
-            if (options.persistCursors && lastSessionSequences.size > 0) {
-              void options.persistCursors(Object.fromEntries(lastSessionSequences));
+            if (options.persistCursors && dirtySessionIds.size > 0) {
+              void flushPersist();
             }
             localAbort.abort();
             opened.forEach((close) => close());

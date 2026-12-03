@@ -495,6 +495,7 @@
       "@ninide/ui-primitives/StatusIndicator": ["../src/ninide/workbench/contrib/primitives/src/components/StatusIndicator.tsx"],
       "@ninide/ui-state/canvas-store": ["../src/ninide/workbench/contrib/state/src/controller/canvasStore.ts"],
       "@ninide/ui-state/feedback-store": ["../src/ninide/workbench/contrib/state/src/controller/feedbackStore.ts"],
+      "@ninide/ui-state/file-review-store": ["../src/ninide/workbench/contrib/state/src/controller/fileReviewStore.ts"],
       "@ninide/ui-state/global-confirm-store": ["../src/ninide/workbench/contrib/state/src/controller/globalConfirmStore.ts"],
       "@ninide/ui-state/pending-expert-store": ["../src/ninide/workbench/contrib/state/src/controller/pendingExpertStore.ts"],
       "@ninide/ui-state/permission-store": ["../src/ninide/workbench/contrib/state/src/controller/permissionStore.ts"],

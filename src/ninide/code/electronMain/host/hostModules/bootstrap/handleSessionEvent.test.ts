@@ -68,6 +68,24 @@ describe("handleSessionEvent (Phase A streaming & completion)", () => {
     });
   });
 
+  it("clamps oversized tool_execution_update partialResult to a bounded tail", () => {
+    const { deps, rendererEvents } = createTestDeps();
+    const session = { sessionId: "sess-big" } as unknown as Parameters<typeof handleSessionEvent>[1];
+    const huge = `${"A".repeat(40_000)}\nFINAL_TAIL_MARKER`;
+
+    handleSessionEvent(deps, session, {
+      type: "tool_execution_update",
+      toolCallId: "tc-huge",
+      partialResult: huge,
+    });
+
+    const updates = rendererEvents.filter((e) => e.channel === "pi://update");
+    expect(updates).toHaveLength(1);
+    const out = (updates[0]!.payload as { update: { partialResult: string } }).update.partialResult;
+    expect(Buffer.byteLength(out, "utf8")).toBeLessThanOrEqual(16 * 1024);
+    expect(out).toContain("FINAL_TAIL_MARKER");
+  });
+
   it("extracts stopReason and errorMessage from agent_end event.messages array", () => {
     const { deps, rendererEvents } = createTestDeps();
     const session = { sessionId: "sess-err" } as unknown as Parameters<typeof handleSessionEvent>[1];

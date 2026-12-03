@@ -97,4 +97,95 @@ describe("session history loading", () => {
     expect(tcPart && tcPart.kind === "tool_call" ? tcPart.toolCall.status : undefined).toBe("completed");
     expect(tcPart && tcPart.kind === "tool_call" ? tcPart.toolCall.partial : undefined).toBe(false);
   });
+
+  it("preserves concurrent background session streaming while another session is active", () => {
+    const store = useSessionStore.getState();
+    store.setSession("sess-a");
+    store.pushOptimisticUser("task A");
+    store.setStreaming(true);
+    store.beginStreamingMessage();
+
+    // Switch to a second project chat without losing sess-a's running state
+    store.setSession("sess-b");
+    expect(useSessionStore.getState().sessionId).toBe("sess-b");
+    expect(useSessionStore.getState().streaming).toBe(false);
+    expect(useSessionStore.getState().runningSessionIds.has("sess-a")).toBe(true);
+
+    // Background deltas arrive for sess-a while user is viewing sess-b
+    useSessionStore.getState().applyBackgroundDelta("sess-a", "working on A");
+    useSessionStore.getState().finishBackgroundStreaming("sess-a", { outputTokens: 42 });
+
+    expect(useSessionStore.getState().sessionId).toBe("sess-b");
+    expect(useSessionStore.getState().runningSessionIds.has("sess-a")).toBe(false);
+    expect(useSessionStore.getState().unreadCompletedSessionIds.has("sess-a")).toBe(true);
+
+    // Switching back to sess-a restores the completed background response and clears unread
+    useSessionStore.getState().setSession("sess-a");
+    expect(useSessionStore.getState().unreadCompletedSessionIds.has("sess-a")).toBe(false);
+    const restoredAssistant = useSessionStore.getState().messages.find((m) => m.role === "assistant");
+    expect(restoredAssistant?.complete).toBe(true);
+    expect(restoredAssistant?.parts[0]).toEqual({ kind: "text", text: "working on A" });
+  });
+
+  it("resets stale streaming and phase state when loading history for an idle session", () => {
+    const store = useSessionStore.getState();
+    store.setSession("sess-idle");
+    store.pushOptimisticUser("old task");
+    store.applyPhaseEvent({ type: "thought_delta" });
+    expect(useSessionStore.getState().streaming).toBe(true);
+    expect(useSessionStore.getState().phase).toEqual({ kind: "thinking" });
+    expect(useSessionStore.getState().runningSessionIds.has("sess-idle")).toBe(false);
+
+    store.loadHistoryMessages("sess-idle", [
+      { id: "u1", role: "user", parts: [{ kind: "text", text: "old task" }], complete: true },
+      { id: "a1", role: "assistant", parts: [{ kind: "text", text: "done" }], complete: true },
+    ]);
+
+    const afterHistory = useSessionStore.getState();
+    expect(afterHistory.streaming).toBe(false);
+    expect(afterHistory.phase).toEqual({ kind: "idle" });
+    expect(afterHistory.streamingMessageId).toBeNull();
+  });
+
+  it("preserves active streaming state during loadHistoryMessages when runningSessionIds tracks the session", () => {
+    const store = useSessionStore.getState();
+    store.setSession("sess-live");
+    store.pushOptimisticUser("running task");
+    store.setStreaming(true);
+    expect(useSessionStore.getState().runningSessionIds.has("sess-live")).toBe(true);
+
+    store.loadHistoryMessages("sess-live", [
+      { id: "u1", role: "user", parts: [{ kind: "text", text: "running task" }], complete: true },
+    ]);
+
+    const afterHistory = useSessionStore.getState();
+    expect(afterHistory.streaming).toBe(true);
+    expect(afterHistory.runningSessionIds.has("sess-live")).toBe(true);
+
+    store.finishStreamingMessage();
+    expect(useSessionStore.getState().streaming).toBe(false);
+    expect(useSessionStore.getState().runningSessionIds.has("sess-live")).toBe(false);
+  });
+
+  it("clears streaming and runningSessionIds on finishStreamingMessage and abandonStreamingMessage", () => {
+    const store = useSessionStore.getState();
+    store.setSession("sess-fin");
+    store.pushOptimisticUser("first");
+    store.setStreaming(true);
+    store.beginStreamingMessage();
+    expect(useSessionStore.getState().streaming).toBe(true);
+    expect(useSessionStore.getState().runningSessionIds.has("sess-fin")).toBe(true);
+
+    store.finishStreamingMessage();
+    expect(useSessionStore.getState().streaming).toBe(false);
+    expect(useSessionStore.getState().phase).toEqual({ kind: "idle" });
+    expect(useSessionStore.getState().runningSessionIds.has("sess-fin")).toBe(false);
+
+    store.setStreaming(true);
+    expect(useSessionStore.getState().runningSessionIds.has("sess-fin")).toBe(true);
+    store.abandonStreamingMessage("cancelled");
+    expect(useSessionStore.getState().streaming).toBe(false);
+    expect(useSessionStore.getState().phase).toEqual({ kind: "idle" });
+    expect(useSessionStore.getState().runningSessionIds.has("sess-fin")).toBe(false);
+  });
 });

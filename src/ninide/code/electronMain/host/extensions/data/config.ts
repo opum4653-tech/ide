@@ -8,13 +8,23 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname } from "node:path";
 import JSON5 from "json5";
+import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
 import YAML from "yaml";
 import { resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 function parseStructuredConfig(ext: string, text: string): unknown {
   if (ext === ".yaml" || ext === ".yml") return YAML.parse(text);
-  if (ext === ".json5" || ext === ".jsonc") return JSON5.parse(text);
+  if (ext === ".json5") return JSON5.parse(text);
+  if (ext === ".jsonc") {
+    const errors: ParseError[] = [];
+    const parsed = parseJsonc(text, errors, { allowTrailingComma: true });
+    if (errors.length > 0) {
+      const first = errors[0]!;
+      throw new Error(`Invalid JSONC (${printParseErrorCode(first.error)} at offset ${first.offset})`);
+    }
+    return parsed;
+  }
   return JSON.parse(text);
 }
 

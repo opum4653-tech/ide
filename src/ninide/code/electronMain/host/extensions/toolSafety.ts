@@ -115,6 +115,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["crashBundle", "readonly"],
 
   // Phase 7: Browser & Visual Verification
+  ["inAppBrowser", "write"],
   ["webOpen", "exec"],
   ["webClick", "exec"],
   ["webType", "exec"],
@@ -190,6 +191,7 @@ export interface GuardedToolSpec {
   label: string;
   description: string;
   access: ToolAccessLevel;
+  executionMode?: "parallel" | "sequential";
   timeoutMs?: number;
   parameters: Record<string, unknown>;
   execute: (
@@ -226,10 +228,13 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
   registerToolSafetyLevel(spec.name, spec.access);
 
   const timeoutMs = spec.timeoutMs ?? 60_000;
+  const resolvedExecutionMode =
+    spec.executionMode ?? (spec.access === "readonly" || spec.access === "network" ? "parallel" : "sequential");
   api.registerTool({
     name: spec.name,
     label: spec.label,
     description: spec.description,
+    executionMode: resolvedExecutionMode,
     parameters: spec.parameters as ToolDefinition["parameters"],
     execute: async (
       toolCallId: string,

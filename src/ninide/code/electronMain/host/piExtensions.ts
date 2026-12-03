@@ -1114,6 +1114,7 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
               supportsStore: false,
               supportsDeveloperRole: false,
               supportsReasoningEffort: false,
+              requiresReasoningContentOnAssistantMessages: true,
               maxTokensField: "max_tokens",
             },
           },

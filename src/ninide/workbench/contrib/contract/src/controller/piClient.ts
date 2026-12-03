@@ -266,6 +266,49 @@ export async function piReorderWorkspace(workspaceId: string, beforeWorkspaceId?
   return invoke("workspace:insert-before", { workspaceId, ...(beforeWorkspaceId === undefined ? {} : { beforeWorkspaceId }) });
 }
 
+export type WorkspaceAnalysisPhase = "idle" | "analyzing" | "analyzed" | "error";
+
+export interface WorkspaceAnalysisLanguage {
+  name: string;
+  count: number;
+}
+
+export interface WorkspaceGitSummary {
+  branch: string;
+  dirtyCount: number;
+}
+
+export interface WorkspaceAnalysisSnapshot {
+  cwd: string;
+  phase: WorkspaceAnalysisPhase;
+  projectName: string;
+  fileCount: number;
+  dirCount: number;
+  truncated: boolean;
+  languages: WorkspaceAnalysisLanguage[];
+  packageManager: string | null;
+  stack: string[];
+  entrypoints: string[];
+  git: WorkspaceGitSummary | null;
+  durationMs: number;
+  analyzedAt?: number;
+  error?: string;
+}
+
+export async function piAnalyzeWorkspace(cwd: string, force = false): Promise<WorkspaceAnalysisSnapshot> {
+  return invoke<WorkspaceAnalysisSnapshot>("workspace:analyze", { cwd, ...(force ? { force: true } : {}) });
+}
+
+export async function piGetWorkspaceAnalysisStatus(cwd: string): Promise<WorkspaceAnalysisSnapshot> {
+  return invoke<WorkspaceAnalysisSnapshot>("workspace:analysis-status", { cwd });
+}
+
+export async function piOnWorkspaceAnalysis(
+  handler: (snapshot: WorkspaceAnalysisSnapshot) => void,
+): Promise<UnlistenFn> {
+  return listen<WorkspaceAnalysisSnapshot>("ninide://workspace-analysis", (e) => handler(e.payload));
+}
+
 export async function piSetModel(sessionId: string, modelId: string, options?: { traceId?: string }): Promise<void> {
   const traceId = options?.traceId ?? currentTurnTrace.traceId ?? generateTrace();
   const log = withTrace(appLogger, traceId);
@@ -808,11 +851,94 @@ export function inferErrorCode(raw: string): string | undefined {
   return undefined;
 }
 
+function extractDiffPartsFromToolResult(
+  contentArr: Array<{ type?: unknown; diff?: unknown }>,
+  details: unknown,
+  fallbackArgs?: unknown,
+  toolName?: string,
+): Array<{ type: "diff"; diff: Record<string, unknown> }> {
+  const diffs: Array<{ type: "diff"; diff: Record<string, unknown> }> = [];
+  for (const item of contentArr) {
+    if (item && item.type === "diff" && item.diff && typeof item.diff === "object") {
+      diffs.push({ type: "diff", diff: item.diff as Record<string, unknown> });
+    }
+  }
+  if (diffs.length > 0) return diffs;
+
+  const argsObj = fallbackArgs && typeof fallbackArgs === "object" ? (fallbackArgs as Record<string, unknown>) : {};
+  const argsPath =
+    typeof argsObj.path === "string"
+      ? argsObj.path
+      : typeof argsObj.file_path === "string"
+        ? argsObj.file_path
+        : typeof argsObj.file === "string"
+          ? argsObj.file
+          : "";
+
+  if (details && typeof details === "object") {
+    const det = details as Record<string, unknown>;
+    if (Array.isArray(det.diffs)) {
+      for (const raw of det.diffs as unknown[]) {
+        if (!raw || typeof raw !== "object") continue;
+        const r = raw as Record<string, unknown>;
+        if (typeof r.path !== "string" || !r.path) continue;
+        diffs.push({
+          type: "diff",
+          diff: {
+            path: r.path,
+            old: typeof r.old === "string" ? r.old : "",
+            new: typeof r.new === "string" ? r.new : "",
+            ...(typeof r.isNew === "boolean" ? { isNew: r.isNew } : {}),
+          },
+        });
+      }
+      if (diffs.length > 0) return diffs;
+    }
+    if (typeof det.patch === "string" && det.patch.trim()) {
+      const pathVal = typeof det.file === "string" ? det.file : argsPath;
+      if (pathVal) {
+        diffs.push({
+          type: "diff",
+          diff: {
+            path: pathVal,
+            old: "",
+            new: "",
+            patch: det.patch,
+            ...(typeof det.firstChangedLine === "number" ? { firstChangedLine: det.firstChangedLine } : {}),
+          },
+        });
+        return diffs;
+      }
+    }
+  }
+
+  const key = (toolName ?? "").trim().toLowerCase();
+  if (key === "write" || key === "write_file" || key === "create_file") {
+    if (argsPath && typeof argsObj.content === "string") {
+      diffs.push({
+        type: "diff",
+        diff: { path: argsPath, old: "", new: argsObj.content, isNew: true },
+      });
+    }
+  } else if (key === "apply_patch" && argsPath && typeof argsObj.patch === "string" && argsObj.patch.trim()) {
+    diffs.push({
+      type: "diff",
+      diff: { path: argsPath, old: "", new: "", patch: argsObj.patch },
+    });
+  }
+  return diffs;
+}
+
 export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[]): SessionEntriesProjection {
   const messages: SessionEntriesProjection["messages"] = [];
   const toolResultByCallId = new Map<
     string,
-    { isError: boolean; content: Array<{ type: string; text?: string }>; commandOutput?: { command?: string; output: string } }
+    {
+      isError: boolean;
+      content: Array<{ type: string; text?: string; diff?: Record<string, unknown> }>;
+      details?: unknown;
+      commandOutput?: { command?: string; output: string };
+    }
   >();
 
   for (const entry of entries) {
@@ -828,11 +954,11 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
       const callId = typeof msgObj.toolCallId === "string" ? msgObj.toolCallId : "";
       if (!callId) continue;
       const contentArr = Array.isArray(msgObj.content)
-        ? (msgObj.content as Array<{ type?: unknown; text?: unknown; command?: unknown; output?: unknown }>)
+        ? (msgObj.content as Array<{ type?: unknown; text?: unknown; command?: unknown; output?: unknown; diff?: unknown }>)
         : typeof msgObj.content === "string"
           ? [{ type: "text", text: msgObj.content }]
           : [];
-      const textParts: Array<{ type: string; text?: string }> = [];
+      const textParts: Array<{ type: string; text?: string; diff?: Record<string, unknown> }> = [];
       let commandOutput: { command?: string; output: string } | undefined;
       for (const item of contentArr) {
         if (!item || typeof item !== "object") continue;
@@ -841,6 +967,8 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
             ...(typeof item.command === "string" ? { command: item.command } : {}),
             output: item.output,
           };
+        } else if (item.type === "diff" && item.diff && typeof item.diff === "object") {
+          textParts.push({ type: "diff", diff: item.diff as Record<string, unknown> });
         } else if (typeof item.text === "string") {
           textParts.push({ type: "text", text: item.text });
         }
@@ -848,6 +976,7 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
       toolResultByCallId.set(callId, {
         isError: Boolean(msgObj.isError),
         content: textParts,
+        details: msgObj.details,
         ...(commandOutput ? { commandOutput } : {}),
       });
     }
@@ -878,7 +1007,7 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
           const tc = part as { id?: string; name?: string; arguments?: unknown; result?: unknown; isError?: unknown };
           const toolCallId = tc.id ?? `tc-${entry.id}-${parts.length}`;
           const linkedResult = toolResultByCallId.get(toolCallId);
-          const content: unknown[] = linkedResult
+          let content: unknown[] = linkedResult
             ? linkedResult.commandOutput
               ? [{ type: "command_output", ...linkedResult.commandOutput }]
               : linkedResult.content
@@ -887,6 +1016,12 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
               : tc.result !== undefined
                 ? [{ type: "text", text: typeof tc.result === "string" ? tc.result : JSON.stringify(tc.result) }]
                 : [];
+          if (linkedResult && !linkedResult.isError && !content.some((c) => Boolean(c && typeof c === "object" && (c as { type?: string }).type === "diff"))) {
+            const reconstructed = extractDiffPartsFromToolResult([], linkedResult.details, tc.arguments, tc.name);
+            if (reconstructed.length > 0) {
+              content = [...reconstructed, ...content];
+            }
+          }
           const failed = linkedResult ? linkedResult.isError : Boolean(tc.isError);
           parts.push({
             kind: "tool_call",
@@ -1531,23 +1666,56 @@ export async function rewindExecute(
   });
 }
 
+export interface FileDecisionRecord {
+  path: string;
+  action: "keep" | "undo";
+  toolCallIds: string[];
+  decidedAt: number;
+}
+
+export interface SessionFileDecisionsResponse {
+  decisions: FileDecisionRecord[];
+  snapshotPaths: string[];
+}
+
+export async function sessionFileDecisions(
+  sessionId: string,
+  cwd?: string,
+): Promise<SessionFileDecisionsResponse> {
+  return invoke<SessionFileDecisionsResponse>("session:file-decisions", {
+    sessionId,
+    ...(cwd ? { cwd } : {}),
+  });
+}
+
 export async function sessionKeepFile(
   sessionId: string,
   filePath?: string,
+  options?: {
+    cwd?: string;
+    toolCallIds?: readonly string[];
+    files?: ReadonlyArray<{ filePath: string; toolCallIds?: readonly string[] }>;
+  },
 ): Promise<{ ok: boolean; cleared: number }> {
   return invoke<{ ok: boolean; cleared: number }>("session:keep-file", {
     sessionId,
     ...(filePath ? { filePath } : {}),
+    ...(options?.cwd ? { cwd: options.cwd } : {}),
+    ...(options?.toolCallIds ? { toolCallIds: options.toolCallIds } : {}),
+    ...(options?.files ? { files: options.files } : {}),
   });
 }
 
 export async function sessionUndoFile(
   sessionId: string,
   filePath: string,
-): Promise<{ ok: boolean; restored: boolean; deleted: boolean }> {
-  return invoke<{ ok: boolean; restored: boolean; deleted: boolean }>("session:undo-file", {
+  options?: { cwd?: string; toolCallIds?: readonly string[] },
+): Promise<{ ok: boolean; restored: boolean; deleted: boolean; path?: string }> {
+  return invoke<{ ok: boolean; restored: boolean; deleted: boolean; path?: string }>("session:undo-file", {
     sessionId,
     filePath,
+    ...(options?.cwd ? { cwd: options.cwd } : {}),
+    ...(options?.toolCallIds ? { toolCallIds: options.toolCallIds } : {}),
   });
 }
 

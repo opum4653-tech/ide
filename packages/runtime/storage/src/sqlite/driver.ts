@@ -302,6 +302,16 @@ export class SqliteDriver implements StorageDriver {
     return { ok: first === "ok" && foreignKeys.length === 0, detail: first === "ok" ? undefined : first, foreignKeys: foreignKeys || undefined };
   }
 
+  quickCheckSync(): { ok: boolean; detail?: string } {
+    const rows = allStatement<{ quick_check: string }>(this.database, "PRAGMA quick_check(1)");
+    const first = rows[0]?.quick_check ?? "ok";
+    return { ok: first === "ok", detail: first === "ok" ? undefined : first };
+  }
+
+  quickCheck(): Promise<{ ok: boolean; detail?: string }> {
+    return Promise.resolve(this.quickCheckSync());
+  }
+
   async backup(destination: string): Promise<{ path: string; schemaVersion: number }> {
     return this.enqueue(async () => {
       await mkdir(dirname(destination), { recursive: true });

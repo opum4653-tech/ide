@@ -191,10 +191,10 @@ interface PiSessionFacade {
   readonly sessionId: string | undefined;
   readonly model: Model<any> | undefined;
   readonly thinkingLevel: NinIDEThinkingLevel | undefined;
-  getSession: () => AgentSession | null;
+  getSession: (sessionId?: string) => AgentSession | null;
   subscribe: (handler: EventHandler) => () => void;
   prompt: (text: string) => Promise<void>;
-  promptContent: (content: readonly PiPromptContentPart[], mode?: "queue" | "steer") => Promise<{ itemId?: string }>;
+  promptContent: (content: readonly PiPromptContentPart[], mode?: "queue" | "steer", options?: { sessionId?: string }) => Promise<{ itemId?: string }>;
   abort: () => Promise<void>;
   setModel: (modelId: string) => Promise<void>;
   setThinkingLevel: (level: NinIDEThinkingLevel) => Promise<NinIDEThinkingLevel>;
@@ -206,7 +206,7 @@ export type PiPromptContentPart =
 
 export interface PiAgentRuntime {
 	readonly tools: PiToolRegistry;
-	getSession(): AgentSession | null;
+	getSession(sessionId?: string): AgentSession | null;
 	getModel(): Model<any> | undefined;
 	prompt(text: string): Promise<void>;
 	abort(): Promise<void>;
@@ -254,6 +254,9 @@ const {
 } = profileFacade;
 
 const piSessionRuntime = new PiSessionRuntime();
+state.resolveSession = (sessionId?: string) => piSessionRuntime.getSession(sessionId);
+state.setSessionBusy = (sessionId: string, busy: boolean) => piSessionRuntime.setBusy(sessionId, busy);
+state.hasBusySession = () => piSessionRuntime.hasBusySession();
 
 const piRuntimeCoordinator = new PiRuntimeCoordinator({
   getSession: () => piSessionRuntime.session,
@@ -477,6 +480,7 @@ import {
   captureFileSnapshot as captureFileSnapshotImpl,
   restoreSingleFileSnapshot as restoreSingleFileSnapshotImpl,
   acceptFileSnapshots as acceptFileSnapshotsImpl,
+  listFileDecisions as listFileDecisionsImpl,
 } from "./hostModules/rewindSnapshot";
 const captureFileSnapshot = captureFileSnapshotImpl;
 
@@ -866,7 +870,7 @@ export async function initialize(opts?: { cwd?: string; sessionPath?: string; fo
   try {
     if (!opts?.force && state.session && (!opts?.cwd || opts.cwd === state.cwd)
       && (!opts?.sessionPath || isCurrentSessionPath(opts.sessionPath, opts.cwd))) return;
-    if (state.session) await disposeInternal();
+    if (state.session && !piSessionRuntime.hasBusySession()) await disposeInternal();
     const cwd = opts?.cwd ?? process.cwd();
   await runInitPipeline(buildInitPipelineDeps({
     state,
@@ -1025,7 +1029,8 @@ export const agentHost = buildAgentHostFacade({
   currentAgentPreset: () => state.presetSessionRuntime?.id ?? null,
   listTools: () => state.toolRegistry.list().map((tool) => ({ name: tool.name, label: tool.label, description: tool.description })),
   readSessionEntries: async (sessionId: string) => {
-    if (state.session?.sessionId === sessionId) return state.session.sessionManager.getEntries();
+    const active = state.resolveSession?.(sessionId) ?? (state.session?.sessionId === sessionId ? state.session : null);
+    if (active) return active.sessionManager.getEntries();
     return readPersistedSessionEntriesImpl(sessionId);
   },
   registerRemote: (contribution: unknown) => state.remoteDispatcher.register(serializeRemoteContribution(contribution), remoteServiceContext()),
@@ -1035,6 +1040,10 @@ export const agentHost = buildAgentHostFacade({
   waitUntilReady,
   dispose,
   getSession: getSessionImpl,
+  getSessionCwd: (sessionId?: string) => {
+    const active = (sessionId && state.resolveSession?.(sessionId)) || state.session;
+    return (active as { cwd?: string } | null)?.cwd ?? state.cwd ?? process.cwd();
+  },
   extensionsBound,
   onEvent: onEventImpl,
   onPluginEvent: onPluginEventImpl,
@@ -1082,8 +1091,22 @@ export const agentHost = buildAgentHostFacade({
 
   sessionFile: sessionFileResultImpl,
   rewindSession: rewindSessionImpl,
-  restoreSingleFile: (sessionId: string, filePath: string) => restoreSingleFileSnapshotImpl(state, sessionId, filePath),
-  acceptFiles: (sessionId: string, filePath?: string) => acceptFileSnapshotsImpl(state, sessionId, filePath),
+  restoreSingleFile: (
+    sessionId: string,
+    filePath: string,
+    options?: { cwd?: string; toolCallIds?: readonly string[] },
+  ) => restoreSingleFileSnapshotImpl(state, sessionId, filePath, options),
+  acceptFiles: (
+    sessionId: string,
+    filePath?: string,
+    options?: {
+      cwd?: string;
+      toolCallIds?: readonly string[];
+      files?: ReadonlyArray<{ filePath: string; toolCallIds?: readonly string[] }>;
+    },
+  ) => acceptFileSnapshotsImpl(state, sessionId, filePath, options),
+  listFileDecisions: (sessionId: string, cwd?: string) =>
+    listFileDecisionsImpl(state, sessionId, cwd),
   reloadMcp: () => reloadMcpImpl(state),
   authorizeMcp: (serverName, signal) => authorizeMcpImpl(state, serverName, signal),
   cancelMcpAuthorization: (serverName) => cancelMcpAuthorizationImpl(state, serverName),

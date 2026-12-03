@@ -81,7 +81,8 @@ export interface AgentHostFacade {
   waitUntilReady: () => Promise<void>;
   dispose: () => Promise<void>;
 
-  getSession: () => { sessionId: SessionId } | null;
+  getSession: (sessionId?: string) => { sessionId: SessionId } | null;
+  getSessionCwd: (sessionId?: string) => string;
   getModel: () => AgentModelRef | null;
   getModelRuntime: () => ModelRuntime | null;
   getCwd: () => string;
@@ -100,6 +101,7 @@ export interface AgentHostFacade {
       | { type: "file"; mediaType: string; data: string; name?: string }
     >,
     mode?: "queue" | "steer",
+    options?: { sessionId?: SessionId },
   ) => Promise<PromptDispatchResult>;
   steer: (text: string, options?: { traceId?: TraceId; sessionId?: SessionId; signal?: AbortSignal }) => Promise<PromptDispatchResult>;
   followUp: (text: string, options?: { traceId?: TraceId; sessionId?: SessionId; signal?: AbortSignal }) => Promise<PromptDispatchResult>;
@@ -171,8 +173,27 @@ export interface AgentHostFacade {
   readSessionEntries: (sessionId: SessionId) => Promise<SessionReadEntriesResult>;
   sessionFile: (sessionId: SessionId) => Promise<SessionFileResult>;
   rewindSession: (sessionId: SessionId, messageId: number | string, mode?: string) => Promise<RewindSessionResult>;
-  restoreSingleFile: (sessionId: string, filePath: string) => Promise<{ ok: boolean; restored: boolean; deleted: boolean }>;
-  acceptFiles: (sessionId: string, filePath?: string) => Promise<{ ok: boolean; cleared: number }>;
+  restoreSingleFile: (
+    sessionId: string,
+    filePath: string,
+    options?: { cwd?: string; toolCallIds?: readonly string[] },
+  ) => Promise<{ ok: boolean; restored: boolean; deleted: boolean; path?: string }>;
+  acceptFiles: (
+    sessionId: string,
+    filePath?: string,
+    options?: {
+      cwd?: string;
+      toolCallIds?: readonly string[];
+      files?: ReadonlyArray<{ filePath: string; toolCallIds?: readonly string[] }>;
+    },
+  ) => Promise<{ ok: boolean; cleared: number }>;
+  listFileDecisions: (
+    sessionId: string,
+    cwd?: string,
+  ) => Promise<{
+    decisions: Array<{ path: string; action: "keep" | "undo"; toolCallIds: string[]; decidedAt: number }>;
+    snapshotPaths: string[];
+  }>;
   renameSession: (sessionId: SessionId, name: string, cwd?: string) => Promise<RenameSessionResult>;
   deleteSession: (sessionId: SessionId, cwd?: string) => Promise<DeleteSessionResult>;
   setSessionPinned: (sessionId: SessionId, pinned: boolean) => Promise<SetSessionFlagResult>;

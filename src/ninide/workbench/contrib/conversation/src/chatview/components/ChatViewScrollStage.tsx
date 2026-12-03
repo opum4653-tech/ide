@@ -67,7 +67,11 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
           </div>
         )}
         {props.fileChangesOpen && (
-          <FileChangesPanel messages={[...props.messages]} sessionId={props.sessionId} />
+          <FileChangesPanel
+            messages={[...props.messages]}
+            sessionId={props.sessionId}
+            cwd={props.cwd}
+          />
         )}
         {props.subagentsOpen && (
           <SubagentPanelResolved

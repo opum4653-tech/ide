@@ -146,6 +146,14 @@ function recordRendererDiagnostic(type: string, payload: unknown): void {
 	diagnostics.push({ type, payload });
 	if (diagnostics.length > 50) diagnostics.splice(0, diagnostics.length - 50);
 	scope.__NINIDE_RENDERER_DIAGNOSTICS__ = diagnostics;
+	if (/failed|error/i.test(type) && typeof window !== "undefined") {
+		const api = (window as Window & { api?: { apiVersion?: number; invoke?: (c: string, args?: unknown) => Promise<unknown> } }).api;
+		if (api?.apiVersion === 1 && typeof api.invoke === "function") {
+			void api.invoke("diagnostics:record", {
+				entries: [{ level: "warn", category: "renderer", message: `pluginRuntime:${type}`, meta: { payload } }],
+			}).catch(() => undefined);
+		}
+	}
 }
 
 function entriesEqual(left: RendererPluginEntry, right: RendererPluginEntry): boolean {
@@ -208,7 +216,7 @@ function buildRuntime(): RendererPluginRuntime {
     persistCursors: (cursor) => invokeElectron("harness:session-cursors-set", cursor),
     loadResumeToken: () => invokeElectron<string | undefined>("harness:resume-token"),
     persistResumeToken: (token) => invokeElectron("harness:resume-token-set", token),
-    persistDebounceMs: 500,
+    persistDebounceMs: 2500,
   });
   const agentApi: RendererAgentApi = {
     apiVersion: 1,

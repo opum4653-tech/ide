@@ -4,6 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import "./logBootstrap";
+import { refreshDefaultLogFile } from "./logBootstrap";
+import { flushFlightRecorderSync } from "./diagnostics/flightRecorder";
+import { bindIncidentRendererEmitter } from "./diagnostics/incidentWriter";
+import { sanitizeRuntimeStateOnBoot } from "./diagnostics/runtimeRecovery";
 import { EventEmitter } from "node:events";
 
 EventEmitter.defaultMaxListeners = 64;
@@ -105,6 +109,13 @@ if (developmentUserData || process.env.NODE_ENV_ELECTRON_VITE === "development")
 
 if (process.env.PI_NINIDE_DATA_DIR) {
   app.setPath("userData", process.env.PI_NINIDE_DATA_DIR);
+}
+
+refreshDefaultLogFile();
+
+const bootRecovery = sanitizeRuntimeStateOnBoot(app.getPath("userData"), agentHome());
+if (bootRecovery.eventsCompacted || bootRecovery.walsCheckpointed > 0) {
+  console.info("[ninide-recovery] sanitized startup state:", bootRecovery);
 }
 
 startCrashpad({ dataDir: app.getPath("userData") });
@@ -217,6 +228,15 @@ installAppLifecycle({
   onWindowCreated: () => {
 
     ensureMainLogger();
+    bindIncidentRendererEmitter((incident) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        try {
+          mainWindow.webContents.send("diagnostics://incident", incident);
+        } catch {
+          // ignore window teardown send
+        }
+      }
+    });
 
     casdoorController!.setStatusListener();
 
@@ -244,6 +264,7 @@ installAppLifecycle({
     autoUpdaterHandle = null;
     appTrayHandle?.destroy();
     appTrayHandle = null;
+    flushFlightRecorderSync();
   },
 });
 

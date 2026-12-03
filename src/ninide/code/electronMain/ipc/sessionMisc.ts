@@ -18,6 +18,25 @@ import {
 } from "./validation";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
+function optionalStringArray(value: unknown, label: string): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
+  return value.map((item, idx) => requiredString(item, `${label}[${idx}]`));
+}
+
+function optionalKeepFiles(
+  value: unknown,
+): Array<{ filePath: string; toolCallIds?: string[] }> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) throw new Error("files must be an array");
+  return value.map((item, idx) => {
+    const rec = recordValue(item, `files[${idx}]`);
+    const filePath = requiredString(rec.filePath, `files[${idx}].filePath`);
+    const toolCallIds = optionalStringArray(rec.toolCallIds, `files[${idx}].toolCallIds`);
+    return toolCallIds ? { filePath, toolCallIds } : { filePath };
+  });
+}
+
 export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, casdoorAuth, ensureAgentHost } = deps;
 
@@ -126,16 +145,46 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
       input.mode === undefined ? undefined : requiredString(input.mode, "rewind mode"),
     );
   });
-  ipcMain.handle("session:keep-file", async (_e, args: { sessionId: string; filePath?: string }) => {
+  ipcMain.handle("session:file-decisions", async (_e, args: { sessionId: string; cwd?: string }) => {
+    const input = recordValue(args, "session file decisions payload");
+    const sessionId = requiredString(input.sessionId, "session id");
+    const cwd = input.cwd === undefined || input.cwd === null ? undefined : requiredString(input.cwd, "cwd");
+    return agentHost.listFileDecisions(sessionId, cwd);
+  });
+  ipcMain.handle("session:keep-file", async (
+    _e,
+    args: {
+      sessionId: string;
+      filePath?: string;
+      cwd?: string;
+      toolCallIds?: string[];
+      files?: Array<{ filePath: string; toolCallIds?: string[] }>;
+    },
+  ) => {
     const input = recordValue(args, "session keep file payload");
     const sessionId = requiredString(input.sessionId, "session id");
     const filePath = input.filePath === undefined || input.filePath === null ? undefined : requiredString(input.filePath, "filePath");
-    return agentHost.acceptFiles(sessionId, filePath);
+    const cwd = input.cwd === undefined || input.cwd === null ? undefined : requiredString(input.cwd, "cwd");
+    const toolCallIds = optionalStringArray(input.toolCallIds, "toolCallIds");
+    const files = optionalKeepFiles(input.files);
+    return agentHost.acceptFiles(sessionId, filePath, {
+      ...(cwd ? { cwd } : {}),
+      ...(toolCallIds ? { toolCallIds } : {}),
+      ...(files ? { files } : {}),
+    });
   });
-  ipcMain.handle("session:undo-file", async (_e, args: { sessionId: string; filePath: string }) => {
+  ipcMain.handle("session:undo-file", async (
+    _e,
+    args: { sessionId: string; filePath: string; cwd?: string; toolCallIds?: string[] },
+  ) => {
     const input = recordValue(args, "session undo file payload");
     const sessionId = requiredString(input.sessionId, "session id");
     const filePath = requiredString(input.filePath, "filePath");
-    return agentHost.restoreSingleFile(sessionId, filePath);
+    const cwd = input.cwd === undefined || input.cwd === null ? undefined : requiredString(input.cwd, "cwd");
+    const toolCallIds = optionalStringArray(input.toolCallIds, "toolCallIds");
+    return agentHost.restoreSingleFile(sessionId, filePath, {
+      ...(cwd ? { cwd } : {}),
+      ...(toolCallIds ? { toolCallIds } : {}),
+    });
   });
 }

@@ -112,9 +112,73 @@ describe("toolInvocation", () => {
     const mixedDone = formatToolGroupPresentation([{ ...readRunning, status: "completed" }, editDone]);
     expect(mixedDone).toMatchObject({
       isExplore: false,
+      isAnalyze: false,
       isActive: false,
       verb: "Ran",
       target: "2 tools",
+      finished: 2,
+      total: 2,
+    });
+  });
+
+  it("formats single and grouped analysis tools as Analyzing -> Analyzed", () => {
+    const repoMapRunning: ToolCallView = {
+      toolCallId: "an-1",
+      title: "workspace_repomap",
+      kind: "workspace_repomap",
+      status: "in_progress",
+      rawInput: { cwd: "src" },
+      content: [],
+    };
+    const astDone: ToolCallView = {
+      toolCallId: "an-2",
+      title: "astTypecheck",
+      kind: "astTypecheck",
+      status: "completed",
+      rawInput: { file: "src/index.ts" },
+      content: [],
+    };
+    const readDone: ToolCallView = {
+      toolCallId: "r-2",
+      title: "read_file",
+      kind: "read_file",
+      status: "completed",
+      rawInput: { file_path: "package.json" },
+      content: [],
+    };
+
+    expect(formatToolCardPresentation(repoMapRunning)).toMatchObject({
+      category: "analyze",
+      verb: "Analyzing",
+      target: "src",
+      isActive: true,
+    });
+    expect(formatToolCardPresentation(astDone)).toMatchObject({
+      category: "analyze",
+      verb: "Analyzed",
+      target: "src/index.ts",
+      isActive: false,
+    });
+    expect(formatToolCardPresentation({ ...astDone, status: "failed" }).verb).toBe("Analysis failed");
+
+    const analyzingGroup = formatToolGroupPresentation([repoMapRunning, readDone]);
+    expect(analyzingGroup).toMatchObject({
+      isExplore: false,
+      isAnalyze: true,
+      isActive: true,
+      verb: "Analyzing",
+      target: "1 analysis, 1 file",
+      finished: 1,
+      total: 2,
+    });
+
+    const analyzedGroup = formatToolGroupPresentation([{ ...repoMapRunning, status: "completed" }, astDone]);
+    expect(analyzedGroup).toMatchObject({
+      isExplore: false,
+      isAnalyze: true,
+      isActive: false,
+      verb: "Analyzed",
+      target: "2 analyses",
       finished: 2,
       total: 2,
     });

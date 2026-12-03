@@ -17,6 +17,8 @@ import { createDefaultAgentHostState } from "./defaultState";
 let state: AgentHostState = createDefaultAgentHostState();
 let piHome: () => string = _piHome;
 let isPathWithin: (root: string, candidate: string) => boolean = () => false;
+let cursorCache: Record<string, number> | null = null;
+let legacyCursorMigrated = false;
 
 export function installHarnessCursors(deps: {
   state: AgentHostState;
@@ -26,6 +28,8 @@ export function installHarnessCursors(deps: {
   if (deps.state) state = deps.state;
   if (deps.piHome) piHome = deps.piHome;
   if (deps.isPathWithin) isPathWithin = deps.isPathWithin;
+  cursorCache = null;
+  legacyCursorMigrated = false;
 }
 import { listProfilePackages } from "@ninide/plugin-host";
 import { hookConfigSummary } from "../agentHooks";
@@ -82,51 +86,63 @@ async function setHarnessResumeToken(token: unknown): Promise<string | undefined
 }
 
 async function readHarnessSessionCursors(): Promise<Record<string, number>> {
+	if (cursorCache) return { ...cursorCache };
 	const path = harnessCursorPath();
 	let legacyNormalized: Record<string, number> | undefined;
-	try {
-		const raw = JSON.parse(await readFile(path, "utf8")) as { cursors?: unknown };
-		const cursors = raw && typeof raw === "object" ? (raw as { cursors?: unknown }).cursors : undefined;
-		if (cursors && typeof cursors === "object") {
-			const normalized: Record<string, number> = {};
-			for (const [sessionId, value] of Object.entries(cursors as Record<string, unknown>)) {
-				if (typeof sessionId === "string" && Number.isSafeInteger(value) && Number(value) >= -1) {
-					normalized[sessionId] = Number(value);
+	if (!legacyCursorMigrated) {
+		try {
+			const raw = JSON.parse(await readFile(path, "utf8")) as { cursors?: unknown };
+			const cursors = raw && typeof raw === "object" ? (raw as { cursors?: unknown }).cursors : undefined;
+			if (cursors && typeof cursors === "object") {
+				const normalized: Record<string, number> = {};
+				for (const [sessionId, value] of Object.entries(cursors as Record<string, unknown>)) {
+					if (typeof sessionId === "string" && Number.isSafeInteger(value) && Number(value) >= -1) {
+						normalized[sessionId] = Number(value);
+					}
 				}
+				legacyNormalized = normalized;
 			}
-			legacyNormalized = normalized;
+		} catch {
+			// Legacy file absent or unreadable
 		}
-	} catch {
-		 
+		legacyCursorMigrated = true;
 	}
 	const persisted = await getHarnessCursorStore().read().catch(() => ({}));
 	if (Object.keys(persisted).length === 0 && legacyNormalized && Object.keys(legacyNormalized).length > 0) {
-		await getHarnessCursorStore().replace(legacyNormalized).catch(() => undefined);
+		await getHarnessCursorStore().upsert(legacyNormalized).catch(() => undefined);
 		await rm(path, { force: true }).catch(() => undefined);
-		return legacyNormalized;
+		cursorCache = { ...legacyNormalized };
+		return { ...cursorCache };
 	}
 	if (legacyNormalized && (await stat(path).catch(() => null))) {
 		await rm(path, { force: true }).catch(() => undefined);
 	}
-	return persisted;
+	cursorCache = { ...persisted };
+	return { ...cursorCache };
 }
 
-async function writeHarnessSessionCursors(cursors: Record<string, unknown>): Promise<void> {
+async function writeHarnessSessionCursors(cursors: Record<string, unknown>): Promise<Record<string, number>> {
 	harnessCursorWrite = harnessCursorWrite
 		.catch(() => undefined)
 		.then(async () => {
 			const existing = await readHarnessSessionCursors();
-			const normalized: Record<string, number> = { ...existing };
+			const changed: Record<string, number> = {};
 			for (const [sessionId, value] of Object.entries(cursors)) {
 				if (typeof sessionId === "string" && Number.isSafeInteger(value) && Number(value) >= -1) {
-					normalized[sessionId] = Number(value);
+					const numeric = Number(value);
+					if ((existing[sessionId] ?? -2) < numeric) {
+						existing[sessionId] = numeric;
+						changed[sessionId] = numeric;
+					}
 				}
 			}
-			await getHarnessCursorStore().replace(normalized);
-			 
-			await rm(harnessCursorPath(), { force: true }).catch(() => undefined);
+			cursorCache = existing;
+			if (Object.keys(changed).length > 0) {
+				await getHarnessCursorStore().upsert(changed);
+			}
 		});
 	await harnessCursorWrite;
+	return { ...(cursorCache ?? {}) };
 }
 
 async function getHarnessSessionCursors(): Promise<Record<string, number>> {
@@ -137,8 +153,7 @@ async function setHarnessSessionCursors(cursors: unknown): Promise<Record<string
 	if (!cursors || typeof cursors !== "object" || Array.isArray(cursors)) {
 		throw Object.assign(new Error("harness session cursors must be an object"), { code: "bad-request" });
 	}
-	await writeHarnessSessionCursors(cursors as Record<string, unknown>);
-	return readHarnessSessionCursors();
+	return writeHarnessSessionCursors(cursors as Record<string, unknown>);
 }
 
 function listCommands() {

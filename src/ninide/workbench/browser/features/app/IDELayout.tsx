@@ -14,7 +14,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Resizable } from "@ninide/ui-primitives";
 import { TruncationBanner } from "@/components/TruncationBanner";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
-import { folderTrustIsTrusted, setEditorTelemetry } from "@ninide/ui-contract/pi-client";
+import { folderTrustIsTrusted, piAnalyzeWorkspace, piOnWorkspaceAnalysis, setEditorTelemetry } from "@ninide/ui-contract/pi-client";
+import { useProjectAnalysisStore } from "@ninide/ui-state/project-analysis-store";
 import { IS_MACOS } from "@ninide/platform/platform";
 import type { PluginCommandPayload } from "@ninide/ui-workbench";
 import { useSlotComponent, useSlotPayloadValues } from "./slotBridge";
@@ -349,6 +350,8 @@ export const IDELayout = memo(function IDELayout({
   const editorTabs = useWorkspaceTabsStore((s) => s.tabs);
   const activeEditorTabId = useWorkspaceTabsStore((s) => s.activeTabId);
   const openEditorFile = useWorkspaceTabsStore((s) => s.openFile);
+  const openSessionDiff = useWorkspaceTabsStore((s) => s.openSessionDiff);
+  const refreshOpenFiles = useWorkspaceTabsStore((s) => s.refreshOpenFiles);
   const activeEditorTab = editorTabs.find((t) => t.id === activeEditorTabId) ?? null;
 
   const toggleRightSidebar = useCallback(
@@ -407,21 +410,89 @@ export const IDELayout = memo(function IDELayout({
         void openEditorFile(filePath, selectedWorkspaceCwd ?? undefined, line);
       }
     };
+    const onOpenDiff = (event: Event) => {
+      const detail = (event as CustomEvent<{ path?: string; sessionId?: string; line?: number }>).detail;
+      if (!detail?.path) return;
+      event.preventDefault();
+      void openSessionDiff(
+        detail.path,
+        detail.sessionId ?? currentSessionId ?? undefined,
+        selectedWorkspaceCwd ?? undefined,
+        detail.line,
+      );
+    };
     const onEditorTelemetry = (event: Event) => {
       const detail = (event as CustomEvent<{ activeFile?: string; cursorLine?: number; selectionPreview?: string }>).detail;
       if (detail) void setEditorTelemetry(detail).catch(() => undefined);
     };
+    const onFileChangesResolved = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        action?: string;
+        path?: string;
+        resolvedPath?: string;
+        paths?: string[];
+        cwd?: string;
+      }>).detail;
+      if (!detail || detail.action !== "undo") return;
+      const targetPaths = detail.paths?.length
+        ? detail.paths
+        : detail.resolvedPath
+          ? [detail.resolvedPath]
+          : detail.path && detail.path !== "*"
+            ? [detail.path]
+            : undefined;
+      void refreshOpenFiles(targetPaths, detail.cwd ?? selectedWorkspaceCwd ?? undefined);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("ninide:open-custom-command-modal", onOpenCustomCmd);
     window.addEventListener("ninide:open-file", onOpenFile);
+    window.addEventListener("ninide:open-diff", onOpenDiff);
     window.addEventListener("ninide:editor-telemetry", onEditorTelemetry);
+    window.addEventListener("ninide:file-changes-resolved", onFileChangesResolved);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("ninide:open-custom-command-modal", onOpenCustomCmd);
       window.removeEventListener("ninide:open-file", onOpenFile);
+      window.removeEventListener("ninide:open-diff", onOpenDiff);
       window.removeEventListener("ninide:editor-telemetry", onEditorTelemetry);
+      window.removeEventListener("ninide:file-changes-resolved", onFileChangesResolved);
     };
-  }, [openEditorFile, selectedWorkspaceCwd, toggleTerminalWithTrust]);
+  }, [currentSessionId, openEditorFile, openSessionDiff, refreshOpenFiles, selectedWorkspaceCwd, toggleTerminalWithTrust]);
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void piOnWorkspaceAnalysis((snapshot) => {
+      if (active) {
+        useProjectAnalysisStore.getState().applySnapshot(snapshot);
+      }
+    }).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    const store = useProjectAnalysisStore.getState();
+    store.setActiveCwd(selectedWorkspaceCwd ?? null);
+    if (!selectedWorkspaceCwd) return;
+    store.markAnalyzing(selectedWorkspaceCwd);
+    let cancelled = false;
+    void piAnalyzeWorkspace(selectedWorkspaceCwd)
+      .then((snapshot) => {
+        if (!cancelled) {
+          useProjectAnalysisStore.getState().applySnapshot(snapshot);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedWorkspaceCwd]);
 
   const activeNav =
     placeholderView === "Settings"

@@ -20,6 +20,7 @@ import {
   Home,
   Layers,
   ListFilter,
+  Loader2,
   Pencil,
   Pin,
   PinOff,
@@ -228,7 +229,7 @@ export const SessionRow = memo(function SessionRow({
   };
 
   const dotClass =
-    isCurrent && isStreaming
+    isStreaming
       ? "sidebar__conv-dot sidebar__conv-dot--streaming"
       : s.status === "failed"
         ? "sidebar__conv-dot sidebar__conv-dot--failed"
@@ -243,7 +244,7 @@ export const SessionRow = memo(function SessionRow({
       className={
         "sidebar__conv" +
         (isCurrent ? " sidebar__conv--active" : "") +
-        (isCurrent && isStreaming ? " sidebar__conv--streaming" : "")
+        (isStreaming ? " sidebar__conv--streaming" : "")
       }
       role="button"
       tabIndex={0}
@@ -343,9 +344,13 @@ export const SessionRow = memo(function SessionRow({
           </button>
         </span>
       )}
-      {!editing && showTime && s.updatedAt && (
+      {!editing && isStreaming ? (
+        <span className="sidebar__conv-spinner" aria-label="Agent running" title="Agent running">
+          <Loader2 size={12} strokeWidth={2} className="sidebar__conv-spinner-icon" />
+        </span>
+      ) : !editing && showTime && s.updatedAt ? (
         <span className="sidebar__conv-time">{compactRelativeTime(s.updatedAt)}</span>
-      )}
+      ) : null}
     </div>
   );
 });
@@ -403,6 +408,9 @@ export function Sidebar({
   const setWorkspaces = useSessionsStore((state) => state.setWorkspaces);
   const setWorkspaceSessions = useSessionsStore((state) => state.setWorkspaceSessions);
   const streaming = useSessionStore((state) => state.streaming);
+  const runningSessionIds = useSessionStore((state) => state.runningSessionIds);
+  const unreadCompletedSessionIds = useSessionStore((state) => state.unreadCompletedSessionIds);
+  const erroredSessionIds = useSessionStore((state) => state.erroredSessionIds);
 
   const [prefs, setPrefs] = useState<SidebarPrefs>(loadPrefs);
   const [readIds, setReadIds] = useState<Set<string>>(loadReadIds);
@@ -888,13 +896,18 @@ export function Sidebar({
     [filteredSessions, upsert],
   );
 
-  const renderConv = (session: SessionSummary) => (
+  const renderConv = (session: SessionSummary) => {
+    const rowHasError = erroredSessionIds.has(session.sessionId);
+    const effectiveSession = rowHasError && session.status !== "failed"
+      ? { ...session, status: "failed" as const }
+      : session;
+    return (
     <SessionRow
       key={session.sessionId}
-      session={session}
+      session={effectiveSession}
       isCurrent={session.sessionId === currentSessionId}
-      isStreaming={session.sessionId === currentSessionId && streaming}
-      isRead={readIds.has(session.sessionId) || session.sessionId === currentSessionId}
+      isStreaming={(session.sessionId === currentSessionId && streaming) || runningSessionIds.has(session.sessionId)}
+      isRead={(readIds.has(session.sessionId) || session.sessionId === currentSessionId) && !unreadCompletedSessionIds.has(session.sessionId)}
       showStatusDot={prefs.showStatusDot}
       showTime={prefs.showTime}
       forceRename={renamingSessionId === session.sessionId}
@@ -906,7 +919,8 @@ export function Sidebar({
       onDelete={(s) => void handleDeleteSession(s)}
       onRename={(s, nextTitle) => void handleRenameSession(s, nextTitle)}
     />
-  );
+    );
+  };
 
   const hasActiveFilter =
     Boolean(filterStatus) || prefs.sourceFilter !== "all" || showArchived;

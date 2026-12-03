@@ -83,6 +83,7 @@ import {
   WebhookSubscriptionPanel,
 } from "./SettingsSections";
 import { AuditSettingsPanel } from "./AuditSettingsPanel.js";
+import { DiagnosticsSettingsPanel } from "./DiagnosticsSettingsPanel.js";
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
 import { useSlotComponents } from "@ninide/ui-runtime/client";
 import { NinIDEPluginPanel, PluginsPanel } from "@ninide/ui-mcp";
@@ -319,6 +320,8 @@ const NinIDEPluginPanelImpl = (_ninidePluginImpl ?? NinIDEPluginPanel) as Compon
               <PrivacySettingsPanel />
             ) : active === "help" ? (
               <HelpSettingsPanel onReplayTour={onReplayTour} />
+            ) : active === "diagnostics" ? (
+              <DiagnosticsSettingsPanel />
             ) : active === "microkernel" ? (
               <MicrokernelSettingsPanel />
             ) : active === "security" ? (

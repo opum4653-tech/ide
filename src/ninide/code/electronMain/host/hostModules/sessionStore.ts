@@ -60,7 +60,7 @@ export function installSessionStore(deps: {
   if (deps.persistedSessionPath) persistedSessionPath = deps.persistedSessionPath;
   if (deps.piRuntimeCoordinator) piRuntimeCoordinator = deps.piRuntimeCoordinator;
 }
-import { restoreFileSnapshots } from "./rewindSnapshot";
+import { clearSessionFileDecisions, restoreFileSnapshots } from "./rewindSnapshot";
 
 async function loadSession(sessionId: string, cwd: string, options?: { traceId?: string; sessionId?: string }): Promise<void> {
   const traceId = options?.traceId ?? generateTraceId();
@@ -76,84 +76,13 @@ async function loadSession(sessionId: string, cwd: string, options?: { traceId?:
     }
     sessionCwd = session.cwd || sessionCwd;
     await enqueueLifecycle(async () => {
-
       if (rebindSession) await rebindSession(session.path, sessionCwd);
       else await initialize({ cwd: sessionCwd, sessionPath: session.path });
-      const entries = state.session?.sessionManager.getEntries() ?? [];
-      const textOf = (content: unknown): string => {
-        if (typeof content === "string") return content;
-        if (!Array.isArray(content)) return "";
-        return content.map((part) => part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
-          ? (part as { text: string }).text
-          : "").join("");
-      };
-
-      const emitContentParts = (message: { role?: string; stopReason?: string; errorMessage?: string }, content: unknown, entryId: string) => {
-        if (typeof content === "string") {
-          if (!content) return;
-          if (message.role === "user") {
-            emitRendererEvent("pi://update", { sessionId, type: "user_message_replay", content: [{ type: "text", text: content }] });
-          } else if (message.role === "assistant") {
-            emitRendererEvent("pi://update", { sessionId, type: "agent_message_chunk", content: [{ type: "text", text: content }] });
-            if (message.stopReason !== "error") {
-              emitRendererEvent("pi://complete", { sessionId, promptId: entryId, stopReason: "end_turn" });
-            }
-          }
-          return;
-        }
-        if (!Array.isArray(content)) return;
-        for (const part of content) {
-          if (!part || typeof part !== "object") continue;
-          const p = part as { type?: string; text?: unknown; thinking?: unknown; toolCall?: unknown; data?: unknown; mimeType?: unknown };
-          if (p.type === "text" && typeof p.text === "string") {
-            if (message.role === "user") {
-              emitRendererEvent("pi://update", { sessionId, type: "user_message_replay", content: [{ type: "text", text: p.text }] });
-            } else if (message.role === "assistant") {
-              emitRendererEvent("pi://update", { sessionId, type: "agent_message_chunk", content: [{ type: "text", text: p.text }] });
-              if (message.stopReason !== "error") {
-                emitRendererEvent("pi://complete", { sessionId, promptId: entryId, stopReason: "end_turn" });
-              }
-            }
-          } else if (p.type === "thinking" && typeof p.thinking === "string") {
-            emitRendererEvent("pi://update", { sessionId, type: "agent_thought_chunk", content: [{ type: "thinking", text: p.thinking }] });
-          } else if (p.type === "toolCall" && p.toolCall && typeof p.toolCall === "object") {
-            emitRendererEvent("pi://update", { sessionId, type: "tool_call", toolCall: p.toolCall });
-          } else if (p.type === "image") {
-             
-            if (message.role === "user") {
-              emitRendererEvent("pi://update", { sessionId, type: "user_message_replay", content: [{ type: "image", data: p.data, mimeType: p.mimeType }] });
-            } else if (message.role === "assistant") {
-              emitRendererEvent("pi://update", { sessionId, type: "agent_message_chunk", content: [{ type: "image", data: p.data, mimeType: p.mimeType }] });
-              if (message.stopReason !== "error") {
-                emitRendererEvent("pi://complete", { sessionId, promptId: entryId, stopReason: "end_turn" });
-              }
-            }
-          }
-        }
-      };
-      for (let i = 0; i < entries.length; i += 1) {
-        const entry = entries[i];
-        if (entry.type !== "message") continue;
-        const message = entry.message as { role?: string; content?: unknown; stopReason?: string; errorMessage?: string };
-
-        if (Array.isArray(message.content) && message.content.length > 0) {
-          emitContentParts(message, message.content, entry.id);
-        } else {
-          const text = textOf(message.content);
-          if (!text) continue;
-          if (message.role === "user") {
-            emitRendererEvent("pi://update", { sessionId, type: "user_message_replay", content: [{ type: "text", text }] });
-          } else if (message.role === "assistant") {
-            emitRendererEvent("pi://update", { sessionId, type: "agent_message_chunk", content: [{ type: "text", text }] });
-            if (message.stopReason !== "error") {
-              emitRendererEvent("pi://complete", { sessionId, promptId: entry.id, stopReason: "end_turn" });
-            }
-          }
-        }
-
-        if ((i & 31) === 31) await new Promise<void>((resolve) => setImmediate(resolve));
-      }
+      // Do not replay historical entries as live `pi://update` / `pi://complete` events.
+      // History is loaded directly via `agentSessionMessages`, while replaying stream events
+      // asynchronously pushes finished sessions back into streaming/queued auto-dispatch.
     });
+    void emitRendererEvent;
     hostDispatchedLog("agent:load-session", traceId, sessionId);
   } catch (error) {
     hostFailedLog("agent:load-session", traceId, error);
@@ -215,8 +144,20 @@ async function rewindSession(sessionId: string, targetPromptIndex: number, mode 
   if (!target) throw new Error(`rewind point not found: ${targetPromptIndex}`);
   const restoreFiles = mode === "files" || mode === "all";
   const restoreResults = restoreFiles
-    ? await restoreFileSnapshots(session.sessionId as any, target.id, (session as any).cwd)
+    ? await restoreFileSnapshots(state, session.sessionId, target.id)
     : { restored: 0, skipped: 0 };
+
+  if (mode === "files") {
+    emitPluginEvent("session/rewound", {
+      sessionId,
+      targetPromptIndex,
+      mode,
+      filesRestored: true,
+      filesRestoredCount: restoreResults.restored,
+      filesRestoreSkipped: restoreResults.skipped,
+    });
+    return;
+  }
 
   const oldLeafId = manager.getLeafId();
 
@@ -323,6 +264,12 @@ async function deleteSession(sessionId: string, cwd: string): Promise<DeleteSess
     await new SessionAttachmentStore(join(agentHome(), "ninide-attachments")).remove(sessionId);
   } catch (error) {
     console.warn("[session-store] attachment cleanup failed:", error);
+  }
+
+  try {
+    await clearSessionFileDecisions(sessionId);
+  } catch (error) {
+    console.warn("[session-store] file decisions cleanup failed:", error);
   }
 
   // Persisted so harness reconnects and renderer event replay also observe the removal;

@@ -698,7 +698,7 @@
 
 .wb-composer-wrap {
   width: 100%;
-  max-width: 760px;
+  max-width: var(--wb-composer-max-width, 640px);
   min-width: 0;
   margin-inline: auto;
   box-sizing: border-box;
@@ -711,6 +711,7 @@
 }
 .wb-composer {
   position: relative;
+  z-index: 2;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -718,8 +719,8 @@
   container-type: inline-size;
   container-name: wb-composer;
   background: var(--wb-bg-elevated, #fff);
-  border-radius: var(--wb-composer-radius, 12px);
-  padding: 12px 12px;
+  border-radius: var(--wb-composer-radius, 14px);
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
 }
@@ -801,9 +802,9 @@
   flex-wrap: nowrap;
   min-width: 0;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  height: 32px;
+  gap: 2px;
+  min-height: 26px;
+  height: 26px;
   padding: 0;
   overflow: hidden;
 }
@@ -829,10 +830,10 @@
   align-items: center;
   gap: 5px;
   padding: 3px 10px 3px 7px;
-  font-size: 12px;
+  font-size: var(--wb-font-size-xs, 11px);
   font-weight: 500;
   color: var(--wb-text-medium);
-  background: var(--wb-bg-hover, rgba(0,0,0,0.04));
+  background: var(--wb-bg-hover);
   border-radius: 999px;
   white-space: nowrap;
   max-width: 180px;
@@ -847,8 +848,8 @@
   border-radius: 999px;
   padding: 4px 8px;
   color: var(--wb-text-medium);
-  background: var(--wb-bg-hover, rgba(0, 0, 0, 0.04));
-  font-size: 12px;
+  background: var(--wb-bg-hover);
+  font-size: var(--wb-font-size-xs, 11px);
   line-height: 20px;
   cursor: pointer;
   overflow: hidden;
@@ -860,23 +861,23 @@
   background: var(--wb-palette-gray-5);
 }
 .wb-composer__add {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border: none;
   background: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--wb-text-medium);
 }
 .wb-composer__add:hover {
   background: transparent;
 }
 .wb-composer__add:focus-visible {
-  outline: 1px solid var(--wb-border-focus, var(--wb-brand-primary));
-  outline-offset: 2px;
+  outline: 1px solid var(--wb-focus-soft-outline);
+  outline-offset: 1px;
 }
 
 .iam-wrap {
@@ -1041,15 +1042,15 @@
 }
 
 .wb-composer__tool {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   border: none;
   background: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--wb-radius-lg);
+  border-radius: var(--wb-radius-md, 6px);
   color: var(--wb-text-medium);
 
   transition:
@@ -1062,8 +1063,8 @@
 }
 .wb-composer__tool:focus-visible,
 .wb-composer__model:focus-visible {
-  outline: 1px solid var(--wb-border-focus, var(--wb-brand-primary));
-  outline-offset: 2px;
+  outline: 1px solid var(--wb-focus-soft-outline);
+  outline-offset: 1px;
 }
 .wb-composer__tool:active:not(:disabled) {
 
@@ -1079,8 +1080,8 @@
   50% { opacity: 0.55; }
 }
 .wb-composer__model {
-  height: 32px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 6px;
   border: none;
   background: none;
   cursor: pointer;
@@ -1093,9 +1094,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--wb-text-medium, rgb(51, 51, 51));
+  border-radius: 6px;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
 }
 .wb-composer__model > span {
   min-width: 0;
@@ -1107,8 +1108,8 @@
   background: transparent;
 }
 .wb-composer__send {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   border: none;
   cursor: pointer;
   display: flex;
@@ -1117,12 +1118,12 @@
   border-radius: 50%;
   margin-left: 4px;
   background: var(--wb-bg-pill-active);
-  color: #fff;
+  color: var(--wb-pill-active-fg);
 }
 .wb-composer__send:disabled,
 .wb-composer__send--empty {
 
-  background: var(--wb-bg-tertiary, rgb(232, 232, 232));
+  background: var(--wb-bg-tertiary);
   color: var(--wb-text-disabled, var(--wb-text-tertiary));
 }
 .wb-composer__send:disabled {
@@ -1133,12 +1134,32 @@
   background: var(--wb-bg-pill-active);
   font-size: 0;
 }
+.wb-composer__send--enqueue {
+  background: var(--wb-bg-tertiary);
+  color: var(--wb-text-strong);
+  border: 1px solid var(--wb-composer-border);
+  font-size: 0;
+}
+.wb-composer__send--enqueue:hover:not(:disabled) {
+  background: var(--wb-bg-hover);
+  border-color: var(--wb-composer-focus-border);
+}
+.wb-composer__add svg,
+.wb-composer__tool svg,
+.wb-composer__send svg {
+  width: 15px;
+  height: 15px;
+}
+.wb-composer__send--enqueue svg {
+  width: 14px;
+  height: 14px;
+}
 .wb-composer-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  margin: 0 0 8px;
+  gap: 6px;
+  min-height: 24px;
+  margin: 0 0 4px;
   padding: 0 4px;
   background: transparent;
   border: 0;
@@ -1151,9 +1172,9 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  font-size: 13px;
-  border-radius: 8px;
-  padding: 0 8px;
+  font-size: var(--wb-font-size-sm, 12px);
+  border-radius: 6px;
+  padding: 0 6px;
   color: var(--wb-text-medium, rgba(0, 0, 0, 0.5));
 }
 .wb-composer-meta__btn:hover {
@@ -1239,6 +1260,17 @@
   flex-shrink: 0;
 }
 
+.wb-composer__footer .model-selector__trigger {
+  height: 24px;
+  font-size: var(--wb-font-size-xs, 11px);
+}
+
+.wb-composer__footer .model-selector__arrow,
+.wb-composer__footer .permission-picker__trigger-icon {
+  width: 12px;
+  height: 12px;
+}
+
 .wb-composer__footer .permission-picker {
   margin-left: 4px;
   min-width: 0;
@@ -1265,10 +1297,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-  font-size: 15px;
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
   line-height: 1;
   color: var(--wb-text-medium);
 }
@@ -1741,8 +1772,8 @@
 }
 .home__brand-mark {
   display: block;
-  width: 48px;
-  height: 48px;
+  width: 34px;
+  height: 34px;
   margin-bottom: 2px;
   object-fit: contain;
   pointer-events: none;
@@ -1752,10 +1783,10 @@
 .home__subtitle {
   margin: 0;
 
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 38px;
-  font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  font-family: var(--wb-font-sans, system-ui), sans-serif;
   color: var(--wb-text-strong);
   letter-spacing: -0.2px;
 }
@@ -1763,10 +1794,10 @@
 
   display: block;
   margin: 0;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 22px;
-  font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: var(--wb-font-size-base, 13px);
+  font-weight: 400;
+  line-height: 18px;
+  font-family: var(--wb-font-sans, system-ui), sans-serif;
   color: var(--wb-text-medium, #6e6e80);
   letter-spacing: 0;
 }

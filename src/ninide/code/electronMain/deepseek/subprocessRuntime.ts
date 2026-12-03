@@ -10,6 +10,7 @@ import { delimiter, extname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { PassThrough, type Readable, type Writable } from "node:stream";
 import { spawnPtyProcess } from "./terminalRuntime";
+import { killProcessTree } from "./processTree";
 
 export type SandboxMode = "read-only" | "workspace-write" | "danger-full-access";
 
@@ -204,7 +205,7 @@ function signalForExit(value: NodeJS.Signals | null | undefined): NodeJS.Signals
 function killTree(child: ChildProcessWithoutNullStreams, signal: NodeJS.Signals): void {
   if (!child.pid) return;
   try {
-    process.kill(process.platform === "win32" ? child.pid : -child.pid, signal);
+    killProcessTree(child.pid, signal);
   } catch {
     try { child.kill(signal); } catch {   }
   }

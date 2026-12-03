@@ -8,6 +8,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
 import { writeTerminalDiagnostic } from "./runtime/stallWatchdog";
+import { getDiagnosticsLogPath, recordDiagnostic } from "./diagnostics/flightRecorder";
+import { writeIncidentReport } from "./diagnostics/incidentWriter";
 import { installDragRegion } from "./window";
 import { createZoomController, setScaledTitleBarOverlay } from "./zoom";
 
@@ -25,6 +27,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     : join(app.getAppPath(), "build", "icon.png");
 
   perfTraceMark("window-create", { phase: "before-construct" });
+  const isMac = process.platform === "darwin";
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -33,12 +36,15 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     title: APP_BRAND_NAME,
     icon: appIconPath,
     backgroundColor: "#0f172a",
-    titleBarStyle: "hidden",
-    autoHideMenuBar: true,
-    titleBarOverlay:
-      process.platform === "darwin"
-        ? { color: "#00000000", symbolColor: "#ffffff", height: 32 }
-        : { color: "#ffffff", symbolColor: "#202020", height: 32 },
+    ...(isMac
+      ? {
+          titleBarStyle: "hidden" as const,
+          titleBarOverlay: { color: "#00000000", symbolColor: "#ffffff", height: 32 },
+        }
+      : {
+          frame: false,
+          autoHideMenuBar: true,
+        }),
     show: false,
     webPreferences: {
       preload: preloadPath,
@@ -78,7 +84,12 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       /[&<>]/g,
       (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character] ?? character,
     );
-    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:#f7f7f8;color:#202124;font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid #d9dce1;border-radius:12px;background:#fff}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:#5f6368}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
+    const diagLogPath = getDiagnosticsLogPath() ?? app.getPath("logs");
+    const escapedLogPath = String(diagLogPath).replace(
+      /[&<>]/g,
+      (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character] ?? character,
+    );
+    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:#f7f7f8;color:#202124;font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid #d9dce1;border-radius:12px;background:#fff}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:#5f6368}code{font-family:monospace}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>Diagnostic log saved at: <code>${escapedLogPath}</code></p><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(failurePage)}`);
     showWindow();
   };
@@ -108,13 +119,35 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   win.once("closed", () => clearTimeout(readyShowTimeout));
   win.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL) => {
     console.error(`[ninide-pi] renderer failed to load (${errorCode}): ${errorDescription} ${validatedURL}`);
+    recordDiagnostic({
+      level: "error",
+      category: "renderer",
+      message: `renderer did-fail-load (${errorCode}): ${errorDescription}`,
+      meta: { errorCode, validatedURL },
+    });
     showFailurePage(
       `${APP_BRAND_NAME} failed to load`,
       `${APP_BRAND_NAME} renderer failed to load\n\n${errorDescription} (${errorCode})\n${validatedURL}`,
     );
   });
+  let consoleBurstCount = 0;
+  let consoleBurstWindowStart = 0;
   win.webContents.on("console-message", (_event, level, message, line, sourceId) => {
-    if (level >= 2) console.warn(`[ninide-pi] renderer console level=${level} ${sourceId}:${line} ${message}`);
+    if (level < 2) return;
+    const now = Date.now();
+    if (now - consoleBurstWindowStart > 10_000) {
+      consoleBurstWindowStart = now;
+      consoleBurstCount = 0;
+    }
+    consoleBurstCount += 1;
+    console.warn(`[ninide-pi] renderer console level=${level} ${sourceId}:${line} ${message}`);
+    if (consoleBurstCount <= 25 && !message.includes("diagnostics:record")) {
+      recordDiagnostic({
+        level: level >= 3 ? "error" : "warn",
+        category: "renderer",
+        message: `console[${level}] ${sourceId}:${line} ${message}`,
+      });
+    }
   });
   win.webContents.on("before-input-event", (event, input) => {
     const zoomModifier = process.platform === "darwin" ? input.meta : input.control;
@@ -153,19 +186,49 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   });
   win.webContents.on("preload-error", (_event, preload, error) => {
     console.error(`[ninide-pi] preload failed: ${preload}`, error);
+    writeIncidentReport({
+      kind: "preload.error",
+      summary: `Preload failed (${preload}): ${String(error)}`,
+      category: "crash",
+      stack: error instanceof Error ? error.stack : undefined,
+      meta: { preload },
+    });
     showFailurePage(`${APP_BRAND_NAME} bridge failed to load`, `Electron preload bridge unavailable\n\n${preload}\n${String(error)}`);
     notifyBridgeUnavailable("preload-error");
   });
+  let unresponsiveStartedAt: number | null = null;
   win.on("unresponsive", () => {
+    unresponsiveStartedAt = Date.now();
     writeTerminalDiagnostic("ninide-freeze", "BrowserWindow became UNRESPONSIVE (UI thread blocked)");
+    writeIncidentReport({
+      kind: "window.unresponsive",
+      summary: "BrowserWindow became UNRESPONSIVE (Electron/Renderer UI thread blocked > 5s)",
+      category: "freeze",
+    });
   });
   win.on("responsive", () => {
-    writeTerminalDiagnostic("ninide-freeze", "BrowserWindow became responsive again");
+    const blockedMs = unresponsiveStartedAt ? Date.now() - unresponsiveStartedAt : undefined;
+    unresponsiveStartedAt = null;
+    writeTerminalDiagnostic("ninide-freeze", `BrowserWindow became responsive again${blockedMs ? ` after ${blockedMs}ms` : ""}`);
+    recordDiagnostic({
+      level: "warn",
+      category: "freeze",
+      message: "BrowserWindow became responsive again",
+      ...(blockedMs !== undefined ? { durationMs: blockedMs } : {}),
+      immediate: true,
+    });
   });
   win.webContents.on("render-process-gone", (_event, details) => {
     writeTerminalDiagnostic("ninide-crash", "Renderer process gone", {
       reason: details.reason,
       exitCode: details.exitCode,
+    });
+    writeIncidentReport({
+      kind: "renderer.gone",
+      summary: `Renderer process exited unexpectedly: reason=${details.reason} exitCode=${details.exitCode}`,
+      category: "crash",
+      meta: { reason: details.reason, exitCode: details.exitCode },
+      bypassCooldown: true,
     });
     console.error("[ninide-pi] renderer process gone:", details);
     if (details.reason !== "clean-exit") {

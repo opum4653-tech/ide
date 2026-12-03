@@ -15,7 +15,27 @@ interface ProviderPayloadLike {
   model?: string;
   system?: string | CacheableBlock[];
   messages?: Array<{ role?: string; content?: string | CacheableBlock[] }>;
+  tools?: Array<{ type?: unknown }>;
+  parallel_tool_calls?: boolean;
   [key: string]: unknown;
+}
+
+/**
+ * Ensures OpenAI-compatible function-calling requests explicitly advertise parallel tool calling
+ * when tools are present, without mutating Anthropic or Google Gemini payloads.
+ */
+export function enableOpenAIParallelToolCalls(payload: unknown): unknown {
+  if (!payload || typeof payload !== "object") return payload;
+  const p = payload as ProviderPayloadLike;
+  if (!Array.isArray(p.tools) || p.tools.length === 0) return payload;
+  const hasOpenAIFunctionTools = p.tools.some(
+    (t) => Boolean(t && typeof t === "object" && (t.type === "function" || t.type === "custom")),
+  );
+  if (!hasOpenAIFunctionTools) return payload;
+  if (p.parallel_tool_calls === undefined) {
+    p.parallel_tool_calls = true;
+  }
+  return p;
 }
 
 export function applyAnthropicCacheControl(payload: unknown): unknown {
@@ -24,7 +44,7 @@ export function applyAnthropicCacheControl(payload: unknown): unknown {
   const looksAnthropic =
     Array.isArray(p.system) ||
     (typeof p.model === "string" && p.model.toLowerCase().includes("claude"));
-  if (!looksAnthropic) return payload;
+  if (!looksAnthropic) return enableOpenAIParallelToolCalls(payload);
 
   if (typeof p.system === "string" && p.system.trim()) {
     p.system = [

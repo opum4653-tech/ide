@@ -13,7 +13,7 @@
 .stack {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: 34px;
   z-index: 4500;
   display: flex;
   flex-direction: column;
@@ -25,49 +25,116 @@
 
 .toast {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
   box-sizing: border-box;
-  width: min(360px, calc(100vw - 32px));
-  padding: 8px 12px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 6px 8px 4px 10px;
   border-radius: var(--wb-radius, 6px);
-  background: var(--wb-bg-primary, #fff);
-  border: 1px solid var(--wb-border-default, #d0d7de);
-  color: var(--wb-text-strong, #1f1f1f);
+  background: var(--wb-card-bg);
+  border: 1px solid var(--wb-border-default);
+  color: var(--wb-text-strong);
+  box-shadow: var(--wb-card-shadow);
   pointer-events: auto;
 }
 
 .info,
 .warning,
 .error {
-  border-color: var(--wb-border-default, #d0d7de);
+  border-color: var(--wb-border-default);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--wb-icon-btn-size, 24px);
+  min-width: 0;
 }
 
 .message {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wb-font-size-sm, 12px);
+  line-height: 1.4;
+}
+
+.messageExpanded {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
   overflow-wrap: anywhere;
+  font-size: var(--wb-font-size-sm, 12px);
   line-height: 1.45;
 }
 
-.action {
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-control-gap, 4px);
   flex: none;
-  padding: 2px 6px;
+}
+
+.iconBtn {
+  width: var(--wb-icon-btn-size, 24px);
+  height: var(--wb-icon-btn-size, 24px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
   border: 0;
-  border-radius: var(--wb-radius-sm, 4px);
+  border-radius: var(--wb-icon-btn-radius, 5px);
   background: transparent;
-  color: var(--wb-text-medium, #6e6e80);
-  font: inherit;
+  color: var(--wb-text-medium);
   cursor: pointer;
 }
 
-.action:hover {
-  background: var(--wb-bg-hover);
+.iconBtn:hover {
+  background: var(--wb-icon-btn-hover-bg);
   color: var(--wb-text-strong);
 }
 
-.actionHint {
-  display: block;
+.expandBar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 120ms ease, opacity 120ms ease;
+}
+
+.toast:hover .expandBar,
+.toast:focus-within .expandBar,
+.toastExpanded .expandBar {
+  max-height: 18px;
+  opacity: 1;
+}
+
+.expandBtn {
+  width: 100%;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  background: transparent;
   color: var(--wb-text-tertiary);
-  font-size: 11px;
+  cursor: pointer;
+}
+
+.expandBtn:hover {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+
+.chevronUp {
+  transform: rotate(180deg);
 }

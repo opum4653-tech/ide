@@ -50,6 +50,7 @@ export function MessagePartRegistry({
             messageId={messageId}
             isStreaming={isStreaming}
             complete={complete}
+            isLastPart={i === partRenderables.length - 1}
             theme={theme}
             markdownConfig={markdownConfig}
             onOpenTool={onOpenTool}

@@ -50,7 +50,8 @@ export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands
   const pluginCommandContributions = useRendererContributions("command");
 
   const reloadCustom = useCallback(() => {
-    void invoke<{ commands?: CustomCommandItem[] }>("commands:list-custom", { cwd })
+    const trimmedCwd = typeof cwd === "string" ? cwd.trim() : "";
+    void invoke<{ commands?: CustomCommandItem[] }>("commands:list-custom", trimmedCwd ? { cwd: trimmedCwd } : {})
       .then((res) => setCustomCommands(res?.commands ?? []))
       .catch(() => setCustomCommands([]));
   }, [cwd]);

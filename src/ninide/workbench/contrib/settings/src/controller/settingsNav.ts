@@ -53,6 +53,7 @@ export type SectionId =
   | "data"
   | "security"
   | "help"
+  | "diagnostics"
   | "audit"
   | "microkernel"
   | "plugins"
@@ -113,6 +114,7 @@ export const SETTINGS_NAV_GROUPS: NavGroup[] = [
     flat: true,
     items: [
       { id: "help", label: "About NinIDE", icon: HelpCircle },
+      { id: "diagnostics", label: "Diagnostics & Logs", icon: Activity },
       { id: "microkernel", label: "System Info", icon: Activity },
     ],
   },

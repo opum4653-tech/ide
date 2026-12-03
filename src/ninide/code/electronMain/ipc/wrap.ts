@@ -5,6 +5,7 @@
 
 import { ipcMain, type IpcMainInvokeEvent } from "electron";
 import { createMainLogger } from "@ninide/logging-main";
+import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../diagnostics/flightRecorder";
 
 const log = createMainLogger({ name: "ipc-wrap" });
 
@@ -18,10 +19,20 @@ export function wrapIpcHandler<TArgs = unknown, TResult = unknown>(
   fn: WrappedHandler<TArgs, TResult>,
 ): void {
   ipcMain.handle(channel, async (event, args) => {
+    const spanId = beginDiagnosticSpan(`ipc:${channel}`);
     try {
-      return await fn(event, args as TArgs);
+      const res = await fn(event, args as TArgs);
+      endDiagnosticSpan(spanId, { warnThresholdMs: 3_000, category: "ipc" });
+      return res;
     } catch (error) {
+      endDiagnosticSpan(spanId, { error, category: "ipc" });
       const message = error instanceof Error ? error.message : String(error);
+      recordDiagnostic({
+        level: "error",
+        category: "ipc",
+        message: `ipc:${channel} failed: ${message}`,
+        stack: error instanceof Error ? error.stack : undefined,
+      });
       log.error(`ipc:${channel} handler failed: ${message}`);
       throw error;
     }

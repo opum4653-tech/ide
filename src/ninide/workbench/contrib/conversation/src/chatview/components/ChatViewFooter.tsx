@@ -16,6 +16,7 @@ import type { ChatMessage } from "@ninide/ui-state/session-store";
 
 export type ChatViewFooterProps = {
   sessionId: string | null;
+  cwd?: string;
   readOnlySubagent: boolean;
   yielded: boolean;
    
@@ -72,14 +73,15 @@ export function ChatViewFooter(props: ChatViewFooterProps) {
             </div>
           </div>
         )}
-        {props.sessionId && !props.readOnlySubagent && (
-          <QueuedMessages sessionId={props.sessionId} onSendNow={props.onSend} />
-        )}
       </div>
       <PiReloadFailureBanner />
+      {props.sessionId && !props.readOnlySubagent && (
+        <QueuedMessages sessionId={props.sessionId} onSendNow={props.onSend} />
+      )}
       {props.sessionId && props.messages && (
         <FileChangesComposerBar
           sessionId={props.sessionId}
+          cwd={props.cwd}
           messages={props.messages}
           onRewound={props.onRewound}
           onOpenFileChanges={props.onOpenFileChanges}

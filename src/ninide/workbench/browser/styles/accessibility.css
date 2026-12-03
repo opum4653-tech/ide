@@ -12,12 +12,12 @@
 
 :root {
   --wb-focus: var(--wb-border-focus, #171717);
-  --wb-focus-offset: 2px;
-  --wb-focus-width: 2px;
+  --wb-focus-offset: 1px;
+  --wb-focus-width: 1px;
 }
 
 :where(button, a, [tabindex]):not(input):not(select):not(textarea):focus-visible {
-  outline: var(--wb-focus-width) solid var(--wb-focus);
+  outline: var(--wb-focus-width) solid var(--wb-focus-soft-outline, color-mix(in srgb, var(--wb-focus, var(--wb-border-default)) 24%, transparent));
   outline-offset: var(--wb-focus-offset);
   border-radius: 4px;
 }

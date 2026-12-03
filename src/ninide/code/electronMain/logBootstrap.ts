@@ -7,11 +7,18 @@ import { app } from "electron";
 import { join } from "node:path";
 
 import { setDefaultLogFile } from "@ninide/logging-main";
+import { configureFlightRecorderLogsDir } from "./diagnostics/flightRecorder";
 
-try {
-  const logsDir = app.getPath("logs");
-  setDefaultLogFile(join(logsDir, "ninide.log"));
-} catch (error) {
-  setDefaultLogFile(null);
-  console.error("[log-bootstrap] failed to resolve logs dir:", error);
+export function refreshDefaultLogFile(): void {
+  try {
+    const logsDir = app.getPath("logs");
+    setDefaultLogFile(join(logsDir, "ninide.log"));
+    configureFlightRecorderLogsDir(logsDir);
+  } catch (error) {
+    setDefaultLogFile(null);
+    configureFlightRecorderLogsDir(null);
+    console.error("[log-bootstrap] failed to resolve logs dir:", error);
+  }
 }
+
+refreshDefaultLogFile();

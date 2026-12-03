@@ -40,4 +40,15 @@ describe("agentPhase dynamic state machine", () => {
     phase = phaseReducer(phase, { type: "tool_start", toolCallId: "c", toolName: "multiEdit" });
     expect(phaseLabel(phase)).toBe("Running 3 tools");
   });
+
+  it("classifies AST, RepoMap, fsTree, and diagnostics tools as Analyzing", () => {
+    let phase = phaseReducer(IDLE_PHASE, { type: "tool_start", toolCallId: "a1", toolName: "workspace_repomap" });
+    expect(phaseLabel(phase)).toBe("Analyzing");
+
+    phase = phaseReducer(phase, { type: "tool_start", toolCallId: "a2", toolName: "read_file" });
+    expect(phaseLabel(phase)).toBe("Analyzing 2 items");
+
+    phase = phaseReducer(phase, { type: "tool_start", toolCallId: "a3", toolName: "astTypecheck" });
+    expect(phaseLabel(phase)).toBe("Analyzing 3 items");
+  });
 });

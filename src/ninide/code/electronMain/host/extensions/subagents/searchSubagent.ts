@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { queryWorkspaceSymbols } from "../../../ipc/repomap";
 import { querySemanticCodeChunks, type RankedCodeChunk } from "../context/chunkIndex";
 import { registerGuardedTool } from "../toolSafety";
@@ -39,27 +39,44 @@ export async function runSearchSubagentQuery(
   query: string,
   pattern?: string,
   maxHits = 25,
+  paths?: readonly string[],
+  queries?: readonly string[],
 ): Promise<{
   files: string[];
   symbols: Array<{ name: string; kind: string; file: string; line: number }>;
   matches: LineHit[];
   chunks: RankedCodeChunk[];
 }> {
-  const tokens = query
-    .toLowerCase()
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
+  const allQueries = [query, ...(queries ?? [])].map((q) => q.trim()).filter(Boolean);
+  const tokens = [
+    ...new Set(
+      allQueries
+        .join(" ")
+        .toLowerCase()
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2),
+    ),
+  ];
 
-  const [symbolHits, chunks, allFiles] = await Promise.all([
-    queryWorkspaceSymbols(baseCwd, query, 15).catch(() => []),
-    querySemanticCodeChunks(baseCwd, query, 6).catch(() => []),
-    (async () => {
-      const list: string[] = [];
-      await collectFiles(baseCwd, baseCwd, list, 600);
-      return list;
-    })(),
+  const searchRoots = (paths && paths.length > 0 ? paths : ["."]).map((p) => resolve(baseCwd, p));
+  const perRootLimit = Math.max(200, Math.floor(1200 / searchRoots.length));
+
+  const [symbolLists, chunkLists, fileLists] = await Promise.all([
+    Promise.all(allQueries.map((q) => queryWorkspaceSymbols(baseCwd, q, 15).catch(() => []))),
+    Promise.all(allQueries.map((q) => querySemanticCodeChunks(baseCwd, q, 6).catch(() => []))),
+    Promise.all(
+      searchRoots.map(async (root) => {
+        const list: string[] = [];
+        await collectFiles(baseCwd, root, list, perRootLimit);
+        return list;
+      }),
+    ),
   ]);
+
+  const symbolHits = symbolLists.flat();
+  const chunks = chunkLists.flat();
+  const allFiles = [...new Set(fileLists.flat())];
 
   const fileMatches = allFiles
     .map((f) => relative(baseCwd, f).replace(/\\/g, "/"))
@@ -74,20 +91,30 @@ export async function runSearchSubagentQuery(
 
   const matches: LineHit[] = [];
   if (searchRe) {
-    for (const abs of allFiles) {
+    const SCAN_BATCH = 16;
+    for (let offset = 0; offset < allFiles.length; offset += SCAN_BATCH) {
       if (matches.length >= maxHits) break;
-      const body = await readFile(abs, "utf8").catch(() => "");
-      if (!body || body.length > 250_000) continue;
-      const lines = body.split(/\r?\n/);
-      const rel = relative(baseCwd, abs).replace(/\\/g, "/");
-      for (let i = 0; i < lines.length; i += 1) {
-        if (searchRe.test(lines[i]!)) {
-          matches.push({
-            file: rel,
-            line: i + 1,
-            preview: lines[i]!.trim().slice(0, 160),
-          });
-          if (matches.length >= maxHits) break;
+      const batch = allFiles.slice(offset, offset + SCAN_BATCH);
+      const bodies = await Promise.all(
+        batch.map(async (abs) => ({
+          abs,
+          body: await readFile(abs, "utf8").catch(() => ""),
+        })),
+      );
+      for (const { abs, body } of bodies) {
+        if (matches.length >= maxHits) break;
+        if (!body || body.length > 250_000) continue;
+        const lines = body.split(/\r?\n/);
+        const rel = relative(baseCwd, abs).replace(/\\/g, "/");
+        for (let i = 0; i < lines.length; i += 1) {
+          if (searchRe.test(lines[i]!)) {
+            matches.push({
+              file: rel,
+              line: i + 1,
+              preview: lines[i]!.trim().slice(0, 160),
+            });
+            if (matches.length >= maxHits) break;
+          }
         }
       }
     }
@@ -129,6 +156,8 @@ export function registerSearchSubagent(pi: ExtensionAPI, baseCwd: string): void 
       type: "object",
       properties: {
         query: { type: "string", description: "Keywords or symbol names to search across the codebase" },
+        queries: { type: "array", items: { type: "string" }, description: "Optional additional search angles to run in parallel" },
+        paths: { type: "array", items: { type: "string" }, description: "Optional subdirectories to scan in parallel" },
         pattern: { type: "string", description: "Optional exact regex pattern to match line contents" },
         maxHits: { type: "number", description: "Max line hits to return (default 25)" },
       },
@@ -139,7 +168,9 @@ export function registerSearchSubagent(pi: ExtensionAPI, baseCwd: string): void 
       if (!query) throw new Error("'query' is required.");
       const pattern = typeof params.pattern === "string" ? params.pattern : undefined;
       const maxHits = Math.max(1, Math.min(60, Number(params.maxHits ?? 25)));
-      const res = await runSearchSubagentQuery(baseCwd, query, pattern, maxHits);
+      const paths = Array.isArray(params.paths) ? params.paths.map((p) => String(p)) : undefined;
+      const queries = Array.isArray(params.queries) ? params.queries.map((q) => String(q)) : undefined;
+      const res = await runSearchSubagentQuery(baseCwd, query, pattern, maxHits, paths, queries);
       return {
         content: [
           {

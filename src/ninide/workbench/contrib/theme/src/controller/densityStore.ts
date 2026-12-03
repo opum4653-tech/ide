@@ -34,7 +34,7 @@ function load(): DensityName {
 
 function applyDensity(name: DensityName): void {
   const scale = DENSITY_SCALE[name];
-  document.body.style.zoom = scale === 1 ? "" : String(scale);
+  document.documentElement.style.setProperty("--wb-rem-scale", String(scale));
   document.documentElement.dataset.density = name;
 }
 

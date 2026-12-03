@@ -1,0 +1,32 @@
+[
+  {
+    "id": "1",
+    "title": "Add pure unified-diff formatter (tools/common/unifiedDiff.ts)",
+    "status": "done"
+  },
+  {
+    "id": "2",
+    "title": "Implement compare_files tool (tools/node/compareFilesTool.ts)",
+    "status": "done"
+  },
+  {
+    "id": "3",
+    "title": "Register tool: toolNames.ts, allTools.ts, parallel tool set",
+    "status": "done"
+  },
+  {
+    "id": "4",
+    "title": "Contribute in package.json (languageModelTools, toolSets) + package.nls.json",
+    "status": "done"
+  },
+  {
+    "id": "5",
+    "title": "Add unit test for the diff formatter",
+    "status": "done"
+  },
+  {
+    "id": "6",
+    "title": "Verify: formatter logic + JSON validity + syntax checks (full typecheck needs node_modules)",
+    "status": "done"
+  }
+]

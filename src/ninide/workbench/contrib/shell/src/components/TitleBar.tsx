@@ -6,6 +6,7 @@
 import logoMarkUrl from "@/assets/ninideLogo.svg";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
 import { getCurrentWindow, invoke, openOne } from "@ninide/platform/electron-api";
+import { IS_MACOS } from "@ninide/platform/platform";
 import { piCreateWorkspace, piListWorkspaces } from "@ninide/ui-contract/pi-client";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import {
@@ -143,6 +144,7 @@ export function TitleBar({
   actions?: ReactNode;
 }) {
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
+  const [maximized, setMaximized] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{
     left: number;
     top: number;
@@ -151,6 +153,30 @@ export function TitleBar({
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRefs = useRef<Partial<Record<MenuName, HTMLButtonElement | null>>>({});
   const menuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (IS_MACOS) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    const w = getCurrentWindow();
+    const syncMaximized = async () => {
+      try {
+        const next = await w.isMaximized();
+        if (active) setMaximized(Boolean(next));
+      } catch {
+        // Ignore bridge unavailability during early mount
+      }
+    };
+    void syncMaximized();
+    void w.onResized(syncMaximized).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const rememberEditable = (event: FocusEvent) => {
@@ -477,6 +503,52 @@ export function TitleBar({
       {actions && (
         <div className="titlebar__actions" data-ninide-nodrag>
           {actions}
+        </div>
+      )}
+
+      {!IS_MACOS && (
+        <div className="titlebar__window-controls" data-ninide-nodrag aria-label={`${APP_BRAND_NAME} window controls`}>
+          <button
+            type="button"
+            className="titlebar__window-btn"
+            aria-label="Minimize"
+            title="Minimize"
+            onClick={() => void win("minimize")}
+          >
+            <svg viewBox="0 0 10 10" aria-hidden="true">
+              <line x1="1" y1="5" x2="9" y2="5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="titlebar__window-btn"
+            aria-label={maximized ? "Restore" : "Maximize"}
+            title={maximized ? "Restore" : "Maximize"}
+            onClick={() => void win("maximize")}
+          >
+            {maximized ? (
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <rect x="2.5" y="1" width="6.5" height="6.5" />
+                <polyline points="1,3 1,9 7,9" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <rect x="1.5" y="1.5" width="7" height="7" />
+              </svg>
+            )}
+          </button>
+          <button
+            type="button"
+            className="titlebar__window-btn titlebar__window-btn--close"
+            aria-label="Close"
+            title="Close"
+            onClick={() => void win("close")}
+          >
+            <svg viewBox="0 0 10 10" aria-hidden="true">
+              <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" />
+              <line x1="8.5" y1="1.5" x2="1.5" y2="8.5" />
+            </svg>
+          </button>
         </div>
       )}
 

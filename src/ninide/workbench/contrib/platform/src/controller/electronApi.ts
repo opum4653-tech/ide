@@ -5,6 +5,9 @@
 
 import { PendingRpcChannel } from "@ninide/plugin-host/rpc-contract";
 import { createRendererLogger, type RendererLogger } from "@ninide/logging-renderer";
+import { recordRendererDiagnostic } from "./diagnosticsRecorder";
+
+export * from "./diagnosticsRecorder";
 
 export type UnlistenFn = () => void;
 
@@ -173,8 +176,20 @@ function getApi(): ElectronWindowApi {
 }
 
 export async function invoke<T = unknown>(channel: string, args?: unknown): Promise<T> {
+  const normalized = normalizeElectronChannel(channel);
+  const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   try {
-    return (await getApi().invoke(normalizeElectronChannel(channel), args)) as T;
+    const res = (await getApi().invoke(normalized, args)) as T;
+    const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
+    if (elapsed >= 4_000 && !normalized.startsWith("diagnostics:")) {
+      recordRendererDiagnostic({
+        level: "warn",
+        category: "ipc",
+        message: `Slow IPC invoke '${normalized}' completed in ${Math.round(elapsed)}ms`,
+        durationMs: Math.round(elapsed),
+      });
+    }
+    return res;
   } catch (e) {
 
     if (e instanceof Error && e.name === "ElectronBridgeUnavailable") {
@@ -182,6 +197,14 @@ export async function invoke<T = unknown>(channel: string, args?: unknown): Prom
     }
     const raw = e instanceof Error ? e.message : String(e);
     const stripped = raw.replace(/^Error invoking remote method '[^']+':\s*/i, "");
+    if (!normalized.startsWith("diagnostics:")) {
+      recordRendererDiagnostic({
+        level: "error",
+        category: "ipc",
+        message: `IPC '${normalized}' failed: ${stripped || raw}`,
+        stack: e instanceof Error ? e.stack : undefined,
+      });
+    }
     if (e instanceof Error) {
 
       const out = new Error(stripped || raw) as Error & Record<string, unknown>;

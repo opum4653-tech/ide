@@ -31,6 +31,7 @@ export { BuildingIcon } from "../icons/BuildingIcon";
 export { CableIcon } from "../icons/CableIcon";
 export { ChatBubbleIcon } from "../icons/ChatBubbleIcon";
 export { CloseIcon } from "../icons/CloseIcon";
+export { CopyIcon } from "../icons/CopyIcon";
 export { CheckBoldIcon } from "../icons/CheckBoldIcon";
 export { CheckIcon } from "../icons/CheckIcon";
 export { CheckinBubbleIcon } from "../icons/CheckinBubbleIcon";

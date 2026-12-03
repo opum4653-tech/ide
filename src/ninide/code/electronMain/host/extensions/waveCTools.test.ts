@@ -132,6 +132,7 @@ describe("Wave C: Debug/Forensics and Playwright Browser extensions", () => {
     try {
       const tools = collectTools(ninIDEBrowserTools({ cwd: root }));
       expect([...tools.keys()].sort()).toEqual([
+        "inAppBrowser",
         "webA11y",
         "webClick",
         "webConsole",

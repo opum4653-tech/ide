@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useState } from "react";
+import { ChevronDownIcon, CloseIcon, CopyIcon, RefreshCwIcon } from "../icons";
 import styles from "../styles/Toast.module.css";
 
 export interface ToastActionLike {
@@ -19,6 +21,90 @@ export interface ToastEntryLike {
   action?: ToastActionLike;
 }
 
+function ToastCard({
+  entry,
+  onDismiss,
+}: {
+  entry: ToastEntryLike;
+  onDismiss?: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const actionLabel = entry.action?.label ?? "";
+  const isRefreshAction = /reconnect|refresh|retry/i.test(actionLabel);
+
+  return (
+    <div
+      className={[
+        styles.toast,
+        entry.kind === "warning"
+          ? styles.warning
+          : entry.kind === "error"
+            ? styles.error
+            : styles.info,
+        expanded ? styles.toastExpanded : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      role="status"
+    >
+      <div className={styles.header}>
+        <span
+          className={expanded ? styles.messageExpanded : styles.message}
+          title={entry.message}
+        >
+          {entry.message}
+        </span>
+        <div className={styles.controls}>
+          {entry.action ? (
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                entry.action?.onClick();
+                onDismiss?.(entry.id);
+              }}
+              aria-label={entry.action.label}
+              title={entry.action.hint ? `${entry.action.label} (${entry.action.hint})` : entry.action.label}
+            >
+              {isRefreshAction ? (
+                <RefreshCwIcon size={13} aria-hidden="true" />
+              ) : (
+                <CopyIcon size={13} aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={() => onDismiss?.(entry.id)}
+            aria-label={`Dismiss notification: ${entry.message}`}
+            title="Close"
+          >
+            <CloseIcon size={13} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div className={styles.expandBar}>
+        <button
+          type="button"
+          className={styles.expandBtn}
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          aria-label={expanded ? "Collapse notification message" : "Expand notification message"}
+          title={expanded ? "Show less" : "Show full message"}
+        >
+          <ChevronDownIcon
+            size={12}
+            className={expanded ? styles.chevronUp : undefined}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Toast({
   message,
   entries,
@@ -28,63 +114,11 @@ export function Toast({
   entries?: ReadonlyArray<ToastEntryLike>;
   onDismiss?: (id: string) => void;
 }) {
-
   if (entries) {
     return (
       <div className={styles.stack} role="status" aria-live="polite">
-        {entries.map((e) => (
-          <div
-            key={e.id}
-            className={
-              styles.toast +
-              " " +
-              (e.kind === "warning"
-                ? styles.warning
-                : e.kind === "error"
-                  ? styles.error
-                  : styles.info)
-            }
-            role="status"
-          >
-            {null}
-            <button
-              type="button"
-              onClick={() => onDismiss?.(e.id)}
-              aria-label={`Dismiss notification: ${e.message}`}
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 8,
-                flex: "1 1 auto",
-                minWidth: 0,
-                padding: 0,
-                background: "none",
-                border: 0,
-                font: "inherit",
-                color: "inherit",
-                textAlign: "left",
-                cursor: "pointer",
-              }}
-            >
-              <span className={styles.message}>{e.message}</span>
-              <span aria-hidden="true" style={{ marginLeft: "auto", opacity: 0.6, lineHeight: 1 }}>×</span>
-            </button>
-            {e.action ? (
-              <button
-                type="button"
-                className={styles.action}
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  e.action?.onClick();
-                  onDismiss?.(e.id);
-                }}
-                aria-label={`${e.action.label}: ${e.message}`}
-              >
-                {e.action.label}
-                {e.action.hint ? <span className={styles.actionHint}>{e.action.hint}</span> : null}
-              </button>
-            ) : null}
-          </div>
+        {entries.map((entry) => (
+          <ToastCard key={entry.id} entry={entry} onDismiss={onDismiss} />
         ))}
       </div>
     );

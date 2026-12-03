@@ -114,6 +114,9 @@ export type AgentHostUiRequestValue =
 
 export interface AgentHostState {
   session: AgentSession | null;
+  resolveSession?: (sessionId?: string) => AgentSession | null;
+  setSessionBusy?: (sessionId: string, busy: boolean) => void;
+  hasBusySession?: () => boolean;
   cwd: string | null;
   model: Model<any> | undefined;
   sessionUnsubscribe: (() => void) | null;

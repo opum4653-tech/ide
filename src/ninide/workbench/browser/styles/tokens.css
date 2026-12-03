@@ -437,6 +437,17 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-font-sans: var(--wb-font);
 
   --wb-radius: var(--wb-radius-md);
+
+  --wb-diff-card-bg: var(--wb-palette-gray-1);
+  --wb-diff-header-bg: var(--wb-palette-gray-2);
+  --wb-diff-add-bg: color-mix(in srgb, var(--wb-status-success) 12%, transparent);
+  --wb-diff-add-gutter-bg: color-mix(in srgb, var(--wb-status-success) 18%, transparent);
+  --wb-diff-add-fg: var(--wb-status-success);
+  --wb-diff-del-bg: color-mix(in srgb, var(--wb-status-error) 12%, transparent);
+  --wb-diff-del-gutter-bg: color-mix(in srgb, var(--wb-status-error) 18%, transparent);
+  --wb-diff-del-fg: var(--wb-status-error);
+  --wb-diff-hunk-bg: var(--wb-palette-gray-3);
+  --wb-diff-line-num-fg: var(--wb-text-weak);
 }
 
 [data-theme=dark],
@@ -524,10 +535,21 @@ body.dark,
   --wb-quick-action-item-bg-hover: rgba(255, 255, 255, 0.14);
   --wb-quick-action-item-border-hover: rgba(255, 255, 255, 0.08);
   --wb-border-drag-indicator: var(--wb-color-text-brand-default);
+
+  --wb-diff-card-bg: var(--wb-palette-gray-1);
+  --wb-diff-header-bg: var(--wb-palette-gray-2);
+  --wb-diff-add-bg: color-mix(in srgb, var(--wb-palette-green-5) 16%, transparent);
+  --wb-diff-add-gutter-bg: color-mix(in srgb, var(--wb-palette-green-5) 22%, transparent);
+  --wb-diff-add-fg: var(--wb-palette-green-7);
+  --wb-diff-del-bg: color-mix(in srgb, var(--wb-palette-red-7) 18%, transparent);
+  --wb-diff-del-gutter-bg: color-mix(in srgb, var(--wb-palette-red-7) 25%, transparent);
+  --wb-diff-del-fg: var(--wb-palette-red-9);
+  --wb-diff-hunk-bg: var(--wb-palette-gray-2);
+  --wb-diff-line-num-fg: var(--wb-color-text-tertiary);
 }
 
 :root {
-
+  --ob-titlebar-height: 32px;
   --wb-rem-scale: 1;
   --wb-spacing-0: 0;
   --wb-spacing-1: 2px;
@@ -816,8 +838,12 @@ body.dark,
   }
 }
 
-body {
-  zoom: var(--wb-rem-scale, 1);
+:root[data-density="compact"] {
+  font-size: 14px;
+}
+
+:root[data-density="relaxed"] {
+  font-size: 17px;
 }
 
 :root[data-reduce-motion="true"] *,

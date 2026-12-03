@@ -7,11 +7,12 @@
 
 import { DropdownMenu } from "@ninide/ui-primitives";
 import { shortModelLabel } from "@ninide/ui-shared";
-import { ChevronDown, Check, Settings2, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Check, Settings2, Search } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
 import { positionPickerMenu, type PickerMenuPosition } from "../controller/pickerMenuLayout";
+import { getContextViewMaxHeight } from "@ninide/base/layout";
 
 export type CapabilityHint = "vision" | "tools" | "reasoning" | "json_mode" | "streaming";
 
@@ -57,6 +58,15 @@ export function inferCapabilities(m: ModelOption): CapabilityHint[] {
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
+const EFFORT_TIERS: ReadonlyArray<{ id: ThinkingLevel; label: string }> = [
+  { id: "off", label: "Off" },
+  { id: "minimal", label: "Minimal" },
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High" },
+  { id: "xhigh", label: "XHigh" },
+];
+
 const EMPTY_LABEL = "No models configured";
 const MODEL_MENU_MAX_HEIGHT = 12 * 22;
 
@@ -68,9 +78,11 @@ function ModelSelectorMenuContent({
   autoModeAvailable,
   activeIndex,
   maxHeight,
+  thinkingLevel,
   onSelect,
   onToggleAutoMode,
   onOpenSettings,
+  onThinkingChange,
   onActiveIndexChange,
 }: {
   menuId: string;
@@ -80,15 +92,54 @@ function ModelSelectorMenuContent({
   autoModeAvailable: boolean;
   activeIndex: number;
   maxHeight?: number;
+  thinkingLevel?: ThinkingLevel;
   onSelect: (index: number) => void;
   onToggleAutoMode?: () => void;
   onOpenSettings?: () => void;
+  onThinkingChange?: (level: ThinkingLevel) => void;
   onActiveIndexChange: (index: number) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const scrollableRef = useRef<DomScrollableElement | null>(null);
+  const flyoutRef = useRef<HTMLDivElement>(null);
   const [listElement, setListElement] = useState<HTMLUListElement | null>(null);
+  const [hoveredEffort, setHoveredEffort] = useState<{
+    optionIndex: number;
+    anchorLeft: number;
+    anchorRight: number;
+    anchorTop: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listMaxHeight = maxHeight ? Math.max(120, maxHeight - 44) : 216;
+
+  useLayoutEffect(() => {
+    const flyout = flyoutRef.current;
+    if (!flyout || !hoveredEffort) return;
+    const rect = flyout.getBoundingClientRect();
+    const maxBottom = window.innerHeight - 36;
+    const clampedTop = Math.max(8, Math.min(hoveredEffort.anchorTop, maxBottom - rect.height));
+    const preferRight = hoveredEffort.anchorRight + 6 + rect.width <= window.innerWidth - 8;
+    const clampedLeft = preferRight
+      ? hoveredEffort.anchorRight + 6
+      : Math.max(8, hoveredEffort.anchorLeft - rect.width - 6);
+    if (clampedTop !== hoveredEffort.top || clampedLeft !== hoveredEffort.left) {
+      setHoveredEffort((prev) => (prev ? { ...prev, top: clampedTop, left: clampedLeft } : null));
+    }
+  }, [hoveredEffort]);
+
+  const scheduleCloseFlyout = () => {
+    if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
+    hoverCloseTimer.current = setTimeout(() => setHoveredEffort(null), 140);
+  };
+  const cancelCloseFlyout = () => {
+    if (hoverCloseTimer.current) {
+      clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+  };
+  useEffect(() => () => cancelCloseFlyout(), []);
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -161,13 +212,13 @@ function ModelSelectorMenuContent({
                   aria-selected={autoMode}
                   aria-describedby={autoMode ? `${menuId}-auto-info` : undefined}
                   className={
-                    "model-selector__item model-selector__auto-item" +
-                    (activeIndex === 0 ? " model-selector__item--focused" : "")
+                    "ninide-dropdown__item model-selector__auto-item" +
+                    (activeIndex === 0 ? " ninide-dropdown__item--active model-selector__item--focused" : "")
                   }
                   onMouseEnter={() => onActiveIndexChange(0)}
                   onClick={onToggleAutoMode}
                 >
-                  <span className="model-selector__item-label">Auto</span>
+                  <span className="ninide-dropdown__item-label">Auto</span>
                   <span
                     className={
                       "model-selector__toggle" +
@@ -219,24 +270,46 @@ function ModelSelectorMenuContent({
                   role="presentation"
                   style={{ display: "contents" }}
                 >
-                  {showDivider && <div className="model-selector__divider" role="separator" />}
+                  {showDivider && <div className="ninide-dropdown__divider" role="separator" />}
                   <div
                     id={`${menuId}-opt-${optionIndex}`}
                     role="option"
                     data-option-index={optionIndex}
                     aria-selected={isActive}
                     className={
-                      "model-selector__item" +
-                      (isFocused ? " model-selector__item--focused" : "")
+                      "ninide-dropdown__item" +
+                      (isFocused ? " ninide-dropdown__item--active model-selector__item--focused" : "")
                     }
-                    onMouseEnter={() => onActiveIndexChange(optionIndex)}
+                    onMouseEnter={(e) => {
+                      onActiveIndexChange(optionIndex);
+                      if (onThinkingChange) {
+                        cancelCloseFlyout();
+                        const itemRect = e.currentTarget.getBoundingClientRect();
+                        const menuRect = e.currentTarget.closest(".model-selector__menu")?.getBoundingClientRect() ?? itemRect;
+                        const preferRight = menuRect.right + 120 <= window.innerWidth - 8;
+                        setHoveredEffort({
+                          optionIndex,
+                          anchorLeft: menuRect.left,
+                          anchorRight: menuRect.right,
+                          anchorTop: itemRect.top,
+                          left: preferRight ? menuRect.right + 6 : Math.max(8, menuRect.left - 118),
+                          top: Math.max(8, Math.min(itemRect.top, window.innerHeight - 190)),
+                        });
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      if (onThinkingChange) scheduleCloseFlyout();
+                    }}
                     onClick={() => onSelect(optionIndex)}
                   >
                     <div className="model-selector__item-main">
-                      <span className="model-selector__item-label">
+                      <span className="ninide-dropdown__item-label">
                         {model.label || model.id}
                       </span>
-                      {isActive && <Check size={14} className="model-selector__check" />}
+                      {isActive && <Check size={12} className="model-selector__check" />}
+                      {onThinkingChange && (
+                        <ChevronRight size={11} className="model-selector__subarrow" aria-hidden="true" />
+                      )}
                     </div>
                   </div>
                 </li>
@@ -244,6 +317,47 @@ function ModelSelectorMenuContent({
             })}
           </>,
           listElement,
+        )}
+      {onThinkingChange && hoveredEffort &&
+        createPortal(
+          <div
+            ref={flyoutRef}
+            className="ninide-dropdown model-selector__effort-flyout"
+            style={{
+              position: "fixed",
+              left: hoveredEffort.left,
+              top: hoveredEffort.top,
+              maxHeight: Math.min(220, getContextViewMaxHeight(window.innerHeight, 8)),
+            }}
+            role="menu"
+            aria-label="Thinking effort"
+            onMouseEnter={cancelCloseFlyout}
+            onMouseLeave={scheduleCloseFlyout}
+          >
+            <div className="model-selector__effort-title">Thinking Effort</div>
+            {EFFORT_TIERS.map((tier) => {
+              const chosen = (thinkingLevel ?? "medium") === tier.id;
+              return (
+                <button
+                  key={tier.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={chosen}
+                  className="ninide-dropdown__item"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onThinkingChange(tier.id);
+                    onSelect(hoveredEffort.optionIndex);
+                    setHoveredEffort(null);
+                  }}
+                >
+                  <span className="ninide-dropdown__item-label">{tier.label}</span>
+                  {chosen && <Check size={12} className="model-selector__check" />}
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
         )}
     </>
   );
@@ -266,6 +380,8 @@ export function ModelSelector({
   autoMode = false,
   onAutoModeChange,
   onOpenSettings,
+  thinkingLevel,
+  onThinkingChange,
 }: {
   modelId?: string;
   models: ModelOption[];
@@ -273,6 +389,8 @@ export function ModelSelector({
   autoMode?: boolean;
   onAutoModeChange?: (enabled: boolean) => void | Promise<void>;
   onOpenSettings?: () => void;
+  thinkingLevel?: ThinkingLevel;
+  onThinkingChange?: (level: ThinkingLevel) => void;
 }) {
   const baseId = useId();
   const menuId = `${baseId}-menu`;
@@ -534,8 +652,8 @@ export function ModelSelector({
         onKeyDown={onMenuKey}
         menuRef={menuRef}
       >
-          <div className="model-selector__search">
-            <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+          <div className="ninide-dropdown__search model-selector__search">
+            <Search size={11} strokeWidth={1.75} aria-hidden="true" />
             <input
               type="text"
               value={query}
@@ -554,6 +672,7 @@ export function ModelSelector({
             autoModeAvailable={autoModeAvailable}
             activeIndex={activeIndex}
             maxHeight={menuPosition?.maxHeight}
+            thinkingLevel={thinkingLevel}
             onSelect={selectIndex}
             onToggleAutoMode={
               onAutoModeChange
@@ -568,6 +687,7 @@ export function ModelSelector({
                   }
                 : undefined
             }
+            onThinkingChange={onThinkingChange}
             onActiveIndexChange={setActiveIndex}
           />
       </DropdownMenu>

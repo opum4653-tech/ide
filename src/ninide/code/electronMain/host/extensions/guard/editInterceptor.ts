@@ -40,7 +40,7 @@ export function resolveExactOldTextSlice(currentContent: string, oldText: string
 }
 
 export function registerEditHealingInterceptor(pi: ExtensionAPI, baseCwd: string): void {
-  pi.on("tool_call", async (event) => {
+  pi.on("tool_call", async (event, ctx) => {
     if (event.toolName !== "edit" || !event.input || typeof event.input !== "object") {
       return undefined;
     }
@@ -52,7 +52,8 @@ export function registerEditHealingInterceptor(pi: ExtensionAPI, baseCwd: string
       return undefined;
     }
     try {
-      const absPath = resolveToolPath(baseCwd, rawPath);
+      const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const absPath = resolveToolPath(activeCwd, rawPath);
       if (!existsSync(absPath)) return undefined;
       const content = await readFile(absPath, "utf8");
       const resolved = resolveExactOldTextSlice(content, oldText);

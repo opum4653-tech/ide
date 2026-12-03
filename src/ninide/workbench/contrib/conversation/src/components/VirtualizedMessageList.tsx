@@ -11,7 +11,6 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -94,11 +93,8 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
   const items = virtualizer.getVirtualItems();
 
   const followingRef = useRef(true);
-  const [, forceRender] = useState(0);
   const setFollowing = useCallback((value: boolean) => {
-    if (followingRef.current === value) return;
     followingRef.current = value;
-    forceRender((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -106,11 +102,7 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
     if (!el) return;
     const update = () => {
       const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
-      const isAtBottom = distance <= FOLLOW_TOLERANCE_PX;
-      if (followingRef.current !== isAtBottom) {
-        followingRef.current = isAtBottom;
-        forceRender((n) => n + 1);
-      }
+      followingRef.current = distance <= FOLLOW_TOLERANCE_PX;
     };
     update();
     el.addEventListener("scroll", update, { passive: true });
@@ -176,11 +168,14 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
 
   useImperativeHandle(handleRef, () => handle, [handle]);
 
-  const containerStyle: CSSProperties = {
-    height: `${totalSize}px`,
-    width: "100%",
-    position: "relative",
-  };
+  const containerStyle: CSSProperties = useMemo(
+    () => ({
+      height: `${totalSize}px`,
+      width: "100%",
+      position: "relative",
+    }),
+    [totalSize],
+  );
 
   return (
     <div className="chatview__inner chatview__inner--virtualized" style={containerStyle}>

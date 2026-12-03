@@ -316,9 +316,24 @@ class MarkdownErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, _info: ErrorInfo) {
+  componentDidCatch(error: Error, info: ErrorInfo) {
     this.setState((prev) => ({ errorCount: prev.errorCount + 1 }));
     console.warn("[Markdown] DOM reconciliation error caught:", error.message);
+    try {
+      const api = (window as Window & { api?: { apiVersion?: number; invoke?: (c: string, args?: unknown) => Promise<unknown> } }).api;
+      if (api?.apiVersion === 1 && typeof api.invoke === "function") {
+        void api.invoke("diagnostics:record", {
+          entries: [{
+            level: "warn",
+            category: "renderer",
+            message: `[MarkdownErrorBoundary] ${error.message}`,
+            stack: `${error.stack ?? ""}\n${info.componentStack ?? ""}`,
+          }],
+        }).catch(() => undefined);
+      }
+    } catch {
+      // ignore
+    }
   }
 
   componentDidUpdate(prevProps: BoundaryProps) {

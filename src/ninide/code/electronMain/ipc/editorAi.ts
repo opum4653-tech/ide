@@ -9,8 +9,14 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import { setActiveEditorContext } from "../host/extensions/context/envSnapshot";
-import { listFileSnapshots } from "../host/hostModules/rewindSnapshot";
+import { listFileSnapshots, sameSnapshotPath } from "../host/hostModules/rewindSnapshot";
 import { registerIpcChannel } from "./channelRouter";
+
+type RestoreSingleFileFn = (
+  sessionId: string,
+  filePath: string,
+  options?: { cwd?: string; toolCallIds?: readonly string[] },
+) => Promise<{ ok: boolean; restored: boolean; deleted: boolean; path?: string }>;
 
 function gitShowText(cwd: string, spec: string): Promise<string | null> {
   return new Promise((resolvePromise) => {
@@ -28,6 +34,7 @@ let editorAiChannelRegistered = false;
 export function registerEditorAiIpcChannel(
   resolveCwd: () => string,
   resolveSessionId: () => string | undefined,
+  restoreSingleFile?: RestoreSingleFileFn,
 ): void {
   if (editorAiChannelRegistered) return;
   editorAiChannelRegistered = true;
@@ -48,8 +55,8 @@ export function registerEditorAiIpcChannel(
         const sid = arg?.sessionId || resolveSessionId() || "";
         const target = String(arg?.path ?? "");
         const abs = isAbsolute(target) ? resolve(target) : resolve(resolveCwd(), target);
-        const snapshots = sid ? (await listFileSnapshots(sid)).filter((s) => resolve(s.path) === abs) : [];
-        const baseline = snapshots[0];
+        const snapshots = sid ? (await listFileSnapshots(sid)).filter((s) => sameSnapshotPath(s.path, abs)) : [];
+        const baseline = snapshots.length > 0 ? snapshots[snapshots.length - 1] : undefined;
         const before = baseline ? (baseline.exists ? baseline.content ?? "" : "") : "";
         const after = existsSync(abs) ? await readFile(abs, "utf8").catch(() => "") : "";
         return {
@@ -66,8 +73,15 @@ export function registerEditorAiIpcChannel(
         const target = String(arg?.path ?? "");
         const abs = isAbsolute(target) ? resolve(target) : resolve(resolveCwd(), target);
         if (!sid) throw new Error("No active sessionId to resolve file baseline.");
-        const snapshots = (await listFileSnapshots(sid)).filter((s) => resolve(s.path) === abs);
-        const earliest = snapshots[0];
+        if (restoreSingleFile) {
+          const restored = await restoreSingleFile(sid, abs);
+          if (!restored.ok) {
+            throw new Error(`No pre-edit baseline snapshot recorded for ${abs}`);
+          }
+          return { ok: true, path: restored.path ?? abs, restoredExistence: !restored.deleted };
+        }
+        const snapshots = (await listFileSnapshots(sid)).filter((s) => sameSnapshotPath(s.path, abs));
+        const earliest = snapshots.length > 0 ? snapshots[snapshots.length - 1] : undefined;
         if (!earliest) {
           throw new Error(`No pre-edit baseline snapshot recorded for ${abs}`);
         }

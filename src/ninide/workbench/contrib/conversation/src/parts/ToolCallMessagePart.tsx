@@ -13,6 +13,7 @@ export function ToolCallMessagePart(props: MessagePartRenderProps) {
     <ToolCallCard
       tc={tc}
       onOpen={(t) => props.onOpenTool?.(t.toolCallId)}
+      onToast={props.onToast}
     />
   );
 }

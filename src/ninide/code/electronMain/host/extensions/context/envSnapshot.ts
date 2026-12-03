@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildWorkspaceRepoMap } from "../../../ipc/repomap";
+import { getWorkspaceAnalysisStatus } from "../../../workspace/projectAnalyzer";
 import { formatLiveTerminalStateBlock } from "../terminal/terminalState";
 
 export interface ActiveEditorContext {
@@ -119,7 +120,12 @@ async function cachedTopRepoMap(cwd: string): Promise<string> {
     return cachedRepoSummary.text;
   }
   try {
-    const res = await buildWorkspaceRepoMap(cwd, 15);
+    const res = await Promise.race([
+      buildWorkspaceRepoMap(cwd, 15, { fast: true, maxWalkFiles: 220, deadlineMs: 1_000 }),
+      new Promise<{ files: Array<{ file: string }> }>((resolveTimeout) => {
+        setTimeout(() => resolveTimeout({ files: [] }), 1_100);
+      }),
+    ]);
     const lines = res.files.slice(0, 12).map((f) => `- ${f.file}`);
     const text = lines.join("\n");
     cachedRepoSummary = { cwd, text, at: now };
@@ -141,6 +147,7 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
     readPackageSummary(cwd),
   ]);
   const editor = getActiveEditorContext();
+  const analyzed = getWorkspaceAnalysisStatus(cwd);
 
   const lines: string[] = [
     `<environment>`,
@@ -148,6 +155,10 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
     `os: ${process.platform} (${process.arch}), node: ${process.version}`,
     `stack: ${stacks.join(", ") || "Generic"}`,
   ];
+  if (analyzed.phase === "analyzed") {
+    const langSummary = analyzed.languages.slice(0, 4).map((l) => `${l.name}:${l.count}`).join(", ");
+    lines.push(`analyzedProject: ${analyzed.projectName} (${analyzed.fileCount} files across ${analyzed.dirCount} dirs${langSummary ? `; ${langSummary}` : ""})`);
+  }
   if (pkg) {
     if (pkg.name) lines.push(`projectName: ${pkg.name}`);
     if (pkg.frameworks.length > 0) lines.push(`frameworks: ${pkg.frameworks.join(", ")}`);

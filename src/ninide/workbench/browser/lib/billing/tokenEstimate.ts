@@ -3,27 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { countTokens } from "@ninide/base";
 import type { ChatMessage } from "@ninide/ui-state/session-store";
 
 export function estimateTextTokens(text: string): number {
-  if (!text) return 0;
-  let tokens = 0;
-   
-  const cjk = text.match(/[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/g);
-  if (cjk) tokens += cjk.length;
-   
-  const latin = text.replace(/[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/g, " ");
-  const words = latin.split(/\s+/).filter(Boolean);
-   
-  tokens += words.reduce((s, w) => s + wordTokens(w), 0);
-  return Math.ceil(tokens);
-}
-
-function wordTokens(word: string): number {
-  const clean = word.replace(/[^\p{L}\p{N}]+/gu, "");
-  if (!clean) return 0;
-  if (clean.length <= 6) return 1;
-  return Math.ceil(clean.length / 4);
+  return countTokens(text);
 }
 
 export function estimateMessageTokens(message: ChatMessage): number {

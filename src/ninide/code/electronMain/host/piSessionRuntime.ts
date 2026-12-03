@@ -31,10 +31,20 @@ export interface PiSessionRuntimeDisposeOptions {
   abort?: boolean;
 }
 
+interface PooledSessionEntry {
+  session: AgentSession;
+  unsubscribe: (() => void) | null;
+  lastActiveAt: number;
+  busy: boolean;
+}
+
+const MAX_CONCURRENT_SESSIONS = 6;
+
 export class PiSessionRuntime {
   private readonly factory: PiSessionRuntimeFactory;
   private hostBridge: BindCoreHostFunctions | null;
   private current: AgentSession | null = null;
+  private readonly sessions = new Map<string, PooledSessionEntry>();
   private unsubscribe: (() => void) | null = null;
   private eventHandler: PiSessionEventHandler | null = null;
   private generation = 0;
@@ -48,6 +58,30 @@ export class PiSessionRuntime {
     return this.current;
   }
 
+  getSession(sessionId?: string): AgentSession | null {
+    if (!sessionId) return this.current;
+    return this.sessions.get(sessionId)?.session ?? (this.current?.sessionId === sessionId ? this.current : null);
+  }
+
+  setBusy(sessionId: string, busy: boolean): void {
+    const entry = this.sessions.get(sessionId);
+    if (entry) {
+      entry.busy = busy;
+      entry.lastActiveAt = Date.now();
+    }
+  }
+
+  hasBusySession(): boolean {
+    for (const entry of this.sessions.values()) {
+      if (entry.busy) return true;
+    }
+    return false;
+  }
+
+  listSessionIds(): string[] {
+    return Array.from(this.sessions.keys());
+  }
+
   get sessionId(): string | undefined {
     return this.current?.sessionId;
   }
@@ -56,47 +90,92 @@ export class PiSessionRuntime {
     return this.generation;
   }
 
+  private registerSession(session: AgentSession): void {
+    const entry: PooledSessionEntry = {
+      session,
+      unsubscribe: null,
+      lastActiveAt: Date.now(),
+      busy: false,
+    };
+    this.sessions.set(session.sessionId, entry);
+    this.bindCoreFor(session);
+    if (this.eventHandler) {
+      this.attachEntry(entry, this.eventHandler);
+    }
+    void this.evictIdleIfNeeded();
+  }
+
+  private async evictIdleIfNeeded(): Promise<void> {
+    if (this.sessions.size <= MAX_CONCURRENT_SESSIONS) return;
+    const candidates = Array.from(this.sessions.entries())
+      .filter(([id, entry]) => !entry.busy && entry.session !== this.current && id !== this.current?.sessionId)
+      .sort((a, b) => a[1].lastActiveAt - b[1].lastActiveAt);
+    while (this.sessions.size > MAX_CONCURRENT_SESSIONS && candidates.length > 0) {
+      const [evictId, entry] = candidates.shift()!;
+      this.sessions.delete(evictId);
+      entry.unsubscribe?.();
+      try {
+        await entry.session.abort();
+      } catch {
+        // ignore abort error during LRU eviction
+      }
+      entry.session.dispose();
+    }
+  }
+
   async create(options: CreateAgentSessionOptions): Promise<AgentSession> {
-    if (this.current) {
+    if (this.current && !this.sessions.has(this.current.sessionId)) {
       throw new Error("pi-session-runtime: session is already active");
     }
     const created = await this.factory.create(options);
     this.current = created.session;
     this.generation += 1;
-    this.bindCoreIfReady();
+    this.registerSession(created.session);
     return created.session;
   }
 
   async replace(options: CreateAgentSessionOptions): Promise<AgentSession> {
+    const requestedId = (options.sessionManager as { getSessionId?: () => string } | undefined)?.getSessionId?.();
+    if (requestedId) {
+      const existing = this.sessions.get(requestedId);
+      if (existing) {
+        existing.lastActiveAt = Date.now();
+        this.current = existing.session;
+        this.generation += 1;
+        this.bindCoreFor(existing.session);
+        return existing.session;
+      }
+    }
+
     const created = await this.factory.create(options);
-    const previous = this.current;
-    this.unsubscribe?.();
-    this.unsubscribe = null;
     this.current = created.session;
     this.generation += 1;
-    this.bindCoreIfReady();
-    if (this.eventHandler) this.attach(this.eventHandler);
-    if (previous) {
-      try {
-        await previous.abort();
-      } catch {
-         
-      }
-      previous.dispose();
-    }
+    this.registerSession(created.session);
     return created.session;
   }
 
-  bindCoreIfReady(): void {
-    if (!this.hostBridge || !this.current) return;
+  private bindCoreFor(session: AgentSession): void {
+    if (!this.hostBridge) return;
     try {
-      bindCoreForSession(this.current.extensionRunner, this.hostBridge);
+      bindCoreForSession(session.extensionRunner, this.hostBridge);
     } catch (error) {
-
       console.warn(
         "[pi-session-runtime] bindCore failed; runner keeps default stubs:",
         error,
       );
+    }
+  }
+
+  bindCoreIfReady(): void {
+    if (!this.hostBridge) return;
+    if (this.sessions.size > 0) {
+      for (const entry of this.sessions.values()) {
+        this.bindCoreFor(entry.session);
+      }
+      return;
+    }
+    if (this.current) {
+      this.bindCoreFor(this.current);
     }
   }
 
@@ -106,52 +185,74 @@ export class PiSessionRuntime {
   }
 
   subscribe(handler: PiSessionEventHandler): () => void {
-    if (!this.current) throw new Error("pi-session-runtime: session is not initialized");
+    if (!this.current && this.sessions.size === 0) {
+      throw new Error("pi-session-runtime: session is not initialized");
+    }
     this.unsubscribe?.();
     this.eventHandler = handler;
-    this.attach(handler);
-    return () => {
+    for (const entry of this.sessions.values()) {
+      this.attachEntry(entry, handler);
+    }
+    const unsubAll = () => {
       if (this.eventHandler !== handler) return;
-      this.unsubscribe?.();
+      for (const entry of this.sessions.values()) {
+        entry.unsubscribe?.();
+        entry.unsubscribe = null;
+      }
       this.unsubscribe = null;
       this.eventHandler = null;
     };
+    this.unsubscribe = unsubAll;
+    return unsubAll;
   }
 
-  private attach(handler: PiSessionEventHandler): void {
-    const session = this.current;
-    if (!session) return;
-    const generation = this.generation;
+  private attachEntry(entry: PooledSessionEntry, handler: PiSessionEventHandler): void {
+    entry.unsubscribe?.();
+    const { session } = entry;
     const unsubscribe = session.subscribe((event) => {
-      if (this.current !== session || this.generation !== generation) return;
+      if (!this.sessions.has(session.sessionId)) return;
       handler(event, session);
     });
     let active = true;
-    let unsubscribeOnce: () => void;
-    unsubscribeOnce = () => {
+    entry.unsubscribe = () => {
       if (!active) return;
       active = false;
       unsubscribe();
-      if (this.unsubscribe === unsubscribeOnce) this.unsubscribe = null;
+      if (entry.unsubscribe) entry.unsubscribe = null;
     };
-    this.unsubscribe = unsubscribeOnce;
   }
 
   async dispose(options: PiSessionRuntimeDisposeOptions = {}): Promise<void> {
-    const session = this.current;
-    if (!session) return;
+    const entries = Array.from(this.sessions.values());
+    this.sessions.clear();
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.eventHandler = null;
+    const fallbackCurrent = this.current;
     this.current = null;
     this.generation += 1;
-    if (options.abort !== false) {
-      try {
-        await session.abort();
-      } catch {
-         
+
+    for (const entry of entries) {
+      entry.unsubscribe?.();
+      if (options.abort !== false) {
+        try {
+          await entry.session.abort();
+        } catch {
+          // ignore abort error
+        }
       }
+      entry.session.dispose();
     }
-    session.dispose();
+
+    if (fallbackCurrent && !entries.some((e) => e.session === fallbackCurrent)) {
+      if (options.abort !== false) {
+        try {
+          await fallbackCurrent.abort();
+        } catch {
+          // ignore
+        }
+      }
+      fallbackCurrent.dispose();
+    }
   }
 }

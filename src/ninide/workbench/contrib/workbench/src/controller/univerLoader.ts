@@ -26,18 +26,18 @@ let docRuntime: Promise<UniverDocRuntime> | null = null;
 export function loadUniverSheet(): Promise<UniverSheetRuntime> {
   if (!sheetRuntime) {
     sheetRuntime = (async () => {
-      const [{ createUniver, LocaleType, mergeLocales }, { UniverSheetsCorePreset }, zhCN] =
+      const [{ createUniver, LocaleType, mergeLocales }, { UniverSheetsCorePreset }, enUS] =
         await Promise.all([
           import("@univerjs/presets"),
           import("@univerjs/preset-sheets-core"),
-          import("@univerjs/preset-sheets-core/locales/zh-CN"),
+          import("@univerjs/preset-sheets-core/locales/en-US"),
           import("@univerjs/preset-sheets-core/lib/index.css"),
         ]);
       return {
         create(container, workbookData) {
           const handle = createUniver({
-            locale: LocaleType.ZH_CN,
-            locales: { [LocaleType.ZH_CN]: mergeLocales(zhCN.default ?? zhCN) },
+            locale: LocaleType.EN_US,
+            locales: { [LocaleType.EN_US]: mergeLocales(enUS.default ?? enUS) },
             presets: [UniverSheetsCorePreset({ container })],
           }) as unknown as UniverHandle;
           handle.univerAPI.createWorkbook?.(workbookData);
@@ -52,18 +52,18 @@ export function loadUniverSheet(): Promise<UniverSheetRuntime> {
 export function loadUniverDoc(): Promise<UniverDocRuntime> {
   if (!docRuntime) {
     docRuntime = (async () => {
-      const [{ createUniver, LocaleType, mergeLocales }, { UniverDocsCorePreset }, zhCN] =
+      const [{ createUniver, LocaleType, mergeLocales }, { UniverDocsCorePreset }, enUS] =
         await Promise.all([
           import("@univerjs/presets"),
           import("@univerjs/preset-docs-core"),
-          import("@univerjs/preset-docs-core/locales/zh-CN"),
+          import("@univerjs/preset-docs-core/locales/en-US"),
           import("@univerjs/preset-docs-core/lib/index.css"),
         ]);
       return {
         create(container, documentData) {
           const handle = createUniver({
-            locale: LocaleType.ZH_CN,
-            locales: { [LocaleType.ZH_CN]: mergeLocales(zhCN.default ?? zhCN) },
+            locale: LocaleType.EN_US,
+            locales: { [LocaleType.EN_US]: mergeLocales(enUS.default ?? enUS) },
             presets: [UniverDocsCorePreset({ container })],
           }) as unknown as UniverHandle;
           handle.univerAPI.createUniverDoc?.(documentData);

@@ -7,6 +7,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type * as TS from "typescript";
+import { beginDiagnosticSpan, endDiagnosticSpan } from "../../../diagnostics/flightRecorder";
 
 export type TsNamespace = typeof TS;
 
@@ -53,62 +54,74 @@ export function createWorkspaceTsContext(baseCwd: string, entryFile?: string): W
     return existing;
   }
 
-  let fileNames: string[] = [];
-  let options: TS.CompilerOptions = {
-    target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    allowJs: true,
-    checkJs: false,
-    jsx: ts.JsxEmit.ReactJSX,
-    noEmit: true,
-  };
+  const spanId = beginDiagnosticSpan("ast.createWorkspaceTsContext", { detail: cacheKey });
+  try {
+    let fileNames: string[] = [];
+    let options: TS.CompilerOptions = {
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowJs: true,
+      checkJs: false,
+      jsx: ts.JsxEmit.ReactJSX,
+      noEmit: true,
+    };
 
-  if (configPath) {
-    const raw = ts.readConfigFile(configPath, ts.sys.readFile);
-    if (!raw.error) {
-      const parsed = ts.parseJsonConfigFileContent(raw.config, ts.sys, dirname(configPath));
-      fileNames = parsed.fileNames;
-      options = { ...parsed.options, noEmit: true };
-    }
-  }
-
-  if (entryFile) {
-    const absEntry = isAbsolute(entryFile) ? resolve(entryFile) : resolve(baseCwd, entryFile);
-    if (!fileNames.some((f) => resolve(f) === absEntry)) {
-      fileNames = [...fileNames, absEntry];
-    }
-  }
-
-  const host: TS.LanguageServiceHost = {
-    getScriptFileNames: () => fileNames,
-    getScriptVersion: (fileName) => {
-      try {
-        return String(Math.floor(statSync(fileName).mtimeMs));
-      } catch {
-        return "0";
+    if (configPath) {
+      const raw = ts.readConfigFile(configPath, ts.sys.readFile);
+      if (!raw.error) {
+        const parsed = ts.parseJsonConfigFileContent(raw.config, ts.sys, dirname(configPath));
+        fileNames = parsed.fileNames.slice(0, 2500);
+        options = { ...parsed.options, noEmit: true };
       }
-    },
-    getScriptSnapshot: (fileName) => {
-      if (!existsSync(fileName)) return undefined;
-      return ts.ScriptSnapshot.fromString(readFileSync(fileName, "utf8"));
-    },
-    getCurrentDirectory: () => (configPath ? dirname(configPath) : baseCwd),
-    getCompilationSettings: () => options,
-    getDefaultLibFileName: (opts) => ts.getDefaultLibFilePath(opts),
-    fileExists: ts.sys.fileExists,
-    readFile: ts.sys.readFile,
-    readDirectory: ts.sys.readDirectory,
-    directoryExists: ts.sys.directoryExists,
-    getDirectories: ts.sys.getDirectories,
-  };
+    }
 
-  const service = ts.createLanguageService(host, ts.createDocumentRegistry());
-  const program = service.getProgram();
-  if (!program) throw new Error("Failed to construct TypeScript program.");
-  const ctx: WorkspaceTsContext = { ts, service, program, configPath };
-  cachedContexts.set(cacheKey, ctx);
-  return ctx;
+    if (entryFile) {
+      const absEntry = isAbsolute(entryFile) ? resolve(entryFile) : resolve(baseCwd, entryFile);
+      if (!fileNames.some((f) => resolve(f) === absEntry)) {
+        fileNames = [...fileNames, absEntry];
+      }
+    }
+
+    const host: TS.LanguageServiceHost = {
+      getScriptFileNames: () => fileNames,
+      getScriptVersion: (fileName) => {
+        try {
+          return String(Math.floor(statSync(fileName).mtimeMs));
+        } catch {
+          return "0";
+        }
+      },
+      getScriptSnapshot: (fileName) => {
+        if (!existsSync(fileName)) return undefined;
+        try {
+          if (!/\.d\.ts$/i.test(fileName) && statSync(fileName).size > 512_000) return undefined;
+          return ts.ScriptSnapshot.fromString(readFileSync(fileName, "utf8"));
+        } catch {
+          return undefined;
+        }
+      },
+      getCurrentDirectory: () => (configPath ? dirname(configPath) : baseCwd),
+      getCompilationSettings: () => options,
+      getDefaultLibFileName: (opts) => ts.getDefaultLibFilePath(opts),
+      fileExists: ts.sys.fileExists,
+      readFile: ts.sys.readFile,
+      readDirectory: ts.sys.readDirectory,
+      directoryExists: ts.sys.directoryExists,
+      getDirectories: ts.sys.getDirectories,
+    };
+
+    const service = ts.createLanguageService(host, ts.createDocumentRegistry());
+    const program = service.getProgram();
+    if (!program) throw new Error("Failed to construct TypeScript program.");
+    const ctx: WorkspaceTsContext = { ts, service, program, configPath };
+    cachedContexts.set(cacheKey, ctx);
+    endDiagnosticSpan(spanId, { warnThresholdMs: 1_500, category: "freeze" });
+    return ctx;
+  } catch (error) {
+    endDiagnosticSpan(spanId, { error, category: "tool" });
+    throw error;
+  }
 }
 
 export function lineColToOffset(sourceFile: TS.SourceFile, line: number, column = 1): number {

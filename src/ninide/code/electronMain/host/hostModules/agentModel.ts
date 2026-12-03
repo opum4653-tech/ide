@@ -38,9 +38,10 @@ export function installAgentModel(deps: {
 
 async function setModel(modelId: string, options?: { traceId?: string; sessionId?: string }): Promise<void> {
   const traceId = options?.traceId ?? generateTraceId();
-  const sessionId = options?.sessionId ?? state.session?.sessionId;
+  const targetSession = (options?.sessionId && state.resolveSession?.(options.sessionId)) || state.session;
+  const sessionId = options?.sessionId ?? targetSession?.sessionId;
   hostReceivedLog("agent:set-model", traceId, sessionId);
-  if (!state.session) {
+  if (!targetSession) {
     const err = new Error("ninide-agent: session not initialized");
     hostFailedLog("agent:set-model", traceId, err);
     throw err;
@@ -55,10 +56,10 @@ async function setModel(modelId: string, options?: { traceId?: string; sessionId
     throw err;
   }
   try {
-    await state.session.setModel(next);
-    state.model = next;
+    await targetSession.setModel(next);
+    if (targetSession === state.session) state.model = next;
     emitRendererEvent("pi://models-update", {
-      sessionId: state.session?.sessionId,
+      sessionId: targetSession.sessionId,
       providers: [...state.providerRegistry.keys()],
       activeModelId: next?.id ?? null,
     });
@@ -71,19 +72,20 @@ async function setModel(modelId: string, options?: { traceId?: string; sessionId
 
 async function setThinkingLevel(level: NinIDEThinkingLevel, options?: { traceId?: string; sessionId?: string }): Promise<NinIDEThinkingLevel> {
   const traceId = options?.traceId ?? generateTraceId();
-  const sessionId = options?.sessionId ?? state.session?.sessionId;
+  const targetSession = (options?.sessionId && state.resolveSession?.(options.sessionId)) || state.session;
+  const sessionId = options?.sessionId ?? targetSession?.sessionId;
   hostReceivedLog("agent:set-thinking-level", traceId, sessionId);
-  if (!state.session) {
+  if (!targetSession) {
     const err = new Error("ninide-agent: session not initialized");
     hostFailedLog("agent:set-thinking-level", traceId, err);
     throw err;
   }
   try {
 
-    state.session.setThinkingLevel(level);
-    const applied = state.session.thinkingLevel as NinIDEThinkingLevel;
+    targetSession.setThinkingLevel(level);
+    const applied = targetSession.thinkingLevel as NinIDEThinkingLevel;
     emitRendererEvent("pi://thinking-level-update", {
-      sessionId: state.session?.sessionId,
+      sessionId: targetSession.sessionId,
       level: applied,
     });
     hostDispatchedLog("agent:set-thinking-level", traceId, sessionId);

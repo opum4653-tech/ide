@@ -54,6 +54,12 @@ export function maybeTriggerBackgroundCompaction(opts: {
   return true;
 }
 
+export async function awaitPreparedCompactionDigest(cwd: string): Promise<string | undefined> {
+  const summarizer = getBackgroundSummarizer(cwd);
+  await summarizer.waitForCompletion().catch(() => undefined);
+  return summarizer.consumeAndReset()?.summary;
+}
+
 export function registerCompactionTrigger(pi: ExtensionAPI, baseCwd: string): void {
   pi.on("message_end", (event, ctx) => {
     const msg = (event as { message?: { usage?: { input?: number; promptTokens?: number; totalTokens?: number } } }).message;
@@ -64,5 +70,12 @@ export function registerCompactionTrigger(pi: ExtensionAPI, baseCwd: string): vo
       promptTokens,
       contextWindow: modelInfo?.contextWindow,
     });
+  });
+
+  // Mirror Copilot agentIntent: await prepared BackgroundSummarizer digest on compaction / 95%+
+  const subscribe = pi.on as unknown as (eventName: string, handler: () => Promise<unknown>) => void;
+  subscribe("session_before_compact", async () => {
+    const summary = await awaitPreparedCompactionDigest(baseCwd);
+    return summary ? { summary } : undefined;
   });
 }

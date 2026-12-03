@@ -11,6 +11,7 @@ import { DeepSeekTypertService, WorkspaceOrderInvalidError } from "../../deepsee
 import type { DeepSeekWorkspace, DeepSeekWorkspaceId } from "../../deepseek/deepseekRuntime";
 import { deepSeekCapabilityDefinitions, deepSeekCapabilityRemote } from "../../deepseek/deepseekCapabilities";
 
+import { getInitialisationPromise } from "./initOrchestration";
 import { type AgentHostState, } from "./stateShape";
 import { createDefaultAgentHostState } from "./defaultState";
 
@@ -233,18 +234,28 @@ function workspaceRegistry(): WorkspaceRegistryContext | undefined {
 	return state.context?.get("workspaceRegistry") as WorkspaceRegistryContext | undefined;
 }
 
-async function waitForWorkspaceRegistry(timeoutMs = 2_000): Promise<WorkspaceRegistryContext | undefined> {
-	const deadline = Date.now() + timeoutMs
+async function waitForWorkspaceRegistry(timeoutMs = 10_000): Promise<WorkspaceRegistryContext | undefined> {
+	const existing = workspaceRegistry();
+	if (existing) return existing;
+	const pendingInit = getInitialisationPromise();
+	if (pendingInit) {
+		await Promise.race([
+			pendingInit.catch(() => undefined),
+			new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+		]);
+		const afterInit = workspaceRegistry();
+		if (afterInit) return afterInit;
+	}
+	const deadline = Date.now() + Math.min(timeoutMs, 2_000);
 	for (;;) {
-		const registry = workspaceRegistry()
-		if (registry) return registry
-		if (Date.now() >= deadline) return undefined
-		await new Promise((resolve) => setTimeout(resolve, 100))
+		const registry = workspaceRegistry();
+		if (registry) return registry;
+		if (Date.now() >= deadline) return undefined;
+		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 }
 
 async function listWorkspaces(): Promise<WorkspaceProjection[]> {
-	const discovered = await listPiWorkspaces();
 	const registry = await waitForWorkspaceRegistry();
 	if (!registry) {
 		return [];
@@ -252,6 +263,7 @@ async function listWorkspaces(): Promise<WorkspaceProjection[]> {
 	await registry.ready();
 	const sessionEntries = await listAllPiSessions();
 	const archived = new Set(registry.archivedSessionIds);
+	const byCwd = new Map<string, { lastTitle?: string; modified: number }>();
 	const sessionsByPath = new Map<string, typeof sessionEntries>();
 	for (const session of sessionEntries) {
 		const cwd = session.cwd || "";
@@ -261,9 +273,15 @@ async function listWorkspaces(): Promise<WorkspaceProjection[]> {
 			sessionsByPath.set(cwd, bucket);
 		}
 		bucket.push(session);
+		const key = cwd || process.cwd();
+		const modified = session.modified.getTime();
+		const current = byCwd.get(key);
+		if (!current || modified > current.modified) {
+			byCwd.set(key, { lastTitle: session.name ?? session.firstMessage?.slice(0, 80), modified });
+		}
 	}
 	return registry.list().map((workspace) => {
-		const discoveredEntry = discovered.find((entry) => entry.cwd === workspace.path);
+		const discoveredEntry = byCwd.get(workspace.path);
 		const cwdSessions = sessionsByPath.get(workspace.path) ?? [];
 		const sessionIds = cwdSessions
 			.filter((session) => !archived.has(session.id))

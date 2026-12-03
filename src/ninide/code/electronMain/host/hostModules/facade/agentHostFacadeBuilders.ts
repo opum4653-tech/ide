@@ -30,7 +30,8 @@ export function buildSessionFacade(state: AgentHostState) {
       description: tool.description,
     })),
     readSessionEntries: async (sessionId: string) => {
-      if (state.session?.sessionId === sessionId) return state.session.sessionManager.getEntries();
+      const active = state.resolveSession?.(sessionId) ?? (state.session?.sessionId === sessionId ? state.session : null);
+      if (active) return active.sessionManager.getEntries();
       return readPersistedSessionEntries(sessionId);
     },
   };

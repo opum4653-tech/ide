@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import { withFileWriteLock } from "./fs/fileWriteQueue";
 
 const execFileAsync = promisify(execFile);
 
@@ -118,6 +119,7 @@ export default function ninIDEApplyPatch(
       "Apply a unified diff to a file under the trusted workspace. " +
       "The patch must be a standard unified diff with @@ -X,Y +A,B @@ hunks. " +
       "Faster and safer than rewriting the whole file.",
+    executionMode: "parallel",
     parameters: {
       type: "object",
       properties: {
@@ -127,7 +129,7 @@ export default function ninIDEApplyPatch(
       },
       required: ["file_path", "patch"],
     },
-    execute: async (_toolCallId, params, _signal, _onUpdate, _ctx) => {
+    execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
       const p = (params ?? {}) as { file_path?: unknown; patch?: unknown; dry_run?: unknown };
       const filePath = String(p.file_path ?? "");
       const patch = String(p.patch ?? "");
@@ -137,37 +139,52 @@ export default function ninIDEApplyPatch(
         content: [{ type: "text" as const, text: "apply_patch failed: " + msg }],
         details: { ...details, error: msg },
       });
+      const activeRoot = resolve((ctx as { cwd?: string } | undefined)?.cwd || trustedRoot);
+      const isActivePathTrusted = (candidate: string): boolean => {
+        if (!isAbsolute(candidate)) return isPathTrusted(candidate);
+        const rel = relative(activeRoot, resolve(candidate));
+        return (!rel.startsWith("..") && !isAbsolute(rel)) || isPathTrusted(candidate);
+      };
       try {
         if (!filePath) return fail("file_path is required");
-        if (!isPathTrusted(filePath)) return fail("path outside the trusted workspace " + trustedRoot);
-        const parsed = parseUnifiedDiff(filePath, patch);
-        const original = existsSync(filePath) ? await readFile(filePath, "utf8") : "";
-        const next = applyHunks(original, parsed);
-        const preview = next.split("\n").slice(0, 8).join("\n") +
-          (next.split("\n").length > 8 ? "\n..." : "");
-        if (dryRun) {
-          return {
-            content: [{ type: "text" as const, text: "dry_run: " + parsed.hunks.length + " hunks ready for " + filePath }],
-            details: { ...details, hunks: parsed.hunks.length, preview },
-          };
-        }
-        const tmp = join(dirname(filePath), "." + randomUUID() + ".apply-patch.tmp");
-        await writeFile(tmp, next, "utf8");
-        try {
-          await rename(tmp, filePath);
-        } catch (renameErr) {
-          try {
-            const { unlink } = await import("node:fs/promises");
-            await unlink(tmp);
-          } catch {
-             
+        if (!isActivePathTrusted(filePath)) return fail("path outside the trusted workspace " + activeRoot);
+        return await withFileWriteLock(resolve(filePath), async () => {
+          const parsed = parseUnifiedDiff(filePath, patch);
+          const existed = existsSync(filePath);
+          const original = existed ? await readFile(filePath, "utf8") : "";
+          const next = applyHunks(original, parsed);
+          const preview = next.split("\n").slice(0, 8).join("\n") +
+            (next.split("\n").length > 8 ? "\n..." : "");
+          if (dryRun) {
+            return {
+              content: [{ type: "text" as const, text: "dry_run: " + parsed.hunks.length + " hunks ready for " + filePath }],
+              details: { ...details, hunks: parsed.hunks.length, preview },
+            };
           }
-          throw renameErr;
-        }
-        return {
-          content: [{ type: "text" as const, text: "applied " + parsed.hunks.length + " hunks to " + filePath }],
-          details: { ...details, applied: true, hunks: parsed.hunks.length, preview },
-        };
+          const tmp = join(dirname(filePath), "." + randomUUID() + ".apply-patch.tmp");
+          await writeFile(tmp, next, "utf8");
+          try {
+            await rename(tmp, filePath);
+          } catch (renameErr) {
+            try {
+              const { unlink } = await import("node:fs/promises");
+              await unlink(tmp);
+            } catch {
+               
+            }
+            throw renameErr;
+          }
+          return {
+            content: [{ type: "text" as const, text: "applied " + parsed.hunks.length + " hunks to " + filePath }],
+            details: {
+              ...details,
+              applied: true,
+              hunks: parsed.hunks.length,
+              preview,
+              diffs: [{ path: resolve(filePath), old: original, new: next, isNew: !existed }],
+            },
+          };
+        });
       } catch (e) {
         return fail(e instanceof Error ? e.message : String(e));
       }

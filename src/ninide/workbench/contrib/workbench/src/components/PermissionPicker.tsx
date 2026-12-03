@@ -75,6 +75,7 @@ export function PermissionPicker({
   );
   const visibleModes = MODE_IDS;
   const defaultActive = Math.max(0, visibleModes.indexOf(mode));
+  const ActiveModeIcon = MODE_ICONS[mode];
 
   useEffect(() => {
     let mounted = true;
@@ -289,6 +290,12 @@ export function PermissionPicker({
             aria-expanded={open}
             aria-controls={menuId}
           >
+            <ActiveModeIcon
+              size={14}
+              strokeWidth={1.75}
+              className="permission-picker__trigger-icon"
+              aria-hidden={true}
+            />
             <span className="model-selector__label">
               {triggerLabel ?? labels[mode]}
             </span>
@@ -421,26 +428,26 @@ function PermissionPickerMenu({
                   aria-selected={selected}
                   aria-disabled={busy}
                   className={
-                    "model-selector__item permission-picker__item" +
+                    "ninide-dropdown__item permission-picker__item" +
                     (index === activeIndex
-                      ? " model-selector__item--focused"
+                      ? " ninide-dropdown__item--active model-selector__item--focused"
                       : "")
                   }
                   onMouseEnter={() => onActiveIndexChange(index)}
                   onClick={() => onSelect(option)}
                 >
-                  <IconComp
-                    size={14}
-                    strokeWidth={1.75}
-                    className="permission-picker__icon"
-                    aria-hidden={true}
-                  />
-                  <span className="model-selector__item-label">
+                  <span
+                    className="ninide-dropdown__item-icon permission-picker__icon"
+                    aria-hidden="true"
+                  >
+                    <IconComp size={14} strokeWidth={1.75} />
+                  </span>
+                  <span className="ninide-dropdown__item-label">
                     {labels[option]}
                   </span>
                   {selected ? (
                     <Check
-                      size={14}
+                      size={12}
                       className="model-selector__check"
                       aria-hidden="true"
                     />

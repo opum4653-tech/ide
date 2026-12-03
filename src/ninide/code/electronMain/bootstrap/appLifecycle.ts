@@ -8,8 +8,11 @@ import type { BridgeStatusPayload } from "../collaboration/sendSafe";
 import { hostCoreHealth } from "../runtime/hostHealth";
 import { perfTraceMark } from "../observability/perfTrace";
 import { startEventLoopWatchdog, stopEventLoopWatchdog, writeTerminalDiagnostic } from "../runtime/stallWatchdog";
+import { flushFlightRecorderSync } from "../diagnostics/flightRecorder";
+import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { installProcessGuards } from "./processGuards";
 import { quitGateState } from "../host/hostModules/bootstrap/installHostModules";
+import { terminateComputeWorker } from "../worker/computeWorkerHost";
 
 export interface AppLifecycleDeps {
 
@@ -44,6 +47,18 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
       exitCode: details.exitCode,
       name: details.name,
       serviceName: details.serviceName,
+    });
+    writeIncidentReport({
+      kind: "child.gone",
+      summary: `Child process exited (${details.type}): reason=${details.reason} exitCode=${details.exitCode}`,
+      category: "crash",
+      meta: {
+        type: details.type,
+        reason: details.reason,
+        exitCode: details.exitCode,
+        name: details.name,
+        serviceName: details.serviceName,
+      },
     });
   });
 
@@ -107,6 +122,8 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
 
   app.on("before-quit", () => {
     stopEventLoopWatchdog();
+    terminateComputeWorker();
+    flushFlightRecorderSync();
     onBeforeQuit?.();
   });
 }

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
-import { getGitFileDiffContent } from "@ninide/ui-contract/pi-client";
+import { getEditorDiffData, getGitFileDiffContent } from "@ninide/ui-contract/pi-client";
 import { invoke } from "@ninide/platform/electron-api";
 import { codeLanguage } from "@ninide/platform/files/file-kind";
 
@@ -32,6 +32,8 @@ interface WorkspaceTabsState {
   activeTabId: string | null;
   openFile: (path: string, cwd?: string, line?: number) => Promise<void>;
   openDiff: (path: string, cwd: string, staged?: boolean) => Promise<void>;
+  openSessionDiff: (path: string, sessionId?: string, cwd?: string, line?: number) => Promise<void>;
+  refreshOpenFiles: (paths?: readonly string[], cwd?: string) => Promise<void>;
   updateContent: (id: string, content: string) => void;
   saveTab: (id: string, cwd?: string) => Promise<boolean>;
   closeTab: (id: string) => void;
@@ -51,6 +53,10 @@ function resolveFullPath(filePath: string, cwd?: string): string {
   const cleanRel = filePath.replace(/^[\\/]+/, "");
   const sep = trimmedCwd.includes("\\") ? "\\" : "/";
   return `${trimmedCwd}${sep}${cleanRel.replace(/[\\/]/g, sep)}`;
+}
+
+function normalizeComparePath(raw: string): string {
+  return raw.replace(/\\/g, "/").replace(/\/+/g, "/").toLowerCase();
 }
 
 export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
@@ -194,6 +200,112 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
             : t,
         ),
       }));
+    }
+  },
+
+  openSessionDiff: async (rawPath, sessionId, cwd, line) => {
+    const absPath = resolveFullPath(rawPath, cwd);
+    const id = `session-diff:${sessionId ?? "active"}:${absPath}`;
+    const title = `${fileBasename(absPath)} (Review)`;
+    const existing = get().tabs.find((t) => t.id === id);
+
+    if (!existing) {
+      set((state) => ({
+        tabs: [
+          ...state.tabs,
+          {
+            id,
+            kind: "diff",
+            path: absPath,
+            title,
+            language: codeLanguage(absPath),
+            content: "",
+            savedContent: "",
+            line,
+            loading: true,
+            saving: false,
+          },
+        ],
+        activeTabId: id,
+      }));
+    } else {
+      set((state) => ({
+        activeTabId: id,
+        tabs: state.tabs.map((t) => (t.id === id ? { ...t, loading: true, error: undefined } : t)),
+      }));
+    }
+
+    try {
+      const data = await getEditorDiffData(absPath, sessionId);
+      let before = data.before;
+      let after = data.after;
+      if (!data.hasBaseline && cwd) {
+        const gitFallback = await getGitFileDiffContent(cwd, absPath, false).catch(() => null);
+        if (gitFallback) {
+          before = gitFallback.original;
+          after = gitFallback.modified;
+        }
+      }
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                originalContent: before,
+                content: after,
+                loading: false,
+                error: undefined,
+              }
+            : t,
+        ),
+      }));
+    } catch (error) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === id
+            ? { ...t, loading: false, error: String(error).replace(/^Error:\s*/, "") }
+            : t,
+        ),
+      }));
+    }
+  },
+
+  refreshOpenFiles: async (paths, cwd) => {
+    const targetKeys = paths
+      ? new Set(paths.map((p) => normalizeComparePath(resolveFullPath(p, cwd))))
+      : null;
+    const matchesTarget = (tabPath: string): boolean => {
+      if (!targetKeys) return true;
+      const normTab = normalizeComparePath(tabPath);
+      if (targetKeys.has(normTab)) return true;
+      for (const candidate of targetKeys) {
+        if (normTab.endsWith(`/${candidate.replace(/^[./]+/, "")}`)) return true;
+      }
+      return false;
+    };
+
+    const currentTabs = get().tabs.filter((t) => matchesTarget(t.path));
+    for (const tab of currentTabs) {
+      if (tab.kind === "file") {
+        try {
+          const text = await invoke<string>("shellfs:read-text", {
+            path: tab.path,
+            cwd: cwd ?? null,
+            maxBytes: 512 * 1024,
+          });
+          const nextContent = typeof text === "string" ? text : "";
+          set((state) => ({
+            tabs: state.tabs.map((t) =>
+              t.id === tab.id ? { ...t, content: nextContent, savedContent: nextContent, error: undefined } : t,
+            ),
+          }));
+        } catch {
+          // If the file was removed because Undo deleted a newly created file, close its tab.
+          get().closeTab(tab.id);
+        }
+      } else if (tab.kind === "diff" && tab.id.startsWith("session-diff:")) {
+        get().closeTab(tab.id);
+      }
     }
   },
 

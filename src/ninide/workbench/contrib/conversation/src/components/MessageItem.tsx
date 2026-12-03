@@ -18,6 +18,7 @@ import { MessageRewindMenu } from "../parts/MessageRewindMenu";
 import { InlineApprovalHint } from "../parts/InlineApprovalHint";
 import { MessageMeta } from "../parts/MessageMeta";
 import { UserBubble } from "../parts/UserBubble";
+import type { ComposerProps } from "./Composer";
 import { CopyIconButton } from "../parts/CopyIconButton";
 import { FeedbackButtons } from "../parts/FeedbackButtons";
 import { LoadingRow } from "./LoadingRow";
@@ -57,6 +58,7 @@ function MessageItemInner({
   onRewindTo,
   allowFork,
   onForkFromHere,
+  editComposerProps,
 }: {
   message: ChatMessage;
   streaming: boolean;
@@ -71,7 +73,7 @@ function MessageItemInner({
    
   onEditResend?: (text: string) => void;
 
-  onInlineResend?: (messageId: string, text: string) => void;
+  onInlineResend?: (messageId: string, text: string) => Promise<boolean | void> | boolean | void;
 
   onEditAssistantMessage?: (messageId: string, newMarkdown: string) => void;
 
@@ -89,6 +91,7 @@ function MessageItemInner({
    
   allowFork?: boolean;
   onForkFromHere?: () => void;
+  editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
 }) {
 
   const theme = useThemeSnapshot((s) => s.current());
@@ -221,6 +224,7 @@ function MessageItemInner({
         onInlineResend={onInlineResend}
         onToast={onToast}
         copyText={copyText}
+        editComposerProps={editComposerProps}
       />
     );
   }

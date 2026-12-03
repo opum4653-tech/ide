@@ -18,20 +18,27 @@ export function setScaledTitleBarOverlay(
   win: BrowserWindow,
   color?: string,
   symbolColor?: string,
-): void {
-  if (win.isDestroyed() || process.platform === "darwin") return;
-  const prev = overlayColorsByWindow.get(win) ?? { color: "#ffffff", symbolColor: "#202020" };
+): boolean {
+  // Windows & Linux use a true frameless window with custom React titlebar controls;
+  // only macOS uses hidden titlebar overlay styling.
+  if (win.isDestroyed() || process.platform !== "darwin") return false;
+  const prev = overlayColorsByWindow.get(win) ?? { color: "#00000000", symbolColor: "#ffffff" };
   const next = {
     color: color ?? prev.color,
     symbolColor: symbolColor ?? prev.symbolColor,
   };
   overlayColorsByWindow.set(win, next);
-  const factor = win.webContents.getZoomFactor();
-  win.setTitleBarOverlay({
-    color: next.color,
-    symbolColor: next.symbolColor,
-    height: Math.max(20, Math.round(BASE_TITLEBAR_HEIGHT * factor)),
-  });
+  try {
+    const factor = win.webContents.getZoomFactor();
+    win.setTitleBarOverlay({
+      color: next.color,
+      symbolColor: next.symbolColor,
+      height: Math.max(20, Math.round(BASE_TITLEBAR_HEIGHT * factor)),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface ZoomController {

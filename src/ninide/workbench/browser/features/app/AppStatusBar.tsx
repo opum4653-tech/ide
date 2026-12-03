@@ -4,13 +4,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { Check, Shield, ShieldAlert } from "lucide-react";
+import { Check, ScanSearch, Shield, ShieldAlert } from "lucide-react";
 import { StatusBar, type StatusItem, type StatusBarProps } from "@ninide/ui-shell";
 import { DropdownMenu } from "@ninide/ui-primitives";
 import { useSlotComponent } from "./slotBridge";
 import { useThemeSnapshotV2 } from "@ninide/ui-theme/client";
 import { useBridgeHealthStore } from "@/stores/bridgeHealthStore";
 import {
+  normalizeProjectAnalysisKey,
+  useProjectAnalysisStore,
+} from "@ninide/ui-state/project-analysis-store";
+import {
+  piAnalyzeWorkspace,
   piGetExecutionScope,
   piSetExecutionScope,
   type ExecutionScope,
@@ -43,6 +48,9 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
   const hostCore = useBridgeHealthStore((s) => s.hostCore);
   const refresh = useBridgeHealthStore((s) => s.refresh);
   const themeSnap = useThemeSnapshotV2();
+  const activeCwd = useProjectAnalysisStore((s) => s.activeCwd) ?? runtime.selectedWorkspaceCwd ?? null;
+  const activeKey = activeCwd ? normalizeProjectAnalysisKey(activeCwd) : "";
+  const projectAnalysis = useProjectAnalysisStore((s) => (activeKey ? s.byCwd[activeKey] ?? null : null));
   const [executionScope, setExecutionScope] = useState<ExecutionScope>("ask");
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   const scopeAnchorRef = useRef<HTMLSpanElement | null>(null);
@@ -85,6 +93,43 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
         onClick: refresh,
       };
 
+  const analysisItem: StatusItem | null = (() => {
+    if (!activeCwd || !projectAnalysis || projectAnalysis.phase === "idle") return null;
+    const triggerReanalyze = () => {
+      useProjectAnalysisStore.getState().markAnalyzing(activeCwd, projectAnalysis.projectName);
+      void piAnalyzeWorkspace(activeCwd, true)
+        .then((snap) => useProjectAnalysisStore.getState().applySnapshot(snap))
+        .catch(() => undefined);
+    };
+    if (projectAnalysis.phase === "analyzing") {
+      return {
+        key: "project-analysis",
+        tone: "busy",
+        icon: <ScanSearch size={12} strokeWidth={1.9} />,
+        label: `Analyzing ${projectAnalysis.projectName}…`,
+        title: `Analyzing workspace: ${activeCwd}`,
+      };
+    }
+    if (projectAnalysis.phase === "error") {
+      return {
+        key: "project-analysis",
+        tone: "warn",
+        icon: <ScanSearch size={12} strokeWidth={1.9} />,
+        label: "Analyze project",
+        title: projectAnalysis.error ?? "Click to analyze workspace",
+        onClick: triggerReanalyze,
+      };
+    }
+    return {
+      key: "project-analysis",
+      tone: "ok",
+      icon: <Check size={12} strokeWidth={2.2} />,
+      label: `Analyzed ${projectAnalysis.projectName} (${projectAnalysis.fileCount} files)`,
+      title: `Analyzed in ${projectAnalysis.durationMs}ms · ${projectAnalysis.stack.join(", ") || "Workspace"}${projectAnalysis.git ? ` · ${projectAnalysis.git.branch}` : ""} — Click to re-analyze`,
+      onClick: triggerReanalyze,
+    };
+  })();
+
   const left: StatusItem[] = [
     bridgeItem,
     {
@@ -98,6 +143,7 @@ export function AppStatusBar({ runtime }: { runtime: AppShellRuntime }) {
             : "Agent Starting",
       title: initError ?? "Pi AgentSession",
     },
+    ...(analysisItem ? [analysisItem] : []),
   ];
 
   const currentScopeMeta =

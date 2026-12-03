@@ -23,6 +23,29 @@ export class HarnessCursorStore {
     return Object.fromEntries(rows.map((row) => [row.session_id, row.last_seq]));
   }
 
+  /**
+   * Incrementally upserts only changed session cursor entries inside a single transaction,
+   * avoiding full-table DELETE/re-INSERT churn during active streaming.
+   */
+  async upsert(cursors: Record<string, number>): Promise<void> {
+    const entries = Object.entries(cursors);
+    if (entries.length === 0) return;
+    const driver = await this.driver();
+    await driver.runExclusive((database) => {
+      const statement = database.prepare(`
+        INSERT INTO harness_session_cursors(session_id, last_seq, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(session_id) DO UPDATE SET
+          last_seq = CASE WHEN excluded.last_seq > harness_session_cursors.last_seq THEN excluded.last_seq ELSE harness_session_cursors.last_seq END,
+          updated_at = excluded.updated_at
+      `);
+      const now = new Date().toISOString();
+      for (const [sessionId, lastSeq] of entries) {
+        statement.run(sessionId, lastSeq, now);
+      }
+    });
+  }
+
   async replace(cursors: Record<string, number>): Promise<Record<string, number>> {
     const driver = await this.driver();
     await driver.runExclusive((database) => {

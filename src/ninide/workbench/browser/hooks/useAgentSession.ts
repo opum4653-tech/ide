@@ -32,10 +32,10 @@ import {
   multiSurfaceSessionRelease,
   type SurfaceEventLogReplayResponse,
 } from "@ninide/ui-contract/pi-client";
-import { isElectronBridgeUnavailable } from "@ninide/platform/electron-api";
+import { isElectronBridgeUnavailable, recordRendererDiagnostic } from "@ninide/platform/electron-api";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
 import { createPiEventReplayCoordinator, detectReplayCoverageGap } from "@/lib/agent/piEventReplay";
-import { useSessionStore } from "@ninide/ui-state/session-store";
+import { useSessionStore, type ToolCallView } from "@ninide/ui-state/session-store";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { usePermissionStore } from "@ninide/ui-state/permission-store";
 import { useQuestionStore } from "@ninide/ui-state/question-store";
@@ -186,6 +186,8 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     }).then((unlisten) => { dispose = unlisten; }).catch(() => undefined);
     return () => { dispose?.(); };
   }, []);
+  const activeSessionId = useSessionStore((state) => state.sessionId);
+
   useEffect(() => {
     const sessionId = useSessionStore.getState().sessionId;
     if (!sessionId || sessionId.startsWith("__pending_")) return;
@@ -212,7 +214,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       if (leasedSession) void detachEventLogSurface(leasedSession, multiSurfaceIdRef.current);
       eventLogCursorRef.current = undefined;
     };
-  }, [useSessionStore((state) => state.sessionId)]);
+  }, [activeSessionId]);
 
   const setToastRef = useRef(setToast);
   setToastRef.current = setToast;
@@ -254,6 +256,12 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       }
       // eslint-disable-next-line no-console
       console.warn("[NinIDE] streaming watchdog 90s timeout — finalising orphan message");
+      recordRendererDiagnostic({
+        level: "warn",
+        category: "agent",
+        message: "Streaming watchdog 90s timeout — finalising stalled assistant turn",
+        sessionId: store.sessionId ?? undefined,
+      });
 
       void import("@/lib/agent/abandonStream").then(({ abandonInFlightStream }) => {
         const sid = store.sessionId;
@@ -282,6 +290,14 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       streamingWatchdogRef.current = null;
     }
   };
+
+  useEffect(() => {
+    textShapeRef.current = null;
+    thoughtShapeRef.current = null;
+    if (!useSessionStore.getState().streaming) {
+      clearStreamingWatchdog();
+    }
+  }, [activeSessionId]);
 
   const buildHandlersRef = useRef<() => Parameters<typeof subscribePiEvents>[0]>(() => {
     return {
@@ -329,8 +345,14 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
             useSessionStore.getState().setStreaming(false);
             textShapeRef.current = null;
             thoughtShapeRef.current = null;
+          } else {
+            useSessionStore.getState().abandonBackgroundStreaming(
+              p.sessionId,
+              rawDetail || "Turn failed",
+              { message: rawDetail || "Turn failed", ...(code ? { code } : {}) },
+            );
           }
-          useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "completed" });
+          useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "failed" });
           void notificationAppend(
             "turn_error",
             `Turn failed (${(rawDetail || p.stopReason || "error").slice(0, 80)})`,
@@ -342,7 +364,15 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         }
         reportEvent("session_complete", "info", { sessionId: p.sessionId, stopReason: p.stopReason });
         const currentSessionId = useSessionStore.getState().sessionId;
-        if (currentSessionId && p.sessionId && p.sessionId !== currentSessionId) return;
+        if (currentSessionId && p.sessionId && p.sessionId !== currentSessionId) {
+          useSessionStore.getState().finishBackgroundStreaming(p.sessionId, {
+            modelId: currentModelIdRef.current,
+            outputTokens: p.usage?.completionTokens,
+            inputTokens: p.usage?.promptTokens,
+          });
+          useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "failed" });
+          return;
+        }
 
         const preState = useSessionStore.getState();
         if (!preState.streaming && !preState.streamingMessageId) return;
@@ -507,6 +537,12 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               ? `Turn failed: ${rawDetail}`
               : "Turn failed. Please retry.");
         reportEvent("turn_error", "error", { sessionId: e.sessionId, kind: e.kind });
+        recordRendererDiagnostic({
+          level: "error",
+          category: "agent",
+          message: `Agent turn error (${e.kind}): ${e.detail ?? "Turn failed"}`,
+          sessionId: e.sessionId,
+        });
 
         const cardMessage =
           rawDetail ||
@@ -676,14 +712,38 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
           try {
           const store = useSessionStore.getState();
           const sid = (u as { __sessionId?: string }).__sessionId ?? store.sessionId;
-          if (sid !== store.sessionId) {
-
-            if (STREAM_DEBUG) {
-              console.log("[NinIDE] DROP update (session mismatch):", {
-                type: (u as { type?: string }).type,
-                eventSessionId: sid,
-                storeSessionId: store.sessionId,
-                streamingMessageId: store.streamingMessageId,
+          if (sid && sid !== store.sessionId) {
+            const bgType = (u as { type?: string }).type;
+            if (bgType === "agent_message_chunk") {
+              const content = (u as { content?: Array<{ type?: string; text?: string }> }).content ?? [];
+              for (const part of content) {
+                if (part.type === "text_start") {
+                  store.completeBackgroundThoughts(sid);
+                }
+                if ((part.type === "text_delta" || part.type === "text") && part.text) {
+                  store.applyBackgroundDelta(sid, part.text, "text");
+                }
+              }
+            } else if (bgType === "agent_thought_chunk") {
+              const content = (u as { content?: Array<{ type?: string; text?: string }> }).content ?? [];
+              for (const part of content) {
+                if (part.type === "thinking_end") {
+                  store.completeBackgroundThoughts(sid);
+                }
+                if ((part.type === "thinking_delta" || part.type === "text") && part.text) {
+                  store.applyBackgroundDelta(sid, part.text, "thought");
+                }
+              }
+            } else if (bgType === "tool_call" || bgType === "tool_call_update") {
+              const tc = u as unknown as ToolCallView;
+              if (tc.toolCallId) {
+                store.applyBackgroundToolCall(sid, tc);
+              }
+            } else if (bgType === "usage_update") {
+              const usage = u as { promptTokens?: number; completionTokens?: number; inputTokens?: number; outputTokens?: number };
+              store.applyBackgroundUsage(sid, {
+                inputTokens: usage.inputTokens ?? usage.promptTokens,
+                outputTokens: usage.outputTokens ?? usage.completionTokens,
               });
             }
             continue;
@@ -703,6 +763,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
 
                 const partType = part.type;
                 if (partType === "text_start") {
+                  store.completeStreamingThoughts();
                   store.applyPhaseEvent({ type: "text_delta" });
                 }
                 if ((partType === "text_delta" || partType === "text") && part.text
@@ -724,6 +785,9 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
                 const partType = part.type;
                 if (partType === "thinking_start") {
                   store.applyPhaseEvent({ type: "thought_delta" });
+                }
+                if (partType === "thinking_end") {
+                  store.completeStreamingThoughts();
                 }
                 if ((partType === "thinking_delta" || partType === "text") && part.text
                   && acceptTextShape(thoughtShapeRef, partType)) {
@@ -767,6 +831,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
               };
 
               resetStreamingWatchdog();
+              store.completeStreamingThoughts();
               store.applyPhaseEvent({ type: "tool_start", toolCallId: tc.toolCallId, toolName: tc.kind || tc.title });
               const startedAt = Date.now();
 

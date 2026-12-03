@@ -68,11 +68,9 @@ export function registerLifecycleIpc(deps: AgentHostIpcDeps): void {
       ? undefined
       : absolutePath(typeof cwd === "string" ? cwd : opts?.cwd, "cwd");
     const traceId = optionalString(opts?.traceId, "traceId") ?? generateTraceId();
-    hostReceived("agent:init", traceId);
     try {
       await agentHost.init(normalizedCwd ? { cwd: normalizedCwd, traceId } : { traceId });
       const auth = await agentHost.authStatus();
-      hostDispatched("agent:init", traceId);
       return {
         ok: true,
         cwd: agentHost.getCwd(),
@@ -81,7 +79,6 @@ export function registerLifecycleIpc(deps: AgentHostIpcDeps): void {
         defaultModelId: agentHost.getModel() ? `${agentHost.getModel()?.provider}/${agentHost.getModel()?.id}` : undefined,
       };
     } catch (err) {
-      hostFailed("agent:init", traceId, err);
       throw err;
     }
   });

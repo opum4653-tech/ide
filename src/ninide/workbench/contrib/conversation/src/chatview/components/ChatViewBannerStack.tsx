@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { PlanModeBanner } from "@ninide/ui-shell";
 import { StatusIndicator } from "@/components/StatusIndicator";
+import { ProjectAnalysisBanner } from "./ProjectAnalysisBanner";
 import type { Plan } from "@ninide/shared-types";
 import type { MessageError } from "@ninide/ui-state/session-store";
 import { formatPiError } from "@ninide/platform/error-format";
@@ -22,6 +23,7 @@ export type ExtensionUi = {
 
 export type ChatViewBannerStackProps = {
   extensionUi?: ExtensionUi;
+  workspaceCwd?: string | null;
   error: Error | string | null;
    
   canRetry: boolean;
@@ -36,6 +38,10 @@ export type ChatViewBannerStackProps = {
 
 export function ChatViewBannerStack(props: ChatViewBannerStackProps) {
   const items: ReactNode[] = [];
+
+  if (props.workspaceCwd) {
+    items.push(<ProjectAnalysisBanner workspaceCwd={props.workspaceCwd} key="project-analysis" />);
+  }
 
   if (props.extensionUi && Object.keys(props.extensionUi.widgets ?? {}).length > 0) {
     items.push(

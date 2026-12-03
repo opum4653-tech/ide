@@ -39,7 +39,6 @@ import { usePluginSlots } from "../composer/controller/usePluginSlots";
 import { useInputHistory } from "../composer/controller/useInputHistory";
 import { PluginToolbar } from "../composer/components/PluginToolbar";
 import { ActionButtons } from "../composer/components/ActionButtons";
-import { ThinkingEffortPicker } from "../composer/components/ThinkingEffortPicker";
 import { ComposerSetupHint, ComposerDropzone } from "../composer/components/ComposerOverlays";
 import {
   ComposerBlocks,
@@ -326,6 +325,10 @@ export function ComposerInner({
 
   const showModelPicker = !!onModelChange && !!models;
   const showWorkspacePicker = !!onSelectWorkspace && !!workspaces;
+  const showProjectMetaRow =
+    showWorkspacePicker &&
+    !(cwd && cwd.trim().length > 0) &&
+    (usageMsgCount ?? 0) === 0;
 
   const composerCls = [
     "wb-composer",
@@ -334,14 +337,16 @@ export function ComposerInner({
 
   return (
     <div className="wb-composer-wrap">
-      <ComposerMetaRow
-        showWorkspacePicker={showWorkspacePicker}
-        cwd={cwd}
-        workspaces={workspaces}
-        onSelectWorkspace={onSelectWorkspace}
-        workspaceLoading={workspaceLoading}
-        onPlaceholder={ph}
-      />
+      {showProjectMetaRow && (
+        <ComposerMetaRow
+          showWorkspacePicker={showWorkspacePicker}
+          cwd={cwd}
+          workspaces={workspaces}
+          onSelectWorkspace={onSelectWorkspace}
+          workspaceLoading={workspaceLoading}
+          onPlaceholder={ph}
+        />
+      )}
       <section className={composerCls}>
         <ComposerSetupHint visible={!apiReady} onOpenSettings={onOpenSettings} />
 
@@ -456,6 +461,8 @@ export function ComposerInner({
               models={models!}
               onModelChange={onModelChange!}
               onAutoModeChange={onAutoModelModeChange}
+              thinkingLevel={thinkingLevel}
+              onThinkingChange={onThinkingChange}
             />
           ) : (
             <button
@@ -482,13 +489,6 @@ export function ComposerInner({
             </span>
           )}
           {usageSessionId && <ContextUsagePill sessionId={usageSessionId} onRefreshSignal={usageMsgCount} />}
-          {onThinkingChange && (
-            <ThinkingEffortPicker
-              level={thinkingLevel ?? "medium"}
-              disabled={disabled || streaming}
-              onChange={onThinkingChange}
-            />
-          )}
           <PermissionPicker onToast={onToast} />
           <button
             className={

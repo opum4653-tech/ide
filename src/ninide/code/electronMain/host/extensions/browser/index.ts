@@ -7,6 +7,7 @@ import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-a
 import { resolve } from "node:path";
 import { registerBrowserInspectTools } from "./inspect";
 import { registerBrowserInteractTools } from "./interact";
+import { registerInAppBrowserTool } from "./webviewTool";
 
 export interface BrowserToolsConfig {
   cwd?: string;
@@ -17,5 +18,6 @@ export default function ninIDEBrowserTools(config: BrowserToolsConfig = {}): Ext
   return (pi: ExtensionAPI) => {
     registerBrowserInteractTools(pi, baseCwd);
     registerBrowserInspectTools(pi, baseCwd);
+    registerInAppBrowserTool(pi);
   };
 }

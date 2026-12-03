@@ -5,6 +5,7 @@
 
 import type { CommandOutputContent } from "@ninide/shared-types";
 import type { ToolCallView } from "@ninide/ui-state/session-store";
+import { isAnalyzeToolName } from "@ninide/agent-rpc/stream/agent-phase";
 
 export type ShellLanguage = "bash" | "powershell" | "sh";
 
@@ -216,7 +217,7 @@ export function normalizeTerminalInvocation(
   };
 }
 
-export type ToolCardCategory = "terminal" | "read" | "search" | "edit" | "task" | "tool";
+export type ToolCardCategory = "terminal" | "read" | "search" | "analyze" | "edit" | "task" | "tool";
 
 export interface ToolCardPresentation {
   category: ToolCardCategory;
@@ -232,6 +233,9 @@ export function classifyToolCategory(kind: string): ToolCardCategory {
   if (isTerminalToolKind(k) || k === "executionsubagent") return "terminal";
   if (/^(edit|multiedit|write|write_file|edit_file|multi_edit|apply_patch|create_file|insert_edit)$/.test(k) || k.includes("edit") || k.includes("patch")) {
     return "edit";
+  }
+  if (isAnalyzeToolName(k)) {
+    return "analyze";
   }
   if (/^(read_file|read|view|list_dir|ls|todolist|taskset|planset|planget)$/.test(k) || k.includes("read") || k.includes("list")) {
     return "read";
@@ -250,14 +254,18 @@ function extractTargetFromRawInput(tc: ToolCallView): string {
     raw.path ??
     raw.target_file ??
     raw.filePath ??
+    raw.file ??
+    raw.symbol ??
     raw.pattern ??
     raw.query ??
     raw.url ??
     raw.directory ??
+    raw.cwd ??
+    raw.root ??
     raw.description;
   if (typeof direct === "string" && direct.trim()) return direct.trim();
   const title = (tc.title || "").trim();
-  const stripped = title.replace(/^(?:Read|Write|Edit|List|Search|Grep|Glob|Run|Execute)\s+[`'"]?/i, "").replace(/[`'"]$/, "").trim();
+  const stripped = title.replace(/^(?:Analyze|Inspect|Read|Write|Edit|List|Search|Grep|Glob|Run|Execute)\s+[`'"]?/i, "").replace(/[`'"]$/, "").trim();
   if (stripped && stripped.toLowerCase() !== (tc.kind || "").toLowerCase()) return stripped;
   if (title && title.toLowerCase() !== (tc.kind || "").toLowerCase()) return title;
   return "";
@@ -311,6 +319,9 @@ export function formatToolCardPresentation(
         verb = isActive ? "Editing" : isFailed ? "Failed to edit" : "Edited";
       }
       break;
+    case "analyze":
+      verb = isActive ? "Analyzing" : isFailed ? "Analysis failed" : "Analyzed";
+      break;
     case "task":
       verb = isActive ? "Delegating" : isFailed ? "Delegation failed" : "Delegated";
       break;
@@ -331,6 +342,7 @@ export function formatToolCardPresentation(
 
 export function formatToolGroupPresentation(toolCalls: ToolCallView[]): {
   isExplore: boolean;
+  isAnalyze: boolean;
   isActive: boolean;
   verb: string;
   target: string;
@@ -341,16 +353,34 @@ export function formatToolGroupPresentation(toolCalls: ToolCallView[]): {
   const finished = toolCalls.filter((t) => t.status !== "in_progress").length;
   const isActive = finished < total;
   const categories = toolCalls.map((t) => classifyToolCategory(t.kind));
-  const isExplore = categories.every((c) => c === "read" || c === "search");
+  const analyzeCount = categories.filter((c) => c === "analyze").length;
+  const readCount = categories.filter((c) => c === "read").length;
+  const searchCount = categories.filter((c) => c === "search").length;
+  const allInspect = analyzeCount + readCount + searchCount === total;
 
-  if (isExplore) {
-    const readCount = categories.filter((c) => c === "read").length;
-    const searchCount = categories.filter((c) => c === "search").length;
+  if (allInspect && analyzeCount > 0) {
+    const parts: string[] = [];
+    parts.push(`${analyzeCount} ${analyzeCount === 1 ? "analysis" : "analyses"}`);
+    if (readCount > 0) parts.push(`${readCount} ${readCount === 1 ? "file" : "files"}`);
+    if (searchCount > 0) parts.push(`${searchCount} ${searchCount === 1 ? "search" : "searches"}`);
+    return {
+      isExplore: false,
+      isAnalyze: true,
+      isActive,
+      verb: isActive ? "Analyzing" : "Analyzed",
+      target: parts.join(", ") || `${total} items`,
+      finished,
+      total,
+    };
+  }
+
+  if (allInspect) {
     const parts: string[] = [];
     if (readCount > 0) parts.push(`${readCount} ${readCount === 1 ? "file" : "files"}`);
     if (searchCount > 0) parts.push(`${searchCount} ${searchCount === 1 ? "search" : "searches"}`);
     return {
       isExplore: true,
+      isAnalyze: false,
       isActive,
       verb: isActive ? "Exploring" : "Explored",
       target: parts.join(", ") || `${total} items`,
@@ -361,6 +391,7 @@ export function formatToolGroupPresentation(toolCalls: ToolCallView[]): {
 
   return {
     isExplore: false,
+    isAnalyze: false,
     isActive,
     verb: isActive ? "Running" : "Ran",
     target: `${total} ${total === 1 ? "tool" : "tools"}`,

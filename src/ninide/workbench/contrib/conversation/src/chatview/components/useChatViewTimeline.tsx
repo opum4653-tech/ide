@@ -7,6 +7,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { buildTimeline, type TimelineNode } from "@/lib/ui/timelineUtils";
 import type { ChatMessage } from "@ninide/ui-state/session-store";
 import { MessageItem } from "../../components/MessageItem";
+import type { ComposerProps } from "../../components/Composer";
 import { isFindHit } from "../../components/FindBar";
 
 export type UseChatViewTimelineParams = {
@@ -26,7 +27,7 @@ export type UseChatViewTimelineParams = {
    
   handleStepRevision: (messageId: string, direction: -1 | 1) => void;
    
-  handleInlineResend: (messageId: string, text: string) => void;
+  handleInlineResend: (messageId: string, text: string) => Promise<boolean | void> | boolean | void;
    
   handleEditAssistantMessage: (messageId: string, newMarkdown: string) => void;
    
@@ -48,6 +49,8 @@ export type UseChatViewTimelineParams = {
   allowFork?: boolean;
    
   onForkFromHere?: () => void;
+
+  editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
 };
 
 export type UseChatViewTimelineResult = {
@@ -80,6 +83,7 @@ export function useChatViewTimeline({
   onRewindTo,
   allowFork,
   onForkFromHere,
+  editComposerProps,
 }: UseChatViewTimelineParams): UseChatViewTimelineResult {
   const timeline = useMemo(() => buildTimeline(messages), [messages]);
   const messagesLength = messages.length;
@@ -142,6 +146,7 @@ export function useChatViewTimeline({
             onRewindTo={m.role === "assistant" ? onRewindTo : undefined}
             allowFork={allowFork}
             onForkFromHere={m.role === "assistant" ? onForkFromHere : undefined}
+            editComposerProps={m.role === "user" ? editComposerProps : undefined}
           />
         </div>
       );
@@ -171,6 +176,7 @@ export function useChatViewTimeline({
       onRewindTo,
       allowFork,
       onForkFromHere,
+      editComposerProps,
     ],
   );
 

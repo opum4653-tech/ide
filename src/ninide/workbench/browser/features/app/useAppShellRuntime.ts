@@ -24,10 +24,12 @@ import {
   agentOnPiTelemetryEvent,
   agentSessionMessages,
   sessionEntriesToChatMessages,
+  sessionFileDecisions,
   type InitResult,
   type WorkspaceInfo,
 } from "@ninide/ui-contract/pi-client";
 import { useSessionStore, type UserContentPart } from "@ninide/ui-state/session-store";
+import { useFileReviewStore } from "@ninide/ui-state/file-review-store";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { useFeedbackStore } from "@ninide/ui-state/feedback-store";
 import { usePendingExpertStore } from "@ninide/ui-state/pending-expert-store";
@@ -39,7 +41,15 @@ import { useAgentSession } from "@/hooks/useAgentSession";
 import { useOptimisticNewSession } from "@/hooks/useOptimisticNewSession";
 import { newSessionFlow, composeDiscoverBody } from "@/lib/agent/newSessionFlow";
 import { abandonInFlightStream } from "@/lib/agent/abandonStream";
-import { invoke, listenSafe, isElectronBridgeUnavailable, getElectronBridgeStatus } from "@ninide/platform/electron-api";
+import {
+  invoke,
+  listenSafe,
+  isElectronBridgeUnavailable,
+  getElectronBridgeStatus,
+  installRendererDiagnosticWatchdogs,
+  fetchDiagnosticsReportText,
+  type DiagnosticsIncidentItem,
+} from "@ninide/platform/electron-api";
 import { friendlyError } from "@ninide/platform/error-format";
 
 import { casdoorLogout, casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
@@ -218,6 +228,42 @@ export function useAppShellRuntime(): AppShellRuntime {
   useEffect(() => { extensionTextBySessionRef.current = extensionTextBySession; }, [extensionTextBySession]);
   useEffect(() => { currentModelIdRef.current = currentModelId; }, [currentModelId]);
 
+  useEffect(() => {
+    const stopWatchdog = installRendererDiagnosticWatchdogs(() => sessionStore.getState().sessionId);
+    let disposed = false;
+    let unlistenIncident: (() => void) | undefined;
+    void listenSafe<DiagnosticsIncidentItem>("diagnostics://incident", (event) => {
+      if (disposed || !event.payload) return;
+      const inc = event.payload;
+      setToast(
+        localize("diagnostics.incidentSaved", "Diagnostic report saved ({0}). Click Copy Report or Open Logs to inspect.", inc.kind),
+        {
+          kind: "warning",
+          ttlMs: 8000,
+          id: `diag:${inc.kind}`,
+          action: {
+            label: localize("diagnostics.copyReport", "Copy Report"),
+            onClick: () => {
+              void fetchDiagnosticsReportText(150).then((text) => {
+                if (text && navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(text);
+                }
+              }).catch(() => undefined);
+            },
+          },
+        },
+      );
+    }).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlistenIncident = cleanup ?? undefined;
+    }).catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlistenIncident?.();
+      stopWatchdog();
+    };
+  }, [sessionStore, setToast]);
+
   const notifyBridgeUnavailable = useCallback(() => {
     setToast(localize("bridge.unavailable", "Electron bridge is unavailable. Please restart or rebuild the app."));
   }, [setToast]);
@@ -309,7 +355,8 @@ export function useAppShellRuntime(): AppShellRuntime {
       sessionsStore.setState({ independent: [], workspaces: [], workspaceSessions: {}, currentSessionId: null, drafts: {}, expanded: {} });
       setWorkspaces([]);
       try {
-        const [independent, ws] = await Promise.all([piListSessions(cwdRef.current), piListWorkspaces()]);
+        const listPromise = cwdRef.current.trim() ? piListSessions(cwdRef.current) : Promise.resolve([]);
+        const [independent, ws] = await Promise.all([listPromise, piListWorkspaces()]);
         if (disposed) return;
         sessionsStore.getState().setIndependent(independent);
         sessionsStore.getState().setWorkspaces(ws);
@@ -340,7 +387,8 @@ export function useAppShellRuntime(): AppShellRuntime {
       sessionsStore.setState({ independent: [], workspaces: [], workspaceSessions: {}, currentSessionId: null, drafts: {}, expanded: {} });
       setWorkspaces([]);
       try {
-        const [independent, ws] = await Promise.all([piListSessions(cwdRef.current), piListWorkspaces()]);
+        const listPromise = cwdRef.current.trim() ? piListSessions(cwdRef.current) : Promise.resolve([]);
+        const [independent, ws] = await Promise.all([listPromise, piListWorkspaces()]);
         if (disposed) return;
         sessionsStore.getState().setIndependent(independent);
         sessionsStore.getState().setWorkspaces(ws);
@@ -843,14 +891,28 @@ export function useAppShellRuntime(): AppShellRuntime {
   const handleSelectSession = useCallback(async (sessionId: string, sessionCwd?: string) => {
     setPlaceholderView(null);
     sessionsStore.getState().setCurrent(sessionId);
+    const isLiveRunning = sessionStore.getState().runningSessionIds.has(sessionId);
     sessionStore.getState().setSession(sessionId);
+    if (isLiveRunning && sessionStore.getState().messages.length > 0) {
+      void piLoadSession(sessionId, sessionCwd ?? "").catch(() => undefined);
+      return;
+    }
     sessionStore.getState().setHistoryLoading(sessionId, true);
     try {
+      const decisionsPromise = useFileReviewStore.getState().hydratedSessions[sessionId]
+        ? Promise.resolve()
+        : sessionFileDecisions(sessionId, sessionCwd)
+            .then((res) => useFileReviewStore.getState().hydrateSession(sessionId, res.decisions))
+            .catch(() => useFileReviewStore.getState().hydrateSession(sessionId, []));
       await piLoadSession(sessionId, sessionCwd ?? "");
-      const entries = await agentSessionMessages(sessionId);
+      const [entries] = await Promise.all([agentSessionMessages(sessionId), decisionsPromise]);
       const { messages: history } = sessionEntriesToChatMessages(entries);
       useSessionStore.getState().loadHistoryMessages(sessionId, history as unknown as import("@ninide/ui-state/session-store").ChatMessage[]);
-    } catch (e) { sessionStore.getState().setError(friendlyError(e)); }
+    } catch (e) {
+      if (sessionStore.getState().sessionId === sessionId) {
+        sessionStore.getState().setError(friendlyError(e));
+      }
+    }
     finally { sessionStore.getState().setHistoryLoading(sessionId, false); }
   }, [sessionStore, sessionsStore]);
 

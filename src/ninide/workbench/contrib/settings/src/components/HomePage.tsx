@@ -3,8 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useState } from "react";
 import { Composer } from "@ninide/ui-conversation";
-import { RendererSlotView, type ModelOption } from "@ninide/ui-workbench";
+import { RendererSlotView, type ModelOption, type ThinkingLevel } from "@ninide/ui-workbench";
 import type { AgentEntry } from "@ninide/shared-types";
 import type { HomeModeId } from "@ninide/ui-shared";
 import logoMarkUrl from "@/assets/ninideLogo.svg";
@@ -60,6 +61,21 @@ export function HomePage({
 
   const workspaceHeroSlots = useRendererSlot("conversation.hero.workspace");
   const brandHeroSlots = useRendererSlot("conversation.hero.brand.mark");
+  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>(() => {
+    try {
+      const saved = window.localStorage.getItem("ninide.thinkingLevel");
+      if (saved === "off" || saved === "minimal" || saved === "low" || saved === "medium" || saved === "high" || saved === "xhigh") {
+        return saved;
+      }
+    } catch {}
+    return "medium";
+  });
+  const handleThinkingChange = (next: ThinkingLevel) => {
+    setThinkingLevel(next);
+    try {
+      window.localStorage.setItem("ninide.thinkingLevel", next);
+    } catch {}
+  };
 
   return (
     <div className="home">
@@ -111,6 +127,8 @@ export function HomePage({
             models={models}
             onModelChange={onModelChange}
             onAutoModelModeChange={onAutoModelModeChange}
+            thinkingLevel={thinkingLevel}
+            onThinkingChange={handleThinkingChange}
             cwd={cwd}
             workspaces={workspaces}
             onSelectWorkspace={onSelectWorkspace}

@@ -12,10 +12,12 @@ import {
   requiredString,
   throwWorkspaceIpcError,
 } from "./validation";
+import { sendSafe } from "../collaboration/sendSafe";
+import { analyzeWorkspaceProject, getWorkspaceAnalysisStatus } from "../workspace/projectAnalyzer";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerWorkspaceIpc(deps: AgentHostIpcDeps): void {
-  const { agentHost, ensureAgentHost } = deps;
+  const { agentHost, ensureAgentHost, getWindow } = deps;
 
   ipcMain.handle("workspace:list", async () => {
     await ensureAgentHost();
@@ -94,6 +96,37 @@ export function registerWorkspaceIpc(deps: AgentHostIpcDeps): void {
           input.archived === undefined ? true : requiredBoolean(input.archived, "archived"),
         ),
       };
+    } catch (error) {
+      throwWorkspaceIpcError(error);
+    }
+  });
+
+  ipcMain.removeHandler("workspace:analyze");
+  ipcMain.handle("workspace:analyze", async (_e, args: unknown) => {
+    try {
+      const input = recordValue(args, "workspace analyze payload");
+      const cwd = absolutePath(input.cwd, "cwd");
+      const force = input.force === undefined ? false : requiredBoolean(input.force, "force");
+      return await analyzeWorkspaceProject(cwd, {
+        force,
+        onProgress: (snapshot) => {
+          const win = getWindow();
+          if (win && !win.isDestroyed()) {
+            sendSafe(win, "ninide://workspace-analysis", snapshot);
+          }
+        },
+      });
+    } catch (error) {
+      throwWorkspaceIpcError(error);
+    }
+  });
+
+  ipcMain.removeHandler("workspace:analysis-status");
+  ipcMain.handle("workspace:analysis-status", async (_e, args: unknown) => {
+    try {
+      const input = recordValue(args, "workspace analysis status payload");
+      const cwd = absolutePath(input.cwd, "cwd");
+      return getWorkspaceAnalysisStatus(cwd);
     } catch (error) {
       throwWorkspaceIpcError(error);
     }

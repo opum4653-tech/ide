@@ -5,6 +5,8 @@
 
 import { performance } from "node:perf_hooks";
 import { perfTraceMark } from "../observability/perfTrace";
+import { recordDiagnostic } from "../diagnostics/flightRecorder";
+import { writeIncidentReport } from "../diagnostics/incidentWriter";
 
 export interface AgentActivitySnapshot {
   sessionId?: string;
@@ -49,6 +51,16 @@ export function writeTerminalDiagnostic(tag: string, message: string, detail?: u
     // Fallback if stderr stream is closed
   }
   perfTraceMark(tag, { message, ...getAgentActivitySnapshot() });
+  const isError = detail instanceof Error || /crash|freeze|gone|fatal/i.test(tag);
+  recordDiagnostic({
+    ts,
+    level: isError ? "error" : "warn",
+    category: /freeze|stall/i.test(tag) ? "freeze" : /crash|gone/i.test(tag) ? "crash" : "main",
+    message: `${tag}: ${message}`,
+    sessionId: activity.sessionId,
+    activeTool: activity.activeTool,
+    ...(detail instanceof Error ? { stack: detail.stack || detail.message } : detail !== undefined ? { meta: { detail } } : {}),
+  });
 }
 
 export function recordAgentActivity(update: {
@@ -87,6 +99,17 @@ export function startEventLoopWatchdog(opts: { intervalMs?: number; stallThresho
         stallMs >= 4_000 ? "ninide-freeze" : "ninide-stall",
         `Main event loop blocked for ${stallMs}ms`,
       );
+      if (stallMs >= 4_000) {
+        writeIncidentReport({
+          kind: "eventloop.freeze",
+          summary: `Main event loop blocked for ${stallMs}ms`,
+          category: "freeze",
+          stallMs,
+          sessionId: activity.sessionId,
+          activeTool: activity.activeTool,
+          meta: { elapsed: Math.round(elapsed), threshold: stallThresholdMs },
+        });
+      }
     }
   }, intervalMs);
 

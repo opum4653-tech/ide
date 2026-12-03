@@ -5,8 +5,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Pencil from "lucide-react/dist/esm/icons/pencil";
+import Copy from "lucide-react/dist/esm/icons/copy";
+import Check from "lucide-react/dist/esm/icons/check";
 import Clock3 from "lucide-react/dist/esm/icons/clock-3";
 import { TooltipButton } from "../components/TooltipButton";
+import { Composer, type ComposerProps } from "../components/Composer";
 import { FilePreview } from "@ninide/ui-workbench";
 import type { ChatMessage } from "@ninide/ui-state/session-store";
 import { formatRelativeTime } from "@/lib/ui/duration";
@@ -31,6 +34,7 @@ export function UserBubble({
   onInlineResend,
   onToast,
   copyText,
+  editComposerProps,
 }: {
   message: ChatMessage;
   userDisplayedText: string;
@@ -38,66 +42,42 @@ export function UserBubble({
   revisionPager: RevisionPagerInfo;
   onStepRevision?: (messageId: string, direction: -1 | 1) => void;
   onEditResend?: (text: string) => void;
-  onInlineResend?: (messageId: string, text: string) => void;
+  onInlineResend?: (messageId: string, text: string) => Promise<boolean | void> | boolean | void;
   onToast?: (msg: string) => void;
   copyText: (text: string, label: string) => void;
+  editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
 }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(userDisplayedText);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  useEffect(() => {
-    if (!editing) setDraft(userDisplayedText);
-  }, [userDisplayedText, editing]);
+  const [editNonce, setEditNonce] = useState(0);
+  const editContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!editing) return;
-    const ta = textareaRef.current;
-    if (!ta) return;
-    ta.focus();
-     
-    const len = ta.value.length;
-    ta.setSelectionRange(len, len);
-     
-    const lines = ta.value.split("\n").length;
-    ta.rows = Math.min(12, Math.max(3, lines));
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target) return;
+      if (editContainerRef.current?.contains(target)) return;
+      if (target.closest?.('.ninide-dropdown, .dropdown-menu, [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"]')) {
+        return;
+      }
+      setEditing(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [editing]);
 
   const startEdit = () => {
     if (!onInlineResend) return;
-    setDraft(userDisplayedText);
+    setEditNonce((n) => n + 1);
     setEditing(true);
   };
 
   const cancelEdit = () => {
-    setDraft(userDisplayedText);
     setEditing(false);
-  };
-
-  const submit = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (trimmed === userDisplayedText.trim()) {
-
-      setEditing(false);
-      return;
-    }
-    onInlineResend?.(message.id, trimmed);
-    setEditing(false);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      cancelEdit();
-    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      submit();
-    }
   };
 
   return (
-    <div className="msg msg--user">
+    <div className={editing ? "msg msg--user msg--user-editing" : "msg msg--user"}>
       <div>
         {null}
         {fileParts.map((p, i) => (
@@ -108,46 +88,37 @@ export function UserBubble({
           />
         ))}
         {editing ? (
-          <div className="msg__edit" data-testid="user-bubble-edit">
-            <textarea
-              ref={textareaRef}
-              className="msg__edit-input selectable"
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                const lines = e.target.value.split("\n").length;
-                e.target.rows = Math.min(12, Math.max(3, lines));
+          <div
+            ref={editContainerRef}
+            className="msg__edit-composer"
+            data-testid="user-bubble-edit"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                cancelEdit();
+              }
+            }}
+          >
+            <Composer
+              {...editComposerProps}
+              streaming={false}
+              apiReady={true}
+              initialText={userDisplayedText}
+              externalText={userDisplayedText}
+              externalTextNonce={editNonce}
+              usageMsgCount={1}
+              onSend={(text) => {
+                const trimmed = text.trim();
+                if (!trimmed || trimmed === userDisplayedText.trim()) {
+                  setEditing(false);
+                  return;
+                }
+                void Promise.resolve(onInlineResend?.(message.id, trimmed)).then((res) => {
+                  if (res !== false) setEditing(false);
+                });
               }}
-              onKeyDown={onKeyDown}
-              rows={Math.min(12, Math.max(3, draft.split("\n").length))}
-              aria-label="Edit message"
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="off"
-              data-testid="user-bubble-edit-input"
+              onCancel={cancelEdit}
             />
-            <div className="msg__edit-actions">
-              <span className="msg__edit-hint">Esc to cancel · ⌘/Ctrl+Enter to send</span>
-              <TooltipButton
-                className="msg__action-btn"
-                tooltip="Cancel (Esc)"
-                onClick={cancelEdit}
-                aria-label="Cancel editing"
-              >
-                <span style={{ fontSize: 11, padding: "0 4px" }}>Cancel</span>
-              </TooltipButton>
-              <TooltipButton
-                className="msg__action-btn msg__action-btn--primary"
-                tooltip="Resend (⌘/Ctrl+Enter)"
-                onClick={submit}
-                disabled={!draft.trim() || draft.trim() === userDisplayedText.trim()}
-                data-testid="user-bubble-edit-submit"
-                aria-label="Send edited message"
-                variant="primary"
-              >
-                <span style={{ fontSize: 11, padding: "0 4px" }}>Send</span>
-              </TooltipButton>
-            </div>
           </div>
         ) : (
           <div
@@ -195,11 +166,21 @@ export function UserBubble({
         ) : null}
         {null}
         {!editing && (
-          <div className="msg__actions">
+          <div className="msg__actions msg__actions--user">
+            {typeof message.createdAt === "number" && (
+              <div className="msg__meta msg__meta--user" aria-label={formatRelativeTime(Date.now() - message.createdAt)}>
+                <span className="msg__meta-icon" aria-hidden="true">
+                  <Clock3 size={10} strokeWidth={1.75} />
+                </span>
+                <span className="msg__meta-time">{formatRelativeTime(Date.now() - message.createdAt)}</span>
+              </div>
+            )}
             <CopyIconButton
               tooltip="Copy"
               copiedTooltip="Copied"
               onCopy={() => copyText(userDisplayedText, "Copied")}
+              idleIcon={<Copy size={12} strokeWidth={1.75} />}
+              copiedIcon={<Check size={12} strokeWidth={2} />}
             />
             {onInlineResend && (
               <TooltipButton
@@ -209,7 +190,7 @@ export function UserBubble({
                 data-testid="user-bubble-edit-btn"
                 aria-label="Edit message"
               >
-                <Pencil size={14} strokeWidth={1.75} />
+                <Pencil size={12} strokeWidth={1.75} />
               </TooltipButton>
             )}
             {onEditResend && !onInlineResend && (
@@ -219,18 +200,9 @@ export function UserBubble({
                 onClick={() => onEditResend(userDisplayedText)}
                 aria-label="Edit and resend"
               >
-                <Pencil size={14} strokeWidth={1.75} />
+                <Pencil size={12} strokeWidth={1.75} />
               </TooltipButton>
             )}
-          </div>
-        )}
-        {null}
-        {typeof message.createdAt === "number" && (
-          <div className="msg__meta msg__meta--user" aria-label={formatRelativeTime(Date.now() - message.createdAt)}>
-            <span className="msg__meta-icon" aria-hidden="true">
-              <Clock3 size={10} strokeWidth={1.75} />
-            </span>
-            <span className="msg__meta-time">{formatRelativeTime(Date.now() - message.createdAt)}</span>
           </div>
         )}
       </div>

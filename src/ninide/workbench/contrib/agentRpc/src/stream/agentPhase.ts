@@ -5,7 +5,7 @@
 
 import type { ToolCallStatus } from "@ninide/shared-types";
 
-export type PhaseToolCategory = "search" | "read" | "edit" | "terminal" | "tool";
+export type PhaseToolCategory = "search" | "read" | "analyze" | "edit" | "terminal" | "tool";
 
 export type AgentPhase =
   | { kind: "idle" }
@@ -21,6 +21,15 @@ export type AgentPhase =
 
 export const IDLE_PHASE: AgentPhase = { kind: "idle" };
 
+const ANALYZE_TOOL_RE =
+  /^(workspace_repomap|repomap|projectanalyze|project_analyze|analyze|inspect|fstree|fsstat|fshash|fsdiff|astoutline|astdef|astrefs|astcalls|astfnbody|astrenamepreview|asttypecheck|astimports|astdeadcode|ast_outline|ast_symbols|ast_refs|ast_imports|ast_exports|ast_typecheck|diagtypecheck|diaglint|diagall|diag_typecheck|diag_lint|diag_all|diagnostics|gitstatus|gitdiff|gitlog|gitblame|gitbranches|gitconflicts|gitsearch)$/;
+
+export function isAnalyzeToolName(toolName: string): boolean {
+  const k = (toolName || "").trim().toLowerCase();
+  if (!k) return false;
+  return ANALYZE_TOOL_RE.test(k) || k.includes("repomap") || k.includes("analyze");
+}
+
 export function classifyPhaseToolCategory(toolName: string): PhaseToolCategory {
   const k = (toolName || "").trim().toLowerCase();
   if (/^(bash|powershell|pwsh|shell|terminal|execute_command|run_terminal_command|executionsubagent)$/.test(k)) {
@@ -29,7 +38,10 @@ export function classifyPhaseToolCategory(toolName: string): PhaseToolCategory {
   if (/^(edit|multiedit|write|write_file|edit_file|multi_edit|apply_patch|create_file|insert_edit)$/.test(k) || k.includes("edit") || k.includes("patch")) {
     return "edit";
   }
-  if (/^(read|read_file|view|list_dir|ls|fstree|fsstat|todolist|taskset)$/.test(k) || k.includes("read") || k.includes("list")) {
+  if (isAnalyzeToolName(k)) {
+    return "analyze";
+  }
+  if (/^(read|read_file|view|list_dir|ls|todolist|taskset)$/.test(k) || k.includes("read") || k.includes("list")) {
     return "read";
   }
   if (/^(search|searchsubagent|grep|glob|find|web_search|web_fetch)$/.test(k) || k.includes("search") || k.includes("grep") || k.includes("glob")) {
@@ -117,17 +129,21 @@ export function phaseLabel(phase: AgentPhase): string {
       if (phase.tools.length === 1) {
         const only = phase.tools[0]!;
         const cat = only.category ?? classifyPhaseToolCategory(only.name);
+        if (cat === "analyze") return "Analyzing";
         if (cat === "search") return "Searching";
         if (cat === "read") return "Reading";
         if (cat === "edit") return "Editing";
         if (cat === "terminal") return "Running";
         return `Running ${only.name}`;
       }
-      const allExplore = phase.tools.every((t) => {
-        const cat = t.category ?? classifyPhaseToolCategory(t.name);
-        return cat === "search" || cat === "read";
-      });
-      if (allExplore) return `Exploring ${phase.tools.length} items`;
+      const cats = phase.tools.map((t) => t.category ?? classifyPhaseToolCategory(t.name));
+      const allInspect = cats.every((cat) => cat === "analyze" || cat === "search" || cat === "read");
+      if (allInspect) {
+        if (cats.some((cat) => cat === "analyze")) {
+          return `Analyzing ${phase.tools.length} items`;
+        }
+        return `Exploring ${phase.tools.length} items`;
+      }
       return `Running ${phase.tools.length} tools`;
     }
   }

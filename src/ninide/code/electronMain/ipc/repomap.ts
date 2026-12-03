@@ -3,11 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { promises as fs } from "node:fs";
-import { extname, isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { wrapIpcHandler } from "./wrap";
 import { optionalFiniteInteger, optionalString, recordValue, requiredString } from "./validation";
+import { beginDiagnosticSpan, endDiagnosticSpan } from "../diagnostics/flightRecorder";
+import { buildRepoMapInWorker } from "../worker/computeWorkerHost";
 
 export interface SymbolEntry {
   file: string;
@@ -24,245 +25,65 @@ export interface RepoMapFileSummary {
   symbols: SymbolEntry[];
 }
 
-const SKIP_DIRS = new Set([
-  ".git",
-  "node_modules",
-  "dist",
-  "build",
-  "target",
-  ".next",
-  ".nuxt",
-  ".venv",
-  "venv",
-  "__pycache__",
-  ".ninide-worktrees",
-]);
-
-const SOURCE_EXTS = new Set([
-  ".ts",
-  ".tsx",
-  ".js",
-  ".jsx",
-  ".mjs",
-  ".cjs",
-  ".rs",
-  ".py",
-  ".go",
-  ".c",
-  ".cpp",
-  ".h",
-  ".hpp",
-  ".java",
-]);
-
-import { loadTsCompiler } from "../host/extensions/ast/program";
-
-function extractSymbolsWithTsAst(relFile: string, content: string): Omit<SymbolEntry, "rank">[] | null {
-  const ext = extname(relFile).toLowerCase();
-  if (![".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"].includes(ext)) return null;
-  try {
-    const ts = loadTsCompiler(process.cwd());
-    const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.ESNext, true);
-    const out: Omit<SymbolEntry, "rank">[] = [];
-    const visit = (node: import("typescript").Node): void => {
-      if (out.length >= 50) return;
-      const nameNode = (node as { name?: import("typescript").Node }).name;
-      const symName = nameNode && ts.isIdentifier(nameNode) ? nameNode.text : undefined;
-      let kind = "";
-      if (ts.isFunctionDeclaration(node)) kind = "function";
-      else if (ts.isClassDeclaration(node)) kind = "class";
-      else if (ts.isInterfaceDeclaration(node)) kind = "interface";
-      else if (ts.isTypeAliasDeclaration(node)) kind = "type";
-      else if (ts.isEnumDeclaration(node)) kind = "enum";
-      else if (ts.isMethodDeclaration(node)) kind = "method";
-      if (kind && symName) {
-        const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-        out.push({
-          file: relFile,
-          kind,
-          name: symName,
-          line: lc.line + 1,
-          signature: content.slice(node.getStart(sf), Math.min(node.getEnd(), node.getStart(sf) + 120)).split(/\r?\n/)[0]!.trim(),
-        });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-    return out;
-  } catch {
-    return null;
-  }
+export interface RepoMapBuildOptions {
+  maxWalkFiles?: number;
+  fast?: boolean;
+  deadlineMs?: number;
 }
 
-function extractSymbolsFromContent(relFile: string, content: string): Omit<SymbolEntry, "rank">[] {
-  const astSymbols = extractSymbolsWithTsAst(relFile, content);
-  if (astSymbols) return astSymbols;
-  const ext = extname(relFile).toLowerCase();
-  const lines = content.split(/\r?\n/);
-  const out: Omit<SymbolEntry, "rank">[] = [];
-
-  let re: RegExp;
-  if (ext === ".rs") {
-    re = /^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?(?:async[ \t]+)?(fn|struct|enum|trait|impl|mod|type)[ \t]+([A-Za-z_][A-Za-z0-9_]*)/;
-  } else if (ext === ".py") {
-    re = /^[ \t]*(?:async[ \t]+)?(def|class)[ \t]+([A-Za-z_][A-Za-z0-9_]*)/;
-  } else if (ext === ".go") {
-    re = /^[ \t]*(func|type)[ \t]+(?:\([^)]*\)[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)/;
-  } else {
-    re = /^[ \t]*(?:export[ \t]+)?(?:default[ \t]+)?(?:async[ \t]+)?(function|class|interface|type|const|enum)[ \t]+([A-Za-z_$][A-Za-z0-9_$]*)/;
-  }
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = re.exec(lines[i]);
-    if (!match) continue;
-    const kind = match[1];
-    const name = match[2];
-    if (!name || name.length < 2) continue;
-    out.push({
-      file: relFile,
-      kind,
-      name,
-      line: i + 1,
-      signature: lines[i].trim().slice(0, 120),
-    });
-    if (out.length >= 40) break;
-  }
-  return out;
-}
-
-async function walkSourceFiles(root: string, maxFiles = 350): Promise<string[]> {
-  const files: string[] = [];
-  const queue: string[] = [root];
-
-  while (queue.length > 0 && files.length < maxFiles) {
-    const dir = queue.shift()!;
-    let entries;
-    try {
-      entries = await fs.readdir(dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (files.length >= maxFiles) break;
-      if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith(".")) {
-          queue.push(join(dir, entry.name));
-        }
-        continue;
-      }
-      if (!entry.isFile()) continue;
-      if (SOURCE_EXTS.has(extname(entry.name).toLowerCase())) {
-        files.push(join(dir, entry.name));
-      }
-    }
-  }
-  return files;
-}
-
-function computePageRank(edgeSets: Set<number>[], iterations = 12, damping = 0.85): number[] {
-  const n = edgeSets.length;
-  if (n === 0) return [];
-  let ranks = new Array<number>(n).fill(1 / n);
-
-  for (let iter = 0; iter < iterations; iter += 1) {
-    const next = new Array<number>(n).fill((1 - damping) / n);
-    let danglingMass = 0;
-    for (let i = 0; i < n; i += 1) {
-      const deg = edgeSets[i].size;
-      if (deg === 0) {
-        danglingMass += ranks[i];
-      } else {
-        const share = (damping * ranks[i]) / deg;
-        for (const dst of edgeSets[i]) {
-          next[dst] += share;
-        }
-      }
-    }
-    if (danglingMass > 0) {
-      const danglingShare = (damping * danglingMass) / n;
-      for (let i = 0; i < n; i += 1) {
-        next[i] += danglingShare;
-      }
-    }
-    ranks = next;
-  }
-  return ranks;
-}
+const REPOMAP_CACHE_TTL_MS = 20_000;
+const repoMapCache = new Map<string, { at: number; result: { files: RepoMapFileSummary[]; summaryText: string } }>();
+const inFlightRepoMaps = new Map<string, Promise<{ files: RepoMapFileSummary[]; summaryText: string }>>();
 
 export async function buildWorkspaceRepoMap(
   rawCwd: string,
   maxFiles = 40,
+  options: RepoMapBuildOptions = {},
 ): Promise<{ files: RepoMapFileSummary[]; summaryText: string }> {
   const root = resolve(rawCwd);
-  const paths = await walkSourceFiles(root, 1500);
+  const maxWalkFiles = Math.max(20, Math.min(1500, options.maxWalkFiles ?? 900));
+  const fast = Boolean(options.fast);
+  const deadlineMs = Math.max(300, options.deadlineMs ?? (fast ? 1_200 : 3_500));
+  const cacheKey = `${root}:${fast ? "fast" : "ast"}:${maxWalkFiles}:${maxFiles}`;
 
-  const parsed: Array<{
-    relPath: string;
-    content: string;
-    rawSymbols: Omit<SymbolEntry, "rank">[];
-  }> = [];
+  const cached = repoMapCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < REPOMAP_CACHE_TTL_MS) {
+    return cached.result;
+  }
 
-  for (const absPath of paths) {
+  const existingPromise = inFlightRepoMaps.get(cacheKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const buildPromise = (async () => {
+    const spanId = beginDiagnosticSpan("repomap.build", { detail: `${root} (worker, fast=${fast})` });
     try {
-      const info = await fs.stat(absPath);
-      if (info.size > 200_000) continue;
-      const content = await fs.readFile(absPath, "utf8");
-      const relPath = relative(root, absPath).replace(/\\/g, "/");
-      parsed.push({
-        relPath,
-        content,
-        rawSymbols: extractSymbolsFromContent(relPath, content),
+      const result = await buildRepoMapInWorker({
+        root,
+        maxWalkFiles,
+        maxFiles: Math.max(1, maxFiles),
+        deadlineMs,
+        fast,
+        tsAnchors: [join(root, "package.json"), join(process.cwd(), "package.json")],
       });
-    } catch {
-      continue;
-    }
-  }
-
-  const symbolOwners = new Map<string, number[]>();
-  for (let i = 0; i < parsed.length; i += 1) {
-    for (const sym of parsed[i].rawSymbols) {
-      if (sym.name.length < 4) continue;
-      const owners = symbolOwners.get(sym.name) ?? [];
-      owners.push(i);
-      symbolOwners.set(sym.name, owners);
-    }
-  }
-
-  const edges: Set<number>[] = parsed.map(() => new Set<number>());
-  for (let src = 0; src < parsed.length; src += 1) {
-    const tokens = parsed[src].content.match(/\b[A-Za-z_$][A-Za-z0-9_$]{3,}\b/g);
-    if (!tokens) continue;
-    const seen = new Set(tokens);
-    for (const token of seen) {
-      const owners = symbolOwners.get(token);
-      if (!owners) continue;
-      for (const dst of owners) {
-        if (src !== dst) edges[src].add(dst);
+      repoMapCache.set(cacheKey, { at: Date.now(), result });
+      if (repoMapCache.size > 16) {
+        const oldestKey = repoMapCache.keys().next().value;
+        if (oldestKey) repoMapCache.delete(oldestKey);
       }
+      endDiagnosticSpan(spanId, { warnThresholdMs: 2_500, category: "freeze" });
+      return result;
+    } catch (error) {
+      endDiagnosticSpan(spanId, { error, category: "freeze" });
+      throw error;
+    } finally {
+      inFlightRepoMaps.delete(cacheKey);
     }
-  }
+  })();
 
-  const ranks = computePageRank(edges);
-  const scored: RepoMapFileSummary[] = parsed
-    .map((entry, idx) => {
-      const rank = ranks[idx] ?? 0;
-      return {
-        file: entry.relPath,
-        rank,
-        symbols: entry.rawSymbols.map((s) => ({ ...s, rank })),
-      };
-    })
-    .sort((a, b) => b.rank - a.rank);
-
-  const top = scored.slice(0, Math.max(1, maxFiles));
-  const summaryLines: string[] = [];
-  for (const f of top) {
-    summaryLines.push(`${f.file} (rank: ${(f.rank * 100).toFixed(2)})`);
-    for (const s of f.symbols.slice(0, 10)) {
-      summaryLines.push(`  L${s.line}: ${s.kind} ${s.name}`);
-    }
-  }
-  return { files: top, summaryText: summaryLines.join("\n") };
+  inFlightRepoMaps.set(cacheKey, buildPromise);
+  return buildPromise;
 }
 
 export async function queryWorkspaceSymbols(
@@ -270,7 +91,7 @@ export async function queryWorkspaceSymbols(
   query = "",
   limit = 100,
 ): Promise<SymbolEntry[]> {
-  const { files } = await buildWorkspaceRepoMap(cwd, 1500);
+  const { files } = await buildWorkspaceRepoMap(cwd, 400, { fast: true, maxWalkFiles: 500, deadlineMs: 1_800 });
   const q = query.trim().toLowerCase();
   const out: SymbolEntry[] = [];
   for (const f of files) {

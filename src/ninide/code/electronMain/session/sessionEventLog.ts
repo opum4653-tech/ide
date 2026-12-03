@@ -17,9 +17,10 @@ interface SessionEventLogConstructorOptions {
   maxFileBytes?: number;
 }
 
-const DEFAULT_MAX_FILE_BYTES = 32 * 1024 * 1024;
+const DEFAULT_MAX_FILE_BYTES = 8 * 1024 * 1024;
  
-const INITIAL_TAIL_BYTES = 1024 * 1024;
+const INITIAL_TAIL_BYTES = 512 * 1024;
+const MAX_TAIL_READ_BYTES = 8 * 1024 * 1024;
 
 function resolveFilePath(filePathOrOptions: string | SessionEventLogConstructorOptions | undefined): string | undefined {
   if (typeof filePathOrOptions === "string") return filePathOrOptions;
@@ -43,6 +44,42 @@ function resolveMaxFileBytes(filePathOrOptions: string | SessionEventLogConstruc
   return DEFAULT_MAX_FILE_BYTES;
 }
 
+/**
+ * Strips heavy accumulated `partial` and redundant `message` snapshots from high-frequency
+ * streaming token updates before keeping them in the bounded log or persisting to disk.
+ */
+function compactStreamingRecord(record: SessionEventRecord): SessionEventRecord {
+  if (
+    record.type !== "assistant/message_update"
+    && record.type !== "assistant/update"
+    && record.type !== "message_update"
+  ) {
+    return record;
+  }
+  const payload = record.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return record;
+  }
+  const obj = payload as Record<string, unknown>;
+  const ame = obj.assistantMessageEvent;
+  if (!ame || typeof ame !== "object" || Array.isArray(ame)) {
+    return record;
+  }
+  const ameRec = ame as Record<string, unknown>;
+  if (!("partial" in ameRec) && !("message" in obj)) {
+    return record;
+  }
+  const { partial: _omittedPartial, ...restAme } = ameRec;
+  const { message: _omittedMessage, ...restObj } = obj;
+  return {
+    ...record,
+    payload: {
+      ...restObj,
+      assistantMessageEvent: restAme,
+    },
+  };
+}
+
 function parseLines(lines: readonly string[]): SessionEventRecord[] {
   const records: SessionEventRecord[] = [];
   for (const line of lines) {
@@ -50,7 +87,7 @@ function parseLines(lines: readonly string[]): SessionEventRecord[] {
     if (!trimmed) continue;
     try {
       const parsed = JSON.parse(trimmed) as SessionEventRecord;
-      if (typeof parsed?.sequence === "number") records.push(parsed);
+      if (typeof parsed?.sequence === "number") records.push(compactStreamingRecord(parsed));
     } catch {
 
     }
@@ -76,7 +113,8 @@ export async function readTailRecords(
   if (!handle) return { records: [], size: 0 };
   try {
     const { size } = await handle.stat();
-    let window = Math.min(size, INITIAL_TAIL_BYTES);
+    const cappedTotal = Math.min(size, MAX_TAIL_READ_BYTES);
+    let window = Math.min(cappedTotal, INITIAL_TAIL_BYTES);
     for (;;) {
       const position = size - window;
       const buffer = Buffer.alloc(window);
@@ -85,10 +123,10 @@ export async function readTailRecords(
 
       if (position > 0) lines.shift();
       const records = parseLines(lines);
-      if (records.length >= maxEntries || position === 0) {
+      if (records.length >= maxEntries || window >= cappedTotal || position === 0) {
         return { records: records.slice(-maxEntries), size };
       }
-      window = Math.min(size, window * 2);
+      window = Math.min(cappedTotal, window * 2);
     }
   } finally {
     await handle.close();
@@ -101,6 +139,10 @@ export class SessionEventLog extends PiSessionEventBridge {
   private readonly retainedCount: number;
   private writeQueue: Promise<void> = Promise.resolve();
   private bytesOnDisk = 0;
+  private dirEnsured = false;
+  private pendingLines: string[] = [];
+  private pendingBytes = 0;
+  private flushScheduled = false;
 
   constructor(filePathOrOptions?: string | SessionEventLogConstructorOptions, maxEntries?: number) {
     const retained = resolveMaxEntries(filePathOrOptions, maxEntries);
@@ -111,13 +153,23 @@ export class SessionEventLog extends PiSessionEventBridge {
   }
 
   append(record: SessionEventRecord): void {
-    super.append(record);
+    const compact = compactStreamingRecord(record);
+    super.append(compact);
     if (!this.filePath) return;
-    this.writeQueue = this.enqueueWrite(record);
+    const line = `${JSON.stringify(compact)}\n`;
+    this.pendingLines.push(line);
+    this.pendingBytes += Buffer.byteLength(line, "utf8");
+    if (!this.flushScheduled) {
+      this.flushScheduled = true;
+      this.writeQueue = this.writeQueue.then(() => this.drainPendingWrites());
+    }
   }
 
   async flush(): Promise<void> {
     if (!this.filePath) return;
+    while (this.flushScheduled || this.pendingLines.length > 0) {
+      await this.writeQueue;
+    }
     await this.writeQueue;
   }
 
@@ -140,30 +192,46 @@ export class SessionEventLog extends PiSessionEventBridge {
     return readTailRecords(this.filePath!, this.retainedCount);
   }
 
-  private enqueueWrite(record: SessionEventRecord): Promise<void> {
-    return this.writeQueue.then(async () => {
-      const payload = JSON.stringify(record);
-      await mkdir(dirname(this.filePath!), { recursive: true }).catch(() => undefined);
-      await appendFile(this.filePath!, `${payload}\n`, "utf8");
-      this.bytesOnDisk += Buffer.byteLength(payload) + 1;
-      if (this.bytesOnDisk > this.maxFileBytes) await this.rotate();
-    });
+  private async drainPendingWrites(): Promise<void> {
+    this.flushScheduled = false;
+    if (this.pendingLines.length === 0 || !this.filePath) return;
+    const batch = this.pendingLines.splice(0);
+    const batchBytes = this.pendingBytes;
+    this.pendingBytes = 0;
+
+    if (!this.dirEnsured) {
+      await mkdir(dirname(this.filePath), { recursive: true }).catch(() => undefined);
+      this.dirEnsured = true;
+    }
+    await appendFile(this.filePath, batch.join(""), "utf8");
+    this.bytesOnDisk += batchBytes;
+    if (this.bytesOnDisk > this.maxFileBytes) {
+      await this.rotate();
+    }
   }
 
   private async rotate(): Promise<void> {
     if (!this.filePath) return;
-    const encoded = super.snapshot().map((entry) => `${JSON.stringify(entry)}\n`);
-    let body = "";
-    for (let index = encoded.length - 1; index >= 0; index -= 1) {
-      const candidate = encoded[index] + body;
-
-      if (body && Buffer.byteLength(candidate) > this.maxFileBytes) break;
-      body = candidate;
+    const snapshot = super.snapshot();
+    const targetBytes = Math.max(1024, Math.floor(this.maxFileBytes * 0.7));
+    const keptLines: string[] = [];
+    let totalBytes = 0;
+    for (let index = snapshot.length - 1; index >= 0; index -= 1) {
+      const line = `${JSON.stringify(snapshot[index])}\n`;
+      const lineBytes = Buffer.byteLength(line, "utf8");
+      if (keptLines.length > 0 && totalBytes + lineBytes > targetBytes) break;
+      keptLines.push(line);
+      totalBytes += lineBytes;
     }
+    keptLines.reverse();
+    const body = keptLines.join("");
     const temp = `${this.filePath}.rotate`;
-    await mkdir(dirname(this.filePath), { recursive: true }).catch(() => undefined);
+    if (!this.dirEnsured) {
+      await mkdir(dirname(this.filePath), { recursive: true }).catch(() => undefined);
+      this.dirEnsured = true;
+    }
     await writeFile(temp, body, "utf8");
     await rename(temp, this.filePath);
-    this.bytesOnDisk = Buffer.byteLength(body);
+    this.bytesOnDisk = totalBytes;
   }
 }

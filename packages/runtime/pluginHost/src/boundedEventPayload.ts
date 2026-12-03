@@ -111,32 +111,37 @@ function fitValue(
     if (Array.isArray(value)) {
       const output: unknown[] = [];
       let truncated = false;
+      let usedBytes = 2;
+      const markerBytes = jsonBytes(TRUNCATION_MARKER) + 1;
       const items = value.slice(0, options.maxCollectionItems);
       if (items.length !== value.length) truncated = true;
       for (const item of items) {
-        const remaining = budget - jsonBytes(output) - 1;
+        const remaining = budget - usedBytes - 1 - (output.length > 0 ? 1 : 0);
         if (remaining < 4) {
           truncated = true;
           break;
         }
         const child = fitValue(item, remaining, depth + 1, options, seen);
-        const candidate = [...output, child.value];
-        if (jsonBytes(candidate) > budget) {
+        const childBytes = jsonBytes(child.value) + (output.length > 0 ? 1 : 0);
+        if (usedBytes + childBytes > budget) {
           truncated = true;
           break;
         }
         output.push(child.value);
+        usedBytes += childBytes;
         truncated ||= child.truncated;
       }
-      if (truncated) {
-        const candidate = [...output, TRUNCATION_MARKER];
-        if (jsonBytes(candidate) <= budget) output.push(TRUNCATION_MARKER);
+      if (truncated && usedBytes + markerBytes <= budget) {
+        output.push(TRUNCATION_MARKER);
       }
       return { value: output, truncated };
     }
 
     const output: Record<string, unknown> = {};
     let truncated = false;
+    let usedBytes = 2;
+    let propCount = 0;
+    const truncFlagBytes = jsonBytes(TRUNCATED_KEY) + 6;
     let keys: string[];
     try {
       keys = Object.keys(value);
@@ -155,27 +160,32 @@ function fitValue(
         truncated = true;
         continue;
       }
+      if (item === undefined) continue;
       const safeKey = truncateString(
         key,
         Math.min(options.maxStringBytes, Math.max(16, budget)),
       ).value;
-      const remaining = budget - jsonBytes(output) - jsonBytes(safeKey) - 2;
+      const keyBytes = jsonBytes(safeKey) + 1 + (propCount > 0 ? 1 : 0);
+      const remaining = budget - usedBytes - keyBytes;
       if (remaining < 4) {
         truncated = true;
         break;
       }
       const child = fitValue(item, remaining, depth + 1, options, seen);
-      const candidate = { ...output, [safeKey]: child.value };
-      if (jsonBytes(candidate) > budget) {
+      const childBytes = child.value === undefined ? 0 : keyBytes + jsonBytes(child.value);
+      if (usedBytes + childBytes > budget) {
         truncated = true;
         break;
       }
-      output[safeKey] = child.value;
+      if (child.value !== undefined) {
+        output[safeKey] = child.value;
+        usedBytes += childBytes;
+        propCount += 1;
+      }
       truncated ||= child.truncated;
     }
-    if (truncated && !(TRUNCATED_KEY in output)) {
-      const candidate = { ...output, [TRUNCATED_KEY]: true };
-      if (jsonBytes(candidate) <= budget) output[TRUNCATED_KEY] = true;
+    if (truncated && !(TRUNCATED_KEY in output) && usedBytes + truncFlagBytes <= budget) {
+      output[TRUNCATED_KEY] = true;
     }
     return { value: output, truncated };
   } finally {

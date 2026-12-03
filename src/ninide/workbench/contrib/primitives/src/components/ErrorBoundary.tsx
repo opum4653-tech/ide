@@ -29,6 +29,22 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo): void {
 
     console.error("[ErrorBoundary] Uncaught render error:", error, info.componentStack);
+    try {
+      const api = (window as Window & { api?: { apiVersion?: number; invoke?: (c: string, args?: unknown) => Promise<unknown> } }).api;
+      if (api?.apiVersion === 1 && typeof api.invoke === "function") {
+        void api.invoke("diagnostics:record", {
+          entries: [{
+            level: "fatal",
+            category: "renderer",
+            incidentKind: "renderer.errorBoundary",
+            message: `${this.props.title ? `[${this.props.title}] ` : ""}${error.message}`,
+            stack: `${error.stack ?? ""}\nComponentStack:${info.componentStack ?? ""}`,
+          }],
+        }).catch(() => undefined);
+      }
+    } catch {
+      // ignore diagnostics failure inside error boundary
+    }
   }
 
   handleReset = (): void => {

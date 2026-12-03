@@ -58,6 +58,13 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 	};
 	const currentWindow = () => getWindow();
 
+	const resolveOptionalSafeCwd = (input: RecordValue): string | null => {
+		const explicitCwd = typeof input.cwd === "string" && input.cwd.trim() ? absolutePath(input.cwd, "cwd") : undefined;
+		if (explicitCwd) return explicitCwd;
+		const hostCwd = agentHost.getCwd();
+		return typeof hostCwd === "string" && hostCwd.trim() ? hostCwd : null;
+	};
+
 	const resolveWriteRoot = async (candidate: unknown): Promise<string> => {
 		await ensureAgentHost();
 		const root = resolve(writeAllowedRoot(absolutePath(candidate, "workspaceRoot")));
@@ -102,11 +109,10 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("window:set-titlebar-overlay", (_event, args: unknown) => {
 			const input = recordValue(args, "titlebar overlay payload");
 			const win = currentWindow();
-			if (!win || win.isDestroyed() || process.platform === "darwin") return false;
+			if (!win || win.isDestroyed() || process.platform !== "darwin") return false;
 			const color = requiredString(input.color, "titlebar overlay color");
 			const symbolColor = requiredString(input.symbolColor, "titlebar overlay symbolColor");
-			setScaledTitleBarOverlay(win, color, symbolColor);
-			return true;
+			return setScaledTitleBarOverlay(win, color, symbolColor);
 		});
 		wrapIpcHandler("debug:toggle-devtools", async () => {
 			const contents = currentWindow()?.webContents;
@@ -263,19 +269,19 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("shellfs:open-path", async (_e, args: unknown) => {
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
 			const input = recordValue(args, "open path payload");
-			return shellFsHandlers.openPath(requiredString(input.path, "path"), resolvedCwd(input, () => agentHost.getCwd()));
+			return shellFsHandlers.openPath(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:reveal", async (_e, args: unknown) => {
 			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
 			const input = recordValue(args, "reveal payload");
-			return shellFsHandlers.reveal(requiredString(input.path, "path"), resolvedCwd(input, () => agentHost.getCwd()));
+			return shellFsHandlers.reveal(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:stat", async (_e, args: unknown) => {
 			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
 			const input = recordValue(args, "stat payload");
-			return shellFsHandlers.stat(requiredString(input.path, "path"), resolvedCwd(input, () => agentHost.getCwd()));
+			return shellFsHandlers.stat(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:read-text", async (_e, args: { path: string; cwd?: string; maxBytes?: number }) => {
 			await ensureAgentHost();
@@ -298,7 +304,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 				if (truncated) text += "\n\n...(truncated for preview)";
 				return text;
 			}
-			const cwd = resolvedCwd(input, () => agentHost.getCwd());
+			const cwd = resolveOptionalSafeCwd(input);
 			if (cwd && resolve(cwd) === resolve(cwd, "..")) throw new Error("cwd cannot be the filesystem root");
 			return shellFsHandlers.readTextFile(pathValue, cwd, maxBytes);
 		});
@@ -306,7 +312,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@ninide/fs-fs-local");
 			const input = recordValue(args, "read file payload");
-			const cwd = resolvedCwd(input, () => agentHost.getCwd());
+			const cwd = resolveOptionalSafeCwd(input);
 			return shellFsHandlers.readFileBase64(requiredString(input.path, "path"), cwd, optionalFiniteInteger(input.maxBytes, "maxBytes", 20 * 1024 * 1024, 1, 50 * 1024 * 1024));
 		});
 		wrapIpcHandler("shellfs:write-text", async (_e, args: unknown) => {

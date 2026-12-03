@@ -36,13 +36,28 @@ export function useChatViewStreaming({
 
   const userScrolledRef = useRef(false);
   const programmaticScrollTopRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const lastUnreadCountedIdRef = useRef<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const autoScrollToBottom = (el: HTMLElement) => {
-    el.scrollTop = el.scrollHeight;
+  const autoScrollToBottom = useCallback((el: HTMLElement) => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      if (userScrolledRef.current && !pinnedRef.current) return;
+      el.scrollTop = el.scrollHeight;
+      programmaticScrollTopRef.current = el.scrollTop;
+    });
+  }, []);
 
-    programmaticScrollTopRef.current = el.scrollTop;
-  };
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (streaming) {
@@ -94,25 +109,29 @@ export function useChatViewStreaming({
 
     const scrollable = el.scrollHeight - el.clientHeight > PIN_THRESHOLD;
     if (!scrollable) {
-      setUnreadCount(0);
+      setUnreadCount((prev) => (prev === 0 ? prev : 0));
       return;
     }
     if (pinnedRef.current || !userScrolledRef.current) {
-
       autoScrollToBottom(el);
-      if (!userScrolledRef.current) setUnreadCount(0);
-    } else {
+      if (!userScrolledRef.current) setUnreadCount((prev) => (prev === 0 ? prev : 0));
+    } else if (streamingMessageId && lastUnreadCountedIdRef.current !== streamingMessageId) {
+      lastUnreadCountedIdRef.current = streamingMessageId;
       setUnreadCount((c) => c + 1);
+    } else if (!streamingMessageId) {
+      setUnreadCount((c) => (c > 0 ? c : 1));
     }
-  }, [messages, scrollRef]);
+  }, [messages, scrollRef, streamingMessageId, autoScrollToBottom]);
 
   const handleJumpToBottom = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
-    autoScrollToBottom(el);
+    userScrolledRef.current = false;
     pinnedRef.current = true;
+    lastUnreadCountedIdRef.current = null;
+    autoScrollToBottom(el);
     setUnreadCount(0);
-  }, [scrollRef]);
+  }, [scrollRef, autoScrollToBottom]);
 
   return {
     turnStartRef,

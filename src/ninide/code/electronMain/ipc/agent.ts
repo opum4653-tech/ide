@@ -24,6 +24,7 @@ import { registerSessionsIpc } from "./sessions";
 import { registerStartupActionsIpc } from "./startupActions";
 import { registerSessionTaskIpc, registerTaskIpc } from "./task";
 import { registerWorkspaceIpc } from "./workspace";
+import { registerWebviewBridgeIpc } from "../host/extensions/browser/webviewBridge";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerAgentIpc(getWindow: () => BrowserWindow | null): void {
@@ -58,6 +59,7 @@ export function registerAgentIpc(getWindow: () => BrowserWindow | null): void {
   registerWorkspaceIpc(sharedDeps);
   registerLifecycleIpc(sharedDeps);
   registerPromptCycleIpc(sharedDeps);
+  registerWebviewBridgeIpc(getWindow);
 
   void ipcMain;
 }

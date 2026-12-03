@@ -6,6 +6,8 @@
 import { startProgress, finishProgress } from "../../progressRuns";
 import { extractThinkingBlock } from "../../extensions/context/thinkingState";
 import { recordAgentActivity } from "../../../runtime/stallWatchdog";
+import { recordDiagnostic } from "../../../diagnostics/flightRecorder";
+import { clampStreamingToolOutput } from "../../../session/streamingOutput";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 
 interface PendingDeltaBatch {
@@ -280,7 +282,7 @@ export function handleSessionEvent(
         sessionId: session.sessionId,
         type: "tool_call_update",
         toolCallId,
-        update: { partial: true, partialResult },
+        update: { partial: true, partialResult: clampStreamingToolOutput(partialResult) },
       });
     }
   } else if (event.type === "tool_execution_end") {
@@ -291,6 +293,16 @@ export function handleSessionEvent(
     if (job) {
       job.status = event.isError ? "failed" : "completed";
       job.finishedAt = Date.now();
+    }
+    if (event.isError) {
+      recordDiagnostic({
+        level: "warn",
+        category: "tool",
+        message: `Tool '${String(job?.kind ?? "unknown")}' failed: ${String(event.message ?? "tool execution failed")}`,
+        sessionId: session.sessionId,
+        activeTool: String(job?.kind ?? ""),
+        durationMs: job?.startedAt ? Date.now() - job.startedAt : undefined,
+      });
     }
     state.runningTasks.delete(toolCallId);
     emitPluginEvent("session/jobs", { sessionId: session.sessionId });
@@ -466,9 +478,19 @@ export function handleSessionEvent(
     });
   });
 
-  const eventRecord = emitPluginEvent(eventNamespace(event.type ?? ""), sessionEvent);
+  const pluginPayload = (() => {
+    if (event.type !== "message_update" || !event.assistantMessageEvent) return sessionEvent;
+    const { partial: _omittedPartial, ...restAme } = event.assistantMessageEvent;
+    const { message: _omittedMessage, ...restSessionEvent } = sessionEvent as Record<string, unknown>;
+    return {
+      ...restSessionEvent,
+      assistantMessageEvent: restAme,
+    };
+  })();
+
+  const eventRecord = emitPluginEvent(eventNamespace(event.type ?? ""), pluginPayload);
   const canonicalType = canonicalEventNamespace(event.type ?? "");
-  if (canonicalType) emitPluginEvent(canonicalType, sessionEvent);
+  if (canonicalType) emitPluginEvent(canonicalType, pluginPayload);
 
   if (event.type === "session_info_changed" && typeof event.name === "string") {
     emitPluginEvent("session/summary", { sessionId: session.sessionId, title: event.name });

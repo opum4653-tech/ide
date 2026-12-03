@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Square } from "lucide-react";
 import { SendPlaneIcon } from "@ninide/ui-primitives/icons";
+import { Plus, Square } from "lucide-react";
 
 export interface ActionButtonsProps {
    
@@ -54,7 +54,7 @@ export function ActionButtons(props: ActionButtonsProps) {
             aria-label="Add to queue"
             title="Add to queue (sent automatically when the assistant finishes)"
           >
-            +
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         )}
         <button

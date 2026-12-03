@@ -15,6 +15,7 @@ export type MessagePartRenderProps = {
   messageId: string;
   isStreaming: boolean;
   complete: boolean;
+  isLastPart?: boolean;
   theme?: "light" | "dark";
   markdownConfig?: unknown;
   onOpenTool?: (toolCallId: string) => void;

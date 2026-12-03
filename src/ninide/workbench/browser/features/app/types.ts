@@ -22,6 +22,7 @@ export type SettingsSection =
   | "data"
   | "security"
   | "help"
+  | "diagnostics"
   | "general"
   | "notifications"
   | "linking"

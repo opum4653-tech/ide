@@ -11,6 +11,7 @@ import { buildIntentGuidanceSection } from "./intentPrompts";
 import { buildAgentBrainSections } from "./modelPrompts";
 import { loadWorkspaceRules } from "./rulesLoader";
 import { formatWorkingMemoryBlock } from "./sessionTracker";
+import { formatPeerActivityBlock } from "./projectBlackboard";
 
 const MODE_DIRECTIVES: Readonly<Record<AgentExecutionMode, string>> = {
   agent:
@@ -36,6 +37,9 @@ export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
     const rules = await loadWorkspaceRules(baseCwd, activeFiles);
     const dynamicEnv = await buildDynamicEnvBlock(baseCwd);
     const workingMemory = formatWorkingMemoryBlock(baseCwd);
+    const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined)?.sessionManager?.getSessionId?.()
+      ?? (ctx as { sessionId?: string } | undefined)?.sessionId;
+    const peerActivity = formatPeerActivityBlock(baseCwd, sessionId);
 
     const modelObj = (ctx as { getModel?: () => { id?: string; provider?: string } | undefined } | undefined)?.getModel?.();
     const activeTools = typeof pi.getActiveTools === "function" ? pi.getActiveTools() : [];
@@ -63,6 +67,7 @@ export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
     const combined = [
       ...staticSections.filter((s) => s.trim()),
       workingMemory,
+      peerActivity,
       dynamicEnv,
     ]
       .filter((s) => s.trim())

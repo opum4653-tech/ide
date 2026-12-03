@@ -13,14 +13,29 @@ export interface ThoughtContent {
   text: string;
 }
 
+export interface DiffHunk {
+  old: { start: number; lines: string[] };
+  new: { start: number; lines: string[] };
+  lines?: Array<{
+    kind: "add" | "del" | "context";
+    oldLine?: number;
+    newLine?: number;
+    text: string;
+  }>;
+}
+
 export interface DiffContent {
   type: "diff";
   diff: {
     path: string;
     old: string;
     new: string;
-     
-    hunks?: Array<{ old: { start: number; lines: string[] }; new: { start: number; lines: string[] } }>;
+    hunks?: DiffHunk[];
+    patch?: string;
+    added?: number;
+    removed?: number;
+    isNew?: boolean;
+    firstChangedLine?: number;
   };
 }
 

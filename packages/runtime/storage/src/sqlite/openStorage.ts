@@ -70,8 +70,11 @@ export async function openStorage(options: OpenStorageOptions): Promise<OpenStor
         steps: DEFAULT_MIGRATIONS,
         appVersion: options.appVersion ?? "ninide-storage",
       }).run(driver);
-      const integrity = await driver.integrityCheck();
-      if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+      const quick = await driver.quickCheck();
+      if (!quick.ok) {
+        const integrity = await driver.integrityCheck();
+        if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+      }
       return { driver, migration };
     } catch (error) {
       driver.close();
@@ -99,8 +102,11 @@ export function openStorageSync(options: OpenStorageOptions): OpenStorageSyncRes
         steps: DEFAULT_MIGRATIONS,
         appVersion: options.appVersion ?? "ninide-storage",
       }).runSync(driver);
-      const integrity = driver.integrityCheckSync();
-      if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+      const quick = driver.quickCheckSync();
+      if (!quick.ok) {
+        const integrity = driver.integrityCheckSync();
+        if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+      }
       return { driver, migration };
     } catch (error) {
       driver.close();

@@ -29,7 +29,7 @@ import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
 import { piListSessions, piSetThinkingLevel, sessionFork, tasksListForSession } from "@ninide/ui-contract/pi-client";
 import { useT } from "@ninide/ui-locale/client";
 import { FileTreeView, BrowserPreview } from "@ninide/ui-workbench";
-import { confirm, invoke } from "@ninide/platform/electron-api";
+import { confirm, invoke, listenSafe } from "@ninide/platform/electron-api";
 import {
   collectSessionArtifacts,
   findToolCall,
@@ -209,7 +209,9 @@ export function ChatView({
       return;
     }
     let disposed = false;
-    void piListSessions(cwd ?? "").then((items) => {
+    const effectiveCwd = (cwd ?? "").trim();
+    if (!effectiveCwd) return;
+    void piListSessions(effectiveCwd).then((items) => {
       if (!disposed) setPiSubagentMode(items.find((item) => item.sessionId === sessionId)?.subagentMode);
     }).catch(() => {
       if (!disposed) setPiSubagentMode(undefined);
@@ -390,7 +392,7 @@ export function ChatView({
     setEditResendOriginId,
     handleStepRevision,
     handleEditResend,
-    handleInlineResend,    handleEditAssistantMessage,
+    handleEditAssistantMessage,
     handleResendAfterAssistantEdit,
   } = useChatViewRevision({ handleRetryRef });
 
@@ -413,6 +415,7 @@ export function ChatView({
   const {
     promptIndexByMessageId,
     handleRewindTo,
+    handleEditAndResend,
   } = useChatViewRewind({
     sessionId,
     streaming,
@@ -460,6 +463,24 @@ export function ChatView({
   useEffect(() => {
     if (panelOpen) closeCanvas();
   }, [panelOpen]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenSafe<{ url?: string }>("browser://open-request", (event) => {
+      if (disposed) return;
+      const targetUrl = typeof event.payload?.url === "string" ? event.payload.url.trim() : "";
+      if (targetUrl) setBrowserUrl(targetUrl);
+      setBrowserOpen(true);
+    }).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlisten = cleanup ?? undefined;
+    }).catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   const handleToggleCanvas = useCallback(() => {
     if (useCanvasStore.getState().open) {
@@ -623,6 +644,77 @@ export function ChatView({
     [cwd, sessionId],
   );
 
+  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>(() => {
+    try {
+      const saved = window.localStorage.getItem("ninide.thinkingLevel");
+      if (saved === "off" || saved === "minimal" || saved === "low" || saved === "medium" || saved === "high" || saved === "xhigh") {
+        return saved;
+      }
+    } catch {}
+    return "medium";
+  });
+  const handleThinkingChange = useCallback(
+    (next: ThinkingLevel) => {
+      if (next === thinkingLevel) return;
+      const prev = thinkingLevel;
+      setThinkingLevel(next);
+      try {
+        window.localStorage.setItem("ninide.thinkingLevel", next);
+      } catch {}
+      if (!sessionId) return;
+      piSetThinkingLevel(sessionId, next).catch(() => {
+        setThinkingLevel(prev);
+        onToast?.("Failed to toggle reasoning effort");
+      });
+    },
+    [sessionId, thinkingLevel, onToast],
+  );
+
+  const editComposerProps = useMemo(
+    () => ({
+      disabled: readOnlySubagent,
+      modelId,
+      autoModelMode,
+      models,
+      onModelChange,
+      onAutoModelModeChange,
+      cwd,
+      workspaces,
+      onSelectWorkspace: handleComposerWorkspaceChange,
+      workspaceLoading: switchingWorkspace !== null,
+      thinkingLevel,
+      onThinkingChange: handleThinkingChange,
+      onToast,
+      onSelectMode,
+      onSelectExpert,
+      onNavigateConnectors,
+      onOpenSettings,
+      activeExpertName,
+      activeExpertAvatar,
+    }),
+    [
+      readOnlySubagent,
+      modelId,
+      autoModelMode,
+      models,
+      onModelChange,
+      onAutoModelModeChange,
+      cwd,
+      workspaces,
+      handleComposerWorkspaceChange,
+      switchingWorkspace,
+      thinkingLevel,
+      handleThinkingChange,
+      onToast,
+      onSelectMode,
+      onSelectExpert,
+      onNavigateConnectors,
+      onOpenSettings,
+      activeExpertName,
+      activeExpertAvatar,
+    ],
+  );
+
   const { timeline, renderTimelineNode } = useChatViewTimeline({
     messages,
     streaming,
@@ -635,7 +727,7 @@ export function ChatView({
     handleEditResend,
     setEditResendOriginId,
     handleStepRevision,
-    handleInlineResend,
+    handleInlineResend: handleEditAndResend,
     handleEditAssistantMessage,
     handleResendAfterAssistantEdit,
     handleRetry,
@@ -650,6 +742,7 @@ export function ChatView({
     onForkFromHere: sessionId
       ? () => { void handleForkRequest(); }
       : undefined,
+    editComposerProps,
   });
 
   const useVirtualList = useMemo(
@@ -707,24 +800,6 @@ export function ChatView({
     node?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [findCurrent]);
  
-  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>("medium");
-  useEffect(() => {
-    setThinkingLevel("medium");
-  }, [sessionId]);
-  const handleThinkingChange = useCallback(
-    (next: ThinkingLevel) => {
-      if (next === thinkingLevel) return;
-      const prev = thinkingLevel;
-      setThinkingLevel(next);  
-      if (!sessionId) return;
-      piSetThinkingLevel(sessionId, next).catch(() => {
-        setThinkingLevel(prev);
-        onToast?.("Failed to toggle reasoning effort");
-      });
-    },
-    [sessionId, thinkingLevel, onToast],
-  );
-
   // RightSidebar owns the right-side tool launcher cleanly without portal duplication.
 
   const composerProps: ComposerProps = {
@@ -779,6 +854,7 @@ export function ChatView({
         {null}
         <ChatViewBannerStack
           extensionUi={extensionUi as ExtensionUi | undefined}
+          workspaceCwd={cwd}
           error={lastMessageHasError ? null : error}
           canRetry={!!(sessionId && !streaming && messagesRef.current.some((m) => m.role === "user"))}
           onRetry={handleRetryLast}
@@ -951,6 +1027,7 @@ export function ChatView({
         {null}
         <ChatViewFooter
           sessionId={sessionId}
+          cwd={cwd}
           readOnlySubagent={readOnlySubagent}
           yielded={yielded}
           onResume={handleResume}

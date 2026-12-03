@@ -143,8 +143,13 @@ export function SubagentPanel({ messages, onOpenSession, cwd }: SubagentPanelPro
   const activeSessionCwd = activeSessionId ? sessionSnapshot.byId[activeSessionId]?.cwd : undefined;
   useEffect(() => {
     if (!activeSessionId) return;
+    const effectiveCwd = (cwd ?? activeSessionCwd ?? "").trim();
+    if (!effectiveCwd) {
+      setPiSessionItems([]);
+      return;
+    }
     let disposed = false;
-    void piListSessions(cwd ?? activeSessionCwd ?? "").then((items) => {
+    void piListSessions(effectiveCwd).then((items) => {
       if (!disposed) setPiSessionItems(items as DeepSeekSessionRecord[]);
     }).catch(() => {
       if (!disposed) setPiSessionItems([]);

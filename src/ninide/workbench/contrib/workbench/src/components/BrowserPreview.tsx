@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bug, Globe, Search, Send } from "lucide-react";
+import { Bug, Globe, MousePointer2, Search, Send, Square } from "lucide-react";
 import { useLocale } from "@ninide/ui-locale/client";
 import { normalizePreviewUrl } from "@ninide/platform/browser-preview";
-import { invoke } from "@ninide/platform/electron-api";
+import { invoke, listen, recordRendererDiagnostic } from "@ninide/platform/electron-api";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -33,7 +33,17 @@ type ElectronWebviewElement = HTMLElement & {
   goBack?: () => void;
   goForward?: () => void;
   reload?: () => void;
+  getWebContentsId?: () => number;
 };
+
+interface BrowserAgentState {
+  active: boolean;
+  status?: string;
+  action?: string;
+  x?: number;
+  y?: number;
+  clickPulse?: number;
+}
 
 export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
   const locale = useLocale();
@@ -47,6 +57,31 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
   const [wvCanForward, setWvCanForward] = useState(false);
   const [logs, setLogs] = useState<BrowserConsoleLogEntry[]>([]);
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [agentState, setAgentState] = useState<BrowserAgentState>({ active: false });
+
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    void listen<BrowserAgentState>("browser://agent-action", (event) => {
+      const payload = event?.payload;
+      if (cancelled || !payload) return;
+      setAgentState((prev) => ({
+        active: payload.active,
+        status: payload.status ?? (payload.active ? prev.status : undefined),
+        action: payload.action ?? (payload.active ? prev.action : undefined),
+        x: payload.x ?? (payload.active ? prev.x : undefined),
+        y: payload.y ?? (payload.active ? prev.y : undefined),
+        clickPulse: payload.clickPulse ?? prev.clickPulse,
+      }));
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
 
   const webviewRef = useRef<ElectronWebviewElement | null>(null);
   const currentUrlRef = useRef(initialSafe);
@@ -103,6 +138,12 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
       setLoading(false);
       syncNavState();
       if (event.errorDescription) {
+        recordRendererDiagnostic({
+          level: "warn",
+          category: "browser",
+          message: `In-app webview failed load: ${event.errorDescription}`,
+          meta: { validatedURL: event.validatedURL },
+        });
         setLogs((prev) => [
           ...prev.slice(-49),
           {
@@ -141,6 +182,21 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
       syncNavState();
     };
 
+    let registeredId: number | undefined;
+    const onDomReady = () => {
+      syncNavState();
+      try {
+        const id = wv.getWebContentsId?.();
+        if (typeof id === "number" && id > 0) {
+          registeredId = id;
+          void invoke("browser:register-webview", { webContentsId: id });
+        }
+      } catch {
+        // webview may not be ready
+      }
+    };
+
+    wv.addEventListener("dom-ready", onDomReady);
     wv.addEventListener("did-start-loading", onStart);
     wv.addEventListener("did-stop-loading", onStop);
     wv.addEventListener("did-fail-load", onFail);
@@ -148,12 +204,16 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
     wv.addEventListener("did-navigate", onNavigate);
     wv.addEventListener("did-navigate-in-page", onNavigate);
     return () => {
+      wv.removeEventListener("dom-ready", onDomReady);
       wv.removeEventListener("did-start-loading", onStart);
       wv.removeEventListener("did-stop-loading", onStop);
       wv.removeEventListener("did-fail-load", onFail);
       wv.removeEventListener("console-message", onConsole);
       wv.removeEventListener("did-navigate", onNavigate);
       wv.removeEventListener("did-navigate-in-page", onNavigate);
+      if (registeredId) {
+        void invoke("browser:unregister-webview", { webContentsId: registeredId });
+      }
     };
   }, [activeUrl, onUrlChange]);
 
@@ -277,14 +337,46 @@ export function BrowserPreview({ url, onUrlChange }: BrowserPreviewProps) {
         >
           <OpenExternalIcon size="sm" />
         </button>
+        {agentState.active && (
+          <div className="browser-preview__agent-controls" role="status">
+            <span className="browser-preview__agent-pill">
+              {agentState.status || "Exploring"}
+            </span>
+            <button
+              type="button"
+              className="browser-preview__stop-btn"
+              onClick={() => void invoke("browser:stop-agent")}
+              title="Stop browser agent"
+              aria-label="Stop browser agent"
+            >
+              <Square size={10} fill="currentColor" aria-hidden="true" />
+              <span>Stop</span>
+            </button>
+          </div>
+        )}
       </div>
       {loading && <div className="browser-preview__loading-bar" aria-hidden="true" />}
       {activeUrl ? (
-        <webview
-          ref={webviewRef}
-          className="browser-preview__frame"
-          src={initialMountSrcRef.current}
-        />
+        <div className="browser-preview__viewport">
+          <webview
+            ref={webviewRef}
+            className="browser-preview__frame"
+            src={initialMountSrcRef.current}
+          />
+          {agentState.active && typeof agentState.x === "number" && typeof agentState.y === "number" && (
+            <div className="browser-preview__cursor-layer" aria-hidden="true">
+              <div
+                className="browser-preview__cursor"
+                style={{ transform: `translate(${agentState.x}px, ${agentState.y}px)` }}
+              >
+                <MousePointer2 size={16} strokeWidth={2} className="browser-preview__cursor-icon" />
+                {agentState.action && (
+                  <span className="browser-preview__cursor-label">{agentState.action}</span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         <div className="browser-preview__empty">
           <Globe size={24} strokeWidth={1.5} className="browser-preview__empty-icon" aria-hidden="true" />

@@ -48,6 +48,9 @@ import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor
 import { hasCasdoorCapability } from "@ninide/auth-casdoor";
 import { sendSafe } from "../collaboration/sendSafe";
 import { createPiStreamTransport } from "../piStreamTransport";
+import { buildToolDiffContents } from "../host/hostModules/diffBuilder";
+import { getCachedToolBeforeSnapshots } from "../host/hostModules/rewindSnapshot";
+import { clampStreamingToolOutput } from "../session/streamingOutput";
 import {
 	listCasdoorGroups,
 	listCasdoorOrganizations,
@@ -158,6 +161,7 @@ import { registerRepoMapIpc } from "./repomap";
 import { registerCheckpointsIpc } from "./checkpoints";
 import { registerCustomCommandsIpc } from "./customCommands";
 import { registerAuditIpc } from "./audit";
+import { registerDiagnosticsIpc } from "./diagnostics";
 import { registerDataDirIpc } from "./dataDir";
 import { registerAgentPathsIpc } from "./agentPaths";
 
@@ -295,7 +299,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			);
 		case "subagent.list": {
 			const parentSessionId = requiredString(payload.parentSessionId, "parentSessionId");
-			return { entries: await agentHost.listSubagentChildren(parentSessionId), parentAvailable: agentHost.getSession()?.sessionId === parentSessionId };
+			return { entries: await agentHost.listSubagentChildren(parentSessionId), parentAvailable: Boolean(agentHost.getSession(parentSessionId)) };
 		}
 		case "subagent.history": {
 			const parentSessionId = requiredString(payload.parentSessionId, "parentSessionId");
@@ -382,27 +386,29 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		}
 		case "session.prompt": {
 			const sessionId = requiredString(payload.sessionId, "sessionId");
-			if (agentHost.getSession()?.sessionId !== sessionId) throw Object.assign(new Error(`session not found: ${sessionId}`), { code: "session-not-found" });
-			const piSession = agentHost.getContext()?.get("piSession") as { promptContent: (parts: readonly unknown[], mode?: "queue" | "steer") => Promise<{ itemId?: string }> } | undefined;
-			if (!piSession?.promptContent) throw Object.assign(new Error("Pi session prompt is unavailable"), { code: "service-unavailable" });
+			if (!agentHost.getSession(sessionId)) throw Object.assign(new Error(`session not found: ${sessionId}`), { code: "session-not-found" });
 			const content = Array.isArray(payload.content)
 				? payload.content as Array<{ type: "text" | "image"; text?: string; mediaType?: string; data?: string; name?: string }>
 				: [{ type: "text" as const, text: requiredString(payload.text, "text") }];
-			const result = await piSession.promptContent(content.map((part) => part.type === "text"
-				? { type: "text", text: requiredString(part.text, "content.text") }
-				: { type: "image", mediaType: requiredString(part.mediaType, "content.mediaType"), data: requiredString(part.data, "content.data"), ...(part.name === undefined ? {} : { name: requiredString(part.name, "content.name") }) }), payload.mode === "steer" ? "steer" : "queue");
+			const result = await agentHost.promptContent(
+				content.map((part) => part.type === "text"
+					? { type: "text", text: requiredString(part.text, "content.text") }
+					: { type: "image", mediaType: requiredString(part.mediaType, "content.mediaType"), data: requiredString(part.data, "content.data"), ...(part.name === undefined ? {} : { name: requiredString(part.name, "content.name") }) }),
+				payload.mode === "steer" ? "steer" : "queue",
+				{ sessionId },
+			);
 			return { accepted: true, ...(result ?? {}) };
 		}
 		case "session.cancel": {
 			const sessionId = requiredString(payload.sessionId, "sessionId");
-			if (agentHost.getSession()?.sessionId !== sessionId) throw Object.assign(new Error(`session not found: ${sessionId}`), { code: "session-not-found" });
-			await agentHost.abort();
+			if (!agentHost.getSession(sessionId)) throw Object.assign(new Error(`session not found: ${sessionId}`), { code: "session-not-found" });
+			await agentHost.abort({ sessionId });
 			return { accepted: true };
 		}
 		case "session.selectModel": {
 			const sessionId = requiredString(payload.sessionId, "sessionId");
-			if (agentHost.getSession()?.sessionId !== sessionId) throw Object.assign(new Error(`session not found: ${sessionId}`), { code: "session-not-found" });
-			await agentHost.setModel(requiredString(payload.modelId, "modelId"));
+			if (!agentHost.getSession(sessionId)) throw Object.assign(new Error(`session not found: ${sessionId}`), { code: "session-not-found" });
+			await agentHost.setModel(requiredString(payload.modelId, "modelId"), { sessionId });
 			return { accepted: true };
 		}
 		case "llm.providers": {
@@ -895,7 +901,12 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		}
 
 		if (payload.type === "tool_execution_update") {
-			const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, update: { partial: true, partialResult: payload.partialResult } };
+			const update = {
+				sessionId,
+				type: "tool_call_update",
+				toolCallId: payload.toolCallId,
+				update: { partial: true, partialResult: clampStreamingToolOutput(payload.partialResult) },
+			};
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
 		}
@@ -905,17 +916,37 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 			const toolName = String(payload.toolName ?? meta?.toolName ?? "");
 			const argsObj = (meta?.args && typeof meta.args === "object" ? meta.args : {}) as Record<string, unknown>;
 			const resultText = payload.result !== undefined ? extractToolResultText(payload.result) : "";
-			const content = TERMINAL_TOOL_NAME_RE.test(toolName)
-				? [
+			let content: unknown[] = [];
+			if (TERMINAL_TOOL_NAME_RE.test(toolName)) {
+				content = [
 					{
 						type: "command_output",
 						command: typeof argsObj.command === "string" ? argsObj.command : typeof argsObj.cmd === "string" ? argsObj.cmd : undefined,
 						output: resultText,
 					},
-				]
-				: payload.result !== undefined
-					? [{ type: "text", text: resultText }]
-					: [];
+				];
+			} else {
+				const toolCallId = typeof payload.toolCallId === "string" ? payload.toolCallId : "";
+				const sessionCwd = agentHost.getSessionCwd(sessionId);
+				const beforeSnapshots = getCachedToolBeforeSnapshots(sessionId, toolCallId);
+				const diffContents = payload.isError
+					? []
+					: buildToolDiffContents({
+						toolName,
+						args: meta?.args,
+						result: payload.result,
+						cwd: sessionCwd,
+						beforeSnapshots,
+					});
+				if (diffContents.length > 0) {
+					content = [
+						...diffContents,
+						...(resultText ? [{ type: "text", text: resultText }] : []),
+					];
+				} else if (payload.result !== undefined) {
+					content = [{ type: "text", text: resultText }];
+				}
+			}
 			const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, status: payload.isError ? "failed" : "completed", content };
 			sendSafe(win, "pi://update", update);
 			piStream.publish(update);
@@ -1088,6 +1119,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	registerMiscIpc(getWindow);
 
 	registerAuditIpc(getWindow);
+	registerDiagnosticsIpc(getWindow);
 
 	registerDataDirIpc();
 
@@ -1105,6 +1137,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		registerEditorAiIpcChannel(
 			() => agentHost.getCwd() ?? process.cwd(),
 			() => agentHost.getSession()?.sessionId,
+			(sessionId, filePath, options) => agentHost.restoreSingleFile(sessionId, filePath, options),
 		);
 	});
 

@@ -3,10 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, BrowserWindow, Menu, shell } from "electron";
+import { app, BrowserWindow, Menu, shell, dialog } from "electron";
 import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
 import { APP_BRAND_NAME } from "@ninide/platform/app-version";
 import { createZoomController } from "./zoom";
+import { buildDebugReportText, clearIncidentReports } from "./diagnostics/incidentWriter";
+import { clearDiagnosticsLogFile, getFlightRecorderLogsDir } from "./diagnostics/flightRecorder";
+import { resetFreshRuntimeState } from "./diagnostics/runtimeRecovery";
+import { agentHome } from "@ninide/storage";
 
 export interface InstallAppMenuOptions {
 
@@ -124,16 +129,43 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
             label: "Copy Diagnostics",
             click: async () => {
               const { clipboard } = await import("electron");
-              const lines = [
-                `${APP_BRAND_NAME} ${app.getVersion()}`,
-                `Electron ${process.versions.electron} / Chrome ${process.versions.chrome} / Node ${process.versions.node}`,
-                `Platform: ${process.platform} ${process.arch} / ${process.getSystemVersion()}`,
-                `Packaged: ${app.isPackaged}`,
-                `Logs: ${app.getPath("logs")}`,
-                `UserData: ${app.getPath("userData")}`,
-                `Generated: ${new Date().toISOString()}`,
-              ];
-              clipboard.writeText(lines.join("\n"));
+              clipboard.writeText(buildDebugReportText(120));
+            },
+          },
+          {
+            label: "Export Debug Report...",
+            click: async () => {
+              const win = getMainWindow();
+              const stamp = new Date().toISOString().slice(0, 10);
+              const res = await dialog.showSaveDialog(win ?? undefined as never, {
+                title: "Export NinIDE Debug Report",
+                defaultPath: join(getFlightRecorderLogsDir() ?? app.getPath("logs"), `ninide-debug-${stamp}.log`),
+                filters: [{ name: "Log Files", extensions: ["log", "txt"] }],
+              });
+              if (!res.canceled && res.filePath) {
+                await writeFile(res.filePath, buildDebugReportText(500), "utf8");
+              }
+            },
+          },
+          { type: "separator" },
+          {
+            label: "Reset Local Cache & Logs (Fresh Mode)",
+            click: async () => {
+              const win = getMainWindow();
+              const confirm = await dialog.showMessageBox(win ?? undefined as never, {
+                type: "question",
+                buttons: ["Reset Cache", "Cancel"],
+                defaultId: 0,
+                cancelId: 1,
+                title: "Reset Runtime Cache",
+                message: "Reset local event logs, SQLite WAL buffers, and old crash/freeze traces?",
+                detail: "Your workspaces, chats, models, and settings are preserved.",
+              });
+              if (confirm.response === 0) {
+                resetFreshRuntimeState(app.getPath("userData"), agentHome());
+                clearDiagnosticsLogFile();
+                clearIncidentReports();
+              }
             },
           },
         ],

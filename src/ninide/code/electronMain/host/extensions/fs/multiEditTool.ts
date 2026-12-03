@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { registerGuardedTool } from "../toolSafety";
 import { recordFileEdit } from "../context/sessionTracker";
 import { applyHealedReplace } from "./editHealing";
+import { withMultiFileWriteLocks } from "./fileWriteQueue";
 import { resolveToolPath } from "./paths";
 
 export interface EditHunk {
@@ -107,49 +108,69 @@ export function getPreferredEditGuidance(modelFamily: string): string {
   return `Empirical session telemetry shows \`${top.name}\` has ${(top.rate * 100).toFixed(0)}% reliability for this model family; prefer it over fallback patch tools.`;
 }
 
+export interface MultiEditDiffEntry {
+  path: string;
+  old: string;
+  new: string;
+  isNew: boolean;
+}
+
 export async function applyAtomicMultiEdit(
   baseCwd: string,
   hunks: readonly EditHunk[],
-): Promise<{ modifiedFiles: string[]; strategies: string[] }> {
+): Promise<{ modifiedFiles: string[]; strategies: string[]; diffs: MultiEditDiffEntry[] }> {
   if (!Array.isArray(hunks) || hunks.length === 0) {
     throw new Error("'edits' must be a non-empty array of { path, oldText, newText }.");
   }
 
-  const fileBuffers = new Map<string, string>();
-  const strategies: string[] = [];
+  const targetPaths = hunks.map((h) => resolveToolPath(baseCwd, h.path));
+  return withMultiFileWriteLocks(targetPaths, async () => {
+    const originalBuffers = new Map<string, string>();
+    const fileBuffers = new Map<string, string>();
+    const strategies: string[] = [];
 
-  for (let i = 0; i < hunks.length; i += 1) {
-    const hunk = hunks[i]!;
-    const absPath = resolveToolPath(baseCwd, hunk.path);
-    if (!existsSync(absPath)) {
-      throw new Error(`Edit #${i + 1}: file not found: ${absPath}`);
-    }
-    let content = fileBuffers.get(absPath);
-    if (content === undefined) {
-      content = await readFile(absPath, "utf8");
-    }
-    const result = applyHealedReplace(content, hunk.oldText, hunk.newText);
-    if (!result.matched || result.updatedContent === undefined) {
-      if (result.ambiguous) {
+    for (let i = 0; i < hunks.length; i += 1) {
+      const hunk = hunks[i]!;
+      const absPath = targetPaths[i]!;
+      if (!existsSync(absPath)) {
+        throw new Error(`Edit #${i + 1}: file not found: ${absPath}`);
+      }
+      let content = fileBuffers.get(absPath);
+      if (content === undefined) {
+        content = await readFile(absPath, "utf8");
+        originalBuffers.set(absPath, content);
+      }
+      const result = applyHealedReplace(content, hunk.oldText, hunk.newText);
+      if (!result.matched || result.updatedContent === undefined) {
+        if (result.ambiguous) {
+          throw new Error(
+            `Edit #${i + 1} in '${hunk.path}' matched ${result.occurrences} times. Include more surrounding lines in oldText so it matches uniquely.`,
+          );
+        }
         throw new Error(
-          `Edit #${i + 1} in '${hunk.path}' matched ${result.occurrences} times. Include more surrounding lines in oldText so it matches uniquely.`,
+          `Edit #${i + 1} in '${hunk.path}' did not match any text in the file. Read the target lines again before retrying.`,
         );
       }
-      throw new Error(
-        `Edit #${i + 1} in '${hunk.path}' did not match any text in the file. Read the target lines again before retrying.`,
-      );
+      fileBuffers.set(absPath, result.updatedContent);
+      strategies.push(`${hunk.path}:${result.strategy ?? "exact"}`);
     }
-    fileBuffers.set(absPath, result.updatedContent);
-    strategies.push(`${hunk.path}:${result.strategy ?? "exact"}`);
-  }
 
-  const modifiedFiles: string[] = [];
-  for (const [absPath, nextContent] of fileBuffers.entries()) {
-    await writeFile(absPath, nextContent, "utf8");
-    recordFileEdit(baseCwd, absPath);
-    modifiedFiles.push(absPath);
-  }
-  return { modifiedFiles, strategies };
+    const modifiedFiles: string[] = [];
+    const diffs: MultiEditDiffEntry[] = [];
+    for (const [absPath, nextContent] of fileBuffers.entries()) {
+      const oldContent = originalBuffers.get(absPath) ?? "";
+      await writeFile(absPath, nextContent, "utf8");
+      recordFileEdit(baseCwd, absPath);
+      modifiedFiles.push(absPath);
+      diffs.push({
+        path: absPath,
+        old: oldContent,
+        new: nextContent,
+        isNew: false,
+      });
+    }
+    return { modifiedFiles, strategies, diffs };
+  });
 }
 
 export function registerMultiEditTool(pi: ExtensionAPI, baseCwd: string): void {
@@ -159,6 +180,7 @@ export function registerMultiEditTool(pi: ExtensionAPI, baseCwd: string): void {
     description:
       "Apply multiple non-overlapping string replacements across one or more files atomically with EOL/whitespace healing. All hunks validate before any write.",
     access: "write",
+    executionMode: "parallel",
     parameters: {
       type: "object",
       properties: {

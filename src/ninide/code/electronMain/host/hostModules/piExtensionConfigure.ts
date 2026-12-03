@@ -358,7 +358,13 @@ export function configurePiExtensions(
   const flowToolsExtension = mountBuiltin("ninideFlowTools", { cwd: state!.cwd ?? process.cwd() });
   const orchToolsExtension = mountBuiltin("ninideOrchTools", { cwd: state!.cwd ?? process.cwd() });
   const contextEngineExtension = mountBuiltin("ninideContextEngine", { cwd: state!.cwd ?? process.cwd() });
-  const guardExtension = mountBuiltin("ninideGuard", { cwd: state!.cwd ?? process.cwd() });
+  const rewindService = state!.context?.get("rewind") as
+    | { captureBeforeMutation?: (sessionId: string, toolCallId: string, toolName: string, args: unknown) => Promise<void> }
+    | undefined;
+  const guardExtension = mountBuiltin("ninideGuard", {
+    cwd: state!.cwd ?? process.cwd(),
+    ...(rewindService?.captureBeforeMutation ? { onBeforeMutation: rewindService.captureBeforeMutation } : {}),
+  });
   const routerExtension = mountBuiltin("ninideRouter", {});
 
   const builtIns: Array<{ name: string; factory: ExtensionFactory; hidden: true }> = [

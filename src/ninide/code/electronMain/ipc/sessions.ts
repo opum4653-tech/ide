@@ -28,6 +28,9 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
 
   ipcMain.handle("sessions:list", async (_e, cwd: string) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    if (typeof cwd !== "string" || !cwd.trim()) {
+      return [];
+    }
     await ensureAgentHost();
     return agentHost.listSessions(absolutePath(cwd, "cwd"));
   });

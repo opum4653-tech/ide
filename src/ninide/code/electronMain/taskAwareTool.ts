@@ -90,8 +90,90 @@ function validateTimeout(timeoutMs: number | undefined): number | undefined {
   return timeoutMs;
 }
 
+const PARALLEL_SAFE_TOOLS = new Set([
+  // Built-in filesystem / search tools
+  "read",
+  "grep",
+  "find",
+  "ls",
+  "web_search",
+  "web_fetch",
+  // Built-in / guarded file mutations (serialized per-path via withFileMutationQueue / withMultiFileWriteLocks)
+  "edit",
+  "write",
+  "multiEdit",
+  "apply_patch",
+  "todoList",
+  // Filesystem inspection & document reads
+  "fsStat",
+  "fsTree",
+  "fsHash",
+  "fsDiff",
+  "docRead",
+  // AST / Semantic / RepoMap / Search tools
+  "astOutline",
+  "astDef",
+  "astRefs",
+  "astCalls",
+  "astFnBody",
+  "astRenamePreview",
+  "astTypecheck",
+  "astDeadCode",
+  "searchSubagent",
+  "codebaseSearch",
+  "codeRank",
+  "dtsLookup",
+  "skillRead",
+  "toolSearch",
+  // Git read-only tools
+  "git_status",
+  "git_diff",
+  "git_log",
+  "gitBranches",
+  "gitBlame",
+  "gitSearch",
+  "gitConflicts",
+  // RepoMap / Diagnostics / Test discovery / Read-only analysis
+  "workspace_repomap",
+  "workspace_diagnostics",
+  "testFind",
+  "pkgInfo",
+  "monoGraph",
+  "covRead",
+  "testFailure",
+  "ckptDiff",
+  "planGet",
+  "artRead",
+  "subWait",
+  "memory_recall",
+  // Debug / Data / Browser read-only inspection
+  "procList",
+  "logTail",
+  "stackParse",
+  "heapSnap",
+  "crashBundle",
+  "httpProbe",
+  "dbSchema",
+  "dbQuery",
+  "cfgQuery",
+  "envCheck",
+  "rxTest",
+  "cronNext",
+  "sshCheck",
+  "dbgStack",
+  "dbgEval",
+  "webDom",
+  "webConsole",
+  "webNet",
+  "webCss",
+  "webA11y",
+  "webDiff",
+]);
+
 export function toolExecutionMode(tool: HarnessToolDefinition): ToolExecutionMode {
-  return tool.executionMode === "parallel" ? "parallel" : "sequential";
+  if (tool.executionMode === "parallel") return "parallel";
+  if (tool.executionMode === "sequential") return "sequential";
+  return PARALLEL_SAFE_TOOLS.has(tool.name) ? "parallel" : "sequential";
 }
 
 export function createTaskAwareTool(tool: HarnessToolDefinition, lookup: TaskSignalLookup): ToolDefinition {

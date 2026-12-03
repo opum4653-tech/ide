@@ -475,9 +475,15 @@ export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeCon
       if (outcome.decision === "ask" && (ninIDEMatch || claudeMatch)) {
         const message = outcome.reason ?? `A hook requests permission to run ${event.toolName}`;
         emit("hook/permission-request", { point: "tool/start", toolName: event.toolName, message });
+		const ctxInfo = executionContext(context);
 		const command = event.input && typeof event.input === "object" && "command" in event.input && typeof event.input.command === "string" ? event.input.command : undefined;
 		const decision = options.confirm && context.hasUI
-			? await options.confirm("Hook permission", message, { toolName: event.toolName, ...(command ? { pattern: command } : {}) })
+			? await options.confirm("Hook permission", message, {
+				toolName: event.toolName,
+				...(ctxInfo.sessionId ? { sessionId: ctxInfo.sessionId } : {}),
+				...(ctxInfo.cwd ? { cwd: ctxInfo.cwd } : {}),
+				...(command ? { pattern: command } : {}),
+			})
 			: "deny";
 		const normalizedDecision: HookPermissionDecision = decision === true ? "allow" : decision === false || decision === undefined ? "deny" : decision;
 		emit("hook/permission-resolved", { point: "tool/start", toolName: event.toolName, decision: normalizedDecision, approved: normalizedDecision !== "deny" });
@@ -491,9 +497,12 @@ export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeCon
         const targetPath = extractTargetPathFromToolRequest({ input: inputObj });
         const needsPermission = !isToolReadonly(event.toolName) || Boolean(targetPath);
         if (needsPermission && options.confirm && context.hasUI) {
+          const ctxInfo = executionContext(context);
           const detail = command ? `Run command: ${command}` : targetPath ? `${event.toolName}: ${targetPath}` : `Run tool: ${event.toolName}`;
           const decision = await options.confirm("Permission required", detail, {
             toolName: event.toolName,
+            ...(ctxInfo.sessionId ? { sessionId: ctxInfo.sessionId } : {}),
+            ...(ctxInfo.cwd ? { cwd: ctxInfo.cwd } : {}),
             ...(command ? { pattern: command } : targetPath ? { pattern: targetPath } : {}),
             ...(inputObj ? { input: inputObj } : {}),
           });

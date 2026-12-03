@@ -119,7 +119,7 @@ export function createMarkdownHostConfig(
     try {
       const stat = await invoke<PathStat>("shellfs:stat", {
         path: pure,
-        cwd: cwd ?? null,
+        cwd: cwd?.trim() ? cwd : null,
       });
       if (!stat.exists) return "unknown";
       if (stat.kind === "directory") return "directory";

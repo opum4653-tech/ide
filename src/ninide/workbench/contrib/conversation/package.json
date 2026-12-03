@@ -18,7 +18,8 @@
     "@ninide/shared-types": "workspace:*",
     "@ninide/ui-markdown": "workspace:*",
     "@ninide/ui-slots": "workspace:*",
-    "@tanstack/react-virtual": "^3.14.10"
+    "@tanstack/react-virtual": "^3.14.10",
+    "partial-json": "^0.1.7"
   },
   "peerDependencies": {
     "react": "^18.3.1"

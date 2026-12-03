@@ -103,9 +103,19 @@
   }
 }
 .msg__meta--user {
-  margin-top: 3px;
-  font-size: 10px;
-  opacity: 0.45;
+  margin-top: 0;
+  margin-right: 2px;
+  font-size: 11px;
+  opacity: 1;
+}
+.msg__actions--user {
+  align-items: center;
+  gap: 2px;
+}
+.msg__actions--user .msg__action-btn {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
 }
 .msg:hover .msg__meta,
 .msg__meta:focus-within {
@@ -1133,6 +1143,75 @@
   border: none;
   display: block;
 }
+.browser-preview__viewport {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.browser-preview__agent-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+.browser-preview__agent-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--wb-brand);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wb-brand) 12%, transparent);
+  white-space: nowrap;
+}
+.browser-preview__stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--wb-status-error);
+  background: color-mix(in srgb, var(--wb-status-error) 12%, transparent);
+  color: var(--wb-status-error);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.browser-preview__stop-btn:hover {
+  background: color-mix(in srgb, var(--wb-status-error) 20%, transparent);
+}
+.browser-preview__cursor-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+.browser-preview__cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.browser-preview__cursor-icon {
+  color: var(--wb-brand);
+  filter: drop-shadow(0 1px 2px var(--wb-shadow-sm));
+}
+.browser-preview__cursor-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--wb-text-strong);
+  background: var(--wb-card-bg);
+  border: 1px solid var(--wb-border-default);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  box-shadow: var(--wb-shadow-sm);
+}
 .browser-preview__empty {
   padding: 40px 16px;
   text-align: center;
@@ -1410,18 +1489,6 @@
 .queue-row__btn--send {
   color: var(--wb-brand);
   font-weight: 600;
-}
-
-.wb-composer__send--enqueue {
-  background: var(--wb-button-primary-bg);
-  color: var(--wb-button-primary-fg);
-  border-radius: 8px;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-}
-.wb-composer__send--enqueue:hover:not(:disabled) {
-  opacity: 0.9;
 }
 
 .wb-composer__cost {

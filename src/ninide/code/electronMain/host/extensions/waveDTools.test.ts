@@ -48,6 +48,7 @@ describe("Wave D: Data/SQLite/API, Workflow/Checkpoints, and Orchestration exten
   it("executes all 11 Data, SQLite, Config, Regex, Cron, and API tools", async () => {
     const root = makeTmpDir();
     writeFileSync(join(root, "settings.json"), JSON.stringify({ app: { theme: "dark" } }), "utf8");
+    writeFileSync(join(root, "tsconfig.jsonc"), '{\n  // strict jsonc comment\n  "compilerOptions": { "strict": true, },\n}\n', "utf8");
     writeFileSync(join(root, ".env"), "PORT=3000\nSECRET_KEY=topsecret\n", "utf8");
     writeFileSync(join(root, ".env.example"), "PORT=3000\nSECRET_KEY=\nAPI_URL=\n", "utf8");
 
@@ -87,6 +88,8 @@ describe("Wave D: Data/SQLite/API, Workflow/Checkpoints, and Orchestration exten
       await tools.get("cfgPatch")!.execute("4", { file: "settings.json", keyPath: "app.zoom", value: 1.2 });
       const cfg = await tools.get("cfgQuery")!.execute("5", { file: "settings.json", keyPath: "app.zoom" });
       expect(cfg.content[0]!.text.trim()).toBe("1.2");
+      const jsoncCfg = await tools.get("cfgQuery")!.execute("5b", { file: "tsconfig.jsonc", keyPath: "compilerOptions.strict" });
+      expect(jsoncCfg.content[0]!.text.trim()).toBe("true");
 
       const env = await tools.get("envCheck")!.execute("6", {});
       expect(env.details.missing).toEqual(["API_URL"]);

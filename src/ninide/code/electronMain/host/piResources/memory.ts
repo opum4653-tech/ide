@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { readFile, rm } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { SessionManager, type SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { MemoryEntry, RewindPoint, SearchHit } from "@ninide/shared-types";
@@ -140,13 +140,40 @@ function summarizeToolNames(tools: string[]): { names: string[]; overflow: numbe
   return { names: tools.slice(0, 3), overflow: tools.length - 3 };
 }
 
+interface CachedRewindPointsEntry {
+  mtimeMs: number;
+  size: number;
+  points: RewindPoint[];
+}
+
+const REWIND_POINTS_CACHE_LIMIT = 24;
+const rewindPointsCache = new Map<string, CachedRewindPointsEntry>();
+
 export async function rewindPoints(sessionFile: string): Promise<RewindPoint[]> {
+  try {
+    const fileInfo = await stat(sessionFile);
+    const cached = rewindPointsCache.get(sessionFile);
+    if (cached && cached.mtimeMs === fileInfo.mtimeMs && cached.size === fileInfo.size) {
+      return cached.points;
+    }
+  } catch {
+    // Fall through to open/read if stat fails
+  }
 
   const manager = SessionManager.open(sessionFile, undefined, "");
   const entries = manager.getEntries();
-  const prompts = entries.filter(isUserPromptEntry);
 
-  return prompts.map((promptEntry, promptIndex): RewindPoint => {
+  // Single O(N) linear scan partitioning turns by user messages instead of O(P * N) nested scanning.
+  const turns: Array<{ promptEntry: PiSessionMessageEntry; items: PiSessionEntry[] }> = [];
+  for (const entry of entries) {
+    if (isUserPromptEntry(entry)) {
+      turns.push({ promptEntry: entry, items: [entry] });
+    } else if (turns.length > 0) {
+      turns[turns.length - 1]!.items.push(entry);
+    }
+  }
+
+  const points = turns.map(({ promptEntry, items }, promptIndex): RewindPoint => {
     const message = messageOf(promptEntry);
     const promptPreview = typeof message?.content === "string"
       ? message.content.slice(0, 160)
@@ -158,20 +185,11 @@ export async function rewindPoints(sessionFile: string): Promise<RewindPoint[]> 
             .slice(0, 160)
         : "";
 
-    const turn: PiSessionEntry[] = [];
-    let collecting = false;
-    for (const entry of entries) {
-      if (!collecting && entry.id === promptEntry.id) { collecting = true; }
-      if (!collecting) continue;
-      if (entry.id !== promptEntry.id && isUserPromptEntry(entry)) break;
-      turn.push(entry);
-    }
-
-    const assistantTurn = turn.find((entry) => messageOf(entry)?.role === "assistant");
+    const assistantTurn = items.find((entry) => messageOf(entry)?.role === "assistant");
     const messagePreview = assistantText(assistantTurn);
-    const toolNamesAll = turn.flatMap(assistantToolNames);
+    const toolNamesAll = items.flatMap(assistantToolNames);
     const { names, overflow } = summarizeToolNames(toolNamesAll);
-    const hasFileChanges = toolNamesAll.some((name) => /^(write|edit|create|delete|patch|apply_patch|applyPatch)$/i.test(name));
+    const hasFileChanges = toolNamesAll.some((name) => /^(write|edit|create|delete|patch|apply_patch|applyPatch|multiEdit)$/i.test(name));
     const hasMemoryChanges = toolNamesAll.some((name) => /^(memory|remember|forget|memorize)$/i.test(name));
 
     return {
@@ -184,6 +202,19 @@ export async function rewindPoints(sessionFile: string): Promise<RewindPoint[]> 
       toolNames: names.length > 0 ? (overflow > 0 ? [...names, `+${overflow}`] : names) : undefined,
     };
   });
+
+  try {
+    const fileInfo = await stat(sessionFile);
+    if (rewindPointsCache.size >= REWIND_POINTS_CACHE_LIMIT) {
+      const oldest = rewindPointsCache.keys().next().value;
+      if (oldest !== undefined) rewindPointsCache.delete(oldest);
+    }
+    rewindPointsCache.set(sessionFile, { mtimeMs: fileInfo.mtimeMs, size: fileInfo.size, points });
+  } catch {
+    // Cache is best-effort only
+  }
+
+  return points;
 }
 
 export async function readPromptHistory(limit = 100): Promise<string[]> {

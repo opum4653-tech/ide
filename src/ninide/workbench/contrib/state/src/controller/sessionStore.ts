@@ -49,7 +49,7 @@ export interface MessageError {
 }
 export type MessagePart =
   | { kind: "text"; text: string }
-  | { kind: "thought"; text: string }
+  | { kind: "thought"; text: string; complete?: boolean }
   | { kind: "file"; name: string; mediaType: string; data: string }
   | { kind: "tool_call"; toolCall: ToolCallView };
 
@@ -95,6 +95,12 @@ interface UiSessionState {
   toolCallIndex: Map<string, { messageIdx: number; partIdx: number }>;
 
   pendingSessionIds: ReadonlySet<string>;
+
+  runningSessionIds: ReadonlySet<string>;
+
+  unreadCompletedSessionIds: ReadonlySet<string>;
+
+  erroredSessionIds: ReadonlySet<string>;
 }
 interface UiSessionActions {
   setSession: (id: string | null) => void;
@@ -123,6 +129,8 @@ interface UiSessionActions {
 
   appendStreamingDelta: (delta: string, kind?: "text" | "thought") => void;
 
+  completeStreamingThoughts: () => void;
+
   finishStreamingMessage: (meta?: { modelId?: string; outputTokens?: number; inputTokens?: number }) => void;
 
   abandonStreamingMessage: (reason: string, error?: MessageError) => void;
@@ -142,6 +150,26 @@ interface UiSessionActions {
   streamingMessage: () => ChatMessage | null;
 
   applyPhaseEvent: (event: AgentPhaseEvent) => void;
+
+  applyBackgroundDelta: (sessionId: string, delta: string, kind?: "text" | "thought") => void;
+
+  completeBackgroundThoughts: (sessionId: string) => void;
+
+  applyBackgroundUsage: (
+    sessionId: string,
+    usage: { inputTokens?: number; outputTokens?: number },
+  ) => void;
+
+  applyBackgroundToolCall: (sessionId: string, tc: ToolCallView) => void;
+
+  finishBackgroundStreaming: (
+    sessionId: string,
+    meta?: { modelId?: string; outputTokens?: number; inputTokens?: number },
+  ) => void;
+
+  abandonBackgroundStreaming: (sessionId: string, reason: string, error?: MessageError) => void;
+
+  hasSessionSnapshot: (sessionId: string) => boolean;
 }
 
 let seq = 0;
@@ -194,12 +222,16 @@ function mergeStreamingDelta(text: string, kind: StreamingDeltaKind = "text") {
     const idx = s.messages.findIndex((m) => m.id === s.streamingMessageId);
     if (idx === -1) return s;
     const target = s.messages[idx];
-    const last = target.parts[target.parts.length - 1];
+    const baseParts =
+      kind === "text"
+        ? target.parts.map((p) => (p.kind === "thought" && !p.complete ? { ...p, complete: true } : p))
+        : target.parts;
+    const last = baseParts[baseParts.length - 1];
 
     const newParts =
       last && last.kind === kind
-        ? target.parts.slice(0, -1).concat({ kind, text: last.text + text })
-        : target.parts.concat({ kind, text });
+        ? baseParts.slice(0, -1).concat({ kind, text: last.text + text })
+        : baseParts.concat({ kind, text });
     const newMessages = s.messages.slice();
     newMessages[idx] = { ...target, parts: newParts };
 
@@ -258,36 +290,132 @@ function cleanupOrphanHistory(messages: ChatMessage[]): ChatMessage[] {
   return out;
 }
 
+type SessionSlice = Pick<
+  UiSessionState,
+  | "streaming"
+  | "planMode"
+  | "optimisticBubble"
+  | "error"
+  | "historyLoading"
+  | "messages"
+  | "streamingMessageId"
+  | "plan"
+  | "streamState"
+  | "phase"
+  | "toolCallIndex"
+>;
+
+const sessionSnapshots = new Map<string, SessionSlice>();
+
+function createEmptySlice(): SessionSlice {
+  return {
+    streaming: false,
+    planMode: false,
+    optimisticBubble: null,
+    error: null,
+    historyLoading: false,
+    messages: [],
+    streamingMessageId: null,
+    plan: null,
+    streamState: INITIAL_STREAMING_STATE,
+    phase: IDLE_PHASE,
+    toolCallIndex: new Map<string, { messageIdx: number; partIdx: number }>(),
+  };
+}
+
+function extractSlice(s: UiSessionState): SessionSlice {
+  return {
+    streaming: s.streaming,
+    planMode: s.planMode,
+    optimisticBubble: s.optimisticBubble,
+    error: s.error,
+    historyLoading: s.historyLoading,
+    messages: s.messages,
+    streamingMessageId: s.streamingMessageId,
+    plan: s.plan,
+    streamState: s.streamState,
+    phase: s.phase,
+    toolCallIndex: s.toolCallIndex,
+  };
+}
+
+function withSetValue(setValue: ReadonlySet<string>, id: string, present: boolean): ReadonlySet<string> {
+  const has = setValue.has(id);
+  if (has === present) return setValue;
+  const next = new Set(setValue);
+  if (present) next.add(id);
+  else next.delete(id);
+  return next;
+}
+
+function finalizeIdleStreamPatch(
+  s: Pick<UiSessionState, "sessionId" | "runningSessionIds" | "streamState">,
+) {
+  return {
+    streamingMessageId: null,
+    streaming: false,
+    phase: IDLE_PHASE,
+    runningSessionIds: s.sessionId
+      ? withSetValue(s.runningSessionIds, s.sessionId, false)
+      : s.runningSessionIds,
+    streamState: streamReducer(s.streamState, { type: "end" }),
+  };
+}
+
 export const useSessionStore = create<UiSessionState & UiSessionActions>((set, get) => ({
   sessionId: null,
-  streaming: false,
-  planMode: false,
-  optimisticBubble: null,
-  error: null,
-  historyLoading: false,
-  messages: [],
-  streamingMessageId: null,
-  plan: null,
-
-  streamState: INITIAL_STREAMING_STATE,
-
-  phase: IDLE_PHASE,
+  ...createEmptySlice(),
 
   pendingSessionIds: new Set<string>() as ReadonlySet<string>,
 
-  toolCallIndex: new Map<string, { messageIdx: number; partIdx: number }>(),
+  runningSessionIds: new Set<string>() as ReadonlySet<string>,
+
+  unreadCompletedSessionIds: new Set<string>() as ReadonlySet<string>,
+
+  erroredSessionIds: new Set<string>() as ReadonlySet<string>,
 
   setSession: (id) => {
-    discardStreamingBuffer();
-    set({ sessionId: id, error: null, historyLoading: false, messages: [], streamingMessageId: null, plan: null, streamState: INITIAL_STREAMING_STATE, phase: IDLE_PHASE, toolCallIndex: new Map() });
+    flushStreamingBuffer();
+    set((s) => {
+      if (s.sessionId && s.sessionId !== id) {
+        sessionSnapshots.set(s.sessionId, extractSlice(s));
+      }
+      const restored = id ? sessionSnapshots.get(id) : undefined;
+      const nextSlice = restored ?? createEmptySlice();
+      const nextUnread = id ? withSetValue(s.unreadCompletedSessionIds, id, false) : s.unreadCompletedSessionIds;
+      return {
+        sessionId: id,
+        ...nextSlice,
+        unreadCompletedSessionIds: nextUnread,
+      };
+    });
   },
   migrateSession: (oldId, newId) => {
     if (oldId === newId) return;
 
     flushStreamingBuffer();
     set((s) => {
-      if (s.sessionId !== oldId) return s;
-      return { sessionId: newId };
+      const snap = sessionSnapshots.get(oldId);
+      if (snap) {
+        sessionSnapshots.delete(oldId);
+        sessionSnapshots.set(newId, snap);
+      }
+      let nextRunning = s.runningSessionIds;
+      if (nextRunning.has(oldId)) {
+        nextRunning = withSetValue(withSetValue(nextRunning, oldId, false), newId, true);
+      }
+      let nextUnread = s.unreadCompletedSessionIds;
+      if (nextUnread.has(oldId)) {
+        nextUnread = withSetValue(withSetValue(nextUnread, oldId, false), newId, true);
+      }
+      if (s.sessionId !== oldId) {
+        return { runningSessionIds: nextRunning, unreadCompletedSessionIds: nextUnread };
+      }
+      return {
+        sessionId: newId,
+        runningSessionIds: nextRunning,
+        unreadCompletedSessionIds: nextUnread,
+      };
     });
   },
 
@@ -329,13 +457,14 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
       }
       const finalLast = finalMessages[finalMessages.length - 1];
       const hasInlineTurnError = Boolean(finalLast?.role === "assistant" && finalLast.error);
+      const isRunningSession = s.runningSessionIds.has(forSessionId);
       return {
         messages: finalMessages,
         error: hasInlineTurnError ? null : s.error,
         historyLoading: false,
         streamingMessageId: null,
         streamState: INITIAL_STREAMING_STATE,
-
+        ...(isRunningSession ? {} : { streaming: false, phase: IDLE_PHASE }),
         toolCallIndex: new Map(),
       };
     });
@@ -349,6 +478,12 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
     set((s) => ({
       streaming,
       phase: streaming ? (s.phase.kind === "idle" ? { kind: "working" } : s.phase) : IDLE_PHASE,
+      runningSessionIds: s.sessionId
+        ? withSetValue(s.runningSessionIds, s.sessionId, streaming)
+        : s.runningSessionIds,
+      erroredSessionIds: streaming && s.sessionId
+        ? withSetValue(s.erroredSessionIds, s.sessionId, false)
+        : s.erroredSessionIds,
     })),
   setPlanMode: (planMode) => set({ planMode }),
 
@@ -503,17 +638,38 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
     deltaRafId = scheduleDeltaFlush();
   },
 
+  completeStreamingThoughts: () => {
+    flushStreamingBuffer();
+    set((s) => {
+      const targetId = s.streamingMessageId;
+      if (!targetId) return s;
+      let changed = false;
+      const messages = s.messages.map((m) => {
+        if (m.id !== targetId) return m;
+        const hasOpenThought = m.parts.some((p) => p.kind === "thought" && !p.complete);
+        if (!hasOpenThought) return m;
+        changed = true;
+        return {
+          ...m,
+          parts: m.parts.map((p) => (p.kind === "thought" && !p.complete ? { ...p, complete: true } : p)),
+        };
+      });
+      const nextPhase = s.phase.kind === "thinking" ? ({ kind: "working" } as const) : s.phase;
+      if (!changed && nextPhase === s.phase) return s;
+      return {
+        ...(changed ? { messages } : {}),
+        ...(nextPhase !== s.phase ? { phase: nextPhase } : {}),
+      };
+    });
+  },
+
   finishStreamingMessage: (meta) => {
      
     flushStreamingBuffer();
     set((s) => {
       const target = findFinalisableAssistant(s);
       if (!target) {
-
-        return {
-          streamingMessageId: null,
-          streamState: streamReducer(s.streamState, { type: "end" }),
-        };
+        return finalizeIdleStreamPatch(s);
       }
 
       const completedAt = Date.now();
@@ -551,9 +707,7 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
               }
             : m,
         ),
-        streamingMessageId: null,
-        phase: IDLE_PHASE,
-        streamState: streamReducer(s.streamState, { type: "end" }),
+        ...finalizeIdleStreamPatch(s),
       };
     });
   },
@@ -565,10 +719,7 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
       const target = findFinalisableAssistant(s);
       if (!target) {
         if (!error) {
-          return {
-            streamingMessageId: null,
-            streamState: streamReducer(s.streamState, { type: "end" }),
-          };
+          return finalizeIdleStreamPatch(s);
         }
         const now = Date.now();
         const last = s.messages[s.messages.length - 1];
@@ -580,8 +731,7 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
                 : m,
             ),
             error: null,
-            streamingMessageId: null,
-            streamState: streamReducer(s.streamState, { type: "end" }),
+            ...finalizeIdleStreamPatch(s),
           };
         }
         const errorMessage: ChatMessage = {
@@ -596,9 +746,7 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
         return {
           messages: [...s.messages, errorMessage],
           error: null,
-          streamingMessageId: null,
-          phase: IDLE_PHASE,
-          streamState: streamReducer(s.streamState, { type: "end" }),
+          ...finalizeIdleStreamPatch(s),
         };
       }
 
@@ -619,15 +767,14 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
             : m,
         ),
         ...(nextError ? { error: null } : {}),
-        streamingMessageId: null,
-        phase: IDLE_PHASE,
-        streamState: streamReducer(s.streamState, { type: "end" }),
+        ...finalizeIdleStreamPatch(s),
       };
     });
   },
 
   reset: () => {
     discardStreamingBuffer();
+    sessionSnapshots.clear();
     set({
       sessionId: null,
       streaming: false,
@@ -641,9 +788,251 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
       streamState: INITIAL_STREAMING_STATE,
       phase: IDLE_PHASE,
       pendingSessionIds: new Set<string>() as ReadonlySet<string>,
+      runningSessionIds: new Set<string>() as ReadonlySet<string>,
+      unreadCompletedSessionIds: new Set<string>() as ReadonlySet<string>,
+      erroredSessionIds: new Set<string>() as ReadonlySet<string>,
       toolCallIndex: new Map(),
     });
   },
+
+  applyBackgroundDelta: (sessionId, delta, kind = "text") => {
+    if (!delta) return;
+    set((s) => {
+      const slice = sessionSnapshots.get(sessionId) ?? createEmptySlice();
+      let msgId = slice.streamingMessageId;
+      let messages = slice.messages;
+      if (!msgId) {
+        msgId = nextId();
+        messages = messages.concat({
+          id: msgId,
+          role: "assistant",
+          parts: [],
+          complete: false,
+          createdAt: Date.now(),
+        });
+      }
+      const idx = messages.findIndex((m) => m.id === msgId);
+      if (idx !== -1) {
+        const target = messages[idx];
+        const last = target.parts[target.parts.length - 1];
+        const newParts =
+          last && last.kind === kind
+            ? target.parts.slice(0, -1).concat({ kind, text: last.text + delta })
+            : target.parts.concat({ kind, text: delta });
+        messages = messages.slice();
+        messages[idx] = { ...target, parts: newParts };
+      }
+      sessionSnapshots.set(sessionId, {
+        ...slice,
+        streaming: true,
+        streamingMessageId: msgId,
+        messages,
+        phase: { kind: kind === "thought" ? "thinking" : "explaining" },
+      });
+      return {
+        runningSessionIds: withSetValue(s.runningSessionIds, sessionId, true),
+      };
+    });
+  },
+
+  completeBackgroundThoughts: (sessionId) => {
+    set(() => {
+      const slice = sessionSnapshots.get(sessionId);
+      if (!slice || slice.phase.kind !== "thinking") return {};
+      sessionSnapshots.set(sessionId, {
+        ...slice,
+        phase: { kind: "working" },
+      });
+      return {};
+    });
+  },
+
+  applyBackgroundUsage: (sessionId, usage) => {
+    set(() => {
+      const slice = sessionSnapshots.get(sessionId);
+      if (!slice || !slice.streamingMessageId) return {};
+      const msgId = slice.streamingMessageId;
+      const messages = slice.messages.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              ...(usage.inputTokens !== undefined ? { inputTokens: usage.inputTokens } : {}),
+              ...(usage.outputTokens !== undefined ? { outputTokens: usage.outputTokens } : {}),
+            }
+          : m,
+      );
+      sessionSnapshots.set(sessionId, { ...slice, messages });
+      return {};
+    });
+  },
+
+  applyBackgroundToolCall: (sessionId, tc) => {
+    set((s) => {
+      const slice = sessionSnapshots.get(sessionId) ?? createEmptySlice();
+      let msgId = slice.streamingMessageId;
+      let messages = slice.messages.slice();
+      if (!msgId) {
+        msgId = nextId();
+        messages.push({
+          id: msgId,
+          role: "assistant",
+          parts: [],
+          complete: false,
+          createdAt: Date.now(),
+        });
+      }
+      const idx = messages.findIndex((m) => m.id === msgId);
+      if (idx !== -1) {
+        const target = messages[idx];
+        const existingPartIdx = target.parts.findIndex(
+          (p) => p.kind === "tool_call" && p.toolCall.toolCallId === tc.toolCallId,
+        );
+        const rawUpdate = tc as ToolCallView & {
+          update?: { partial?: boolean; partialResult?: unknown; rawInput?: unknown };
+        };
+        const newParts = target.parts.slice();
+        if (existingPartIdx >= 0) {
+          const existing = target.parts[existingPartIdx] as Extract<MessagePart, { kind: "tool_call" }>;
+          const prevTc = existing.toolCall;
+          const nextStatus = tc.status ?? prevTc.status;
+          const nextRawInput = rawUpdate.update?.rawInput ?? tc.rawInput;
+          const hasRawInput =
+            nextRawInput !== undefined &&
+            nextRawInput !== null &&
+            !(
+              typeof nextRawInput === "object" &&
+              !Array.isArray(nextRawInput) &&
+              Object.keys(nextRawInput as Record<string, unknown>).length === 0
+            );
+          const nextContent =
+            Array.isArray(tc.content) && tc.content.length > 0
+              ? tc.content
+              : Array.isArray(tc.content) && nextStatus !== "in_progress"
+                ? tc.content
+                : prevTc.content;
+          const isTerminal =
+            (nextStatus === "completed" || nextStatus === "failed") &&
+            prevTc.completedAt === undefined;
+          const isPartial = rawUpdate.update?.partial ?? tc.partial;
+          const partialResult = rawUpdate.update?.partialResult ?? tc.partialResult;
+          newParts[existingPartIdx] = {
+            kind: "tool_call",
+            toolCall: {
+              ...prevTc,
+              title: tc.title || prevTc.title,
+              kind: tc.kind || prevTc.kind,
+              status: prevTc.status !== "in_progress" ? prevTc.status : nextStatus,
+              content: nextContent,
+              ...(hasRawInput ? { rawInput: nextRawInput } : {}),
+              ...(isPartial !== undefined ? { partial: isPartial } : {}),
+              ...(partialResult !== undefined ? { partialResult } : {}),
+              ...(isTerminal ? { completedAt: Date.now(), partial: false } : {}),
+            },
+          };
+        } else {
+          newParts.push({
+            kind: "tool_call",
+            toolCall: {
+              toolCallId: tc.toolCallId,
+              title: tc.title || "tool",
+              kind: tc.kind || "tool",
+              status: tc.status || "in_progress",
+              content: Array.isArray(tc.content) ? tc.content : [],
+              ...(tc.rawInput !== undefined ? { rawInput: tc.rawInput } : {}),
+              startedAt: tc.startedAt ?? Date.now(),
+            },
+          });
+        }
+        messages[idx] = { ...target, parts: newParts };
+      }
+      sessionSnapshots.set(sessionId, {
+        ...slice,
+        streaming: true,
+        streamingMessageId: msgId,
+        messages,
+        phase: { kind: "working" },
+      });
+      return {
+        runningSessionIds: withSetValue(s.runningSessionIds, sessionId, true),
+      };
+    });
+  },
+
+  finishBackgroundStreaming: (sessionId, meta) => {
+    set((s) => {
+      const slice = sessionSnapshots.get(sessionId);
+      if (slice) {
+        const msgId = slice.streamingMessageId;
+        const completedAt = Date.now();
+        const messages = msgId
+          ? slice.messages.map((m) =>
+              m.id === msgId
+                ? {
+                    ...m,
+                    complete: true,
+                    completedAt,
+                    ...(meta?.modelId ? { modelId: meta.modelId } : {}),
+                    ...(meta?.outputTokens !== undefined ? { outputTokens: meta.outputTokens } : {}),
+                    ...(meta?.inputTokens !== undefined ? { inputTokens: meta.inputTokens } : {}),
+                  }
+                : m,
+            )
+          : slice.messages;
+        sessionSnapshots.set(sessionId, {
+          ...slice,
+          streaming: false,
+          streamingMessageId: null,
+          phase: IDLE_PHASE,
+          messages,
+        });
+      }
+      return {
+        runningSessionIds: withSetValue(s.runningSessionIds, sessionId, false),
+        unreadCompletedSessionIds: withSetValue(s.unreadCompletedSessionIds, sessionId, true),
+        erroredSessionIds: withSetValue(s.erroredSessionIds, sessionId, false),
+      };
+    });
+  },
+
+  abandonBackgroundStreaming: (sessionId, reason, error) => {
+    set((s) => {
+      const slice = sessionSnapshots.get(sessionId);
+      if (slice) {
+        const msgId = slice.streamingMessageId;
+        const completedAt = Date.now();
+        const messages = msgId
+          ? slice.messages.map((m) => {
+              if (m.id !== msgId) return m;
+              const parts =
+                m.parts.length > 0
+                  ? m.parts
+                  : [{ kind: "text" as const, text: `(Interrupted: ${reason})` }];
+              return {
+                ...m,
+                parts,
+                complete: true,
+                completedAt,
+                ...(error ? { error } : {}),
+              };
+            })
+          : slice.messages;
+        sessionSnapshots.set(sessionId, {
+          ...slice,
+          streaming: false,
+          streamingMessageId: null,
+          phase: IDLE_PHASE,
+          messages,
+        });
+      }
+      return {
+        runningSessionIds: withSetValue(s.runningSessionIds, sessionId, false),
+        unreadCompletedSessionIds: withSetValue(s.unreadCompletedSessionIds, sessionId, true),
+        erroredSessionIds: withSetValue(s.erroredSessionIds, sessionId, true),
+      };
+    });
+  },
+
+  hasSessionSnapshot: (sessionId) => sessionSnapshots.has(sessionId),
 
   markPending: (pendingId) => {
     set((s) => {

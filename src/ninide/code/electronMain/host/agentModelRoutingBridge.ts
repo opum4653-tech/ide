@@ -11,9 +11,66 @@ export function attachHostCoreModelRouter(nextHost: HostProcess | null): void {
   host = nextHost;
 }
 
-export function routeAutoModel(request: ModelRouteRequest): Promise<ModelRouteResult> {
-  if (!host) {
-    throw new Error("Auto model routing is unavailable because Rust host-core is not connected");
+const COMPLEX_PROMPT_RE =
+  /\b(architect|refactor|debug|race|deadlock|migrate|security|audit|optimize|kernel|compiler|async|multi-file|root cause)\b|```/i;
+
+/**
+ * Complexity & capability-based TS auto-router fallback (mirrors Copilot's `automodeService.ts`):
+ * picks flagship reasoning models for complex/deep prompts and fast/low-cost models for simple queries.
+ */
+export function routeAutoModelLocal(request: ModelRouteRequest): ModelRouteResult {
+  const candidates = request.candidates ?? [];
+  if (candidates.length === 0) {
+    throw new Error("Auto model routing failed: no candidate models configured");
   }
-  return callModelRoute(host, request);
+
+  const contextTokens = request.contextTokens ?? 0;
+  const eligible = candidates.filter((c) => {
+    if (request.requiresImages && Array.isArray(c.input) && !c.input.includes("image")) {
+      return false;
+    }
+    if (contextTokens > 0 && typeof c.contextWindow === "number" && c.contextWindow < contextTokens) {
+      return false;
+    }
+    return true;
+  });
+  const pool = eligible.length > 0 ? eligible : candidates;
+
+  const isComplex =
+    request.prompt.length > 420 ||
+    contextTokens > 40_000 ||
+    COMPLEX_PROMPT_RE.test(request.prompt);
+
+  const scored = pool.map((c) => {
+    let score = 0;
+    if (request.sessionProviderId && c.providerId === request.sessionProviderId) score += 20;
+    const inputCost = c.cost?.input ?? 1;
+    if (isComplex) {
+      if (c.reasoning) score += 50;
+      score += Math.min(30, (c.contextWindow ?? 0) / 10_000);
+    } else {
+      if (!c.reasoning) score += 15;
+      score += Math.max(0, 35 - inputCost * 5);
+    }
+    return { candidate: c, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const winner = scored[0]!.candidate;
+  return {
+    providerId: winner.providerId,
+    modelId: winner.modelId,
+    reason: isComplex ? "complex-reasoning-tier" : "fast-efficient-tier",
+  } as ModelRouteResult;
+}
+
+export async function routeAutoModel(request: ModelRouteRequest): Promise<ModelRouteResult> {
+  if (host) {
+    try {
+      return await callModelRoute(host, request);
+    } catch {
+      // Fallback to local TS complexity router if host-core RPC fails
+    }
+  }
+  return routeAutoModelLocal(request);
 }

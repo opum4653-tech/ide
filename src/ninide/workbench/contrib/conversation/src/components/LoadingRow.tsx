@@ -29,9 +29,6 @@ export function LoadingRow({ activeLastPartKind }: { activeLastPartKind?: string
     >
       <div className="chat-card__header">
         <div className="chat-card__toggle">
-          <span className="chat-card__icon" aria-hidden="true">
-            <span className="codicon codicon-loading codicon-modifier-spin" />
-          </span>
           <span className="chat-card__verb ob-shining-text">{mainText}</span>
         </div>
       </div>

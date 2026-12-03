@@ -6,7 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Color } from "../../../../base/common/color.js";
-import * as Json from "../../../../base/common/json.js";
+import * as Json from "jsonc-parser";
 import {
   Extensions as ColorRegistryExtensions,
   type ColorIdentifier,

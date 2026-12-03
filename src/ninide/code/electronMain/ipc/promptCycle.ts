@@ -84,8 +84,9 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = typeof input === "string" ? undefined : recordValue(input, "agent:prompt payload");
     const sessionId = payload?.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    const activeSessionId = agentHost.getSession()?.sessionId;
-    if (sessionId !== undefined && sessionId !== activeSessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    const targetSession = agentHost.getSession(sessionId);
+    if (sessionId !== undefined && !targetSession) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    const activeSessionId = targetSession?.sessionId;
     const text = requiredString(typeof input === "string" ? input : payload?.text, "prompt");
     const autoMode = payload?.autoMode === undefined ? false : requiredBoolean(payload.autoMode, "autoMode");
     const traceId = optionalString((typeof input === "string" ? undefined : payload?.traceId), "traceId") ?? generateTraceId();
@@ -123,7 +124,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:steer payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:steer", traceId, sessionId);
     const key = sessionId ?? traceId;
@@ -146,7 +147,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:follow-up payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:follow-up", traceId, sessionId);
     const key = sessionId ?? traceId;
@@ -172,7 +173,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     if (input !== undefined) {
       const payload = recordValue(input, "agent:abort payload");
       sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-      if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+      if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     }
     hostReceived("agent:abort", traceId, sessionId);
 
@@ -200,7 +201,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = typeof input === "string" ? undefined : recordValue(input, "agent:set-model payload");
     const sessionId = payload?.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const modelId = requiredString(typeof input === "string" ? input : payload?.modelId, "modelId");
     const traceId = optionalString((typeof input === "string" ? undefined : payload?.traceId), "traceId") ?? generateTraceId();
     hostReceived("agent:set-model", traceId, sessionId);
@@ -220,7 +221,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = input === undefined ? {} : recordValue(input, "agent:compact payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:compact", traceId, sessionId);
     try {
@@ -238,7 +239,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:set-auto-compaction payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-auto-compaction", traceId, sessionId);
     try {
@@ -254,7 +255,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:set-auto-retry payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-auto-retry", traceId, sessionId);
     try {
@@ -270,7 +271,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = input === undefined ? {} : recordValue(input, "agent:abort-retry payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:abort-retry", traceId, sessionId);
     try {
@@ -286,7 +287,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = input === undefined ? {} : recordValue(input, "agent:abort-bash payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:abort-bash", traceId, sessionId);
     try {
@@ -302,7 +303,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:set-steering-mode payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-steering-mode", traceId, sessionId);
     try {
@@ -318,7 +319,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:set-follow-up-mode payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-follow-up-mode", traceId, sessionId);
     try {
@@ -334,7 +335,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const payload = recordValue(input, "agent:fork-session payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const entryId = requiredString(payload.entryId, "entryId");
     hostReceived("agent:fork-session", traceId, sessionId);
@@ -361,14 +362,14 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
   }) => {
     const payload = recordValue(input, "agent:prompt-content payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const autoMode = payload.autoMode === undefined ? false : requiredBoolean(payload.autoMode, "autoMode");
     const content = promptContent(payload.content, "content");
     hostReceived("agent:prompt-content", traceId, sessionId);
     try {
 
-      const ctx = agentHost.getContext() as { get?: (k: string) => { promptContent?: (parts: readonly unknown[], mode?: "queue" | "steer") => Promise<{ itemId?: string }> } | undefined } | undefined;
+      const ctx = agentHost.getContext() as { get?: (k: string) => { promptContent?: (parts: readonly unknown[], mode?: "queue" | "steer", opts?: { sessionId?: string }) => Promise<{ itemId?: string }> } | undefined } | undefined;
       const piSession = ctx?.get?.("piSession");
       if (!piSession?.promptContent) throw new Error("Pi session prompt is unavailable");
       await awaitExtensionsBound(deps);
@@ -380,7 +381,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
         const requiresImages = content.some((part) => part.type === "image");
         await applyAutoModel(deps, promptText, requiresImages, traceId, sessionId);
       }
-      const result = await piSession.promptContent(content, payload.mode === "steer" ? "steer" : "queue");
+      const result = await piSession.promptContent(content, payload.mode === "steer" ? "steer" : "queue", { sessionId });
       hostDispatched("agent:prompt-content", traceId, sessionId);
       return { ok: true, itemId: result?.itemId };
     } catch (err) {
@@ -392,7 +393,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("agent:set-thinking-level", async (_e, input: { sessionId?: string; level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"; traceId?: string }) => {
     const payload = recordValue(input, "agent:set-thinking-level payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const level = thinkingLevel(payload.level, "level");
     hostReceived("agent:set-thinking-level", traceId, sessionId);
@@ -413,7 +414,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("agent:set-permission-mode", async (_e, input: { sessionId?: string; mode: "agent" | "plan" | "debug" | "ask"; traceId?: string }) => {
     const payload = recordValue(input, "agent:set-permission-mode payload");
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-    if (sessionId !== undefined && sessionId !== agentHost.getSession()?.sessionId) throw new Error(`Pi session is not loaded: ${sessionId}`);
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const mode = publicPermissionMode(payload.mode, "mode");
     hostReceived("agent:set-permission-mode", traceId, sessionId);

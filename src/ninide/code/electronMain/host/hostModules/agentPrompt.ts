@@ -22,6 +22,8 @@ import {
   hostFailed as hostFailedLog,
 } from "../agentHostLog";
 import { writePromptHistory } from "../piResources";
+import { writeIncidentReport } from "../../diagnostics/incidentWriter";
+import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../../diagnostics/flightRecorder";
 import { type AgentHostState } from "./stateShape";
 import { createDefaultAgentHostState } from "./defaultState";
 import { extractPdfTextByPage } from "./pdfTextExtractor";
@@ -58,7 +60,10 @@ type EventHandler = (event: AgentSessionEvent) => void;
 type PluginEventHandler = (event: SessionEventRecord & { eventVersion: 1 }) => void;
 type PromptResult = { itemId?: string };
 
-function getSession(): AgentSession | null {
+function getSession(sessionId?: string): AgentSession | null {
+  if (sessionId && state.resolveSession) {
+    return state.resolveSession(sessionId) ?? (state.session?.sessionId === sessionId ? state.session : null);
+  }
   return state.session;
 }
 
@@ -77,16 +82,17 @@ export async function prompt(
   options?: { traceId?: string; sessionId?: string },
 ): Promise<void> {
   const traceId = options?.traceId ?? generateTraceId();
-  const sessionId = options?.sessionId ?? state.session?.sessionId;
+  const targetSession = getSession(options?.sessionId);
+  const sessionId = options?.sessionId ?? targetSession?.sessionId;
   hostReceivedLog("agent:prompt", traceId, sessionId);
-  if (!state.session) {
+  if (!targetSession) {
     const err = new Error("ninide-agent: session not initialized");
     hostFailedLog("agent:prompt", traceId, err);
     throw err;
   }
 
   const sessionModel = (
-    state.session as unknown as {
+    targetSession as unknown as {
       model?: { provider?: string; id?: string; api?: string; baseUrl?: string };
     }
   ).model;
@@ -102,30 +108,54 @@ export async function prompt(
     api: resolvedModel?.api,
     baseUrl: resolvedModel?.baseUrl,
   });
-  emitPluginEvent("session/input", { sessionId: state.session.sessionId, text });
+  emitPluginEvent("session/input", { sessionId: targetSession.sessionId, text });
   await writePromptHistory(text);
+  state.setSessionBusy?.(targetSession.sessionId, true);
+  const spanId = beginDiagnosticSpan("agent.prompt", { sessionId: targetSession.sessionId });
   try {
-    await state.session.prompt(text);
+    await targetSession.prompt(text);
+    endDiagnosticSpan(spanId, { warnThresholdMs: 15_000, category: "agent" });
     console.log("[ninide] pi prompt.dispatched", { traceId, sessionId });
     hostDispatchedLog("agent:prompt", traceId, sessionId);
   } catch (error) {
+    endDiagnosticSpan(spanId, { error, category: "agent" });
+    recordDiagnostic({
+      level: "error",
+      category: "agent",
+      message: `agent:prompt failed: ${String(error)}`,
+      sessionId: targetSession.sessionId,
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    if (!(error instanceof Error && /aborted/i.test(error.message))) {
+      writeIncidentReport({
+        kind: "agent.fatalError",
+        summary: `Agent prompt failed: ${error instanceof Error ? error.message : String(error)}`,
+        category: "agent",
+        sessionId: targetSession.sessionId,
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+    }
     console.error("[ninide] pi prompt.failed", { traceId, sessionId, error: String(error) });
     emitPluginEvent("agent/error", {
-      sessionId: state.session.sessionId,
+      sessionId: targetSession.sessionId,
       operation: "prompt",
       error: String(error),
     });
-    emitRendererEvent("pi://error", { sessionId: state.session.sessionId, error: String(error) });
+    emitRendererEvent("pi://error", { sessionId: targetSession.sessionId, error: String(error) });
     hostFailedLog("agent:prompt", traceId, error);
     throw error;
+  } finally {
+    state.setSessionBusy?.(targetSession.sessionId, false);
   }
 }
 
 async function promptContent(
   content: readonly PiPromptContentPart[],
   mode: "queue" | "steer" = "queue",
+  options?: { sessionId?: string },
 ): Promise<PromptResult> {
-  if (!state.session) throw new Error("ninide-agent: session not initialized");
+  const targetSession = getSession(options?.sessionId);
+  if (!targetSession) throw new Error("ninide-agent: session not initialized");
   const text = content
     .filter((part): part is { type: "text"; text: string } => part.type === "text")
     .map((part) => part.text)
@@ -195,7 +225,7 @@ async function promptContent(
   const truncation = truncateDocumentBlocks(docBlocks, DEFAULT_TRUNCATION_OPTIONS);
   if (truncation.truncated) {
     emitPluginEvent("session/input-truncated", {
-      sessionId: state.session.sessionId,
+      sessionId: targetSession.sessionId,
       dropped: truncation.dropped,
       totalChars: truncation.totalChars,
       budget: DEFAULT_TRUNCATION_OPTIONS,
@@ -224,7 +254,7 @@ async function promptContent(
   for (const part of content) {
     if (part.type !== "image") continue;
     const attachment = await state.attachmentStore.save({
-      sessionId: state.session.sessionId,
+      sessionId: targetSession.sessionId,
       mediaType: part.mediaType,
       data: part.data,
       name: part.name,
@@ -250,27 +280,30 @@ async function promptContent(
     };
   });
   emitPluginEvent("session/input", {
-    sessionId: state.session.sessionId,
+    sessionId: targetSession.sessionId,
     content: publicContent,
     mode,
     ...(attachmentRefs.length > 0 ? { attachments: attachmentRefs } : {}),
   });
   if (text.trim()) await writePromptHistory(text);
+  state.setSessionBusy?.(targetSession.sessionId, true);
   try {
     void state.queueMirror;
-    await state.session!.sendUserMessage(
+    await targetSession.sendUserMessage(
       wireContent,
       mode === "steer" ? { deliverAs: "steer" } : { deliverAs: "followUp" },
     );
     return {};
   } catch (error) {
     emitPluginEvent("agent/error", {
-      sessionId: state.session.sessionId,
+      sessionId: targetSession.sessionId,
       operation: "prompt",
       error: String(error),
     });
-    emitRendererEvent("pi://error", { sessionId: state.session.sessionId, error: String(error) });
+    emitRendererEvent("pi://error", { sessionId: targetSession.sessionId, error: String(error) });
     throw error;
+  } finally {
+    state.setSessionBusy?.(targetSession.sessionId, false);
   }
 }
 
@@ -279,31 +312,30 @@ async function updateSessionQueue(
   _itemId: string,
   action: { kind: "edit" | "remove" | "steer"; content?: readonly PiPromptContentPart[] },
 ): Promise<{ accepted: true }> {
-  if (state.session?.sessionId !== sessionId)
+  const targetSession = getSession(sessionId);
+  if (!targetSession || targetSession.sessionId !== sessionId)
     throw Object.assign(new Error(`session not found: ${sessionId}`), {
       code: "session-not-found",
     });
-  if (!state.session)
-    throw Object.assign(new Error("session queue is unavailable"), { code: "service-unavailable" });
   if (action.kind === "remove") {
-    state.session.clearQueue();
+    targetSession.clearQueue();
   } else if (action.kind === "steer") {
     const text = (action.content ?? [])
       .filter((part): part is { type: "text"; text: string } => part.type === "text")
       .map((part) => part.text)
       .join("\n")
       .trim();
-    if (text) await state.session.steer(text);
+    if (text) await targetSession.steer(text);
   } else if (action.kind === "edit") {
     const text = (action.content ?? [])
       .filter((part): part is { type: "text"; text: string } => part.type === "text")
       .map((part) => part.text)
       .join("\n")
       .trim();
-    state.session.clearQueue();
-    if (text) await state.session.followUp(text);
+    targetSession.clearQueue();
+    if (text) await targetSession.followUp(text);
   }
-  const items = publicQueueItems(state.session);
+  const items = publicQueueItems(targetSession);
   if (state.queueMirror)
     state.queueMirror = items.map((value) => {
       const item = value as {
@@ -347,9 +379,10 @@ async function steer(
   options?: { traceId?: string; sessionId?: string },
 ): Promise<void> {
   const traceId = options?.traceId ?? generateTraceId();
-  const sessionId = options?.sessionId ?? state.session?.sessionId;
+  const targetSession = getSession(options?.sessionId);
+  const sessionId = options?.sessionId ?? targetSession?.sessionId;
   hostReceivedLog("agent:steer", traceId, sessionId);
-  if (!state.session) {
+  if (!targetSession) {
     const err = new Error("ninide-agent: session not initialized");
     hostFailedLog("agent:steer", traceId, err);
     throw err;
@@ -360,9 +393,9 @@ async function steer(
     hostFailedLog("agent:steer", traceId, err);
     throw err;
   }
-  emitPluginEvent("session/steer", { sessionId: state.session.sessionId, text: value });
+  emitPluginEvent("session/steer", { sessionId: targetSession.sessionId, text: value });
   try {
-    await state.session.steer(value);
+    await targetSession.steer(value);
     hostDispatchedLog("agent:steer", traceId, sessionId);
   } catch (error) {
     hostFailedLog("agent:steer", traceId, error);
@@ -375,9 +408,10 @@ async function followUp(
   options?: { traceId?: string; sessionId?: string },
 ): Promise<void> {
   const traceId = options?.traceId ?? generateTraceId();
-  const sessionId = options?.sessionId ?? state.session?.sessionId;
+  const targetSession = getSession(options?.sessionId);
+  const sessionId = options?.sessionId ?? targetSession?.sessionId;
   hostReceivedLog("agent:follow-up", traceId, sessionId);
-  if (!state.session) {
+  if (!targetSession) {
     const err = new Error("ninide-agent: session not initialized");
     hostFailedLog("agent:follow-up", traceId, err);
     throw err;
@@ -388,9 +422,9 @@ async function followUp(
     hostFailedLog("agent:follow-up", traceId, err);
     throw err;
   }
-  emitPluginEvent("session/follow-up", { sessionId: state.session.sessionId, text: value });
+  emitPluginEvent("session/follow-up", { sessionId: targetSession.sessionId, text: value });
   try {
-    await state.session.followUp(value);
+    await targetSession.followUp(value);
     hostDispatchedLog("agent:follow-up", traceId, sessionId);
   } catch (error) {
     hostFailedLog("agent:follow-up", traceId, error);
@@ -400,11 +434,13 @@ async function followUp(
 
 export async function abort(options?: { traceId?: string; sessionId?: string }): Promise<void> {
   const traceId = options?.traceId ?? generateTraceId();
-  const sessionId = options?.sessionId ?? state.session?.sessionId;
+  const targetSession = getSession(options?.sessionId);
+  const sessionId = options?.sessionId ?? targetSession?.sessionId;
   hostReceivedLog("agent:abort", traceId, sessionId);
-  emitPluginEvent("agent/abort", { sessionId: state.session?.sessionId });
+  emitPluginEvent("agent/abort", { sessionId: targetSession?.sessionId });
   try {
-    await state.session?.abort();
+    await targetSession?.abort();
+    if (targetSession) state.setSessionBusy?.(targetSession.sessionId, false);
     hostDispatchedLog("agent:abort", traceId, sessionId);
   } catch (error) {
     hostFailedLog("agent:abort", traceId, error);

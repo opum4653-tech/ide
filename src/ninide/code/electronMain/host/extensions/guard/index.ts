@@ -12,6 +12,7 @@ import { registerSecretScrubber } from "./secretScrubber";
 
 export interface GuardConfig {
   cwd?: string;
+  onBeforeMutation?: (sessionId: string, toolCallId: string, toolName: string, input: unknown) => Promise<void>;
 }
 
 export default function ninIDEGuard(config: GuardConfig = {}): ExtensionFactory {
@@ -20,6 +21,6 @@ export default function ninIDEGuard(config: GuardConfig = {}): ExtensionFactory 
     registerEditHealingInterceptor(pi, baseCwd);
     registerLoopBreaker(pi, baseCwd);
     registerSecretScrubber(pi);
-    registerPostEditVerify(pi, baseCwd);
+    registerPostEditVerify(pi, baseCwd, config.onBeforeMutation);
   };
 }

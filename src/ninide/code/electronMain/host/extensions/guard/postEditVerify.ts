@@ -8,10 +8,30 @@ import { existsSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { runPostEditDiagWorker } from "./diagWorker";
 import { recordFileEdit, recordVerification } from "../context/sessionTracker";
+import {
+  acquireProjectFileLocks,
+  releaseProjectFileLocks,
+  recordPeerFileEdit,
+} from "../context/projectBlackboard";
 import { detectModelFamily } from "../context/modelPrompts";
 import { recordEditToolOutcome } from "../fs/multiEditTool";
 
-const FILE_MUTATION_TOOLS = new Set(["edit", "multiEdit", "write", "apply_patch", "astRename", "astImports"]);
+const FILE_MUTATION_TOOLS = new Set(["edit", "multiEdit", "write", "apply_patch", "astRename", "astImports", "codeFormat"]);
+const SNAPSHOT_ELIGIBLE_TOOLS = new Set([
+  "edit",
+  "multiEdit",
+  "write",
+  "apply_patch",
+  "astRename",
+  "astImports",
+  "codeFormat",
+  "fsCopy",
+  "fsMove",
+  "fsTrash",
+  "fsRenameBatch",
+  "bash",
+  "powershell",
+]);
 const VERIFICATION_TOOLS = new Set(["astTypecheck", "testRun", "lintCheck", "buildRun", "verifyGate", "covRead"]);
 const TS_JS_EXT_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/i;
 
@@ -39,14 +59,92 @@ function extractEditedPaths(input: unknown): string[] {
   return [...new Set(candidates)];
 }
 
-export function registerPostEditVerify(pi: ExtensionAPI, baseCwd: string): void {
+const pendingDiagBySession = new Map<
+  string,
+  { files: Set<string>; timer: ReturnType<typeof setTimeout>; waiters: Array<(lines: string[]) => void> }
+>();
+
+function coalescedSessionDiagnostics(
+  baseCwd: string,
+  sessionId: string,
+  tsTargets: readonly string[],
+): Promise<string[]> {
+  return new Promise((resolveDone) => {
+    let entry = pendingDiagBySession.get(sessionId);
+    if (!entry) {
+      entry = {
+        files: new Set<string>(),
+        waiters: [],
+        timer: setTimeout(async () => {
+          const batch = pendingDiagBySession.get(sessionId);
+          pendingDiagBySession.delete(sessionId);
+          if (!batch) return;
+          const targets = Array.from(batch.files).slice(0, 8);
+          const lines = await runPostEditDiagWorker(baseCwd, targets, 4500).catch(() => []);
+          for (const w of batch.waiters) w(lines);
+        }, 120),
+      };
+      pendingDiagBySession.set(sessionId, entry);
+    }
+    for (const f of tsTargets) entry.files.add(f);
+    entry.waiters.push(resolveDone);
+  });
+}
+
+function sessionIdFromCtx(ctx: unknown): string {
+  const rec = ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined;
+  return rec?.sessionManager?.getSessionId?.() ?? rec?.sessionId ?? "default";
+}
+
+export function registerPostEditVerify(
+  pi: ExtensionAPI,
+  baseCwd: string,
+  onBeforeMutation?: (sessionId: string, toolCallId: string, toolName: string, input: unknown) => Promise<void>,
+): void {
+  pi.on("tool_call", async (event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    const sessionId = sessionIdFromCtx(ctx);
+    const toolCallId = (event as { toolCallId?: string }).toolCallId || `${event.toolName}:${Date.now()}`;
+    if (onBeforeMutation && SNAPSHOT_ELIGIBLE_TOOLS.has(event.toolName)) {
+      await onBeforeMutation(sessionId, toolCallId, event.toolName, event.input).catch(() => undefined);
+    }
+    if (!FILE_MUTATION_TOOLS.has(event.toolName)) return undefined;
+    const rawPaths = extractEditedPaths(event.input);
+    if (rawPaths.length === 0) return undefined;
+    const lockResult = acquireProjectFileLocks(activeCwd, sessionId, rawPaths, event.toolName);
+    if (!lockResult.ok) {
+      const details = lockResult.conflicts
+        .map((c) => `${c.file} (locked by session ${c.holderSessionId.slice(0, 8)} via ${c.toolName})`)
+        .join(", ");
+      return {
+        block: true,
+        reason: `Concurrent edit conflict on ${details}. Wait for the peer session to finish or re-read the file before editing.`,
+      };
+    }
+    return undefined;
+  });
+
+  pi.on("agent_end", (_event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    releaseProjectFileLocks(activeCwd, sessionIdFromCtx(ctx));
+  });
+
   pi.on("tool_result", async (event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    const sessionId = sessionIdFromCtx(ctx);
+    if (FILE_MUTATION_TOOLS.has(event.toolName)) {
+      const rawPaths = extractEditedPaths(event.input);
+      releaseProjectFileLocks(activeCwd, sessionId, rawPaths);
+      const model = (ctx as { getModel?: () => { id?: string; provider?: string } | undefined } | undefined)?.getModel?.();
+      recordEditToolOutcome(detectModelFamily(model?.id, model?.provider), event.toolName, !event.isError);
+    }
+
     if (VERIFICATION_TOOLS.has(event.toolName)) {
       const target =
         event.input && typeof event.input === "object" && "path" in event.input && typeof (event.input as { path?: unknown }).path === "string"
           ? (event.input as { path: string }).path
           : undefined;
-      recordVerification(baseCwd, {
+      recordVerification(activeCwd, {
         tool: event.toolName,
         target,
         ok: !event.isError,
@@ -54,23 +152,20 @@ export function registerPostEditVerify(pi: ExtensionAPI, baseCwd: string): void 
       return undefined;
     }
 
-    if (FILE_MUTATION_TOOLS.has(event.toolName)) {
-      const model = (ctx as { getModel?: () => { id?: string; provider?: string } | undefined } | undefined)?.getModel?.();
-      recordEditToolOutcome(detectModelFamily(model?.id, model?.provider), event.toolName, !event.isError);
-    }
-
     if (event.isError || !FILE_MUTATION_TOOLS.has(event.toolName)) return undefined;
     const rawPaths = extractEditedPaths(event.input);
     for (const rawPath of rawPaths) {
-      recordFileEdit(baseCwd, resolve(baseCwd, rawPath));
+      const absPath = resolve(activeCwd, rawPath);
+      recordFileEdit(activeCwd, absPath);
+      recordPeerFileEdit(activeCwd, sessionId, absPath, event.toolName);
     }
 
     const tsTargets = rawPaths
-      .map((p) => resolve(baseCwd, p))
+      .map((p) => resolve(activeCwd, p))
       .filter((abs) => TS_JS_EXT_RE.test(extname(abs)) && existsSync(abs));
     if (tsTargets.length === 0) return undefined;
 
-    const diagLines = await runPostEditDiagWorker(baseCwd, tsTargets.slice(0, 3), 4000);
+    const diagLines = await coalescedSessionDiagnostics(activeCwd, sessionId, tsTargets);
 
     if (diagLines.length === 0) return undefined;
     const warningBlock = `\n<postEditDiagnostics count="${diagLines.length}">\n${diagLines.join("\n")}\nFix these diagnostics before concluding.\n</postEditDiagnostics>`;

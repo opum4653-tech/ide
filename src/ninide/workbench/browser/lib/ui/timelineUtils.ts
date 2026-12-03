@@ -3,7 +3,6 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { localize } from "@ninide/nls";
 import { shortModelLabel } from "@ninide/ui-shared";
 
 import type { ChatMessage } from "@ninide/ui-state/session-store";
@@ -19,30 +18,7 @@ export type TimelineNode =
   | { kind: "message"; message: TimelineMessage; index: number };
 
 export function buildTimeline(messages: TimelineMessage[]): TimelineNode[] {
-  const nodes: TimelineNode[] = [];
-  let prevDay: string | null = null;
-  let prevModel: string | undefined;
-  messages.forEach((m, i) => {
-     
-    if (m.createdAt != null) {
-      const day = dayLabel(m.createdAt);
-      if (day && day !== prevDay) {
-        nodes.push({ kind: "date-divider", label: day, key: `date-${day}-${i}` });
-        prevDay = day;
-      }
-    }
-     
-    if (m.modelId && m.modelId !== prevModel) {
-      nodes.push({
-        kind: "model-divider",
-        label: localize("timeline.switchedModel", "Switched to {0}", shortModelLabel(m.modelId) || m.modelId),
-        key: `model-${m.modelId}-${i}`,
-      });
-      prevModel = m.modelId;
-    }
-    nodes.push({ kind: "message", message: m, index: i });
-  });
-  return nodes;
+  return messages.map((m, i) => ({ kind: "message", message: m, index: i }));
 }
 
 export function dayLabel(ts: string | number): string | null {

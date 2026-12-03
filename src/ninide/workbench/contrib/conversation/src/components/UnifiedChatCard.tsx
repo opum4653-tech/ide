@@ -11,7 +11,15 @@ import { piResolvePermission } from "@ninide/ui-contract/pi-client";
 import type { DiffContent, CommandOutputContent } from "@ninide/shared-types";
 import { checkCommandRisk, riskLabel } from "@ninide/platform/security/command-risk";
 import { precheckCommand } from "@ninide/platform/security/sandbox-guard";
-import { computeUnifiedDiff, hunksToUnifiedLines, summarizeDiff, type DiffLine } from "@ninide/platform/files/unified-diff";
+import {
+  computeUnifiedDiff,
+  hunksToUnifiedLines,
+  parsePatchToDiffLines,
+  summarizeDiff,
+  type DiffLine,
+} from "@ninide/platform/files/unified-diff";
+import { extractInlineDiffEntries, isEditDiffToolKind } from "../controller/streamingDiff";
+import { InlineDiffCard } from "./InlineDiffCard";
 import type { ToolCallCluster } from "@/lib/ui/timelineUtils";
 import { formatDurationMs } from "@/lib/ui/duration";
 import {
@@ -26,6 +34,7 @@ import {
   Layers,
   Maximize2,
   Pencil,
+  ScanSearch,
   Search,
   Shield,
   Terminal,
@@ -125,9 +134,11 @@ export function UnifiedChatCard({
               aria-hidden="true"
             />
           )}
-          <span className="chat-card__icon" aria-hidden="true">
-            {active ? <span className="codicon codicon-loading codicon-modifier-spin" /> : icon}
-          </span>
+          {icon && (
+            <span className="chat-card__icon" aria-hidden="true">
+              {icon}
+            </span>
+          )}
           <span className={labelCls}>{verb}</span>
           {target && (
             <span className="chat-card__target" title={target}>
@@ -173,7 +184,11 @@ export function ThoughtCard(props: MessagePartRenderProps) {
   const [expanded, setExpanded] = useState(false);
 
   const isThought = props.part.kind === "thought";
-  const streaming = isThought && props.isStreaming && !props.complete;
+  const thoughtDone =
+    props.complete ||
+    (props.part.kind === "thought" && Boolean(props.part.complete)) ||
+    props.isLastPart === false;
+  const streaming = isThought && props.isStreaming && !thoughtDone;
 
   useEffect(() => {
     if (!streaming) return;
@@ -196,7 +211,7 @@ export function ThoughtCard(props: MessagePartRenderProps) {
   return (
     <UnifiedChatCard
       kind="thinking"
-      icon={<Clock3 size={13} strokeWidth={1.75} />}
+      icon={null}
       verb={streaming ? "Thinking" : elapsedText ? `Thought for ${elapsedText}` : "Reasoning"}
       trailingMeta={streaming ? elapsedText : undefined}
       active={streaming}
@@ -229,6 +244,8 @@ function categoryIcon(category: ToolCardCategory) {
       return <FileText size={13} strokeWidth={1.85} />;
     case "search":
       return <Search size={13} strokeWidth={1.85} />;
+    case "analyze":
+      return <ScanSearch size={13} strokeWidth={1.85} />;
     case "edit":
       return <Pencil size={13} strokeWidth={1.85} />;
     case "task":
@@ -273,6 +290,7 @@ function formatMillisShort(ms: number): string {
 export type ToolCallCardProps = {
   tc: ToolCallView;
   onOpen?: (tc: ToolCallView) => void;
+  onToast?: (msg: string) => void;
   expandMode?: "auto" | "expanded" | "compact";
   nested?: boolean;
 };
@@ -280,6 +298,7 @@ export type ToolCallCardProps = {
 function ToolCallCardInner({
   tc,
   onOpen,
+  onToast,
   expandMode = "auto",
   nested = false,
 }: ToolCallCardProps) {
@@ -398,6 +417,35 @@ function ToolCallCardInner({
     </>
   );
 
+  const inlineDiffEntries = useMemo(() => {
+    if (nested || tc.status === "failed") return [];
+    if (!isEditDiffToolKind(tc.kind) && !tc.content.some((c) => c.type === "diff")) {
+      return [];
+    }
+    return extractInlineDiffEntries(tc);
+  }, [nested, tc]);
+
+  if (inlineDiffEntries.length > 0) {
+    return (
+      <div className="chat-card-diff-wrap" data-testid="toolcall-inline-diff">
+        <InlineDiffCard tc={tc} onOpenTool={onOpen} onToast={onToast} />
+        {pendingMatchesCard && pendingPermission && (
+          <InlineCardApproval
+            title={
+              (pendingPermission as { title?: string; toolName?: string }).title ||
+              (pendingPermission as { toolName?: string }).toolName ||
+              "Approval required"
+            }
+            allowAlways={pendingPermission.options.some((o) => o.kind === "allow_always")}
+            busy={approvalBusy}
+            commandHint={presentation.target}
+            onResolve={handleInlinePermission}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <UnifiedChatCard
       kind={isTerminal ? "terminal" : "tool"}
@@ -481,7 +529,12 @@ function ToolCallCardInner({
           )}
         </div>
       ) : (
-        <ToolCallDetailBody tc={tc} onOpenPath={() => {}} />
+        <ToolCallDetailBody
+          tc={tc}
+          onOpenPath={(p) =>
+            window.dispatchEvent(new CustomEvent("ninide:open-file", { detail: { path: p } }))
+          }
+        />
       )}
       {!isTerminal && pendingMatchesCard && pendingPermission && (
         <InlineCardApproval
@@ -638,7 +691,13 @@ export function ToolGroupCard({
   return (
     <UnifiedChatCard
       kind="group"
-      icon={summary.isExplore ? <Search size={13} strokeWidth={1.85} /> : <Layers size={13} strokeWidth={1.85} />}
+      icon={
+        summary.isAnalyze
+          ? <ScanSearch size={13} strokeWidth={1.85} />
+          : summary.isExplore
+            ? <Search size={13} strokeWidth={1.85} />
+            : <Layers size={13} strokeWidth={1.85} />
+      }
       verb={summary.verb}
       target={summary.target}
       trailingMeta={summary.isActive ? `${summary.finished}/${summary.total}` : undefined}
@@ -674,7 +733,7 @@ export function ToolCallDetailBody({
   tc: ToolCallView;
   onOpenPath?: (path: string) => void;
 }) {
-  const diff = tc.content.find((c) => c.type === "diff") as DiffContent | undefined;
+  const diffs = tc.content.filter((c): c is DiffContent => c.type === "diff");
   const cmd = tc.content.find((c) => c.type === "command_output") as
     | CommandOutputContent
     | undefined;
@@ -687,12 +746,13 @@ export function ToolCallDetailBody({
 
   return (
     <div className="tool-detail">
-      {diff && (
+      {diffs.map((d, idx) => (
         <DiffView
-          diff={diff.diff}
+          key={`${d.diff.path || "diff"}-${idx}`}
+          diff={d.diff}
           onOpenPath={onOpenPath}
         />
-      )}
+      ))}
       {terminalInfo && !cmd && (
         <div className="toolcall__cmd">
           {terminalInfo.presentedCommand && (
@@ -736,14 +796,14 @@ export function ToolCallDetailBody({
         <ApplyPatchBody tc={tc} onOpenPath={onOpenPath} />
       )}
       {tc.kind === "apply_command" && <ApplyCommandBody tc={tc} />}
-      {!diff && !cmd && texts.length === 0 && tc.rawInput != null && tc.kind !== "apply_patch" && tc.kind !== "apply_command" && (
+      {!diffs.length && !cmd && texts.length === 0 && tc.rawInput != null && tc.kind !== "apply_patch" && tc.kind !== "apply_command" && (
         <pre className="chat-card__output">
           {typeof tc.rawInput === "string"
             ? tc.rawInput
             : JSON.stringify(tc.rawInput, null, 2)}
         </pre>
       )}
-      {!diff && !cmd && texts.length === 0 && tc.rawInput == null && (
+      {!diffs.length && !cmd && texts.length === 0 && tc.rawInput == null && (
         <p className="chat-card__muted">No detailed output</p>
       )}
     </div>
@@ -885,13 +945,19 @@ function DiffView({
   const newText = diff.new ?? "";
 
   let lines: DiffLine[];
-  if (diff.hunks && diff.hunks.length && !oldText && !newText) {
+  if (diff.patch && diff.patch.trim()) {
+    lines = parsePatchToDiffLines(diff.patch);
+  } else if (diff.hunks && diff.hunks.length && !oldText && !newText) {
     lines = hunksToUnifiedLines(diff.hunks);
   } else {
     lines = computeUnifiedDiff(oldText, newText, 3);
   }
 
-  const summary = summarizeDiff(lines);
+  const computed = summarizeDiff(lines);
+  const summary = {
+    added: typeof diff.added === "number" ? diff.added : computed.added,
+    removed: typeof diff.removed === "number" ? diff.removed : computed.removed,
+  };
 
   const pathEl = path ? (
     <button
@@ -919,9 +985,7 @@ function DiffView({
         {lines.map((l, i) => (
           <div key={i} className={`diff__line diff__line--${l.kind}`}>
             <span className="diff__line-num">
-              {l.oldLine ?? ""}
-              {l.newLine != null && l.oldLine != null ? "," : ""}
-              {l.newLine ?? ""}
+              {l.kind === "hunk" ? "···" : l.kind === "del" ? (l.oldLine ?? "") : (l.newLine ?? l.oldLine ?? "")}
             </span>
             <span className="diff__line-prefix">
               {l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}

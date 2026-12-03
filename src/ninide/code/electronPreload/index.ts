@@ -32,6 +32,7 @@ const allowedInvokeChannels = new Set([
   "progress:list", "progress:cancel", "progress:retry",
    
   "audit:list", "audit:record", "audit:clear", "audit:export",
+  "diagnostics:record", "diagnostics:summary", "diagnostics:report", "diagnostics:export", "diagnostics:openFolder", "diagnostics:clear", "diagnostics:reset-fresh",
   // Rust host core native channels
   "rust-agent:prompt", "rust-agent:abort", "rust-agent:approve", "rust-agent:rewind", "rust-agent:inline",
   "rust-secrets:set", "rust-secrets:get", "rust-secrets:delete", "rust-secrets:list",
@@ -67,8 +68,8 @@ const allowedInvokeChannels = new Set([
   "collaboration:side-effect-cancel", "collaboration:side-effect-complete", "collaboration:side-effect-create", "collaboration:snapshot", "collaboration:task-control", "collaboration:workflow-control", "collaboration:workflow-execute", "collaboration:workflow-propose",
   "collaboration:workflow-status",
    
-  "prompt_history", "rewind_execute", "rewind_points", "session:keep-file", "session:undo-file", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
-  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
+  "prompt_history", "rewind_execute", "rewind_points", "session:file-decisions", "session:keep-file", "session:undo-file", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
+  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "workspace:analysis-status", "workspace:analyze", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
   "workspace:insert-session-before", "workspace:list", "workspace:rename",
 
   "mcp:config-path", "mcp:config-read", "mcp:config-save",
@@ -133,6 +134,7 @@ const allowedInvokeChannels = new Set([
   "workbuddy_import_confirm", "workbuddy_import_preview", "workbuddy_import_rollback", "workbuddy_import_status",
    
   "mcp_auth_cancel", "mcp_auth_status", "mcp_auth_trigger", "skills_catalog_default_root", "skills_catalog_list_roots", "skills_catalog_load", "skills_catalog_read_skill", "tasks_list",
+  "browser:register-webview", "browser:unregister-webview", "browser:stop-agent",
 ]);
 
 const channelAliases = CHANNEL_ALIASES;
@@ -169,11 +171,15 @@ const allowedEventChannels = new Set([
   "pi://models-update",
   "pi://thinking-level-update",
   "pi://agent-died",
+  "browser://agent-action",
+  "browser://open-request",
+  "diagnostics://incident",
   "pi://subagent",
   "pi://extension-ui",
   "casdoor://auth",
   "casdoor://lifecycle",
   "ninide://workbench-scope",
+  "ninide://workspace-analysis",
 
   "ninide://providers-changed",
   "casdoor://member-revocation",

@@ -86,7 +86,8 @@ function targetDir(scope: "project" | "global", cwd?: string): string {
 export function registerCustomCommandsIpc(): void {
   wrapIpcHandler("commands:list-custom", async (_e, args: unknown) => {
     const input = recordValue(args ?? {}, "commands:list-custom payload");
-    const cwd = optionalString(input.cwd, "cwd");
+    const rawCwd = typeof input.cwd === "string" ? input.cwd.trim() : "";
+    const cwd = rawCwd ? requiredString(rawCwd, "cwd") : undefined;
     const globalList = await readCommandsFromDir(join(piHome(), "commands"), "global");
     const projectList =
       cwd && isAbsolute(cwd)

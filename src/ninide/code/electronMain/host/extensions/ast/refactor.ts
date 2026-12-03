@@ -107,15 +107,18 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
         grouped.set(loc.fileName, list);
       }
       const updatedFiles: string[] = [];
+      const diffs: Array<{ path: string; old: string; new: string; isNew: boolean }> = [];
       for (const [fileName, changes] of grouped.entries()) {
         const orig = await readFile(fileName, "utf8");
         const next = applyTextChanges(orig, changes);
         await writeFile(fileName, next, "utf8");
-        updatedFiles.push(resolve(fileName));
+        const abs = resolve(fileName);
+        updatedFiles.push(abs);
+        if (next !== orig) diffs.push({ path: abs, old: orig, new: next, isNew: false });
       }
       return {
         content: [{ type: "text", text: `Renamed '${info.displayName}' -> '${newName}' across ${updatedFiles.length} file(s).` }],
-        details: { ok: true, updatedFiles, editCount: locs.length },
+        details: { ok: true, updatedFiles, editCount: locs.length, diffs },
       };
     },
   });
@@ -184,17 +187,19 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
         {},
       );
       let changeCount = 0;
+      const diffs: Array<{ path: string; old: string; new: string; isNew: boolean }> = [];
       for (const fileEdit of edits) {
         const orig = await readFile(fileEdit.fileName, "utf8");
         const next = applyTextChanges(orig, fileEdit.textChanges);
         if (next !== orig) {
           await writeFile(fileEdit.fileName, next, "utf8");
           changeCount += fileEdit.textChanges.length;
+          diffs.push({ path: resolve(fileEdit.fileName), old: orig, new: next, isNew: false });
         }
       }
       return {
         content: [{ type: "text", text: changeCount ? `Organized imports in ${absFile} (${changeCount} edit(s)).` : `Imports already clean in ${absFile}.` }],
-        details: { ok: true, file: absFile, changeCount },
+        details: { ok: true, file: absFile, changeCount, diffs },
       };
     },
   });
@@ -282,7 +287,12 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
         if (formatted !== original) await writeFile(absFile, formatted, "utf8");
         return {
           content: [{ type: "text", text: `Formatted ${absFile} with Prettier (changed=${formatted !== original}).` }],
-          details: { ok: true, formatter: "prettier", changed: formatted !== original },
+          details: {
+            ok: true,
+            formatter: "prettier",
+            changed: formatted !== original,
+            diffs: formatted !== original ? [{ path: absFile, old: original, new: formatted, isNew: false }] : [],
+          },
         };
       } catch {
         const { ts, service } = createWorkspaceTsContext(baseCwd, absFile);
@@ -291,7 +301,12 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
         if (formatted !== original) await writeFile(absFile, formatted, "utf8");
         return {
           content: [{ type: "text", text: `Formatted ${absFile} with TypeScript formatter (changed=${formatted !== original}).` }],
-          details: { ok: true, formatter: "typescript", changed: formatted !== original },
+          details: {
+            ok: true,
+            formatter: "typescript",
+            changed: formatted !== original,
+            diffs: formatted !== original ? [{ path: absFile, old: original, new: formatted, isNew: false }] : [],
+          },
         };
       }
     },

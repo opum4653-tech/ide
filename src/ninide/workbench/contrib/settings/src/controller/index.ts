@@ -10,6 +10,7 @@ export type { SlotMap };
 export { HomePage } from "../components/HomePage";
 export { SettingsPanel } from "../components/SettingsPanel";
 export { AuditSettingsPanel } from "../components/AuditSettingsPanel.js";
+export { DiagnosticsSettingsPanel } from "../components/DiagnosticsSettingsPanel.js";
 export { AssistantsPanel } from "../components/AssistantsPanel";
 export { PolicySettingsPanel } from "../components/PolicySettingsPanel";
 

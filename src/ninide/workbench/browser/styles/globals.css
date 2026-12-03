@@ -49,12 +49,14 @@
 @import "./workbenchFeatures.css";
 
 :root {
-  --wb-composer-radius: 16px;
+  --wb-composer-radius: 14px;
   --wb-menu-radius: 12px;
-  --wb-composer-font-size: 14px;
-  --wb-composer-line-height: 22px;
-  --wb-composer-input-min-height: 44px;
-  --wb-composer-input-max-height: 180px;
+  --wb-composer-max-width: 640px;
+  --ninide-chat-card-width: var(--wb-composer-max-width);
+  --wb-composer-font-size: var(--wb-font-size-base, 13px);
+  --wb-composer-line-height: 20px;
+  --wb-composer-input-min-height: 24px;
+  --wb-composer-input-max-height: 120px;
   --vscode-cornerRadius-large: var(--wb-menu-radius);
   --vscode-shadow-lg: none;
   --vscode-focusBorder: var(--wb-accent);
@@ -72,8 +74,9 @@
   --wb-icon-btn-hover-bg: var(--wb-bg-hover);
   --wb-icon-btn-active-bg: var(--wb-bg-hover);
   --wb-control-gap: 4px;
-  --wb-composer-border: color-mix(in srgb, var(--wb-border-default) 78%, var(--wb-text-weak) 22%);
-  --wb-composer-focus-border: color-mix(in srgb, var(--wb-accent) 55%, var(--wb-border-default));
+  --wb-composer-border: color-mix(in srgb, var(--wb-border-default) 65%, transparent);
+  --wb-composer-focus-border: color-mix(in srgb, var(--wb-border-default) 82%, var(--wb-text-weak) 18%);
+  --wb-focus-soft-outline: color-mix(in srgb, var(--wb-focus, var(--wb-border-default)) 24%, transparent);
   --wb-card-shadow: none;
   --wb-card-shadow-hover: none;
 }
@@ -337,8 +340,8 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 }
 
 .titlebar__menu:focus-visible {
-  outline: 1px solid var(--wb-border-focus, var(--wb-brand-primary)) !important;
-  outline-offset: 2px !important;
+  outline: 1px solid var(--wb-focus-soft-outline) !important;
+  outline-offset: 1px !important;
 }
 
 .titlebar__menus,
@@ -518,8 +521,8 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 }
 
 :root :is(button, a, [tabindex]):not(.wb-composer__input):not(input):not(select):not(textarea):not([contenteditable="true"]):focus-visible {
-  outline: 2px solid var(--wb-focus, CanvasText) !important;
-  outline-offset: 2px !important;
+  outline: 1px solid var(--wb-focus-soft-outline) !important;
+  outline-offset: 1px !important;
 }
 
 .model-selector__search input,

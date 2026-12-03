@@ -356,16 +356,22 @@
 
 .titlebar {
   flex: none;
+  position: relative;
+  z-index: 30;
   height: var(--ob-titlebar-height, 32px);
+  min-height: 32px;
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  padding: 0 138px 0 8px;
+  padding: 0 0 0 8px;
   color: var(--wb-text-medium);
   background: var(--ninide-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
   user-select: none;
   overflow: hidden;
   -webkit-app-region: drag;
+}
+.app--macos .titlebar {
+  padding: 0 12px 0 78px;
 }
 .titlebar__menus {
   display: flex;
@@ -540,6 +546,50 @@
 }
 .titlebar__actions .sidebar__icon-btn:active .codicon {
   transform: scale(0.9);
+}
+.titlebar__window-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  flex: none;
+  margin-left: 4px;
+  -webkit-app-region: no-drag;
+}
+.titlebar__window-btn {
+  width: 44px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+  -webkit-app-region: no-drag;
+}
+.titlebar__window-btn:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+.titlebar__window-btn--close:hover {
+  background: var(--wb-palette-red-8);
+  color: var(--wb-palette-white-100);
+}
+.titlebar__window-btn:focus-visible {
+  outline: 1px solid var(--wb-focus-soft-outline);
+  outline-offset: -2px;
+}
+.titlebar__window-btn svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  shape-rendering: crispEdges;
 }
 
 .truncation-banner {

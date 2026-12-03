@@ -56,8 +56,15 @@ async function requestHookPermission(title: string, message: string, request?: a
   if (scope === "full_access") {
     return "allow";
   }
-  const sessionId = state.session?.sessionId;
+  const sessionId =
+    typeof request.sessionId === "string" && request.sessionId
+      ? request.sessionId
+      : state.session?.sessionId;
   if (!sessionId) return "deny";
+  const sessionCwd =
+    (typeof request.cwd === "string" && request.cwd ? request.cwd : undefined) ??
+    (state.resolveSession?.(sessionId) as { cwd?: string } | null)?.cwd ??
+    state.cwd;
    
   let currentMode: string | undefined;
   try { currentMode = await agentPermissionBridge.readMode(); } catch { currentMode = undefined; }
@@ -77,7 +84,8 @@ async function requestHookPermission(title: string, message: string, request?: a
     | { list: () => ReadonlyArray<{ path: string }> }
     | undefined;
   const projectRoots: string[] = [];
-  if (state.cwd) projectRoots.push(state.cwd);
+  if (sessionCwd) projectRoots.push(sessionCwd);
+  if (state.cwd && state.cwd !== sessionCwd) projectRoots.push(state.cwd);
   if (registry) {
     for (const ws of registry.list()) {
       if (ws.path) projectRoots.push(ws.path);

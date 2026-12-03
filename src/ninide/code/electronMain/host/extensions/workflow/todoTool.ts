@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { withFileWriteLock } from "../fs/fileWriteQueue";
 import { registerGuardedTool } from "../toolSafety";
 
 export interface TodoItem {
@@ -22,6 +23,7 @@ export function registerTodoListTool(pi: ExtensionAPI, baseCwd: string): void {
     description:
       "Read or replace the active multi-step agent todo checklist (Copilot manage_todo_list workflow).",
     access: "write",
+    executionMode: "parallel",
     parameters: {
       type: "object",
       properties: {
@@ -40,27 +42,30 @@ export function registerTodoListTool(pi: ExtensionAPI, baseCwd: string): void {
         },
       },
     },
-    execute: async (_id, params) => {
-      const dir = join(baseCwd, ".ninide", "workflow");
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const dir = join(activeCwd, ".ninide", "workflow");
       const file = join(dir, "tasks.json");
-      if (!Array.isArray(params.items)) {
-        const existing: TodoItem[] = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as TodoItem[]) : [];
+      return withFileWriteLock(file, async () => {
+        if (!Array.isArray(params.items)) {
+          const existing: TodoItem[] = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as TodoItem[]) : [];
+          return {
+            content: [{ type: "text", text: JSON.stringify({ count: existing.length, tasks: existing }, null, 2) }],
+            details: { ok: true, count: existing.length, tasks: existing },
+          };
+        }
+        await mkdir(dir, { recursive: true });
+        const next: TodoItem[] = (params.items as Array<Record<string, unknown>>).map((raw, idx) => ({
+          id: String(raw.id ?? `step-${idx + 1}`),
+          title: String(raw.title ?? ""),
+          status: (raw.status as TodoItem["status"]) ?? "todo",
+        }));
+        await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
         return {
-          content: [{ type: "text", text: JSON.stringify({ count: existing.length, tasks: existing }, null, 2) }],
-          details: { ok: true, count: existing.length, tasks: existing },
+          content: [{ type: "text", text: JSON.stringify({ count: next.length, tasks: next }, null, 2) }],
+          details: { ok: true, count: next.length, tasks: next },
         };
-      }
-      await mkdir(dir, { recursive: true });
-      const next: TodoItem[] = (params.items as Array<Record<string, unknown>>).map((raw, idx) => ({
-        id: String(raw.id ?? `step-${idx + 1}`),
-        title: String(raw.title ?? ""),
-        status: (raw.status as TodoItem["status"]) ?? "todo",
-      }));
-      await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
-      return {
-        content: [{ type: "text", text: JSON.stringify({ count: next.length, tasks: next }, null, 2) }],
-        details: { ok: true, count: next.length, tasks: next },
-      };
+      });
     },
   });
 }

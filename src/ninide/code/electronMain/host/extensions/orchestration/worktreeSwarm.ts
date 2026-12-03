@@ -30,6 +30,59 @@ function safeBranchSegment(raw: string): string {
   return basename(raw).replace(/[^a-zA-Z0-9]/g, "") || `worker${Date.now().toString(36)}`;
 }
 
+const MAX_WORKTREE_CONCURRENCY = 4;
+
+async function runSingleWorktreeWorker(
+  baseCwd: string,
+  worktreeBase: string,
+  worker: WorktreeWorkerTask,
+  index: number,
+  cleanup: boolean,
+  withGitLock: <T>(fn: () => Promise<T>) => Promise<T>,
+): Promise<WorktreeWorkerResult> {
+  const seg = safeBranchSegment(worker.name);
+  const stamp = `${Date.now().toString(36)}-${index}`;
+  const branch = `ninide-swarm/${seg}-${stamp}`;
+  const worktreePath = join(worktreeBase, `${seg}-${stamp}`);
+  try {
+    await withGitLock(() => runGitCommand(["worktree", "add", "-b", branch, worktreePath, "HEAD"], baseCwd));
+    let ok = true;
+    let exitCode = 0;
+    let summary = `Isolated worktree ready on branch ${branch}`;
+
+    if (worker.verifyCmd?.trim()) {
+      const res = await runToolchainCommand(worker.verifyCmd, [], worktreePath, 120_000);
+      exitCode = res.exitCode;
+      ok = res.exitCode === 0;
+      summary = `${worker.verifyCmd} -> exit ${res.exitCode}`;
+    }
+
+    const statusOut = await runGitCommand(["status", "--porcelain"], worktreePath).catch(() => ({ stdout: "" }));
+    const changedFiles = statusOut.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    return { name: worker.name, branch, worktreePath, ok, exitCode, changedFiles, summary };
+  } catch (err) {
+    return {
+      name: worker.name,
+      branch,
+      worktreePath,
+      ok: false,
+      changedFiles: [],
+      summary: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    if (cleanup && existsSync(worktreePath)) {
+      await withGitLock(async () => {
+        await runGitCommand(["worktree", "remove", "--force", worktreePath], baseCwd).catch(() => undefined);
+        await rm(worktreePath, { recursive: true, force: true }).catch(() => undefined);
+      });
+    }
+  }
+}
+
 export async function runIsolatedWorktreeWorkers(
   baseCwd: string,
   workers: readonly WorktreeWorkerTask[],
@@ -37,48 +90,27 @@ export async function runIsolatedWorktreeWorkers(
 ): Promise<WorktreeWorkerResult[]> {
   const worktreeBase = resolve(baseCwd, ".ninide", "worktrees");
   await mkdir(worktreeBase, { recursive: true });
-  const results: WorktreeWorkerResult[] = [];
+  const results = new Array<WorktreeWorkerResult>(workers.length);
 
-  for (const worker of workers) {
-    const seg = safeBranchSegment(worker.name);
-    const branch = `ninide-swarm/${seg}-${Date.now().toString(36)}`;
-    const worktreePath = join(worktreeBase, `${seg}-${Date.now().toString(36)}`);
-    try {
-      await runGitCommand(["worktree", "add", "-b", branch, worktreePath, "HEAD"], baseCwd);
-      let ok = true;
-      let exitCode = 0;
-      let summary = `Isolated worktree ready on branch ${branch}`;
+  let gitChain = Promise.resolve();
+  const withGitLock = <T>(fn: () => Promise<T>): Promise<T> => {
+    const next = gitChain.then(fn, fn);
+    gitChain = next.then(() => undefined, () => undefined);
+    return next;
+  };
 
-      if (worker.verifyCmd?.trim()) {
-        const res = await runToolchainCommand(worker.verifyCmd, [], worktreePath, 120_000);
-        exitCode = res.exitCode;
-        ok = res.exitCode === 0;
-        summary = `${worker.verifyCmd} -> exit ${res.exitCode}`;
+  let cursor = 0;
+  const poolCount = Math.min(MAX_WORKTREE_CONCURRENCY, Math.max(1, workers.length));
+  await Promise.all(
+    Array.from({ length: poolCount }, async () => {
+      while (cursor < workers.length) {
+        const myIndex = cursor;
+        cursor += 1;
+        const worker = workers[myIndex]!;
+        results[myIndex] = await runSingleWorktreeWorker(baseCwd, worktreeBase, worker, myIndex, cleanup, withGitLock);
       }
-
-      const statusOut = await runGitCommand(["status", "--porcelain"], worktreePath).catch(() => ({ stdout: "" }));
-      const changedFiles = statusOut.stdout
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-
-      results.push({ name: worker.name, branch, worktreePath, ok, exitCode, changedFiles, summary });
-    } catch (err) {
-      results.push({
-        name: worker.name,
-        branch,
-        worktreePath,
-        ok: false,
-        changedFiles: [],
-        summary: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      if (cleanup && existsSync(worktreePath)) {
-        await runGitCommand(["worktree", "remove", "--force", worktreePath], baseCwd).catch(() => undefined);
-        await rm(worktreePath, { recursive: true, force: true }).catch(() => undefined);
-      }
-    }
-  }
+    }),
+  );
   return results;
 }
 
