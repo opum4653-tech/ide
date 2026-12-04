@@ -5,7 +5,7 @@
 
 import { type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 import {
 	absolutePath,
 	assertPolicyModelAllowed,

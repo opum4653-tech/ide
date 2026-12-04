@@ -10,7 +10,7 @@ import { validateRpcRequestPayload, type ClientRequest } from "@ninide/plugin-ho
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 import { remoteRequestFromHarnessRequest } from "../harness/harnessRemoteRequest";
 import { describeTypertCatalog } from "../host/presets/typertCatalog";
-import { paginateHistoryEntries as paginateHistory } from "../host/hostModules/session/pagination";
+import { paginateHistoryEntries as paginateHistory } from "../host/agent/sessions/pagination";
 import {
 	addSkill,
 	forkSession,
@@ -23,7 +23,7 @@ import {
 	searchSessions,
 	toggleSkill,
 } from "../host/pi/piResources";
-import { agentHost, ensureAgentHostLoaded } from "./agentHostProxy";
+import { agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 import {
 	dispatchCapabilityCollaboration,
 	dispatchCapabilityCollaborationAdmin,

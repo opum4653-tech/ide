@@ -68,24 +68,6 @@ for (const service of ["services/casdoor-resource-gateway/package.json"]) {
 const isFixture = (relative) => relative.includes("fixtures/") || relative.includes("tests/fixtures/");
 
 const SITES = [
-   
-  ...[
-    "extensions/hello",
-    "extensions/toolbar",
-    "extensions/slash",
-  ].flatMap((dir) => [
-    {
-      path: `${dir}/manifest.json`,
-      why: "Sample extension manifest version (each plugin declares its own version)",
-      rewrite: (t) => t.replace(/("version":\s*")[0-9][^"]*(")/, `$1${nextVersion}$2`),
-    },
-    {
-      path: `${dir}/index.tsx`,
-      why: "Sample extension defineExtension version",
-      rewrite: (t) => t.replace(/(version:\s*")[0-9][^"]*(")/, `$1${nextVersion}$2`),
-    },
-  ]),
-
   {
     path: "src/ninide/code/electronMain/ipc/index.ts",
     why: "Pi extension marketplace hostVersion should read app.getVersion(), never a hardcoded literal",

@@ -5,8 +5,8 @@
 
 import { isAbsolute, resolve } from "node:path";
 import { recordPassthrough, type NinIDEPiExtensionSpec } from "@ninide/plugin-host";
-import { createExtensionPolicy, describeExtensionPolicyReport } from "../hostModules/permissions/extensionPolicy";
-import { applyNeedsReviewGate } from "../hostModules/plugins/piExtensionsNeedsReview";
+import { createExtensionPolicy, describeExtensionPolicyReport } from "../agent/permissions/extensionPolicy";
+import { applyNeedsReviewGate } from "../agent/plugins/piExtensionsNeedsReview";
 import { builtinPiExtensionFactories, builtinPiExtensionIds } from "./piBuiltinFactories";
 import { resolveBuiltinPiPlugin } from "./piBuiltinManifests";
 import {

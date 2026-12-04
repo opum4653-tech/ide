@@ -91,33 +91,14 @@ class AuditTrail {
   async record(input: Omit<AuditEvent, "id" | "at" | "hash"> & Partial<Pick<AuditEvent, "id" | "at">>): Promise<AuditEvent> {
     await this.load();
 
-    let hostHash: string | undefined;
-    let hostId: string | undefined;
-    let hostAt: string | undefined;
-    try {
-      const { auditAppendViaBridge } = await import("../host/bridges/agentAuditBridge");
-      const appended = await auditAppendViaBridge({
-        kind: input.event,
-        outcome: input.outcome,
-        action: input.event,
-        ...(input.subject ? { subject: input.subject } : {}),
-        ...(input.detail ? { detail: input.detail } : {}),
-      });
-      hostHash = appended.hash;
-      hostId = appended.id;
-      hostAt = appended.at;
-    } catch (error) {
-      console.warn("[audit] host-core append failed", error);
-    }
-
     const event: AuditEvent = {
-      id: hostId ?? input.id ?? randomUUID(),
-      at: hostAt ?? input.at ?? new Date().toISOString(),
+      id: input.id ?? randomUUID(),
+      at: input.at ?? new Date().toISOString(),
       event: input.event,
       outcome: input.outcome,
       source: input.source,
       subject: input.subject,
-      detail: hostHash ? { ...input.detail, hostHash } : input.detail,
+      detail: input.detail,
     };
 
     const prev = this.buffer[this.buffer.length - 1]?.hash ?? "";

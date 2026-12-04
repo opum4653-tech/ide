@@ -1,8 +1,0 @@
-﻿{
-  "schema": "ninide.plugin.v1",
-  "name": "ninide-plugin-hello",
-  "version": "0.16.0",
-  "description": "Sample plugin - ninide-plugin-hello",
-  "author": "NinIDE Team",
-  "contributes": {}
-}

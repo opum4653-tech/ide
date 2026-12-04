@@ -133,18 +133,6 @@ extraResources:
   # Ship the nested copy explicitly so the main process can boot.
   - from: "node_modules/brace-expansion/node_modules/balanced-match"
     to: "app/node_modules/brace-expansion/node_modules/balanced-match"
-  # Rust host-core sidecar binary (packaged sidecar release)
-  # Mirrors PI-Desktop `crates/host-core`:
-  #   - Built via `.github/workflows/rust-host-core.yml` (8 triple matrix).
-  #   - Injected into `Contents/Resources/bin/` (macOS),
-  #     `resources/bin/` (Linux / Windows) by electron-builder.
-  #   - Resolved at runtime by `@ninide/host-runtime/resolve-binary.ts`
-  #     (order: env override > packaged `bin/` > monorepo `crates/target/{debug,release}`).
-  #   - Each platform appends `.exe` automatically via `extraResources` glob filter.
-  - from: "resources/bin"
-    to: "bin"
-    filter:
-      - "ninide-host-core*"
   # Bundle docs/PRIVACY.md at top of extraResources so it sits alongside
   # the app/ subtree in Contents/Resources/. The Help menu opens it via
   # shell.openPath(process.resourcesPath/PRIVACY.md).
@@ -158,7 +146,6 @@ asarUnpack:
   - "**/*.dll"
   - "**/node_modules/esbuild/**"
   - "**/node_modules/node-pty/**"
-  - "**/node_modules/@napi-rs/**"
 
 compression: normal
 

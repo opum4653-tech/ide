@@ -5,7 +5,7 @@
 
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { recordPassthrough, type NinIDEPiExtensionSpec } from "@ninide/plugin-host";
-import { setSessionArchived, setSessionPinned } from "../hostModules/session/sessionMetadata";
+import { setSessionArchived, setSessionPinned } from "../agent/sessions/sessionMetadata";
 import type { CompatibilityCommandContext } from "./piCompatibilityCommands";
 import { compatibilityAdapters } from "./piCompatibilityRegistry";
 import type { CompatibilityCommandSpec, PiCompatibilityAdapter, PiExtensionResolutionOptions } from "./piExtensionTypes";

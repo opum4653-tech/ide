@@ -5,13 +5,12 @@
 
 import { app, BrowserWindow } from "electron";
 import type { BridgeStatusPayload } from "../collaboration/sendSafe";
-import { hostCoreHealth } from "../runtime/hostHealth";
 import { perfTraceMark } from "../observability/perfTrace";
 import { startEventLoopWatchdog, stopEventLoopWatchdog, writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { flushFlightRecorderSync } from "../diagnostics/flightRecorder";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { installProcessGuards } from "./processGuards";
-import { quitGateState } from "../host/hostModules/bootstrap/installHostModules";
+import { quitGateState } from "../host/agent/composition/installHostModules";
 import { terminateComputeWorker } from "../worker/computeWorkerHost";
 
 export interface AppLifecycleDeps {
@@ -92,8 +91,6 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
         consecutiveFailures: 0,
         lastErrorMessage: null,
         lastUpdated: Date.now(),
-         
-        hostCore: hostCoreHealth(),
       }));
       app.on("before-quit", () => bridgeBroadcaster.stop());
     }

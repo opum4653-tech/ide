@@ -8,8 +8,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
-import { setActiveEditorContext } from "../host/extensions/context/envSnapshot";
-import { listFileSnapshots, sameSnapshotPath } from "../host/hostModules/session/rewindSnapshot";
+import { setActiveEditorContext } from "../host/agent/context/envSnapshot";
+import { listFileSnapshots, sameSnapshotPath } from "../host/agent/sessions/rewindSnapshot";
 import { registerIpcChannel } from "./channelRouter";
 
 type RestoreSingleFileFn = (

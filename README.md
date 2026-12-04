@@ -44,7 +44,6 @@ pnpm electron:dir:win
 - **Preload**: `src/ninide/code/electronPreload/` — Typed IPC allowlist bridge.
 - **Renderer**: `src/ninide/workbench/browser/` + `contrib/` — React desktop UI, canvas, editor, and chat.
 - **Packages**: `packages/` — Modular workspace libraries under the `@ninide/*` scope.
-- **Native host**: `crates/` — Rust `ninide-host-core` and related subsystems.
 
 ## License
 

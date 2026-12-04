@@ -61,11 +61,14 @@ src/ninide/workbench/contrib/<name>/
 ├── README.md
 ├── locales/<name>.json     (optional)
 └── src/
-    ├── controller/         (`.ts` entrypoints like `index.ts`, `invariant.ts`,
-                             controllers, stores, hooks, and helpers)
-    ├── components/         (`.tsx` React UI components, panels, and `client.tsx`)
-    ├── styles/             (`.css` and `.module.css` stylesheets)
-    └── types/              (`.d.ts` ambient type declarations)
+    ├── index.ts            (browser entry; exports `apply` and any
+                             public types — products and third-party
+                             plugins import from here)
+    ├── client.ts           (SlotCore registration body; called by
+                             ui-runtime when the package is mounted)
+    ├── invariant.ts        (debug-only invariant companion; no-op when
+                             no runtime invariants apply)
+    └── ...                 (component-local modules)
 ```
 
 ## `apply` contract

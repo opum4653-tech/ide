@@ -133,10 +133,6 @@ extraResources:
   # shell.openPath(process.resourcesPath/PRIVACY.md).
   - from: "docs/PRIVACY.md"
     to: "PRIVACY.md"
-  - from: "resources/bin"
-    to: "bin"
-    filter:
-      - "ninide-host-core*"
 
 # Package into a single app.asar archive so Windows NSIS extracts in seconds
 # (instead of writing 50,000+ loose files to disk). Safe with pnpm-workspace.yaml
@@ -148,7 +144,6 @@ asarUnpack:
   - "**/*.dll"
   - "**/node_modules/esbuild/**"
   - "**/node_modules/node-pty/**"
-  - "**/node_modules/@napi-rs/**"
 
 compression: normal
 

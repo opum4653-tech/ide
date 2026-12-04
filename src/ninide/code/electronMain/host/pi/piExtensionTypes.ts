@@ -5,7 +5,7 @@
 
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { NinIDEPiExtensionSpec } from "@ninide/plugin-host";
-import type { NeedsReviewGate } from "../hostModules/permissions/needsReviewGate";
+import type { NeedsReviewGate } from "../agent/permissions/needsReviewGate";
 import type { ServiceKey, ServiceKeyResolver } from "./piServiceKeys";
 import type { NinIDETelemetrySink } from "./piTelemetryBridge";
 import type { AdapterToolSpec } from "./piToolBridge";

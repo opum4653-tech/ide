@@ -90,7 +90,7 @@ function killAllWorkspaceNinideProcesses() {
     `$selfPid = ${process.pid};`,
     `$procs = Get-CimInstance Win32_Process | Where-Object {`,
     `  $_.ProcessId -ne $selfPid -and`,
-    `  ($_.Name -match '^(electron|ninide-host-core|node)\\.exe$') -and`,
+    `  ($_.Name -match '^(electron|node)\\.exe$') -and`,
     `  (($_.CommandLine -and $_.CommandLine.Replace('/', '\\').ToLower().Contains($root)) -or`,
     `   ($_.ExecutablePath -and $_.ExecutablePath.Replace('/', '\\').ToLower().Contains($root)))`,
     `};`,

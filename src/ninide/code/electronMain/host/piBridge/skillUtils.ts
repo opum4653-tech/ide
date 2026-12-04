@@ -10,7 +10,7 @@ import {
   type Skill,
   type LoadSkillsResult,
 } from "@earendil-works/pi-coding-agent";
-import { defaultAgentWorkspaceDir, piHome } from "../hostModules/core/hostPaths";
+import { defaultAgentWorkspaceDir, piHome } from "../agent/mainAgent/core/hostPaths";
 
 function defaultAgentDir(): string {
   return piHome();

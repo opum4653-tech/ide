@@ -31,7 +31,7 @@ const SKIP_DIRS = new Set([
   "node_modules", "dist", "target", ".moon", ".git", "_archive", ".worktrees", "coverage", "release",
 ]);
 const SCAN_ROOTS = ["src", "packages"];
-const ALL_CJK_ROOTS = ["src", "packages", "crates", "extensions", "build", "scripts"];
+const ALL_CJK_ROOTS = ["src", "packages", "extensions", "build", "scripts"];
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/;
 const PLACEHOLDER = /\{(\w+)\}/g;
 

@@ -5,7 +5,7 @@
 
 import { readFile, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { isPathWithin } from "../hostModules/core/hostPaths";
+import { isPathWithin } from "../agent/mainAgent/core/hostPaths";
 
 async function existingFileCandidates(candidates: readonly string[]): Promise<string | undefined> {
   for (const candidate of candidates) {

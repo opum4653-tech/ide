@@ -6,7 +6,7 @@
 import { createMainLogger } from "@ninide/logging-main";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
-import { isRecoverableMainError } from "../host/hostModules/bootstrap/sessionCrashGuard";
+import { isRecoverableMainError } from "../host/agent/composition/sessionCrashGuard";
 
 let installed = false;
 

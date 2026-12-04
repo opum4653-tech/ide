@@ -37,14 +37,6 @@ import type { HarnessServer } from "./harness/harnessServer";
 import { createBridgeStatusBroadcaster, notifyBridgeUnavailable } from "./collaboration/sendSafe";
 import { bootHarnessServer } from "./bootstrap/bootHarnessServer";
 import { installAppLifecycle } from "./bootstrap/appLifecycle";
-import { bootHostCore } from "./hostBoot";
-import { attachHostCoreAgent } from "./hostAgent";
-import { attachHostCorePermissions } from "./host/bridges/agentPermissionBridge";
-import { attachHostCoreModelRouter } from "./host/bridges/agentModelRoutingBridge";
-import { attachHostCoreSecretStore } from "./host/bridges/agentSecretStoreBridge";
-import { attachHostCoreSessionSearch } from "./host/bridges/agentSessionSearchBridge";
-import { attachHostCoreWorkspace } from "./host/bridges/agentWorkspaceBridge";
-import { attachHostCoreAudit } from "./host/bridges/agentAuditBridge";
 import { getCrashpadDir, installMainCrashHandlers, startCrashpad } from "./runtime/crashpad";
 import { casdoorAuth } from "./casdoor/casdoorAuth";
 import { initCasdoorSecurity, type CasdoorSecurityController } from "./security/casdoor";
@@ -54,7 +46,7 @@ import { installAppMenu } from "./window/appMenu";
 import { installAutoUpdater, type AutoUpdaterHandle } from "./window/autoUpdater";
 import { agentHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs } from "@ninide/storage";
 
-let agentHost!: typeof import("./host/core/agentHost").agentHost;
+let agentHost!: typeof import("./host/agent/mainAgent/agentHost").agentHost;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
@@ -272,7 +264,7 @@ async function bootBackgroundServices(): Promise<void> {
   perfTraceMark("background-services-spawn");
 
   if (!agentHost) {
-    const mod = await import("./host/core/agentHost");
+    const mod = await import("./host/agent/mainAgent/agentHost");
     agentHost = mod.agentHost;
     bindAgentHost(agentHost);
     bindRendererEventEmitterFn(mod.bindRendererEventEmitter);
@@ -306,25 +298,4 @@ async function bootBackgroundServices(): Promise<void> {
     console.error("[ninide-pi] agent host init failed:", err);
   }
 
-  try {
-    const { host, handshake } = await bootHostCore({
-      onSlowHint: () => console.warn("[ninide-boot] host-core boot > 30s"),
-      onStalled: () => console.error("[ninide-boot] host-core boot > 180s; please restart"),
-    });
-    perfTraceMark("host-core-ready", { capabilities: handshake.capabilities.length });
-
-    attachHostCorePermissions(host.inner);
-    attachHostCoreModelRouter(host.inner);
-
-    attachHostCoreSecretStore(host.inner);
-
-    attachHostCoreSessionSearch(host.inner);
-
-    attachHostCoreWorkspace(host.inner);
-
-    attachHostCoreAudit(host.inner);
-    attachHostCoreAgent(host);
-  } catch (err) {
-    console.error("[ninide-boot] host-core boot failed:", err);
-  }
 }

@@ -8,7 +8,7 @@ import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/prom
 import { dirname, join } from "node:path";
 import { NinIDEService, type Context } from "@ninide/cordis";
 import { agentHome } from "@ninide/storage";
-import { defaultAgentWorkspaceDir } from "../host/hostModules/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../host/agent/mainAgent/core/hostPaths";
 import type { AgentHostRuntime, WorkspaceAuthorizationSnapshot } from "./deepseekTypes";
 import { SessionQueryError } from "./deepseekQueryHelpers";
 

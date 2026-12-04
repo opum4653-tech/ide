@@ -7,8 +7,7 @@ import { realpathSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, dirname, join, relative, resolve, sep } from "node:path";
 import { McpAuthStore, McpRegistry, agentHome, createPlatformSecretStore } from "@ninide/storage";
-import { HostCoreSecretStoreBridge } from "../bridges/agentSecretStoreBridge";
-import { defaultAgentWorkspaceDir } from "../hostModules/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../agent/mainAgent/core/hostPaths";
 
 export { agentHome };
 
@@ -39,10 +38,9 @@ export function mcpAuthStore(): Promise<McpAuthStore> {
   if (existing) return existing;
 
   const fallbackSecretStore = createPlatformSecretStore({ service: "NinIDE MCP" });
-  const secretStore = new HostCoreSecretStoreBridge(fallbackSecretStore);
   const created = Promise.resolve(new McpAuthStore({
     databasePath,
-    secretStore,
+    secretStore: fallbackSecretStore,
     legacyPath: join(agentRoot(), "mcp-auth.json"),
   }));
   mcpAuthStorePromises.set(databasePath, created);
@@ -58,23 +56,8 @@ export async function closeMcpRegistries(): Promise<void> {
   for (const entry of authEntries) await entry.then((store) => store.close()).catch(() => undefined);
 }
 
-let lastSyncedWorkspaceRoot: string | null = null;
-
 export function workspaceRoot(cwd?: string | null): string {
-  const root = resolve(cwd || defaultAgentWorkspaceDir());
-  void syncWorkspaceRootToHostCore(root);
-  return root;
-}
-
-async function syncWorkspaceRootToHostCore(root: string): Promise<void> {
-  if (lastSyncedWorkspaceRoot === root) return;
-  lastSyncedWorkspaceRoot = root;
-  try {
-    const { workspaceSetRootViaBridge } = await import("../bridges/agentWorkspaceBridge");
-    await workspaceSetRootViaBridge(root);
-  } catch {
-     
-  }
+  return resolve(cwd || defaultAgentWorkspaceDir());
 }
 
 export async function readJson<T>(file: string, fallback: T): Promise<T> {
@@ -157,30 +140,11 @@ export async function withinReal(root: string, candidate: string): Promise<strin
 
 export async function assertResourcePath(candidate: string, allowedRoots: string[]): Promise<string> {
   if (!allowedRoots.length) throw new Error("no allowed resource roots");
-  void shadowCheckWorkspace(candidate);
   let lastError: unknown;
   for (const root of allowedRoots) {
     try { return await withinReal(root, candidate); } catch (error) { lastError = error; }
   }
   throw lastError instanceof Error ? lastError : new Error("resource path is outside allowed roots");
-}
-
-async function shadowCheckWorkspace(candidate: string): Promise<void> {
-  if (process.env.NINIDE_WORKSPACE_SHADOW !== "1") return;
-  try {
-    const { workspaceCheckViaBridge } = await import("../bridges/agentWorkspaceBridge");
-    const verdict = await workspaceCheckViaBridge(candidate);
-    if (verdict) {
-      console.debug("[workspace-shadow] host-core verdict", {
-        candidate,
-        inWorkspace: verdict.inWorkspace,
-        exists: verdict.exists,
-        ignored: verdict.ignored,
-      });
-    }
-  } catch {
-     
-  }
 }
 
 export function safeName(value: string): string {

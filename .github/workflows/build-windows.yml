@@ -1,4 +1,4 @@
-name: Build NinIDE Windows Installer (Rust + Electron)
+name: Build NinIDE Windows Installer (Electron)
 
 on:
   push:
@@ -13,32 +13,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Setup Rust toolchain (MSVC)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-
-      - name: Cache Cargo registry and target
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            crates/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('crates/**/Cargo.toml', 'crates/Cargo.lock') }}
-
-      - name: Run Rust workspace tests
-        run: cargo test --manifest-path crates/Cargo.toml
-
-      - name: Build Rust host-core binary (release)
-        run: cargo build --manifest-path crates/Cargo.toml --release -p ninide-host-core
-
-      - name: Stage Rust binary for Electron packaging
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path resources/bin | Out-Null
-          Copy-Item crates/target/release/ninide-host-core.exe resources/bin/ninide-host-core.exe -Force
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4

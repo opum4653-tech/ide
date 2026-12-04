@@ -39,6 +39,22 @@ import tsconfigPaths from "vite-tsconfig-paths";
  
 const repoRoot = import.meta.dirname;
 
+type CodeSplittingGroup = {
+  name: string;
+  test: RegExp | ((id: string) => boolean);
+  priority: number;
+};
+
+function makeManualChunks({ groups }: { groups: CodeSplittingGroup[] }) {
+  const prioritizedGroups = [...groups].sort((a, b) => b.priority - a.priority);
+  return (id: string): string | undefined => {
+    const group = prioritizedGroups.find(({ test }) =>
+      test instanceof RegExp ? test.test(id) : test(id),
+    );
+    return group?.name;
+  };
+}
+
  
  
  
@@ -480,7 +496,7 @@ function nodeExternalPatch() {
       }
       return undefined;
     },
-  };
+  } as const;
 }
 
 
@@ -504,7 +520,6 @@ export default defineConfig({
        
        
        
-      externalizeDeps: false,
       rollupOptions: {
          
          
@@ -514,6 +529,7 @@ export default defineConfig({
         external: [
           "electron",
           "node-pty",
+          "@vscode/ripgrep",
           /^node:/,
           /^@earendil-works\/pi-/,
            
@@ -540,7 +556,7 @@ export default defineConfig({
            
            
            
-          codeSplitting: {
+          manualChunks: makeManualChunks({
             groups: [
               {
                 name: "capability-email",
@@ -648,7 +664,7 @@ export default defineConfig({
                 priority: 30,
               },
             ],
-          },
+          }),
         },
       },
     },
@@ -667,7 +683,6 @@ export default defineConfig({
         entry: resolve(repoRoot, "src/ninide/code/electronPreload/index.ts"),
         formats: ["cjs"],
       },
-      externalizeDeps: false,
       rollupOptions: {
         external: [
           "electron",
@@ -743,7 +758,7 @@ export default defineConfig({
            
            
            
-          codeSplitting: {
+          manualChunks: makeManualChunks({
             groups: [
               {
                  
@@ -786,19 +801,12 @@ export default defineConfig({
                 priority: 30,
               },
             ],
-          },
+          }),
         },
       },
     },
     resolve: {
       alias: rendererOnlyAliases,
-       
-       
-       
-       
-       
-       
-      tsconfigPaths: true,
     },
      
      
@@ -807,7 +815,7 @@ export default defineConfig({
      
      
      
-    plugins: [react(), nodeExternalPatch(), cspDevRelax()],
+    plugins: [tsconfigPaths(), react(), nodeExternalPatch(), cspDevRelax()],
      
      
      
@@ -823,7 +831,6 @@ export default defineConfig({
      
      
     optimizeDeps: {
-      holdUntilCrawlEnd: false,
       include: [
         "react",
         "react-dom",
@@ -859,7 +866,6 @@ export default defineConfig({
         "@earendil-works/*",
          
          
-        "@napi-rs/canvas",
       ],
     },
   },

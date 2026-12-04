@@ -27,12 +27,6 @@ export interface BridgeStatusPayload {
   consecutiveFailures: number;
   lastErrorMessage: string | null;
   lastUpdated: number;
-
-  hostCore?: {
-    mode: "ok" | "degraded" | "unavailable";
-    crashes: number;
-    lastReason?: string;
-  };
 }
 
 export function sendSafe(

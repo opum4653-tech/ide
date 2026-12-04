@@ -12,12 +12,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST_PATH = join(ROOT, "docs/architecture/allowlist.json");
 const ELECTRON_MAIN_DEFAULT = 800;
 const ELECTRON_INDEX_DEFAULT = 1500;
-const RUST_DEFAULT = 1000;
 const TYPESCRIPT_EXTS = new Set([".ts", ".tsx"]);
-const RUST_EXTS = new Set([".rs"]);
 
 const violations = [];
-const checked = { electron: 0, rust: 0 };
+const checked = { electron: 0 };
 
 function readAllowlist() {
   if (!existsSync(ALLOWLIST_PATH)) return [];
@@ -42,7 +40,7 @@ function limitFor(relPath, defaultLimit, allowlist) {
   return matched;
 }
 
-function visit(dir, extensions, kind, allowlist) {
+function visit(dir, extensions, allowlist) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -53,26 +51,21 @@ function visit(dir, extensions, kind, allowlist) {
     const p = join(dir, e.name);
     if (e.isDirectory()) {
       if (e.name === "node_modules" || e.name === "target" || e.name === "dist") continue;
-      visit(p, extensions, kind, allowlist);
+      visit(p, extensions, allowlist);
       continue;
     }
     if (!e.isFile()) continue;
 
-    if (p.endsWith(".test.ts") || p.endsWith(".test.tsx") || p.endsWith(".test.rs")) continue;
+    if (p.endsWith(".test.ts") || p.endsWith(".test.tsx")) continue;
     const dot = p.lastIndexOf(".");
     if (dot < 0) continue;
     if (!extensions.has(p.slice(dot))) continue;
     const stat = statSync(p);
     const lines = countLines(p);
     const rel = relative(ROOT, p);
-    let defaultLimit;
-    if (kind === "electron") {
-      defaultLimit = rel === "src/ninide/code/electronMain/index.ts"
-        ? ELECTRON_INDEX_DEFAULT
-        : ELECTRON_MAIN_DEFAULT;
-    } else {
-      defaultLimit = RUST_DEFAULT;
-    }
+    const defaultLimit = rel === "src/ninide/code/electronMain/index.ts"
+      ? ELECTRON_INDEX_DEFAULT
+      : ELECTRON_MAIN_DEFAULT;
     const allowed = limitFor(rel, defaultLimit, allowlist);
     if (lines > allowed) {
       const entry = allowlist.find((x) => x?.path === rel);
@@ -86,7 +79,7 @@ function visit(dir, extensions, kind, allowlist) {
         size: stat.size,
       });
     }
-    checked[kind]++;
+    checked.electron++;
   }
 }
 
@@ -101,8 +94,7 @@ function countLines(p) {
 }
 
 const allowlist = readAllowlist();
-visit(join(ROOT, "src/ninide/code/electronMain"), TYPESCRIPT_EXTS, "electron", allowlist);
-visit(join(ROOT, "crates"), RUST_EXTS, "rust", allowlist);
+visit(join(ROOT, "src/ninide/code/electronMain"), TYPESCRIPT_EXTS, allowlist);
 
 const result = {
   schema: "ninide.architecture-budget.v1",
@@ -110,7 +102,6 @@ const result = {
   limits: {
     electronMainDefault: ELECTRON_MAIN_DEFAULT,
     electronMainIndex: ELECTRON_INDEX_DEFAULT,
-    rustDefault: RUST_DEFAULT,
   },
   counts: checked,
   violations: violations.map((v) => ({
@@ -133,8 +124,8 @@ process.exit(result.passed ? 0 : 1);
 
 function format(r) {
   const lines = [];
-  lines.push(`architecture budget — checked ${r.counts.electron} electron + ${r.counts.rust} rust files`);
-  lines.push(`limits: electron-main ${r.limits.electronMainDefault} LOC, electron-main/index.ts ${r.limits.electronMainIndex} LOC, rust ${r.limits.rustDefault} LOC`);
+  lines.push(`architecture budget — checked ${r.counts.electron} electron TypeScript files`);
+  lines.push(`limits: electron-main ${r.limits.electronMainDefault} LOC, electron-main/index.ts ${r.limits.electronMainIndex} LOC`);
   if (r.violations.length === 0) {
     lines.push("✓ all files within budget");
   } else {

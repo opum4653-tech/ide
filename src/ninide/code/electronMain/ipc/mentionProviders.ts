@@ -6,7 +6,7 @@
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
-import { listManagedTerminals } from "../host/extensions/terminal/ptyStore";
+import { listManagedTerminals } from "../host/agent/tools/terminal/ptyStore";
 import { collectTsDiagnostics } from "../lsp/markerStore";
 import { registerIpcChannel } from "./channelRouter";
 import { queryWorkspaceSymbols } from "./repomap";

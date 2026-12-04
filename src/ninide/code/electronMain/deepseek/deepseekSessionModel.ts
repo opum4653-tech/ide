@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { DisposableStore, toDisposable, type IDisposable } from "@ninide/base";
 import { NinIDEService, type Context } from "@ninide/cordis";
-import { defaultAgentWorkspaceDir } from "../host/hostModules/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../host/agent/mainAgent/core/hostPaths";
 import {
 	DEEPSEEK_REPAIR_CUSTOM_TYPE,
 	type AgentHostRuntime,

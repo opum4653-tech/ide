@@ -18,7 +18,7 @@ import {
   type Automation,
 } from "../automation/automationStore";
 import { addMemory } from "../memory/memoryStore";
-import { defaultAgentWorkspaceDir } from "../host/hostModules/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../host/agent/mainAgent/core/hostPaths";
 import type { AutomationRunRecord } from "@ninide/shared-types";
 
 interface AutomationIpcDeps {

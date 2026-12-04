@@ -14,8 +14,8 @@ import ninIDEBrowserTools, {
   BROWSER_TOOL_SPECS,
   createBrowserMcpExporter,
   registerUnifiedBrowserTools,
-} from "../host/extensions/browser";
-import { runBrowserSubagentTask } from "../host/subagents/browser";
+} from "../host/agent/tools/browser";
+import { runBrowserSubagentTask } from "../host/agent/subagents/browser";
 import { browserGetSnapshot } from "./automationInspect";
 import { BrowserCdpBridge } from "./cdp";
 import { DEFAULT_EMULATION_STATE, normalizeEmulationPatch, resolveCdpNetworkConditions } from "./emulation";

@@ -6,7 +6,7 @@
 import { promises as fs } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 
-import { piHome } from "../host/hostModules/core/hostPaths";
+import { piHome } from "../host/agent/mainAgent/core/hostPaths";
 import { wrapIpcHandler } from "./wrap";
 import { optionalString, recordValue, requiredString } from "./validation";
 

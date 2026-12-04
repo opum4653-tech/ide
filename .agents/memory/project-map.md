@@ -1,6 +1,6 @@
 # Project map and architecture direction
 
-Last verified: 2026-12-02.
+Last verified: 2026-12-04.
 
 ## Current repository layers
 
@@ -15,7 +15,6 @@ Last verified: 2026-12-02.
 | UI package contract | `src/ninide/workbench/contrib/AGENTS.md` | Required slot, package, styling, and localization conventions |
 | Product / Electron host | `src/ninide/code/` | `electronMain/`, `electronPreload/`, `electronBrowser/` process entry layers |
 | Domain/runtime packages | `packages/` | Capabilities, runtime, collaboration, storage, and shared domain code |
-| Native components | `crates/` | Rust host-core and related subsystems (`host`, `agent`, `llm`, `tools`, …) |
 
 `src/ninide/` currently contains `base/`, `platform/`, `editor/`, `workbench/`,
 and `code/`. The `editor/` layer is intentionally thin (workspace pane/tabs).
@@ -38,6 +37,20 @@ For NinIDE, retain React/TSX for the AI-agent and workbench UI while placing
 its systems in the closest matching `src/ninide/` layer. Electron’s main and
 preload code stays under `src/ninide/code/` as process-specific hosts; do not
 import main-process implementation from the renderer.
+
+## Agent controller placement
+
+- `src/ninide/code/electronMain/host/agent/` contains the host-side agent
+  runtime, grouped into `mainAgent/`, `subagents/`, `sessions/`, `context/`,
+  `tools/`, `permissions/`, `providers/`, `plugins/`, `composition/`, and `ipc/`.
+- `src/ninide/code/electronMain/ipc/` retains the general Electron IPC
+  bootstrap, validation, and non-agent handlers. Agent-specific registrations
+  live under the host agent controller.
+- Renderer views and feature adapters remain in `src/ninide/workbench/`.
+  Electron preload stays in `src/ninide/code/electronPreload/`; its
+  `agentBridge.ts` uses the shared allowlisted IPC transport. Agent IPC
+  contracts live in `src/ninide/platform/agent/common/`, while the renderer
+  `AgentClient` adapter lives in `src/ninide/platform/agent/browser/`.
 
 ## Migration rules
 
@@ -68,8 +81,7 @@ Global CSS tokens live in `src/ninide/workbench/browser/styles/`
 The workspace uses pnpm. Common validation entry points include
 `pnpm typecheck`, `pnpm test`, `pnpm build`, and
 `node scripts/verifyUiBoundaries.ts`. For a package-level check, use its own
-`tsconfig.json` and existing tests. Rust host checks use
-`cargo test --manifest-path crates/Cargo.toml` when Cargo is installed.
+`tsconfig.json` and existing tests.
 
 ## Upstream snapshot
 

@@ -9,7 +9,7 @@ import { promises as fs } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { piHome } from "../host/hostModules/core/hostPaths";
+import { piHome } from "../host/agent/mainAgent/core/hostPaths";
 import { wrapIpcHandler } from "./wrap";
 import { optionalString, recordValue, requiredString } from "./validation";
 

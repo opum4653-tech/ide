@@ -9,11 +9,11 @@ import { setScaledTitleBarOverlay } from "../window/zoom";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/pi/piResources";
 import type { NinIDESubagentsConfig } from "../host/pi/piResources";
 import { dispatchMainNotifications } from "../window/notifications";
-import { piHome } from "../host/hostModules/core/hostPaths";
+import { piHome } from "../host/agent/mainAgent/core/hostPaths";
 import { casdoorAuth } from "../casdoor/casdoorAuth";
 import {
 	absolutePath,

@@ -12,53 +12,64 @@ import { useFileReviewStore } from "@ninide/ui-state/file-review-store";
 
 import { FileChangesComposerBar } from "./FileChangesComposerBar";
 
-const mockClient = vi.hoisted(() => ({
-  decisionsBySession: new Map<string, Array<{ path: string; action: "keep" | "undo"; toolCallIds: string[]; decidedAt: number }>>(),
-  undoResultByPath: new Map<string, { ok: boolean; restored: boolean; deleted: boolean; path?: string }>(),
-  rewindExecute: vi.fn(async () => undefined),
-  sessionKeepFile: vi.fn(async (
-    sessionId: string,
-    filePath?: string,
-    options?: {
-      toolCallIds?: readonly string[];
-      files?: ReadonlyArray<{ filePath: string; toolCallIds?: readonly string[] }>;
-    },
-  ) => {
-    const existing = mockClient.decisionsBySession.get(sessionId) ?? [];
-    if (filePath) {
-      mockClient.decisionsBySession.set(sessionId, [
+const mockClient = vi.hoisted(() => {
+  const decisionsBySession = new Map<
+    string,
+    Array<{ path: string; action: "keep" | "undo"; toolCallIds: string[]; decidedAt: number }>
+  >();
+  const undoResultByPath = new Map<
+    string,
+    { ok: boolean; restored: boolean; deleted: boolean; path?: string }
+  >();
+
+  return {
+    decisionsBySession,
+    undoResultByPath,
+    rewindExecute: vi.fn(async () => undefined),
+    sessionKeepFile: vi.fn(async (
+      sessionId: string,
+      filePath?: string,
+      options?: {
+        toolCallIds?: readonly string[];
+        files?: ReadonlyArray<{ filePath: string; toolCallIds?: readonly string[] }>;
+      },
+    ) => {
+      const existing = decisionsBySession.get(sessionId) ?? [];
+      if (filePath) {
+        decisionsBySession.set(sessionId, [
+          ...existing.filter((d) => d.path !== filePath),
+          { path: filePath, action: "keep", toolCallIds: [...(options?.toolCallIds ?? [])], decidedAt: Date.now() },
+        ]);
+        return { ok: true, cleared: 1 };
+      }
+      const items = options?.files ?? [];
+      const next = [...existing];
+      for (const f of items) {
+        next.push({ path: f.filePath, action: "keep", toolCallIds: [...(f.toolCallIds ?? [])], decidedAt: Date.now() });
+      }
+      decisionsBySession.set(sessionId, next);
+      return { ok: true, cleared: items.length };
+    }),
+    sessionUndoFile: vi.fn(async (
+      sessionId: string,
+      filePath: string,
+      options?: { toolCallIds?: readonly string[] },
+    ) => {
+      const override = undoResultByPath.get(filePath);
+      if (override && !override.ok) return override;
+      const existing = decisionsBySession.get(sessionId) ?? [];
+      decisionsBySession.set(sessionId, [
         ...existing.filter((d) => d.path !== filePath),
-        { path: filePath, action: "keep", toolCallIds: [...(options?.toolCallIds ?? [])], decidedAt: Date.now() },
+        { path: filePath, action: "undo", toolCallIds: [...(options?.toolCallIds ?? [])], decidedAt: Date.now() },
       ]);
-      return { ok: true, cleared: 1 };
-    }
-    const items = options?.files ?? [];
-    const next = [...existing];
-    for (const f of items) {
-      next.push({ path: f.filePath, action: "keep", toolCallIds: [...(f.toolCallIds ?? [])], decidedAt: Date.now() });
-    }
-    mockClient.decisionsBySession.set(sessionId, next);
-    return { ok: true, cleared: items.length };
-  }),
-  sessionUndoFile: vi.fn(async (
-    sessionId: string,
-    filePath: string,
-    options?: { toolCallIds?: readonly string[] },
-  ) => {
-    const override = mockClient.undoResultByPath.get(filePath);
-    if (override && !override.ok) return override;
-    const existing = mockClient.decisionsBySession.get(sessionId) ?? [];
-    mockClient.decisionsBySession.set(sessionId, [
-      ...existing.filter((d) => d.path !== filePath),
-      { path: filePath, action: "undo", toolCallIds: [...(options?.toolCallIds ?? [])], decidedAt: Date.now() },
-    ]);
-    return override ?? { ok: true, restored: true, deleted: false, path: filePath };
-  }),
-  sessionFileDecisions: vi.fn(async (sessionId: string) => ({
-    decisions: mockClient.decisionsBySession.get(sessionId) ?? [],
-    snapshotPaths: [],
-  })),
-}));
+      return override ?? { ok: true, restored: true, deleted: false, path: filePath };
+    }),
+    sessionFileDecisions: vi.fn(async (sessionId: string) => ({
+      decisions: decisionsBySession.get(sessionId) ?? [],
+      snapshotPaths: [],
+    })),
+  };
+});
 
 vi.mock("@ninide/ui-contract/pi-client", () => ({
   rewindExecute: mockClient.rewindExecute,

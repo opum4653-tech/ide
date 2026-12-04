@@ -1,0 +1,14 @@
+diff --git a/package.json b/package.json
+index e7bee2ea1669093b851846f4da9ae46feb70bd38..54fddd8cba3277f8d2472ff98893187c22927a15 100644
+--- a/package.json
++++ b/package.json
+@@ -12,9 +12,6 @@
+   "homepage": "https://mozilla.github.io/pdf.js/",
+   "bugs": "https://github.com/mozilla/pdf.js/issues",
+   "license": "Apache-2.0",
+-  "optionalDependencies": {
+-    "@napi-rs/canvas": "^1.0.0"
+-  },
+   "browser": {
+     "canvas": false,
+     "fs": false,

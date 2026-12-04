@@ -3,12 +3,27 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { callModelRoute, type HostProcess, type ModelRouteRequest, type ModelRouteResult } from "@ninide/host-runtime";
+export interface ModelRouteCandidate {
+  providerId: string;
+  modelId: string;
+  input?: readonly string[];
+  contextWindow?: number;
+  reasoning?: boolean;
+  cost?: { input?: number };
+}
 
-let host: HostProcess | null = null;
+export interface ModelRouteRequest {
+  prompt: string;
+  candidates?: ModelRouteCandidate[];
+  sessionProviderId?: string;
+  contextTokens?: number;
+  requiresImages?: boolean;
+}
 
-export function attachHostCoreModelRouter(nextHost: HostProcess | null): void {
-  host = nextHost;
+export interface ModelRouteResult {
+  providerId: string;
+  modelId: string;
+  reason: "complex-reasoning-tier" | "fast-efficient-tier";
 }
 
 const COMPLEX_PROMPT_RE =
@@ -61,16 +76,9 @@ export function routeAutoModelLocal(request: ModelRouteRequest): ModelRouteResul
     providerId: winner.providerId,
     modelId: winner.modelId,
     reason: isComplex ? "complex-reasoning-tier" : "fast-efficient-tier",
-  } as ModelRouteResult;
+  };
 }
 
 export async function routeAutoModel(request: ModelRouteRequest): Promise<ModelRouteResult> {
-  if (host) {
-    try {
-      return await callModelRoute(host, request);
-    } catch {
-      // Fallback to local TS complexity router if host-core RPC fails
-    }
-  }
   return routeAutoModelLocal(request);
 }

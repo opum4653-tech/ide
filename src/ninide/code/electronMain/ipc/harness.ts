@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 import { getActiveHarnessServer, getHarnessServerAddress } from "../harness/harnessServer";
 import {
 	absolutePath,

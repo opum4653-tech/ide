@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import type { LspMarker } from "../../../platform/lsp/common/lspTypes";
-import { createWorkspaceTsContext, offsetToLineCol } from "../host/extensions/ast/program";
+import { createWorkspaceTsContext, offsetToLineCol } from "../host/agent/tools/ast/program";
 
 const fileMarkers = new Map<string, LspMarker[]>();
 

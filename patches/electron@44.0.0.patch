@@ -1,0 +1,33 @@
+diff --git a/install.js b/install.js
+index 1d0f70202c3a2349d40075eb7dc3f3136fc54080..5b35273143fb1165521b983d0ddebac639b493b7 100644
+--- a/install.js
++++ b/install.js
+@@ -75,11 +75,8 @@ function isInstalled() {
+ 
+ // unzips and makes path.txt point at the correct executable
+ function extractFile(zipPath) {
+-  // Loaded here, not at the top of the file: the extractor has a native
+-  // binding, and an OS policy can block its load (see electron/electron#52481).
+-  // A lazy require keeps `isInstalled()` working in that case, so an
+-  // already-installed dist does not need the extractor at all.
+-  const { extract } = require('@electron-internal/extract-zip');
++  // Keep the extractor lazy so an installed Electron distribution needs no archive tooling.
++  const extract = require('extract-zip');
+ 
+   const distPath = process.env.ELECTRON_OVERRIDE_DIST_PATH || path.join(__dirname, 'dist');
+ 
+diff --git a/package.json b/package.json
+index 7f60384b89c805d11207660acebd510e4e4bae9c..dc529b879498e8b3dced5180ed0a446c6169f7cd 100644
+--- a/package.json
++++ b/package.json
+@@ -28,8 +28,8 @@
+     "node": ">= 22.12.0"
+   },
+   "dependencies": {
+-    "@electron-internal/extract-zip": "^1.0.1",
+     "@electron/get": "^5.0.0",
+-    "@types/node": "^24.9.0"
++    "@types/node": "^24.9.0",
++    "extract-zip": "^2.0.1"
+   }
+ }

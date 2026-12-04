@@ -8,7 +8,7 @@ import * as resources from "../pi/piResources";
 import { collaborationRuntime, type CollaborationCapabilityProjection } from "../../collaboration/collaborationRuntime";
 import { CallbackCapabilityProvider, OrganizationCapabilityProvider, PersonalProviderRegistry } from "@ninide/collaboration-coordinator";
 import { createMcpServerAdapterForRuntime, type McpServerAdapter } from "../../mcp/mcpServerAdapter";
-import { createBrowserMcpExporter } from "../extensions/browser/mcpBridge";
+import { createBrowserMcpExporter } from "../agent/tools/browser/mcpBridge";
 import { stableDigest, type BuddyArtifact, type BuddyCapability, type BuddyEvidence, type BuddyIdentity } from "@ninide/collaboration-protocol";
 
 export const name = "ninide-core";
@@ -226,7 +226,7 @@ export function collaborationRuntimeBridge(): { mount: (ctx: Context) => () => v
 export async function apply(ctx: Context): Promise<() => void> {
 
   const { mountEmail, EmailProviderRegistry } = await import("@ninide/capability-email");
-  const { defaultTaskService } = await import("../hostModules/core/taskService");
+  const { defaultTaskService } = await import("../agent/mainAgent/core/taskService");
 
   ctx.provide("task", defaultTaskService());
   ctx.provide("emailKnowledgeContextValidator", { validate: resources.validateKnowledgeContextCitation });

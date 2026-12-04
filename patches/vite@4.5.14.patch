@@ -1,0 +1,30 @@
+diff --git a/package.json b/package.json
+index bad584db2ffdcafac35faaaeacbeda65d627b959..535f7e8fc7abbae8a7417bb9d0bc7583e3979e83 100644
+--- a/package.json
++++ b/package.json
+@@ -112,7 +112,6 @@
+     "http-proxy": "^1.18.1",
+     "json-stable-stringify": "^1.0.2",
+     "launch-editor-middleware": "^2.6.0",
+-    "lightningcss": "^1.21.5",
+     "magic-string": "^0.30.2",
+     "micromatch": "^4.0.5",
+     "mlly": "^1.4.0",
+@@ -141,7 +140,6 @@
+   "peerDependencies": {
+     "@types/node": ">= 14",
+     "less": "*",
+-    "lightningcss": "^1.21.0",
+     "sass": "*",
+     "stylus": "*",
+     "sugarss": "*",
+@@ -163,9 +161,6 @@
+     "sugarss": {
+       "optional": true
+     },
+-    "lightningcss": {
+-      "optional": true
+-    },
+     "terser": {
+       "optional": true
+     }

@@ -47,10 +47,11 @@ export const sheriffConfig: SheriffConfig = {
     "packages/runtime/pluginHost/src": ["plugin:host"],
 
      
-    "src/ninide/code/electronMain/host/hostModules/bootstrap": ["microkernel:bootstrap"],
-    "src/ninide/code/electronMain/host/hostModules/facade": ["microkernel:facade"],
-    "src/ninide/code/electronMain/host/hostModules": ["microkernel:host-modules"],
-    "src/ninide/code/electronMain/host/extensions": ["microkernel:extensions"],
+    "src/ninide/code/electronMain/host/agent/composition": ["microkernel:bootstrap"],
+    "src/ninide/code/electronMain/host/agent/composition/facade": ["microkernel:facade"],
+    "src/ninide/code/electronMain/host/agent/mainAgent/core": ["microkernel:host-modules"],
+    "src/ninide/code/electronMain/host/agent/tools": ["microkernel:extensions"],
+    "src/ninide/code/electronMain/host/agent/ipc": ["ipc:adapter"],
     "src/ninide/code/electronMain/host/piResources": ["microkernel:pi-resources"],
     "src/ninide/code/electronMain/host/piBridge": ["microkernel:pi-bridge"],
     "src/ninide/code/electronMain/host": ["microkernel:agent"],

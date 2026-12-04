@@ -16,9 +16,9 @@ import {
   extractTargetPathFromToolRequest,
   getExecutionScope,
 } from "./executionScope";
-import { getAgentRuntimeConfig } from "../hostModules/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy } from "../hostModules/core/agentRuntimePolicy";
-import { isToolReadonly } from "../extensions/toolSafety";
+import { getAgentRuntimeConfig } from "../agent/mainAgent/core/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../agent/mainAgent/core/agentRuntimePolicy";
+import { isToolReadonly } from "../agent/tools/toolSafety";
 import {
   hookRecord,
   type HookRuntimeConfig,

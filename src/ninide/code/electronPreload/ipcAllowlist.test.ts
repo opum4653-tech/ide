@@ -15,7 +15,6 @@ const allowed = new Set([
   "shellfs:open-path",
   "shellfs:list-dir",
   "agent:prompt",
-  "rust-agent:prompt",
 ]);
 
 describe("normalizeInvokeChannel", () => {
@@ -35,11 +34,11 @@ describe("isAllowedInvokeChannel", () => {
   it("accepts allowlisted channels and their aliases", () => {
     expect(isAllowedInvokeChannel("agent:prompt", allowed)).toBe(true);
     expect(isAllowedInvokeChannel("open_url", allowed)).toBe(true);
-    expect(isAllowedInvokeChannel("rust-agent:prompt", allowed)).toBe(true);
   });
 
   it("rejects unknown channels", () => {
     expect(isAllowedInvokeChannel("not:a-real-channel", allowed)).toBe(false);
     expect(isAllowedInvokeChannel("shellfs:write-text", allowed)).toBe(false);
+    expect(isAllowedInvokeChannel("rust-agent:prompt", allowed)).toBe(false);
   });
 });

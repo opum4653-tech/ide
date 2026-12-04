@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHost } from "./agentHostProxy";
+import { agentHost } from "../host/agent/ipc/agentHostProxy";
 import {
 	emailComposePayload,
 	emailMutationPayload,

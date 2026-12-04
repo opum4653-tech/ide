@@ -6,19 +6,19 @@
 import { app, ipcMain, type BrowserWindow } from "electron";
 import { join } from "node:path";
 import { hashPluginContent } from "../../../../../packages/runtime/pluginHost/src/pluginSecurity";
-import { piHome } from "../host/hostModules/core/hostPaths";
+import { piHome } from "../host/agent/mainAgent/core/hostPaths";
 import { registerPiBridgeIpc } from "../host/piBridge";
 import { registerPluginHashIpc } from "../host/plugins/pluginHash";
-import { registerAgentIpc } from "./agent";
+import { registerAgentIpc } from "../host/agent/ipc/agent";
 import {
 	agentHost,
 	agentHostReady,
 	bindAgentHost,
 	bindRendererEventEmitterFn,
 	ensureAgentHostLoaded,
-} from "./agentHostProxy";
-import { registerAgentPathsIpc } from "./agentPaths";
-import { registerAgentsIpc } from "./agents";
+} from "../host/agent/ipc/agentHostProxy";
+import { registerAgentPathsIpc } from "../host/agent/ipc/agentPaths";
+import { registerAgentsIpc } from "../host/agent/ipc/agents";
 import { registerArtifactsIpc } from "./artifacts";
 import { registerAuditIpc } from "./audit";
 import { registerAutomationIpc } from "./automations";

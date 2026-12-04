@@ -7,10 +7,10 @@ import { ipcMain, type BrowserWindow } from "electron";
 import { createRpcId, parseRpcMessage, rpcError, rpcValue, RpcId, serverResponse } from "@ninide/plugin-host";
 import { sendSafe } from "../collaboration/sendSafe";
 import { createPiStreamTransport } from "../host/core/piStreamTransport";
-import { buildToolDiffContents } from "../host/hostModules/session/diffBuilder";
-import { getCachedToolBeforeSnapshots } from "../host/hostModules/session/rewindSnapshot";
+import { buildToolDiffContents } from "../host/agent/sessions/diffBuilder";
+import { getCachedToolBeforeSnapshots } from "../host/agent/sessions/rewindSnapshot";
 import { clampStreamingToolOutput } from "../session/streamingOutput";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 import { dispatchTypedRpc } from "./typedRpc";
 import { recordValue, requiredString } from "./validation";
 

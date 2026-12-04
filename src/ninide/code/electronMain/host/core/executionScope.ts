@@ -5,7 +5,7 @@
 
 import { isAbsolute, relative, resolve, join } from "node:path";
 import { agentHome, openStorageSync, SettingsStore } from "@ninide/storage";
-import { isToolReadonly } from "../extensions/toolSafety";
+import { isToolReadonly } from "../agent/tools/toolSafety";
 
 export type ExecutionScope =
   | "full_access"
