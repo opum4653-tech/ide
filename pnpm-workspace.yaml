@@ -27,6 +27,7 @@
 # `node_modules`.
 # ---------------------------------------------------------------------------
 nodeLinker: hoisted
+autoInstallPeers: false
 
 # Hoist everything to the public `node_modules/` root, not just direct deps.
 publicHoistPattern:
@@ -52,6 +53,7 @@ packages:
   - 'packages/shared/*'
   - 'packages/team/*'
   - 'src/ninide/base'
+  - 'src/ninide/platform/agent'
   - 'src/ninide/platform/rendererHost'
   - 'src/ninide/workbench/contrib/*'
   # `experimental/` is deliberately OUT of the workspace. Those packages are
@@ -64,6 +66,10 @@ packages:
   # e.g. `'packages/foo'` — a `packages/<name>/*` glob matches only their
   # SUBDIRECTORIES like `src`, never the package itself.
 
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
+  - lightningcss
+
 allowBuilds:
   '@google/genai': true
   bufferutil: true
@@ -72,8 +78,18 @@ allowBuilds:
   esbuild: true
   node-pty: true
   protobufjs: true
-  unrs-resolver: true
   utf-8-validate: true
 
 minimumReleaseAgeExclude:
   - '@earendil-works/pi-tui@0.86.1'
+
+overrides:
+  vite: 4.5.14
+  eslint-module-utils: 2.12.1
+  '@electron-internal/extract-zip': '-'
+  lightningcss: '-'
+
+patchedDependencies:
+  electron@44.0.0: patches/electron@44.0.0.patch
+  pdfjs-dist@6.3.289: patches/pdfjs-dist@6.3.289.patch
+  vite@4.5.14: patches/vite@4.5.14.patch

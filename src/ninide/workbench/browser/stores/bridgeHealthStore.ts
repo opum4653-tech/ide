@@ -4,23 +4,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
-import { getElectronBridgeStatus } from "@ninide/platform/electron-api";
-
-export interface HostCoreStatus {
-  mode: "ok" | "degraded" | "unavailable";
-  crashes: number;
-  lastReason?: string;
-}
+import {
+  getAgentClient,
+  getElectronBridgeStatus,
+  isElectronBridgeUnavailable,
+} from "@ninide/platform/electron-api";
 
 interface BridgeHealthState {
   available: boolean;
   reason?: string;
   apiVersion?: number;
   lastCheckedAt: number;
-   
-  hostCore?: HostCoreStatus;
-   
-  set: (next: { available: boolean; reason?: string; apiVersion?: number; hostCore?: HostCoreStatus }) => void;
+  set: (next: { available: boolean; reason?: string; apiVersion?: number }) => void;
 
   refresh: () => void;
 
@@ -35,7 +30,6 @@ export const useBridgeHealthStore = create<BridgeHealthState>((set, get) => {
     available: initial.available,
     reason: initial.reason,
     apiVersion: initial.apiVersion,
-    hostCore: initial.hostCore,
     lastCheckedAt: Date.now(),
     set: (next) => set({ ...next, lastCheckedAt: Date.now() }),
     refresh: () => {
@@ -43,15 +37,18 @@ export const useBridgeHealthStore = create<BridgeHealthState>((set, get) => {
       set({ ...status, lastCheckedAt: Date.now() });
     },
     reconnect: async (cwd?: string) => {
-      const api = (typeof window !== "undefined" ? (window as { api?: { agent?: { dispose: () => Promise<unknown>; init: (cwd?: string) => Promise<unknown> } } }).api : undefined);
-      if (!api?.agent) {
+      let agent: ReturnType<typeof getAgentClient>;
+      try {
+        agent = getAgentClient();
+      } catch (error) {
+        if (!isElectronBridgeUnavailable(error)) throw error;
         set({ available: false, reason: "bridge api missing", lastCheckedAt: Date.now() });
         return false;
       }
       for (let attempt = 0; attempt < RECONNECT_BACKOFF_MS.length; attempt += 1) {
         try {
-          await api.agent.dispose().catch(() => undefined);
-          await api.agent.init(cwd);
+          await agent.dispose().catch(() => undefined);
+          await agent.initialize(cwd);
           const status = getElectronBridgeStatus();
           set({ ...status, lastCheckedAt: Date.now(), reason: status.available ? undefined : "reconnect-succeeded-but-bridge-flags-unavailable" });
           if (status.available) return true;

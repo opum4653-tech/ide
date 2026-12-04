@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ensureRendererRpcChannel, invoke, listen, openPiStream, resolveRendererRpcInteraction, type UnlistenFn } from "@ninide/platform/electron-api";
+import { ensureRendererRpcChannel, getAgentClient, invoke, listen, openPiStream, resolveRendererRpcInteraction, type UnlistenFn } from "@ninide/platform/electron-api";
 import { createRendererLogger, generateTrace, withTrace } from "@ninide/logging-renderer";
 import type {
   AgentDefaults,
@@ -127,10 +127,10 @@ export async function piInit(cwd?: string, options?: { traceId?: string }): Prom
   const log = withTrace(appLogger, traceId);
   log.info("pi.init.requested", { msg: "pi.init.requested", cwd: cwd ?? null });
   try {
-    const result = await invoke<InitResult>("agent:init", cwd);
+    const result = await getAgentClient().initialize(cwd, { traceId });
     currentTurnTrace = { traceId, sessionId: undefined };
     log.info("pi.init.dispatched", { msg: "pi.init.dispatched" });
-    return result;
+    return { ...result, cwd: result.cwd ?? cwd ?? "" };
   } catch (err) {
     log.error("pi.init.failed", { msg: "pi.init.failed", err: err instanceof Error ? err.message : String(err) });
     throw err;
@@ -152,19 +152,19 @@ export interface PiAgentPreset {
 }
 
 export async function piListAgentPresets(cwd?: string): Promise<PiAgentPreset[]> {
-  return invoke<PiAgentPreset[]>("agent:presets-list", cwd);
+  return getAgentClient().listPresets(cwd) as Promise<PiAgentPreset[]>;
 }
 
 export async function piCurrentAgentPreset(): Promise<{ id: string | null }> {
-  return invoke<{ id: string | null }>("agent:preset-current");
+  return getAgentClient().currentPreset() as Promise<{ id: string | null }>;
 }
 
 export async function piSelectAgentPreset(id: string): Promise<{ id: string; path: string }> {
-  return invoke<{ id: string; path: string }>("agent:preset-select", { id });
+  return getAgentClient().selectPreset(id) as Promise<{ id: string; path: string }>;
 }
 
 export async function piSaveAgentPresetDefault(id?: string): Promise<{ default?: string }> {
-  return invoke<{ default?: string }>("agent:preset-default-save", id === undefined ? undefined : { id });
+  return getAgentClient().savePresetDefault(id) as Promise<{ default?: string }>;
 }
 
 export async function piNewSession(cwd: string, modelId?: string, options?: { traceId?: string }): Promise<string> {
@@ -172,10 +172,11 @@ export async function piNewSession(cwd: string, modelId?: string, options?: { tr
   const log = withTrace(appLogger, traceId);
   log.info("pi.new-session.requested", { msg: "pi.new-session.requested", cwd, modelId });
   try {
-    const result = await invoke<{ sessionId?: string }>("agent:new-session", { cwd, traceId });
+    const agent = getAgentClient();
+    const result = await agent.newSession(cwd, undefined, { traceId });
     if (!result.sessionId) throw new Error("agent:new-session did not return a session id");
     currentTurnTrace = { traceId, sessionId: result.sessionId };
-    if (modelId) await invoke("agent:set-model", { sessionId: result.sessionId, modelId, traceId });
+    if (modelId) await agent.setModel(modelId, result.sessionId, { traceId });
     log.info("pi.new-session.dispatched", { msg: "pi.new-session.dispatched", sessionId: result.sessionId });
     return result.sessionId;
   } catch (err) {
@@ -314,7 +315,7 @@ export async function piSetModel(sessionId: string, modelId: string, options?: {
   const log = withTrace(appLogger, traceId);
   log.info("pi.set-model.requested", { msg: "pi.set-model.requested", sessionId, modelId });
   try {
-    await invoke<void>("agent:set-model", { sessionId, modelId, traceId });
+    await getAgentClient().setModel(modelId, sessionId, { traceId });
     log.info("pi.set-model.dispatched", { msg: "pi.set-model.dispatched", sessionId, modelId });
   } catch (err) {
     log.error("pi.set-model.failed", { msg: "pi.set-model.failed", sessionId, modelId, err: err instanceof Error ? err.message : String(err) });
@@ -331,9 +332,7 @@ export async function piSend(
   const log = withTrace(appLogger, traceId);
   log.info("pi.send.requested", { msg: "pi.send.requested", sessionId, textLength: text?.length ?? 0 });
   try {
-    await invoke<void>("agent:prompt", {
-      sessionId,
-      text,
+    await getAgentClient().prompt(text, sessionId, {
       traceId,
       ...(options?.autoMode ? { autoMode: true } : {}),
     });
@@ -349,7 +348,7 @@ export async function piSteer(sessionId: string, text: string, options?: { trace
   const log = withTrace(appLogger, traceId);
   log.info("pi.steer.requested", { msg: "pi.steer.requested", sessionId, textLength: text?.length ?? 0 });
   try {
-    await invoke<void>("agent:steer", { sessionId, text, traceId });
+    await getAgentClient().steer(text, sessionId, { traceId });
     log.info("pi.steer.dispatched", { msg: "pi.steer.dispatched", sessionId });
   } catch (err) {
     log.error("pi.steer.failed", { msg: "pi.steer.failed", sessionId, err: err instanceof Error ? err.message : String(err) });
@@ -362,7 +361,7 @@ export async function piFollowUp(sessionId: string, text: string, options?: { tr
   const log = withTrace(appLogger, traceId);
   log.info("pi.follow-up.requested", { msg: "pi.follow-up.requested", sessionId, textLength: text?.length ?? 0 });
   try {
-    await invoke<void>("agent:follow-up", { sessionId, text, traceId });
+    await getAgentClient().followUp(text, sessionId, { traceId });
     log.info("pi.follow-up.dispatched", { msg: "pi.follow-up.dispatched", sessionId });
   } catch (err) {
     log.error("pi.follow-up.failed", { msg: "pi.follow-up.failed", sessionId, err: err instanceof Error ? err.message : String(err) });
@@ -375,7 +374,7 @@ export async function piCancel(sessionId: string, options?: { traceId?: string }
   const log = withTrace(appLogger, traceId);
   log.info("pi.cancel.requested", { msg: "pi.cancel.requested", sessionId });
   try {
-    await invoke<void>("agent:abort", { sessionId, traceId });
+    await getAgentClient().abort(sessionId, { traceId });
     log.info("pi.cancel.dispatched", { msg: "pi.cancel.dispatched", sessionId });
   } catch (err) {
     log.error("pi.cancel.failed", { msg: "pi.cancel.failed", sessionId, err: err instanceof Error ? err.message : String(err) });
@@ -480,7 +479,7 @@ export async function piSetPermissionMode(
 }
 
 export async function piShutdown(): Promise<void> {
-  await invoke<void>("agent:dispose");
+  await getAgentClient().dispose();
 }
 
 export const agentInit = piInit;
@@ -620,19 +619,19 @@ export interface NinIDERemoteContribution {
 }
 
 export async function agentListPlugins(): Promise<NinIDEPluginStatus[]> {
-  return invoke<NinIDEPluginStatus[]>("agent:plugin-list");
+  return getAgentClient().listPlugins() as Promise<NinIDEPluginStatus[]>;
 }
 
 export async function agentPluginInventory(): Promise<NinIDEPluginInventory> {
-  return invoke<NinIDEPluginInventory>("agent:plugin-inventory");
+  return getAgentClient().pluginInventory() as Promise<NinIDEPluginInventory>;
 }
 
 export async function agentPluginSnapshot(): Promise<PluginSnapshot> {
-  return invoke<PluginSnapshot>("agent:plugin-snapshot");
+  return getAgentClient().pluginSnapshot() as Promise<PluginSnapshot>;
 }
 
 export async function agentPluginReadiness(): Promise<PluginReadinessSnapshot> {
-  return invoke<PluginReadinessSnapshot>("agent:plugin-readiness");
+  return getAgentClient().pluginReadiness() as Promise<PluginReadinessSnapshot>;
 }
 
 export interface AgentToolDescriptor {
@@ -646,11 +645,11 @@ export interface AgentToolDescriptor {
 }
 
 export async function agentToolsList(): Promise<AgentToolDescriptor[]> {
-  return invoke<AgentToolDescriptor[]>("agent:tools-list");
+  return getAgentClient().toolsList() as Promise<AgentToolDescriptor[]>;
 }
 
 export async function agentDeepSeekCordisSnapshot(): Promise<unknown> {
-  return invoke<unknown>("agent:deepseek-cordis-snapshot");
+  return getAgentClient().deepSeekCordisSnapshot();
 }
 
 export interface HarnessRecoveryIntent {
@@ -702,7 +701,7 @@ export type DeepSeekPiBridgeDescription = {
 };
 
 export async function agentDeepSeekPiBridgeDescription(): Promise<DeepSeekPiBridgeDescription> {
-  return invoke<DeepSeekPiBridgeDescription>("agent:deepseek-pi-describe");
+  return getAgentClient().deepSeekPiDescribe() as Promise<DeepSeekPiBridgeDescription>;
 }
 
 export async function agentDeepSeekPiCapability<T = unknown>(
@@ -722,7 +721,7 @@ export async function agentDeepSeekPiCapability<T = unknown>(
 }
 
 export async function agentDeepSeekCordisInvoke(request: { service: string; method: string; args?: readonly unknown[] | Record<string, unknown>; parameters?: readonly string[] }): Promise<unknown> {
-  return invoke<unknown>("agent:deepseek-cordis-invoke", request);
+  return getAgentClient().deepSeekCordisInvoke(request);
 }
 
 export async function agentResourceInventory(): Promise<NinIDEResourceInventory> {
@@ -730,7 +729,7 @@ export async function agentResourceInventory(): Promise<NinIDEResourceInventory>
 }
 
 export async function agentListRendererPluginEntries(): Promise<NinIDERendererPluginEntry[]> {
-  return invoke<NinIDERendererPluginEntry[]>("agent:renderer-plugin-entries");
+  return getAgentClient().rendererPluginEntries() as Promise<NinIDERendererPluginEntry[]>;
 }
 
 export async function agentRendererPluginBootGraph(): Promise<NinIDERendererPluginBootGraph> {
@@ -771,7 +770,7 @@ export async function agentTypertCatalog(): Promise<NinIDETypertCatalog> {
 }
 
 export async function agentPluginEvents(): Promise<NinIDEPluginEvent[]> {
-  return invoke<NinIDEPluginEvent[]>("agent:plugin-events");
+  return getAgentClient().pluginEvents() as Promise<NinIDEPluginEvent[]>;
 }
 
 export interface PiSessionEntry {
@@ -1077,7 +1076,7 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
 }
 
 export async function agentSessionEventLog(query?: { sessionId?: string; sinceSequence?: number; limit?: number }): Promise<NinIDESessionEventRecord[]> {
-  return invoke<NinIDESessionEventRecord[]>("agent:event-log", query);
+  return getAgentClient().eventLog(query) as Promise<NinIDESessionEventRecord[]>;
 }
 
 export interface AgentEventLogReplayResult {
@@ -1111,7 +1110,7 @@ export async function agentEventLogReplay(
 }
 
 export async function agentCurrentModel(): Promise<unknown> {
-  return invoke("agent:current-model");
+  return getAgentClient().currentModel();
 }
 
 export async function agentListCommands(): Promise<unknown[]> {
@@ -1121,37 +1120,39 @@ export async function agentListCommands(): Promise<unknown[]> {
 export async function agentOnPluginEvent(
   handler: (event: NinIDEPluginEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<NinIDEPluginEvent>("ninide://plugin-event", (e) => handler(e.payload));
+  return getAgentClient().onPluginEvent((event) => handler(event as NinIDEPluginEvent));
 }
 
 export async function agentOnEvent(
   handler: (event: NinIDEPluginEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<NinIDEPluginEvent>("ninide://agent-event", (e) => handler(e.payload));
+  return getAgentClient().onAgentEvent((event) => handler(event as NinIDEPluginEvent));
 }
 
 export async function agentOnPiTelemetryEvent(
   handler: (event: { name: string; level: "debug" | "info" | "warn" | "error"; props?: Record<string, unknown>; ts?: number }) => void,
 ): Promise<UnlistenFn> {
-  return listen<{ name: string; level: "debug" | "info" | "warn" | "error"; props?: Record<string, unknown>; ts?: number }>("pi://telemetry", (e) => handler(e.payload));
+  return getAgentClient().onPiTelemetryEvent((event) =>
+    handler(event as { name: string; level: "debug" | "info" | "warn" | "error"; props?: Record<string, unknown>; ts?: number }),
+  );
 }
 
 export async function agentSetPluginEnabled(
   id: string,
   enabled: boolean,
 ): Promise<NinIDEPluginStatus | null> {
-  return invoke<NinIDEPluginStatus | null>("agent:plugin-enable", { id, enabled });
+  return getAgentClient().setPluginEnabled(id, enabled) as Promise<NinIDEPluginStatus | null>;
 }
 
 export async function agentReloadPlugin(id: string): Promise<NinIDEPluginStatus | null> {
-  return invoke<NinIDEPluginStatus | null>("agent:plugin-reload", { id });
+  return getAgentClient().reloadPlugin(id) as Promise<NinIDEPluginStatus | null>;
 }
 
 export async function agentUpdatePluginConfig(
   id: string,
   config: unknown,
 ): Promise<NinIDEPluginStatus | null> {
-  return invoke<NinIDEPluginStatus | null>("agent:plugin-config", { id, config });
+  return getAgentClient().updatePluginConfig(id, config) as Promise<NinIDEPluginStatus | null>;
 }
 
 export interface NinIDEPluginTransactionReceiptResult {
@@ -1228,15 +1229,15 @@ export interface NinIDEProfileDependencyDiagnostic {
 }
 
 export async function agentProfilePackages(): Promise<NinIDEProfilePackage[]> {
-  return invoke<NinIDEProfilePackage[]>("agent:profile-packages");
+  return getAgentClient().profilePackages() as Promise<NinIDEProfilePackage[]>;
 }
 
 export async function agentInstallProfilePackage(source: string): Promise<NinIDEProfilePackage> {
-	return invoke<NinIDEProfilePackage>("agent:profile-install", { source });
+  return getAgentClient().installProfilePackage(source) as Promise<NinIDEProfilePackage>;
 }
 
 export async function agentRemoveProfilePackage(name: string): Promise<void> {
-  await invoke("agent:profile-remove", { name });
+  await getAgentClient().removeProfilePackage(name);
 }
 
 export async function agentHashContent(content: string): Promise<{ hash: string | null; error?: string }> {
@@ -1251,17 +1252,17 @@ export interface NinIDEDefaultPiPackageResult {
 export async function agentInstallDefaultPiPackages(
   options: { force?: boolean } = {},
 ): Promise<NinIDEDefaultPiPackageResult[]> {
-  return invoke<NinIDEDefaultPiPackageResult[]>("agent:profile-install-default-pi", options);
+  return getAgentClient().installDefaultPiPackages(options) as Promise<NinIDEDefaultPiPackageResult[]>;
 }
 
 export async function agentGetStoredPluginState(): Promise<NinIDEPluginStateSnapshot | null> {
-  return invoke<NinIDEPluginStateSnapshot | null>("agent:plugin-state-get");
+  return getAgentClient().getStoredPluginState() as Promise<NinIDEPluginStateSnapshot | null>;
 }
 
 export async function agentResetPluginState(
   id: string,
 ): Promise<NinIDEPluginStateSnapshot> {
-  return invoke<NinIDEPluginStateSnapshot>("agent:plugin-state-reset", { id });
+  return getAgentClient().resetPluginState(id) as Promise<NinIDEPluginStateSnapshot>;
 }
 
 export async function piRenameSession(

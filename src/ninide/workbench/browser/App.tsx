@@ -5,9 +5,9 @@
 
 import { SlotProvider } from "@ninide/ui-runtime/client";
 import { ThemeInitializer } from "@ninide/ui-theme/client";
-import { AppShell } from "@/features/app/AppShell";
-import { useSlotComponent } from "@/features/app/slotBridge";
-import { useAppShellRuntime } from "@/features/app/useAppShellRuntime";
+import { AppShell } from "@/app/AppShell";
+import { useSlotComponent } from "@/app/slotBridge";
+import { useAppShellRuntime } from "@/app/useAppShellRuntime";
 
 function ShellWithRuntime() {
   const runtime = useAppShellRuntime();

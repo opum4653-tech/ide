@@ -9,7 +9,7 @@ import { Skeleton } from "@ninide/ui-primitives";
 import { assistantWorkspaceSectionFromRoute } from "@ninide/ui-shared";
 import { invoke } from "@ninide/platform/electron-api";
 import { useRendererContributions } from "@/lib/runtime/rendererPluginRuntime";
-import { useSlotComponent } from "@/features/app/slotBridge";
+import { useSlotComponent } from "@/app/slotBridge";
 import type { AgentEntry } from "@ninide/shared-types";
 import type { ModelOption } from "@ninide/ui-workbench";
 import { EXPERTS_ROUTE_LABEL } from "@/lib/navigation/placeholderRoutes";

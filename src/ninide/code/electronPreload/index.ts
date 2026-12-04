@@ -5,11 +5,17 @@
 
 import { contextBridge, ipcRenderer } from "electron";
 import {
+  AGENT_BRIDGE_EVENT_CHANNELS,
+  AGENT_BRIDGE_INVOKE_CHANNELS,
+} from "@ninide/platform-agent/common";
+import {
   CHANNEL_ALIASES,
   isAllowedInvokeChannel,
 } from "./ipcAllowlist.ts";
+import { createAgentBridge } from "./agentBridge.ts";
 
 const allowedInvokeChannels = new Set([
+  ...AGENT_BRIDGE_INVOKE_CHANNELS,
 
   "plugin:hash-content",
    
@@ -17,7 +23,7 @@ const allowedInvokeChannels = new Set([
   "agent:event-log", "agent:event-log-replay", "agent:event-log-surface-attach", "agent:event-log-surface-detach", "agent:document-restore", "agent:extensions-reload", "agent:follow-up", "agent:init", "agent:ensure-new-session", "agent:load-session", "agent:new-session", "agent:plugin-config", "agent:plugin-enable", "agent:plugin-list", "agent:plugin-inventory", "agent:plugin-snapshot", "agent:plugin-readiness", "agent:plugin-events", "agent:tools-list",
   "agent:session-surface-acquire", "agent:session-surface-release", "agent:session-surface-list",
   "agent:preset-current", "agent:preset-default-save", "agent:preset-select", "agent:presets-list", "agent:profile-install", "agent:profile-install-default-pi", "agent:profile-packages", "agent:profile-remove", "agent:prompt",
-  "agent:providers-delete-model", "agent:providers-delete-provider", "agent:providers-fetch-models", "agent:providers-list", "agent:providers-policy", "agent:providers-save-model", "agent:providers-save-provider", "agent:providers-sync-server", "agent:providers-test", "agent:remote-contributions", "agent:renderer-plugin-boot",
+  "agent:providers-delete-model", "agent:providers-delete-provider", "agent:providers-fetch-models", "agent:providers-list", "agent:providers-save-model", "agent:providers-save-provider", "agent:providers-test", "agent:remote-contributions", "agent:renderer-plugin-boot",
   "agent:renderer-plugin-entries", "agent:renderer-plugin-module", "agent:resolve-permission", "agent:resolve-question", "agent:resource-inventory", "agent:session-messages", "agent:session-info", "agent:session-metadata-clear", "agent:session-usage", "agent:tools-list",
   "agent:stream-port", "agent:plugin-reload", "agent:plugin-state-get", "agent:plugin-state-reset", "agent:extension-policy-reload", "agent:extension-policy-get", "agent:extension-policy-save",
   "stream-smoke:publish",
@@ -32,15 +38,6 @@ const allowedInvokeChannels = new Set([
   "progress:list", "progress:cancel", "progress:retry",
    
   "audit:list", "audit:record", "audit:clear", "audit:export",
-  "diagnostics:record", "diagnostics:summary", "diagnostics:report", "diagnostics:export", "diagnostics:openFolder", "diagnostics:clear", "diagnostics:reset-fresh",
-  // Rust host core native channels
-  "rust-agent:prompt", "rust-agent:abort", "rust-agent:approve", "rust-agent:rewind", "rust-agent:inline",
-  "rust-secrets:set", "rust-secrets:get", "rust-secrets:delete", "rust-secrets:list",
-  "rust-session:search", "rust-session:message", "rust-session:set-root",
-  "rust-workspace:resolve", "rust-workspace:check", "rust-workspace:list-ignored", "rust-workspace:set-root",
-  "rust-model:route", "rust-permissions:evaluate",
-  "rust-permissions:read-rules", "rust-permissions:write-rules", "rust-permissions:read-mode", "rust-permissions:write-mode",
-  "rust-audit:append", "rust-audit:tail",
    
   "host:data-dir", "host:data-dir-set", "host:data-dir-reset", "host:relaunch",
    
@@ -68,13 +65,13 @@ const allowedInvokeChannels = new Set([
   "collaboration:side-effect-cancel", "collaboration:side-effect-complete", "collaboration:side-effect-create", "collaboration:snapshot", "collaboration:task-control", "collaboration:workflow-control", "collaboration:workflow-execute", "collaboration:workflow-propose",
   "collaboration:workflow-status",
    
-  "prompt_history", "rewind_execute", "rewind_points", "session:file-decisions", "session:keep-file", "session:undo-file", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
-  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "workspace:analysis-status", "workspace:analyze", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
+  "prompt_history", "rewind_execute", "rewind_points", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
+  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
   "workspace:insert-session-before", "workspace:list", "workspace:rename",
 
   "mcp:config-path", "mcp:config-read", "mcp:config-save",
   "mcp:delete", "mcp:list", "mcp:status", "mcp:toggle", "mcp:upsert",
-  "ninide:channel", "agent:runtime-config-get", "agent:runtime-config-update", "permission:get-scope", "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission:set-scope", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
+  "ninide:channel", "permission:get-scope", "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission:set-scope", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
   "storage:renderer-list", "storage:renderer-read", "storage:renderer-remove", "storage:renderer-write",
   "storage:task-bootstrap", "storage:workspace-bootstrap", "subagents:get-config", "subagents:set-config", "subagents_config_get", "subagents_config_save",
   "weknora:ask", "weknora:list-knowledge-bases", "weknora:status",
@@ -134,22 +131,12 @@ const allowedInvokeChannels = new Set([
   "workbuddy_import_confirm", "workbuddy_import_preview", "workbuddy_import_rollback", "workbuddy_import_status",
    
   "mcp_auth_cancel", "mcp_auth_status", "mcp_auth_trigger", "skills_catalog_default_root", "skills_catalog_list_roots", "skills_catalog_load", "skills_catalog_read_skill", "tasks_list",
-  "browser:get-state", "browser:new-tab", "browser:switch-tab", "browser:close-tab", "browser:duplicate-tab",
-  "browser:navigate", "browser:go-back", "browser:go-forward", "browser:reload", "browser:stop-load", "browser:set-zoom",
-  "browser:set-bounds", "browser:set-overlay-hidden", "browser:toggle-detached",
-  "browser:find-in-page", "browser:stop-find",
-  "browser:bookmark-add", "browser:bookmark-remove", "browser:clear-history", "browser:clear-profile",
-  "browser:update-settings", "browser:open-external", "browser:get-telemetry", "browser:clear-telemetry",
-  "browser:stop-agent", "browser:resolve-confirm",
-  "browser:toggle-devtools", "browser:set-inspect-mode", "browser:inspect-element", "browser:highlight-element",
-  "browser:set-emulation", "browser:capture-screenshot", "browser:get-response-body", "browser:eval-console",
-  "browser:get-application-data", "browser:mutate-storage", "browser:delete-cookie", "browser:clear-origin-data",
-  "browser:run-review-audit", "browser:toggle-mute", "browser:toggle-pin", "browser:show-tab-menu", "browser:download-action",
 ]);
 
 const channelAliases = CHANNEL_ALIASES;
 
 const allowedEventChannels = new Set([
+  ...AGENT_BRIDGE_EVENT_CHANNELS,
   "app:auto-update-available",
   "terminal:output", "terminal:exit", "app:auto-update-progress", "app:auto-update-downloaded", "app:auto-update-state",
   "connector://cli-auth-url",
@@ -181,22 +168,13 @@ const allowedEventChannels = new Set([
   "pi://models-update",
   "pi://thinking-level-update",
   "pi://agent-died",
-  "browser://state",
-  "browser://agent-action",
-  "browser://open-request",
-  "browser://confirm-request",
-  "browser://context-action",
-  "browser://element-inspected",
-  "diagnostics://incident",
   "pi://subagent",
   "pi://extension-ui",
   "casdoor://auth",
   "casdoor://lifecycle",
   "ninide://workbench-scope",
-  "ninide://workspace-analysis",
 
   "ninide://providers-changed",
-  "ninide://agent-runtime-config-changed",
   "casdoor://member-revocation",
   "casdoor://casdoor-webhook",
 ]);
@@ -238,6 +216,58 @@ function isElectronBridgeUnavailable(error: unknown): boolean {
   return /An object could not be cloned|could not be cloned|No handler registered|IPC channel is empty|preload script/i.test(message);
 }
 
+function invokeIpc<T = unknown>(channel: string, args?: unknown): Promise<T> {
+  const normalized = channelAliases[channel] ?? channel;
+  if (!isAllowedInvokeChannel(channel, allowedInvokeChannels, channelAliases)) {
+    return Promise.reject(new Error(`invalid IPC channel: ${channel}`));
+  }
+  if (!bridgeHealth.available) {
+    return Promise.reject(new Error(`electron bridge unavailable: ${bridgeHealth.lastError?.message ?? "unknown"}`));
+  }
+
+  return (ipcRenderer.invoke(normalized, args) as Promise<T>).then(
+    (result) => {
+      recordBridgeSuccess();
+      return result;
+    },
+    (error: unknown) => {
+      recordBridgeFailure(error);
+      if (isElectronBridgeUnavailable(error)) {
+        const wrapped = new Error(`electron bridge unavailable: ${error instanceof Error ? error.message : String(error)}`);
+        (wrapped as Error & { code?: string }).code = "ELECTRON_BRIDGE_UNAVAILABLE";
+        throw wrapped;
+      }
+      throw error;
+    },
+  );
+}
+
+function listenIpc(channel: string, handler: (payload: unknown) => void): () => void {
+  if (!allowedEventChannels.has(channel)) {
+    return () => undefined;
+  }
+
+  let active = true;
+  const wrapped = (_event: unknown, payload: unknown) => {
+    if (!active) return;
+    try {
+      handler(payload);
+    } catch (error) {
+      recordBridgeFailure(error);
+    }
+  };
+  try {
+    ipcRenderer.on(channel, wrapped);
+  } catch (error) {
+    recordBridgeFailure(error);
+    return () => undefined;
+  }
+  return () => {
+    active = false;
+    try { ipcRenderer.off(channel, wrapped); } catch { }
+  };
+}
+
 const api = {
 	apiVersion: 1 as const,
 
@@ -272,30 +302,7 @@ const api = {
       try { ipcRenderer.off(channel, wrapped); } catch {   }
     };
   },
-  invoke: (channel: string, args?: unknown) => {
-		const normalized = channelAliases[channel] ?? channel;
-		if (!isAllowedInvokeChannel(channel, allowedInvokeChannels, channelAliases)) {
-			return Promise.reject(new Error(`invalid IPC channel: ${channel}`));
-		}
-		if (!bridgeHealth.available) {
-			return Promise.reject(new Error(`electron bridge unavailable: ${bridgeHealth.lastError?.message ?? "unknown"}`));
-		}
-		return ipcRenderer.invoke(normalized, args).then(
-			(value) => {
-				recordBridgeSuccess();
-				return value;
-			},
-			(error: unknown) => {
-				recordBridgeFailure(error);
-				if (isElectronBridgeUnavailable(error)) {
-					const wrapped = new Error(`electron bridge unavailable: ${error instanceof Error ? error.message : String(error)}`);
-					(wrapped as Error & { code?: string }).code = "ELECTRON_BRIDGE_UNAVAILABLE";
-					throw wrapped;
-				}
-				throw error;
-			},
-		);
-	},
+  invoke: invokeIpc,
   rpc: {
     request: (message: unknown) => ipcRenderer.invoke("dsh:rpc", message),
     onMessage: (handler: (message: unknown) => void) => {
@@ -421,139 +428,10 @@ const api = {
       ipcRenderer.on("electron-bridge-status", wrapped);
       return () => ipcRenderer.off("electron-bridge-status", wrapped);
     },
-    on: (channel: string, handler: (payload: unknown) => void) => {
-      if (!allowedEventChannels.has(channel)) {
-        return () => undefined;
-      }
-      let active = true;
-      const wrapped = (_event: unknown, payload: unknown) => {
-        if (!active) return;
-        try {
-          handler(payload);
-        } catch (error) {
-          recordBridgeFailure(error);
-        }
-      };
-      try {
-        ipcRenderer.on(channel, wrapped);
-      } catch (error) {
-        recordBridgeFailure(error);
-        return () => undefined;
-      }
-      return () => {
-        active = false;
-        try { ipcRenderer.off(channel, wrapped); } catch {   }
-      };
-    },
+    on: listenIpc,
   },
 
-  agent: {
-    init: (cwd?: string, options?: { traceId?: string }) => ipcRenderer.invoke("agent:init", cwd === undefined ? undefined : { cwd, ...(options?.traceId ? { traceId: options.traceId } : {}) }),
-    dispose: () => ipcRenderer.invoke("agent:dispose"),
-    newSession: (cwd?: string, modelId?: string) => ipcRenderer.invoke("agent:new-session", cwd === undefined && modelId === undefined ? undefined : { ...(cwd !== undefined ? { cwd } : {}), ...(modelId !== undefined ? { modelId } : {}) }),
-    prompt: (text: string, sessionId?: string, options?: { traceId?: string }) => {
-      const base = sessionId ? { sessionId, text } : { text };
-      const payload = options?.traceId ? { ...base, traceId: options.traceId } : base;
-      return ipcRenderer.invoke("agent:prompt", payload);
-    },
-    steer: (text: string, sessionId?: string, options?: { traceId?: string }) => {
-      const base = sessionId ? { sessionId, text } : { text };
-      const payload = options?.traceId ? { ...base, traceId: options.traceId } : base;
-      return ipcRenderer.invoke("agent:steer", payload);
-    },
-    followUp: (text: string, sessionId?: string, options?: { traceId?: string }) => {
-      const base = sessionId ? { sessionId, text } : { text };
-      const payload = options?.traceId ? { ...base, traceId: options.traceId } : base;
-      return ipcRenderer.invoke("agent:follow-up", payload);
-    },
-    abort: (sessionId?: string, options?: { traceId?: string }) => {
-      if (!sessionId && !options?.traceId) return ipcRenderer.invoke("agent:abort", undefined);
-      const body: Record<string, unknown> = {};
-      if (sessionId) body.sessionId = sessionId;
-      if (options?.traceId) body.traceId = options.traceId;
-      return ipcRenderer.invoke("agent:abort", body);
-    },
-    currentModel: () => ipcRenderer.invoke("agent:current-model"),
-    setModel: (modelId: string, sessionId?: string, options?: { traceId?: string }) => {
-      const base = sessionId ? { sessionId, modelId } : { modelId };
-      const payload = options?.traceId ? { ...base, traceId: options.traceId } : base;
-      return ipcRenderer.invoke("agent:set-model", payload);
-    },
-    listPlugins: () => ipcRenderer.invoke("agent:plugin-list"),
-    toolsList: () => ipcRenderer.invoke("agent:tools-list"),
-    pluginInventory: () => ipcRenderer.invoke("agent:plugin-inventory"),
-    pluginSnapshot: () => ipcRenderer.invoke("agent:plugin-snapshot"),
-    pluginReadiness: () => ipcRenderer.invoke("agent:plugin-readiness"),
-    deepSeekCordisSnapshot: () => ipcRenderer.invoke("agent:deepseek-cordis-snapshot"),
-    deepSeekPiDescribe: () => ipcRenderer.invoke("agent:deepseek-pi-describe"),
-    listPresets: (cwd?: string) => ipcRenderer.invoke("agent:presets-list", cwd),
-    currentPreset: () => ipcRenderer.invoke("agent:preset-current"),
-    selectPreset: (id: string) => ipcRenderer.invoke("agent:preset-select", { id }),
-    savePresetDefault: (id?: string) => ipcRenderer.invoke("agent:preset-default-save", id === undefined ? undefined : { id }),
-    deepSeekCordisInvoke: (request: { service: string; method: string; args?: readonly unknown[] | Record<string, unknown>; parameters?: readonly string[] }) => ipcRenderer.invoke("agent:deepseek-cordis-invoke", request),
-    pluginEvents: () => ipcRenderer.invoke("agent:plugin-events"),
-    eventLog: (query?: { sessionId?: string; sinceSequence?: number; limit?: number }) => ipcRenderer.invoke("agent:event-log", query),
-    setPluginEnabled: (id: string, enabled: boolean) =>
-      ipcRenderer.invoke("agent:plugin-enable", { id, enabled }),
-    reloadPlugin: (id: string) =>
-      ipcRenderer.invoke("agent:plugin-reload", { id }),
-    updatePluginConfig: (id: string, config: unknown) =>
-      ipcRenderer.invoke("agent:plugin-config", { id, config }),
-    getStoredPluginState: () => ipcRenderer.invoke("agent:plugin-state-get"),
-    resetPluginState: (id: string) =>
-      ipcRenderer.invoke("agent:plugin-state-reset", { id }),
-    profilePackages: () => ipcRenderer.invoke("agent:profile-packages"),
-    installProfilePackage: (source: string) => ipcRenderer.invoke("agent:profile-install", { source }),
-    installDefaultPiPackages: (options?: { force?: boolean }) => ipcRenderer.invoke("agent:profile-install-default-pi", options ?? {}),
-    removeProfilePackage: (name: string) => ipcRenderer.invoke("agent:profile-remove", { name }),
-    rendererPluginEntries: () => ipcRenderer.invoke("agent:renderer-plugin-entries"),
-    onEvent: (handler: (event: unknown) => void) => {
-      const wrapped = (_event: unknown, payload: unknown) => {
-        try {
-          handler(payload);
-        } catch (error) {
-
-          recordBridgeFailure(error);
-        }
-      };
-      ipcRenderer.on("pi://event", wrapped);
-      return () => ipcRenderer.off("pi://event", wrapped);
-    },
-    onAgentEvent: (handler: (event: unknown) => void) => {
-      const wrapped = (_event: unknown, payload: unknown) => {
-        try {
-          handler(payload);
-        } catch (error) {
-          recordBridgeFailure(error);
-        }
-      };
-      ipcRenderer.on("ninide://agent-event", wrapped);
-      return () => ipcRenderer.off("ninide://agent-event", wrapped);
-    },
-    onPluginEvent: (handler: (event: unknown) => void) => {
-      const wrapped = (_event: unknown, payload: unknown) => {
-        try {
-          handler(payload);
-        } catch (error) {
-          recordBridgeFailure(error);
-        }
-      };
-      ipcRenderer.on("ninide://plugin-event", wrapped);
-      return () => ipcRenderer.off("ninide://plugin-event", wrapped);
-    },
-    onPiTelemetryEvent: (handler: (event: unknown) => void) => {
-
-      const wrapped = (_event: unknown, payload: unknown) => {
-        try {
-          handler(payload);
-        } catch (error) {
-          recordBridgeFailure(error);
-        }
-      };
-      ipcRenderer.on("pi://telemetry", wrapped);
-      return () => ipcRenderer.off("pi://telemetry", wrapped);
-    },
-  },
+  agent: createAgentBridge({ invoke: invokeIpc, listen: listenIpc }),
 
   pi: {
     text: {

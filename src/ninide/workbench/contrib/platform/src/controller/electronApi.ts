@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { PendingRpcChannel } from "@ninide/plugin-host/rpc-contract";
+import { createAgentClient, type AgentClient } from "@ninide/platform-agent/browser";
+import type { AgentBridgeApi } from "@ninide/platform-agent/common";
 import { createRendererLogger, type RendererLogger } from "@ninide/logging-renderer";
 import { recordRendererDiagnostic } from "./diagnosticsRecorder";
 
@@ -19,6 +21,7 @@ export interface ElectronEvent<T = unknown> {
 export interface ElectronWindowApi {
   apiVersion: 1;
   invoke: (channel: string, args?: unknown) => Promise<unknown>;
+  agent: AgentBridgeApi;
   rpc: {
     request: (message: unknown) => Promise<unknown>;
     onMessage: (handler: (message: unknown) => void) => UnlistenFn;
@@ -65,33 +68,15 @@ export interface ElectronWindowApi {
   };
 }
 
-export interface HostCoreStatus {
-  mode: "ok" | "degraded" | "unavailable";
-  crashes: number;
-  lastReason?: string;
-}
-
 export function getElectronBridgeStatus(): {
   available: boolean;
   reason?: string;
   apiVersion?: number;
-  hostCore?: HostCoreStatus;
 } {
-  const api = (window as Window & { api?: { apiVersion?: unknown; getElectronBridgeStatus?: () => { hostCore?: unknown } } }).api;
+  const api = (window as Window & { api?: { apiVersion?: unknown } }).api;
   if (!api) return { available: false, reason: "preload-not-loaded" };
   if (api.apiVersion !== 1) return { available: false, reason: "unsupported-version", apiVersion: typeof api.apiVersion === "number" ? api.apiVersion : undefined };
-  const hostCore = api.getElectronBridgeStatus?.().hostCore;
-  return {
-    available: true,
-    apiVersion: 1,
-    ...(isHostCoreStatus(hostCore) ? { hostCore } : {}),
-  };
-}
-
-function isHostCoreStatus(value: unknown): value is HostCoreStatus {
-  if (!value || typeof value !== "object") return false;
-  const mode = (value as { mode?: unknown }).mode;
-  return mode === "ok" || mode === "degraded" || mode === "unavailable";
+  return { available: true, apiVersion: 1 };
 }
 
 export class ElectronBridgeUnavailableError extends Error {
@@ -173,6 +158,12 @@ function getApi(): ElectronWindowApi {
     throw new ElectronBridgeUnavailableError("unsupported-version", typeof apiVer === "number" ? apiVer : undefined);
   }
   return api as unknown as ElectronWindowApi;
+}
+
+export function getAgentClient(): AgentClient {
+  const api = getApi();
+  if (!api.agent) throw new ElectronBridgeUnavailableError("agent-api-missing", api.apiVersion);
+  return createAgentClient(api.agent);
 }
 
 export async function invoke<T = unknown>(channel: string, args?: unknown): Promise<T> {
@@ -382,54 +373,3 @@ export function getCurrentWebview(): ElectronWindowApi["webview"] {
 export function convertFileSrc(filePath: string): string {
   return filePath;
 }
-
-export const rustHost = {
-  agent: {
-    prompt: (params: { sessionId: string; workspaceRoot: string; prompt: string; apiKey?: string }) =>
-      invoke("rust-agent:prompt", params),
-    abort: (sessionId: string) => invoke("rust-agent:abort", { sessionId }),
-    approve: (sessionId: string, requestId: string, decision: string) =>
-      invoke("rust-agent:approve", { sessionId, requestId, decision }),
-    rewind: (sessionId: string, snapshotId: string) =>
-      invoke("rust-agent:rewind", { sessionId, snapshotId }),
-    inline: (params: { sessionId: string; workspaceRoot: string; filePath: string; prefix: string; suffix: string; apiKey?: string }) =>
-      invoke("rust-agent:inline", params),
-  },
-  secrets: {
-    set: (ref: string, value: string, label?: string) =>
-      invoke("rust-secrets:set", { ref, value, label }),
-    get: (ref: string) => invoke("rust-secrets:get", { ref }),
-    delete: (ref: string) => invoke("rust-secrets:delete", { ref }),
-    list: () => invoke("rust-secrets:list"),
-  },
-  session: {
-    search: (query: string, limit?: number) =>
-      invoke("rust-session:search", { query, limit }),
-    getMessage: (sessionId: string, lineNo: number) =>
-      invoke("rust-session:message", { sessionId, lineNo }),
-    setRoot: (sessionRoot: string) =>
-      invoke("rust-session:set-root", { sessionRoot }),
-  },
-  workspace: {
-    resolve: (path: string) => invoke("rust-workspace:resolve", { path }),
-    check: (path: string) => invoke("rust-workspace:check", { path }),
-    listIgnored: () => invoke("rust-workspace:list-ignored"),
-    setRoot: (workspaceRoot: string) =>
-      invoke("rust-workspace:set-root", { workspaceRoot }),
-  },
-  model: {
-    route: (params: unknown) => invoke("rust-model:route", params),
-  },
-  permissions: {
-    evaluate: (params: unknown) => invoke("rust-permissions:evaluate", params),
-    readRules: () => invoke("rust-permissions:read-rules"),
-    writeRules: (rules: unknown[]) => invoke("rust-permissions:write-rules", { rules }),
-    readMode: () => invoke("rust-permissions:read-mode"),
-    writeMode: (mode: string) => invoke("rust-permissions:write-mode", { mode }),
-  },
-  audit: {
-    append: (params: { kind: string; outcome: string; action: string; [key: string]: unknown }) =>
-      invoke("rust-audit:append", params),
-    tail: (limit = 50) => invoke("rust-audit:tail", { limit }),
-  },
-};
