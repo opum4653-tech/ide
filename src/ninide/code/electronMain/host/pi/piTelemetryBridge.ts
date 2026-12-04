@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { createRequire } from "node:module";
 import {
   NOOP_TELEMETRY_CONTEXT,
   type TelemetryContext,
@@ -133,8 +134,14 @@ export function createTelemetryBridgeExtension(sink: NinIDETelemetrySink): Exten
       const sessionId = typeof payload.sessionId === "string" ? payload.sessionId : "unknown";
       const start = () => {
         if (!startHarnessSpan) {
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
-          startHarnessSpan = require("@earendil-works/pi-agent-core").startHarnessSpan as typeof startHarnessSpan;
+          try {
+            const req = createRequire(import.meta.url);
+            startHarnessSpan = (
+              req("@earendil-works/pi-agent-core") as { startHarnessSpan?: typeof startHarnessSpan }
+            ).startHarnessSpan;
+          } catch {
+            // Optional span helper unavailable
+          }
         }
         return startHarnessSpan?.(
           context,

@@ -229,7 +229,7 @@ if (noBuild && existsSync(join(root, "dist/main/index.js"))) {
   try {
     execFileSync(
       process.execPath,
-      [join(root, "node_modules/electron-vite/bin/electron-vite.js"), "build"],
+      ["--max-old-space-size=4096", join(root, "node_modules/electron-vite/bin/electron-vite.js"), "build"],
       {
         cwd: root,
         stdio: "inherit",

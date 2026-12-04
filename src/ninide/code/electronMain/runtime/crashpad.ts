@@ -4,7 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
+
+function resolveElectronCrashReport(): CrashReportLike | undefined {
+  try {
+    const req = createRequire(import.meta.url);
+    return (req("electron") as { crashReport?: CrashReportLike } | undefined)?.crashReport;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface CrashReportLike {
   start(options: { uploadToServer: boolean; crashpadDir: string; submitURL?: string }): void;
@@ -65,7 +75,7 @@ export function startCrashpad(opts: CrashpadOptions): { crashpadDir: string } {
     return { crashpadDir };
   }
    
-  const report = opts.crashReport ?? (require("electron")?.crashReport as CrashReportLike | undefined);
+  const report = opts.crashReport ?? resolveElectronCrashReport();
   if (report && typeof report.start === "function") {
     try {
       report.start({

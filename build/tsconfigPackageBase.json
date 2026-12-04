@@ -518,7 +518,25 @@
       "@ninide/nls": ["../src/ninide/nls.ts"],
       "@ninide/nls/messages": ["../src/ninide/nlsMessages.ts"],
       "@ninide/terminal/TerminalViewHost": ["../src/ninide/workbench/contrib/terminal/components/TerminalViewHost.tsx"],
-      "@ninide/terminal/terminalInstance": ["../src/ninide/workbench/contrib/terminal/browser/terminalInstance.ts"]
+      "@ninide/terminal/terminalInstance": ["../src/ninide/workbench/contrib/terminal/browser/terminalInstance.ts"],
+      "@ninide/bundle-base/renderer": ["../packages/bundle/base/src/renderer.ts"],
+      "@ninide/collaboration-network": ["../packages/collaboration/network/src/index.ts"],
+      "@ninide/core-session/session-tree": ["../packages/core/session/src/sessionTree.ts"],
+      "@ninide/plugin-host/renderer-patch": ["../packages/runtime/pluginHost/src/rendererPatch.ts"],
+      "@ninide/plugin-host/yaml-patch": ["../packages/runtime/pluginHost/src/yamlPatch.ts"],
+      "@ninide/plugin-host/js-expr": ["../packages/runtime/pluginHost/src/jsExpr.ts"],
+      "@ninide/plugin-host/bundle-manifest": ["../packages/runtime/pluginHost/src/bundleManifest.ts"],
+      "@ninide/plugin-host/persistence": ["../packages/runtime/pluginHost/src/persistence.ts"],
+      "@ninide/plugin-host/rpc-contract": ["../packages/runtime/pluginHost/src/rpcContract.ts"],
+      "@ninide/plugin-host/plugin-security": ["../packages/runtime/pluginHost/src/pluginSecurity.ts"],
+      "@ninide/plugin-sdk/manifest": ["../packages/runtime/pluginSdk/src/manifest.ts"],
+      "@ninide/plugin-sdk/serializer": ["../packages/runtime/pluginSdk/src/serializer.ts"],
+      "@ninide/plugin-sdk/types": ["../packages/runtime/pluginSdk/src/types.ts"],
+      "@ninide/plugin-sdk/schema": ["../packages/runtime/pluginSdk/src/schema.ts"],
+      "@ninide/team-team/pi": ["../packages/team/team/src/pi.ts"],
+      "@ninide/base/lifecycle": ["../src/ninide/base/common/lifecycle.ts"],
+      "@ninide/base/layout": ["../src/ninide/base/common/layout.ts"],
+      "@ninide/ui-state/project-analysis-store": ["../src/ninide/workbench/contrib/state/src/controller/projectAnalysisStore.ts"]
             }
   }
 }

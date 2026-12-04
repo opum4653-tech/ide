@@ -13,7 +13,8 @@ import { CallToolResultSchema, ToolListChangedNotificationSchema, type CallToolR
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
-import { name as PKG_NAME, version as PKG_VERSION } from "../package.json";
+import { version as PKG_VERSION } from "../../../../package.json";
+const PKG_NAME = "@ninide/capability-mcp-client";
 
 export interface McpServerConfig {
 	transport?: string;

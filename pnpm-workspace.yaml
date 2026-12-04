@@ -43,19 +43,6 @@ sideEffectsCache: false
 
 packages:
   - '.'
-  - 'packages/auth/*'
-  - 'packages/bundle/*'
-  - 'packages/capability/*'
-  - 'packages/collaboration/*'
-  - 'packages/core/*'
-  - 'packages/fs/*'
-  - 'packages/runtime/*'
-  - 'packages/shared/*'
-  - 'packages/team/*'
-  - 'src/ninide/base'
-  - 'src/ninide/platform/agent'
-  - 'src/ninide/platform/rendererHost'
-  - 'src/ninide/workbench/contrib/*'
   # `experimental/` is deliberately OUT of the workspace. Those packages are
   # never imported by anything; keeping them out of the workspace is what keeps
   # them out of `pnpm install`, out of moon's `packages/*/*` glob, and out of

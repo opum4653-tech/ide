@@ -21,7 +21,7 @@ const STUB_PACKAGES = new Set([
 function listUiPackages() {
   if (!existsSync(uiDir)) return [];
   return readdirSync(uiDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && existsSync(join(uiDir, e.name, "package.json")))
+    .filter((e) => e.isDirectory() && (existsSync(join(uiDir, e.name, "src")) || existsSync(join(uiDir, e.name, "tsconfig.json"))))
     .map((e) => e.name)
     .sort();
 }

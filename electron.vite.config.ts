@@ -761,6 +761,11 @@ export default defineConfig({
           manualChunks: makeManualChunks({
             groups: [
               {
+                name: "react-vendor",
+                test: /commonjsHelpers|node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 50,
+              },
+              {
                  
                  
                  
