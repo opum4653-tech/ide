@@ -19,7 +19,6 @@ const MemoryPanelLazy = lazy(() => import("@ninide/ui-memory").then((m) => ({ de
 const LocalAssistantView = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.LocalAssistantView })));
 const AssistantWorkspacePanel = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.AssistantWorkspacePanel })));
 const AssistantExtensionPanel = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.AssistantExtensionPanel })));
-const BrowserPreview = lazy(() => import("@ninide/ui-workbench").then((m) => ({ default: m.BrowserPreview })));
 const ProjectsPanel = lazy(() => import("@ninide/ui-collaboration").then((m) => ({ default: m.ProjectsPanel })));
 
 import { ProjectTemplatesPanel } from "@ninide/ui-home";
@@ -321,7 +320,16 @@ function PlaceholderPageInner({
   if (label === "Web Preview") {
     return (
       <div className="placeholder-page placeholder-page--panel">
-        <BrowserPreview url="" />
+        <div className="app__right-sidebar-empty">
+          <p>NinIDE Browser runs inside the unified Right Sidebar panel.</p>
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() => window.dispatchEvent(new CustomEvent("ninide:open-right-tool", { detail: { tool: "browser" } }))}
+          >
+            Open Browser Sidebar
+          </button>
+        </div>
       </div>
     );
   }

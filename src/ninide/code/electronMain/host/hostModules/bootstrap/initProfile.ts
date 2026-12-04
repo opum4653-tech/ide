@@ -14,7 +14,7 @@ import {
 
 import { runtimeProfileBundle } from "../profile/bundles";
 
-import { type AgentHostState } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
 import type { NinIDEProfileOptions } from "@ninide/plugin-host";
 import type { ResolvedProfileOptions } from "./profileOptions";
 

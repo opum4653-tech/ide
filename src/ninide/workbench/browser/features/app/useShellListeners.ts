@@ -1,0 +1,348 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { localize } from "@ninide/nls";
+import {
+  piListSessions,
+  piListWorkspaces,
+  type WorkspaceInfo,
+} from "@ninide/ui-contract/pi-client";
+import {
+  fetchDiagnosticsReportText,
+  getElectronBridgeStatus,
+  installRendererDiagnosticWatchdogs,
+  listenSafe,
+  type DiagnosticsIncidentItem,
+} from "@ninide/platform/electron-api";
+import { getStoredThemeName, type useTheme } from "@ninide/ui-theme/client";
+import { useSessionStore } from "@ninide/ui-state/session-store";
+import { useSessionsStore } from "@/stores/sessionsStore";
+import { casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
+import type { CasdoorLifecycleEvent } from "@ninide/auth-casdoor";
+import type { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
+import type { SettingsSection, ToastOptions } from "./types";
+
+export interface UseShellListenersDeps {
+  sessionStore: typeof useSessionStore;
+  sessionsStore: typeof useSessionsStore;
+  rendererRuntime: ReturnType<typeof getRendererPluginRuntime>;
+  cwdRef: MutableRefObject<string>;
+  refreshModelsRef: MutableRefObject<() => Promise<void>>;
+  sidebarCollapsed: boolean;
+  setToast: (message: string, opts?: ToastOptions) => void;
+  notifyBridgeUnavailable: () => void;
+  setCasdoorSession: Dispatch<SetStateAction<CasdoorSessionView | null>>;
+  setWorkspaces: Dispatch<SetStateAction<WorkspaceInfo[]>>;
+  setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
+  setTheme: ReturnType<typeof useTheme>["setTheme"];
+  setShortcutsOpen: Dispatch<SetStateAction<boolean>>;
+  setSearchOpen: Dispatch<SetStateAction<boolean>>;
+  setSettingsSection: Dispatch<SetStateAction<SettingsSection>>;
+  setSettingsOpen: Dispatch<SetStateAction<boolean>>;
+  setPlaceholderView: Dispatch<SetStateAction<string | null>>;
+}
+
+export function useShellListeners(deps: UseShellListenersDeps): void {
+  const {
+    sessionStore,
+    sessionsStore,
+    rendererRuntime,
+    cwdRef,
+    refreshModelsRef,
+    sidebarCollapsed,
+    setToast,
+    notifyBridgeUnavailable,
+    setCasdoorSession,
+    setWorkspaces,
+    setSidebarCollapsed,
+    setTheme,
+    setShortcutsOpen,
+    setSearchOpen,
+    setSettingsSection,
+    setSettingsOpen,
+    setPlaceholderView,
+  } = deps;
+
+  useEffect(() => {
+    const stopWatchdog = installRendererDiagnosticWatchdogs(() => sessionStore.getState().sessionId);
+    let disposed = false;
+    let unlistenIncident: (() => void) | undefined;
+    void listenSafe<DiagnosticsIncidentItem>("diagnostics://incident", (event) => {
+      if (disposed || !event.payload) return;
+      const inc = event.payload;
+      setToast(
+        localize("diagnostics.incidentSaved", "Diagnostic report saved ({0}). Click Copy Report or Open Logs to inspect.", inc.kind),
+        {
+          kind: "warning",
+          ttlMs: 8000,
+          id: `diag:${inc.kind}`,
+          action: {
+            label: localize("diagnostics.copyReport", "Copy Report"),
+            onClick: () => {
+              void fetchDiagnosticsReportText(150).then((text) => {
+                if (text && navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(text);
+                }
+              }).catch(() => undefined);
+            },
+          },
+        },
+      );
+    }).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlistenIncident = cleanup ?? undefined;
+    }).catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlistenIncident?.();
+      stopWatchdog();
+    };
+  }, [sessionStore, setToast]);
+
+  useEffect(() => {
+    let lastBridgeToastKey: string | null = null;
+    let cancelled = false;
+    const tick = () => {
+      if (cancelled) return;
+      const status = getElectronBridgeStatus();
+      if (!status.available) {
+        const reason = status.reason ?? "unknown";
+        if (lastBridgeToastKey !== reason) {
+          lastBridgeToastKey = reason;
+          const baseMessage = reason === "preload-not-loaded"
+            ? localize("bridge.unavailable", "Electron bridge is unavailable. Please restart or rebuild the app.")
+            : localize("bridge.unsupportedVersion", "Unsupported bridge version (apiVersion={0}). Please restart or rebuild the app.", status.apiVersion ?? "?");
+          setToast(baseMessage, {
+            kind: "warning",
+            ttlMs: 0,
+            id: "p:bridge-unavailable",
+            action: {
+              label: localize("common.retry", "Retry"),
+              hint: "↵",
+              onClick: () => {
+                const s = getElectronBridgeStatus();
+                if (s.available) {
+                  setToast(localize("bridge.restored", "Bridge connection restored."), { kind: "info", ttlMs: 3000, id: "p:bridge-unavailable" });
+                  lastBridgeToastKey = null;
+                } else {
+                  setToast(localize("bridge.stillUnavailable", "Bridge still unavailable ({0}).", s.reason ?? "unknown"), { kind: "warning", ttlMs: 4000, id: "p:bridge-unavailable" });
+                }
+              },
+            },
+          });
+        }
+      } else if (lastBridgeToastKey) {
+        lastBridgeToastKey = null;
+        setToast(localize("bridge.restored", "Bridge connection restored."), { kind: "info", ttlMs: 3000, id: "p:bridge-unavailable" });
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [setToast]);
+
+  useEffect(() => {
+    void casdoorStatus().then(setCasdoorSession).catch(() => setCasdoorSession(null));
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenSafe<CasdoorSessionView>("casdoor://auth", (event) => {
+      if (!disposed) setCasdoorSession(event.payload);
+    }, () => notifyBridgeUnavailable()).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlisten = cleanup ?? undefined;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [notifyBridgeUnavailable, setCasdoorSession]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenSafe<CasdoorLifecycleEvent>("casdoor://lifecycle", async (event) => {
+      if (disposed) return;
+      if (event.payload.kind === "session-invalidated" || event.payload.kind === "logout" || event.payload.kind === "config-change") {
+        setCasdoorSession(null);
+      }
+      if (event.payload.scopeChanged || !["refresh", "session-invalidated", "config-change"].includes(event.payload.kind)) return;
+      sessionStore.getState().reset();
+      sessionsStore.setState({ independent: [], workspaces: [], workspaceSessions: {}, currentSessionId: null, drafts: {}, expanded: {} });
+      setWorkspaces([]);
+      try {
+        const listPromise = cwdRef.current.trim() ? piListSessions(cwdRef.current) : Promise.resolve([]);
+        const [independent, ws] = await Promise.all([listPromise, piListWorkspaces()]);
+        if (disposed) return;
+        sessionsStore.getState().setIndependent(independent);
+        sessionsStore.getState().setWorkspaces(ws);
+        setWorkspaces(ws);
+      } catch {
+        if (!disposed) setToast(localize("casdoor.sessionRefreshed", "Enterprise session refreshed; please reload workspace data"));
+      }
+    }, () => notifyBridgeUnavailable()).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlisten = cleanup ?? undefined;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [cwdRef, sessionStore, sessionsStore, setCasdoorSession, setToast, setWorkspaces, notifyBridgeUnavailable]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenSafe<{ reason?: string }>("ninide://providers-changed", () => {
+      if (disposed) return;
+      void refreshModelsRef.current();
+    }, () => notifyBridgeUnavailable()).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlisten = cleanup ?? undefined;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [notifyBridgeUnavailable, refreshModelsRef]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenSafe<{ scope: string }>("ninide://workbench-scope", async () => {
+      if (disposed) return;
+      sessionStore.getState().reset();
+      sessionsStore.setState({ independent: [], workspaces: [], workspaceSessions: {}, currentSessionId: null, drafts: {}, expanded: {} });
+      setWorkspaces([]);
+      try {
+        const listPromise = cwdRef.current.trim() ? piListSessions(cwdRef.current) : Promise.resolve([]);
+        const [independent, ws] = await Promise.all([listPromise, piListWorkspaces()]);
+        if (disposed) return;
+        sessionsStore.getState().setIndependent(independent);
+        sessionsStore.getState().setWorkspaces(ws);
+        setWorkspaces(ws);
+      } catch {
+        if (!disposed) setToast(localize("casdoor.tenantSwitched", "Workspace tenant context switched; please reload session list"));
+      }
+    }, () => notifyBridgeUnavailable()).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlisten = cleanup ?? undefined;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [cwdRef, sessionStore, sessionsStore, setToast, setWorkspaces, notifyBridgeUnavailable]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    const attach = (): void => {
+      if (cancelled || stop) return;
+      const layout = rendererRuntime.context.get("layout") as { getSnapshot?: () => { sidebarCollapsed?: boolean }; subscribe?: (l: (s: { sidebarCollapsed?: boolean }) => void) => () => void } | undefined;
+      if (!layout?.getSnapshot) return;
+      const getSnapshot = layout.getSnapshot.bind(layout);
+      const sync = (snapshot = getSnapshot()): void => {
+        if (!cancelled && typeof snapshot.sidebarCollapsed === "boolean") setSidebarCollapsed(snapshot.sidebarCollapsed);
+      };
+      sync();
+      stop = layout.subscribe?.(sync);
+    };
+    attach();
+    const offLoaded = rendererRuntime.events.on("plugin/loaded", attach);
+    const offProfile = rendererRuntime.events.on("profile/loaded", attach);
+    return () => {
+      cancelled = true;
+      offLoaded();
+      offProfile();
+      stop?.();
+    };
+  }, [rendererRuntime, setSidebarCollapsed]);
+
+  useEffect(() => {
+    const layout = rendererRuntime.context.get("layout") as { setSidebarCollapsed?: (c: boolean) => void } | undefined;
+    layout?.setSidebarCollapsed?.(sidebarCollapsed);
+  }, [rendererRuntime, sidebarCollapsed]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    const attach = (): void => {
+      if (cancelled || stop) return;
+      const theme = rendererRuntime.context.get("theme") as { getTheme?: () => { active?: { colorScheme?: string } }; subscribe?: (l: (s: { active?: { colorScheme?: string } }) => void) => () => void } | undefined;
+      if (!theme?.getTheme) return;
+      const getSnapshot = theme.getTheme.bind(theme);
+      const sync = (snapshot = getSnapshot()): void => {
+        if (cancelled || getStoredThemeName()) return;
+        const c = snapshot.active?.colorScheme;
+        if (c === "light" || c === "dark") setTheme(c);
+      };
+      sync();
+      stop = theme.subscribe?.(sync);
+    };
+    attach();
+    const offLoaded = rendererRuntime.events.on("plugin/loaded", attach);
+    const offProfile = rendererRuntime.events.on("profile/loaded", attach);
+    return () => {
+      cancelled = true;
+      offLoaded();
+      offProfile();
+      stop?.();
+    };
+  }, [rendererRuntime, setTheme]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      const typedIntoEditable =
+        isEditable &&
+        (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+          ? target.value.length > 0
+          : (target?.textContent?.length ?? 0) > 0);
+      if (e.key === "?" && !typedIntoEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key === "/") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ",") {
+        e.preventDefault();
+        setSettingsSection("model");
+        setSettingsOpen(false);
+        setPlaceholderView("Settings");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setPlaceholderView, setSearchOpen, setSettingsOpen, setSettingsSection, setShortcutsOpen]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable) return;
+      }
+      if (e.key.toLowerCase() === "b" || e.key === "\\") {
+        e.preventDefault();
+        setSidebarCollapsed((c) => !c);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [setSidebarCollapsed]);
+}

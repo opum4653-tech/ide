@@ -17,3 +17,4 @@ export type {
   CodeBlockAction,
 } from "./types";
 export { preprocessMarkdown } from "./preprocess";
+export { extractClosedMermaidContents, splitStreamingMarkdownBlocks } from "./streamingBlocks";

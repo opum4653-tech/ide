@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome } from "@ninide/storage";
+import { agentHome, defaultAgentWorkspace } from "@ninide/storage";
 import {
   loadSkills as piLoadSkills,
   loadSkillsFromDir as piLoadSkillsFromDir,
@@ -32,7 +32,7 @@ export async function loadSkills(options?: {
   includeDefaults?: boolean;
 }): Promise<LoadSkillsResult> {
   return piLoadSkills({
-    cwd: options?.cwd ?? process.cwd(),
+    cwd: options?.cwd ?? defaultAgentWorkspace(),
     agentDir: options?.agentDir ?? defaultAgentDir(),
     skillPaths: options?.skillPaths ?? [],
     includeDefaults: options?.includeDefaults ?? true,

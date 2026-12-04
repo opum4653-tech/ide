@@ -38,7 +38,6 @@ import { ViewSelector, defaultViews } from "@ninide/ui-workbench";
 import { ArtifactTabsBar } from "@ninide/ui-workbench";
 import { FileTreeView } from "@ninide/ui-workbench";
 import type { FileTreeViewProps } from "@ninide/ui-workbench";
-import { BrowserPreview } from "@ninide/ui-workbench";
 import {
   NAV_DEFAULT_WIDTH,
   PANEL_DEFAULT_WIDTH,
@@ -710,11 +709,18 @@ function MainContent({
   onFileRestored?: () => void;
 }) {
   if (view === "preview") {
+    void onBrowserUrlChange;
     return (
-      <BrowserPreview
-        url={browserUrl ?? ""}
-        onUrlChange={onBrowserUrlChange}
-      />
+      <div className="tool-side-panel__empty">
+        <p>Live Chromium Browser now opens inside the Right Sidebar Browser panel.</p>
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          onClick={() => window.dispatchEvent(new CustomEvent("ninide:open-right-tool", { detail: { tool: "browser", url: browserUrl } }))}
+        >
+          Open Built-in Browser
+        </button>
+      </div>
     );
   }
   if (view === "fileTree") {

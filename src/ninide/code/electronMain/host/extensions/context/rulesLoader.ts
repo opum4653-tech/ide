@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { minimatch } from "minimatch";
+import { getAgentRuntimeConfig } from "../../hostModules/core/agentRuntimeConfig";
 
 export interface ScopedRuleDoc {
   source: string;
@@ -37,7 +38,9 @@ function parseRuleFrontmatter(raw: string): { globs: string[]; body: string } {
 
 export async function loadWorkspaceRules(baseCwd: string, activeFiles: readonly string[] = []): Promise<ScopedRuleDoc[]> {
   const candidates: string[] = [];
-  for (const fileName of ["AGENTS.md", "CLAUDE.md", ".cursorrules"]) {
+  const includeThirdParty = getAgentRuntimeConfig().includeThirdPartyConfigs;
+  const rootFiles = includeThirdParty ? ["AGENTS.md", "CLAUDE.md", ".cursorrules"] : ["AGENTS.md"];
+  for (const fileName of rootFiles) {
     const abs = join(baseCwd, fileName);
     if (existsSync(abs)) candidates.push(abs);
   }

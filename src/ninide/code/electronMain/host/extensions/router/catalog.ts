@@ -14,7 +14,7 @@ export const DOMAIN_PACKS: Readonly<Record<string, readonly string[]>> = {
   terminal: ["ptySpawn", "ptySend", "ptyRead", "ptyList", "ptyKill", "procList", "procKill", "portCheck", "envRead", "bgStart", "bgLogs"],
   toolchain: ["testFind", "testRun", "testFailure", "covRead", "buildRun", "lintCheck", "lintFix", "pkgInfo", "pkgOutdated", "pkgInstall", "pkgAudit", "monoGraph", "verifyGate"],
   debug: ["dbgAttach", "dbgBreak", "dbgStep", "dbgStack", "dbgEval", "logTail", "stackParse", "cpuProf", "heapSnap", "httpProbe", "crashBundle"],
-  browser: ["inAppBrowser", "webOpen", "webClick", "webType", "webWait", "webShot", "webDom", "webConsole", "webNet", "webCss", "webA11y", "webDiff"],
+  browser: ["browserAgent"],
   data: ["dbSchema", "dbQuery", "dbExec", "cfgQuery", "cfgPatch", "envCheck", "apiCall", "gqlCall", "rxTest", "cronNext", "sshCheck"],
   workflow: ["planSet", "planGet", "taskSet", "todoList", "artWrite", "artRead", "ckptSave", "ckptDiff", "ckptLoad", "sessExport", "sessFork", "ctxPin"],
   orchestration: ["codeRank", "codebaseSearch", "dtsLookup", "skillRead", "skillWrite", "searchSubagent", "executionSubagent", "subRun", "subWait", "swarmRun", "swarmWorktree", "cronAdd", "cronManage", "ctxCompact", "verifyGate"],
@@ -52,7 +52,7 @@ export function coreToolsForMode(mode: AgentExecutionMode): string[] {
     return [
       "read", "edit", "multiEdit", "write", shellTool, "bash", "grep", "find", "ls",
       "fsTree", "fsStat", "astTypecheck", "astCalls", "astDef", "searchSubagent", "codebaseSearch", "executionSubagent",
-      "web_search", "web_fetch", "inAppBrowser",
+      "web_search", "web_fetch", "browserAgent",
       "logTail", "stackParse", "dbgAttach", "dbgBreak", "dbgStep", "dbgStack", "dbgEval",
       "testRun", "testFailure", "httpProbe", "crashBundle", "todoList", "toolSearch",
     ];
@@ -61,7 +61,7 @@ export function coreToolsForMode(mode: AgentExecutionMode): string[] {
     "read", "edit", "multiEdit", "write", shellTool, "bash", "grep", "find", "ls",
     "apply_patch", "fsTree", "fsStat", "astTypecheck", "astDef", "astRefs",
     "searchSubagent", "codebaseSearch", "executionSubagent", "testFailure", "todoList",
-    "web_search", "web_fetch", "inAppBrowser",
+    "web_search", "web_fetch", "browserAgent",
     "git_status", "git_diff", "git_log", "verifyGate", "toolSearch",
   ];
 }

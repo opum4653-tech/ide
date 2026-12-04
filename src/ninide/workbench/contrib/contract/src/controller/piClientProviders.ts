@@ -44,10 +44,34 @@ export interface ModelCompatSpec {
   thinkingFormat?: "openai" | "openrouter" | "deepseek";
 }
 
+export type ProviderOrigin = "server" | "user-byok";
+
+export interface ModelGovernancePolicy {
+  serverProviderId: string;
+  allowedUserByokKinds: readonly string[];
+  maxUserByokProviders: number;
+  userByokCount: number;
+  serverConfigured: boolean;
+  serverStatus: "unconfigured" | "synced" | "cached" | "error";
+  serverSyncedAt?: string;
+  serverError?: string;
+}
+
+export interface ServerCatalogSyncResult {
+  ok: boolean;
+  status: "unconfigured" | "synced" | "cached" | "error";
+  endpointConfigured: boolean;
+  modelsCount: number;
+  syncedAt?: string;
+  error?: string;
+}
+
 export interface ModelProviderEntry {
    
   id: string;
   providerKind: ProviderKind;
+  origin?: ProviderOrigin;
+  editable?: boolean;
   label?: string;
    
   apiKey?: string;
@@ -82,6 +106,7 @@ export interface ModelEntry {
 export interface ProviderListModel {
   providers: ModelProviderEntry[];
   models: ModelEntry[];
+  policy?: ModelGovernancePolicy;
 }
 
 export interface ModelOptionRow {
@@ -108,6 +133,14 @@ export function flattenModels(list: ProviderListModel): ModelOptionRow[] {
 
 export async function providersList(): Promise<ProviderListModel> {
   return invoke<ProviderListModel>("agent:providers-list");
+}
+
+export async function providersPolicy(): Promise<ModelGovernancePolicy> {
+  return invoke<ModelGovernancePolicy>("agent:providers-policy");
+}
+
+export async function providersSyncServer(): Promise<ServerCatalogSyncResult> {
+  return invoke<ServerCatalogSyncResult>("agent:providers-sync-server");
 }
 
 export async function providersSaveProvider(provider: ModelProviderEntry): Promise<void> {

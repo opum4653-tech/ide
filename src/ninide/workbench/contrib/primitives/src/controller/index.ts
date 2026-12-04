@@ -15,6 +15,8 @@ export type { ButtonProps, ButtonVariant, ButtonSize } from "../components/Butto
 export { Pill } from "../components/Pill";
 export type { PillProps, PillTone } from "../components/Pill";
 export { Toast } from "../components/Toast";
+export { Tooltip } from "../components/Tooltip";
+export type { TooltipProps } from "../components/Tooltip";
 export { DropdownMenu, DropdownMenuDivider } from "../components/DropdownMenu";
 export type { DropdownMenuProps } from "../components/DropdownMenu";
 export { Modal } from "../components/Modal";

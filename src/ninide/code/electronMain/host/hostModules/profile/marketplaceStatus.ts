@@ -5,10 +5,10 @@
 
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { listPlugins } from "../../piResources";
-import { isPathWithin } from "../hostPaths";
-import type { PiExtensionStatus } from "../../piExtensions";
-import type { AgentHostState } from "../stateShape";
+import { listPlugins } from "../../pi/piResources";
+import { isPathWithin } from "../core/hostPaths";
+import type { PiExtensionStatus } from "../../pi/piExtensions";
+import type { AgentHostState } from "../core/stateShape";
 
 export async function syncMarketplacePiExtensionStatuses(
   state: AgentHostState,

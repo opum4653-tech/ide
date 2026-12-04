@@ -74,6 +74,28 @@ export interface SessionAttachmentReadError {
 }
 export type SessionAttachmentReadResultUnion = SessionAttachmentReadResult | SessionAttachmentReadError;
 
+export type ModelProviderOrigin = "server" | "user-byok";
+
+export interface ModelGovernancePolicySummary {
+  serverProviderId: string;
+  allowedUserByokKinds: readonly string[];
+  maxUserByokProviders: number;
+  userByokCount: number;
+  serverConfigured: boolean;
+  serverStatus: "unconfigured" | "synced" | "cached" | "error";
+  serverSyncedAt?: string;
+  serverError?: string;
+}
+
+export interface ServerCatalogSyncResult {
+  ok: boolean;
+  status: "unconfigured" | "synced" | "cached" | "error";
+  endpointConfigured: boolean;
+  modelsCount: number;
+  syncedAt?: string;
+  error?: string;
+}
+
 export interface ProviderConfig {
   id: ProviderId;
   baseUrl?: string;
@@ -82,6 +104,8 @@ export interface ProviderConfig {
   providerKind?: string;
   apiBackend?: string;
   authScheme?: string;
+  origin?: ModelProviderOrigin;
+  editable?: boolean;
    
   meta?: Record<string, unknown>;
   enabled?: boolean;

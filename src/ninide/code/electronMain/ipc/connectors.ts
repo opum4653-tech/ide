@@ -7,9 +7,9 @@ import { type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
-import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../connectors";
-import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/piResources";
-import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../workbuddyImport";
+import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../mcp/connectors";
+import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/pi/piResources";
+import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../mcp/workbuddyImport";
 
 import {
 	absolutePath,

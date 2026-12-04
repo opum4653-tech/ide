@@ -861,7 +861,14 @@ importers:
         specifier: workspace:*
         version: link:../../runtime/storage
 
-  src/ninide/base: {}
+  src/ninide/base:
+    dependencies:
+      '@microsoft/tiktokenizer':
+        specifier: ^1.0.10
+        version: 1.0.10
+      jsonc-parser:
+        specifier: ^3.3.1
+        version: 3.3.1
 
   src/ninide/platform/rendererHost:
     dependencies:
@@ -990,6 +997,9 @@ importers:
       '@tanstack/react-virtual':
         specifier: ^3.14.10
         version: 3.14.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      partial-json:
+        specifier: ^0.1.7
+        version: 0.1.7
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -1233,6 +1243,9 @@ importers:
       '@ninide/plugin-host':
         specifier: workspace:*
         version: link:../../../../../packages/runtime/pluginHost
+      diff:
+        specifier: ^8.0.4
+        version: 8.0.4
     devDependencies:
       '@types/node':
         specifier: 26.4.1
@@ -1309,6 +1322,9 @@ importers:
       '@ninide/ui-conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@ninide/ui-primitives':
+        specifier: workspace:*
+        version: link:../primitives
       '@ninide/ui-runtime':
         specifier: workspace:*
         version: link:../runtime

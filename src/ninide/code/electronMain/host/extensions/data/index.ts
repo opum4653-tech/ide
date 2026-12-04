@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerConfigDataTools } from "./config";
 import { registerNetAndUtilityTools } from "./net";
 import { registerSqliteTools } from "./sqlite";
@@ -14,7 +15,7 @@ export interface DataToolsConfig {
 }
 
 export default function ninIDEDataTools(config: DataToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerSqliteTools(pi, baseCwd);
     registerConfigDataTools(pi, baseCwd);

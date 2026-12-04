@@ -6,8 +6,8 @@
 import { join } from "node:path";
 
 import { SessionEventLog } from "../../../session/sessionEventLog";
-import { type AgentHostState } from "../stateShape";
-import { piHome } from "../hostPaths";
+import { type AgentHostState } from "../core/stateShape";
+import { piHome } from "../core/hostPaths";
 
 export async function bootstrapSessionEventLog(
   state: AgentHostState,

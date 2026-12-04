@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from "vitest";
 import { registerGuardedTool } from "./toolSafety";
-import { toolExecutionMode } from "../../taskAwareTool";
+import { toolExecutionMode } from "../core/taskAwareTool";
 
 describe("parallel tool execution defaults", () => {
   it("marks readonly and network guarded tools as parallel executionMode", () => {

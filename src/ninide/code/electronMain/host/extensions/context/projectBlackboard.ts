@@ -64,11 +64,18 @@ export function acquireProjectFileLocks(
   const board = getBoard(cwd);
   pruneExpiredLocks(board, now);
 
-  const conflicts: Array<{ file: string; holderSessionId: string; toolName: string }> = [];
+  const orderedKeys = [...new Set(filePaths.map((rawPath) => normalizeFile(cwd, rawPath)))].sort();
+  const keyToRaw = new Map<string, string>();
   for (const rawPath of filePaths) {
-    const fileKey = normalizeFile(cwd, rawPath);
+    const k = normalizeFile(cwd, rawPath);
+    if (!keyToRaw.has(k)) keyToRaw.set(k, rawPath);
+  }
+
+  const conflicts: Array<{ file: string; holderSessionId: string; toolName: string }> = [];
+  for (const fileKey of orderedKeys) {
     const existing = board.locks.get(fileKey);
     if (existing && existing.sessionId !== sessionId) {
+      const rawPath = keyToRaw.get(fileKey) ?? fileKey;
       conflicts.push({
         file: relative(cwd, resolve(cwd, rawPath)) || rawPath,
         holderSessionId: existing.sessionId,
@@ -81,8 +88,7 @@ export function acquireProjectFileLocks(
     return { ok: false, conflicts };
   }
 
-  for (const rawPath of filePaths) {
-    const fileKey = normalizeFile(cwd, rawPath);
+  for (const fileKey of orderedKeys) {
     board.locks.set(fileKey, { sessionId, toolName, acquiredAt: now });
   }
   return { ok: true };

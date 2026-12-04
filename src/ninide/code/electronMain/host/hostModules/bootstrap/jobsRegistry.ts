@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type AgentHostState } from "../stateShape";
-import type { HostJobRecord } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
+import type { HostJobRecord } from "../core/stateShape";
 
 export interface CreateJobsRegistryDeps {
   state: AgentHostState;

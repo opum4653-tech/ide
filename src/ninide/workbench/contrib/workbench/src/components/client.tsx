@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { UiRuntimeContext } from "@ninide/ui-slots";
-import { SearchOverlay } from "./SearchOverlay";
-import { DocxPreview } from "./DocxPreview";
-import { XlsxPreview } from "./XlsxPreview";
-import { PptxPreview } from "./PptxPreview";
+import { SearchOverlay } from "./pickers/SearchOverlay";
+import { DocxPreview } from "./preview/DocxPreview";
+import { XlsxPreview } from "./preview/XlsxPreview";
+import { PptxPreview } from "./preview/PptxPreview";
 
 export function apply(ctx: UiRuntimeContext): () => void {
    

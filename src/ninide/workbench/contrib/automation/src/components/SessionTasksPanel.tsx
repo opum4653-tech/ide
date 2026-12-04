@@ -21,6 +21,7 @@ import {
   tasksUpdateForSession,
 } from "@ninide/ui-contract/pi-client";
 import { useLocale } from "@ninide/ui-locale/client";
+import { useSessionStore } from "@ninide/ui-state/session-store";
 
 const STATUS_ORDER = ["pending", "in_progress", "completed"] as const;
 type TaskStatus = (typeof STATUS_ORDER)[number];
@@ -55,6 +56,7 @@ function useStatusLabel() {
 export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps) {
   const locale = useLocale();
   const statusLabel = useStatusLabel();
+  const taskVersion = useSessionStore((s) => s.taskVersion);
   const [tasks, setTasks] = useState<SessionTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
@@ -77,7 +79,7 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, taskVersion]);
 
   const handleAdd = useCallback(async () => {
     const title = draft.trim();

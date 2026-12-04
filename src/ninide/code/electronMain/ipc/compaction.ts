@@ -6,6 +6,7 @@
 import { ipcMain } from "electron";
 
 import {
+  optionalString,
   recordValue,
   requiredString,
 } from "./validation";
@@ -14,17 +15,27 @@ import type { AgentHostIpcDeps } from "./agentHostDeps";
 export function registerCompactionIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
 
-  ipcMain.handle("agent:compaction-settings", async () => {
+  const extractSessionId = (args: unknown, context: string): string | undefined => {
+    if (args === undefined || args === null) return undefined;
+    if (typeof args === "string") return optionalString(args, "sessionId");
+    const payload = recordValue(args, context);
+    return payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
+  };
+
+  ipcMain.handle("agent:compaction-settings", async (_e, args?: { sessionId?: string } | string) => {
     await ensureAgentHost();
-    return agentHost.getCompactionSettings();
+    const sessionId = extractSessionId(args, "agent:compaction-settings payload");
+    return agentHost.getCompactionSettings(sessionId);
   });
-  ipcMain.handle("agent:session-stats", async () => {
+  ipcMain.handle("agent:session-stats", async (_e, args?: { sessionId?: string } | string) => {
     await ensureAgentHost();
-    return agentHost.getSessionStats();
+    const sessionId = extractSessionId(args, "agent:session-stats payload");
+    return agentHost.getSessionStats(sessionId);
   });
-  ipcMain.handle("agent:session-tree", async () => {
+  ipcMain.handle("agent:session-tree", async (_e, args?: { sessionId?: string } | string) => {
     await ensureAgentHost();
-    return agentHost.getSessionTree();
+    const sessionId = extractSessionId(args, "agent:session-tree payload");
+    return agentHost.getSessionTree(sessionId);
   });
   ipcMain.handle("pi_set_session_expert", async (_e, args: { sessionId: string; expertId: string; expertName: string; avatarLocal?: string }) => {
     await ensureAgentHost();

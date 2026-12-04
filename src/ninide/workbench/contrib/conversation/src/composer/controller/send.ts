@@ -35,7 +35,7 @@ export interface SendDeps {
   apiReady: boolean;
   onSend: (text: string) => void;
   onSendContent?: (content: SendContentPart[]) => void | Promise<void>;
-  onEnqueue?: (text: string) => void;
+  onEnqueue?: (text: string, content?: SendContentPart[]) => void;
   onClearSceneTag?: () => void;
   onToast?: (msg: string) => void;
 
@@ -46,6 +46,37 @@ export interface SendDeps {
   histRef: MutableRefObject<InputHistory>;
   histCursorRef: MutableRefObject<number>;
   draftRef: MutableRefObject<string>;
+}
+
+function composeMessageBody(
+  trimmedText: string,
+  attachments: readonly string[],
+  sceneTag: { label: string } | null | undefined,
+): string {
+  let body = trimmedText;
+  if (attachments.length > 0) {
+    const fileList = attachments.map((p) => `- ${p}`).join("\n");
+    body = body
+      ? `${body}\n\n${localize("contract.blocks.relatedFiles", "Related files:")}\n${fileList}`
+      : `${localize("composer.send.reviewFiles", "Please review the following files:")}\n${fileList}`;
+  }
+  if (sceneTag) {
+    body = body ? `[${sceneTag.label}] ${body}` : `[${sceneTag.label}]`;
+  }
+  return body;
+}
+
+function buildContentParts(textPart: string, inlineAttachments: readonly ImageAttachment[]): SendContentPart[] {
+  const content: SendContentPart[] = [{ type: "text", text: textPart }];
+  for (const att of inlineAttachments) {
+    content.push({
+      type: att.kind === "file" ? "file" : "image",
+      mediaType: att.mediaType,
+      data: att.data,
+      ...(att.name ? { name: att.name } : {}),
+    });
+  }
+  return content;
 }
 
 export function send(deps: SendDeps): void {
@@ -70,44 +101,11 @@ export function send(deps: SendDeps): void {
     }
   }
 
-  let body = t;
-  if (deps.attachments.length > 0) {
-    const fileList = deps.attachments.map((p) => `- ${p}`).join("\n");
-    body = body
-      ? `${body}\n\n${localize("contract.blocks.relatedFiles", "Related files:")}\n${fileList}`
-      : `${localize("composer.send.reviewFiles", "Please review the following files:")}\n${fileList}`;
-  }
-   
-  if (deps.sceneTag) {
-    body = body ? `[${deps.sceneTag.label}] ${body}` : `[${deps.sceneTag.label}]`;
-  }
-
+  const body = composeMessageBody(t, deps.attachments, deps.sceneTag);
   const inlineAttachments = deps.images;
   if (inlineAttachments.length > 0 && deps.onSendContent) {
     const textPart = body || localize("composer.send.reviewAttachments", "Please review the following attachments");
-    const content: SendContentPart[] = [{ type: "text", text: textPart }];
-    for (const att of inlineAttachments) {
-      if (att.kind === "file") {
-        content.push({
-          type: "file",
-          mediaType: att.mediaType,
-          data: att.data,
-          ...(att.name ? { name: att.name } : {}),
-        });
-      } else {
-        content.push({
-          type: "image",
-          mediaType: att.mediaType,
-          data: att.data,
-          ...(att.name ? { name: att.name } : {}),
-        });
-      }
-    }
-     
-    if (deps.attachments.length > 0) {
-      const fileList = deps.attachments.map((p) => `- ${p}`).join("\n");
-      content[0] = { type: "text", text: `${textPart}\n\n${localize("contract.blocks.relatedFiles", "Related files:")}\n${fileList}` };
-    }
+    const content = buildContentParts(textPart, inlineAttachments);
     void Promise.resolve(deps.onSendContent(content)).catch((e) => {
       console.error("onSendContent failed", e);
       deps.onToast?.(localize("composer.send.failed", "Send failed: {0}", e instanceof Error ? e.message : String(e)));
@@ -121,7 +119,7 @@ export function send(deps: SendDeps): void {
     deps.histCursorRef.current = deps.histRef.current.items.length;
     deps.draftRef.current = "";
   }
-  deps.updateText("");  
+  deps.updateText("");
   deps.setAttachments([]);
   deps.setImages([]);
   deps.onClearSceneTag?.();
@@ -129,13 +127,19 @@ export function send(deps: SendDeps): void {
 
 export function enqueue(deps: SendDeps): void {
   const t = deps.text.trim();
-  if (!t || deps.disabled || !deps.apiReady) return;
-  let body = t;
-  if (deps.sceneTag) body = body ? `[${deps.sceneTag.label}] ${body}` : `[${deps.sceneTag.label}]`;
-  deps.onEnqueue?.(body);
+  if ((!t && deps.attachments.length === 0 && deps.images.length === 0) || deps.disabled || !deps.apiReady) return;
+  const body = composeMessageBody(t, deps.attachments, deps.sceneTag);
+  if (deps.images.length > 0) {
+    const textPart = body || localize("composer.send.reviewAttachments", "Please review the following attachments");
+    const content = buildContentParts(textPart, deps.images);
+    deps.onEnqueue?.(textPart, content);
+  } else {
+    deps.onEnqueue?.(body);
+  }
   deps.updateText("");
   deps.setAttachments([]);
+  deps.setImages([]);
   deps.onClearSceneTag?.();
-   
+
   deps.onToast?.(localize("composer.send.queued", "Added to queue; will send automatically when the current reply finishes"));
 }

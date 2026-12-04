@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerAstNavigationTools } from "./outline";
 import { registerAstRefactorTools } from "./refactor";
 
@@ -13,7 +14,7 @@ export interface AstToolsConfig {
 }
 
 export default function ninIDEAstTools(config: AstToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerAstNavigationTools(pi, baseCwd);
     registerAstRefactorTools(pi, baseCwd);

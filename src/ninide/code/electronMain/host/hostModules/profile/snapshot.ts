@@ -5,10 +5,10 @@
 
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { NinIDEPiExtensionSpec, PluginProfile } from "@ninide/plugin-host";
-import type { HookRuntimeConfig } from "../../agentHooks";
-import type { PiExtensionStatus } from "../../piExtensions";
+import type { HookRuntimeConfig } from "../../core/agentHooks";
+import type { PiExtensionStatus } from "../../pi/piExtensions";
 
-import { type AgentHostState } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
 
 let state: AgentHostState | null = null;
 let setProfilePiResourcePaths: (paths: {

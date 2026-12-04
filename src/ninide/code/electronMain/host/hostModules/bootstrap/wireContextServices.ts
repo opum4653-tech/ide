@@ -5,13 +5,13 @@
 
 import type { Context } from "@ninide/cordis";
 import type { ModelRuntime, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 import type { TeamRunner } from "@ninide/team-team";
-import type { HarnessSubagentEntry } from "../subagentRuntime";
+import type { HarnessSubagentEntry } from "../../subagents/common/types";
 import { createTerminalService, type TerminalRuntime } from "../../../deepseek/terminalRuntime";
 import { SandboxPolicyService, SandboxRuntime, SubprocessRuntime } from "../../../deepseek/subprocessRuntime";
-import { DefaultHookShellRunner } from "../../agentHooks";
-import { readPersistedSessionEntries as readPersistedSessionEntriesImpl } from "../sessionStore";
+import { DefaultHookShellRunner } from "../../core/agentHooks";
+import { readPersistedSessionEntries as readPersistedSessionEntriesImpl } from "../session/sessionStore";
 import {
   listPersistedSessionHeaders as readPersistedSessionHeadersImpl,
   listPersistedSessionInfos as listPersistedSessionInfosImpl,
@@ -22,18 +22,18 @@ import {
   appendPersistedSessionEntry as appendPersistedSessionEntryImpl,
   appendLifecycleSessionEntry as appendLifecycleSessionEntryImpl,
   createPersistedSession as createPersistedSessionImpl,
-} from "../sessionStore";
+} from "../session/sessionStore";
 import {
   reserveDeepSeekAgent,
   reserveDeepSeekPreparation,
   createDeepSeekAgent,
   resumeDeepSeekAgent,
 } from "../deepseek/agentRuntime";
-import { sessionInfo, sessionUsage } from "../sessionStore";
-import { captureFileSnapshot } from "../rewindSnapshot";
-import { listWorkspaces } from "../workbenchScope";
-import { runMcpAuthorization } from "../mcpRuntime";
-import * as piResources from "../../piResources";
+import { sessionInfo, sessionUsage } from "../session/sessionStore";
+import { captureFileSnapshot } from "../session/rewindSnapshot";
+import { listWorkspaces } from "../permissions/workbenchScope";
+import { runMcpAuthorization } from "../plugins/mcpRuntime";
+import * as piResources from "../../pi/piResources";
 
 export interface WireContextServicesDeps {
    

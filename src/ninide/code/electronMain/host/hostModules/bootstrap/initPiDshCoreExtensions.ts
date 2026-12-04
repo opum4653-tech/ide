@@ -3,9 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createExtensionRuntime, discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
+import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 
-import { type AgentHostState } from "../stateShape";
+import { piHome } from "../core/hostPaths";
+import { type AgentHostState } from "../core/stateShape";
+import { resolveDshCoreExtensionPaths } from "./dshCoreExtensionPaths";
 
 export interface InitPiDshCoreExtensionsDeps {
   state: AgentHostState;
@@ -29,20 +31,25 @@ export async function initPiDshCoreExtensions(
   deps: InitPiDshCoreExtensionsDeps,
 ): Promise<PiDshCoreExtensionLoadResult> {
   const { state, cwd, emitPluginEvent, dshCorePaths } = deps;
+  const resolvedPaths = dshCorePaths.length > 0 ? [...dshCorePaths] : [...resolveDshCoreExtensionPaths(state)];
 
-  if (dshCorePaths.length === 0) {
+  if (resolvedPaths.length === 0) {
     return { loaded: 0, failed: 0, failedIds: [] };
   }
 
-  const runtime = createExtensionRuntime();
-
   try {
-    const result = await discoverAndLoadExtensions(
-      [...dshCorePaths],
+    const loader = new DefaultResourceLoader({
       cwd,
-      undefined,
-      undefined,  
-    );
+      agentDir: piHome(),
+      additionalExtensionPaths: resolvedPaths,
+      noExtensions: true,
+      noSkills: true,
+      noPromptTemplates: true,
+      noThemes: true,
+      noContextFiles: true,
+    });
+    await loader.reload();
+    const result = loader.getExtensions();
 
     const failedIds: string[] = [];
     for (const errorEntry of result.errors) {
@@ -53,12 +60,17 @@ export async function initPiDshCoreExtensions(
         error: errorEntry.error,
       });
     }
+    const loadedPaths: string[] = [];
     for (const extension of result.extensions) {
+      loadedPaths.push(extension.resolvedPath);
       emitPluginEvent("plugin/loaded", {
         id: extension.path,
         source: "pi-dsh-core-extensions",
         path: extension.path,
       });
+    }
+    if (loadedPaths.length > 0) {
+      state.dshCoreExtensionPathsOverride = [...new Set([...state.dshCoreExtensionPathsOverride, ...loadedPaths])];
     }
 
     return {
@@ -72,6 +84,6 @@ export async function initPiDshCoreExtensions(
       source: "pi-dsh-core-extensions",
       error: error instanceof Error ? error.message : String(error),
     });
-    return { loaded: 0, failed: dshCorePaths.length, failedIds: ["pi-dsh-core-extensions"] };
+    return { loaded: 0, failed: resolvedPaths.length, failedIds: ["pi-dsh-core-extensions"] };
   }
 }

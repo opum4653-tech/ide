@@ -11,10 +11,10 @@ import {
   type PluginCommitMarker,
 } from "@ninide/plugin-host";
 
-import { type AgentHostState } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
 import { ElectronHarnessPluginLoader } from "../profile/loader";
 import { artifactPackageJsonByName } from "../profile/paths";
-import { createProfileArtifactResolvers } from "../../profileArtifactResolution";
+import { createProfileArtifactResolvers } from "../../workspace/profileArtifactResolution";
 import { resolveDeepSeekRuntimeModule } from "../../../deepseek/deepseekRuntime";
 
 export interface InitPluginLoaderDeps {

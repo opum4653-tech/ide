@@ -5,24 +5,24 @@
 
 import { boundEventPayload } from "@ninide/plugin-host";
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
-import { disposeInternal } from "../disposeInternal";
-import { init as initImpl } from "../initOrchestration";
-import { rebindSession as rebindSessionImpl } from "../sessionRebind";
-import { resolveUiRequest as resolveUiRequestImpl } from "../uiRequestResolver";
-import { telemetrySink as telemetrySinkImpl } from "../telemetrySink";
+import { disposeInternal } from "../core/disposeInternal";
+import { init as initImpl } from "../core/initOrchestration";
+import { rebindSession as rebindSessionImpl } from "../session/sessionRebind";
+import { resolveUiRequest as resolveUiRequestImpl } from "../core/uiRequestResolver";
+import { telemetrySink as telemetrySinkImpl } from "../core/telemetrySink";
 import {
   assistantMessageText as assistantMessageTextImpl,
   createTeamRunner as createTeamRunnerImpl,
-} from "../teamRunner";
+} from "../../subagents/orchestration/team";
 import {
   __registerDefaultRendererEventEmitter,
   __registerDefaultState,
   __registerDefaultCasdoorStatus,
-} from "../workbenchScopeSync";
-import { __registerDefaultState as __registerDefaultDshState } from "../dshBridgeHelpers";
-import type { NinIDETelemetrySink } from "../../piTelemetryBridge";
+} from "../permissions/workbenchScopeSync";
+import { __registerDefaultState as __registerDefaultDshState } from "../core/dshBridgeHelpers";
+import type { NinIDETelemetrySink } from "../../pi/piTelemetryBridge";
 import type { SessionEventRecord } from "../../../session/sessionEventLog";
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 
 let rendererEventEmitter: ((channel: string, payload: unknown) => void) | null = null;
 let lifecycleState: AgentHostState | null = null;

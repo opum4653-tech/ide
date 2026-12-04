@@ -3,9 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import * as piResources from "../../piResources";
-import { discoverHookConfigs } from "../../agentHooks";
-import { type AgentHostState } from "../stateShape";
+import * as piResources from "../../pi/piResources";
+import { discoverHookConfigs } from "../../core/agentHooks";
+import { type AgentHostState } from "../core/stateShape";
 
 let state: AgentHostState | null = null;
 let isPathWithinImpl: (root: string, candidate: string) => boolean = () => false;

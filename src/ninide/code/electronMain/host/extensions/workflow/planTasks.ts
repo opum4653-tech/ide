@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { withFileWriteLock } from "../fs/fileWriteQueue";
 import { registerGuardedTool } from "../toolSafety";
 
 interface TaskItem {
@@ -40,8 +41,8 @@ export function registerPlanAndArtifactTools(pi: ExtensionAPI, baseCwd: string):
       },
       required: ["markdown"],
     },
-    execute: async (_id, params) => {
-      const dir = workflowDir(baseCwd);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const dir = workflowDir((ctx as { cwd?: string } | undefined)?.cwd || baseCwd);
       await mkdir(dir, { recursive: true });
       const planFile = join(dir, "plan.md");
       const metaFile = join(dir, "planMeta.json");
@@ -56,7 +57,7 @@ export function registerPlanAndArtifactTools(pi: ExtensionAPI, baseCwd: string):
       await writeFile(metaFile, `${JSON.stringify(meta, null, 2)}\n`, "utf8");
       return {
         content: [{ type: "text", text: `Saved plan to ${planFile} (${markdown.length} chars, approved=${meta.approved})` }],
-        details: { ok: true, planFile, ...meta },
+        details: { ok: true, planFile, markdown, ...meta },
       };
     },
   });
@@ -70,8 +71,8 @@ export function registerPlanAndArtifactTools(pi: ExtensionAPI, baseCwd: string):
       type: "object",
       properties: {},
     },
-    execute: async () => {
-      const dir = workflowDir(baseCwd);
+    execute: async (_id, _params, _signal, _onUpdate, ctx) => {
+      const dir = workflowDir((ctx as { cwd?: string } | undefined)?.cwd || baseCwd);
       const planFile = join(dir, "plan.md");
       const metaFile = join(dir, "planMeta.json");
       if (!existsSync(planFile)) {
@@ -115,41 +116,43 @@ export function registerPlanAndArtifactTools(pi: ExtensionAPI, baseCwd: string):
       },
       required: ["action"],
     },
-    execute: async (_id, params) => {
-      const dir = workflowDir(baseCwd);
-      await mkdir(dir, { recursive: true });
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const dir = workflowDir((ctx as { cwd?: string } | undefined)?.cwd || baseCwd);
       const file = join(dir, "tasks.json");
-      let items: TaskItem[] = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as TaskItem[]) : [];
-      const action = String(params.action);
+      return withFileWriteLock(file, async () => {
+        await mkdir(dir, { recursive: true });
+        let items: TaskItem[] = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as TaskItem[]) : [];
+        const action = String(params.action);
 
-      if (action === "clear") {
-        items = [];
-      } else if (action === "remove") {
-        const rid = String(params.removeId ?? "");
-        items = items.filter((t) => t.id !== rid);
-      } else if (action === "upsert" && Array.isArray(params.tasks)) {
-        for (const raw of params.tasks as Array<Record<string, unknown>>) {
-          const id = String(raw.id ?? "").trim();
-          if (!id) continue;
-          const idx = items.findIndex((t) => t.id === id);
-          const next: TaskItem = {
-            id,
-            title: String(raw.title ?? items[idx]?.title ?? id),
-            status: (raw.status as TaskItem["status"]) ?? items[idx]?.status ?? "todo",
-            ...(raw.notes !== undefined ? { notes: String(raw.notes) } : items[idx]?.notes ? { notes: items[idx]!.notes } : {}),
-          };
-          if (idx >= 0) items[idx] = next;
-          else items.push(next);
+        if (action === "clear") {
+          items = [];
+        } else if (action === "remove") {
+          const rid = String(params.removeId ?? "");
+          items = items.filter((t) => t.id !== rid);
+        } else if (action === "upsert" && Array.isArray(params.tasks)) {
+          for (const raw of params.tasks as Array<Record<string, unknown>>) {
+            const id = String(raw.id ?? "").trim();
+            if (!id) continue;
+            const idx = items.findIndex((t) => t.id === id);
+            const next: TaskItem = {
+              id,
+              title: String(raw.title ?? items[idx]?.title ?? id),
+              status: (raw.status as TaskItem["status"]) ?? items[idx]?.status ?? "todo",
+              ...(raw.notes !== undefined ? { notes: String(raw.notes) } : items[idx]?.notes ? { notes: items[idx]!.notes } : {}),
+            };
+            if (idx >= 0) items[idx] = next;
+            else items.push(next);
+          }
         }
-      }
 
-      if (action !== "list") {
-        await writeFile(file, `${JSON.stringify(items, null, 2)}\n`, "utf8");
-      }
-      return {
-        content: [{ type: "text", text: JSON.stringify({ count: items.length, tasks: items }, null, 2) }],
-        details: { ok: true, count: items.length, tasks: items },
-      };
+        if (action !== "list") {
+          await writeFile(file, `${JSON.stringify(items, null, 2)}\n`, "utf8");
+        }
+        return {
+          content: [{ type: "text", text: JSON.stringify({ count: items.length, tasks: items }, null, 2) }],
+          details: { ok: true, count: items.length, tasks: items },
+        };
+      });
     },
   });
 
@@ -166,8 +169,8 @@ export function registerPlanAndArtifactTools(pi: ExtensionAPI, baseCwd: string):
       },
       required: ["name", "content"],
     },
-    execute: async (_id, params) => {
-      const dir = join(workflowDir(baseCwd), "artifacts");
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const dir = join(workflowDir((ctx as { cwd?: string } | undefined)?.cwd || baseCwd), "artifacts");
       await mkdir(dir, { recursive: true });
       const fileName = safeName(basename(String(params.name)), "artifact.md");
       const outPath = join(dir, fileName);
@@ -191,13 +194,16 @@ export function registerPlanAndArtifactTools(pi: ExtensionAPI, baseCwd: string):
         name: { type: "string", description: "Optional artifact filename to read; omit to list all" },
       },
     },
-    execute: async (_id, params) => {
-      const dir = join(workflowDir(baseCwd), "artifacts");
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const dir = join(workflowDir((ctx as { cwd?: string } | undefined)?.cwd || baseCwd), "artifacts");
       if (!existsSync(dir)) {
         return { content: [{ type: "text", text: "No artifacts saved yet." }], details: { ok: true, count: 0 } };
       }
       if (typeof params.name === "string" && params.name.trim()) {
         const fileName = safeName(basename(params.name.trim()), "");
+        if (!fileName) {
+          throw new Error("Invalid artifact filename.");
+        }
         const target = join(dir, fileName);
         const text = await readFile(target, "utf8");
         return { content: [{ type: "text", text }], details: { ok: true, name: fileName, path: target } };

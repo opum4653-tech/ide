@@ -126,11 +126,11 @@ export function streamReducer(state: StreamingState, action: StreamAction): Stre
     case "updatePart": {
       const msg = state.message;
       if (!msg) return state;
-      const idx = msg.parts.findIndex(isToolCallPart);
+      const idx = msg.parts.findIndex((p) => isToolCallPart(p) && p.toolCallId === action.toolCallId);
       if (idx === -1) return state;
 
       const target = msg.parts[idx];
-      if (!isToolCallPart(target) || target.toolCallId !== action.toolCallId) return state;
+      if (!isToolCallPart(target)) return state;
       const next: ToolCallPart = { ...target, ...action.patch };
       const nextParts = msg.parts.slice();
       nextParts[idx] = next;

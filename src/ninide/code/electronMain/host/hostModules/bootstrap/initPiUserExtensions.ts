@@ -3,13 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app } from "electron";
 
-import { createExtensionRuntime, discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
+import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 
-import { type AgentHostState } from "../stateShape";
+import { piHome } from "../core/hostPaths";
+import { type AgentHostState } from "../core/stateShape";
 
 export interface InitPiUserExtensionsDeps {
   state: AgentHostState;
@@ -52,21 +54,25 @@ export async function initPiUserExtensions(
   const { state, cwd, emitPluginEvent } = deps;
 
   const bridgePaths = await collectBridgeExtensionPaths();
-  const loadPaths = [...state.profilePiPackagePaths, ...bridgePaths];
+  const loadPaths = [...new Set([...state.profilePiPackagePaths, ...bridgePaths])].filter((entry) => existsSync(entry));
 
   if (loadPaths.length === 0) {
     return { loaded: 0, failed: 0, failedIds: [] };
   }
 
-  const runtime = createExtensionRuntime();
-
   try {
-    const result = await discoverAndLoadExtensions(
-      loadPaths,
+    const loader = new DefaultResourceLoader({
       cwd,
-      undefined,
-      undefined,  
-    );
+      agentDir: piHome(),
+      additionalExtensionPaths: loadPaths,
+      noExtensions: true,
+      noSkills: true,
+      noPromptTemplates: true,
+      noThemes: true,
+      noContextFiles: true,
+    });
+    await loader.reload();
+    const result = loader.getExtensions();
 
     const failedIds: string[] = [];
     for (const errorEntry of result.errors) {
@@ -78,6 +84,9 @@ export async function initPiUserExtensions(
       });
     }
     for (const extension of result.extensions) {
+      if (!state.profilePiResourcePaths.extensions.includes(extension.resolvedPath)) {
+        state.profilePiResourcePaths.extensions.push(extension.resolvedPath);
+      }
       emitPluginEvent("plugin/loaded", {
         id: extension.path,
         source: "pi-user-extensions",

@@ -6,13 +6,14 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../hostModules/core/hostPaths";
 
 export interface DiagnosticsToolsConfig {
   cwd?: string;
 }
 
 export default function ninIDEDiagnosticsTools(config: DiagnosticsToolsConfig = {}): ExtensionFactory {
-  const cwd = resolve(config.cwd ?? process.cwd());
+  const cwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
 
   return (pi: ExtensionAPI) => {
     const api = pi as unknown as {

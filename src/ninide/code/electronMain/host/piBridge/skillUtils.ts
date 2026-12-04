@@ -10,7 +10,7 @@ import {
   type Skill,
   type LoadSkillsResult,
 } from "@earendil-works/pi-coding-agent";
-import { piHome } from "../hostModules/hostPaths";
+import { defaultAgentWorkspaceDir, piHome } from "../hostModules/core/hostPaths";
 
 function defaultAgentDir(): string {
   return piHome();
@@ -29,7 +29,7 @@ export async function loadSkills(options?: {
   includeDefaults?: boolean;
 }): Promise<LoadSkillsResult> {
   return piLoadSkills({
-    cwd: options?.cwd ?? process.cwd(),
+    cwd: options?.cwd ?? defaultAgentWorkspaceDir(),
     agentDir: options?.agentDir ?? defaultAgentDir(),
     skillPaths: options?.skillPaths ?? [],
     includeDefaults: options?.includeDefaults ?? true,

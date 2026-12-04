@@ -9,7 +9,6 @@ import {
   GitBranch,
   Settings2,
   Terminal,
-  X,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useState } from "react";
 import { TitleBar } from "@ninide/ui-shell";
@@ -33,7 +32,7 @@ export interface StartupLayoutProps {
 
 export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps) {
   const [startupView, setStartupView] = useState<StartupView>("welcome");
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("model");
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [enteringCwd, setEnteringCwd] = useState<string | null>(null);
   const [actionModal, setActionModal] = useState<StartupActionModalMode>(null);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
@@ -141,23 +140,6 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
         </main>
       ) : startupView === "settings" ? (
         <main className="startup-settings" data-testid="startup-settings">
-          <div className="workspace-editor-tabs" role="tablist" aria-label="Open tabs">
-            <div className="workspace-editor-tab workspace-editor-tab--active" role="tab" aria-selected={true}>
-              <span className="workspace-editor-tab__label" aria-current="page">
-                <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>Settings</span>
-              </span>
-              <button
-                type="button"
-                className="workspace-editor-tab__close"
-                onClick={() => setStartupView("welcome")}
-                aria-label="Close Settings tab"
-                title="Close Settings"
-              >
-                <X size={14} strokeWidth={1.75} />
-              </button>
-            </div>
-          </div>
           <div className="startup-settings__body">
             <Suspense
               fallback={

@@ -28,6 +28,7 @@ import {
   type InputHistory,
 } from "@ninide/ui-contract/input-history";
 import { InputAddMenu } from "./InputAddMenu";
+import { useAgentRuntimeConfig } from "@ninide/ui-contract/pi-client";
 
 import { toggleVoice as toggleVoiceImpl, type VoiceRecognition } from "../composer/controller/voiceRecognition";
 import { readImageFile as readImageFileImpl, pickFiles as pickFilesImpl, pickImages as pickImagesImpl } from "../composer/controller/sendPayload";
@@ -183,7 +184,7 @@ export function ComposerInner({
    
   onNavigateConnectors?: () => void;
    
-  onEnqueue?: (text: string) => void;
+  onEnqueue?: (text: string, content?: Array<{ type: "text"; text: string } | { type: "image"; mediaType: string; data: string; name?: string } | { type: "file"; mediaType: string; data: string; name?: string }>) => void;
    
   activeExpertName?: string;
    
@@ -251,6 +252,8 @@ export function ComposerInner({
 
   const readImageFile = (file: File) => readImageFileImpl(file, onToast);
 
+  const runtimeCfg = useAgentRuntimeConfig();
+
   const send = () =>
     sendImpl({
       text, attachments, images, sceneTag, pluginCommands,
@@ -278,11 +281,19 @@ export function ComposerInner({
         updateText("");
         return;
       }
-      if (e.key === "Enter" && text.trim()) {
+      if (e.key === "Enter" && !e.defaultPrevented && text.trim()) {
 
         e.preventDefault();
-        if (streaming) enqueue();
-        else send();
+        if (streaming) {
+          if (runtimeCfg.newMessageBehavior === "interrupt") {
+            onCancel?.();
+            send();
+          } else {
+            enqueue();
+          }
+        } else {
+          send();
+        }
       }
     };
     window.addEventListener("keydown", handler);
@@ -320,7 +331,18 @@ export function ComposerInner({
     ref, text, cursorPos, updateText, slashVisible,
     histRef, histCursorRef, draftRef,
 
-    onSend: () => (streaming ? enqueue() : send()),
+    onSend: () => {
+      if (streaming) {
+        if (runtimeCfg.newMessageBehavior === "interrupt") {
+          onCancel?.();
+          send();
+        } else {
+          enqueue();
+        }
+      } else {
+        send();
+      }
+    },
   });
 
   const showModelPicker = !!onModelChange && !!models;

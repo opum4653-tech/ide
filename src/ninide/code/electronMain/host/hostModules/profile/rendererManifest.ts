@@ -9,9 +9,9 @@ import {
 } from "@ninide/plugin-host";
 import { ninIDEDeepSeekRendererEntries } from "@ninide/bundle-base";
 
-import { type AgentHostState } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
 import { artifactPackageJsonByName } from "./paths";
-import { createProfileArtifactResolvers } from "../../profileArtifactResolution";
+import { createProfileArtifactResolvers } from "../../workspace/profileArtifactResolution";
 
 export type ProfileArtifactModuleUrl = (path: string) => string;
 

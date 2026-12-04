@@ -19,7 +19,7 @@ import {
   type DshFeedbackEntry,
 } from "@ninide/dsh-core/state";
 
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 
 export interface WireDshServicesDeps {
   context: Context;

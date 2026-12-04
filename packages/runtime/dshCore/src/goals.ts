@@ -23,15 +23,22 @@ import {
 
 export type { DshGoalRecord } from "./state";
 
-export default function createDshGoalsExtension(): ExtensionFactory {
-  return (api: ExtensionAPI): void => {
-    const carrier: unknown = (api as unknown as {
+export default function createDshGoalsExtension(): ExtensionFactory;
+export default function createDshGoalsExtension(api: ExtensionAPI): void;
+export default function createDshGoalsExtension(api?: ExtensionAPI): ExtensionFactory | void {
+  const register = (target: ExtensionAPI): void => {
+    const carrier: unknown = (target as unknown as {
       context?: { get?: (name: string) => unknown };
     }).context?.get?.("sessionFallbackKey");
     const fallback = typeof carrier === "string" ? carrier : "current";
 
-    registerGoalCommands(api, carrier, fallback);
+    registerGoalCommands(target, carrier, fallback);
   };
+  if (api && typeof (api as unknown as { registerCommand?: unknown }).registerCommand === "function") {
+    register(api);
+    return;
+  }
+  return register;
 }
 
 export function createDshGoalsExtensionForSession(sessionId: string): ExtensionFactory {

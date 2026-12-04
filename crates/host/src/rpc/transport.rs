@@ -1,6 +1,6 @@
 //! Stdio NDJSON transport — dedicated OS threads (PI-Desktop §5a).
 //!
-//! One thread reads stdin line-by-line into a tokio mpsc channel; one thread
+//! One thread reads stdin line-by-line into a std mpsc channel; one thread
 //! serializes outbound responses to stdout. Tokio's `tokio::io::{stdin,
 //! stdout}` adapters are intentionally NOT used because they each grab a
 //! blocking-pool worker per call, and an exhausted OS-thread budget would
@@ -8,7 +8,7 @@
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::sync::mpsc as std_mpsc;
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use anyhow::{anyhow, Result};
 use serde_json::Value;
@@ -33,17 +33,14 @@ pub enum DispatchEvent {
 pub async fn run(outbound: std_mpsc::Sender<DispatchEvent>) -> Result<()> {
     let (ready_tx, ready_rx) = std_mpsc::channel::<Result<()>>();
     let (stdin_tx, stdin_rx) = std_mpsc::channel::<DispatchEvent>();
+    let (reader_done_tx, reader_done_rx) = std_mpsc::channel::<()>();
 
-    spawn_stdin_reader(ready_tx, stdin_tx)?;
+    spawn_stdin_reader(ready_tx, stdin_tx, reader_done_tx)?;
     // Outer `?` unwraps the channel `RecvError`, inner `?` the reader thread's
     // own result.
     ready_rx.recv()??;
 
-    // Forward stdin events into the dispatcher thread. The forwarder used
-    // to be a tokio task that pushed events into a `tokio::sync::mpsc`
-    // channel; under `current_thread` + `std::future::pending` the
-    // dispatcher never woke up reliably. Sending directly through the
-    // `std::sync::mpsc` channel owned by `rpc::serve` removes that pitfall.
+    // Forward stdin events into the dispatcher thread while preserving order.
     std::thread::Builder::new()
         .name("ninide-forwarder".into())
         .spawn(move || {
@@ -58,24 +55,25 @@ pub async fn run(outbound: std_mpsc::Sender<DispatchEvent>) -> Result<()> {
     // Spawn the stdout writer thread.
     spawn_stdout_writer()?;
 
-    // Block on a sentinel: we don't tear down explicitly; the supervisor
-    // handles process exit when the parent process closes our stdin.
-    std::future::pending::<()>().await;
+    tokio::task::spawn_blocking(move || reader_done_rx.recv())
+        .await
+        .map_err(|error| anyhow!("stdin reader monitor failed: {error}"))?
+        .map_err(|error| anyhow!("stdin reader stopped without signaling completion: {error}"))?;
     Ok(())
 }
 
 fn spawn_stdin_reader(
     ready_tx: std_mpsc::Sender<Result<()>>,
     event_tx: std_mpsc::Sender<DispatchEvent>,
+    done_tx: std_mpsc::Sender<()>,
 ) -> Result<()> {
     thread::Builder::new()
         .name("ninide-stdin".into())
         .spawn(move || {
+            let _done = ReaderDone(done_tx);
             let stdin = io::stdin();
             let mut reader = BufReader::new(stdin.lock());
 
-            // Signal readiness after thread spawn so callers can wire the
-            // outbound channel before the first event arrives.
             // Signal readiness after thread spawn so callers can wire the
             // outbound channel before the first event arrives.
             let _ = ready_tx.send(Ok(()));
@@ -141,7 +139,7 @@ fn spawn_stdin_reader(
 /// to it.
 fn spawn_stdout_writer() -> Result<()> {
     let (tx, rx) = std_mpsc::channel::<Outbound>();
-    thread::Builder::new()
+    let handle = thread::Builder::new()
         .name("ninide-stdout".into())
         .spawn(move || {
             let stdout = io::stdout();
@@ -162,7 +160,16 @@ fn spawn_stdout_writer() -> Result<()> {
         .map_err(|e| anyhow!("failed to spawn stdout writer thread: {e}"))?;
     // Install the channel as the process-wide writer.
     install_stdout_writer(tx);
+    *stdout_thread().lock() = Some(handle);
     Ok(())
+}
+
+struct ReaderDone(std_mpsc::Sender<()>);
+
+impl Drop for ReaderDone {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
 }
 
 enum Outbound {
@@ -172,12 +179,26 @@ enum Outbound {
 
 static STDOUT_TX: std::sync::OnceLock<parking_lot::Mutex<Option<std_mpsc::Sender<Outbound>>>> =
     std::sync::OnceLock::new();
+static STDOUT_THREAD: std::sync::OnceLock<parking_lot::Mutex<Option<JoinHandle<()>>>> =
+    std::sync::OnceLock::new();
 fn stdout_tx() -> &'static parking_lot::Mutex<Option<std_mpsc::Sender<Outbound>>> {
     STDOUT_TX.get_or_init(|| parking_lot::Mutex::new(None))
+}
+fn stdout_thread() -> &'static parking_lot::Mutex<Option<JoinHandle<()>>> {
+    STDOUT_THREAD.get_or_init(|| parking_lot::Mutex::new(None))
 }
 
 fn install_stdout_writer(tx: std_mpsc::Sender<Outbound>) {
     *stdout_tx().lock() = Some(tx);
+}
+
+pub fn shutdown_stdout_writer() {
+    drop(stdout_tx().lock().take());
+    if let Some(handle) = stdout_thread().lock().take() {
+        if handle.join().is_err() {
+            eprintln!("[ninide-host-core] stdout writer thread panicked");
+        }
+    }
 }
 
 /// Public helper for the dispatcher to write a JSON-RPC response.

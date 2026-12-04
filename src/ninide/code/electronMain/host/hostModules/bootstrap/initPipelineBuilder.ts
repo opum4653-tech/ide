@@ -27,34 +27,34 @@ import {
   steer as steerImpl,
   followUp as followUpImpl,
   abort as abortImpl,
-} from "../agentPrompt";
+} from "../agent/agentPrompt";
 import {
   getModel as getModelImpl,
   setModel as setModelImpl,
-} from "../agentModel";
+} from "../agent/agentModel";
 import {
   loadSession as loadSessionImpl,
   listPersistedSessionHeaders as listPersistedSessionHeadersImpl,
   appendPersistedSessionEntries as appendPersistedSessionEntriesImpl,
   appendLifecycleSessionEntry as appendLifecycleSessionEntryImpl,
   persistPiSessionHeader as persistPiSessionHeaderImpl,
-} from "../sessionStore";
-import { listSessions as listSessionsImpl } from "../sessionMetadata";
-import { listAllPiSessions as listAllPiSessionsImpl } from "../piRuntimeFactories";
+} from "../session/sessionStore";
+import { listSessions as listSessionsImpl } from "../session/sessionMetadata";
+import { listAllPiSessions as listAllPiSessionsImpl } from "../plugins/piRuntimeFactories";
 import {
   reserveDeepSeekPreparation as reserveDeepSeekPreparationImpl,
   reserveDeepSeekAgent as reserveDeepSeekAgentImpl,
   createDeepSeekAgent as createDeepSeekAgentImpl,
   resumeDeepSeekAgent as resumeDeepSeekAgentImpl,
 } from "../deepseek/agentRuntime";
-import { createTeamRunner as createTeamRunnerImpl } from "../teamRunner";
+import { createTeamRunner as createTeamRunnerImpl } from "../../subagents/orchestration/team";
 import {
   listSubagentChildren as listSubagentChildrenImpl,
   listRunningTasks as listRunningTasksImpl,
   killTask as killTaskImpl,
-} from "../subagentRuntime";
-import { listCommands as listCommandsImpl } from "../harnessCursors";
-import { listPluginInventory as listPluginInventoryImpl } from "../pluginMutations";
+} from "../../subagents/common/runtime";
+import { listCommands as listCommandsImpl } from "../core/harnessCursors";
+import { listPluginInventory as listPluginInventoryImpl } from "../plugins/pluginMutations";
 import { syncMarketplacePiExtensionStatuses as syncMarketplacePiExtensionStatusesImpl } from "../profile/marketplaceStatus";
 import {
   nativePiResourcePaths as nativePiResourcePathsImpl,
@@ -65,27 +65,27 @@ import {
   createToolRegistry as createToolRegistryImpl,
   createPiRuntime as createPiRuntimeImpl,
   createPiSessionFacade as createPiSessionFacadeImpl,
-} from "../piRuntimeFactories";
-import { refreshPiExtensions as refreshPiExtensionsImpl } from "../piRuntimeRefresh";
+} from "../plugins/piRuntimeFactories";
+import { refreshPiExtensions as refreshPiExtensionsImpl } from "../plugins/piRuntimeRefresh";
 import { startProfileWatchers as startProfileWatchersImpl } from "../profile/watchers";
 import { profileResourceWatchPaths as profileResourceWatchPathsImpl } from "../profile/paths";
-import { scheduleProfileReload as scheduleProfileReloadImpl } from "../profileReloadTransaction";
-import { configurePiExtensions as configurePiExtensionsImpl } from "../piExtensionConfigure";
-import { captureFileSnapshot as captureFileSnapshotImpl } from "../rewindSnapshot";
-import { sessionPresetSelection as sessionPresetSelectionImpl } from "../presetHelpers";
-import { publicQueueItems as publicQueueItemsImpl } from "../sessionQueueItems";
-import { questionAnswer as questionAnswerImpl } from "../dshBridgeHelpers";
+import { scheduleProfileReload as scheduleProfileReloadImpl } from "../plugins/profileReloadTransaction";
+import { configurePiExtensions as configurePiExtensionsImpl } from "../plugins/piExtensionConfigure";
+import { captureFileSnapshot as captureFileSnapshotImpl } from "../session/rewindSnapshot";
+import { sessionPresetSelection as sessionPresetSelectionImpl } from "../agent/presetHelpers";
+import { publicQueueItems as publicQueueItemsImpl } from "../session/sessionQueueItems";
+import { questionAnswer as questionAnswerImpl } from "../core/dshBridgeHelpers";
 
-import { newSession as newSessionImpl } from "../sessionSwap";
-import { mountConfiguredAgentPreset } from "../agentPresetRuntime";
-import { reconcileProfileArtifacts } from "../profileArtifactReconciler";
-import { describeCompatibilityAdapterCommandsMarkdown } from "../../piExtensions";
-import { createNinIDERpcUiContext } from "../../piRpcUiContext";
-import { emitPiSessionEvent } from "../../piEventBridge";
-import { remoteServiceContext, transitionDshGoal, listDshFileReferences } from "../workbenchScope";
-import { eventNamespace, canonicalEventNamespace } from "../pluginEventBus";
+import { newSession as newSessionImpl } from "../session/sessionSwap";
+import { mountConfiguredAgentPreset } from "../agent/agentPresetRuntime";
+import { reconcileProfileArtifacts } from "../plugins/profileArtifactReconciler";
+import { describeCompatibilityAdapterCommandsMarkdown } from "../../pi/piExtensions";
+import { createNinIDERpcUiContext } from "../../pi/piRpcUiContext";
+import { emitPiSessionEvent } from "../../pi/piEventBridge";
+import { remoteServiceContext, transitionDshGoal, listDshFileReferences } from "../permissions/workbenchScope";
+import { eventNamespace, canonicalEventNamespace } from "../plugins/pluginEventBus";
 import { ninIDECapabilityPluginIndex } from "@ninide/bundle-base";
-import * as piResources from "../../piResources";
+import * as piResources from "../../pi/piResources";
 
 export interface InitPipelineClosures {
   state: AgentHostState;
@@ -104,7 +104,7 @@ export interface InitPipelineClosures {
   listPlugins: () => PluginStatus[];
 }
 
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 import type { Context } from "@ninide/cordis";
 import type { ElectronHarnessPluginLoader } from "../profile/loader";
 

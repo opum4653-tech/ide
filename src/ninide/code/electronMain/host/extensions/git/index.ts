@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerGitBranchTools } from "./branches";
 import { registerGitHistoryTools } from "./history";
 import { registerGitStageCommitTools } from "./stageCommit";
@@ -14,7 +15,7 @@ export interface GitExtConfig {
 }
 
 export default function ninIDEGitExt(config: GitExtConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerGitBranchTools(pi, baseCwd);
     registerGitStageCommitTools(pi, baseCwd);

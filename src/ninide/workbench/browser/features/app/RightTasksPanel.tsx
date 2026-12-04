@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, GitFork, Loader2, Plus, Trash2, XCircle } from "lucide-react";
 import { invoke } from "@ninide/platform/electron-api";
 import { useSessionsStore } from "@/stores/sessionsStore";
+import { useSessionStore } from "@ninide/ui-state/session-store";
 import { useSubagentStore } from "@ninide/ui-state/subagent-store";
 
 interface TaskItem {
@@ -30,6 +31,7 @@ export function RightTasksPanel({
   onSelectWorkspace?: (cwd: string) => void;
 }) {
   const sessionId = useSessionsStore((s) => s.currentSessionId);
+  const taskVersion = useSessionStore((s) => s.taskVersion);
   const bySession = useSubagentStore((s) => s.bySession);
   const clearFinished = useSubagentStore((s) => s.clearFinished);
 
@@ -69,7 +71,7 @@ export function RightTasksPanel({
 
   useEffect(() => {
     void loadTasks();
-  }, [loadTasks]);
+  }, [loadTasks, taskVersion]);
 
   useEffect(() => {
     void loadWorktrees();

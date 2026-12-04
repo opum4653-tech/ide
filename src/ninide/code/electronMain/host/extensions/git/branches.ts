@@ -8,6 +8,24 @@ import { resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { runGitCommand } from "./exec";
 
+function assertSafeGitRef(raw: unknown, label: string): string {
+  const value = String(raw ?? "").trim();
+  if (!value) throw new Error(`${label} is required.`);
+  if (
+    value.startsWith("-") ||
+    value.startsWith("/") ||
+    value.endsWith("/") ||
+    value.endsWith(".") ||
+    value.endsWith(".lock") ||
+    /[\s~^:?*\\[\x00-\x1f\x7f]/.test(value) ||
+    value.includes("..") ||
+    value.includes("@{")
+  ) {
+    throw new Error(`Invalid ${label}: '${value}'`);
+  }
+  return value;
+}
+
 export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void {
   registerGuardedTool(pi, {
     name: "gitBranches",
@@ -48,12 +66,12 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
     },
     execute: async (_id, params) => {
       const action = params.action === "delete" ? "delete" : "create";
-      const name = String(params.name).trim();
-      if (!name) throw new Error("Branch name is required.");
+      const name = assertSafeGitRef(params.name, "branch name");
+      const startPoint = params.startPoint ? assertSafeGitRef(params.startPoint, "startPoint") : undefined;
       const args =
         action === "create"
-          ? ["branch", name, ...(params.startPoint ? [String(params.startPoint).trim()] : [])]
-          : ["branch", params.force ? "-D" : "-d", name];
+          ? ["branch", "--", name, ...(startPoint ? [startPoint] : [])]
+          : ["branch", params.force ? "-D" : "-d", "--", name];
       const { stdout, stderr } = await runGitCommand(args, baseCwd);
       const text = [stdout, stderr].filter(Boolean).join("\n") || `${action}d branch '${name}'.`;
       return {
@@ -77,9 +95,8 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       required: ["branch"],
     },
     execute: async (_id, params) => {
-      const branch = String(params.branch).trim();
-      if (!branch) throw new Error("Branch name is required.");
-      const args = ["switch", ...(params.create ? ["-c"] : []), branch];
+      const branch = assertSafeGitRef(params.branch, "branch name");
+      const args = ["switch", ...(params.create ? ["-c"] : []), "--", branch];
       const { stdout, stderr } = await runGitCommand(args, baseCwd);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `Switched to '${branch}'.` }],
@@ -120,16 +137,17 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       const wtPath = resolveToolPath(baseCwd, params.path);
       if (action === "add") {
         const args = ["worktree", "add"];
-        if (params.createBranch && params.branch) args.push("-b", String(params.branch).trim());
-        args.push(wtPath);
-        if (!params.createBranch && params.branch) args.push(String(params.branch).trim());
+        const branchRef = params.branch ? assertSafeGitRef(params.branch, "branch name") : undefined;
+        if (params.createBranch && branchRef) args.push("-b", branchRef);
+        args.push("--", wtPath);
+        if (!params.createBranch && branchRef) args.push(branchRef);
         const { stdout, stderr } = await runGitCommand(args, baseCwd);
         return {
           content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `Added worktree at ${wtPath}` }],
           details: { ok: true, action, path: wtPath },
         };
       }
-      const { stdout, stderr } = await runGitCommand(["worktree", "remove", wtPath], baseCwd);
+      const { stdout, stderr } = await runGitCommand(["worktree", "remove", "--", wtPath], baseCwd);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `Removed worktree ${wtPath}` }],
         details: { ok: true, action, path: wtPath },

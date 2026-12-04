@@ -3,15 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../stateShape";
-import { piHome } from "../hostPaths";
+import type { AgentHostState } from "../core/stateShape";
+import { piHome } from "../core/hostPaths";
 import {
   setProfilePiResourcePaths as setProfilePiResourcePathsImpl,
   refreshMarketplacePiResourcePaths as refreshMarketplacePiResourcePathsImpl,
   profileArtifactModuleUrl as profileArtifactModuleUrlImpl,
   nativePiResourcePaths as nativePiResourcePathsImpl,
 } from "../profile/resourcePaths";
-import { refreshPiExtensions as refreshPiExtensionsImpl } from "../piRuntimeRefresh";
+import { refreshPiExtensions as refreshPiExtensionsImpl } from "../plugins/piRuntimeRefresh";
 import {
   marketplaceArtifactPackagePaths as marketplaceArtifactPackagePathsImpl,
   artifactPackagePaths as artifactPackagePathsImpl,
@@ -22,14 +22,14 @@ import {
   startProfileWatchers as startProfileWatchersImpl,
   stopProfileWatchers as stopProfileWatchersImpl,
 } from "../profile/watchers";
-import { scheduleProfileReload } from "../profileReloadTransaction";
+import { scheduleProfileReload } from "../plugins/profileReloadTransaction";
 import { listProfileRemoteContributions as listProfileRemoteContributionsImpl } from "../surface/profileRemoteContributions";
-import { installDefaultPiPackages as installDefaultPiPackagesImpl } from "../defaultPiPackageInstaller";
+import { installDefaultPiPackages as installDefaultPiPackagesImpl } from "../plugins/defaultPiPackageInstaller";
 import { profilePackages as profilePackagesImpl } from "../profile/unifiedPackages";
 import {
   listAllPiSessions as listAllPiSessionsImpl,
   persistedSessionPath as persistedSessionPathImpl,
-} from "../piRuntimeFactories";
+} from "../plugins/piRuntimeFactories";
 
 export function buildProfileFacade(state: AgentHostState) {
   const profileResourceWatchPathsFn = (): string[] =>

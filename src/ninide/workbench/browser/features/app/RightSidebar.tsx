@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { listenSafe } from "@ninide/platform/electron-api";
 import { Resizable } from "@ninide/ui-primitives";
 import { BrowserPreview, FileTreeView } from "@ninide/ui-workbench";
 import type { WorkspaceInfo } from "@ninide/ui-contract/pi-client";
@@ -57,9 +58,41 @@ export function RightSidebar({
   const [browserUrl, setBrowserUrl] = useState("");
   const [activeTool, setActiveTool] = useState<RightToolTab | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
+  const openRef = useRef(open);
+  const onToggleRef = useRef(onToggle);
+  openRef.current = open;
+  onToggleRef.current = onToggle;
   const openFile = useWorkspaceTabsStore((s) => s.openFile);
   const activeTabId = useWorkspaceTabsStore((s) => s.activeTabId);
   const selectedFilePath = activeTabId?.startsWith("file:") ? activeTabId.slice(5) : undefined;
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    const focusTool = (tool: RightToolTab, url?: string) => {
+      if (url) setBrowserUrl(url);
+      setActiveTool(tool);
+      if (!openRef.current) onToggleRef.current();
+    };
+    const onWindowOpenTool = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tool?: RightToolTab; url?: string }>).detail;
+      focusTool(detail?.tool ?? "browser", detail?.url);
+    };
+    window.addEventListener("ninide:open-right-tool", onWindowOpenTool);
+    void listenSafe<{ url?: string; openSidebar?: boolean; focusOnly?: boolean }>("browser://open-request", (ev) => {
+      if (disposed) return;
+      const targetUrl = !ev.payload?.focusOnly && typeof ev.payload?.url === "string" ? ev.payload.url.trim() : "";
+      focusTool("browser", targetUrl || undefined);
+    }).then((cleanup) => {
+      if (disposed) cleanup?.();
+      else unlisten = cleanup ?? undefined;
+    }).catch(() => {});
+    return () => {
+      disposed = true;
+      window.removeEventListener("ninide:open-right-tool", onWindowOpenTool);
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -93,8 +126,8 @@ export function RightSidebar({
         <Resizable
           edge="left"
           min={260}
-          max={540}
-          defaultWidth={340}
+          max={760}
+          defaultWidth={360}
           storageKey="ninide.rightSidebar.width"
           className="app__right-sidebar-shell app__right-sidebar-shell--open"
           handleClassName="app__right-sidebar-handle"
@@ -105,37 +138,39 @@ export function RightSidebar({
             className="app__right-sidebar app__right-sidebar--open"
             aria-label="Right sidebar"
           >
-            <header className="app__right-sidebar-header">
-              <div className="app__right-sidebar-header-left">
-                {activeTool ? (
-                  <button
-                    type="button"
-                    className="app__right-sidebar-back"
-                    aria-label="Back to Workspace tools"
-                    title="Back to Workspace tools"
-                    onClick={() => setActiveTool(null)}
-                  >
-                    <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                ) : null}
-                <span>
-                  {activeTool
-                    ? getRightToolLabel(activeTool)
-                    : showHomePane
-                      ? "Workspace tools"
-                      : "Conversation tools"}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="app__right-sidebar-close"
-                aria-label="Close right sidebar"
-                title="Close right sidebar"
-                onClick={onToggle}
-              >
-                <X size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </header>
+            {activeTool !== "browser" && (
+              <header className="app__right-sidebar-header">
+                <div className="app__right-sidebar-header-left">
+                  {activeTool ? (
+                    <button
+                      type="button"
+                      className="app__right-sidebar-back"
+                      aria-label="Back to Workspace tools"
+                      title="Back to Workspace tools"
+                      onClick={() => setActiveTool(null)}
+                    >
+                      <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  <span>
+                    {activeTool
+                      ? getRightToolLabel(activeTool)
+                      : showHomePane
+                        ? "Workspace tools"
+                        : "Conversation tools"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="app__right-sidebar-close"
+                  aria-label="Close right sidebar"
+                  title="Close right sidebar"
+                  onClick={onToggle}
+                >
+                  <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </header>
+            )}
 
             {activeTool === null ? (
               <div className="app__right-sidebar-tools">
@@ -158,7 +193,12 @@ export function RightSidebar({
             ) : (
               <div className="app__right-sidebar-content app__right-sidebar-content--full">
                 {activeTool === "browser" && (
-                  <BrowserPreview url={browserUrl} onUrlChange={setBrowserUrl} />
+                  <BrowserPreview
+                    url={browserUrl}
+                    onUrlChange={setBrowserUrl}
+                    onBackToTools={() => setActiveTool(null)}
+                    onClosePanel={onToggle}
+                  />
                 )}
                 {activeTool === "files" && (
                   cwd ? (

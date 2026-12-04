@@ -11,8 +11,8 @@ import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../host/agentHostLog";
-import { routeAutoModel } from "../host/agentModelRoutingBridge";
+} from "../host/core/agentHostLog";
+import { routeAutoModel } from "../host/bridges/agentModelRoutingBridge";
 import { getRustAgentBridge } from "../hostAgent";
 import {
   assertPolicyModelAllowed,
@@ -30,7 +30,7 @@ import type { AgentHostIpcDeps } from "./agentHostDeps";
 const inflightAbortControllers = new Map<string, AbortController>();
 
 const awaitExtensionsBound = async (deps: AgentHostIpcDeps): Promise<void> => {
-  await deps.agentHost.extensionsBound()?.catch(() => undefined);
+  await deps.agentHost.extensionsBound();
 };
 
 async function applyAutoModel(
@@ -52,8 +52,8 @@ async function applyAutoModel(
       ? { input: model.cost.input, output: model.cost.output }
       : undefined,
   }));
-  const contextTokens = agentHost.getSession()
-    ? agentHost.getSessionStats().inputTokens ?? 0
+  const contextTokens = agentHost.getSession(sessionId)
+    ? agentHost.getSessionStats(sessionId).inputTokens ?? 0
     : 0;
   const current = agentHost.getModel();
   const route = await routeAutoModel({
@@ -99,7 +99,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     try {
       const rustBridge = process.env.NINIDE_USE_RUST_AGENT === "1" ? getRustAgentBridge() : null;
       if (rustBridge) {
-        const wsRoot = (agentHost.getSession() as { cwd?: string } | undefined)?.cwd ?? process.cwd();
+        const wsRoot = (agentHost.getSession() as { cwd?: string } | undefined)?.cwd ?? agentHost.getCwd();
         await rustBridge.prompt({
           sessionId: activeSessionId ?? key,
           workspaceRoot: wsRoot,
@@ -227,7 +227,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     try {
       await awaitExtensionsBound(deps);
       const customInstructions = payload.customInstructions === undefined ? undefined : optionalString(payload.customInstructions, "customInstructions");
-      const result = await agentHost.compact(customInstructions);
+      const result = await agentHost.compact(customInstructions, sessionId);
       hostDispatched("agent:compact", traceId, sessionId);
       return { ok: true, result };
     } catch (err) {
@@ -243,7 +243,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-auto-compaction", traceId, sessionId);
     try {
-      agentHost.setAutoCompaction(requiredBoolean(payload.enabled, "enabled"));
+      agentHost.setAutoCompaction(requiredBoolean(payload.enabled, "enabled"), sessionId);
       hostDispatched("agent:set-auto-compaction", traceId, sessionId);
       return { ok: true, enabled: requiredBoolean(payload.enabled, "enabled") };
     } catch (err) {
@@ -259,7 +259,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-auto-retry", traceId, sessionId);
     try {
-      agentHost.setAutoRetry(requiredBoolean(payload.enabled, "enabled"));
+      agentHost.setAutoRetry(requiredBoolean(payload.enabled, "enabled"), sessionId);
       hostDispatched("agent:set-auto-retry", traceId, sessionId);
       return { ok: true, enabled: requiredBoolean(payload.enabled, "enabled") };
     } catch (err) {
@@ -275,7 +275,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:abort-retry", traceId, sessionId);
     try {
-      agentHost.abortRetry();
+      agentHost.abortRetry(sessionId);
       hostDispatched("agent:abort-retry", traceId, sessionId);
       return { ok: true };
     } catch (err) {
@@ -291,7 +291,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:abort-bash", traceId, sessionId);
     try {
-      agentHost.abortBash();
+      agentHost.abortBash(sessionId);
       hostDispatched("agent:abort-bash", traceId, sessionId);
       return { ok: true };
     } catch (err) {
@@ -307,7 +307,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-steering-mode", traceId, sessionId);
     try {
-      agentHost.setSteeringMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time");
+      agentHost.setSteeringMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time", sessionId);
       hostDispatched("agent:set-steering-mode", traceId, sessionId);
       return { ok: true, mode: payload.mode };
     } catch (err) {
@@ -323,7 +323,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-follow-up-mode", traceId, sessionId);
     try {
-      agentHost.setFollowUpMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time");
+      agentHost.setFollowUpMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time", sessionId);
       hostDispatched("agent:set-follow-up-mode", traceId, sessionId);
       return { ok: true, mode: payload.mode };
     } catch (err) {
@@ -340,7 +340,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const entryId = requiredString(payload.entryId, "entryId");
     hostReceived("agent:fork-session", traceId, sessionId);
     try {
-      const result = await agentHost.forkSession(entryId);
+      const result = await agentHost.forkSession(entryId, sessionId);
       hostDispatched("agent:fork-session", traceId, sessionId);
       return result;
     } catch (err) {
@@ -419,7 +419,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const mode = publicPermissionMode(payload.mode, "mode");
     hostReceived("agent:set-permission-mode", traceId, sessionId);
     try {
-      const handlers = (await import("../host/agentPermissionBridge")).agentPermissionBridge;
+      const handlers = (await import("../host/bridges/agentPermissionBridge")).agentPermissionBridge;
        
       handlers.writeMode(mode as never);
       hostDispatched("agent:set-permission-mode", traceId, sessionId);

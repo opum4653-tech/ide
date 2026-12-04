@@ -4,248 +4,63 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { app, safeStorage, shell } from "electron";
-import { readFile, rm } from "node:fs/promises";
-import { createPublicKey, createVerify } from "node:crypto";
-import { join } from "node:path";
-import { openStorageSync, SettingsDocumentStore } from "@ninide/storage";
 import {
-  buildAuthorizationUrl,
-  decodeJwtPayload,
-  decodeJwtHeader,
+  authorizeCasdoorTenant,
+  buildCasdoorTenantContext,
+  casdoorTenantMembership,
   generatePkceS256,
   generateState,
   isCasdoorCallbackUrl,
-  joseEcdsaSignatureToDer,
   parseAuthCallback,
-  validateIdTokenClaims,
+  buildAuthorizationUrl,
+  type CasdoorAuthorizationDecision,
+  type CasdoorAuthorizationRequirement,
+  type CasdoorCapability,
+  type CasdoorIdentity,
+  type CasdoorLifecycleKind,
+  type CasdoorLoginCapabilities,
+  type CasdoorResourceAuthorizationRequest,
   type OidcConfig,
   type TokenResponse,
 } from "@ninide/auth-casdoor";
-import { mergeCasdoorClaims, normalizeCasdoorClaims, restrictCasdoorClaimsFromUserinfo, type CasdoorCapability, type CasdoorIdentity } from "@ninide/auth-casdoor";
-import { authorizeCasdoorTenant, buildCasdoorTenantContext, casdoorTenantMembership, type CasdoorAuthorizationDecision, type CasdoorAuthorizationRequirement, type CasdoorResourceAuthorizationRequest } from "@ninide/auth-casdoor";
 import { casdoorAudit } from "./casdoorAudit";
-import { casdoorCapabilityError, deriveCasdoorLoginCapabilities, type CasdoorApplicationLoginInfo, type CasdoorLoginCapabilities } from "@ninide/auth-casdoor";
-import type { CasdoorLifecycleKind } from "@ninide/auth-casdoor";
+import {
+  buildDefaultCasdoorConfig,
+  clearPersistedSession,
+  firstText,
+  FLOW_TIMEOUT_MS,
+  isValidRedirectUri,
+  loadCasdoorAuthConfig,
+  LOGIN_CAPABILITIES_TTL_MS,
+  parseHttpUrl,
+  readPersistedSession,
+  resetAuthSettingsStoreForTests,
+  writePersistedConfig,
+  writePersistedSession,
+  type CasdoorAuthConfig,
+  type CasdoorEndpoints,
+  type CasdoorSessionView,
+  type PendingFlow,
+  type PersistedConfig,
+  type PersistedSession,
+  type WeKnoraExchangeToken,
+} from "./casdoorAuthStore";
+import {
+  discoverCasdoorEndpoints,
+  exchangeCasdoorAuthorizationCode,
+  fetchCasdoorWithTimeout,
+  probeCasdoorLoginCapabilities,
+  refreshWeKnoraToken,
+  requestWeKnoraExchangeToken,
+  resolveCasdoorIdentityFromToken,
+} from "./casdoorAuthToken";
+import {
+  enforceRemoteCasdoorResource,
+  evaluateAuthorizationDecision,
+  throwCasdoorAuthorizationError,
+} from "./casdoorAuthPolicy";
 
-const CASDOOR_PROFILES = {
-   
-  dev: {
-    issuer: "",
-    clientId: "",
-    redirectUri: "casdoor://localhost/callback",
-  },
-   
-  selfHosted: {
-    issuer: "",
-    clientId: "",
-    redirectUri: "casdoor://localhost/callback",
-  },
-} as const;
-
-type CasdoorProfileName = keyof typeof CASDOOR_PROFILES;
-
-function resolveCasdoorProfile(): CasdoorProfileName {
-  const raw = process.env.NINIDE_CASDOOR_PROFILE;
-  if (raw === "dev" || raw === "selfHosted") return raw;
-   
-  if (process.env.NODE_ENV === "production") return "selfHosted";
-  return "dev";
-}
-
-const CASDOOR_PROFILE = CASDOOR_PROFILES[resolveCasdoorProfile()];
-const DEFAULT_ISSUER = CASDOOR_PROFILE.issuer;
-const DEFAULT_CLIENT_ID = CASDOOR_PROFILE.clientId;
-const DEFAULT_REDIRECT_URI = CASDOOR_PROFILE.redirectUri;
-const SESSION_FILE = "casdoor-session.json";
-const CONFIG_FILE = "casdoor-config.json";
-const CONFIG_NAMESPACE = "casdoor:config";
-const SESSION_NAMESPACE = "casdoor:session";
-const SESSION_STORAGE_APP_VERSION = "ninide-casdoor-auth";
-const LEGACY_CONFIG_FILE = "casdoor-config.json";
-const LEGACY_SESSION_FILE = "casdoor-session.json";
-
-let authSettingsStore: SettingsDocumentStore | null = null;
-
-function authStoragePath(): string {
-  return join(app.getPath("userData"), "ninide.sqlite");
-}
-
-function openAuthSettingsStore(): SettingsDocumentStore {
-  if (authSettingsStore) return authSettingsStore;
-  const opened = openStorageSync({ filePath: authStoragePath(), appVersion: SESSION_STORAGE_APP_VERSION });
-  authSettingsStore = new SettingsDocumentStore(opened.driver);
-  return authSettingsStore;
-}
-
-export function resetAuthSettingsStoreForTests(): void {
-  authSettingsStore = null;
-}
-const FLOW_TIMEOUT_MS = 10 * 60_000;
-const EXPIRY_SKEW_SECONDS = 60;
-const NETWORK_TIMEOUT_MS = 15_000;
-const LOGIN_CAPABILITIES_TTL_MS = 60_000;
-
-type CasdoorEndpoints = {
-  issuer?: string;
-  authorization_endpoint: string;
-  token_endpoint: string;
-  userinfo_endpoint?: string;
-  end_session_endpoint?: string;
-  introspection_endpoint?: string;
-  jwks_uri?: string;
-};
-
-export interface CasdoorAuthConfig {
-  issuer: string;
-  clientId: string;
-  redirectUri: string;
-  scope: string;
-  smsProviderHint: string;
-  wechatProviderHint: string;
-  managementUrl: string;
-  enforcerId?: string;
-  configured: boolean;
-  reason?: string;
-}
-
-export interface CasdoorSessionView {
-  status: "signed_out" | "signed_in" | "configuration_needed" | "error";
-  config: CasdoorAuthConfig;
-  identity: CasdoorIdentity | null;
-  expiresAt?: number;
-  provider?: string;
-  pendingProvider?: string;
-  error?: string;
-  tenantContext: ReturnType<typeof buildCasdoorTenantContext>;
-}
-
-export interface WeKnoraExchangeToken {
-  accessToken: string;
-  tokenType: "Bearer";
-  expiresIn: number;
-  audience: string;
-  tenantId: string;
-}
-
-type PersistedConfig = Partial<Omit<CasdoorAuthConfig, "configured" | "reason">>;
-type PersistedSession = { refreshToken: string; expiresAt?: number; provider?: string; activeTenantId?: string };
-type PendingFlow = { state: string; nonce: string; verifier: string; provider?: string; expiresAt: number; endpoints: CasdoorEndpoints; config: OidcConfig };
-
-function trimSlash(value: string): string {
-  return value.replace(/\/+$/, "");
-}
-
-function firstText(...values: unknown[]): string | undefined {
-  return values.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim();
-}
-
-function parseHttpUrl(value: string): URL | null {
-  try {
-    const url = new URL(value);
-    return /^https?:$/i.test(url.protocol) && !url.username && !url.password ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-function isValidRedirectUri(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol.toLowerCase() === "casdoor:"
-      && url.hostname.toLowerCase() === "localhost"
-      && !url.port
-      && !url.username
-      && !url.password
-      && url.pathname === "/callback"
-      && !url.search
-      && !url.hash;
-  } catch {
-    return false;
-  }
-}
-
-function safeJsonParse<T>(value: string | undefined): T | null {
-  try {
-    return value ? JSON.parse(value) as T : null;
-  } catch {
-    return null;
-  }
-}
-
-function legacyConfigPath(): string {
-  return join(app.getPath("userData"), LEGACY_CONFIG_FILE);
-}
-
-function legacySessionPath(): string {
-  return join(app.getPath("userData"), LEGACY_SESSION_FILE);
-}
-
-async function readPersistedConfig(): Promise<PersistedConfig | null> {
-  const store = openAuthSettingsStore();
-  const stored = store.get(CONFIG_NAMESPACE);
-  if (stored && typeof stored === "object" && Object.keys(stored).length > 0) {
-    return stored as PersistedConfig;
-  }
-  let raw: string;
-  try {
-    raw = await readFile(legacyConfigPath(), "utf8");
-  } catch {
-    return null;  
-  }
-  try {
-    const parsed = safeJsonParse<PersistedConfig>(raw);
-    if (parsed) {
-      store.set(CONFIG_NAMESPACE, parsed as Record<string, unknown>);
-      try { await rm(legacyConfigPath(), { force: true }); } catch {   }
-    } else {
-      try { await rm(legacyConfigPath(), { force: true }); } catch {   }
-    }
-    return parsed;
-  } catch {
-    try { await rm(legacyConfigPath(), { force: true }); } catch {   }
-    return null;
-  }
-}
-
-function writePersistedConfig(next: PersistedConfig): void {
-  openAuthSettingsStore().set(CONFIG_NAMESPACE, next as Record<string, unknown>);
-}
-
-async function readPersistedSession(): Promise<PersistedSession | null> {
-  const store = openAuthSettingsStore();
-  const stored = store.get(SESSION_NAMESPACE);
-  if (stored && typeof stored === "object" && Object.keys(stored).length > 0) {
-    return stored as unknown as PersistedSession;
-  }
-  let raw: string;
-  try {
-    raw = await readFile(legacySessionPath(), "utf8");
-  } catch {
-    return null;  
-  }
-  try {
-    const parsed = safeJsonParse<PersistedSession>(raw);
-    if (parsed && typeof parsed.refreshToken === "string" && parsed.refreshToken.length > 0) {
-      store.set(SESSION_NAMESPACE, parsed as unknown as Record<string, unknown>);
-      try { await rm(legacySessionPath(), { force: true }); } catch {   }
-    } else {
-      try { await rm(legacySessionPath(), { force: true }); } catch {   }
-    }
-    return parsed;
-  } catch {
-    try { await rm(legacySessionPath(), { force: true }); } catch {   }
-    return null;
-  }
-}
-
-function writePersistedSession(data: PersistedSession): void {
-  openAuthSettingsStore().set(SESSION_NAMESPACE, data as unknown as Record<string, unknown>);
-}
-
-async function clearPersistedSession(): Promise<void> {
-  openAuthSettingsStore().delete(SESSION_NAMESPACE);
-  try { await rm(legacySessionPath(), { force: true }); } catch {   }
-}
+export { resetAuthSettingsStoreForTests, type CasdoorAuthConfig, type CasdoorSessionView, type WeKnoraExchangeToken };
 
 export class CasdoorAuthService {
   private readonly pending = new Map<string, PendingFlow>();
@@ -259,13 +74,12 @@ export class CasdoorAuthService {
   private refreshToken: string | null = null;
   private activeTenantId: string | undefined;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
-   
   private refreshPromise: Promise<CasdoorSessionView> | null = null;
   private loginCapabilities: CasdoorLoginCapabilities | null = null;
   private statusListener: ((kind: CasdoorLifecycleKind) => void) | null = null;
 
   constructor() {
-    this.config = this.defaultConfig();
+    this.config = buildDefaultCasdoorConfig();
   }
 
   setStatusListener(listener: ((kind: CasdoorLifecycleKind) => void) | null): void {
@@ -274,66 +88,6 @@ export class CasdoorAuthService {
 
   private notifyStatusChange(kind: CasdoorLifecycleKind = "state-change"): void {
     this.statusListener?.(kind);
-  }
-
-  private userDataPath(file: string): string {
-    return join(app.getPath("userData"), file);
-  }
-
-  private async readConfig(): Promise<CasdoorAuthConfig> {
-    const environment: PersistedConfig = {
-      issuer: process.env.NINIDE_CASDOOR_ISSUER,
-      clientId: process.env.NINIDE_CASDOOR_CLIENT_ID,
-      redirectUri: process.env.NINIDE_CASDOOR_REDIRECT_URI,
-      scope: process.env.NINIDE_CASDOOR_SCOPE,
-      smsProviderHint: process.env.NINIDE_CASDOOR_SMS_HINT,
-      wechatProviderHint: process.env.NINIDE_CASDOOR_WECHAT_HINT,
-      managementUrl: process.env.NINIDE_CASDOOR_MANAGEMENT_URL,
-      enforcerId: process.env.NINIDE_CASDOOR_ENFORCER_ID,
-    };
-    const persisted = await readPersistedConfig();
-    const issuer = trimSlash(firstText(environment.issuer, persisted?.issuer, DEFAULT_ISSUER) ?? DEFAULT_ISSUER);
-    const clientId = firstText(environment.clientId, persisted?.clientId, DEFAULT_CLIENT_ID) ?? DEFAULT_CLIENT_ID;
-    const redirectUri = firstText(environment.redirectUri, persisted?.redirectUri, DEFAULT_REDIRECT_URI) ?? DEFAULT_REDIRECT_URI;
-    const scope = firstText(environment.scope, persisted?.scope, "openid profile email phone offline_access") ?? "openid profile email phone offline_access";
-    const smsProviderHint = firstText(environment.smsProviderHint, persisted?.smsProviderHint, "Verification code") ?? "Verification code";
-    const wechatProviderHint = firstText(environment.wechatProviderHint, persisted?.wechatProviderHint, "Wechat") ?? "Wechat";
-    const managementUrl = firstText(environment.managementUrl, persisted?.managementUrl, `${issuer}/`) ?? `${issuer}/`;
-    const enforcerId = firstText(environment.enforcerId, persisted?.enforcerId);
-    const issuerUrl = parseHttpUrl(issuer);
-    const managementUrlObject = parseHttpUrl(managementUrl);
-    const configured = Boolean(clientId && scope.split(/\s+/).includes("openid") && issuerUrl && !issuerUrl.search && !issuerUrl.hash && isValidRedirectUri(redirectUri) && managementUrlObject && !managementUrlObject.search && !managementUrlObject.hash && managementUrlObject.origin === issuerUrl.origin);
-    return {
-      issuer,
-      clientId,
-      redirectUri,
-      scope,
-      smsProviderHint,
-      wechatProviderHint,
-      managementUrl,
-      ...(enforcerId ? { enforcerId } : {}),
-      configured,
-      reason: configured ? undefined : "Invalid Casdoor configuration: check issuer, client ID, management URL, and casdoor://localhost/callback",
-    };
-  }
-
-  private defaultConfig(): CasdoorAuthConfig {
-    const issuer = DEFAULT_ISSUER;
-    return {
-      issuer,
-      clientId: DEFAULT_CLIENT_ID,
-      redirectUri: DEFAULT_REDIRECT_URI,
-      scope: "openid profile email phone offline_access",
-      smsProviderHint: "Verification code",
-      wechatProviderHint: "Wechat",
-      managementUrl: `${issuer}/`,
-      configured: false,
-      reason: "Configure a Casdoor client ID via Account settings or NINIDE_CASDOOR_CLIENT_ID",
-    };
-  }
-
-  private async fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    return fetch(input, { ...init, signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) });
   }
 
   private installProtocolRegistration(): void {
@@ -345,7 +99,7 @@ export class CasdoorAuthService {
   }
 
   async init(): Promise<void> {
-    this.config = await this.readConfig();
+    this.config = await loadCasdoorAuthConfig();
     this.loginCapabilities = null;
     this.installProtocolRegistration();
     if (this.config.configured) await this.loadPersistedSession();
@@ -370,12 +124,17 @@ export class CasdoorAuthService {
     const issuerUrl = parseHttpUrl(String(next.issuer ?? ""));
     const managementUrl = parseHttpUrl(String(next.managementUrl ?? ""));
     const scope = String(next.scope ?? "").trim();
-    if (!next.clientId?.trim() || !scope.split(/\s+/).includes("openid") || !issuerUrl || issuerUrl.search || issuerUrl.hash || !isValidRedirectUri(String(next.redirectUri ?? "")) || !managementUrl || managementUrl.search || managementUrl.hash || managementUrl.origin !== issuerUrl.origin) {
+    if (
+      !next.clientId?.trim() || !scope.split(/\s+/).includes("openid")
+      || !issuerUrl || issuerUrl.search || issuerUrl.hash
+      || !isValidRedirectUri(String(next.redirectUri ?? ""))
+      || !managementUrl || managementUrl.search || managementUrl.hash || managementUrl.origin !== issuerUrl.origin
+    ) {
       throw new Error("Invalid Casdoor configuration: issuer, client ID, management URL, and redirect URI must be valid and share the same origin");
     }
     const configChanged = next.issuer !== this.config.issuer || next.clientId !== this.config.clientId || next.redirectUri !== this.config.redirectUri;
     writePersistedConfig(next);
-    this.config = await this.readConfig();
+    this.config = await loadCasdoorAuthConfig();
     this.endpoints = null;
     this.loginCapabilities = null;
     this.lastError = undefined;
@@ -386,21 +145,7 @@ export class CasdoorAuthService {
 
   private async discover(): Promise<CasdoorEndpoints> {
     if (this.endpoints) return this.endpoints;
-    const response = await this.fetchWithTimeout(`${this.config.issuer}/.well-known/openid-configuration`);
-    if (!response.ok) throw new Error(`Casdoor discovery failed (${response.status})`);
-    const json = await response.json() as Partial<CasdoorEndpoints>;
-    if (!json.authorization_endpoint || !json.token_endpoint) throw new Error("Casdoor discovery lacks OAuth endpoints");
-    const issuerUrl = parseHttpUrl(this.config.issuer);
-    if (!issuerUrl) throw new Error("Invalid Casdoor issuer URL");
-    if (typeof json.issuer !== "string" || trimSlash(json.issuer) !== this.config.issuer) {
-      throw new Error("Casdoor discovery issuer does not match configuration");
-    }
-    for (const endpoint of [json.authorization_endpoint, json.token_endpoint, json.userinfo_endpoint, json.end_session_endpoint, json.introspection_endpoint, json.jwks_uri]) {
-      if (!endpoint) continue;
-      const endpointUrl = parseHttpUrl(endpoint);
-      if (!endpointUrl || endpointUrl.origin !== issuerUrl.origin) throw new Error("Casdoor discovery returned an untrusted endpoint");
-    }
-    this.endpoints = json as CasdoorEndpoints;
+    this.endpoints = await discoverCasdoorEndpoints(this.config.issuer);
     return this.endpoints;
   }
 
@@ -415,9 +160,7 @@ export class CasdoorAuthService {
     if (!this.config.configured) return { ok: false, error: this.config.reason ?? "Casdoor is not configured" };
     try {
       const capabilities = await this.getLoginCapabilities();
-      const capability = provider === "default"
-        ? capabilities.enterprise
-        : provider === "sms" ? capabilities.sms : capabilities.wechat;
+      const capability = provider === "default" ? capabilities.enterprise : provider === "sms" ? capabilities.sms : capabilities.wechat;
       if (!capability.enabled) throw new Error(capability.reason ?? `Casdoor ${provider} login is not configured`);
       const endpoints = await this.discover();
       const verifier = generateState(48);
@@ -448,30 +191,12 @@ export class CasdoorAuthService {
   }
 
   async getLoginCapabilities(): Promise<CasdoorLoginCapabilities> {
-    if (!this.config.configured) return casdoorCapabilityError(this.config.reason ?? "Casdoor is not configured");
-    if (this.loginCapabilities && Date.now() - this.loginCapabilities.checkedAt < LOGIN_CAPABILITIES_TTL_MS) return this.loginCapabilities;
-    try {
-      const query = new URLSearchParams({
-        clientId: this.config.clientId,
-        responseType: "code",
-        redirectUri: this.config.redirectUri,
-        type: "code",
-        scope: this.config.scope,
-        state: "ninide-capability-probe",
-        nonce: "ninide-capability-probe",
-        code_challenge_method: "S256",
-        code_challenge: "ninide-capability-probe",
-      });
-      const response = await this.fetchWithTimeout(`${this.config.issuer}/api/get-app-login?${query.toString()}`);
-      const payload = await response.json().catch(() => null) as { status?: string; msg?: string; data?: CasdoorApplicationLoginInfo } | null;
-      if (!response.ok || payload?.status === "error" || !payload?.data) {
-        throw new Error(payload?.msg || `Casdoor login capability probe failed (${response.status})`);
-      }
-      this.loginCapabilities = deriveCasdoorLoginCapabilities(payload.data, this.config.redirectUri);
+    if (this.loginCapabilities && Date.now() - this.loginCapabilities.checkedAt < LOGIN_CAPABILITIES_TTL_MS) {
       return this.loginCapabilities;
-    } catch (error) {
-      return casdoorCapabilityError(error instanceof Error ? error.message : String(error));
     }
+    const { capabilities, cacheable } = await probeCasdoorLoginCapabilities(this.config);
+    if (cacheable) this.loginCapabilities = capabilities;
+    return capabilities;
   }
 
   async handleCallback(callbackUrl: string): Promise<void> {
@@ -494,8 +219,8 @@ export class CasdoorAuthService {
     }
     try {
       if (!isCasdoorCallbackUrl(callbackUrl, flow.config.redirectUri)) throw new Error("Login callback URL mismatch");
-      const token = await this.exchangeCode(flow, callback.code);
-      const identity = await this.identityFromToken(flow.endpoints, token, flow.provider, flow.nonce);
+      const token = await exchangeCasdoorAuthorizationCode(flow, callback.code);
+      const identity = await resolveCasdoorIdentityFromToken(this.config, flow.endpoints, token, flow.provider, flow.nonce);
       this.identity = identity;
       this.accessToken = token.accessToken;
       this.refreshToken = token.refreshToken ?? null;
@@ -514,112 +239,17 @@ export class CasdoorAuthService {
     }
   }
 
-  private async exchangeCode(flow: PendingFlow, code: string): Promise<TokenResponse> {
-    const body = new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: flow.config.clientId,
-      redirect_uri: flow.config.redirectUri,
-      code,
-      code_verifier: flow.verifier,
-    });
-    const secret = process.env.NINIDE_CASDOOR_CLIENT_SECRET;
-    if (secret) body.set("client_secret", secret);
-    const response = await this.fetchWithTimeout(flow.endpoints.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
-    const json = await response.json().catch(() => null) as Record<string, unknown> | null;
-    if (!response.ok || !json || typeof json.access_token !== "string") throw new Error(String(json?.error_description ?? json?.error ?? `Casdoor token exchange failed (${response.status})`));
-    return { accessToken: json.access_token, refreshToken: typeof json.refresh_token === "string" ? json.refresh_token : undefined, idToken: typeof json.id_token === "string" ? json.id_token : undefined, tokenType: typeof json.token_type === "string" ? json.token_type : undefined, expiresIn: typeof json.expires_in === "number" ? json.expires_in : undefined };
-  }
-
-  private async fetchUserinfo(endpoint: string, accessToken: string): Promise<Record<string, unknown>> {
-    const response = await this.fetchWithTimeout(endpoint, { headers: { authorization: `Bearer ${accessToken}` } });
-    if (!response.ok) throw new Error(`Casdoor userinfo failed (${response.status})`);
-    const json = await response.json() as Record<string, unknown>;
-    if (json.data && typeof json.data === "object") return json.data as Record<string, unknown>;
-    return json;
-  }
-
-  private async identityFromToken(
-    endpoints: CasdoorEndpoints,
-    token: TokenResponse,
-    provider?: string,
-    nonce?: string,
-    requireIdToken = true,
-    trustedIdentity?: CasdoorIdentity | null,
-  ): Promise<CasdoorIdentity> {
-    let claims: Record<string, unknown> = {};
-    if (token.idToken) {
-      const decoded = decodeJwtPayload(token.idToken);
-      if (!decoded) throw new Error("Failed to parse Casdoor ID token");
-      await this.validateJwtSignature(token.idToken, endpoints);
-      const validation = validateIdTokenClaims(decoded, {
-        issuer: this.config.issuer,
-        clientId: this.config.clientId,
-        nonce,
-      });
-      if (!validation.ok) throw new Error(`ID token validation failed: ${validation.reason}`);
-      claims = decoded;
-    } else if (requireIdToken) {
-      throw new Error("Casdoor did not return an ID token");
-    }
-    const userinfo = endpoints.userinfo_endpoint ? await this.fetchUserinfo(endpoints.userinfo_endpoint, token.accessToken) : {};
-    if (!token.idToken && trustedIdentity) {
-      claims = {
-        sub: trustedIdentity.subject,
-        owner: trustedIdentity.owner,
-        organization: trustedIdentity.organization,
-        organizations: trustedIdentity.organizations,
-        roles: trustedIdentity.roles,
-        permissions: trustedIdentity.permissions,
-        groups: trustedIdentity.groups,
-        capabilities: trustedIdentity.capabilities,
-        isAdmin: trustedIdentity.isAdmin,
-        isForbidden: trustedIdentity.isForbidden,
-        isDeleted: trustedIdentity.isDeleted,
-      };
-    }
-    const mergedClaims = trustedIdentity
-      ? restrictCasdoorClaimsFromUserinfo(claims, userinfo)
-      : token.idToken
-        ? mergeCasdoorClaims(claims, userinfo)
-        : userinfo;
-    const identity = normalizeCasdoorClaims(mergedClaims, provider);
-    if (!identity.subject) throw new Error("Casdoor userinfo is missing subject");
-    if (identity.isForbidden) throw new Error("Casdoor account has been disabled");
-    if (identity.isDeleted) throw new Error("Casdoor account has been deleted");
-    return identity;
-  }
-
-  private async validateJwtSignature(token: string, endpoints: CasdoorEndpoints): Promise<void> {
-    const header = decodeJwtHeader(token);
-    if (!header?.alg || !header.kid) throw new Error("ID token is missing signature metadata");
-    if (!["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"].includes(header.alg)) throw new Error(`Unsupported ID token signing algorithm: ${header.alg}`);
-    const jwksUrl = endpoints.jwks_uri ?? `${this.config.issuer}/.well-known/jwks`;
-    const response = await this.fetchWithTimeout(jwksUrl);
-    if (!response.ok) throw new Error(`Casdoor JWKS request failed (${response.status})`);
-    const payload = await response.json() as { keys?: Array<Record<string, unknown>> };
-    const jwk = payload.keys?.find((key) => key.kid === header.kid);
-    if (!jwk) throw new Error("No matching Casdoor JWKS key found");
-    const parts = token.split(".");
-    const signature = Buffer.from(parts[2].replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (parts[2].length % 4)) % 4), "base64");
-    const hashAlgorithm = ({
-      RS256: "RSA-SHA256", RS384: "RSA-SHA384", RS512: "RSA-SHA512",
-      ES256: "SHA256", ES384: "SHA384", ES512: "SHA512",
-    } as Record<string, string>)[header.alg];
-    if (!hashAlgorithm) throw new Error(`Unsupported ID token signing algorithm: ${header.alg}`);
-    const verificationSignature = header.alg.startsWith("ES") ? joseEcdsaSignatureToDer(signature) : signature;
-    if (!verificationSignature) throw new Error("Invalid ID token ECDSA signature format");
-    const verifier = createVerify(hashAlgorithm);
-    verifier.update(`${parts[0]}.${parts[1]}`);
-    verifier.end();
-    if (!verifier.verify({ key: createPublicKey({ key: jwk as never, format: "jwk" }), dsaEncoding: "der" }, verificationSignature)) throw new Error("ID token signature verification failed");
-  }
-
   private async persistSession(): Promise<void> {
     if (!this.refreshToken || !safeStorage.isEncryptionAvailable()) {
       await clearPersistedSession();
       return;
     }
-    const data: PersistedSession = { refreshToken: safeStorage.encryptString(this.refreshToken).toString("base64"), expiresAt: this.expiresAt, provider: this.provider, activeTenantId: this.activeTenantId };
+    const data: PersistedSession = {
+      refreshToken: safeStorage.encryptString(this.refreshToken).toString("base64"),
+      expiresAt: this.expiresAt,
+      provider: this.provider,
+      activeTenantId: this.activeTenantId,
+    };
     writePersistedSession(data);
   }
 
@@ -654,7 +284,7 @@ export class CasdoorAuthService {
       const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: this.refreshToken, client_id: this.config.clientId });
       const secret = process.env.NINIDE_CASDOOR_CLIENT_SECRET;
       if (secret) body.set("client_secret", secret);
-      const response = await this.fetchWithTimeout(endpoints.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
+      const response = await fetchCasdoorWithTimeout(endpoints.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
       const json = await response.json().catch(() => null) as Record<string, unknown> | null;
       if (!response.ok || !json || typeof json.access_token !== "string") throw new Error("Casdoor session refresh failed");
       const token: TokenResponse = {
@@ -663,7 +293,7 @@ export class CasdoorAuthService {
         idToken: typeof json.id_token === "string" ? json.id_token : undefined,
         expiresIn: typeof json.expires_in === "number" ? json.expires_in : undefined,
       };
-      const identity = await this.identityFromToken(endpoints, token, this.provider, undefined, false, this.identity);
+      const identity = await resolveCasdoorIdentityFromToken(this.config, endpoints, token, this.provider, undefined, false, this.identity);
       if (previousTenantId && !casdoorTenantMembership(identity, previousTenantId)) throw new Error("Current Casdoor tenant membership is no longer valid");
       this.identity = identity;
       this.activeTenantId = buildCasdoorTenantContext(identity, this.activeTenantId).activeTenantId;
@@ -688,7 +318,7 @@ export class CasdoorAuthService {
     try {
       const previousTenantId = this.activeTenantId;
       const endpoints = await this.discover();
-      const identity = await this.identityFromToken(endpoints, { accessToken: this.accessToken }, this.provider, undefined, false, this.identity);
+      const identity = await resolveCasdoorIdentityFromToken(this.config, endpoints, { accessToken: this.accessToken }, this.provider, undefined, false, this.identity);
       if (previousTenantId && !casdoorTenantMembership(identity, previousTenantId)) throw new Error("Current Casdoor tenant membership is no longer valid");
       this.identity = identity;
       this.activeTenantId = buildCasdoorTenantContext(identity, this.activeTenantId).activeTenantId;
@@ -759,15 +389,7 @@ export class CasdoorAuthService {
   assertCapability(capability: CasdoorCapability, message = `Current account lacks ${capability} permission`): void {
     if (!this.config.configured) return;
     const decision = this.authorizationDecision({ capability });
-    if (!decision.allowed) {
-      const error = new Error(`${decision.code}: ${message}`) as Error & { code?: string; reason?: string; tenantId?: string; subject?: string };
-      error.name = "CasdoorAuthorizationError";
-      error.code = decision.code;
-      error.reason = decision.reason;
-      error.tenantId = decision.tenantId;
-      error.subject = decision.subject;
-      throw error;
-    }
+    if (!decision.allowed) throwCasdoorAuthorizationError(decision, message, false);
   }
 
   authorize(requirement: CasdoorAuthorizationRequirement): boolean {
@@ -775,38 +397,13 @@ export class CasdoorAuthService {
   }
 
   authorizationDecision(requirement: CasdoorAuthorizationRequirement): CasdoorAuthorizationDecision {
-    const status = this.status();
-    const decision = authorizeCasdoorTenant(status.identity, status.tenantContext.activeTenantId, requirement);
-    const resource = "resource" in requirement ? requirement.resource : undefined;
-    const action = "resource" in requirement ? requirement.action : "check";
-    void casdoorAudit.record({
-      event: "authorization",
-      outcome: decision.allowed ? "allow" : "deny",
-      subject: decision.subject,
-      tenantId: decision.tenantId,
-      resource: resource ?? ("capability" in requirement ? requirement.capability : requirement.permission),
-      action,
-      reason: decision.reason,
-      code: decision.code,
-    });
-    return decision;
+    return evaluateAuthorizationDecision(this.status(), requirement);
   }
 
   assertAuthorized(requirement: CasdoorAuthorizationRequirement, message = "Current account lacks permission to access this tenant resource"): void {
-
     if (!this.config.configured) return;
     const decision = this.authorizationDecision(requirement);
-    if (!decision.allowed) {
-      const error = new Error(`${decision.code}: ${message}`) as Error & { code?: string; reason?: string; tenantId?: string; subject?: string; resource?: string; action?: string };
-      error.name = "CasdoorAuthorizationError";
-      error.code = decision.code;
-      error.reason = decision.reason;
-      error.tenantId = decision.tenantId;
-      error.subject = decision.subject;
-      error.resource = decision.resource;
-      error.action = decision.action;
-      throw error;
-    }
+    if (!decision.allowed) throwCasdoorAuthorizationError(decision, message, true);
   }
 
   authorizeResource(request: CasdoorResourceAuthorizationRequest): boolean {
@@ -827,119 +424,22 @@ export class CasdoorAuthService {
   }
 
   async authorizeResourceRemotely(request: CasdoorResourceAuthorizationRequest): Promise<boolean> {
-    const status = this.status();
-    const secret = process.env.NINIDE_CASDOOR_CLIENT_SECRET;
-    const enforcerId = this.config.enforcerId;
-    const activeTenantId = status.tenantContext.activeTenantId;
-    const input = request as unknown as Record<string, unknown> | null | undefined;
-    const resource = typeof input?.resource === "string" ? input.resource.trim() : "";
-    const action = typeof input?.action === "string" ? input.action.trim() : "";
-    const tenantId = typeof input?.tenantId === "string" ? input.tenantId.trim() : undefined;
-    const resourceId = typeof input?.resourceId === "string" ? input.resourceId.trim() : undefined;
-    if (!resource || !action || (input?.tenantId !== undefined && !tenantId) || (tenantId && tenantId !== activeTenantId)) {
-      void casdoorAudit.record({
-        event: "authorization.remote",
-        outcome: "deny",
-        subject: status.identity?.subject,
-        tenantId: activeTenantId,
-        resource: resource || (typeof input?.resource === "string" ? input.resource : undefined),
-        action: action || (typeof input?.action === "string" ? input.action : undefined),
-        reason: tenantId && tenantId !== activeTenantId ? "tenant_context_mismatch" : "invalid_resource_request",
-      });
-      return false;
-    }
-    const localAllowed = this.authorizeResource({ tenantId, resource, resourceId, action });
-    if (!status.identity || status.identity.isForbidden || status.identity.isDeleted || !activeTenantId) return false;
-    if (!casdoorTenantMembership(status.identity, activeTenantId)) return false;
-    if (!secret || !enforcerId) return localAllowed;
-    try {
-      const object = resourceId || resource;
-      const response = await this.fetchWithTimeout(`${this.config.issuer}/api/enforce?${new URLSearchParams({ enforcerId }).toString()}`, {
-        method: "POST",
-        headers: {
-          accept: "application/json",
-          "content-type": "application/json",
-          authorization: `Basic ${Buffer.from(`${this.config.clientId}:${secret}`, "utf8").toString("base64")}`,
-        },
-        body: JSON.stringify([status.identity.subject, object, action]),
-      });
-      const payload = await response.json().catch(() => null) as { status?: string; data?: unknown } | null;
-      const allowed = response.ok && payload?.status !== "error" && Array.isArray(payload?.data) && payload.data.some((value) => value === true);
-      void casdoorAudit.record({ event: "authorization.remote", outcome: allowed ? "allow" : "deny", subject: status.identity.subject, tenantId: activeTenantId, resource, action, reason: allowed ? "casbin_allow" : "casbin_deny" });
-      return allowed;
-    } catch (error) {
-      void casdoorAudit.record({ event: "authorization.remote", outcome: "deny", subject: status.identity.subject, tenantId: activeTenantId, resource, action, reason: error instanceof Error ? error.message : "casbin_request_failed" });
-      return false;
-    }
+    return enforceRemoteCasdoorResource(this.config, this.status(), request, (req) => this.authorizeResource(req));
   }
 
   async exchangeForWeKnora(weknoraTenantId: string, sessionId?: string): Promise<WeKnoraExchangeToken> {
-    const normalizedWeKnoraTenantId = weknoraTenantId.trim();
-    if (!/^\d{1,20}$/.test(normalizedWeKnoraTenantId)) throw new Error("Invalid WeKnora tenant identifier");
-    const normalizedSessionId = sessionId?.trim();
-    if (normalizedSessionId !== undefined && (normalizedSessionId.length < 1 || normalizedSessionId.length > 200)) throw new Error("Invalid session identifier");
-    const token = this.getAccessToken();
-    const tenantId = this.status().tenantContext.activeTenantId;
-    const endpoint = process.env.NINIDE_WEKNORA_TOKEN_EXCHANGE_URL?.trim();
-    if (!token || !tenantId) throw new Error("Sign in and select a Casdoor tenant first");
-    if (!endpoint) throw new Error("NinIDE -> WeKnora token exchange URL is not configured");
-    const response = await this.fetchWithTimeout(endpoint, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ tenant: tenantId, weknoraTenantId: normalizedWeKnoraTenantId, ...(normalizedSessionId ? { sessionId: normalizedSessionId } : {}) }),
-    });
-    const payload = await response.json().catch(() => null) as { status?: string; data?: { access_token?: unknown; token_type?: unknown; expires_in?: unknown; audience?: unknown }; code?: string; message?: string } | null;
-    const accessToken = payload?.data?.access_token;
-    if (!response.ok || typeof accessToken !== "string" || payload?.data?.token_type !== "Bearer") {
-      throw new Error(payload?.message || payload?.code || `WeKnora token exchange failed (${response.status})`);
-    }
-    return {
-      accessToken,
-      tokenType: "Bearer",
-      expiresIn: typeof payload.data.expires_in === "number" ? payload.data.expires_in : 300,
-      audience: typeof payload.data.audience === "string" ? payload.data.audience : "weknora",
-      tenantId: normalizedWeKnoraTenantId,
-    };
+    return requestWeKnoraExchangeToken(this.getAccessToken(), this.status().tenantContext.activeTenantId, weknoraTenantId, sessionId);
   }
 
   async refreshWeKnoraExchangeToken(current: WeKnoraExchangeToken, sessionId?: string): Promise<WeKnoraExchangeToken> {
-    if (!current?.accessToken) throw new Error("Missing current WeKnora exchange token");
-    const endpoint = process.env.NINIDE_WEKNORA_TOKEN_EXCHANGE_URL?.trim();
-    if (!endpoint) throw new Error("NinIDE -> WeKnora token exchange URL is not configured");
-    const refreshUrl = endpoint.replace(/\/?$/, "") + "/refresh";
-    const response = await this.fetchWithTimeout(refreshUrl, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${current.accessToken}` },
-      body: JSON.stringify(sessionId?.trim() ? { sessionId: sessionId.trim().slice(0, 200) } : {}),
-    });
-    const payload = await response.json().catch(() => null) as { status?: string; data?: { access_token?: unknown; token_type?: unknown; expires_in?: unknown; audience?: unknown }; code?: string; message?: string } | null;
-    const accessToken = payload?.data?.access_token;
-    if (!response.ok || typeof accessToken !== "string" || payload?.data?.token_type !== "Bearer") {
-      throw new Error(payload?.message || payload?.code || `WeKnora token refresh failed (${response.status})`);
-    }
-    return {
-      accessToken,
-      tokenType: "Bearer",
-      expiresIn: typeof payload.data.expires_in === "number" ? payload.data.expires_in : 300,
-      audience: typeof payload.data.audience === "string" ? payload.data.audience : "weknora",
-      tenantId: current.tenantId,
-    };
+    return refreshWeKnoraToken(current, sessionId);
   }
 
   assertResourceAuthorized(request: CasdoorResourceAuthorizationRequest, message = "Current account lacks permission to access this tenant resource"): void {
-     
     if (!this.config.configured) return;
     if (!this.authorizeResource(request)) {
       const decision = this.authorizationDecision({ resource: request.resource, resourceId: request.resourceId, action: request.action });
-      const error = new Error(`${decision.code}: ${message}`) as Error & { code?: string; reason?: string; tenantId?: string; subject?: string; resource?: string; action?: string };
-      error.name = "CasdoorAuthorizationError";
-      error.code = decision.code;
-      error.reason = decision.reason;
-      error.tenantId = decision.tenantId;
-      error.subject = decision.subject;
-      error.resource = decision.resource;
-      error.action = decision.action;
-      throw error;
+      throwCasdoorAuthorizationError(decision, message, true);
     }
   }
 
@@ -984,36 +484,33 @@ export class CasdoorAuthService {
 }
 
 let _casdoorAuthInstance: CasdoorAuthService | undefined;
-export const casdoorAuth: CasdoorAuthService = new Proxy(
-  {} as CasdoorAuthService,
-  {
-    get(_target, prop) {
-      if (!_casdoorAuthInstance) _casdoorAuthInstance = new CasdoorAuthService();
-      const value = Reflect.get(_casdoorAuthInstance, prop, _casdoorAuthInstance);
-      return typeof value === "function" ? value.bind(_casdoorAuthInstance) : value;
-    },
-    set(_target, prop, value) {
+function ensureCasdoorAuthInstance(): CasdoorAuthService {
+  if (!_casdoorAuthInstance) _casdoorAuthInstance = new CasdoorAuthService();
+  return _casdoorAuthInstance;
+}
 
-      if (!_casdoorAuthInstance) _casdoorAuthInstance = new CasdoorAuthService();
-      Reflect.set(_casdoorAuthInstance, prop, value, _casdoorAuthInstance);
-      return true;
-    },
-    has(_target, prop) {
-      if (!_casdoorAuthInstance) _casdoorAuthInstance = new CasdoorAuthService();
-      return Reflect.has(_casdoorAuthInstance, prop);
-    },
-    defineProperty(_target, prop, descriptor) {
-
-      if (!_casdoorAuthInstance) _casdoorAuthInstance = new CasdoorAuthService();
-      Reflect.defineProperty(_casdoorAuthInstance, prop, descriptor);
-      return true;
-    },
-    getOwnPropertyDescriptor(_target, prop) {
-      if (!_casdoorAuthInstance) _casdoorAuthInstance = new CasdoorAuthService();
-      return Reflect.getOwnPropertyDescriptor(_casdoorAuthInstance, prop);
-    },
+export const casdoorAuth: CasdoorAuthService = new Proxy({} as CasdoorAuthService, {
+  get(_target, prop) {
+    const instance = ensureCasdoorAuthInstance();
+    const value = Reflect.get(instance, prop, instance);
+    return typeof value === "function" ? value.bind(instance) : value;
   },
-);
+  set(_target, prop, value) {
+    const instance = ensureCasdoorAuthInstance();
+    Reflect.set(instance, prop, value, instance);
+    return true;
+  },
+  has(_target, prop) {
+    return Reflect.has(ensureCasdoorAuthInstance(), prop);
+  },
+  defineProperty(_target, prop, descriptor) {
+    Reflect.defineProperty(ensureCasdoorAuthInstance(), prop, descriptor);
+    return true;
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    return Reflect.getOwnPropertyDescriptor(ensureCasdoorAuthInstance(), prop);
+  },
+});
 
 export function _resetCasdoorAuthForTests(): void {
   _casdoorAuthInstance = undefined;

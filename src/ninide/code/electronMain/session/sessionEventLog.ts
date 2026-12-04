@@ -5,7 +5,7 @@
 
 import { appendFile, mkdir, open, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { PiSessionEventBridge, type SessionEventLogQuery, type SessionEventRecord } from "../host/piEventBridge";
+import { PiSessionEventBridge, type SessionEventLogQuery, type SessionEventRecord } from "../host/pi/piEventBridge";
 
 export type { SessionEventLogQuery, SessionEventRecord };
 

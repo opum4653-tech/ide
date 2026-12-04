@@ -16,6 +16,8 @@ import {
   type ReactNode,
 } from "react";
 import { defaultUrlTransform } from "react-markdown";
+import { extractClosedMermaidContents, splitStreamingMarkdownBlocks } from "../controller/streamingBlocks";
+export { extractClosedMermaidContents, splitStreamingMarkdownBlocks };
 
 function useStableConfigParts(config?: MarkdownConfig) {
   const lastRef = useRef<{
@@ -98,39 +100,6 @@ function useStableConfigParts(config?: MarkdownConfig) {
 type ReactMarkdownComponent = typeof import("react-markdown").default;
 type RemarkPlugin = unknown;
 type RehypePlugin = unknown;
-
-function splitStreamingMarkdownBlocks(source: string): string[] {
-  const lines = source.split("\n");
-  const blocks: string[] = [];
-  let current: string[] = [];
-  let inFence = false;
-  let fenceChar = "";
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const trimmed = line.trimStart();
-    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-      const ch = trimmed[0]!;
-      if (!inFence) {
-        inFence = true;
-        fenceChar = ch;
-      } else if (ch === fenceChar) {
-        inFence = false;
-        fenceChar = "";
-      }
-    }
-    if (!inFence && line.trim() === "" && current.length > 0) {
-      blocks.push(current.join("\n"));
-      current = [];
-    } else {
-      current.push(line);
-    }
-  }
-  if (current.length > 0) {
-    blocks.push(current.join("\n"));
-  }
-  return blocks;
-}
 
 const MemoizedMarkdownChunk = memo(
   function MemoizedMarkdownChunk({
@@ -560,6 +529,10 @@ function MarkdownContent({
     () => preprocessMarkdown(children ?? ""),
     [children],
   );
+  const closedMermaidBlocks = useMemo(
+    () => (complete ? null : extractClosedMermaidContents(preprocessed)),
+    [complete, preprocessed],
+  );
 
   const stableParts = useStableConfigParts(config);
 
@@ -639,6 +612,7 @@ function MarkdownContent({
         const meta = node?.data?.meta as string | undefined;
 
         if (language === "mermaid") {
+          const fenceComplete = complete || Boolean(content !== undefined && closedMermaidBlocks?.has(content.replace(/\n$/, "")));
           return (
 
             <Suspense
@@ -650,7 +624,7 @@ function MarkdownContent({
             >
               <MarkdownPreMermaid
                 content={content}
-                complete={complete}
+                complete={fenceComplete}
                 language={language}
                 theme={theme}
                 onDownloadMermaid={stableParts?.onDownloadMermaid}
@@ -809,6 +783,7 @@ function MarkdownContent({
       stableParts?.onPreviewMermaid,
       stableParts?.expandThreshold,
       complete,
+      closedMermaidBlocks,
       theme,
     ],
   );

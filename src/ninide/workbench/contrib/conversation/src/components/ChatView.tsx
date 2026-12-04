@@ -28,8 +28,8 @@ import { useSessionsStore } from "@/stores/sessionsStore";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
 import { piListSessions, piSetThinkingLevel, sessionFork, tasksListForSession } from "@ninide/ui-contract/pi-client";
 import { useT } from "@ninide/ui-locale/client";
-import { FileTreeView, BrowserPreview } from "@ninide/ui-workbench";
-import { confirm, invoke, listenSafe } from "@ninide/platform/electron-api";
+import { FileTreeView } from "@ninide/ui-workbench";
+import { confirm, invoke } from "@ninide/platform/electron-api";
 import {
   collectSessionArtifacts,
   findToolCall,
@@ -173,6 +173,8 @@ export function ChatView({
   const historyLoading = useSessionStore((s) => s.historyLoading);
   const plan = useSessionStore((s) => s.plan);
   const sessionId = useSessionStore((s) => s.sessionId);
+  const artifactVersion = useSessionStore((s) => s.artifactVersion);
+  const taskVersion = useSessionStore((s) => s.taskVersion);
 
   const [planMode, setPlanMode] = useState(false);
    
@@ -273,9 +275,13 @@ export function ChatView({
     lastTouchedAt: number;
   }
   const [snapshotArtifacts, setSnapshotArtifacts] = useState<SnapshotArtifactEntry[]>([]);
+  const prevArtifactSessionRef = useRef<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    setSnapshotArtifacts([]);
+    if (prevArtifactSessionRef.current !== sessionId) {
+      prevArtifactSessionRef.current = sessionId;
+      setSnapshotArtifacts([]);
+    }
     if (!sessionId) return;
     void invoke<{ artifacts?: SnapshotArtifactEntry[] }>("artifacts:index", { sessionId })
       .then((result) => {
@@ -285,7 +291,7 @@ export function ChatView({
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, artifactVersion]);
    
   const [subagentsOpen, setSubagentsOpen] = useState(false);
 
@@ -364,7 +370,7 @@ export function ChatView({
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, taskVersion]);
   const terminalDockTitle = useT("chat.terminal.dockTitle", { name: cwd ? cwd.split("/").pop() || cwd : "" });
   const terminalCloseLabel = useT("chat.terminal.close");
 
@@ -448,8 +454,6 @@ export function ChatView({
   const [tasksOpen, setTasksOpen] = useState(false);
   const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [fileTreeOpen, setFileTreeOpen] = useState(false);
-  const [browserOpen, setBrowserOpen] = useState(false);
-  const [browserUrl, setBrowserUrl] = useState("");
   const [activeTool, setActiveTool] = useState<ToolCallView | null>(null);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
   const canvasOpen = useCanvasStore((s) => s.open);
@@ -463,24 +467,6 @@ export function ChatView({
   useEffect(() => {
     if (panelOpen) closeCanvas();
   }, [panelOpen]);
-
-  useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    void listenSafe<{ url?: string }>("browser://open-request", (event) => {
-      if (disposed) return;
-      const targetUrl = typeof event.payload?.url === "string" ? event.payload.url.trim() : "";
-      if (targetUrl) setBrowserUrl(targetUrl);
-      setBrowserOpen(true);
-    }).then((cleanup) => {
-      if (disposed) cleanup?.();
-      else unlisten = cleanup ?? undefined;
-    }).catch(() => undefined);
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, []);
 
   const handleToggleCanvas = useCallback(() => {
     if (useCanvasStore.getState().open) {
@@ -617,9 +603,16 @@ export function ChatView({
   }, []);
 
   const handleComposerEnqueue = useCallback(
-    (text: string) => {
+    (
+      text: string,
+      content?: Array<
+        | { type: "text"; text: string }
+        | { type: "image"; mediaType: string; data: string; name?: string }
+        | { type: "file"; mediaType: string; data: string; name?: string }
+      >,
+    ) => {
       if (!sessionId) return;
-      useMessageQueueStore.getState().enqueue(sessionId, text);
+      useMessageQueueStore.getState().enqueue(sessionId, text, content);
       onToast?.("Added to message queue");
     },
     [sessionId, onToast],
@@ -923,17 +916,6 @@ export function ChatView({
                         setPanelOpen(true);
                       }}
                     />
-                  </div>
-                </section>
-              )}
-              {browserOpen && (
-                <section className="chatview__tool-card" aria-label="Browser">
-                  <header className="chatview__tool-card-head">
-                    <span className="chatview__tool-card-title">Browser</span>
-                    <button type="button" className="chatview__tool-card-close" aria-label="Close Browser" onClick={() => setBrowserOpen(false)}>✕</button>
-                  </header>
-                  <div className="chatview__tool-card-body chatview__tool-card-body--tall">
-                    <BrowserPreview url={browserUrl} onUrlChange={setBrowserUrl} />
                   </div>
                 </section>
               )}

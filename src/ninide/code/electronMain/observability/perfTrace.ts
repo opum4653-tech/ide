@@ -14,7 +14,8 @@ let lastMarkMs: number | null = null;
 function resolveFilePath(): string | null {
   if (filePath !== null) return filePath;
   try {
-    if (!app.isReady()) return null;
+    if (typeof app?.isReady !== "function" || !app.isReady()) return null;
+    if (typeof app?.getPath !== "function") return null;
     const userData = app.getPath("userData");
     const dir = join(userData, "perf-trace");
     mkdirSync(dir, { recursive: true });

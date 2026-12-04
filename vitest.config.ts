@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "src/ninide/workbench/browser"),
+      "@ninide/nls": resolve(import.meta.dirname, "src/ninide/nls.ts"),
     },
   },
 });

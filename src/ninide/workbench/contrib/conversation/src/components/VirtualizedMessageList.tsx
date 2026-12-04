@@ -161,6 +161,36 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
 
   const isFollowing = useCallback(() => followingRef.current, []);
 
+  const rowObserverRef = useRef<ResizeObserver | null>(null);
+  const virtualizerRef = useRef(virtualizer);
+  virtualizerRef.current = virtualizer;
+  const observedRowsRef = useRef(new WeakSet<HTMLElement>());
+
+  useEffect(() => {
+    if (typeof ResizeObserver !== "function") return undefined;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target instanceof HTMLElement) {
+          virtualizerRef.current.measureElement(entry.target);
+        }
+      }
+    });
+    rowObserverRef.current = ro;
+    return () => {
+      ro.disconnect();
+      rowObserverRef.current = null;
+    };
+  }, []);
+
+  const bindRowMeasureRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    virtualizerRef.current.measureElement(el);
+    if (rowObserverRef.current && !observedRowsRef.current.has(el)) {
+      observedRowsRef.current.add(el);
+      rowObserverRef.current.observe(el);
+    }
+  }, []);
+
   const handle: VirtualizedHandle = useMemo(
     () => ({ scrollToBottom, scrollToIndex, isFollowing, setFollowing }),
     [scrollToBottom, scrollToIndex, isFollowing, setFollowing],
@@ -186,7 +216,7 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
           <div
             key={vi.key}
             data-index={vi.index}
-            ref={virtualizer.measureElement}
+            ref={bindRowMeasureRef}
             data-following={followingRef.current ? "true" : "false"}
             style={{
               position: "absolute",

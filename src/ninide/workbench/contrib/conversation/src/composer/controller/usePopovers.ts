@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { NinIDEWorkspaceHit } from "@ninide/ui-contract/pi-client";
+import { useAgentRuntimeConfig, type NinIDEWorkspaceHit } from "@ninide/ui-contract/pi-client";
 
 type WorkspaceHit = NinIDEWorkspaceHit;
 
@@ -88,15 +88,16 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  const autocompleteEnabled = useAgentRuntimeConfig().agentAutocomplete;
   const wordBeforeCursor = (() => {
     const before = text.slice(0, cursorPos);
     const m = before.match(/\/[\w-]*$/);
     return m ? m[0] : "";
   })();
-  const slashVisible = wordBeforeCursor.length > 0 && apiReady && !streaming;
+  const slashVisible = autocompleteEnabled && wordBeforeCursor.length > 0 && apiReady && !streaming;
 
   useEffect(() => {
-    if (!apiReady || streaming) {
+    if (!autocompleteEnabled || !apiReady || streaming) {
       if (mention) setMention(null);
       return;
     }
@@ -110,7 +111,7 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
       if (mention) setMention(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, cursorPos, apiReady, streaming]);
+  }, [text, cursorPos, apiReady, streaming, autocompleteEnabled]);
 
   const handleMentionSelect = useCallback(
     (hit: WorkspaceHit) => {

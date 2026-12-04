@@ -5,9 +5,9 @@
 
 import { randomUUID } from "node:crypto";
 
-import { confirmGateAllows } from "../hookPermission";
+import { confirmGateAllows } from "../permissions/hookPermission";
 import type { AgentSession, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import type { AgentHostPendingUiRequest } from "../stateShape";
+import type { AgentHostPendingUiRequest } from "../core/stateShape";
 
 export interface ProvideRpcUiContextDeps {
    

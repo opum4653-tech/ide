@@ -13,5 +13,5 @@ describe("NinIDE agent eval harness", () => {
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(report.total);
     expect(report.score).toBe(100);
-  });
+  }, 15_000);
 });

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ipcMain } from "electron";
+import { ipcMain, type BrowserWindow } from "electron";
 
 import { wrapIpcHandler } from "./wrap";
 import {
@@ -13,7 +13,7 @@ import {
 } from "./validation";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { ensureAgentHostLoaded } from "./agentHostProxy";
-import { defaultTaskService, type TaskService } from "../host/hostModules/taskService";
+import { getSharedTaskService, resetSharedTaskServiceForTests, type TaskService } from "../host/hostModules/core/taskService";
 
 export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   const { agentHost } = deps;
@@ -35,16 +35,22 @@ export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   });
 }
 
-let todoService: TaskService | null = null;
 function sessionTasks(): TaskService {
-  return (todoService ??= defaultTaskService());
+  return getSharedTaskService();
 }
 
 export function __resetTodoServiceForTests(): void {
-  todoService = null;
+  resetSharedTaskServiceForTests();
 }
 
-export function registerSessionTaskIpc(): void {
+export function registerSessionTaskIpc(getWindow?: () => BrowserWindow | null): void {
+  const emitTaskUpdate = (sessionId: string) => {
+    const win = getWindow?.();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send("pi://task-update", { sessionId });
+    }
+  };
+
   wrapIpcHandler("tasks:list", async (_e, args: unknown) => {
     const input = recordValue(args, "tasks:list payload");
     return sessionTasks().list(requiredString(input.sessionId, "sessionId"));
@@ -54,7 +60,9 @@ export function registerSessionTaskIpc(): void {
     const input = recordValue(args, "tasks:add payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
     const title = requiredString(input.title ?? input.content, "title");
-    return sessionTasks().add(sessionId, title);
+    const added = await sessionTasks().add(sessionId, title);
+    emitTaskUpdate(sessionId);
+    return added;
   });
 
   wrapIpcHandler("tasks:update", async (_e, args: unknown) => {
@@ -63,7 +71,9 @@ export function registerSessionTaskIpc(): void {
     const id = requiredString(input.id, "id");
     const patch = recordValue(input.patch ?? {}, "tasks:update patch");
     const status = optionalString(patch.status, "status");
-    return sessionTasks().update(sessionId, id, status ? { status } : {});
+    const updated = await sessionTasks().update(sessionId, id, status ? { status } : {});
+    emitTaskUpdate(sessionId);
+    return updated;
   });
 
   wrapIpcHandler("tasks:delete", async (_e, args: unknown) => {
@@ -71,12 +81,15 @@ export function registerSessionTaskIpc(): void {
     const sessionId = requiredString(input.sessionId, "sessionId");
     const id = requiredString(input.id, "id");
     await sessionTasks().remove(sessionId, id);
+    emitTaskUpdate(sessionId);
     return { ok: true };
   });
 
   wrapIpcHandler("tasks:clear-completed", async (_e, args: unknown) => {
     const input = recordValue(args, "tasks:clear-completed payload");
-    await sessionTasks().clear(requiredString(input.sessionId, "sessionId"));
+    const sessionId = requiredString(input.sessionId, "sessionId");
+    await sessionTasks().clear(sessionId);
+    emitTaskUpdate(sessionId);
     return { ok: true };
   });
 }

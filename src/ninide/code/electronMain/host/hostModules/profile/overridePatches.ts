@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { parseCordisPatch, patchRowsToNinIDE, type PluginPatch } from "@ninide/plugin-host";
 
-import { piHome as _piHome } from "../hostPaths";
+import { piHome as _piHome } from "../core/hostPaths";
 
 let piHome: () => string;
 let emitPluginEvent: (type: string, payload: unknown) => void;

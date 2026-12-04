@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerCdpDebugTools } from "./dbgTools";
 import { registerForensicsTools } from "./forensics";
 
@@ -13,7 +14,7 @@ export interface DebugToolsConfig {
 }
 
 export default function ninIDEDebugTools(config: DebugToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerCdpDebugTools(pi);
     registerForensicsTools(pi, baseCwd);

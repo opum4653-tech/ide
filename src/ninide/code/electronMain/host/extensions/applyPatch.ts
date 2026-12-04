@@ -224,17 +224,28 @@ export default function ninIDEApplyPatch(
         };
       }
 
-      let argv: readonly string[] = ["/bin/sh", "-c", command];
+      let argv: readonly string[] = process.platform === "win32"
+        ? [process.env.COMSPEC || "cmd.exe", "/d", "/s", "/c", command]
+        : ["/bin/sh", "-c", command];
       let sandboxed = false;
       if (sandbox) {
         try {
           const confined = sandbox.confine(argv, { mode: "workspace-write", workspaceRoot: trustedRoot });
           argv = confined.argv;
           sandboxed = confined.enforcement === "full";
-        } catch {
-           
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (process.platform === "win32" && /no enforcing provider is available/i.test(msg)) {
+            sandboxed = false;
+          } else {
+            return {
+              content: [{ type: "text" as const, text: `Sandbox confinement failed: ${msg}` }],
+              details: { exit_code: 1, stdout: "", stderr: msg, duration_ms: Date.now() - start, error: "sandbox confinement failed", sandboxed: false },
+            };
+          }
         }
       }
+      void sandboxed;
       try {
         const { stdout, stderr } = await execFileAsync(argv[0], argv.slice(1) as string[], {
           cwd: resolve(cwd),

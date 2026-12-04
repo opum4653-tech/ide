@@ -111,19 +111,19 @@ export interface AgentHostFacade {
 
   setModel: (modelId: ModelId, options?: { traceId?: TraceId; sessionId?: SessionId }) => Promise<MutationAck>;
   setThinkingLevel: (level: ThinkingLevel, options?: { traceId?: TraceId; sessionId?: SessionId }) => Promise<MutationAck>;
-  getAvailableThinkingLevels: () => ReadonlyArray<ThinkingLevel>;
-  getSessionStats: () => AgentSessionStats;
-  getCompactionSettings: () => CompactionSettings;
+  getAvailableThinkingLevels: (sessionId?: string) => ReadonlyArray<ThinkingLevel>;
+  getSessionStats: (sessionId?: string) => AgentSessionStats;
+  getCompactionSettings: (sessionId?: string) => CompactionSettings;
 
-  compact: (customInstructions?: string) => Promise<MutationAck>;
-  setAutoCompaction: (enabled: boolean) => void;
-  setAutoRetry: (enabled: boolean) => void;
-  abortRetry: () => void;
-  abortBash: () => void;
-  setSteeringMode: (mode: "all" | "one-at-a-time") => void;
-  setFollowUpMode: (mode: "all" | "one-at-a-time") => void;
-  forkSession: (entryId: string) => Promise<ForkSessionResult>;
-  getSessionTree: () => ReadonlyArray<SessionTreeNode>;
+  compact: (customInstructions?: string, sessionId?: string) => Promise<MutationAck>;
+  setAutoCompaction: (enabled: boolean, sessionId?: string) => void;
+  setAutoRetry: (enabled: boolean, sessionId?: string) => void;
+  abortRetry: (sessionId?: string) => void;
+  abortBash: (sessionId?: string) => void;
+  setSteeringMode: (mode: "all" | "one-at-a-time", sessionId?: string) => void;
+  setFollowUpMode: (mode: "all" | "one-at-a-time", sessionId?: string) => void;
+  forkSession: (entryId: string, sessionId?: string) => Promise<ForkSessionResult>;
+  getSessionTree: (sessionId?: string) => ReadonlyArray<SessionTreeNode>;
 
   listAgentPresets: (cwd?: string | null) => ReadonlyArray<AgentPresetInfo>;
   currentAgentPreset: () => string | null;
@@ -133,7 +133,9 @@ export interface AgentHostFacade {
     method: "api-key" | "session" | "none";
     error?: string;
   };
-  providerCatalog: () => Promise<{ providers: readonly ProviderConfig[]; models: readonly ModelConfig[] }>;
+  providerCatalog: () => Promise<{ providers: readonly ProviderConfig[]; models: readonly ModelConfig[]; policy?: unknown }>;
+  getModelGovernancePolicy: () => Promise<unknown>;
+  syncServerModelsCatalog: () => Promise<unknown>;
   saveProvider: (provider: ProviderConfig, id?: ProviderId) => Promise<ProviderMutationResult>;
   saveModel: (model: ModelConfig, providerId?: ProviderId) => Promise<ModelMutationResult>;
   deleteProvider: (providerId: ProviderId) => Promise<ProviderMutationResult>;

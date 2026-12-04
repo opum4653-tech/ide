@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { SessionManager, createAgentSession, type DefaultResourceLoader, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Model } from "@earendil-works/pi-ai";
 
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
+import { defaultAgentWorkspaceDir } from "../core/hostPaths";
 
 import { createMainLogger, type MainLogger } from "@ninide/logging-main";
 let _logger: MainLogger | null = null;
@@ -61,7 +62,7 @@ export function installDeepSeekAgentRuntime(deps: {
 	if (deps.modelFacingPresetTools) modelFacingPresetTools = deps.modelFacingPresetTools;
 	createTaskAwareToolLocal = deps.createTaskAwareTool ?? (() => undefined);
 }
-import { createTaskAwareTool, harnessToolErrorResult, harnessToolFailureResult, normalizeHarnessPostResult } from "../../../taskAwareTool";
+import { createTaskAwareTool, harnessToolErrorResult, harnessToolFailureResult, normalizeHarnessPostResult } from "../../core/taskAwareTool";
 import type { DeepSeekPiAgentRuntime, DeepSeekPiToolHooks, DeepSeekToolDecision, DeepSeekToolExecution } from "../../../deepseek/deepseekRuntime";
 
 const AGENT_RESERVATION_TTL_MS = 120_000;
@@ -266,7 +267,7 @@ async function createDeepSeekAgentRuntime(options: {
   let currentAgent: unknown;
   const toolHooksRef: { current?: DeepSeekPiToolHooks } = {};
   options.signal?.throwIfAborted();
-  const cwd = options.cwd ?? state.cwd ?? process.cwd();
+  const cwd = options.cwd ?? state.cwd ?? defaultAgentWorkspaceDir();
   const sessions = await listAllPiSessions();
   const persisted = sessions.find((entry: any) => entry.id === options.sessionId);
   if (options.resume && !persisted) throw new Error(`dsh-agent-loop: persisted session not found: ${options.sessionId}`);

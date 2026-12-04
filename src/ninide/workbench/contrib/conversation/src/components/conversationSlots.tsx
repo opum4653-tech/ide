@@ -7,7 +7,6 @@ import type { ComponentType, ReactNode, RefObject } from "react";
 import { useSlotComponents } from "@ninide/ui-runtime/client";
 import { Markdown, type MarkdownConfig, type MarkdownTheme } from "@ninide/ui-markdown";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
-import { StreamingMarkdown } from "./StreamingMarkdown";
 import type { ComposerProps } from "./Composer";
 
 export type ConversationMarkdownProps = {
@@ -28,12 +27,9 @@ export function ConversationMarkdown(props: ConversationMarkdownProps): ReactNod
   const Impl = impls[0] as ComponentType<ConversationMarkdownProps> | undefined;
   if (Impl) return <Impl {...props} />;
    
-  if (props.streaming) {
-    return <StreamingMarkdown text={props.text} markdownTheme={props.markdownTheme} />;
-  }
   return (
     <Markdown
-      complete={props.complete}
+      complete={props.complete && !props.streaming}
       markdownTheme={props.markdownTheme}
       theme={props.theme}
       config={props.config}

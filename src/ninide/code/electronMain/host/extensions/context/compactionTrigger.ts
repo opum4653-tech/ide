@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentRuntimeConfig } from "../../hostModules/core/agentRuntimeConfig";
 import { getBackgroundSummarizer } from "./compaction";
 import { formatWorkingMemoryBlock, getWorkingMemorySnapshot } from "./sessionTracker";
 
@@ -33,15 +34,19 @@ export function buildLocalContinuationDigest(cwd: string, promptTokens: number, 
  */
 export function maybeTriggerBackgroundCompaction(opts: {
   cwd: string;
+  sessionId?: string;
   promptTokens: number;
   contextWindow?: number;
 }): boolean {
   const windowSize = opts.contextWindow && opts.contextWindow > 0 ? opts.contextWindow : DEFAULT_CONTEXT_WINDOW;
   if (opts.promptTokens <= 0) return false;
+  const threshold = getAgentRuntimeConfig().compactionThreshold;
+  if (threshold === "off") return false;
+  const triggerRatio = Number(threshold) / 100 || BG_SUMMARIZE_TRIGGER_RATIO;
   const ratio = opts.promptTokens / windowSize;
-  if (ratio < BG_SUMMARIZE_TRIGGER_RATIO) return false;
+  if (ratio < triggerRatio) return false;
 
-  const summarizer = getBackgroundSummarizer(opts.cwd);
+  const summarizer = getBackgroundSummarizer(opts.cwd, opts.sessionId);
   if (summarizer.state !== "Idle" && summarizer.state !== "Failed") {
     return false;
   }
@@ -54,28 +59,24 @@ export function maybeTriggerBackgroundCompaction(opts: {
   return true;
 }
 
-export async function awaitPreparedCompactionDigest(cwd: string): Promise<string | undefined> {
-  const summarizer = getBackgroundSummarizer(cwd);
+export async function awaitPreparedCompactionDigest(cwd: string, sessionId?: string): Promise<string | undefined> {
+  const summarizer = getBackgroundSummarizer(cwd, sessionId);
   await summarizer.waitForCompletion().catch(() => undefined);
   return summarizer.consumeAndReset()?.summary;
 }
 
 export function registerCompactionTrigger(pi: ExtensionAPI, baseCwd: string): void {
   pi.on("message_end", (event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)?.sessionManager?.getSessionId?.();
     const msg = (event as { message?: { usage?: { input?: number; promptTokens?: number; totalTokens?: number } } }).message;
     const promptTokens = msg?.usage?.promptTokens ?? msg?.usage?.input ?? msg?.usage?.totalTokens ?? 0;
     const modelInfo = (ctx as { getModel?: () => { contextWindow?: number } | undefined } | undefined)?.getModel?.();
     maybeTriggerBackgroundCompaction({
-      cwd: baseCwd,
+      cwd: activeCwd,
+      sessionId,
       promptTokens,
       contextWindow: modelInfo?.contextWindow,
     });
-  });
-
-  // Mirror Copilot agentIntent: await prepared BackgroundSummarizer digest on compaction / 95%+
-  const subscribe = pi.on as unknown as (eventName: string, handler: () => Promise<unknown>) => void;
-  subscribe("session_before_compact", async () => {
-    const summary = await awaitPreparedCompactionDigest(baseCwd);
-    return summary ? { summary } : undefined;
   });
 }

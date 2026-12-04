@@ -18,6 +18,11 @@ export function agentPath(...segments: string[]): string {
   return join(agentHome(), ...segments);
 }
 
+export function defaultAgentWorkspace(): string {
+  const override = process.env.NINIDE_DEFAULT_WORKSPACE?.trim();
+  return override || join(agentHome(), "workspace");
+}
+
 export function userAgentsHome(): string {
   return (
     process.env.NINIDE_USER_AGENTS_DIR

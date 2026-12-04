@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
-import { agentPermissionBridge } from "../../agentPermissionBridge";
+import { agentPermissionBridge } from "../../bridges/agentPermissionBridge";
 import { registerGuardedTool } from "../toolSafety";
 import {
   coreToolsForMode,

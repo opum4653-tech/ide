@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerCheckpointAndSessionTools } from "./checkpoints";
 import { registerPlanAndArtifactTools } from "./planTasks";
 
@@ -13,7 +14,7 @@ export interface FlowToolsConfig {
 }
 
 export default function ninIDEFlowTools(config: FlowToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerPlanAndArtifactTools(pi, baseCwd);
     registerCheckpointAndSessionTools(pi, baseCwd);

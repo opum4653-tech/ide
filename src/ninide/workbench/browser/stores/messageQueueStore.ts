@@ -11,11 +11,15 @@ import {
   rendererStorageWrite,
 } from "@ninide/ui-contract/pi-client";
 
+import type { UserContentPart } from "@ninide/ui-state/session-store";
+
 export interface QueueItem {
    
   id: string;
    
   text: string;
+
+  content?: UserContentPart[];
    
   paused: boolean;
    
@@ -27,7 +31,7 @@ type QueueMap = Record<string, QueueItem[]>;
 interface QueueState {
   queues: QueueMap;
    
-  enqueue: (sessionId: string, text: string) => string;
+  enqueue: (sessionId: string, text: string, content?: UserContentPart[]) => string;
    
   update: (sessionId: string, id: string, text: string) => void;
    
@@ -66,9 +70,9 @@ function persistQueue(sessionId: string, queue: QueueItem[]): void {
 
 export const useMessageQueueStore = create<QueueState>((set, get) => ({
   queues: {},
-  enqueue: (sessionId, text) => {
+  enqueue: (sessionId, text, content) => {
     const id = newId();
-    const item: QueueItem = { id, text, paused: false, createdAt: Date.now() };
+    const item: QueueItem = { id, text, ...(content && content.length > 0 ? { content } : {}), paused: false, createdAt: Date.now() };
     set((s) => {
       const next = [...queueOf(s.queues, sessionId), item];
       persistQueue(sessionId, next);

@@ -243,13 +243,15 @@ export function classifyToolCategory(kind: string): ToolCardCategory {
   if (/^(search|searchsubagent|grep|glob|find|web_search|web_fetch|find_by_name|grep_search)$/.test(k) || k.includes("search") || k.includes("grep") || k.includes("glob")) {
     return "search";
   }
-  if (/^(task|subagent|delegate|subrun|swarmrun)$/.test(k)) return "task";
+  if (/^(task|subagent|delegate|subrun|swarmrun|browseragent)$/.test(k)) return "task";
   return "tool";
 }
 
 function extractTargetFromRawInput(tc: ToolCallView): string {
   const raw = (tc.rawInput ?? {}) as Record<string, unknown>;
   const direct =
+    raw.url ??
+    raw.goal ??
     raw.file_path ??
     raw.path ??
     raw.target_file ??
@@ -258,7 +260,6 @@ function extractTargetFromRawInput(tc: ToolCallView): string {
     raw.symbol ??
     raw.pattern ??
     raw.query ??
-    raw.url ??
     raw.directory ??
     raw.cwd ??
     raw.root ??
@@ -323,7 +324,11 @@ export function formatToolCardPresentation(
       verb = isActive ? "Analyzing" : isFailed ? "Analysis failed" : "Analyzed";
       break;
     case "task":
-      verb = isActive ? "Delegating" : isFailed ? "Delegation failed" : "Delegated";
+      if (k === "browseragent") {
+        verb = isActive ? "Running in browser" : isFailed ? "Browser agent failed" : "Completed browser task";
+      } else {
+        verb = isActive ? "Delegating" : isFailed ? "Delegation failed" : "Delegated";
+      }
       break;
     default:
       verb = isActive ? "Running" : isFailed ? "Failed" : "Ran";

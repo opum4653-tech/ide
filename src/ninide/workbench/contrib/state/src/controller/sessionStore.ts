@@ -101,6 +101,10 @@ interface UiSessionState {
   unreadCompletedSessionIds: ReadonlySet<string>;
 
   erroredSessionIds: ReadonlySet<string>;
+
+  taskVersion: number;
+
+  artifactVersion: number;
 }
 interface UiSessionActions {
   setSession: (id: string | null) => void;
@@ -129,7 +133,13 @@ interface UiSessionActions {
 
   appendStreamingDelta: (delta: string, kind?: "text" | "thought") => void;
 
+  reconcileStreamingText: (blockText: string) => void;
+
   completeStreamingThoughts: () => void;
+
+  bumpTasks: () => void;
+
+  bumpArtifacts: () => void;
 
   finishStreamingMessage: (meta?: { modelId?: string; outputTokens?: number; inputTokens?: number }) => void;
 
@@ -152,6 +162,8 @@ interface UiSessionActions {
   applyPhaseEvent: (event: AgentPhaseEvent) => void;
 
   applyBackgroundDelta: (sessionId: string, delta: string, kind?: "text" | "thought") => void;
+
+  reconcileBackgroundText: (sessionId: string, blockText: string) => void;
 
   completeBackgroundThoughts: (sessionId: string) => void;
 
@@ -373,6 +385,14 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
   unreadCompletedSessionIds: new Set<string>() as ReadonlySet<string>,
 
   erroredSessionIds: new Set<string>() as ReadonlySet<string>,
+
+  taskVersion: 0,
+
+  artifactVersion: 0,
+
+  bumpTasks: () => set((s) => ({ taskVersion: s.taskVersion + 1 })),
+
+  bumpArtifacts: () => set((s) => ({ artifactVersion: s.artifactVersion + 1 })),
 
   setSession: (id) => {
     flushStreamingBuffer();
@@ -638,6 +658,40 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
     deltaRafId = scheduleDeltaFlush();
   },
 
+  reconcileStreamingText: (blockText) => {
+    if (!blockText) return;
+    flushStreamingBuffer();
+    if (!useSessionStore.getState().streamingMessageId) {
+      useSessionStore.getState().beginStreamingMessage();
+    }
+    const s = useSessionStore.getState();
+    const target = s.messages.find((m) => m.id === s.streamingMessageId);
+    if (!target) return;
+    const tail = target.parts[target.parts.length - 1];
+    if (!tail || tail.kind !== "text") {
+      mergeStreamingDelta(blockText, "text");
+      return;
+    }
+    if (tail.text === blockText) return;
+    if (blockText.startsWith(tail.text)) {
+      const missing = blockText.slice(tail.text.length);
+      if (missing) mergeStreamingDelta(missing, "text");
+      return;
+    }
+    if (!tail.text.includes(blockText) && blockText.length >= tail.text.length) {
+      set((cur) => ({
+        messages: cur.messages.map((m) =>
+          m.id !== target.id
+            ? m
+            : {
+                ...m,
+                parts: m.parts.slice(0, -1).concat({ kind: "text", text: blockText }),
+              },
+        ),
+      }));
+    }
+  },
+
   completeStreamingThoughts: () => {
     flushStreamingBuffer();
     set((s) => {
@@ -828,6 +882,53 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
         streamingMessageId: msgId,
         messages,
         phase: { kind: kind === "thought" ? "thinking" : "explaining" },
+      });
+      return {
+        runningSessionIds: withSetValue(s.runningSessionIds, sessionId, true),
+      };
+    });
+  },
+
+  reconcileBackgroundText: (sessionId, blockText) => {
+    if (!blockText) return;
+    set((s) => {
+      const slice = sessionSnapshots.get(sessionId) ?? createEmptySlice();
+      let msgId = slice.streamingMessageId;
+      const messages = slice.messages.slice();
+      if (!msgId) {
+        msgId = nextId();
+        messages.push({
+          id: msgId,
+          role: "assistant",
+          parts: [{ kind: "text", text: blockText }],
+          complete: false,
+          createdAt: Date.now(),
+        });
+      } else {
+        const idx = messages.findIndex((m) => m.id === msgId);
+        if (idx !== -1) {
+          const target = messages[idx];
+          const last = target.parts[target.parts.length - 1];
+          if (!last || last.kind !== "text") {
+            messages[idx] = { ...target, parts: target.parts.concat({ kind: "text", text: blockText }) };
+          } else if (last.text !== blockText) {
+            const nextText = blockText.startsWith(last.text)
+              ? blockText
+              : !last.text.includes(blockText) && blockText.length >= last.text.length
+                ? blockText
+                : last.text;
+            if (nextText !== last.text) {
+              messages[idx] = { ...target, parts: target.parts.slice(0, -1).concat({ kind: "text", text: nextText }) };
+            }
+          }
+        }
+      }
+      sessionSnapshots.set(sessionId, {
+        ...slice,
+        streaming: true,
+        streamingMessageId: msgId,
+        messages,
+        phase: { kind: "explaining" },
       });
       return {
         runningSessionIds: withSetValue(s.runningSessionIds, sessionId, true),

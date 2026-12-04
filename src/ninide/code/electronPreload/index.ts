@@ -17,7 +17,7 @@ const allowedInvokeChannels = new Set([
   "agent:event-log", "agent:event-log-replay", "agent:event-log-surface-attach", "agent:event-log-surface-detach", "agent:document-restore", "agent:extensions-reload", "agent:follow-up", "agent:init", "agent:ensure-new-session", "agent:load-session", "agent:new-session", "agent:plugin-config", "agent:plugin-enable", "agent:plugin-list", "agent:plugin-inventory", "agent:plugin-snapshot", "agent:plugin-readiness", "agent:plugin-events", "agent:tools-list",
   "agent:session-surface-acquire", "agent:session-surface-release", "agent:session-surface-list",
   "agent:preset-current", "agent:preset-default-save", "agent:preset-select", "agent:presets-list", "agent:profile-install", "agent:profile-install-default-pi", "agent:profile-packages", "agent:profile-remove", "agent:prompt",
-  "agent:providers-delete-model", "agent:providers-delete-provider", "agent:providers-fetch-models", "agent:providers-list", "agent:providers-save-model", "agent:providers-save-provider", "agent:providers-test", "agent:remote-contributions", "agent:renderer-plugin-boot",
+  "agent:providers-delete-model", "agent:providers-delete-provider", "agent:providers-fetch-models", "agent:providers-list", "agent:providers-policy", "agent:providers-save-model", "agent:providers-save-provider", "agent:providers-sync-server", "agent:providers-test", "agent:remote-contributions", "agent:renderer-plugin-boot",
   "agent:renderer-plugin-entries", "agent:renderer-plugin-module", "agent:resolve-permission", "agent:resolve-question", "agent:resource-inventory", "agent:session-messages", "agent:session-info", "agent:session-metadata-clear", "agent:session-usage", "agent:tools-list",
   "agent:stream-port", "agent:plugin-reload", "agent:plugin-state-get", "agent:plugin-state-reset", "agent:extension-policy-reload", "agent:extension-policy-get", "agent:extension-policy-save",
   "stream-smoke:publish",
@@ -74,7 +74,7 @@ const allowedInvokeChannels = new Set([
 
   "mcp:config-path", "mcp:config-read", "mcp:config-save",
   "mcp:delete", "mcp:list", "mcp:status", "mcp:toggle", "mcp:upsert",
-  "ninide:channel", "permission:get-scope", "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission:set-scope", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
+  "ninide:channel", "agent:runtime-config-get", "agent:runtime-config-update", "permission:get-scope", "permission:list", "permission:mode-get", "permission:mode-set", "permission:save", "permission:set-scope", "permission_list", "permission_save", "storage:collaboration-bootstrap", "storage:metrics", "storage:metrics-history",
   "storage:renderer-list", "storage:renderer-read", "storage:renderer-remove", "storage:renderer-write",
   "storage:task-bootstrap", "storage:workspace-bootstrap", "subagents:get-config", "subagents:set-config", "subagents_config_get", "subagents_config_save",
   "weknora:ask", "weknora:list-knowledge-bases", "weknora:status",
@@ -134,7 +134,17 @@ const allowedInvokeChannels = new Set([
   "workbuddy_import_confirm", "workbuddy_import_preview", "workbuddy_import_rollback", "workbuddy_import_status",
    
   "mcp_auth_cancel", "mcp_auth_status", "mcp_auth_trigger", "skills_catalog_default_root", "skills_catalog_list_roots", "skills_catalog_load", "skills_catalog_read_skill", "tasks_list",
-  "browser:register-webview", "browser:unregister-webview", "browser:stop-agent",
+  "browser:get-state", "browser:new-tab", "browser:switch-tab", "browser:close-tab", "browser:duplicate-tab",
+  "browser:navigate", "browser:go-back", "browser:go-forward", "browser:reload", "browser:stop-load", "browser:set-zoom",
+  "browser:set-bounds", "browser:set-overlay-hidden", "browser:toggle-detached",
+  "browser:find-in-page", "browser:stop-find",
+  "browser:bookmark-add", "browser:bookmark-remove", "browser:clear-history", "browser:clear-profile",
+  "browser:update-settings", "browser:open-external", "browser:get-telemetry", "browser:clear-telemetry",
+  "browser:stop-agent", "browser:resolve-confirm",
+  "browser:toggle-devtools", "browser:set-inspect-mode", "browser:inspect-element", "browser:highlight-element",
+  "browser:set-emulation", "browser:capture-screenshot", "browser:get-response-body", "browser:eval-console",
+  "browser:get-application-data", "browser:mutate-storage", "browser:delete-cookie", "browser:clear-origin-data",
+  "browser:run-review-audit", "browser:toggle-mute", "browser:toggle-pin", "browser:show-tab-menu", "browser:download-action",
 ]);
 
 const channelAliases = CHANNEL_ALIASES;
@@ -171,8 +181,12 @@ const allowedEventChannels = new Set([
   "pi://models-update",
   "pi://thinking-level-update",
   "pi://agent-died",
+  "browser://state",
   "browser://agent-action",
   "browser://open-request",
+  "browser://confirm-request",
+  "browser://context-action",
+  "browser://element-inspected",
   "diagnostics://incident",
   "pi://subagent",
   "pi://extension-ui",
@@ -182,6 +196,7 @@ const allowedEventChannels = new Set([
   "ninide://workspace-analysis",
 
   "ninide://providers-changed",
+  "ninide://agent-runtime-config-changed",
   "casdoor://member-revocation",
   "casdoor://casdoor-webhook",
 ]);
@@ -265,20 +280,21 @@ const api = {
 		if (!bridgeHealth.available) {
 			return Promise.reject(new Error(`electron bridge unavailable: ${bridgeHealth.lastError?.message ?? "unknown"}`));
 		}
-		const pending = ipcRenderer.invoke(normalized, args);
-		pending.then(
-			() => recordBridgeSuccess(),
+		return ipcRenderer.invoke(normalized, args).then(
+			(value) => {
+				recordBridgeSuccess();
+				return value;
+			},
 			(error: unknown) => {
-
 				recordBridgeFailure(error);
 				if (isElectronBridgeUnavailable(error)) {
 					const wrapped = new Error(`electron bridge unavailable: ${error instanceof Error ? error.message : String(error)}`);
 					(wrapped as Error & { code?: string }).code = "ELECTRON_BRIDGE_UNAVAILABLE";
-					return Promise.reject(wrapped);
+					throw wrapped;
 				}
+				throw error;
 			},
 		);
-		return pending;
 	},
   rpc: {
     request: (message: unknown) => ipcRenderer.invoke("dsh:rpc", message),

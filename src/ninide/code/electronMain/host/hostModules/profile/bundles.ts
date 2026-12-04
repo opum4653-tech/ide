@@ -12,8 +12,8 @@ import {
   type PluginProfile,
 } from "@ninide/plugin-host";
 
-import { piHome as _piHome } from "../hostPaths";
-import { type AgentHostState } from "../stateShape";
+import { piHome as _piHome } from "../core/hostPaths";
+import { type AgentHostState } from "../core/stateShape";
 
 let piHome: () => string;
 let state: AgentHostState;

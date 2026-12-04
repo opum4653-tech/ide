@@ -5,9 +5,10 @@
 
 import { realpathSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
-import { isAbsolute, dirname, join, relative, resolve } from "node:path";
+import { isAbsolute, dirname, join, relative, resolve, sep } from "node:path";
 import { McpAuthStore, McpRegistry, agentHome, createPlatformSecretStore } from "@ninide/storage";
-import { HostCoreSecretStoreBridge } from "../agentSecretStoreBridge";
+import { HostCoreSecretStoreBridge } from "../bridges/agentSecretStoreBridge";
+import { defaultAgentWorkspaceDir } from "../hostModules/core/hostPaths";
 
 export { agentHome };
 
@@ -60,7 +61,7 @@ export async function closeMcpRegistries(): Promise<void> {
 let lastSyncedWorkspaceRoot: string | null = null;
 
 export function workspaceRoot(cwd?: string | null): string {
-  const root = resolve(cwd || process.cwd());
+  const root = resolve(cwd || defaultAgentWorkspaceDir());
   void syncWorkspaceRootToHostCore(root);
   return root;
 }
@@ -69,7 +70,7 @@ async function syncWorkspaceRootToHostCore(root: string): Promise<void> {
   if (lastSyncedWorkspaceRoot === root) return;
   lastSyncedWorkspaceRoot = root;
   try {
-    const { workspaceSetRootViaBridge } = await import("../agentWorkspaceBridge");
+    const { workspaceSetRootViaBridge } = await import("../bridges/agentWorkspaceBridge");
     await workspaceSetRootViaBridge(root);
   } catch {
      
@@ -137,7 +138,7 @@ async function canonicalizeParent(input: string): Promise<string> {
 
 function isWithin(base: string, target: string): boolean {
   const rel = relative(base, target);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${String.fromCharCode(47)}`) && !isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !rel.startsWith("../") && !isAbsolute(rel));
 }
 
 export function within(root: string, candidate: string): string {
@@ -167,7 +168,7 @@ export async function assertResourcePath(candidate: string, allowedRoots: string
 async function shadowCheckWorkspace(candidate: string): Promise<void> {
   if (process.env.NINIDE_WORKSPACE_SHADOW !== "1") return;
   try {
-    const { workspaceCheckViaBridge } = await import("../agentWorkspaceBridge");
+    const { workspaceCheckViaBridge } = await import("../bridges/agentWorkspaceBridge");
     const verdict = await workspaceCheckViaBridge(candidate);
     if (verdict) {
       console.debug("[workspace-shadow] host-core verdict", {
@@ -184,7 +185,7 @@ async function shadowCheckWorkspace(candidate: string): Promise<void> {
 
 export function safeName(value: string): string {
   const name = value.trim();
-  if (!name || name === "../piResources" || name === ".." || /[\\/]/.test(name)) throw new Error("invalid resource name");
+  if (!name || name === "." || name === ".." || /[\\/]/.test(name)) throw new Error("invalid resource name");
   return name;
 }
 

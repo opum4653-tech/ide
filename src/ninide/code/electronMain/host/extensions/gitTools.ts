@@ -6,6 +6,7 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../hostModules/core/hostPaths";
 
 export interface GitToolsConfig {
   cwd?: string;
@@ -25,7 +26,7 @@ function runGit(args: string[], cwd: string, timeoutMs = 15000): Promise<{ stdou
 }
 
 export default function ninIDEGitTools(config: GitToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   const timeoutMs = config.timeoutMs ?? 15000;
 
   return (pi: ExtensionAPI) => {

@@ -35,33 +35,33 @@ function modelFamilyDirective(family: ModelPromptFamily): string {
     case "anthropic":
       return [
         "Model profile: Anthropic / Claude.",
-        "- Batch 5-10 independent read-only lookups or distinct-file edits in parallel per turn, keep intermediate commentary brief, and rely directly on tool outputs instead of restating them.",
+        "- Batch every independent read-only lookup or distinct-file edit needed for the task together in parallel (as many calls as the codebase scope requires), keep intermediate commentary brief, and rely directly on tool outputs instead of restating them.",
         "- After edits, run project diagnostics/tests once cleanly rather than repeating identical read or search calls.",
       ].join("\n");
     case "openai":
       return [
         "Model profile: OpenAI / GPT.",
         "- Keep executing autonomously until the user's request is fully implemented and verified — never stop halfway or hand back trivial next steps.",
-        "- Issue 5-10 parallel read/search/edit tool calls per turn whenever targets are independent instead of dribbling 1-2 calls at a time.",
+        "- Issue all independent read, search, and edit tool calls together in parallel per turn matching the full scope of the problem instead of serializing small batches.",
       ].join("\n");
     case "gemini":
       return [
         "Model profile: Gemini.",
-        "- When a tool action is intended, always emit the actual tool call against the schema — batching 5-10 parallel calls when exploring or updating multiple files.",
+        "- When a tool action is intended, always emit the actual tool call against the schema — issuing all independent lookups or distinct-file updates concurrently in one parallel wave.",
         "- Read meaningful contiguous line ranges rather than repeated tiny reads; double-check exact parameter types before calling tools.",
       ].join("\n");
     case "deepseek":
       return [
         "Model profile: DeepSeek Reasoning.",
-        "- Native parallel tool-calling is active (ideal batch size: 5-10 simultaneous calls per turn). NEVER settle into a 2-tool habit on exploration or multi-file work.",
-        "- On Turn 1 and follow-up discovery rounds (even for external directories outside `cwd`), fire 5-8 complementary native tools (`ls`, `fsTree`, `find`, multiple `grep` patterns, and `read` on manifests/entry files) together in ONE turn rather than spawning `bash` for directory listing or search.",
-        "- During implementation, apply multi-file changes simultaneously via `multiEdit` or parallel distinct-file `edit`/`write` calls (up to 10 files at once), keeping only shell verification commands (`bash`/`powershell`/`testRun`) sequential.",
+        "- Native parallel tool-calling is active (`parallel_tool_calls: true`). Scale concurrency dynamically to match the problem: issue as many simultaneous independent calls as the codebase actually requires (whether 2 or 20+), never dribbling small serial steps on broad discovery or multi-file changes.",
+        "- On Turn 1 and follow-up discovery rounds (even for external directories outside `cwd`), fire all complementary native read/search tools needed (`ls`, `fsTree`, `find`, distinct `grep` patterns, `astOutline`/`astRefs`, `read` on manifests/entry files) together in ONE turn rather than spawning `bash` for directory listing or search.",
+        "- During implementation, apply all independent multi-file changes simultaneously via `multiEdit` or concurrent distinct-file `edit`/`write` calls in one wave (no arbitrary file-count limit), keeping only shell verification commands (`bash`/`powershell`/`testRun`) sequential.",
         "- Never state unverified file paths, line numbers, or test outcomes from memory; inspect the workspace or run the verification command first.",
       ].join("\n");
     default:
       return [
         "Model profile: Autonomous Coding Agent.",
-        "- Gather empirical context before acting, make minimal surgical edits, and verify behavior with real tooling before concluding.",
+        "- Gather complete empirical context in parallel before acting, make minimal surgical edits, and verify behavior with real tooling before concluding.",
       ].join("\n");
   }
 }
@@ -88,8 +88,8 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
       [
         "<workflowProtocol>",
         "1. Deeply understand the request and inspect related callers, callees, types, and tests before modifying code.",
-        "2. Parallel Fan-Out Mandate (5-10 tools/turn): NEVER dribble 1-2 reads or searches per turn. Whenever inspecting a repository, tracing a bug, or exploring even an external project directory, fire 5-10 complementary read-only calls simultaneously in one turn (`ls`, `fsTree`, `find`, distinct scoped `grep` queries, `astOutline`/`astRefs`, `codebaseSearch`, `read` on key manifests/entrypoints, or `searchSubagent`).",
-        "3. Apply clean, surgical edits across up to 10 independent files in a SINGLE parallel turn (batching `multiEdit` or parallel distinct-file `write`/`edit` calls) — NEVER use shell commands for routine directory listing, text search, or file editing, and NEVER print replacement codeblocks instead of calling edit tools.",
+        "2. Problem-Driven Parallel Fan-Out: NEVER dribble sequential discovery reads or constrain parallel batches to an arbitrary fixed count. Whenever inspecting a repository, tracing a bug, or exploring even an external directory, launch all complementary read-only calls required for complete empirical coverage simultaneously in one wave (`ls`, `fsTree`, `find`, distinct scoped `grep` queries, `astOutline`/`astRefs`, `codebaseSearch`, `read` on key manifests/entrypoints, or `searchSubagent`).",
+        "3. Apply clean, surgical edits across all independent target files in a SINGLE parallel turn (batching `multiEdit` or concurrent distinct-file `write`/`edit` calls without artificial file limits) — NEVER use shell commands for routine directory listing, text search, or file editing, and NEVER print replacement codeblocks instead of calling edit tools.",
         "4. Fix root causes cleanly without duplicating logic; preserve unrelated comments, formatting, and public APIs.",
         "5. Use `executionSubagent` for verbose multi-step test/build runs or sequential shell checks, and verify every change empirically (`astTypecheck`, `testRun`, `lintCheck`, `buildRun`, `verifyGate`) after your final edit.",
         "</workflowProtocol>",
@@ -100,8 +100,8 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
       [
         `<workflowProtocol mode="${input.mode}">`,
         input.mode === "plan"
-          ? "Operate strictly read-only on project source files. Launch 5-10 parallel read/search/AST calls per turn across all affected modules (`fsTree`, `find`, `grep`, `read`, `astRefs`, `searchSubagent`), compare failure modes, and write a complete verifiable implementation plan with `planSet`/`taskSet`."
-          : "Operate strictly read-only. Launch 5-10 complementary read/search/AST calls in parallel (`fsTree`, `find`, `grep`, `read`, `astOutline`, `astRefs`, `searchSubagent`) to inspect exact files and callers in minimum turns, then answer directly with verified paths and behavior.",
+          ? "Operate strictly read-only on project source files. Launch all needed parallel read/search/AST calls per turn across every affected module (`fsTree`, `find`, `grep`, `read`, `astRefs`, `searchSubagent`) — scaling freely to codebase breadth — compare failure modes, and write a complete verifiable implementation plan with `planSet`/`taskSet`."
+          : "Operate strictly read-only. Launch all complementary read/search/AST calls needed in parallel (`fsTree`, `find`, `grep`, `read`, `astOutline`, `astRefs`, `searchSubagent`) to inspect exact files and callers in minimum turns, then answer directly with verified paths and behavior.",
         "</workflowProtocol>",
       ].join("\n"),
     );
@@ -111,9 +111,11 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
     "<toolDiscipline>",
     "- Always read an existing file (or inspect it in context) before editing it, and provide unique verbatim context on replacements.",
     `- ${getPreferredEditGuidance(family)}`,
-    "- Batch read-only tools (`read`, `grep`, `find`, `ls`, `fsTree`, `fsStat`, `astOutline`, `astRefs`, `codebaseSearch`, `git_status`, `git_diff`, `git_log`) and distinct-file edits (`edit`, `write`, `multiEdit`) aggressively — aim for 5-10 concurrent calls per batch rather than 2.",
+    "- Batch read-only tools (`read`, `grep`, `find`, `ls`, `fsTree`, `fsStat`, `astOutline`, `astRefs`, `codebaseSearch`, `git_status`, `git_diff`, `git_log`) and distinct-file edits (`edit`, `write`, `multiEdit`) concurrently in as large a wave as the task needs without artificial caps.",
     "- Never mix `bash`/`powershell` into a parallel read/discovery batch (use `git_status`/`git_diff`/`git_log`/`astTypecheck` instead so the entire batch executes concurrently). Run mutating/build terminal commands (`bash`/`powershell`/`testRun`/`buildRun`) in dedicated sequential turns and prefer `executionSubagent` for heavy output.",
     "- For multi-step engineering tasks, track progress cleanly with `todoList` as steps transition from pending to done.",
+    "- For live web testing, UI inspection, DevTools debugging, responsive emulation checks, or full-stack project review in Chromium, delegate directly to `browserAgent` (NinIDE's autonomous Browser Sub-Agent) with a clear goal.",
+    "- Any UI or chat-card modifications MUST follow `docs/uiRules.md` strictly (use `UnifiedChatCard`, `.chat-card*`, and shared `globals.css` `--wb-*` tokens only; never introduce custom card styles or hardcoded colors).",
     "- Do not leak internal tool-framework names awkwardly in prose; describe actions naturally (e.g., \"I'll inspect the file\" or \"I'll run the tests\").",
     `- Use absolute paths (or paths relative to \`${input.cwd}\`) consistently, and follow tool JSON schemas strictly.`,
   ];

@@ -5,7 +5,7 @@
 
 import { join } from "node:path";
 
-import { piHome } from "../hostPaths";
+import { piHome } from "../core/hostPaths";
 
 export function normalizeDeepSeekRuntimeEntry<
   T extends { id: string; name: string; config?: unknown },

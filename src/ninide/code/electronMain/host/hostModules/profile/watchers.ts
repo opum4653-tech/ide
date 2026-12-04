@@ -5,7 +5,7 @@
 
 import { watch } from "node:fs";
 import { stat } from "node:fs/promises";
-import { type AgentHostState } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
 
 export type ScheduleProfileReload = () => void;
 export type ProfileResourceWatchPaths = () => string[];

@@ -27,14 +27,21 @@ export function createDshMessageFeedbackExtensionForSession(sessionId: string): 
   };
 }
 
-export default function createDshMessageFeedbackExtension(): ExtensionFactory {
-  return (api: ExtensionAPI): void => {
-    const carrier: unknown = (api as unknown as {
+export default function createDshMessageFeedbackExtension(): ExtensionFactory;
+export default function createDshMessageFeedbackExtension(api: ExtensionAPI): void;
+export default function createDshMessageFeedbackExtension(api?: ExtensionAPI): ExtensionFactory | void {
+  const register = (target: ExtensionAPI): void => {
+    const carrier: unknown = (target as unknown as {
       context?: { get?: (name: string) => unknown };
     }).context?.get?.("sessionFallbackKey");
     const fallback = typeof carrier === "string" ? carrier : "current";
-    registerFeedbackCommands(api, carrier, fallback);
+    registerFeedbackCommands(target, carrier, fallback);
   };
+  if (api && typeof (api as unknown as { registerCommand?: unknown }).registerCommand === "function") {
+    register(api);
+    return;
+  }
+  return register;
 }
 
 function registerFeedbackCommands(api: ExtensionAPI, carrier: unknown, fallback: string): void {

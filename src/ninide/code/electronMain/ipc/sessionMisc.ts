@@ -7,7 +7,7 @@ import { ipcMain } from "electron";
 
 import { generateTraceId } from "@ninide/logging-shared";
 
-import { hostReceived, hostDispatched, hostFailed } from "../host/agentHostLog";
+import { hostReceived, hostDispatched, hostFailed } from "../host/core/agentHostLog";
 import {
   absolutePath,
   optionalFiniteInteger,
@@ -99,9 +99,9 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     const cwd = input.cwd === null || input.cwd === undefined ? undefined : absolutePath(input.cwd, "cwd");
     const limit = optionalFiniteInteger(input.limit, "limit", 50, 1, 200);
 
-    const { ensureSessionsRootSynced } = await import("../host/hostModules/hostPaths");
+    const { ensureSessionsRootSynced } = await import("../host/hostModules/core/hostPaths");
     await ensureSessionsRootSynced();
-    const { sessionSearchViaBridge } = await import("../host/agentSessionSearchBridge");
+    const { sessionSearchViaBridge } = await import("../host/bridges/agentSessionSearchBridge");
     const hostHits = await sessionSearchViaBridge(query, limit);
     if (hostHits.length > 0) {
       return hostHits.map((hit) => ({

@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../hostModules/core/hostPaths";
 import { buildWorkspaceRepoMap, queryWorkspaceSymbols } from "../../ipc/repomap";
 
 export interface RepoMapToolsConfig {
@@ -12,7 +13,7 @@ export interface RepoMapToolsConfig {
 }
 
 export default function ninIDERepoMapTools(config: RepoMapToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
 
   return (pi: ExtensionAPI) => {
     const api = pi as unknown as {

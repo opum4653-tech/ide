@@ -11,7 +11,7 @@ import { buildSessionEventSubscriber } from "./handleSessionEvent";
 import type { ProvideRpcUiContextDeps } from "./provideRpcUiContext";
 import { provideRpcUiContext } from "./provideRpcUiContext";
 
-import { type AgentHostState, type PiPromptContentPart } from "../stateShape";
+import { type AgentHostState, type PiPromptContentPart } from "../core/stateShape";
 import type { ElectronHarnessPluginLoader } from "../profile/loader";
 
 export interface InitSessionDeps {
@@ -131,7 +131,7 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     });
     if (!sessionPath) {
       await persistPiSessionHeaderImpl(session);
-      const { invalidateSessionsCache } = await import("../cache");
+      const { invalidateSessionsCache } = await import("../core/cache");
       invalidateSessionsCache();
     }
   } catch (error) {
@@ -173,11 +173,8 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     });
   }
 
-  state.extensionsBound = session
-    .bindExtensions({ uiContext, mode: "rpc" })
-    .catch((err) => {
-      console.warn("[ninide] bindExtensions failed", err);
-    });
+  state.extensionsBound = session.bindExtensions({ uiContext, mode: "rpc" });
+  await state.extensionsBound;
 
   context.emit("pi/ready", { sessionId: session.sessionId, cwd });
   emitPluginEvent("session/created", { sessionId: session.sessionId, cwd });

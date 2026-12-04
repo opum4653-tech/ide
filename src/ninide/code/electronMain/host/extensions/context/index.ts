@@ -5,14 +5,15 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerPromptCacheControl } from "./cacheControl";
 import { registerCodebaseSearchTool } from "./chunkIndex";
 import { registerSmartCompaction } from "./compaction";
 import { registerCompactionTrigger } from "./compactionTrigger";
 import { registerPromptBuilder } from "./promptBuilder";
 import { registerMultiEditTool } from "../fs/multiEditTool";
-import { registerExecutionSubagent } from "../subagents/executionSubagent";
-import { registerSearchSubagent } from "../subagents/searchSubagent";
+import { registerExecutionSubagent } from "../../subagents/execution";
+import { registerSearchSubagent } from "../../subagents/search";
 import { registerTestFailureTool } from "../toolchain/testFailureTool";
 import { registerTodoListTool } from "../workflow/todoTool";
 
@@ -21,7 +22,7 @@ export interface ContextEngineConfig {
 }
 
 export default function ninIDEContextEngine(config: ContextEngineConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerPromptBuilder(pi, baseCwd);
     registerPromptCacheControl(pi);

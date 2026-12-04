@@ -7,7 +7,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { isAbsolute, join, resolve } from "node:path";
 
-import { agentHome } from "@ninide/storage";
+import { agentHome, defaultAgentWorkspace } from "@ninide/storage";
 
 export type MemoryScope = "user" | "workspace";
 
@@ -33,8 +33,8 @@ function storePath(): string {
 }
 
 export function workspaceKey(cwd: string | undefined): string {
-  const raw = cwd && cwd.trim() ? cwd.trim() : process.cwd();
-  return resolve(isAbsolute(raw) ? raw : join(process.cwd(), raw));
+  const raw = cwd && cwd.trim() ? cwd.trim() : defaultAgentWorkspace();
+  return resolve(isAbsolute(raw) ? raw : join(defaultAgentWorkspace(), raw));
 }
 
 function emptyFile(): MemoryFile {

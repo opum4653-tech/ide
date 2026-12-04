@@ -66,7 +66,19 @@ function normalizeModelCompat(value: unknown): Record<string, unknown> | undefin
 }
 
 export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
-  const { agentHost } = deps;
+  const { agentHost, ensureAgentHost } = deps;
+
+  ipcMain.handle("agent:providers-policy", async () => {
+    await ensureAgentHost();
+    return agentHost.getModelGovernancePolicy();
+  });
+
+  ipcMain.handle("agent:providers-sync-server", async () => {
+    await ensureAgentHost();
+    const result = await agentHost.syncServerModelsCatalog();
+    emitRendererEvent("ninide://providers-changed", { reason: "server-synced" });
+    return result;
+  });
 
   ipcMain.handle("agent:providers-save-provider", async (_e, args: unknown) => {
     const input = recordValue(args, "provider save payload");

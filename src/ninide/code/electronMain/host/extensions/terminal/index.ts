@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerProcAndEnvTools } from "./procTools";
 import { registerPtyTools } from "./ptyTools";
 
@@ -13,7 +14,7 @@ export interface TermToolsConfig {
 }
 
 export default function ninIDETermTools(config: TermToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerPtyTools(pi, baseCwd);
     registerProcAndEnvTools(pi, baseCwd);

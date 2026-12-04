@@ -13,6 +13,10 @@ import { registerLoopBreaker } from "../guard/loopBreaker";
 import { scrubSecretsFromText } from "../guard/secretScrubber";
 import { coreToolsForMode, DOMAIN_PACKS, filterToolsForMode } from "../router/catalog";
 import { isToolReadonly } from "../toolSafety";
+import {
+  resetAgentRuntimeConfigCacheForTest,
+  updateAgentRuntimeConfig,
+} from "../../hostModules/core/agentRuntimeConfig";
 import { scoreEvalOutcomes, type EvalCaseOutcome, type EvalScoreReport } from "./scorer";
 
 async function runCase(
@@ -76,6 +80,11 @@ export async function runAgentEvalSuite(workspaceCwd: string): Promise<EvalScore
             handlers.set(ev, fn);
           },
         } as unknown as Parameters<typeof registerLoopBreaker>[0];
+        resetAgentRuntimeConfigCacheForTest(join(tempRoot, "agent-runtime.sqlite"));
+        updateAgentRuntimeConfig({
+          loopBreakerEnabled: true,
+          loopBreakerMaxRepeats: 3,
+        });
         registerLoopBreaker(mockPi);
         const toolCall = handlers.get("tool_call");
         if (!toolCall) throw new Error("Missing tool_call handler");
@@ -117,6 +126,7 @@ export async function runAgentEvalSuite(workspaceCwd: string): Promise<EvalScore
       }),
     );
   } finally {
+    resetAgentRuntimeConfigCacheForTest();
     rmSync(tempRoot, { recursive: true, force: true });
   }
 

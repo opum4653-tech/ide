@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { agentPermissionBridge } from "../../agentPermissionBridge";
+import { agentPermissionBridge } from "../../bridges/agentPermissionBridge";
 import { normalizeAgentMode, type AgentExecutionMode } from "../router/catalog";
 import { buildDynamicEnvBlock, getActiveEditorContext } from "./envSnapshot";
 import { buildIntentGuidanceSection } from "./intentPrompts";

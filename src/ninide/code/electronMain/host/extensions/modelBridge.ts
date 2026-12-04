@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 
-import { piHome } from "../hostModules/hostPaths";
+import { piHome } from "../hostModules/core/hostPaths";
 
 type BridgeEventApi = {
   on: (event: string, handler: (payload: unknown) => unknown) => void;

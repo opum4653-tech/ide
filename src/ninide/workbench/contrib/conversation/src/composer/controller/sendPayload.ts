@@ -95,7 +95,7 @@ export async function pickImages(
         const fileUrl = p.startsWith("file:") ? p : `file://${p}`;
         const resp = await fetch(fileUrl);
         const blob = await resp.blob();
-        const ext = p.split("../composer").pop()?.toLowerCase() ?? "";
+        const ext = p.split(".").pop()?.toLowerCase() ?? "";
         const mime = blob.type || (ext === "jpg" ? "image/jpeg" : `image/${ext}`);
         const file = new File([blob], p.split(/[\\/]/).pop() ?? "image", { type: mime });
         const img = await readImageFile(file, onToast);

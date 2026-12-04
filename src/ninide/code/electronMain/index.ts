@@ -29,7 +29,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { installDragRegion } from "./window";
+import { installDragRegion } from "./window/window";
 import { applyDataDirOverride, captureDefaultUserDataPath } from "./dataDir";
 import { dispatchHarnessRpc, registerIpc, bindAgentHost, bindRendererEventEmitterFn } from "./ipc/index";
 import { setActiveHarnessServer } from "./harness/harnessServer";
@@ -39,22 +39,22 @@ import { bootHarnessServer } from "./bootstrap/bootHarnessServer";
 import { installAppLifecycle } from "./bootstrap/appLifecycle";
 import { bootHostCore } from "./hostBoot";
 import { attachHostCoreAgent } from "./hostAgent";
-import { attachHostCorePermissions } from "./host/agentPermissionBridge";
-import { attachHostCoreModelRouter } from "./host/agentModelRoutingBridge";
-import { attachHostCoreSecretStore } from "./host/agentSecretStoreBridge";
-import { attachHostCoreSessionSearch } from "./host/agentSessionSearchBridge";
-import { attachHostCoreWorkspace } from "./host/agentWorkspaceBridge";
-import { attachHostCoreAudit } from "./host/agentAuditBridge";
+import { attachHostCorePermissions } from "./host/bridges/agentPermissionBridge";
+import { attachHostCoreModelRouter } from "./host/bridges/agentModelRoutingBridge";
+import { attachHostCoreSecretStore } from "./host/bridges/agentSecretStoreBridge";
+import { attachHostCoreSessionSearch } from "./host/bridges/agentSessionSearchBridge";
+import { attachHostCoreWorkspace } from "./host/bridges/agentWorkspaceBridge";
+import { attachHostCoreAudit } from "./host/bridges/agentAuditBridge";
 import { getCrashpadDir, installMainCrashHandlers, startCrashpad } from "./runtime/crashpad";
 import { casdoorAuth } from "./casdoor/casdoorAuth";
 import { initCasdoorSecurity, type CasdoorSecurityController } from "./security/casdoor";
 import { perfTraceMark } from "./observability/perfTrace";
-import { createMainWindow as buildMainWindow } from "./mainWindow";
-import { installAppMenu } from "./appMenu";
-import { installAutoUpdater, type AutoUpdaterHandle } from "./autoUpdater";
+import { createMainWindow as buildMainWindow } from "./window/mainWindow";
+import { installAppMenu } from "./window/appMenu";
+import { installAutoUpdater, type AutoUpdaterHandle } from "./window/autoUpdater";
 import { agentHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs } from "@ninide/storage";
 
-let agentHost!: typeof import("./host/agentHost").agentHost;
+let agentHost!: typeof import("./host/core/agentHost").agentHost;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
@@ -121,7 +121,7 @@ if (bootRecovery.eventsCompacted || bootRecovery.walsCheckpointed > 0) {
 startCrashpad({ dataDir: app.getPath("userData") });
 const MAIN_CRASH_DUMP_DIR = getCrashpadDir() ?? join(app.getPath("userData"), "crash-dumps");
 
-import { installAppTray, type AppTrayHandle } from "./tray";
+import { installAppTray, type AppTrayHandle } from "./window/tray";
 
 if (process.platform === "win32") {
   app.setAppUserModelId("com.ninide.desktop");
@@ -272,7 +272,7 @@ async function bootBackgroundServices(): Promise<void> {
   perfTraceMark("background-services-spawn");
 
   if (!agentHost) {
-    const mod = await import("./host/agentHost");
+    const mod = await import("./host/core/agentHost");
     agentHost = mod.agentHost;
     bindAgentHost(agentHost);
     bindRendererEventEmitterFn(mod.bindRendererEventEmitter);

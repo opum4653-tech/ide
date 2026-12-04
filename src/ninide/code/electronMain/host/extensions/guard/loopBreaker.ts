@@ -5,6 +5,8 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createHash } from "node:crypto";
+import { getAgentRuntimeConfig } from "../../hostModules/core/agentRuntimeConfig";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { recordToolFailure, resetWorkingMemory } from "../context/sessionTracker";
 import { analyzeTerminalFailure } from "../terminal/terminalQuickFix";
 
@@ -66,7 +68,7 @@ function resolveCtxCwd(ctx: unknown, fallbackCwd: string): string {
   return rec?.cwd && typeof rec.cwd === "string" ? rec.cwd : fallbackCwd;
 }
 
-export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.cwd()): void {
+export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = defaultAgentWorkspaceDir()): void {
   const bySession = new Map<string, SessionLoopState>();
 
   function stateFor(sessionId: string): SessionLoopState {
@@ -86,6 +88,10 @@ export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.
     return entry;
   }
 
+  pi.on("session_shutdown", (_event, ctx) => {
+    bySession.delete(resolveCtxSessionId(ctx));
+  });
+
   pi.on("agent_start", (_event, ctx) => {
     const sid = resolveCtxSessionId(ctx);
     const s = stateFor(sid);
@@ -96,6 +102,9 @@ export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.
   });
 
   pi.on("tool_call", (event, ctx) => {
+    const runtimeCfg = getAgentRuntimeConfig();
+    if (!runtimeCfg.loopBreakerEnabled) return undefined;
+    const maxRepeats = Math.max(2, Math.min(10, runtimeCfg.loopBreakerMaxRepeats || MAX_IDENTICAL_REPEATS));
     const s = stateFor(resolveCtxSessionId(ctx));
     const raw = JSON.stringify({ toolName: event.toolName, input: event.input ?? {} });
     const sig = createHash("sha1").update(raw).digest("hex");
@@ -104,10 +113,10 @@ export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = process.
     s.recentSignatures.push(sig);
     if (s.recentSignatures.length > 16) s.recentSignatures.shift();
 
-    if (nextCount > MAX_IDENTICAL_REPEATS) {
+    if (nextCount > maxRepeats) {
       return {
         block: true,
-        reason: `[loopBreaker] Tool '${event.toolName}' was called ${nextCount} times with identical arguments. Inspect the prior output, read the file directly, or try a different approach.`,
+        reason: `[loopBreaker] Tool '${event.toolName}' was called ${nextCount} times (limit ${maxRepeats}) with identical arguments. Inspect the prior output, read the file directly, or try a different approach.`,
       };
     }
 

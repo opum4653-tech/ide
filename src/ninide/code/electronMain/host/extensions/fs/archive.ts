@@ -8,8 +8,8 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import * as XLSX from "xlsx";
-import { extractDocxTextByParagraph } from "../../hostModules/docxTextExtractor";
-import { extractPdfTextByPage } from "../../hostModules/pdfTextExtractor";
+import { extractDocxTextByParagraph } from "../../hostModules/documents/docxTextExtractor";
+import { extractPdfTextByPage } from "../../hostModules/documents/pdfTextExtractor";
 import { registerGuardedTool } from "../toolSafety";
 import { isWithinRoot, resolveToolPath } from "./paths";
 

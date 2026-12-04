@@ -95,7 +95,7 @@ class AuditTrail {
     let hostId: string | undefined;
     let hostAt: string | undefined;
     try {
-      const { auditAppendViaBridge } = await import("../host/agentAuditBridge");
+      const { auditAppendViaBridge } = await import("../host/bridges/agentAuditBridge");
       const appended = await auditAppendViaBridge({
         kind: input.event,
         outcome: input.outcome,

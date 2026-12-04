@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 
+import { defaultAgentWorkspaceDir } from "../hostModules/core/hostPaths";
 import { addMemory, recallMemories, type MemoryScope } from "../../memory/memoryStore";
 
 export interface NinIDEMemoryConfig {
@@ -17,7 +18,7 @@ function normalizeScope(value: unknown): MemoryScope {
 }
 
 export default function ninIDEMemory(config: NinIDEMemoryConfig = {}): ExtensionFactory {
-  const cwd = config.cwd ?? process.cwd();
+  const cwd = config.cwd ?? defaultAgentWorkspaceDir();
   return (pi: ExtensionAPI) => {
     const api = pi as unknown as {
       registerTool?: (def: unknown) => void;

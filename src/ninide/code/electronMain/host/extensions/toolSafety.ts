@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { auditAppendViaBridge } from "../agentAuditBridge";
-import { DEFAULT_TRUNCATION_OPTIONS, truncateDocumentBlocks } from "../hostModules/documentTruncator";
+import { auditAppendViaBridge } from "../bridges/agentAuditBridge";
+import { DEFAULT_TRUNCATION_OPTIONS, truncateDocumentBlocks } from "../hostModules/documents/documentTruncator";
 
 export type ToolAccessLevel = "readonly" | "write" | "exec" | "network" | "destructive";
 
@@ -17,6 +17,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["ls", "readonly"],
   ["write", "write"],
   ["edit", "write"],
+  ["multiEdit", "write"],
   ["bash", "exec"],
   ["powershell", "exec"],
   ["apply_patch", "write"],
@@ -31,6 +32,14 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["memory_save", "write"],
   ["memory_recall", "readonly"],
   ["toolSearch", "readonly"],
+  ["todoList", "write"],
+  ["codebaseSearch", "readonly"],
+  ["searchSubagent", "readonly"],
+  ["executionSubagent", "exec"],
+  ["testFailure", "readonly"],
+  ["httpProbe", "network"],
+  ["monoGraph", "readonly"],
+  ["dbgAttach", "exec"],
   ["mcpListResources", "readonly"],
   ["mcpReadResource", "readonly"],
   ["mcpListPrompts", "readonly"],
@@ -114,19 +123,56 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["httpProbe", "network"],
   ["crashBundle", "readonly"],
 
-  // Phase 7: Browser & Visual Verification
-  ["inAppBrowser", "write"],
-  ["webOpen", "exec"],
-  ["webClick", "exec"],
-  ["webType", "exec"],
-  ["webWait", "readonly"],
-  ["webShot", "readonly"],
-  ["webDom", "readonly"],
-  ["webConsole", "readonly"],
-  ["webNet", "readonly"],
-  ["webCss", "readonly"],
-  ["webA11y", "readonly"],
-  ["webDiff", "readonly"],
+  // Phase 7: Autonomous Browser Sub-Agent & Internal Chromium/CDP Capabilities
+  ["browserAgent", "exec"],
+  ["browser_navigate", "write"],
+  ["browser_go_back", "write"],
+  ["browser_go_forward", "write"],
+  ["browser_reload", "write"],
+  ["browser_new_tab", "write"],
+  ["browser_switch_tab", "write"],
+  ["browser_close_tab", "write"],
+  ["browser_get_tabs", "readonly"],
+  ["browser_get_snapshot", "readonly"],
+  ["browser_get_dom", "readonly"],
+  ["browser_get_accessibility_tree", "readonly"],
+  ["browser_click", "write"],
+  ["browser_type", "write"],
+  ["browser_fill", "write"],
+  ["browser_select", "write"],
+  ["browser_press_key", "write"],
+  ["browser_scroll", "write"],
+  ["browser_screenshot", "readonly"],
+  ["browser_get_element_info", "readonly"],
+  ["browser_get_links", "readonly"],
+  ["browser_get_forms", "readonly"],
+  ["browser_get_page_metadata", "readonly"],
+  ["browser_get_network", "readonly"],
+  ["browser_get_console", "readonly"],
+  ["browser_get_performance", "readonly"],
+  ["browser_get_storage", "readonly"],
+  ["browser_get_cookies", "readonly"],
+  ["browser_download", "write"],
+  ["browser_find_in_page", "readonly"],
+  ["browser_execute_script", "write"],
+  ["browser_wait_for_navigation", "readonly"],
+  ["browser_get_page_errors", "readonly"],
+  ["browser_hover", "write"],
+  ["browser_drag", "write"],
+  ["browser_upload_file", "write"],
+  ["browser_set_viewport", "write"],
+  ["browser_set_network_conditions", "write"],
+  ["browser_get_response_body", "readonly"],
+  ["browser_get_styles", "readonly"],
+  ["browser_highlight_element", "readonly"],
+  ["browser_set_storage", "write"],
+  ["browser_clear_site_data", "write"],
+  ["browser_wait_for_response", "readonly"],
+  ["browser_open_devtools", "write"],
+  ["browser_review_audit", "readonly"],
+  ["browser_get_page_source", "readonly"],
+  ["browser_list_page_resources", "readonly"],
+  ["browser_get_resource_content", "readonly"],
 
   // Phase 8: SQLite, Config & API Testing
   ["dbSchema", "readonly"],
@@ -170,7 +216,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
 ]);
 
 const FALLBACK_READONLY_RE =
-  /(^|[_:.])(read|glob|grep|search|list|find|snapshot|describe|status|info|usage|history|preview|query|fetch|export|view)|(^(fsStat|fsTree|fsHash|fsDiff|docRead|astOutline|astDef|astRefs|astRenamePreview|astCalls|astTypecheck|astDeadCode|astFnBody|gitBranches|gitBlame|gitSearch|gitConflicts|ptyRead|ptyList|procList|portCheck|envRead|bgLogs|testFind|covRead|pkgInfo|monoGraph|dbgStack|dbgEval|logTail|stackParse|heapSnap|crashBundle|webWait|webShot|webDom|webConsole|webNet|webCss|webA11y|webDiff|dbSchema|dbQuery|cfgQuery|envCheck|rxTest|cronNext|sshCheck|planGet|ckptDiff|artRead|codeRank|dtsLookup|skillRead|subWait)$)/i;
+  /(^|[_:.])(read|glob|grep|search|list|find|snapshot|describe|status|info|usage|history|preview|query|fetch|export|view)|(^(fsStat|fsTree|fsHash|fsDiff|docRead|astOutline|astDef|astRefs|astRenamePreview|astCalls|astTypecheck|astDeadCode|astFnBody|gitBranches|gitBlame|gitSearch|gitConflicts|ptyRead|ptyList|procList|portCheck|envRead|bgLogs|testFind|covRead|pkgInfo|monoGraph|dbgStack|dbgEval|logTail|stackParse|heapSnap|crashBundle|browser_get_tabs|browser_get_snapshot|browser_get_dom|browser_get_accessibility_tree|browser_screenshot|browser_get_element_info|browser_get_links|browser_get_forms|browser_get_page_metadata|browser_get_network|browser_get_console|browser_get_performance|browser_get_storage|browser_get_cookies|browser_find_in_page|browser_wait_for_navigation|browser_get_page_errors|browser_get_response_body|browser_get_styles|browser_highlight_element|browser_wait_for_response|browser_review_audit|dbSchema|dbQuery|cfgQuery|envCheck|rxTest|cronNext|sshCheck|planGet|ckptDiff|artRead|codeRank|dtsLookup|skillRead|subWait)$)/i;
 
 export function registerToolSafetyLevel(toolName: string, level: ToolAccessLevel): void {
   TOOL_SAFETY_MAP.set(toolName, level);
@@ -190,6 +236,7 @@ export interface GuardedToolSpec {
   name: string;
   label: string;
   description: string;
+  promptSnippet?: string;
   access: ToolAccessLevel;
   executionMode?: "parallel" | "sequential";
   timeoutMs?: number;
@@ -234,6 +281,7 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
     name: spec.name,
     label: spec.label,
     description: spec.description,
+    promptSnippet: spec.promptSnippet ?? spec.description,
     executionMode: resolvedExecutionMode,
     parameters: spec.parameters as ToolDefinition["parameters"],
     execute: async (

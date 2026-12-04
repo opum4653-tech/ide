@@ -59,23 +59,14 @@ pub struct JsonRpcNotification {
 pub async fn serve(state: Arc<AppState>) -> Result<()> {
     let admission = Arc::new(admission::Admission::new());
 
-    // Synchronous std::sync::mpsc channel between the stdin-reader OS thread
-    // and the dispatcher OS thread. We deliberately avoid `tokio::sync::mpsc`
-    // here because the `current_thread` runtime combined with the
-    // `std::future::pending::<()>()` sentinel in `transport::run` was not
-    // reliably waking the dispatcher task after the forwarder pushed an
-    // event into the tokio channel — the dispatcher's `rx.recv().await`
-    // stayed parked even though `outbound.send(event).await` returned Ok.
-    // Using `std::sync::mpsc::channel` lets the dispatcher run as a plain
-    // OS thread with a blocking `recv()`, which mirrors PI-Desktop's
-    // `crates/host-core/src/rpc/mod.rs` design (every component except the
-    // handler futures is synchronous).
+    // The stdin reader and dispatcher communicate through a synchronous
+    // channel; blocking reads stay on dedicated OS threads, separate from
+    // the async handler runtime.
     let (tx, rx) = std::sync::mpsc::channel::<transport::DispatchEvent>();
 
-    // Dispatcher on its own OS thread. It runs the same `dispatch::run`
-    // coroutine synchronously: a small tokio current-thread runtime per
-    // event is overkill for Phase 0, so we keep this entirely synchronous
-    // by spawning each handler future onto a worker thread when needed.
+    // Keep the dispatcher on its own OS thread and reuse one Tokio runtime
+    // for concurrent handler futures. The dispatcher drains active requests
+    // with a bounded wait when stdin closes.
     let dispatcher_state = state.clone();
     let dispatcher_admission = admission.clone();
     let dispatcher_handle = std::thread::Builder::new()
@@ -85,12 +76,15 @@ pub async fn serve(state: Arc<AppState>) -> Result<()> {
         })
         .map_err(|e| anyhow::anyhow!("failed to spawn dispatcher thread: {e}"))?;
 
-    // Wire transport — `transport::run` spawns the stdin-reader thread, the
-    // forwarder is now a no-op (we are using the std::sync::mpsc directly).
-    transport::run(tx).await?;
+    // Wire the reader, forwarder, and stdout writer, then wait for stdin EOF.
+    let transport_result = transport::run(tx).await;
 
-    // Once transport closes, the dispatcher will see channel close and return.
-    let _ = dispatcher_handle.join();
+    let dispatcher_result = dispatcher_handle.join();
+    transport::shutdown_stdout_writer();
+    transport_result?;
+    if dispatcher_result.is_err() {
+        anyhow::bail!("RPC dispatcher thread panicked");
+    }
     Ok(())
 }
 

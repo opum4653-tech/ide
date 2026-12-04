@@ -14,6 +14,7 @@ use anyhow::Result;
 use ninide_error_codes::RpcError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::task::JoinSet;
 
 use crate::state::AppState;
 
@@ -92,33 +93,33 @@ pub fn install_app_handlers() {
                     )));
                 }
                 let supports = vec!["stdio-jsonrpc", "ndjson", "method-namespaces"];
-                let capabilities: Vec<&'static str> =
-                    if std::env::var("NINIDE_PHASE0_ONLY").is_ok() {
-                        vec!["app.handshake", "app.listMethods"]
-                    } else {
-                        vec![
-                            "app.handshake",
-                            "app.listMethods",
-                            "app.shutdown",
-                            "secrets.set",
-                            "secrets.get",
-                            "secrets.delete",
-                            "secrets.list",
-                            "permissions.evaluate",
-                            "permissions.readRules",
-                            "permissions.writeRules",
-                            "permissions.readMode",
-                            "permissions.writeMode",
-                            "session.search",
-                            "session.message",
-                            "model.route",
-                            "workspace.resolve",
-                            "workspace.check",
-                            "workspace.listIgnored",
-                            "audit.append",
-                            "audit.tail",
-                        ]
-                    };
+                let capabilities: Vec<&'static str> = if std::env::var("NINIDE_PHASE0_ONLY").is_ok()
+                {
+                    vec!["app.handshake", "app.listMethods"]
+                } else {
+                    vec![
+                        "app.handshake",
+                        "app.listMethods",
+                        "app.shutdown",
+                        "secrets.set",
+                        "secrets.get",
+                        "secrets.delete",
+                        "secrets.list",
+                        "permissions.evaluate",
+                        "permissions.readRules",
+                        "permissions.writeRules",
+                        "permissions.readMode",
+                        "permissions.writeMode",
+                        "session.search",
+                        "session.message",
+                        "model.route",
+                        "workspace.resolve",
+                        "workspace.check",
+                        "workspace.listIgnored",
+                        "audit.append",
+                        "audit.tail",
+                    ]
+                };
                 let result = HandshakeResult {
                     protocol_version: crate::PROTOCOL_VERSION,
                     host_version: crate::HOST_VERSION,
@@ -451,11 +452,9 @@ pub fn install_capability_handlers() {
         "model.route",
         Arc::new(|_state, params| {
             Box::pin(async move {
-                let parsed: crate::routing::ModelRouteRequest =
-                    serde_json::from_value(params)
-                        .map_err(|err| RpcError::InvalidParams(err.to_string()))?;
-                let result = crate::routing::route(parsed)
-                    .map_err(RpcError::InvalidParams)?;
+                let parsed: crate::routing::ModelRouteRequest = serde_json::from_value(params)
+                    .map_err(|err| RpcError::InvalidParams(err.to_string()))?;
+                let result = crate::routing::route(parsed).map_err(RpcError::InvalidParams)?;
                 serde_json::to_value(result).map_err(|e| RpcError::Internal(e.to_string()))
             })
         }),
@@ -496,7 +495,7 @@ pub fn run_sync(
 ) {
     install_app_handlers();
     install_capability_handlers();
-    let rt = match tokio::runtime::Builder::new_current_thread()
+    let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
     {
@@ -506,8 +505,43 @@ pub fn run_sync(
             return;
         }
     };
+    let mut pending_tasks = JoinSet::new();
     while let Ok(event) = rx.recv() {
-        rt.block_on(dispatch_one_event(state.clone(), admission.clone(), event));
+        if matches!(event, DispatchEvent::Eof) {
+            break;
+        }
+        while pending_tasks.try_join_next().is_some() {}
+        pending_tasks.spawn(dispatch_one_event(state.clone(), admission.clone(), event));
+    }
+    let drained = rt.block_on(drain_pending_tasks(
+        &mut pending_tasks,
+        std::time::Duration::from_secs(5),
+    ));
+    if !drained {
+        tracing::warn!(
+            target: "ninide.host.rpc",
+            "timed out draining active RPC requests; cancelling remaining tasks"
+        );
+    }
+    tracing::info!(target: "ninide.host.rpc", "stdin closed; shutting down");
+    drop(pending_tasks);
+    rt.shutdown_timeout(std::time::Duration::from_secs(1));
+}
+
+async fn drain_pending_tasks(
+    pending_tasks: &mut JoinSet<()>,
+    timeout: std::time::Duration,
+) -> bool {
+    if tokio::time::timeout(timeout, async {
+        while pending_tasks.join_next().await.is_some() {}
+    })
+    .await
+    .is_ok()
+    {
+        true
+    } else {
+        pending_tasks.abort_all();
+        false
     }
 }
 
@@ -555,9 +589,7 @@ async fn dispatch_one_event(state: Arc<AppState>, admission: Arc<Admission>, eve
             });
         }
         DispatchEvent::Eof => {
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-            tracing::info!(target: "ninide.host.rpc", "stdin closed; shutting down");
-            std::process::exit(0);
+            tracing::info!(target: "ninide.host.rpc", "EOF reached while dispatching event");
         }
     }
 }
@@ -644,6 +676,24 @@ mod tests {
         assert!(methods.contains(&"app.handshake"));
         assert!(methods.contains(&"app.listMethods"));
         assert!(methods.contains(&"app.shutdown"));
+    }
+
+    #[tokio::test]
+    async fn drain_waits_for_completed_requests() {
+        let mut pending = JoinSet::new();
+        pending.spawn(async {});
+
+        assert!(drain_pending_tasks(&mut pending, std::time::Duration::from_secs(1)).await);
+    }
+
+    #[tokio::test]
+    async fn drain_cancels_requests_that_exceed_the_shutdown_budget() {
+        let mut pending = JoinSet::new();
+        pending.spawn(std::future::pending::<()>());
+
+        assert!(!drain_pending_tasks(&mut pending, std::time::Duration::from_millis(10)).await);
+        assert!(pending.join_next().await.is_some());
+        assert!(pending.is_empty());
     }
 
     fn nanos() -> u128 {

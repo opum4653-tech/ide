@@ -5,7 +5,7 @@
 
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import { readPolicyConfig } from "../host/piResources";
+import { readPolicyConfig } from "../host/pi/piResources";
 import {
 	WorkspaceInvalidPathError,
 	WorkspaceMoveInvalidError,

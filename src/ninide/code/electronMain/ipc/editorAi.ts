@@ -9,7 +9,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import { setActiveEditorContext } from "../host/extensions/context/envSnapshot";
-import { listFileSnapshots, sameSnapshotPath } from "../host/hostModules/rewindSnapshot";
+import { listFileSnapshots, sameSnapshotPath } from "../host/hostModules/session/rewindSnapshot";
 import { registerIpcChannel } from "./channelRouter";
 
 type RestoreSingleFileFn = (
@@ -95,7 +95,7 @@ export function registerEditorAiIpcChannel(
       },
 
       async gitDiffContent(arg: { cwd?: string; path: string; staged?: boolean }) {
-        const cwd = resolve(arg?.cwd || resolveCwd() || process.cwd());
+        const cwd = resolve(arg?.cwd || resolveCwd());
         const target = String(arg?.path ?? "");
         const abs = isAbsolute(target) ? resolve(target) : resolve(cwd, target);
         const rel = relative(cwd, abs).replace(/\\/g, "/");

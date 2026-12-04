@@ -39,7 +39,7 @@ export function registerMentionIpcChannel(resolveCwd: () => string): void {
     "mention",
     ProxyChannel.fromService({
       async query(arg?: { query?: string; cwd?: string }): Promise<ContextMentionHit[]> {
-        const cwd = resolve(arg?.cwd || resolveCwd() || process.cwd());
+        const cwd = resolve(arg?.cwd || resolveCwd());
         const q = (arg?.query ?? "").trim();
         const lower = q.toLowerCase();
 
@@ -100,7 +100,7 @@ export function registerMentionIpcChannel(resolveCwd: () => string): void {
       },
 
       async resolve(arg: { key: string; cwd?: string }): Promise<string> {
-        const cwd = resolve(arg?.cwd || resolveCwd() || process.cwd());
+        const cwd = resolve(arg?.cwd || resolveCwd());
         const key = String(arg?.key ?? "").trim();
         if (key === "git:diff") return await quickGit(["diff"], cwd) || "(clean unstaged tree)";
         if (key === "git:staged") return await quickGit(["diff", "--cached"], cwd) || "(no staged changes)";

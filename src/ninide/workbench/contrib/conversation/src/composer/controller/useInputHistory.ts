@@ -5,6 +5,7 @@
 
 import { useCallback, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from "react";
 import { navigateHistory, type InputHistory } from "@ninide/ui-contract/input-history";
+import { getCachedAgentRuntimeConfig } from "@ninide/ui-contract/pi-client";
 
 export interface UseInputHistoryArgs {
    
@@ -34,8 +35,11 @@ export function useInputHistory(
 
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-       
-      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      const submitWithCtrlEnter = getCachedAgentRuntimeConfig().submitWithCtrlEnter;
+      const shouldSubmit = submitWithCtrlEnter
+        ? e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey
+        : e.key === "Enter" && !e.shiftKey;
+      if (shouldSubmit && !e.nativeEvent.isComposing) {
         if (slashVisible) return;
         e.preventDefault();
         onSend();

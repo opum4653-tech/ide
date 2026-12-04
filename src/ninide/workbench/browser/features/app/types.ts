@@ -13,8 +13,11 @@ import type { ProjectMeta } from "@ninide/ui-state/projects-store";
 import type { AgentEntry } from "@ninide/shared-types";
 
 export type SettingsSection =
-  | "model"
+  | "general"
   | "account"
+  | "model"
+  | "agents"
+  | "about"
   | "shortcuts"
   | "personalize"
   | "assistant"
@@ -23,7 +26,6 @@ export type SettingsSection =
   | "security"
   | "help"
   | "diagnostics"
-  | "general"
   | "notifications"
   | "linking"
   | "members"

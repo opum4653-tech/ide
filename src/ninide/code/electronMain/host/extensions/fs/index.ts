@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { defaultAgentWorkspaceDir } from "../../hostModules/core/hostPaths";
 import { registerFsArchiveDocTools } from "./archive";
 import { registerFsInspectTools } from "./inspect";
 import { registerFsMutationTools } from "./mutate";
@@ -14,7 +15,7 @@ export interface FsToolsConfig {
 }
 
 export default function ninIDEFsTools(config: FsToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerFsInspectTools(pi, baseCwd);
     registerFsMutationTools(pi, baseCwd);

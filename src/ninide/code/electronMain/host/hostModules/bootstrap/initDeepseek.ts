@@ -17,12 +17,12 @@ import {
 } from "@ninide/plugin-host";
 import { createNinIDEProfile } from "@ninide/bundle-base";
 
-import { type AgentHostState } from "../stateShape";
+import { type AgentHostState } from "../core/stateShape";
 import { deepSeekCoreRuntimeEntries, syncDeepSeekCordisRuntime } from "../deepseek/cordisRuntime";
 import { readOverridePatches } from "../profile/overridePatches";
 import { composeHostRunnerEntries } from "../deepseek/hostRunnerEntries";
 import type { ElectronHarnessPluginLoader } from "../profile/loader";
-import { ensureTypertReady } from "../workbenchScope";
+import { ensureTypertReady } from "../permissions/workbenchScope";
 import { resolveDshCoreExtensionPaths } from "./dshCoreExtensionPaths";
 
 export interface InitDeepSeekDeps {
@@ -78,6 +78,9 @@ export async function initDeepSeek(deps: InitDeepSeekDeps): Promise<void> {
   const { state, loader, profileBundle, emitPluginEvent } = deps;
 
   const dshCorePaths = resolveDshCoreExtensionPaths(state);
+  if (state.dshCoreExtensionPathsOverride.length === 0 && dshCorePaths.length > 0) {
+    state.dshCoreExtensionPathsOverride = [...dshCorePaths];
+  }
 
   state.piExtensionOverrides = state.piExtensionOverrides ?? {};
   let storedLayers: PluginPatch[][] = [];

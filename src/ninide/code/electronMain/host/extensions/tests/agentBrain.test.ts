@@ -29,8 +29,8 @@ import { resolveExactOldTextSlice } from "../guard/editInterceptor";
 import { registerLoopBreaker } from "../guard/loopBreaker";
 import { analyzeTerminalFailure } from "../terminal/terminalQuickFix";
 import { parseTestFailuresFromLog } from "../toolchain/testFailureTool";
-import { condenseCommandOutput, runExecutionSubagentCommands } from "../subagents/executionSubagent";
-import { runSearchSubagentQuery } from "../subagents/searchSubagent";
+import { condenseCommandOutput, runExecutionSubagentCommands } from "../../subagents/execution";
+import { runSearchSubagentQuery } from "../../subagents/search";
 
 describe("agent brain upgrade (Copilot parity)", () => {
   beforeEach(() => {

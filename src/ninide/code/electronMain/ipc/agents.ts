@@ -5,8 +5,8 @@
 
 import { ipcMain } from "electron";
 
-import { agentTemplate, deleteAgent, getAgent, listAgents, readAgentDefaults, saveAgent, writeAgentDefaults } from "../host/piResources";
-import type { AgentDefaults } from "../host/piResources";
+import { agentTemplate, deleteAgent, getAgent, listAgents, readAgentDefaults, saveAgent, writeAgentDefaults } from "../host/pi/piResources";
+import type { AgentDefaults } from "../host/pi/piResources";
 import {
   absolutePath,
   optionalCwd,

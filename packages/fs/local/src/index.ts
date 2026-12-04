@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome } from "@ninide/storage";
+import { agentHome, defaultAgentWorkspace } from "@ninide/storage";
 import { spawn } from "node:child_process"
 import { promises as fs } from "node:fs"
 import { platform } from "node:os"
@@ -51,7 +51,7 @@ async function ensureReadablePath(input: string, cwd?: string | null): Promise<s
 		throw new Error(`Cannot use filesystem root as workspace: ${cwd}`)
 	}
 	const resolved = path.resolve(resolvePath(input, cwd))
-	const roots = await Promise.all([cwd && cwd.trim() ? cwd : process.cwd(), piRoot()].map(async (root) =>
+	const roots = await Promise.all([cwd && cwd.trim() ? cwd : defaultAgentWorkspace(), piRoot()].map(async (root) =>
 		fs.realpath(path.resolve(root)).catch(() => path.resolve(root))))
 	const candidate = await fs.realpath(resolved).catch(async () => {
 		const parent = await fs.realpath(path.dirname(resolved)).catch(() => path.resolve(path.dirname(resolved)))

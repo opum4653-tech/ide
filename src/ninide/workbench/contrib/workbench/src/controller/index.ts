@@ -17,7 +17,7 @@ declare module "@ninide/ui-slots" {
   }
 }
 
-export { SearchOverlay } from "../components/SearchOverlay";
+export { SearchOverlay } from "../components/pickers/SearchOverlay";
 export {
   filterPluginCommands,
   matchPluginSlashCommand,
@@ -30,52 +30,52 @@ export {
   ModelSelector,
   inferCapabilities,
   type CapabilityHint,
-} from "../components/ModelSelector";
-export type { ModelOption, ThinkingLevel } from "../components/ModelSelector";
-export { PermissionPicker } from "../components/PermissionPicker";
-export { AssistantCalendarPanel } from "../components/AssistantCalendarPanel";
-export { AssistantWorkspacePanel, AssistantExtensionPanel } from "../components/AssistantWorkspacePanel";
-export type { AssistantWorkspacePanelProps } from "../components/AssistantWorkspacePanel";
+} from "../components/pickers/ModelSelector";
+export type { ModelOption, ThinkingLevel } from "../components/pickers/ModelSelector";
+export { PermissionPicker } from "../components/pickers/PermissionPicker";
+export { AssistantCalendarPanel } from "../components/workspace/AssistantCalendarPanel";
+export { AssistantWorkspacePanel, AssistantExtensionPanel } from "../components/workspace/AssistantWorkspacePanel";
+export type { AssistantWorkspacePanelProps } from "../components/workspace/AssistantWorkspacePanel";
 
-export { BrowserPreview } from "../components/BrowserPreview";
-export { BuddyDirectory } from "../components/BuddyDirectory";
-export type { BuddyEntry } from "../components/BuddyDirectory";
-export { FilePreview } from "../components/FilePreview";
-export { MonacoCodePreview } from "../components/MonacoCodePreview";
-export type { MonacoCodePreviewProps } from "../components/MonacoCodePreview";
-export { MonacoDiffView } from "../components/MonacoDiffView";
-export type { MonacoDiffViewProps } from "../components/MonacoDiffView";
-export { LocalAssistantView } from "../components/LocalAssistantView";
-export { ProjectCollaborationTab } from "../components/ProjectCollaborationTab";
-export { ProjectDetailView } from "../components/ProjectDetailView";
-export { RecoveryList } from "../components/RecoveryList";
-export { RendererContributionView, RendererContributionCard, RendererSlotView } from "../components/RendererContributionView";
-export { SlashCommands, slashCommandsKeyHandler, NATIVE_PI_COMMANDS } from "../components/SlashCommands";
-export { TeamStatusView } from "../components/TeamStatusView";
-export { WorkflowBlackboard, computeWorkflowLevels } from "../components/WorkflowBlackboard";
-export type { WorkflowBlackboardProps } from "../components/WorkflowBlackboard";
+export { BrowserPreview } from "../components/browser/BrowserPreview";
+export { BuddyDirectory } from "../components/workspace/BuddyDirectory";
+export type { BuddyEntry } from "../components/workspace/BuddyDirectory";
+export { FilePreview } from "../components/preview/FilePreview";
+export { MonacoCodePreview } from "../components/preview/MonacoCodePreview";
+export type { MonacoCodePreviewProps } from "../components/preview/MonacoCodePreview";
+export { MonacoDiffView } from "../components/preview/MonacoDiffView";
+export type { MonacoDiffViewProps } from "../components/preview/MonacoDiffView";
+export { LocalAssistantView } from "../components/workspace/LocalAssistantView";
+export { ProjectCollaborationTab } from "../components/workspace/ProjectCollaborationTab";
+export { ProjectDetailView } from "../components/workspace/ProjectDetailView";
+export { RecoveryList } from "../components/workspace/RecoveryList";
+export { RendererContributionView, RendererContributionCard, RendererSlotView } from "../components/workspace/RendererContributionView";
+export { SlashCommands, slashCommandsKeyHandler, NATIVE_PI_COMMANDS } from "../components/pickers/SlashCommands";
+export { TeamStatusView } from "../components/workspace/TeamStatusView";
+export { WorkflowBlackboard, computeWorkflowLevels } from "../components/workspace/WorkflowBlackboard";
+export type { WorkflowBlackboardProps } from "../components/workspace/WorkflowBlackboard";
 
-export { ArtifactTabsBar } from "../components/ArtifactTabsBar";
-export { ArtifactBreadcrumb, buildBreadcrumbItems } from "../components/ArtifactBreadcrumb";
+export { ArtifactTabsBar } from "../components/preview/ArtifactTabsBar";
+export { ArtifactBreadcrumb, buildBreadcrumbItems } from "../components/preview/ArtifactBreadcrumb";
 export type {
   ArtifactBreadcrumbProps,
   ArtifactBreadcrumbSegment,
-} from "../components/ArtifactBreadcrumb";
-export { ArtifactViewerHeader } from "../components/ArtifactViewerHeader";
+} from "../components/preview/ArtifactBreadcrumb";
+export { ArtifactViewerHeader } from "../components/preview/ArtifactViewerHeader";
 export type {
   ArtifactViewerHeaderProps,
   ArtifactViewerStatus,
   ArtifactViewerStatusTone,
-} from "../components/ArtifactViewerHeader";
-export { ViewerToolbar } from "../components/ViewerToolbar";
-export type { ViewerToolbarMenuItem, ViewerToolbarProps } from "../components/ViewerToolbar";
+} from "../components/preview/ArtifactViewerHeader";
+export { ViewerToolbar } from "../components/preview/ViewerToolbar";
+export type { ViewerToolbarMenuItem, ViewerToolbarProps } from "../components/preview/ViewerToolbar";
 
-export { DocxPreview } from "../components/DocxPreview";
-export type { DocxPreviewProps } from "../components/DocxPreview";
-export { XlsxPreview } from "../components/XlsxPreview";
-export type { XlsxPreviewProps } from "../components/XlsxPreview";
-export { PptxPreview } from "../components/PptxPreview";
-export type { PptxPreviewProps } from "../components/PptxPreview";
+export { DocxPreview } from "../components/preview/DocxPreview";
+export type { DocxPreviewProps } from "../components/preview/DocxPreview";
+export { XlsxPreview } from "../components/preview/XlsxPreview";
+export type { XlsxPreviewProps } from "../components/preview/XlsxPreview";
+export { PptxPreview } from "../components/preview/PptxPreview";
+export type { PptxPreviewProps } from "../components/preview/PptxPreview";
 export {
   decodeDataUrl,
   officePreviewKindLabel,
@@ -96,6 +96,6 @@ export { projectArtifact } from "./artifactViewModel";
 export type { ArtifactViewModel, ArtifactViewStatus } from "./artifactViewModel";
 export { resolveArtifactPreview } from "./artifactPreviewRoute";
 export type { ArtifactPreviewResult, ArtifactPreviewRoute } from "./artifactPreviewRoute";
-export { FileTreeView } from "../components/FileTreeView";
-export type { FileTreeViewProps, FileTreeSlotComponent } from "../components/FileTreeView";
-export { ViewSelector, defaultViews } from "../components/ViewSelector";
+export { FileTreeView } from "../components/preview/FileTreeView";
+export type { FileTreeViewProps, FileTreeSlotComponent } from "../components/preview/FileTreeView";
+export { ViewSelector, defaultViews } from "../components/pickers/ViewSelector";

@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { PresetSessionRuntime } from "../../presetSessionRuntime";
+import { PresetSessionRuntime } from "../../presets/presetSessionRuntime";
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
-import { agentPermissionBridge } from "../../agentPermissionBridge";
-import * as piResources from "../../piResources";
+import { agentPermissionBridge } from "../../bridges/agentPermissionBridge";
+import * as piResources from "../../pi/piResources";
 import { refreshPiHookConfigs } from "../profile/resourcePaths";
-import type { PiSessionRuntime } from "../../piSessionRuntime";
-import type { PiRuntimeCoordinator } from "../../piRuntimeCoordinator";
-import type { AgentHostState } from "../stateShape";
+import type { PiSessionRuntime } from "../../pi/piSessionRuntime";
+import type { PiRuntimeCoordinator } from "../../pi/piRuntimeCoordinator";
+import type { AgentHostState } from "../core/stateShape";
 import type { InstallHostModuleDeps, InstallHostModuleDepsWithDomains } from "./installHostModules";
 
 export interface InstallHostModuleDepsClosures {

@@ -3,15 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 import {
   newSession as newSessionImpl,
   ensureNewSession as ensureNewSessionImpl,
-} from "../sessionSwap";
+} from "../session/sessionSwap";
 import {
   reportActivePluginTransaction as reportActivePluginTransactionImpl,
   listActivePluginTransactions as listActivePluginTransactionsImpl,
-} from "../pluginState";
+} from "../plugins/pluginState";
 
 export function buildSessionLifecycleFacade(_state: AgentHostState) {
   return {

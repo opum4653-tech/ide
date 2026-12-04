@@ -8,9 +8,9 @@ import { isAbsolute, resolve } from "node:path";
 
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString } from "./validation";
-import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../host/hostModules/rewindSnapshot";
+import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../host/hostModules/session/rewindSnapshot";
 
-import { state as agentHostState } from "../host/agentHost";
+import { state as agentHostState } from "../host/core/agentHost";
 
 export interface ArtifactIndexEntry {
   path: string;
@@ -97,8 +97,9 @@ export function registerArtifactsIpc(): void {
   });
 }
 
-async function readCurrent(path: string): Promise<string> {
-  const absolute = resolve(isAbsolute(path) ? path : resolve(process.cwd(), path));
+async function readCurrent(path: string, cwd?: string): Promise<string> {
+  const base = cwd || (await import("../host/hostModules/core/hostPaths")).defaultAgentWorkspaceDir();
+  const absolute = resolve(isAbsolute(path) ? path : resolve(base, path));
   try {
     const info = await stat(absolute, { throwIfNoEntry: false });
     if (!info || !info.isFile()) return "";

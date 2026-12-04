@@ -33,16 +33,34 @@ export type {
 } from "../policy/controller";
 
 export {
-  PersonalizeSettingsPanel,
-  ShortcutsSettingsPanel,
-  HelpSettingsPanel,
-  SecuritySettingsPanel,
-  DataSettingsPanel,
-  GeneralSettingsPanel,
-  AccountSettingsPanel,
-  AgentSettingsPanel,
-  AssistantSettingsPanel,
-} from "../components/SettingsSections";
+  GeneralSettingsPage,
+  GeneralSettingsPage as GeneralSettingsPanel,
+  GeneralSettingsPage as PersonalizeSettingsPanel,
+  GeneralSettingsPage as PrivacySettingsPanel,
+} from "../components/GeneralSettingsPage";
+export {
+  GeneralShortcutsDrawer,
+  GeneralShortcutsDrawer as ShortcutsSettingsPanel,
+  GeneralDataDrawer,
+  GeneralDataDrawer as DataSettingsPanel,
+} from "../components/GeneralShortcutsCard";
+export {
+  AccountSettingsPage,
+  AccountSettingsPage as AccountSettingsPanel,
+} from "../components/AccountSettingsPage";
+export {
+  AgentsSettingsPage,
+  AgentsSettingsPage as SecuritySettingsPanel,
+  AgentsSettingsPage as AgentSettingsPanel,
+  AgentsSettingsPage as AssistantSettingsPanel,
+  AgentsSettingsPage as MicrokernelSettingsPanel,
+} from "../components/AgentsSettingsPage";
+export {
+  AboutSettingsPage,
+  AboutSettingsPage as HelpSettingsPanel,
+} from "../components/AboutSettingsPage";
+export * from "./settingsPreferences";
+export * from "./settingsNav";
 
 declare module "@ninide/ui-slots" {
   interface SlotMap {

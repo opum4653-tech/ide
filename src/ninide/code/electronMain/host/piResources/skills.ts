@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { access, copyFile, cp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { SkillInfo } from "@ninide/shared-types";
 import {
   agentRoot,
@@ -78,7 +78,8 @@ async function projectInstructionRoot(workspace: string, markers: readonly strin
 }
 
 export async function readWorkspaceInstructions(cwd?: string | null, maxBytes = 128 * 1024, options: WorkspaceInstructionOptions = {}): Promise<string> {
-  const workspace = resolve(cwd || process.cwd());
+  if (!cwd || !cwd.trim()) return "";
+  const workspace = resolve(cwd);
   const budget = Math.floor(maxBytes);
   const maxSourceBytes = Math.floor(options.maxSourceBytes ?? 1024 * 1024);
   if (!Number.isFinite(budget) || budget <= 0 || !Number.isFinite(maxSourceBytes) || maxSourceBytes <= 0) return "";
@@ -116,7 +117,7 @@ export async function readWorkspaceInstructions(cwd?: string | null, maxBytes = 
   await add(join(dshHome, "AGENTS.md"), "user-global", "$DSH_HOME/AGENTS.md");
   for (const directory of directories) {
     for (const candidate of [...candidates, ...localCandidates]) {
-      if (!candidate || candidate === "../piResources" || candidate === ".." || /[\\/]/u.test(candidate)) continue;
+      if (!candidate || candidate === "." || candidate === ".." || /[\\/]/u.test(candidate)) continue;
       await add(join(directory, candidate), directory, relative(displayRoot, join(directory, candidate)) || candidate);
     }
   }
@@ -144,9 +145,9 @@ export async function readWorkspaceInstructions(cwd?: string | null, maxBytes = 
 
 export async function addSkill(pathValue: string, cwd?: string | null): Promise<void> {
   const source = resolve(pathValue);
-  const targetRoot = pathValue.startsWith("../piResources") ? join(workspaceRoot(cwd), ".pi", "skills") : join(agentRoot(), "skills");
+  const targetRoot = pathValue.startsWith(".") ? join(workspaceRoot(cwd), ".pi", "skills") : join(agentRoot(), "skills");
   const sourceStat = await stat(source);
-  const target = join(targetRoot, sourceStat.isDirectory() ? safeName(source.split("/").pop() ?? "skill") : safeName(source.replace(/\.md$/, "").split("/").pop() ?? "skill"));
+  const target = join(targetRoot, sourceStat.isDirectory() ? safeName(basename(source) || "skill") : safeName(basename(source).replace(/\.md$/i, "") || "skill"));
   await mkdir(targetRoot, { recursive: true });
   if (sourceStat.isDirectory()) await cp(source, target, { recursive: true, force: true });
   else { await mkdir(target, { recursive: true }); await copyFile(source, join(target, "SKILL.md")); }

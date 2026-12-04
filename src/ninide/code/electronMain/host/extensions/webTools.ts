@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import { getAgentRuntimeConfig } from "../hostModules/core/agentRuntimeConfig";
+import { isFetchUrlAllowed } from "../hostModules/core/agentRuntimePolicy";
 import { registerGuardedTool } from "./toolSafety";
 
 export interface WebToolsConfig {
@@ -125,6 +127,12 @@ export default function ninIDEWebTools(config: WebToolsConfig = {}): ExtensionFa
         required: ["query"],
       },
       execute: async (_toolCallId, params, signal) => {
+        if (!getAgentRuntimeConfig().webSearchEnabled) {
+          return {
+            content: [{ type: "text", text: "web_search is disabled in Agents Settings (Context & Tools -> Web Search Tool)." }],
+            details: { ok: false, blocked: true },
+          };
+        }
         const query = String(params.query ?? "").trim();
         if (!query) {
           return {
@@ -212,11 +220,24 @@ export default function ninIDEWebTools(config: WebToolsConfig = {}): ExtensionFa
         required: ["url"],
       },
       execute: async (_toolCallId, params, signal) => {
+        const runtimeCfg = getAgentRuntimeConfig();
+        if (!runtimeCfg.webFetchEnabled) {
+          return {
+            content: [{ type: "text", text: "web_fetch is disabled in Agents Settings (Context & Tools -> Web Fetch Tool)." }],
+            details: { ok: false, blocked: true },
+          };
+        }
         const urlStr = String(params.url ?? "").trim();
         if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
           return {
             content: [{ type: "text", text: "web_fetch requires a valid URL starting with http:// or https://" }],
             details: { ok: false },
+          };
+        }
+        if (!isFetchUrlAllowed(urlStr, runtimeCfg)) {
+          return {
+            content: [{ type: "text", text: `web_fetch blocked URL outside configured Fetch Allowlist: ${urlStr}` }],
+            details: { ok: false, blocked: true, url: urlStr },
           };
         }
         const maxLength = Math.max(500, Math.min(50_000, Number(params.maxLength ?? 12_000)));

@@ -5,11 +5,11 @@
 
 import type { Context } from "@ninide/cordis";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 import type { InstallHostModuleDeps, InstallHostModuleDepsWithDomains, InstallHostModuleDomainInput } from "./installHostModules";
 import type { ElectronHarnessPluginLoader } from "../profile/loader";
 import type { PluginStateStore } from "@ninide/plugin-host";
-import type { PiToolRegistry } from "../stateShape";
+import type { PiToolRegistry } from "../core/stateShape";
 
 export interface InitPipelineDeps {
    

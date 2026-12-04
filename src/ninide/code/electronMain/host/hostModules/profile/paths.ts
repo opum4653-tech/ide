@@ -9,7 +9,7 @@ import {
   type NinIDEProfileOptions,
 } from "@ninide/plugin-host";
 
-import { discoverProfilePackageJsons } from "../../profileArtifactResolution";
+import { discoverProfilePackageJsons } from "../../workspace/profileArtifactResolution";
 
 const OVERRIDE_PATCH_FILE = "cordis.patch.yml";
 

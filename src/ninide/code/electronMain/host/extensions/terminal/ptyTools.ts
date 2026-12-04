@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentRuntimeConfig } from "../../hostModules/core/agentRuntimeConfig";
 import { resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import {
@@ -29,10 +30,12 @@ export function registerPtyTools(pi: ExtensionAPI, baseCwd: string): void {
     },
     execute: async (_id, params) => {
       const cwd = resolveToolPath(baseCwd, params.cwd);
+      const usePty = !getAgentRuntimeConfig().legacyTerminalTool;
       const entry = spawnManagedTerminal({
         cwd,
         shell: typeof params.shell === "string" ? params.shell : undefined,
         title: typeof params.title === "string" ? params.title : undefined,
+        usePty,
       });
       await new Promise((r) => setTimeout(r, 150));
       return {

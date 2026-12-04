@@ -5,7 +5,21 @@
 
 import { join } from "node:path";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
+import {
+  ALLOWED_USER_BYOK_KINDS,
+  MAX_USER_BYOK_PROVIDERS,
+  SERVER_PROVIDER_ID,
+  assertDeleteProviderAllowed,
+  assertModelMutationAllowed,
+  countUserByokProviders,
+  evaluateSaveProviderPolicy,
+  type ModelGovernancePolicy,
+} from "./modelPolicy";
+import { getServerCatalogStatus } from "./serverCatalog";
+
+export * from "./modelPolicy";
+export * from "./serverCatalog";
 
 export interface ProviderDraft {
   id: string;
@@ -95,11 +109,33 @@ async function updateStoredApiKey(providerId: string, apiKey: string | undefined
   await atomicWrite(authFile(), `${JSON.stringify(auth, null, 2)}\n`);
 }
 
+export async function getModelGovernancePolicy(): Promise<ModelGovernancePolicy> {
+  const config = await readModelsConfig();
+  const serverStatus = getServerCatalogStatus();
+  return {
+    serverProviderId: SERVER_PROVIDER_ID,
+    allowedUserByokKinds: [...ALLOWED_USER_BYOK_KINDS],
+    maxUserByokProviders: MAX_USER_BYOK_PROVIDERS,
+    userByokCount: countUserByokProviders(config.providers ?? {}),
+    serverConfigured: serverStatus.endpointConfigured,
+    serverStatus: serverStatus.status,
+    ...(serverStatus.syncedAt ? { serverSyncedAt: serverStatus.syncedAt } : {}),
+    ...(serverStatus.error ? { serverError: serverStatus.error } : {}),
+  };
+}
+
 export async function saveProvider(provider: ProviderDraft): Promise<void> {
   const config = await readModelsConfig();
-  const current = config.providers[provider.id] ?? {};
+  const existingProviders = config.providers ?? {};
+  const policyResult = evaluateSaveProviderPolicy(provider, existingProviders);
+  if (!policyResult.ok) {
+    throw new Error(`${policyResult.code}: ${policyResult.message}`);
+  }
+  const current = existingProviders[provider.id] ?? {};
   config.providers[provider.id] = {
     ...current,
+    providerKind: policyResult.kind,
+    origin: policyResult.origin,
     name: provider.label || current.name,
     baseUrl: provider.baseUrl || current.baseUrl,
     api:
@@ -127,6 +163,7 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
 }
 
 export async function saveModel(model: ModelDraft): Promise<void> {
+  assertModelMutationAllowed(model.providerId);
   const config = await readModelsConfig();
   const provider = config.providers[model.providerId];
   if (!provider) throw new Error(`Pi provider not found: ${model.providerId}`);
@@ -161,6 +198,7 @@ export async function saveModel(model: ModelDraft): Promise<void> {
 }
 
 export async function deleteModel(providerId: string, modelId: string): Promise<void> {
+  assertModelMutationAllowed(providerId);
   const config = await readModelsConfig();
   const provider = config.providers[providerId];
   if (provider) provider.models = (provider.models ?? []).filter((item: any) => item.id !== modelId);
@@ -194,6 +232,7 @@ async function restoreActiveModelAfterMutation(providerId: string, modelId?: str
 }
 
 export async function deleteProvider(id: string): Promise<void> {
+  assertDeleteProviderAllowed(id);
   const config = await readModelsConfig();
   delete config.providers[id];
   await writeModelsConfig(config);

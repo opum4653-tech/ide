@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { startProgress, finishProgress } from "../../progressRuns";
+import { startProgress, finishProgress } from "../../workspace/progressRuns";
+import { syncSessionTasksFromTool } from "../core/taskService";
 import { extractThinkingBlock } from "../../extensions/context/thinkingState";
 import { recordAgentActivity } from "../../../runtime/stallWatchdog";
 import { recordDiagnostic } from "../../../diagnostics/flightRecorder";
@@ -21,6 +22,7 @@ interface PendingDeltaBatch {
 
 const DELTA_BATCH_MS = 24;
 const pendingDeltaBatches = new Map<string, PendingDeltaBatch>();
+const pendingFileSnapshots = new Map<string, Promise<void>>();
 
 function flushDeltaBatch(sessionId: string): void {
   const batch = pendingDeltaBatches.get(sessionId);
@@ -199,6 +201,20 @@ export function handleSessionEvent(
       usageTokens: m?.usage?.totalTokens,
       contentTypes: contentSummary,
     });
+    if (m?.role === "assistant") {
+      flushDeltaBatch(session.sessionId);
+      const combinedText = Array.isArray(m.content)
+        ? m.content
+            .filter((part): part is { type: string; text?: string } => Boolean(part && typeof part === "object" && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string"))
+            .map((part) => part.text ?? "")
+            .join("")
+        : "";
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "agent_message_chunk",
+        content: [{ type: "message_end", ...(combinedText ? { content: combinedText } : {}) }],
+      });
+    }
   } else if (event.type === "turn_end") {
     const m = (event.message as { stopReason?: string; errorMessage?: string; usage?: { totalTokens?: number } } | undefined);
     console.log("[ninide] pi turn_end", {
@@ -254,9 +270,18 @@ export function handleSessionEvent(
       controller: abortController,
     });
     emitPluginEvent("session/jobs", { sessionId: session.sessionId });
-    void captureFileSnapshot(session.sessionId, toolCallId, toolName, event.args).catch((error) => {
-      console.warn("[ninide] failed to capture rewind snapshot:", error);
-    });
+    const snapshotPromise = captureFileSnapshot(session.sessionId, toolCallId, toolName, event.args)
+      .catch((error) => {
+        console.warn("[ninide] failed to capture rewind snapshot:", error);
+      })
+      .finally(() => {
+        if (pendingFileSnapshots.get(toolCallId) === snapshotPromise) {
+          pendingFileSnapshots.delete(toolCallId);
+        }
+      });
+    if (toolCallId) {
+      pendingFileSnapshots.set(toolCallId, snapshotPromise);
+    }
 
     const subagentTypeHint = (event.args as { subagentType?: unknown } | undefined)?.subagentType;
     const looksLikeSubagent =
@@ -306,6 +331,56 @@ export function handleSessionEvent(
     }
     state.runningTasks.delete(toolCallId);
     emitPluginEvent("session/jobs", { sessionId: session.sessionId });
+    const pendingSnap = toolCallId ? pendingFileSnapshots.get(toolCallId) : undefined;
+    if (pendingSnap) {
+      void pendingSnap.finally(() => {
+        emitPluginEvent("session/artifacts-changed", { sessionId: session.sessionId, toolCallId });
+      });
+    }
+    if (!event.isError) {
+      const endedToolName = String(event.toolName ?? job?.kind ?? "");
+      const details = (event as { result?: { details?: Record<string, unknown> } }).result?.details;
+      if (endedToolName === "todoList" || endedToolName === "taskSet") {
+        const taskList = Array.isArray(details?.tasks)
+          ? (details.tasks as Array<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown }>)
+          : null;
+        if (taskList) {
+          void syncSessionTasksFromTool(session.sessionId, taskList)
+            .catch(() => undefined)
+            .finally(() => {
+              emitRendererEvent("pi://task-update", { sessionId: session.sessionId, source: endedToolName });
+            });
+          const entries = taskList.map((t) => ({
+            content: String(t.title ?? t.content ?? ""),
+            status: t.status === "done" || t.status === "completed" ? "completed" : t.status === "inProgress" || t.status === "in_progress" ? "in_progress" : "pending",
+            priority: "medium" as const,
+          }));
+          emitRendererEvent("pi://update", { sessionId: session.sessionId, type: "plan", plan: { entries } });
+        } else {
+          emitRendererEvent("pi://task-update", { sessionId: session.sessionId, source: endedToolName });
+        }
+      } else if (endedToolName === "artWrite" || endedToolName === "write" || endedToolName === "edit" || endedToolName === "multiEdit" || endedToolName === "apply_patch") {
+        emitPluginEvent("session/artifacts-changed", { sessionId: session.sessionId, toolCallId });
+      } else if (endedToolName === "planSet") {
+        emitRendererEvent("pi://task-update", { sessionId: session.sessionId, source: "planSet" });
+        const md = typeof details?.markdown === "string" ? details.markdown : "";
+        if (md) {
+          const entries = md
+            .split(/\r?\n/)
+            .map((line) => /^\s*(?:[-*]\s+\[([ xX])\]\s+|(?:\d+\.|#{2,3})\s+)(.+)$/.exec(line))
+            .filter((m): m is RegExpExecArray => Boolean(m && m[2]?.trim()))
+            .slice(0, 40)
+            .map((m) => ({
+              content: m[2].trim(),
+              status: m[1] && m[1].toLowerCase() === "x" ? ("completed" as const) : ("pending" as const),
+              priority: "medium" as const,
+            }));
+          if (entries.length > 0) {
+            emitRendererEvent("pi://update", { sessionId: session.sessionId, type: "plan", plan: { entries } });
+          }
+        }
+      }
+    }
     if (job && /subagent|team[_-]member|agent[_-]runner/i.test(String(job.kind ?? ""))) {
       emitRendererEvent("pi://subagent", {
         sessionId: session.sessionId,

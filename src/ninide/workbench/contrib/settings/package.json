@@ -17,6 +17,7 @@
     "@ninide/cordis": "workspace:*",
     "@ninide/shared-types": "workspace:*",
     "@ninide/ui-conversation": "workspace:*",
+    "@ninide/ui-primitives": "workspace:*",
     "@ninide/ui-runtime": "workspace:*",
     "@ninide/ui-sidebar": "workspace:*",
     "@ninide/ui-slots": "workspace:*",

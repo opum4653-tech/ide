@@ -4,20 +4,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { resolve } from "node:path";
-import { registerBrowserInspectTools } from "./inspect";
-import { registerBrowserInteractTools } from "./interact";
-import { registerInAppBrowserTool } from "./webviewTool";
+import { registerUnifiedBrowserTools, type BrowserToolDispatcher } from "./registry";
+import { BROWSER_AGENT_TOOL_NAME, BROWSER_AGENT_TOOL_SPEC, registerBrowserAgentTool, type BrowserSubagentExecutor } from "../../subagents/browser";
+import { BROWSER_TOOL_NAMES, BROWSER_TOOL_SPECS } from "./schemas";
 
 export interface BrowserToolsConfig {
   cwd?: string;
+  dispatcher?: BrowserToolDispatcher;
+  subagentExecutor?: BrowserSubagentExecutor;
 }
 
+export { BROWSER_AGENT_TOOL_NAME, BROWSER_AGENT_TOOL_SPEC, BROWSER_TOOL_NAMES, BROWSER_TOOL_SPECS, registerUnifiedBrowserTools };
+export type { BrowserSubagentExecutor, BrowserToolDispatcher };
+export { createBrowserMcpExporter } from "./mcpBridge";
+
 export default function ninIDEBrowserTools(config: BrowserToolsConfig = {}): ExtensionFactory {
-  const baseCwd = resolve(config.cwd ?? process.cwd());
   return (pi: ExtensionAPI) => {
-    registerBrowserInteractTools(pi, baseCwd);
-    registerBrowserInspectTools(pi, baseCwd);
-    registerInAppBrowserTool(pi);
+    registerBrowserAgentTool(pi, config.subagentExecutor);
   };
 }

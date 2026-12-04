@@ -6,6 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef } from "react";
+import { useAgentRuntimeConfig } from "@ninide/ui-contract/pi-client";
 import { getTerminalService } from "../browser/terminalService.js";
 import { TerminalTabbedView } from "../browser/terminalTabbedView.js";
 
@@ -19,6 +20,7 @@ export interface TerminalViewHostProps {
  * Thin React host mounting VS Code's official TerminalTabbedView into the workbench layout.
  */
 export function TerminalViewHost({ open, cwd, onClose }: TerminalViewHostProps) {
+  const terminalHintEnabled = useAgentRuntimeConfig().terminalHint;
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<TerminalTabbedView | null>(null);
   const onCloseRef = useRef(onClose);
@@ -69,5 +71,34 @@ export function TerminalViewHost({ open, cwd, onClose }: TerminalViewHostProps) 
     return null;
   }
 
-  return <div ref={hostRef} className="monaco-workbench vscode-terminal-workbench-host" />;
+  const showWorktreeHint = terminalHintEnabled && Boolean(cwd && /worktree/i.test(cwd));
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%", minHeight: 0 }}>
+      {showWorktreeHint ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "4px 10px",
+            fontSize: "var(--wb-font-size-xs, 12px)",
+            color: "var(--wb-text-weak)",
+            borderBottom: "1px solid var(--wb-border-default)",
+            background: "var(--wb-bg-elevated)",
+          }}
+        >
+          <span>Agent active in git worktree: {cwd}</span>
+          <button
+            type="button"
+            className="settings-btn"
+            onClick={() => window.dispatchEvent(new CustomEvent("ninide:open-folder", { detail: { path: cwd } }))}
+          >
+            Open worktree
+          </button>
+        </div>
+      ) : null}
+      <div ref={hostRef} className="monaco-workbench vscode-terminal-workbench-host" style={{ flex: 1, minHeight: 0 }} />
+    </div>
+  );
 }

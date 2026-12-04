@@ -35,6 +35,13 @@ the current implementation before changing or describing behavior.
   main-process implementation details.
 - Prefer existing services, packages, theme tokens, primitives, localization,
   and tests. Do not add a parallel CSS system or duplicate a shared shell.
+- **Strict Chat Page & Unified Card Rule (`docs/uiRules.md`):** Every chat-page
+  card, tool/terminal/thinking item, file review block, and sub-agent stream
+  (including `browserAgent`) MUST render through NinIDE's unified
+  `UnifiedChatCard` / `.chat-card*` / `InlineDiffCard` / `Composer`
+  architecture (`docs/uiRules.md`). Never invent separate card structures,
+  bespoke borders, custom shadows, or standalone visual designs for individual
+  features.
 - Make surgical changes. Preserve existing behavior, type safety, keyboard
   access, focus visibility, theme support, and error reporting.
 - For design work, inspect the existing page and relevant screenshot first.

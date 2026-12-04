@@ -5,7 +5,7 @@
 
 import { Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
 import { MonacoCodePreview, MonacoDiffView } from "@ninide/ui-workbench";
-import { setEditorTelemetry } from "@ninide/ui-contract/pi-client";
+import { setEditorTelemetry, useAgentRuntimeConfig } from "@ninide/ui-contract/pi-client";
 import { codeLanguage } from "@ninide/platform/files/file-kind";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
 
@@ -130,6 +130,7 @@ export function WorkspaceEditorPane({
   cwd?: string;
   onToast?: (msg: string) => void;
 }) {
+  const runtimeCfg = useAgentRuntimeConfig();
   const updateContent = useWorkspaceTabsStore((s) => s.updateContent);
   const saveTab = useWorkspaceTabsStore((s) => s.saveTab);
   const setActiveTab = useWorkspaceTabsStore((s) => s.setActiveTab);
@@ -154,7 +155,12 @@ export function WorkspaceEditorPane({
   };
 
   return (
-    <div className="workspace-editor-pane" data-testid="workspace-editor-pane">
+    <div
+      className="workspace-editor-pane"
+      data-testid="workspace-editor-pane"
+      data-inline-diffs={runtimeCfg.inlineDiffs ? "true" : "false"}
+      data-themed-diff={runtimeCfg.themedDiffBackgrounds ? "true" : "false"}
+    >
       <div className="workspace-editor-pane__header">
         <span className="workspace-editor-pane__path" title={tab.path}>
           {tab.path}
@@ -213,7 +219,7 @@ export function WorkspaceEditorPane({
             className="workspace-editor-pane__monaco"
             onChange={(next) => updateContent(tab.id, next)}
             onSave={() => void handleSave()}
-            onSelectionAskAi={(sel, start, end) => handleAskAi(sel, start, end)}
+            onSelectionAskAi={runtimeCfg.toolbarOnSelection ? (sel, start, end) => handleAskAi(sel, start, end) : undefined}
             onCursorChange={(info) => {
               void setEditorTelemetry({
                 activeFile: tab.path,

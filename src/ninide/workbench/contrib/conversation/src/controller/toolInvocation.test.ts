@@ -183,4 +183,27 @@ describe("toolInvocation", () => {
       total: 2,
     });
   });
+
+  it("formats browserAgent sub-agent invocations using task verbs", () => {
+    const running: ToolCallView = {
+      toolCallId: "ba-1",
+      title: "browserAgent",
+      kind: "browserAgent",
+      status: "in_progress",
+      rawInput: { goal: "Audit localhost:3000", url: "http://localhost:3000" },
+      content: [],
+    };
+    const done: ToolCallView = { ...running, status: "completed" };
+
+    expect(formatToolCardPresentation(running)).toMatchObject({
+      category: "task",
+      verb: "Running in browser",
+      isActive: true,
+    });
+    expect(formatToolCardPresentation(done)).toMatchObject({
+      category: "task",
+      verb: "Completed browser task",
+      isActive: false,
+    });
+  });
 });

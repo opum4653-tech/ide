@@ -6,6 +6,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { extname, resolve } from "node:path";
+import { getAgentRuntimeConfig } from "../../hostModules/core/agentRuntimeConfig";
 import { runPostEditDiagWorker } from "./diagWorker";
 import { recordFileEdit, recordVerification } from "../context/sessionTracker";
 import {
@@ -79,7 +80,7 @@ function coalescedSessionDiagnostics(
           const batch = pendingDiagBySession.get(sessionId);
           pendingDiagBySession.delete(sessionId);
           if (!batch) return;
-          const targets = Array.from(batch.files).slice(0, 8);
+          const targets = Array.from(batch.files);
           const lines = await runPostEditDiagWorker(baseCwd, targets, 4500).catch(() => []);
           for (const w of batch.waiters) w(lines);
         }, 120),
@@ -89,6 +90,14 @@ function coalescedSessionDiagnostics(
     for (const f of tsTargets) entry.files.add(f);
     entry.waiters.push(resolveDone);
   });
+}
+
+export function disposeAllPostEditDiagnostics(): void {
+  for (const [, entry] of pendingDiagBySession) {
+    clearTimeout(entry.timer);
+    for (const resolveDone of entry.waiters) resolveDone([]);
+  }
+  pendingDiagBySession.clear();
 }
 
 function sessionIdFromCtx(ctx: unknown): string {
@@ -105,28 +114,47 @@ export function registerPostEditVerify(
     const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
     const sessionId = sessionIdFromCtx(ctx);
     const toolCallId = (event as { toolCallId?: string }).toolCallId || `${event.toolName}:${Date.now()}`;
-    if (onBeforeMutation && SNAPSHOT_ELIGIBLE_TOOLS.has(event.toolName)) {
+    if (FILE_MUTATION_TOOLS.has(event.toolName)) {
+      const rawPaths = extractEditedPaths(event.input);
+      if (rawPaths.length > 0) {
+        const lockResult = acquireProjectFileLocks(activeCwd, sessionId, rawPaths, event.toolName);
+        if (!lockResult.ok) {
+          const details = lockResult.conflicts
+            .map((c) => `${c.file} (locked by session ${c.holderSessionId.slice(0, 8)} via ${c.toolName})`)
+            .join(", ");
+          return {
+            block: true,
+            reason: `Concurrent edit conflict on ${details}. Wait for the peer session to finish or re-read the file before editing.`,
+          };
+        }
+      }
+    }
+    if (onBeforeMutation && SNAPSHOT_ELIGIBLE_TOOLS.has(event.toolName) && getAgentRuntimeConfig().preMutationCheckpoints) {
       await onBeforeMutation(sessionId, toolCallId, event.toolName, event.input).catch(() => undefined);
     }
-    if (!FILE_MUTATION_TOOLS.has(event.toolName)) return undefined;
-    const rawPaths = extractEditedPaths(event.input);
-    if (rawPaths.length === 0) return undefined;
-    const lockResult = acquireProjectFileLocks(activeCwd, sessionId, rawPaths, event.toolName);
-    if (!lockResult.ok) {
-      const details = lockResult.conflicts
-        .map((c) => `${c.file} (locked by session ${c.holderSessionId.slice(0, 8)} via ${c.toolName})`)
-        .join(", ");
-      return {
-        block: true,
-        reason: `Concurrent edit conflict on ${details}. Wait for the peer session to finish or re-read the file before editing.`,
-      };
-    }
     return undefined;
+  });
+
+  pi.on("turn_end", (_event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    releaseProjectFileLocks(activeCwd, sessionIdFromCtx(ctx));
   });
 
   pi.on("agent_end", (_event, ctx) => {
     const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
     releaseProjectFileLocks(activeCwd, sessionIdFromCtx(ctx));
+  });
+
+  pi.on("session_shutdown", (_event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    const sessionId = sessionIdFromCtx(ctx);
+    releaseProjectFileLocks(activeCwd, sessionId);
+    const pending = pendingDiagBySession.get(sessionId);
+    if (pending) {
+      clearTimeout(pending.timer);
+      pendingDiagBySession.delete(sessionId);
+      for (const resolveDone of pending.waiters) resolveDone([]);
+    }
   });
 
   pi.on("tool_result", async (event, ctx) => {
@@ -165,6 +193,7 @@ export function registerPostEditVerify(
       .filter((abs) => TS_JS_EXT_RE.test(extname(abs)) && existsSync(abs));
     if (tsTargets.length === 0) return undefined;
 
+    if (!getAgentRuntimeConfig().postEditDiagnostics) return undefined;
     const diagLines = await coalescedSessionDiagnostics(activeCwd, sessionId, tsTargets);
 
     if (diagLines.length === 0) return undefined;

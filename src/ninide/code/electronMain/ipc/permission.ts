@@ -12,6 +12,7 @@ import {
   requiredString,
 } from "./validation";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
+import { emitRendererEvent } from "./agentHostProxy";
 
 export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, casdoorAuth, ensureAgentHost } = deps;
@@ -54,21 +55,36 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("permission_list", async () => {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-    return (await import("../host/agentPermissionBridge")).agentPermissionBridge.readRules();
+    return (await import("../host/bridges/agentPermissionBridge")).agentPermissionBridge.readRules();
   });
   ipcMain.handle("permission_save", async (_e, args: { rules: unknown }) => {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     const input = recordValue(args, "permission_save payload");
-    return (await import("../host/agentPermissionBridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
+    return (await import("../host/bridges/agentPermissionBridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
   });
   ipcMain.handle("permission:get-scope", async () => {
-    const { getExecutionScope } = await import("../host/executionScope");
+    const { getExecutionScope } = await import("../host/core/executionScope");
     return { scope: getExecutionScope() };
   });
   ipcMain.handle("permission:set-scope", async (_e, args: { scope?: unknown }) => {
-    const { setExecutionScope } = await import("../host/executionScope");
-    return { scope: setExecutionScope(args?.scope) };
+    const { setExecutionScope } = await import("../host/core/executionScope");
+    const nextScope = setExecutionScope(args?.scope);
+    const { syncRunModeFromExecutionScope } = await import("../host/hostModules/core/agentRuntimeConfig");
+    const cfg = syncRunModeFromExecutionScope(nextScope);
+    emitRendererEvent("ninide://agent-runtime-config-changed", cfg);
+    return { scope: nextScope };
+  });
+  ipcMain.handle("agent:runtime-config-get", async () => {
+    const { getAgentRuntimeConfig } = await import("../host/hostModules/core/agentRuntimeConfig");
+    return getAgentRuntimeConfig();
+  });
+  ipcMain.handle("agent:runtime-config-update", async (_e, args: unknown) => {
+    const { updateAgentRuntimeConfig } = await import("../host/hostModules/core/agentRuntimeConfig");
+    const patch = recordValue(args, "agent runtime config patch");
+    const next = updateAgentRuntimeConfig(patch);
+    emitRendererEvent("ninide://agent-runtime-config-changed", next);
+    return next;
   });
 
   void import("./channelRouter").then(async ({ registerIpcChannel }) => {
@@ -77,16 +93,31 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
       "permission",
       ProxyChannel.fromService({
         async getScope() {
-          const { getExecutionScope } = await import("../host/executionScope");
+          const { getExecutionScope } = await import("../host/core/executionScope");
           return { scope: getExecutionScope() };
         },
         async setScope(arg: { scope?: unknown } | unknown) {
-          const { setExecutionScope } = await import("../host/executionScope");
+          const { setExecutionScope } = await import("../host/core/executionScope");
           const raw =
             arg && typeof arg === "object" && "scope" in arg
               ? (arg as { scope?: unknown }).scope
               : arg;
-          return { scope: setExecutionScope(raw) };
+          const nextScope = setExecutionScope(raw);
+          const { syncRunModeFromExecutionScope } = await import("../host/hostModules/core/agentRuntimeConfig");
+          const cfg = syncRunModeFromExecutionScope(nextScope);
+          emitRendererEvent("ninide://agent-runtime-config-changed", cfg);
+          return { scope: nextScope };
+        },
+        async getRuntimeConfig() {
+          const { getAgentRuntimeConfig } = await import("../host/hostModules/core/agentRuntimeConfig");
+          return getAgentRuntimeConfig();
+        },
+        async updateRuntimeConfig(arg: unknown) {
+          const { updateAgentRuntimeConfig } = await import("../host/hostModules/core/agentRuntimeConfig");
+          const patch = recordValue(arg, "agent runtime config patch");
+          const next = updateAgentRuntimeConfig(patch);
+          emitRendererEvent("ninide://agent-runtime-config-changed", next);
+          return next;
         },
       }),
     );

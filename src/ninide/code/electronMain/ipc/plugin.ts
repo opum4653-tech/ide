@@ -5,9 +5,9 @@
 
 import { wrapIpcHandler } from "./wrap";
 import { confirmDangerousAction } from "./nativeConfirm";
-import { progressSnapshot, cancelProgress, retryProgress } from "../host/progressRuns";
-import { MultiSurfaceSessionRegistry } from "../host/multiSurfaceSession";
-import { pluginEventLogCursor } from "../host/pluginEventLogCursor";
+import { progressSnapshot, cancelProgress, retryProgress } from "../host/workspace/progressRuns";
+import { MultiSurfaceSessionRegistry } from "../host/core/multiSurfaceSession";
+import { pluginEventLogCursor } from "../host/plugins/pluginEventLogCursor";
 
 import {
   optionalFiniteInteger,
@@ -16,9 +16,9 @@ import {
   requiredString,
 } from "./validation";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
-import { getNeedsReviewGate } from "../host/hostModules/needsReviewSingleton";
-import { summarizeNeedsReviewState } from "../host/hostModules/needsReviewGate";
-import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../host/piResources";
+import { getNeedsReviewGate } from "../host/hostModules/permissions/needsReviewSingleton";
+import { summarizeNeedsReviewState } from "../host/hostModules/permissions/needsReviewGate";
+import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../host/pi/piResources";
 
 export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
@@ -37,13 +37,13 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   });
   wrapIpcHandler("agent:session-surface-release", async (_e, args: unknown) => {
     const input = recordValue(args, "session surface release payload");
+    const sessionId = requiredString(input.sessionId, "sessionId");
     return multiSurfaceSessions.release(
-      requiredString(input.sessionId, "sessionId"),
+      sessionId,
       requiredString(input.surfaceId, "surfaceId"),
       input.generation === undefined ? undefined : optionalFiniteInteger(input.generation, "generation", 0, 0, Number.MAX_SAFE_INTEGER),
       () => {
-        pluginEventLogCursor.disposeOwner(requiredString(input.sessionId, "sessionId"));
-        return agentHost.dispose();
+        pluginEventLogCursor.disposeOwner(sessionId);
       },
     );
   });
@@ -128,14 +128,34 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     return pluginEventLogCursor.detachSurface(requiredString(input.sessionId, "sessionId"), requiredString(input.surfaceId, "surfaceId"));
   });
   wrapIpcHandler("agent:event-log-replay", async (_e, args?: unknown) => {
-
     const input = args === undefined || args === null ? {} : recordValue(args, "event-log-replay payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
-    const surfaceId = requiredString(input.surfaceId, "surfaceId");
-    const attached = pluginEventLogCursor.attachSurface(sessionId, surfaceId);
-    if (!attached.ok) return attached;
-    const replay = pluginEventLogCursor.readSince(sessionId, surfaceId, input.sinceEventId === undefined ? undefined : requiredString(input.sinceEventId, "sinceEventId"), input.limit === undefined ? 2000 : optionalFiniteInteger(input.limit, "limit", 2000, 1, 2000));
-    return replay;
+    const limit = input.limit === undefined ? 2000 : optionalFiniteInteger(input.limit, "limit", 2000, 1, 2000);
+    if (typeof input.surfaceId === "string" && input.surfaceId.trim()) {
+      const surfaceId = input.surfaceId.trim();
+      const alreadyAttached = pluginEventLogCursor.snapshot(sessionId).some((s) => surfaceId in s.cursors);
+      if (!alreadyAttached) {
+        const attached = pluginEventLogCursor.attachSurface(sessionId, surfaceId);
+        if (!attached.ok) return attached;
+      }
+      return pluginEventLogCursor.readSince(
+        sessionId,
+        surfaceId,
+        input.sinceEventId === undefined ? undefined : requiredString(input.sinceEventId, "sinceEventId"),
+        limit,
+      );
+    }
+    const fromSequence =
+      input.fromSequence === undefined
+        ? 0
+        : optionalFiniteInteger(input.fromSequence, "fromSequence", 0, 0, Number.MAX_SAFE_INTEGER);
+    const entries = await agentHost.pluginEvents({ sessionId, sinceSequence: fromSequence, limit });
+    return {
+      sessionId,
+      fromSequence,
+      count: Array.isArray(entries) ? entries.length : 0,
+      entries: Array.isArray(entries) ? entries : [],
+    };
   });
   wrapIpcHandler("agent:plugin-enable", async (_e, args: { id: string; enabled: boolean }) => {
     const input = recordValue(args, "plugin-enable payload");

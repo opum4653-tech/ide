@@ -18,6 +18,7 @@ import {
   type Automation,
 } from "../automation/automationStore";
 import { addMemory } from "../memory/memoryStore";
+import { defaultAgentWorkspaceDir } from "../host/hostModules/core/hostPaths";
 import type { AutomationRunRecord } from "@ninide/shared-types";
 
 interface AutomationIpcDeps {
@@ -92,11 +93,8 @@ function randomId(): string {
 }
 
 function currentCwd(agentHost: AutomationIpcDeps["agentHost"]): string {
-  try {
-    return agentHost.getCwd() || process.cwd();
-  } catch {
-    return process.cwd();
-  }
+  const cwd = agentHost.getCwd()?.trim();
+  return cwd || defaultAgentWorkspaceDir();
 }
 
 export function registerAutomationIpc(deps: AutomationIpcDeps): void {
@@ -195,7 +193,13 @@ export function registerAutomationIpc(deps: AutomationIpcDeps): void {
     const created = await agentHost.newSession(cwd, automation.modelId);
     const sessionId = created.sessionId;
     await mutateAutomations((file) => {
-      if (existingRunId) return;
+      if (existingRunId) {
+        const existingRecord = file.records.find((item) => item.id === existingRunId);
+        if (existingRecord) existingRecord.sessionId = sessionId;
+        const target = file.automations.find((item) => item.id === automation.id);
+        if (target) target.lastRunAt = existingRecord?.startedAt ?? new Date().toISOString();
+        return;
+      }
       const record: AutomationRunRecord = {
         id: runId,
         automationId: automation.id,
@@ -214,6 +218,7 @@ export function registerAutomationIpc(deps: AutomationIpcDeps): void {
     try {
       await agentHost.prompt(
         `${automation.prompt}\n\n(This task was triggered by scheduled automation "${automation.name}". Summarize what you did in two or three sentences when done.)`,
+        { sessionId },
       );
       summary = `Session ${sessionId} completed`;
       await markRun(runId, "success", summary);

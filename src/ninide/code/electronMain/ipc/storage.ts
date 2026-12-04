@@ -7,7 +7,7 @@ import { ipcMain, type BrowserWindow } from "electron";
 import { confirmDangerousAction } from "./nativeConfirm";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { readStorageSources, writeStorageSources } from "../host/piResources";
+import { readStorageSources, writeStorageSources } from "../host/pi/piResources";
 import {
   rendererList,
   rendererRead,

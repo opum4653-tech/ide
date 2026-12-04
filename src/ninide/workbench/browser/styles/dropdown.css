@@ -74,7 +74,8 @@
 }
 
 /* Menus backed by Monaco DomScrollableElement must not spawn a second native scrollbar */
-.model-selector__menu.ninide-dropdown {
+.model-selector__menu.ninide-dropdown,
+.ninide-dropdown--scrollable.ninide-dropdown {
   overflow: hidden !important;
 }
 
@@ -118,12 +119,13 @@
 .ninide-dropdown__item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  flex: 0 0 auto;
   width: 100%;
-  min-height: 22px;
-  padding: 0 7px;
+  min-height: 26px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--wb-text-strong);
   font: inherit;
@@ -135,7 +137,12 @@
   user-select: none;
 }
 
-.ninide-dropdown__item:hover {
+.ninide-dropdown__item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ninide-dropdown__item:hover:not(:disabled) {
   background: var(--wb-bg-hover);
 }
 
@@ -165,10 +172,41 @@
   color: var(--wb-text-strong);
 }
 
+.ninide-dropdown__item-shortcut {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: 10px;
+  color: var(--wb-text-weak);
+  font-family: var(--wb-font-code-family);
+}
+
 .ninide-dropdown__divider {
+  flex: 0 0 auto;
   height: 1px;
-  margin: 2px 6px;
+  margin: 3px 6px;
   background: var(--wb-border-default);
+}
+
+.wb-tooltip {
+  position: fixed;
+  z-index: 1400;
+  pointer-events: none;
+  max-width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--vscode-menu-border, var(--wb-border-default));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--wb-bg-primary));
+  color: var(--vscode-menu-foreground, var(--wb-text-strong));
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+}
+
+.wb-tooltip[data-side="top"] {
+  transform: translate(-50%, -100%);
 }
 
 .ninide-dropdown__search {
@@ -276,4 +314,33 @@
   flex: none;
   margin-right: 4px;
   color: var(--wb-text-medium);
+}
+
+.ninide-dropdown__scroll-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ninide-dropdown__scroll-host,
+.ninide-dropdown__scrollable,
+.ninide-dropdown__scroll-list {
+  width: 100%;
+  max-width: 100%;
+}
+
+.ninide-dropdown__scrollable {
+  --vscode-scrollbar-background: transparent;
+  --vscode-scrollbarSlider-background: var(--wb-scrollbar-thumb);
+  --vscode-scrollbarSlider-hoverBackground: var(--wb-scrollbar-thumb-hover);
+  --vscode-scrollbarSlider-activeBackground: var(--wb-scrollbar-thumb-hover);
+}
+
+.ninide-dropdown__scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
 }

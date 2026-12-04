@@ -12,8 +12,8 @@ import { formatWorkingMemoryBlock } from "./sessionTracker";
 
 const summarizers = new Map<string, BackgroundSummarizer>();
 
-export function getBackgroundSummarizer(cwd: string): BackgroundSummarizer {
-  const key = cwd || ".";
+export function getBackgroundSummarizer(cwd: string, sessionId?: string): BackgroundSummarizer {
+  const key = `${cwd || "."}::${sessionId || "default"}`;
   let entry = summarizers.get(key);
   if (!entry) {
     entry = new BackgroundSummarizer();
@@ -22,12 +22,17 @@ export function getBackgroundSummarizer(cwd: string): BackgroundSummarizer {
   return entry;
 }
 
-export function registerSmartCompaction(pi: ExtensionAPI, baseCwd: string): void {
-  const summarizer = getBackgroundSummarizer(baseCwd);
+export function clearBackgroundSummarizers(): void {
+  summarizers.clear();
+}
 
-  pi.on("session_before_compact", async (event) => {
+export function registerSmartCompaction(pi: ExtensionAPI, baseCwd: string): void {
+  pi.on("session_before_compact", async (event, ctx) => {
+    const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+    const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)?.sessionManager?.getSessionId?.();
+    const summarizer = getBackgroundSummarizer(activeCwd, sessionId);
     const ev = event as { preparation?: { customInstructions?: string } };
-    const workflowDir = join(baseCwd, ".ninide", "workflow");
+    const workflowDir = join(activeCwd, ".ninide", "workflow");
     const fragments: string[] = [];
 
     if (summarizer.state === "InProgress") {
@@ -38,7 +43,7 @@ export function registerSmartCompaction(pi: ExtensionAPI, baseCwd: string): void
       fragments.push(`<backgroundSummary>\n${backgroundReady.summary}\n</backgroundSummary>`);
     }
 
-    const memoryBlock = formatWorkingMemoryBlock(baseCwd);
+    const memoryBlock = formatWorkingMemoryBlock(activeCwd);
     if (memoryBlock) {
       fragments.push(memoryBlock);
     }

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentRuntimeConfig } from "../../hostModules/core/agentRuntimeConfig";
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   { label: "OPENAI_KEY", re: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}\b/g },
@@ -30,6 +31,7 @@ export function scrubSecretsFromText(input: string): { text: string; redactedCou
 
 export function registerSecretScrubber(pi: ExtensionAPI): void {
   pi.on("tool_result", (event) => {
+    if (!getAgentRuntimeConfig().secretScrubberEnabled) return undefined;
     if (!Array.isArray(event.content) || event.content.length === 0) return undefined;
     let dirty = false;
     const nextContent = event.content.map((part) => {

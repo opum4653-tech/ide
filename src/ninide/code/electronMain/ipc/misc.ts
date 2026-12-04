@@ -5,15 +5,15 @@
 
 import { app, clipboard, dialog, shell, type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
-import { setScaledTitleBarOverlay } from "../zoom";
+import { setScaledTitleBarOverlay } from "../window/zoom";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agentHostProxy";
-import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/piResources";
-import type { NinIDESubagentsConfig } from "../host/piResources";
-import { dispatchMainNotifications } from "../notifications";
-import { piHome } from "../host/hostModules/hostPaths";
+import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/pi/piResources";
+import type { NinIDESubagentsConfig } from "../host/pi/piResources";
+import { dispatchMainNotifications } from "../window/notifications";
+import { piHome } from "../host/hostModules/core/hostPaths";
 import { casdoorAuth } from "../casdoor/casdoorAuth";
 import {
 	absolutePath,
@@ -463,25 +463,25 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("permission:list", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return permissionHandlers.readRules();
 		});
 		wrapIpcHandler("permission:save", async (_e, rules: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return permissionHandlers.writeRules(permissionRules(rules) as never);
 		});
 		wrapIpcHandler("permission:mode-get", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return fromPiPermissionMode(await permissionHandlers.readMode());
 		});
 		wrapIpcHandler("permission:mode-set", async (_e, mode: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			await ensureAgentHost();
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return permissionHandlers.writeMode(toPiPermissionMode(publicPermissionMode(mode)));
 		});
 }

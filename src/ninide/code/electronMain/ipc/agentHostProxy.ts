@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type * as AgentHostModule from "../host/agentHost";
+import type * as AgentHostModule from "../host/core/agentHost";
 
 let _agentHostBinding: typeof AgentHostModule.agentHost | null = null;
 let _agentHostLoadPromise: Promise<typeof AgentHostModule.agentHost> | null = null;
@@ -24,7 +24,7 @@ export function ensureAgentHostLoaded(): Promise<typeof AgentHostModule.agentHos
   if (_agentHostBinding) return Promise.resolve(_agentHostBinding);
   if (_agentHostLoadPromise) return _agentHostLoadPromise;
   _agentHostLoadPromise = (async () => {
-    const mod = await import("../host/agentHost");
+    const mod = await import("../host/core/agentHost");
     _agentHostBinding = mod.agentHost;
     _agentHostModule = mod;
     if (!_bindRendererEventEmitter) _bindRendererEventEmitter = mod.bindRendererEventEmitter;

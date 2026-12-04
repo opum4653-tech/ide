@@ -3,51 +3,51 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 
 import { installOverridePatches } from "../profile/overridePatches";
 import { installProfileSnapshot } from "../profile/snapshot";
 import { installProfileBundles } from "../profile/bundles";
 import { installProfileResourcePaths } from "../profile/resourcePaths";
 import { installUnifiedPackages } from "../profile/unifiedPackages";
-import { installPresetHelpers } from "../presetHelpers";
-import { installAgentPresetRuntime } from "../agentPresetRuntime";
-import { installContextServicesSnapshot } from "../contextServicesSnapshot";
-import { installDefaultPiPackageInstaller } from "../defaultPiPackageInstaller";
+import { installPresetHelpers } from "../agent/presetHelpers";
+import { installAgentPresetRuntime } from "../agent/agentPresetRuntime";
+import { installContextServicesSnapshot } from "../core/contextServicesSnapshot";
+import { installDefaultPiPackageInstaller } from "../plugins/defaultPiPackageInstaller";
 
-import { installHarnessCursors } from "../harnessCursors";
-import { installAgentModel } from "../agentModel";
-import { installAgentPrompt } from "../agentPrompt";
-import { installTeamRunner } from "../teamRunner";
+import { installHarnessCursors } from "../core/harnessCursors";
+import { installAgentModel } from "../agent/agentModel";
+import { installAgentPrompt } from "../agent/agentPrompt";
+import { installTeamRunner } from "../../subagents/orchestration/team";
 import { installDeepSeekAgentRuntime } from "../deepseek/agentRuntime";
 import { installDeepSeekCordisRuntime } from "../deepseek/cordisRuntime";
-import { installSessionMetadata } from "../sessionMetadata";
-import { installSessionStore } from "../sessionStore";
-import { installSubagentRuntime } from "../subagentRuntime";
+import { installSessionMetadata } from "../session/sessionMetadata";
+import { installSessionStore } from "../session/sessionStore";
+import { installSubagentRuntime } from "../../subagents/common/runtime";
 
-import { installHookPermission } from "../hookPermission";
-import { installPluginEventBus } from "../pluginEventBus";
-import { installPluginState } from "../pluginState";
-import { installPluginMutations } from "../pluginMutations";
-import { installPiExtensionConfigure } from "../piExtensionConfigure";
-import { installDisposeInternal } from "../disposeInternal";
-import { installWorkbenchScope } from "../workbenchScope";
-import { installWorkbenchScopeSync } from "../workbenchScopeSync";
-import { installUiRequestResolver } from "../uiRequestResolver";
-import { installTelemetrySink } from "../telemetrySink";
-import { installDshBridgeHelpers } from "../dshBridgeHelpers";
+import { installHookPermission } from "../permissions/hookPermission";
+import { installPluginEventBus } from "../plugins/pluginEventBus";
+import { installPluginState } from "../plugins/pluginState";
+import { installPluginMutations } from "../plugins/pluginMutations";
+import { installPiExtensionConfigure } from "../plugins/piExtensionConfigure";
+import { installDisposeInternal } from "../core/disposeInternal";
+import { installWorkbenchScope } from "../permissions/workbenchScope";
+import { installWorkbenchScopeSync } from "../permissions/workbenchScopeSync";
+import { installUiRequestResolver } from "../core/uiRequestResolver";
+import { installTelemetrySink } from "../core/telemetrySink";
+import { installDshBridgeHelpers } from "../core/dshBridgeHelpers";
 
-import { installProfileReloadTransaction } from "../profileReloadTransaction";
-import { installSessionRebind } from "../sessionRebind";
-import { installSessionProjection } from "../sessionProjection";
-import { installSessionSwap } from "../sessionSwap";
-import { installProfileArtifactReconciler } from "../profileArtifactReconciler";
-import { installPiRuntimeFactories } from "../piRuntimeFactories";
-import { installPiRuntimeRefresh } from "../piRuntimeRefresh";
-import { installDeepSeekAgentFactory } from "../deepseekAgentFactory";
+import { installProfileReloadTransaction } from "../plugins/profileReloadTransaction";
+import { installSessionRebind } from "../session/sessionRebind";
+import { installSessionProjection } from "../session/sessionProjection";
+import { installSessionSwap } from "../session/sessionSwap";
+import { installProfileArtifactReconciler } from "../plugins/profileArtifactReconciler";
+import { installPiRuntimeFactories } from "../plugins/piRuntimeFactories";
+import { installPiRuntimeRefresh } from "../plugins/piRuntimeRefresh";
+import { installDeepSeekAgentFactory } from "../agent/deepseekAgentFactory";
 import { installBeforeQuitHandler } from "../lifecycle/beforeQuitHandler";
 import { installModelConfig } from "../modelsConfig";
-import { installInitOrchestration } from "../initOrchestration";
+import { installInitOrchestration } from "../core/initOrchestration";
 
 export interface InstallHostModuleDeps {
    

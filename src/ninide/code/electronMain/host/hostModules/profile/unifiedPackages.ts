@@ -13,7 +13,7 @@ import {
 import {
   discoverRendererPluginManifest as discoverRendererPluginManifestFn,
 } from "./rendererManifest";
-import { type AgentHostState, type PiExtensionStatus } from "../stateShape";
+import { type AgentHostState, type PiExtensionStatus } from "../core/stateShape";
 
 let state: AgentHostState | null = null;
  

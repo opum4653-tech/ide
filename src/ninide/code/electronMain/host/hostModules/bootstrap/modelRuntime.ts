@@ -8,8 +8,9 @@ import { join } from "node:path";
 
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
-import { type AgentHostState } from "../stateShape";
-import { piHome } from "../hostPaths";
+import { type AgentHostState } from "../core/stateShape";
+import { piHome } from "../core/hostPaths";
+import { hydrateCachedServerCatalog, installServerCatalog, syncServerModelsCatalog } from "../modelsConfig/serverCatalog";
 
 /**
  * Create ModelRuntime, hydrate BYOK credentials, and clear the provider
@@ -39,6 +40,12 @@ export async function bootstrapModelRuntime(
   state.modelRuntime = modelRuntime;
 
   await syncAuthCredentials(modelRuntime);
+
+  installServerCatalog({ state, piHome });
+  await hydrateCachedServerCatalog(modelRuntime);
+  void syncServerModelsCatalog().catch((error) => {
+    console.warn("[ninide] background server model catalog sync failed", error);
+  });
 
   state.providerRegistry.clear();
 

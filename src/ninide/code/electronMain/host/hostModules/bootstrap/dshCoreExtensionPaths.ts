@@ -4,21 +4,36 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
+import { dirname, resolve as resolvePath } from "node:path";
 
-import type { AgentHostState } from "../stateShape";
+import type { AgentHostState } from "../core/stateShape";
 
 const DSH_CORE_EXTENSIONS = [
-
   "goals",
-  "message-feedback",
+  "messageFeedback",
 ] as const;
 
 const PACKAGE_SOURCE_ROOT = "@ninide/dsh-core";
 
-function defaultResolveDshCoreExtensionPath(name: string): string | undefined {
+function findRepoRootWithDshCore(): string | undefined {
+  const candidates = [import.meta.dirname, process.cwd()];
+  for (const start of candidates) {
+    let current = resolvePath(start);
+    for (let depth = 0; depth < 10; depth++) {
+      if (existsSync(resolvePath(current, "packages/runtime/dshCore/src"))) {
+        return current;
+      }
+      const parent = dirname(current);
+      if (parent === current) break;
+      current = parent;
+    }
+  }
+  return undefined;
+}
 
-  const repoRoot = resolvePath(import.meta.dirname, "..", "..", "..", "..", "..");
+function defaultResolveDshCoreExtensionPath(name: string): string | undefined {
+  const repoRoot = findRepoRootWithDshCore();
+  if (!repoRoot) return undefined;
   const tsSourcePath = resolvePath(repoRoot, "packages/runtime/dshCore/src", `${name}.ts`);
   if (existsSync(tsSourcePath)) return tsSourcePath;
   return undefined;
