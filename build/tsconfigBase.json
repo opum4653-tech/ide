@@ -1,6 +1,6 @@
 {
   // =====================================================================
-  // build/tsconfigBase.json — NinIDE shared compiler options base
+  // build/tsconfigBase.json — App shared compiler options base
   //
   // All workspace packages and the root tsconfig.json extend this file.
   // Contains only shared compilerOptions (target, strictness, module resolution).

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -46,30 +46,30 @@ export function defineExtension(config: ExtensionConfig): Extension {
     registerSlot(name, kind, scope, payload) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(
-          new CustomEvent("ninide:register-slot", { detail: { name, kind, scope, payload } })
+          new CustomEvent("app:register-slot", { detail: { name, kind, scope, payload } })
         );
       }
       registered.push(() => {
         if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("ninide:unregister-slot", { detail: { name } }));
+          window.dispatchEvent(new CustomEvent("app:unregister-slot", { detail: { name } }));
         }
       });
     },
     unregisterSlot(name) {
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("ninide:unregister-slot", { detail: { name } }));
+        window.dispatchEvent(new CustomEvent("app:unregister-slot", { detail: { name } }));
       }
     },
     registerCommand(id, label, onExecute) {
 
       if (typeof window !== "undefined") {
         window.dispatchEvent(
-          new CustomEvent("ninide:register-command", { detail: { id, label, onExecute } })
+          new CustomEvent("app:register-command", { detail: { id, label, onExecute } })
         );
       }
       registered.push(() => {
         if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("ninide:unregister-command", { detail: { id } }));
+          window.dispatchEvent(new CustomEvent("app:unregister-command", { detail: { id } }));
         }
       });
     },

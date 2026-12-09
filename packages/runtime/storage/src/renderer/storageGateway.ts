@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -63,7 +63,7 @@ export class RendererStorageGateway {
   private readonly databasePath: string;
 
   private storageResult(): Promise<OpenStorageResult> {
-    return this.storage ??= openStorage({ filePath: this.databasePath, appVersion: "ninide-renderer-storage" });
+    return this.storage ??= openStorage({ filePath: this.databasePath, appVersion: "app-renderer-storage" });
   }
 
   async read(namespace: string, key: string): Promise<RendererStorageValue | undefined> {

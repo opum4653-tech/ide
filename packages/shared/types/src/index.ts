@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -185,7 +185,7 @@ export type SessionUpdate =
   | UsageUpdate
   | ExtensionSessionUpdate;
 
-export type PermissionKind = "allow" | "allow_always" | "deny";
+export type PermissionKind = "allow" | "allow_session" | "allow_always" | "deny";
 
 export interface PermissionOption {
   optionId: string;
@@ -502,12 +502,25 @@ export interface InspirationStarted {
   count: number;
 }
 
+export type ThinkingLevelName = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+export type AutoModeStrategy = "balanced" | "cost" | "speed" | "quality";
+export type PromptCachingMode = "auto" | "aggressive" | "off";
+
 export interface AgentDefaults {
-   
   defaultModel: string;
-   
+  exploreSubagentModel?: string;
+  workerSubagentModel?: string;
+  browserSubagentModel?: string;
+  fastModel?: string;
+  defaultThinkingLevel?: ThinkingLevelName;
+  autoModeEnabled?: boolean;
+  autoModeStrategy?: AutoModeStrategy;
+  fallbackModels?: string[];
+  promptCachingMode?: PromptCachingMode;
+  dailyBudgetUsd?: number;
+  monthlyBudgetUsd?: number;
+  budgetAutoDowngrade?: boolean;
   defaultPermission: string;
-   
   rememberToolApprovals?: boolean;
 }
 
@@ -546,6 +559,7 @@ export interface MarketplacePluginEntry {
   author?: string;
   tags?: string[];
   homepage?: string;
+  iconUrl?: string;
   relativePath: string;
   skillCount: number;
   hasHooks: boolean;
@@ -890,13 +904,13 @@ export interface PiPackageCatalogEntry {
 }
 
 export const PI_PACKAGE_CATALOG: readonly PiPackageCatalogEntry[] = [
-  { packageNames: ["pi-mcp-adapter"], capability: "mcp", owner: "ninide-mcp-client", passthrough: true, piPackageHint: "pi-mcp-adapter", capabilityLabel: "MCP Client" },
-  { packageNames: ["pi-permission-system"], capability: "permission", owner: "ninide-authorization", passthrough: true, piPackageHint: "pi-permission-system", capabilityLabel: "Permission System" },
-  { packageNames: ["pi-goal", "pi-goal-x", "@narumitw/pi-goal"], capability: "goal", owner: "ninide-team", passthrough: true, piPackageHint: "pi-goal", capabilityLabel: "Goals / Teams" },
+  { packageNames: ["pi-mcp-adapter"], capability: "mcp", owner: "app-mcp-client", passthrough: true, piPackageHint: "pi-mcp-adapter", capabilityLabel: "MCP Client" },
+  { packageNames: ["pi-permission-system"], capability: "permission", owner: "app-authorization", passthrough: true, piPackageHint: "pi-permission-system", capabilityLabel: "Permission System" },
+  { packageNames: ["pi-goal", "pi-goal-x", "@narumitw/pi-goal"], capability: "goal", owner: "app-team", passthrough: true, piPackageHint: "pi-goal", capabilityLabel: "Goals / Teams" },
   { packageNames: ["pi-plan-mode", "@narumitw/pi-plan-mode", "@arvoretech/pi-plan-mode", "@plannotator/pi-extension"], capability: "plan", owner: "pi-plan-mode", passthrough: true, piPackageHint: "pi-plan-mode", capabilityLabel: "Plan Mode" },
-  { packageNames: ["pi-todo", "pi-tasks", "pi-tasklist", "@narumitw/pi-todo", "@anthropic/pi-todo"], capability: "task", owner: "ninide-task", passthrough: true, piPackageHint: "@juicesharp/rpiv-todo", capabilityLabel: "Task List" },
-  { packageNames: ["pi-session", "pi-sessions", "pi-history", "pi-bookmark", "pi-session-manager", "@anthropic/pi-session"], capability: "session", owner: "ninide-session", passthrough: true, piPackageHint: "pi-session", capabilityLabel: "Session Management" },
-  { packageNames: ["pi-fs", "pi-filesystem", "pi-fs-tools", "pi-file-tools", "pi-filetree", "@anthropic/pi-fs"], capability: "fs", owner: "ninide-fs-local", passthrough: true, piPackageHint: "pi-fs", capabilityLabel: "File System" },
+  { packageNames: ["pi-todo", "pi-tasks", "pi-tasklist", "@narumitw/pi-todo", "@anthropic/pi-todo"], capability: "task", owner: "app-task", passthrough: true, piPackageHint: "@juicesharp/rpiv-todo", capabilityLabel: "Task List" },
+  { packageNames: ["pi-session", "pi-sessions", "pi-history", "pi-bookmark", "pi-session-manager", "@anthropic/pi-session"], capability: "session", owner: "app-session", passthrough: true, piPackageHint: "pi-session", capabilityLabel: "Session Management" },
+  { packageNames: ["pi-fs", "pi-filesystem", "pi-fs-tools", "pi-file-tools", "pi-filetree", "@anthropic/pi-fs"], capability: "fs", owner: "app-fs-local", passthrough: true, piPackageHint: "pi-fs", capabilityLabel: "File System" },
   { packageNames: ["pi-lens"], capability: "lens", owner: "pi-lens", passthrough: true, piPackageHint: "pi-lens", capabilityLabel: "Code Lens" },
   { packageNames: ["pi-simplify"], capability: "simplify", owner: "pi-simplify", passthrough: true, piPackageHint: "pi-simplify", capabilityLabel: "Code Simplification" },
   { packageNames: ["pi-hashline-edit-pro", "pi-hashline-edit"], capability: "hashline", owner: "pi-hashline-edit-pro", passthrough: true, piPackageHint: "pi-hashline-edit-pro", capabilityLabel: "Hashline Edit" },

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -11,11 +11,11 @@ export function brand<B extends string>(value: string): Branded<B> {
   return value as Branded<B>
 }
 
-export class NinIDEService<T = unknown> extends CordisService<T> {
+export class AppService<T = unknown> extends CordisService<T> {
   static override provide: any = CordisService.provide
 
   constructor(ctx: Context, name?: string) {
-    super(ctx, name ?? "ninide" as never)
+    super(ctx, name ?? "app" as never)
   }
 }
 

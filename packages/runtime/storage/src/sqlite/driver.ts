@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -97,6 +97,7 @@ export class SqliteDriver implements StorageDriver {
   private static readonly queueDepths = new Map<string, number>();
   public readonly database: DatabaseSync;
   private readonly writeQueueKey: string;
+  private readonly verifiedCacheSizeKibValue: number | null;
 
   constructor(public readonly options: SqliteDriverOptions) {
     this.writeQueueKey = options.filePath === ":memory:" ? `memory:${randomUUID()}` : resolve(options.filePath);
@@ -109,31 +110,61 @@ export class SqliteDriver implements StorageDriver {
     try {
       runStatement(this.database, "PRAGMA journal_size_limit = 67108864");
       runStatement(this.database, "PRAGMA wal_autocheckpoint = 1000");
+      runStatement(this.database, "PRAGMA cache_size = -16384");
     } catch {
        
     }
+    const cacheRow = getStatement<{ cache_size?: number }>(this.database, "PRAGMA cache_size");
+    this.verifiedCacheSizeKibValue = typeof cacheRow?.cache_size === "number" ? cacheRow.cache_size : null;
     runStatement(this.database, `PRAGMA synchronous = NORMAL`);
   }
 
+  /**
+   * Returns the SQLite per-connection page cache setting verified after initialization.
+   * Negative values represent KiB targets (note: custom VFS/page caches may ignore this pragma).
+   */
+  getVerifiedCacheSizeKib(): number | null {
+    return this.verifiedCacheSizeKibValue;
+  }
+
   migrate(targetVersion?: number) {
-    return new MigrationRunner({ steps: DEFAULT_MIGRATIONS, appVersion: "ninide-storage" }).run(this, targetVersion);
+    return new MigrationRunner({ steps: DEFAULT_MIGRATIONS, appVersion: "app-storage" }).run(this, targetVersion);
   }
 
   enqueue<T>(callback: (database: DatabaseSync) => T | Promise<T>): Promise<T> {
+    return this.runOnQueue(callback, true);
+  }
+
+  /**
+   * Queue-serialized, transaction-free execution.
+   *
+   * Serialized on the same in-process queue as {@link enqueue} so the callback can
+   * never observe (or interleave with) an open write transaction, but it opens no
+   * `BEGIN IMMEDIATE` of its own and is not recorded as a write. Used for read-only
+   * steady-state probes that gate an expensive write (e.g. an idle signal drain),
+   * where re-checking inside the subsequent transaction keeps the result correct.
+   */
+  runQueued<T>(callback: (database: DatabaseSync) => T): Promise<T> {
+    return this.runOnQueue(callback, false);
+  }
+
+  private runOnQueue<T>(callback: (database: DatabaseSync) => T | Promise<T>, recordMetric: boolean): Promise<T> {
     const previous = SqliteDriver.writeQueues.get(this.writeQueueKey) ?? Promise.resolve();
     SqliteDriver.queueDepths.set(this.writeQueueKey, (SqliteDriver.queueDepths.get(this.writeQueueKey) ?? 0) + 1);
     const startedAt = Date.now();
     const run = previous.then(() => callback(this.database));
-    void run.then((result) => {
-      const elapsed = Date.now() - startedAt;
-      metricsRegistry.recordWrite(this.writeQueueKey, elapsed, "ok", new Date().toISOString());
-      return result;
-    }, (error: unknown) => {
-      const elapsed = Date.now() - startedAt;
-      const message = error instanceof Error ? error.message : String(error);
-      const status: "busy" | "rollback" = /SQLITE_BUSY/i.test(message) ? "busy" : "rollback";
-      metricsRegistry.recordWrite(this.writeQueueKey, elapsed, status, new Date().toISOString());
-    });
+    if (recordMetric) {
+      void run.then((result) => {
+        const elapsed = Date.now() - startedAt;
+        metricsRegistry.recordWrite(this.writeQueueKey, elapsed, "ok", new Date().toISOString());
+        return result;
+      }, (error: unknown) => {
+        const elapsed = Date.now() - startedAt;
+        const message = error instanceof Error ? error.message : String(error);
+        const status: "busy" | "rollback" = /SQLITE_BUSY/i.test(message) ? "busy" : "rollback";
+        metricsRegistry.recordWrite(this.writeQueueKey, elapsed, status, new Date().toISOString());
+      });
+    }
     const queued = run.then(() => undefined, () => undefined);
     SqliteDriver.writeQueues.set(this.writeQueueKey, queued);
     const release = (): void => {

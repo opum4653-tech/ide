@@ -1,19 +1,19 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { z } from "zod";
 import {
-  NINIDE_PLUGIN_PROTOCOL,
-  NINIDE_PLUGIN_SCHEMA,
-  type NinIDESerializablePlugin,
-  type NinIDESerializedExtensionFactory,
-  type NinIDESlotContribution,
-  type NinIDESlotMap,
+  APP_PLUGIN_PROTOCOL,
+  APP_PLUGIN_SCHEMA,
+  type AppSerializablePlugin,
+  type AppSerializedExtensionFactory,
+  type AppSlotContribution,
+  type AppSlotMap,
 } from "./types";
 
-export { NINIDE_PLUGIN_PROTOCOL, NINIDE_PLUGIN_SCHEMA };
+export { APP_PLUGIN_PROTOCOL, APP_PLUGIN_SCHEMA };
 
 const slotContributionSchema = z.discriminatedUnion("type", [
   z.object({
@@ -51,8 +51,8 @@ const serializedPiSchema = z
 
 export const manifestCoreSchema = z
   .object({
-    schema: z.literal(NINIDE_PLUGIN_SCHEMA).optional(),
-    protocol: z.literal(NINIDE_PLUGIN_PROTOCOL).optional(),
+    schema: z.literal(APP_PLUGIN_SCHEMA).optional(),
+    protocol: z.literal(APP_PLUGIN_PROTOCOL).optional(),
     name: z.string().min(1).regex(/^[A-Za-z0-9_./@-]+$/, {
       message: "name must match /^[A-Za-z0-9_./@-]+$/",
     }),
@@ -64,7 +64,7 @@ export const manifestCoreSchema = z
       }),
     engines: z
       .object({
-        ninide: z.string().min(1).optional(),
+        app: z.string().min(1).optional(),
       })
       .strict()
       .optional(),
@@ -83,7 +83,7 @@ export const packageJsonShapeSchema = z
   .object({
     name: z.string().min(1),
     version: z.string().min(1),
-    ninide: manifestCoreSchema.optional(),
+    app: manifestCoreSchema.optional(),
   })
   .passthrough();
 
@@ -94,7 +94,7 @@ export class PluginManifestError extends Error {
   readonly path: string;
 
   constructor(path: string, issues: ReadonlyArray<string>) {
-    const header = `invalid NinIDE plugin manifest at ${path}`;
+    const header = `invalid App plugin manifest at ${path}`;
     super(`${header}\n${issues.map((i) => `  - ${i}`).join("\n")}`);
     this.name = "PluginManifestError";
     this.path = path;
@@ -109,10 +109,10 @@ function issuesToStrings(error: z.ZodError): string[] {
   });
 }
 
-function toSerializable(parsed: PluginManifestInput): NinIDESerializablePlugin {
-  const pi = parsed.pi as NinIDESerializedExtensionFactory | undefined;
-  const ui: NinIDESlotMap | undefined = parsed.ui
-    ? (parsed.ui as NinIDESlotMap)
+function toSerializable(parsed: PluginManifestInput): AppSerializablePlugin {
+  const pi = parsed.pi as AppSerializedExtensionFactory | undefined;
+  const ui: AppSlotMap | undefined = parsed.ui
+    ? (parsed.ui as AppSlotMap)
     : undefined;
   return {
     name: parsed.name,
@@ -122,7 +122,7 @@ function toSerializable(parsed: PluginManifestInput): NinIDESerializablePlugin {
     ...(pi ? { pi } : {}),
     ...(ui ? { ui } : {}),
     ...(parsed.harness ? { harness: parsed.harness } : {}),
-  } as NinIDESerializablePlugin;
+  } as AppSerializablePlugin;
 }
 
 export function detectTracks(input: PluginManifestInput): ReadonlyArray<string> {
@@ -137,7 +137,7 @@ export function detectTracks(input: PluginManifestInput): ReadonlyArray<string> 
 export function parsePluginManifest(
   raw: unknown,
   sourcePath = "<plugin.json>",
-): NinIDESerializablePlugin {
+): AppSerializablePlugin {
   const result = manifestCoreSchema.safeParse(raw);
   if (!result.success) {
     throw new PluginManifestError(sourcePath, issuesToStrings(result.error));
@@ -155,20 +155,20 @@ export function parsePluginManifest(
 export function parsePluginPackageJson(
   raw: unknown,
   sourcePath = "<package.json>",
-): NinIDESerializablePlugin {
+): AppSerializablePlugin {
 
   const envelopeShape = z
     .object({
       name: z.string().min(1),
       version: z.string().min(1),
-      ninide: z
+      app: z
         .object({
-          schema: z.literal(NINIDE_PLUGIN_SCHEMA).optional(),
-          protocol: z.literal(NINIDE_PLUGIN_PROTOCOL).optional(),
+          schema: z.literal(APP_PLUGIN_SCHEMA).optional(),
+          protocol: z.literal(APP_PLUGIN_PROTOCOL).optional(),
           name: z.string().min(1).optional(),
           version: z.string().min(1).optional(),
           engines: z
-            .object({ ninide: z.string().min(1).optional() })
+            .object({ app: z.string().min(1).optional() })
             .strict()
             .optional(),
           main: z.string().min(1).optional(),
@@ -185,10 +185,10 @@ export function parsePluginPackageJson(
     throw new PluginManifestError(sourcePath, issuesToStrings(pkgResult.error));
   }
   const pkg = pkgResult.data;
-  const block = pkg.ninide;
+  const block = pkg.app;
   if (!block) {
     throw new PluginManifestError(sourcePath, [
-      "package.json does not contain an `ninide` field; cannot derive a plugin manifest from it.",
+      "package.json does not contain an `app` field; cannot derive a plugin manifest from it.",
     ]);
   }
 
@@ -207,16 +207,16 @@ export function parsePluginPackageJson(
   const tracks = detectTracks(parsed);
   if (tracks.length === 0) {
     throw new PluginManifestError(sourcePath, [
-      "ninide block must declare at least one track (pi / ui / harness).",
+      "app block must declare at least one track (pi / ui / harness).",
     ]);
   }
   return toSerializable(parsed);
 }
 
-export function parseSlotContribution(raw: unknown): NinIDESlotContribution {
+export function parseSlotContribution(raw: unknown): AppSlotContribution {
   const result = slotContributionSchema.safeParse(raw);
   if (!result.success) {
     throw new PluginManifestError("<slot>", issuesToStrings(result.error));
   }
-  return result.data as NinIDESlotContribution;
+  return result.data as AppSlotContribution;
 }

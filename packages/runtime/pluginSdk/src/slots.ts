@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -23,7 +23,7 @@ export function registerSlot(
 ): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(
-      new CustomEvent("ninide:register-slot", { detail: { name, kind, scope, payload } })
+      new CustomEvent("app:register-slot", { detail: { name, kind, scope, payload } })
     );
   }
   const existing = slots.get(name) ?? [];
@@ -35,7 +35,7 @@ export function unregisterSlot(name: string, predicate?: (p: unknown) => boolean
   const existing = slots.get(name);
   if (!existing) return;
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("ninide:unregister-slot", { detail: { name } }));
+    window.dispatchEvent(new CustomEvent("app:unregister-slot", { detail: { name } }));
   }
   const next = predicate ? existing.filter((r) => !predicate(r.payload)) : [];
   if (next.length === 0) slots.delete(name);

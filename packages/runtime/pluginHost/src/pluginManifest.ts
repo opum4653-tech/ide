@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { hasRuntimePackageExport, RUNTIME_EXPORT_CONDITIONS } from "./exportTarget";
 
-export const unifiedPluginManifestSchema = "ninide.plugin.v1" as const;
+export const unifiedPluginManifestSchema = "app.plugin.v1" as const;
 export const unifiedPluginSurfaceKinds = ["bundle", "pi", "renderer", "remote", "typert", "cordis"] as const;
 export type UnifiedPluginSurfaceKind = (typeof unifiedPluginSurfaceKinds)[number];
-export type UnifiedPluginManifestNamespace = "ninide" | "dsh" | "pi";
+export type UnifiedPluginManifestNamespace = "app" | "dsh" | "pi";
 
 export interface UnifiedPluginManifestSurface {
   kind: UnifiedPluginSurfaceKind;
@@ -58,13 +58,13 @@ function hasObjectField(manifest: Record<string, unknown>, namespace: UnifiedPlu
 }
 
 function clientNamespace(manifest: Record<string, unknown>): UnifiedPluginManifestNamespace | undefined {
-  if (hasObjectField(manifest, "ninide", "client")) return "ninide";
+  if (hasObjectField(manifest, "app", "client")) return "app";
   if (hasObjectField(manifest, "dsh", "client")) return "dsh";
   return undefined;
 }
 
 function bundleNamespace(manifest: Record<string, unknown>): UnifiedPluginManifestNamespace | undefined {
-  if (hasObjectField(manifest, "ninide", "bundle")) return "ninide";
+  if (hasObjectField(manifest, "app", "bundle")) return "app";
   if (hasObjectField(manifest, "dsh", "bundle")) return "dsh";
   return undefined;
 }
@@ -130,7 +130,7 @@ export function createUnifiedPluginManifest(input: UnifiedPluginManifestInput): 
   if (hasCordisPluginSurface(input.name, input.manifest)) surfaces.push({ kind: "cordis", namespace: "dsh" });
 
   const namespaces = [...new Set(surfaces.map((surface) => surface.namespace))]
-    .filter((namespace): namespace is UnifiedPluginManifestNamespace => namespace === "ninide" || namespace === "dsh" || namespace === "pi");
+    .filter((namespace): namespace is UnifiedPluginManifestNamespace => namespace === "app" || namespace === "dsh" || namespace === "pi");
   const loaded = unifiedPluginSurfaceKinds.filter((kind) => input.loaded?.includes(kind));
   const missing = surfaces.map((surface) => surface.kind).filter((kind) => !loaded.includes(kind));
   return manifestWithState({

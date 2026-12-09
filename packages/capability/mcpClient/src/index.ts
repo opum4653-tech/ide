@@ -1,12 +1,16 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis";
-import { NinIDEService } from "@ninide/cordis";
+import type { Context } from "@app/cordis";
+import { AppService } from "@app/cordis";
+import { agentHome } from "@app/storage";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AgentToolResult, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema, ToolListChangedNotificationSchema, type CallToolResult, type Tool } from "@modelcontextprotocol/sdk/types.js";
@@ -14,7 +18,14 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { version as PKG_VERSION } from "../../../../package.json";
-const PKG_NAME = "@ninide/capability-mcp-client";
+const PKG_NAME = "@app/capability-mcp-client";
+export const MCP_SCHEMA_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const DEFAULT_MCP_IDLE_TTL_MS = 10 * 60 * 1000;
+
+interface CachedMcpServerSchemas {
+	updatedAt: number;
+	tools: Tool[];
+}
 
 export interface McpServerConfig {
 	transport?: string;
@@ -141,6 +152,7 @@ interface ServerRuntime {
 	timer?: ReturnType<typeof setTimeout>;
 	attempts: number;
 	connectedAt?: number;
+	lastUsedAt?: number;
 	disposed: boolean;
 }
 
@@ -225,10 +237,10 @@ function credentialExpired(credential: McpCredential): boolean {
 }
 
 function oauthClientMetadata(config: McpServerConfig): OAuthClientMetadata {
-	const redirectUri = text(config.redirectUri) || text(config.redirect_uri) || "http://127.0.0.1/ninide/oauth/callback";
+	const redirectUri = text(config.redirectUri) || text(config.redirect_uri) || "http://127.0.0.1/app/oauth/callback";
 	return {
 		redirect_uris: [redirectUri],
-		client_name: "NinIDE",
+		client_name: "App",
 		grant_types: config.refreshToken || text(config.refresh_token) ? ["authorization_code", "refresh_token"] : ["authorization_code"],
 		response_types: ["code"],
 		...(text(config.scope) ? { scope: text(config.scope) } : {}),
@@ -289,32 +301,59 @@ export function createMcpOAuthProvider(config: McpServerConfig, credential: McpC
 	return provider;
 }
 
+function buildHttpClient(serverName: string): Client {
+	return new Client({ name: `${PKG_NAME}:${serverName}`, version: PKG_VERSION }, { capabilities: {} });
+}
+
 export const defaultMcpConnectionFactory: McpConnectionFactory = {
 	async connect(serverName, config, credential, hooks) {
 		let transport: Transport;
+		let client = buildHttpClient(serverName);
 		const url = text(config.url);
 		if (url) {
-			transport = new StreamableHTTPClientTransport(new URL(url), {
-				requestInit: { headers: buildMcpHttpHeaders(config, credential) },
-				authProvider: createMcpOAuthProvider(config, credential, hooks?.saveCredential),
-			});
+			const headers = buildMcpHttpHeaders(config, credential);
+			const authProvider = createMcpOAuthProvider(config, credential, hooks?.saveCredential);
+			const preferSse = config.transport === "sse" || /\/sse(?:$|[?#])/i.test(url);
+			if (preferSse) {
+				transport = new SSEClientTransport(new URL(url), { requestInit: { headers }, authProvider });
+			} else {
+				transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers }, authProvider });
+			}
 		} else {
-		const command = text(config.command);
-		if (!command) throw new Error(`MCP server ${serverName} has neither url nor command`);
-		if (credential && credentialExpired(credential)) {
-			throw Object.assign(new Error(`MCP server ${serverName}: stored OAuth access token is expired; re-authorization is required`), { code: "awaiting_authorization" });
-		}
-		transport = new StdioClientTransport({
+			const command = text(config.command);
+			if (!command) throw new Error(`MCP server ${serverName} has neither url nor command`);
+			if (credential && credentialExpired(credential)) {
+				throw Object.assign(new Error(`MCP server ${serverName}: stored OAuth access token is expired; re-authorization is required`), { code: "awaiting_authorization" });
+			}
+			transport = new StdioClientTransport({
 				command,
 				args: stringArray(config.args),
 				env: buildMcpChildEnv(config, credential),
 				cwd: text(config.cwd),
 			});
 		}
-		const client = new Client({ name: PKG_NAME, version: PKG_VERSION }, { capabilities: {} });
 		let closedListener: (() => void) | undefined;
 		transport.onclose = () => closedListener?.();
-		await client.connect(transport);
+		try {
+			await client.connect(transport);
+		} catch (primaryErr) {
+			if (url && config.transport !== "sse") {
+				try {
+					await transport.close().catch(() => undefined);
+					const headers = buildMcpHttpHeaders(config, credential);
+					const authProvider = createMcpOAuthProvider(config, credential, hooks?.saveCredential);
+					const sseTransport = new SSEClientTransport(new URL(url), { requestInit: { headers }, authProvider });
+					sseTransport.onclose = () => closedListener?.();
+					client = buildHttpClient(serverName);
+					await client.connect(sseTransport);
+					transport = sseTransport;
+				} catch {
+					throw primaryErr;
+				}
+			} else {
+				throw primaryErr;
+			}
+		}
 		return {
 			listTools: async () => (await client.listTools()).tools,
 			callTool: async (name, args, signal) => await client.callTool({ name, arguments: args }, CallToolResultSchema, { signal }) as CallToolResult,
@@ -341,7 +380,7 @@ export const defaultMcpConnectionFactory: McpConnectionFactory = {
 	},
 };
 
-export class McpClient extends NinIDEService {
+export class McpClient extends AppService {
 	static provide = "mcpClient" as const;
 
 	private readonly host: McpResourceHost;
@@ -355,6 +394,72 @@ export class McpClient extends NinIDEService {
 	private readonly authorizationDisposers = new Map<string, () => void>();
 	private readonly builtinDisposers: Array<() => void> = [];
 	private callSequence = 0;
+	private readonly cachedSchemas = new Map<string, CachedMcpServerSchemas>();
+
+	private schemaCachePath(): string {
+		return join(agentHome(), "mcp-schema-cache.json");
+	}
+
+	private loadSchemaCache(): void {
+		if (this.cachedSchemas.size > 0) return;
+		try {
+			const file = this.schemaCachePath();
+			if (!existsSync(file)) return;
+			const parsed = JSON.parse(readFileSync(file, "utf8")) as Record<string, CachedMcpServerSchemas>;
+			const cutoff = Date.now() - MCP_SCHEMA_CACHE_TTL_MS;
+			for (const [k, v] of Object.entries(parsed)) {
+				if (v && Array.isArray(v.tools) && typeof v.updatedAt === "number" && v.updatedAt >= cutoff) {
+					this.cachedSchemas.set(k, v);
+				}
+			}
+		} catch {
+			// Ignore corrupt cache cleanly
+		}
+	}
+
+	private persistSchemaCache(): void {
+		try {
+			const file = this.schemaCachePath();
+			mkdirSync(agentHome(), { recursive: true });
+			const out: Record<string, CachedMcpServerSchemas> = {};
+			const cutoff = Date.now() - MCP_SCHEMA_CACHE_TTL_MS;
+			for (const [k, v] of this.cachedSchemas) {
+				if (v.updatedAt >= cutoff) out[k] = v;
+			}
+			writeFileSync(file, JSON.stringify(out), "utf8");
+		} catch {
+			// Best-effort schema cache persistence
+		}
+	}
+
+	getCachedToolSchemas(serverName: string): Tool[] {
+		this.loadSchemaCache();
+		const entry = this.cachedSchemas.get(serverName);
+		if (!entry) return [];
+		if (Date.now() - entry.updatedAt > MCP_SCHEMA_CACHE_TTL_MS) {
+			this.cachedSchemas.delete(serverName);
+			return [];
+		}
+		return entry.tools;
+	}
+
+	async disposeIdleServers(idleTtlMs = DEFAULT_MCP_IDLE_TTL_MS): Promise<number> {
+		const now = Date.now();
+		let disposed = 0;
+		for (const [serverName, runtime] of this.runtimes) {
+			if (!runtime.active) continue;
+			const lastTouch = runtime.lastUsedAt ?? runtime.connectedAt ?? now;
+			if (now - lastTouch < idleTtlMs) continue;
+			const active = runtime.active;
+			runtime.active = undefined;
+			this.active.delete(serverName);
+			for (const dispose of active.toolDisposers.splice(0)) dispose();
+			await active.connection.close().catch(() => undefined);
+			this.statuses.set(serverName, { serverName, status: "disabled", toolCount: this.getCachedToolSchemas(serverName).length });
+			disposed += 1;
+		}
+		return disposed;
+	}
 
 	constructor(ctx: Context, host: McpResourceHost, pi: McpPiTools, factory = defaultMcpConnectionFactory) {
 		super(ctx, "mcpClient");
@@ -501,8 +606,17 @@ export class McpClient extends NinIDEService {
 	}
 
 	async callTool(serverName: string, toolName: string, args: Record<string, unknown>): Promise<McpToolCallResult> {
-		const active = this.active.get(serverName);
+		let active = this.active.get(serverName);
+		if (!active) {
+			const rt = this.runtimes.get(serverName);
+			if (rt && !rt.disposed && rt.config.disabled !== true && rt.config.enabled !== false) {
+				await this.startRuntime(rt);
+				active = this.active.get(serverName);
+			}
+		}
 		if (!active) throw new Error(`MCP server is not connected: ${serverName}`);
+		const runtime = this.runtimes.get(serverName);
+		if (runtime) runtime.lastUsedAt = Date.now();
 		const piToolName = mcpToolName(serverName, toolName);
 		const callId = `mcp-${Date.now().toString(36)}-${++this.callSequence}`;
 		const startedAt = Date.now();
@@ -681,6 +795,8 @@ export class McpClient extends NinIDEService {
 		const runtime = this.runtimes.get(serverName);
 		const tools = await active.connection.listTools();
 		if (this.active.get(serverName) !== active) return;
+		this.cachedSchemas.set(serverName, { updatedAt: Date.now(), tools: [...tools] });
+		this.persistSchemaCache();
 		const definitions = createMcpToolDefinitions(serverName, tools, active.connection, (event) => this.emitToolEvent(event));
 		for (const dispose of active.toolDisposers.splice(0)) dispose();
 		active.toolNames = definitions.map((tool) => tool.name);
@@ -716,7 +832,7 @@ export class McpClient extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Context {
 		mcpClient: McpClient
 	}
@@ -725,7 +841,7 @@ declare module "@ninide/cordis" {
 export function mountMcpClient(ctx: Context): () => void {
 	const host = ctx.get("mcpResources") as McpResourceHost | undefined;
 	const pi = (ctx.get("pi") as { tools?: McpPiTools } | undefined)?.tools;
-	if (!host || !pi || !ctx.get("authorization")) throw new Error("ninide-mcp-client requires mcpResources, authorization, and pi services");
+	if (!host || !pi || !ctx.get("authorization")) throw new Error("app-mcp-client requires mcpResources, authorization, and pi services");
 	const service = new McpClient(ctx, host, pi);
 	void service.reload().catch((error) => ctx.emit("mcp/failed", { error: String(error) }));
 	ctx.effect(() => () => { void service.disposeConnectionsAndStop(); });

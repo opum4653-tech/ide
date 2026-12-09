@@ -1,9 +1,12 @@
 {
-  "nameShort": "NinIDE",
-  "nameLong": "NinIDE",
-  "applicationName": "ninide",
-  "dataFolderName": ".ninide",
-  "win32MutexName": "ninide",
+  "nameShort": "Ninsor",
+  "nameLong": "Ninsor",
+  "applicationName": "ninsor",
+  "dataFolderName": ".ninsor",
+  "win32MutexName": "ninsor",
+  "appId": "com.ninsor.desktop",
+  "domain": "ninsor.com",
+  "urlProtocol": "ninsor",
   "licenseName": "MIT",
   "version": "0.16.0"
 }

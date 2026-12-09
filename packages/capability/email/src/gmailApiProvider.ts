@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -184,7 +184,7 @@ export class GmailApiEmailProvider implements EmailProvider {
 	private async rawMessage(input: EmailComposeInput): Promise<string> {
 		const headers = [`To: ${input.to.map((item) => item.address).join(", ")}`, ...(input.cc?.length ? [`Cc: ${input.cc.map((item) => item.address).join(", ")}`] : []), ...(input.bcc?.length ? [`Bcc: ${input.bcc.map((item) => item.address).join(", ")}`] : []), `Subject: ${input.subject}`]
 		if (!input.attachments?.length) return encodeBase64Url([...headers, "Content-Type: text/plain; charset=UTF-8", "", input.body].join("\r\n"))
-		const boundary = `ninide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+		const boundary = `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 		const parts = [`--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", input.body]
 		for (const attachment of input.attachments) {
 			if (!path.isAbsolute(attachment)) throw new EmailError("invalid_input", "Gmail attachment must be an absolute path")

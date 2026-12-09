@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -62,7 +62,7 @@ export class CredentialStore {
   }
 
   private async driver() {
-    return (await (this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: "ninide-credentials" }))).driver;
+    return (await (this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: "app-credentials" }))).driver;
   }
 
   async importLegacy(): Promise<void> {
@@ -115,9 +115,9 @@ export class CredentialStore {
   }
 
   async setRef(ref: string, value: string): Promise<void> {
-    await this.options.secretStore.put(refKey(ref), value, { label: `NinIDE credential ${ref}` });
+    await this.options.secretStore.put(refKey(ref), value, { label: `App credential ${ref}` });
     const driver = await this.driver();
-    await driver.runExclusive((database) => database.prepare(`INSERT INTO secret_refs(secret_ref, provider, label, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(secret_ref) DO UPDATE SET provider=excluded.provider, label=excluded.label, updated_at=excluded.updated_at`).run(refKey(ref), "secret-store", `NinIDE credential ${ref}`, this.now()));
+    await driver.runExclusive((database) => database.prepare(`INSERT INTO secret_refs(secret_ref, provider, label, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(secret_ref) DO UPDATE SET provider=excluded.provider, label=excluded.label, updated_at=excluded.updated_at`).run(refKey(ref), "secret-store", `App credential ${ref}`, this.now()));
   }
 
   async unsetRef(ref: string): Promise<void> {
@@ -163,9 +163,9 @@ export class CredentialStore {
   }
 
   private async setRecord(key: string, value: CredentialRecord): Promise<void> {
-    await this.options.secretStore.put(recordKey(key), JSON.stringify(value), { label: `NinIDE credential record ${key}` });
+    await this.options.secretStore.put(recordKey(key), JSON.stringify(value), { label: `App credential record ${key}` });
     const driver = await this.driver();
-    await driver.runExclusive((database) => database.prepare(`INSERT INTO secret_refs(secret_ref, provider, label, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(secret_ref) DO UPDATE SET provider=excluded.provider, label=excluded.label, updated_at=excluded.updated_at`).run(recordKey(key), "secret-store", `NinIDE credential record ${key}`, this.now()));
+    await driver.runExclusive((database) => database.prepare(`INSERT INTO secret_refs(secret_ref, provider, label, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(secret_ref) DO UPDATE SET provider=excluded.provider, label=excluded.label, updated_at=excluded.updated_at`).run(recordKey(key), "secret-store", `App credential record ${key}`, this.now()));
   }
 
   private async row(ref: string): Promise<SecretRefRow | undefined> {

@@ -1,0 +1,160 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-onboarding/src/components/FeedbackPopup.module.css
+ *  Styles: Scoped component styles for FeedbackPopup (FeedbackPopup.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-onboarding/src/components/FeedbackPopup.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.root {
+  width: min(400px, calc(100vw - 32px));
+  padding: 16px;
+  background: var(--wb-bg-elevated, var(--wb-bg-primary));
+  color: var(--wb-fg-primary);
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-lg, 12px);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--wb-font-size-md);
+  font-weight: 600;
+}
+
+.close {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--wb-radius-sm);
+  background: transparent;
+  color: var(--wb-fg-secondary);
+  font-size: var(--wb-font-size-md);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--wb-fg-primary) 8%, transparent);
+}
+
+.description {
+  margin: 6px 0 12px;
+  font-size: var(--wb-font-size-sm);
+  line-height: 1.6;
+  color: var(--wb-fg-secondary);
+}
+
+.sentiments {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sentiment {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-md, 8px);
+  background: transparent;
+  color: var(--wb-fg-secondary);
+  font: inherit;
+  font-size: var(--wb-font-size-sm);
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.sentiment:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--wb-fg-primary) 6%, transparent);
+}
+
+.sentimentActive {
+  border-color: var(--wb-border-default);
+  background: color-mix(in oklch, var(--wb-accent) 12%, transparent);
+  color: var(--wb-fg-primary);
+}
+
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--wb-radius-md, 8px);
+  background: var(--wb-bg-secondary, var(--wb-bg-primary));
+  color: var(--wb-fg-primary);
+  font: inherit;
+  font-size: var(--wb-font-size-sm);
+  resize: vertical;
+}
+
+.textarea:focus,
+.textarea:focus-visible {
+  outline: none;
+  border: 0;
+}
+
+.counter {
+  margin-top: 4px;
+  text-align: right;
+  font-size: var(--wb-font-size-2xs);
+  color: var(--wb-fg-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  margin: 8px 0 0;
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-danger, #cf222e);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.primary,
+.ghost {
+  border-radius: var(--wb-radius-md, 8px);
+  font: inherit;
+  font-size: var(--wb-font-size-sm);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.primary {
+  border: 1px solid transparent;
+  background: var(--wb-accent);
+  color: var(--wb-accent-fg, #fff);
+  font-weight: 500;
+}
+
+.primary:disabled,
+.ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghost {
+  border: 1px solid var(--wb-border-default);
+  background: transparent;
+  color: var(--wb-fg-secondary);
+}

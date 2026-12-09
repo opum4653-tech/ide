@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
  *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Adapted from VS Code's src/bootstrap-node.ts for NinIDE.
- *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/ninide/base/LICENSE.txt.
+ *  Adapted from VS Code's .
+ *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/app/base/LICENSE.txt.
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { appRoot } from "./bootstrapImport";
-import { setNLSMessages, type INLSConfiguration } from "./ninide/nls";
+import { setNLSMessages, type INLSConfiguration } from "./app/nls";
 
 export interface IProductConfiguration {
   readonly nameShort?: string;
@@ -36,27 +36,27 @@ export function getProductConfiguration(): IProductConfiguration {
     }
   }
   cachedProduct = {
-    nameShort: "NinIDE",
-    nameLong: "NinIDE",
-    applicationName: "ninide",
-    dataFolderName: ".ninide",
+    nameShort: "App",
+    nameLong: "App",
+    applicationName: "app",
+    dataFolderName: ".app",
   };
   return cachedProduct;
 }
 
 export function configurePortable(): { portableDataPath?: string; isPortable: boolean } {
-  const portableEnv = process.env.NINIDE_PORTABLE;
+  const portableEnv = process.env.APP_PORTABLE;
   if (portableEnv && portableEnv.trim().length > 0) {
     return { portableDataPath: resolve(portableEnv), isPortable: true };
   }
   const product = getProductConfiguration();
-  const dataDirName = product.dataFolderName ?? ".ninide";
+  const dataDirName = product.dataFolderName ?? ".app";
   return { portableDataPath: join(homedir(), dataDirName), isPortable: false };
 }
 
 export function resolveNLSConfiguration(locale = "en"): INLSConfiguration {
   const normalized = locale === "en-US" ? "en" : locale;
-  const envRaw = process.env.NINIDE_NLS_CONFIG;
+  const envRaw = process.env.APP_NLS_CONFIG;
   if (envRaw) {
     try {
       return JSON.parse(envRaw) as INLSConfiguration;
@@ -70,16 +70,16 @@ export function resolveNLSConfiguration(locale = "en"): INLSConfiguration {
     resolvedLanguage: "en",
     availableLanguages: {},
   };
-  process.env.NINIDE_NLS_CONFIG = JSON.stringify(config);
+  process.env.APP_NLS_CONFIG = JSON.stringify(config);
   return config;
 }
 
 export function bootstrapNode(processName = "node"): INLSConfiguration {
   configurePortable();
-  const nlsConfig = resolveNLSConfiguration(process.env.NINIDE_LOCALE ?? "en");
+  const nlsConfig = resolveNLSConfiguration(process.env.APP_LOCALE ?? "en");
   setNLSMessages({}, nlsConfig.resolvedLanguage);
-  if (!process.env.NINIDE_PROCESS_ROLE) {
-    process.env.NINIDE_PROCESS_ROLE = processName;
+  if (!process.env.APP_PROCESS_ROLE) {
+    process.env.APP_PROCESS_ROLE = processName;
   }
   return nlsConfig;
 }

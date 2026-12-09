@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -7,7 +7,7 @@ import pino, { type Logger as PinoLogger } from "pino";
 import { Writable } from "node:stream";
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { dirname } from "node:path";
-import { generateTraceId, isLogLevel, redactText, type LogContext, type LogLevel } from "@ninide/logging-shared";
+import { generateTraceId, isLogLevel, redactText, type LogContext, type LogLevel } from "@app/logging-shared";
 
 export type { LogContext, LogLevel };
 export type MainLogger = PinoLogger;
@@ -34,7 +34,7 @@ export interface CreateMainLoggerOptions {
 
 function levelFor(options: CreateMainLoggerOptions): LogLevel {
   if (options.level && isLogLevel(options.level)) return options.level;
-  const environmentLevel = process.env.NINIDE_LOG_LEVEL;
+  const environmentLevel = process.env.APP_LOG_LEVEL;
   if (isLogLevel(environmentLevel)) return environmentLevel;
   return process.env.NODE_ENV === "production" ? "info" : "debug";
 }
@@ -112,7 +112,7 @@ export function createMainLogger(options: CreateMainLoggerOptions = {}): MainLog
   const stream = pino.multistream(destinations);
   return pino({
     level,
-    base: { service: options.serviceName ?? "ninide-main", ...cleanContext(options.baseContext ?? {}) },
+    base: { service: options.serviceName ?? "app-main", ...cleanContext(options.baseContext ?? {}) },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: { paths: ["text", "prompt", "apiKey", "token", "secret"], censor: "[REDACTED]" },
     formatters: { level: (label) => ({ level: label }) },

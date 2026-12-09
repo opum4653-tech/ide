@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -12,7 +12,7 @@ import {
 	type BuddyTaskEnvelope,
 	type EventQueryScope,
 	type FederatedRoomGrant,
-} from "@ninide/collaboration-protocol"
+} from "@app/collaboration-protocol"
 import { PresenceLeaseRegistry, type BuddyRelayConnectionStatus, type BuddyRelayPort, type LocalRelayEndpoint, type PresenceLease, type RelayDeliveryContext } from "./index"
 import type { RelayPresenceRecord, RelayPresenceStatus, RelayRevocationKind, RelayRevocationRecord, RemoteRelayDeliveryRecord, RemoteRelayPersistence, RelaySyncCursor, RelaySyncCursorStore } from "./durableRelay"
 import type { RelayEncryptedDeliveryRecord, RelayEnvelopeCodec } from "./relayEnvelope"
@@ -612,7 +612,7 @@ export class RemoteRelayServer {
 			}) : [],
 		})
 		const write = this.writeChain.then(() => savePromise).catch((error) => {
-			console.warn("[ninide-network] failed to persist relay state", error)
+			console.warn("[app-network] failed to persist relay state", error)
 		})
 		this.writeChain = write
 	}

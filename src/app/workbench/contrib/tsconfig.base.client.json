@@ -1,0 +1,26 @@
+{
+  // =====================================================================
+  // src/app/workbench/contrib/tsconfig.base.client.json — contrib package base
+  //
+  // contrib/tsconfig.json uses this as the UI aggregate project base.
+  // Individual UI packages extend build/tsconfigPackageBase.json.
+  //
+  // Design notes:
+  //   - No composite / declaration / declarationMap: handled by electron-vite
+  //   - paths["@/*"]: maps relative to this file to ../browser/*
+  //   - the UI aggregate config adds wildcard aliases for the UI package set.
+  // =====================================================================
+  "extends": "../../../../build/tsconfigBase.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "paths": {
+      "@/*": ["../browser/*"]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# App CLI launcher.
+# Resolves the actual Node.js entrypoint (cliMain.ts) and forwards
+# all CLI args to it. Honors a sibling `cliMain.ts` even when invoked
+# from $PATH or via npm bin linking.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+CLI_TS="$SCRIPT_DIR/cliMain.ts"
+
+if [[ ! -f "$CLI_TS" ]]; then
+  # Fallback: dev install layout — node_modules/ninsor/bin/cliMain.ts
+  NPM_PKG_DIR="$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd)"
+  if [[ -f "$NPM_PKG_DIR/../cliMain.ts" ]]; then
+    CLI_TS="$NPM_PKG_DIR/../cliMain.ts"
+  fi
+fi
+
+if [[ ! -f "$CLI_TS" ]]; then
+  echo "cli: cannot locate cliMain.ts near $SCRIPT_DIR" >&2
+  exit 127
+fi
+
+exec node --experimental-strip-types "$CLI_TS" "$@"

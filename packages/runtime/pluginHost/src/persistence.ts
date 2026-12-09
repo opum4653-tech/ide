@@ -1,9 +1,9 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentPath } from "@ninide/storage";
+import { agentPath } from "@app/storage";
 import type { PluginPatch } from "./index";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -67,7 +67,7 @@ export interface PluginStateStoreOptions {
 }
 
 function defaultPath(): string {
-  return agentPath("ninide-plugins.json");
+  return agentPath("app-plugins.json");
 }
 
 function defaultRead(path: string): () => Promise<PluginStateSnapshot | null> {

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -50,7 +50,22 @@ export function createDshGoalsExtensionForSession(sessionId: string): ExtensionF
   };
 }
 
+interface DshGoalRemotes {
+  goalsGet?: (agent: unknown) => Promise<unknown> | unknown;
+  goalsCreate?: (agent: unknown, request: { objective?: string; maxGoalRounds?: number }) => Promise<unknown> | unknown;
+  goalsEdit?: (agent: unknown, ref: { id?: string; revision?: number }, patch: { objective?: string }) => Promise<unknown> | unknown;
+  goalsPause?: (agent: unknown, ref: { id?: string; revision?: number }) => Promise<unknown> | unknown;
+  goalsResume?: (agent: unknown, ref: { id?: string; revision?: number }) => Promise<unknown> | unknown;
+  goalsComplete?: (agent: unknown, ref: { id?: string; revision?: number }) => Promise<unknown> | unknown;
+  goalsBlocked?: (agent: unknown, ref: { id?: string; revision?: number }, reason: string) => Promise<unknown> | unknown;
+  goalsClear?: (agent: unknown, ref: { id?: string; revision?: number }) => Promise<unknown> | unknown;
+}
+
 function registerGoalCommands(api: ExtensionAPI, carrier: unknown, fallback: string): void {
+  const getRemotes = (): DshGoalRemotes | undefined =>
+    (api as unknown as { context?: { get?: (name: string) => unknown } }).context?.get?.("dshRemotes") as DshGoalRemotes | undefined;
+  const targetAgent = carrier ?? fallback;
+
   const commands = api as unknown as {
     registerCommand?: (spec: {
       name: string;
@@ -62,7 +77,11 @@ function registerGoalCommands(api: ExtensionAPI, carrier: unknown, fallback: str
   commands.registerCommand?.({
     name: "goals.get",
     description: "Return the current DSH goal for the active session (or undefined).",
-    handler: async () => getGoal(carrier, fallback),
+    handler: async () => {
+      const remotes = getRemotes();
+      if (remotes?.goalsGet) return remotes.goalsGet(targetAgent);
+      return getGoal(carrier, fallback);
+    },
   });
 
   commands.registerCommand?.({
@@ -87,31 +106,57 @@ function registerGoalCommands(api: ExtensionAPI, carrier: unknown, fallback: str
   commands.registerCommand?.({
     name: "goals.create",
     description: "Create a new DSH goal for the active session.",
-    handler: async (args) => createGoal(carrier, fallback, (args ?? {}) as { objective?: string; maxGoalRounds?: number }),
+    handler: async (args) => {
+      const req = (args ?? {}) as { objective?: string; maxGoalRounds?: number };
+      const remotes = getRemotes();
+      if (remotes?.goalsCreate) return remotes.goalsCreate(targetAgent, req);
+      return createGoal(carrier, fallback, req);
+    },
   });
 
   commands.registerCommand?.({
     name: "goals.edit",
     description: "Edit an existing DSH goal's objective.",
-    handler: async (args) => editGoal(carrier, fallback, (args ?? {}) as { id?: string; revision?: number }, (args ?? {}) as { objective?: string }),
+    handler: async (args) => {
+      const ref = (args ?? {}) as { id?: string; revision?: number };
+      const patch = (args ?? {}) as { objective?: string };
+      const remotes = getRemotes();
+      if (remotes?.goalsEdit) return remotes.goalsEdit(targetAgent, ref, patch);
+      return editGoal(carrier, fallback, ref, patch);
+    },
   });
 
   commands.registerCommand?.({
     name: "goals.pause",
     description: "Pause an active DSH goal.",
-    handler: async (args) => transitionGoal(carrier, fallback, (args ?? {}) as { id?: string; revision?: number }, "paused"),
+    handler: async (args) => {
+      const ref = (args ?? {}) as { id?: string; revision?: number };
+      const remotes = getRemotes();
+      if (remotes?.goalsPause) return remotes.goalsPause(targetAgent, ref);
+      return transitionGoal(carrier, fallback, ref, "paused");
+    },
   });
 
   commands.registerCommand?.({
     name: "goals.resume",
     description: "Resume a paused DSH goal.",
-    handler: async (args) => transitionGoal(carrier, fallback, (args ?? {}) as { id?: string; revision?: number }, "active"),
+    handler: async (args) => {
+      const ref = (args ?? {}) as { id?: string; revision?: number };
+      const remotes = getRemotes();
+      if (remotes?.goalsResume) return remotes.goalsResume(targetAgent, ref);
+      return transitionGoal(carrier, fallback, ref, "active");
+    },
   });
 
   commands.registerCommand?.({
     name: "goals.complete",
     description: "Complete an active DSH goal.",
-    handler: async (args) => transitionGoal(carrier, fallback, (args ?? {}) as { id?: string; revision?: number }, "complete"),
+    handler: async (args) => {
+      const ref = (args ?? {}) as { id?: string; revision?: number };
+      const remotes = getRemotes();
+      if (remotes?.goalsComplete) return remotes.goalsComplete(targetAgent, ref);
+      return transitionGoal(carrier, fallback, ref, "complete");
+    },
   });
 
   commands.registerCommand?.({
@@ -119,6 +164,8 @@ function registerGoalCommands(api: ExtensionAPI, carrier: unknown, fallback: str
     description: "Mark a DSH goal as blocked with a reason.",
     handler: async (args) => {
       const typed = (args ?? {}) as { id?: string; revision?: number; reason?: string };
+      const remotes = getRemotes();
+      if (remotes?.goalsBlocked) return remotes.goalsBlocked(targetAgent, typed, typed.reason ?? "");
       return blockGoal(carrier, fallback, typed, typed.reason ?? "");
     },
   });
@@ -126,7 +173,12 @@ function registerGoalCommands(api: ExtensionAPI, carrier: unknown, fallback: str
   commands.registerCommand?.({
     name: "goals.clear",
     description: "Clear a DSH goal from the active session.",
-    handler: async (args) => clearGoal(carrier, fallback, (args ?? {}) as { id?: string; revision?: number }),
+    handler: async (args) => {
+      const ref = (args ?? {}) as { id?: string; revision?: number };
+      const remotes = getRemotes();
+      if (remotes?.goalsClear) return remotes.goalsClear(targetAgent, ref);
+      return clearGoal(carrier, fallback, ref);
+    },
   });
 
   commands.registerCommand?.({

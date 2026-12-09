@@ -1,7 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Adapted from VS Code's src/bootstrap-fork.ts for NinIDE.
- *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/ninide/base/LICENSE.txt.
+ *  Adapted from VS Code's .
+ *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/app/base/LICENSE.txt.
  *--------------------------------------------------------------------------------------------*/
 
 import { bootstrapNode } from "./bootstrapNode";
@@ -9,7 +9,7 @@ import { bootstrapNode } from "./bootstrapNode";
 export function bootstrapFork(workerName = "fork"): void {
   bootstrapNode(workerName);
   process.on("uncaughtException", (error) => {
-    console.error(`[ninide-${workerName}] uncaught exception:`, error);
+    console.error(`[app-${workerName}] uncaught exception:`, error);
   });
 }
 

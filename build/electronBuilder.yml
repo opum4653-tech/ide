@@ -1,5 +1,5 @@
 # ============================================================================
-# electron-builder configuration for NinIDE.
+# electron-builder configuration for App.
 #
 # electron-vite produces three bundles under `dist/` (see electron.vite.config.ts):
 #   - dist/main/index.js        Electron main process (ESM)
@@ -11,9 +11,9 @@
 # packages are compiled into the entry and its adjacent ESM chunks by
 # electron-vite; remaining dependencies are packaged from `node_modules/`.
 # ============================================================================
-appId: com.ninide.desktop
-productName: NinIDE
-copyright: Copyright (c) 2026 NinIDE contributors
+appId: com.ninsor.desktop
+productName: Ninsor
+copyright: Copyright (c) 2026 Ninsor contributors
 
 protocols:
   - name: Casdoor OAuth callback
@@ -98,6 +98,8 @@ extraResources:
   # Bundled third-party license notices (generated via scripts/generateNotices.ts).
   - from: "docs/notices.md"
     to: "THIRD-PARTY-NOTICES.md"
+  - from: "resources/windowsSandbox"
+    to: "windowsSandbox"
   - from: "node_modules/@earendil-works/chord"
     to: "app/node_modules/@earendil-works/chord"
   - from: "node_modules/esbuild"
@@ -215,6 +217,6 @@ publish:
   provider: github
   # Set explicitly: without these, electron-builder infers the release target
   # from package.json "repository", which is easy to get wrong.
-  owner: ninide
-  repo: NinIDE
+  owner: app
+  repo: App
   releaseType: release

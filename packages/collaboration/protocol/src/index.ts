@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -8,7 +8,7 @@ export type TrustLevel = "local" | "org" | "known_peer" | "public"
 
 export type BuddyCollaborationMode = "personal" | "organization" | "network"
 
-export const NINIDE_COLLABORATION_PROTOCOL_VERSION = "collaboration/1" as const
+export const APP_COLLABORATION_PROTOCOL_VERSION = "collaboration/1" as const
 
 export type BuddyCollaborationCapabilityId =
 	| "identity"
@@ -26,15 +26,15 @@ export type BuddyCollaborationCapabilityId =
 
 export interface BuddyCollaborationCapabilityDescriptor {
 	id: BuddyCollaborationCapabilityId
-	version: typeof NINIDE_COLLABORATION_PROTOCOL_VERSION
+	version: typeof APP_COLLABORATION_PROTOCOL_VERSION
 	modes: BuddyCollaborationMode[]
 	transport: "local" | "ipc" | "relay" | "a2a"
 	redactedProjection: boolean
 }
 
 export interface BuddyCollaborationManifest {
-	protocol: typeof NINIDE_COLLABORATION_PROTOCOL_VERSION
-	pluginId: "ninide-collaboration"
+	protocol: typeof APP_COLLABORATION_PROTOCOL_VERSION
+	pluginId: "app-collaboration"
 	capabilities: BuddyCollaborationCapabilityDescriptor[]
 	invariants: readonly [
 		"single-runtime-source-of-truth",

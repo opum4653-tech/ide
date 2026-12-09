@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -9,14 +9,14 @@ import { join, relative, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDir = resolve(fileURLToPath(import.meta.url), "..");
-const repoRoot = process.env.NINIDE_IPC_GATE_ROOT
-  ? resolve(process.env.NINIDE_IPC_GATE_ROOT)
+const repoRoot = process.env.APP_IPC_GATE_ROOT
+  ? resolve(process.env.APP_IPC_GATE_ROOT)
   : resolve(scriptDir, "..");
 
-const MAIN_DIR = join(repoRoot, "src", "ninide", "code", "electronMain");
-const PRELOAD_FILE = join(repoRoot, "src", "ninide", "code", "electronPreload", "index.ts");
+const MAIN_DIR = join(repoRoot, "src", "app", "code", "electronMain");
+const PRELOAD_FILE = join(repoRoot, "src", "app", "code", "electronPreload", "index.ts");
 const BASELINE_FILE = join(repoRoot, "scripts", "ipcStubBaseline.json");
-const UI_DIRS = ["src", "src/ninide/workbench/contrib", "packages/bundle"].map((d) => join(repoRoot, d));
+const UI_DIRS = ["src", "src/app/workbench/contrib", "packages/bundle"].map((d) => join(repoRoot, d));
 
 const LIST_ALL = process.argv.includes("--list");
 
@@ -86,6 +86,15 @@ function readMainHandlers() {
 
 const CHANNEL_LITERAL = /["'`]([A-Za-z][A-Za-z0-9_:.\-/]{2,80})["'`]/g;
 
+function readExportedChannelArray(filePath, constName) {
+  if (!existsSync(filePath)) return [];
+  const src = readFileSync(filePath, "utf8");
+  const m = src.match(new RegExp(`export\\s+const\\s+${constName}\\s*=\\s*\\[([\\s\\S]*?)\\]`));
+  if (!m) return [];
+  const uncommented = m[1].split("\n").map((l) => l.replace(/\/\/.*$/, "")).join("\n");
+  return [...uncommented.matchAll(CHANNEL_LITERAL)].map((x) => x[1]);
+}
+
 function readAllowlist() {
   if (!existsSync(PRELOAD_FILE)) fail(`Preload file not found: ${PRELOAD_FILE}`);
   const source = readFileSync(PRELOAD_FILE, "utf8");
@@ -98,6 +107,22 @@ function readAllowlist() {
     .map((line) => line.replace(/\/\/.*$/, ""))
     .join("\n");
   for (const match of uncommented.matchAll(CHANNEL_LITERAL)) channels.add(match[1]);
+
+  if (/\.\.\.AGENT_BRIDGE_INVOKE_CHANNELS\b/.test(uncommented)) {
+    const agentBridgeFile = join(repoRoot, "src", "app", "platform", "agent", "common", "agentBridge.ts");
+    for (const ch of readExportedChannelArray(agentBridgeFile, "AGENT_BRIDGE_INVOKE_CHANNELS")) {
+      channels.add(ch);
+    }
+  }
+  const ipcAllowlistFile = join(repoRoot, "src", "app", "code", "electronPreload", "ipcAllowlist.ts");
+  for (const spreadName of ["SESSION_FILE_REVIEW_INVOKE_CHANNELS", "BROWSER_INVOKE_CHANNELS"]) {
+    if (new RegExp(`\\.\\.\\.${spreadName}\\b`).test(uncommented)) {
+      for (const ch of readExportedChannelArray(ipcAllowlistFile, spreadName)) {
+        channels.add(ch);
+      }
+    }
+  }
+
   if (channels.size === 0) fail("allowedInvokeChannels parsed 0 entries (parser failure)");
   return channels;
 }
@@ -185,7 +210,7 @@ const problems = [];
 
 for (const [channel, where] of outsideAllowlist) {
   problems.push(
-    `[channel-not-allowlisted] ${channel} -- invoked by UI at ${where}, but not permitted in src/ninide/code/electronPreload/index.ts ` +
+    `[channel-not-allowlisted] ${channel} -- invoked by UI at ${where}, but not permitted in src/app/code/electronPreload/index.ts ` +
     `(runtime will reject with preload-not-loaded). Add to allowlist with handler or remove the caller.`,
   );
 }
@@ -196,7 +221,7 @@ for (const item of fakeSuccess) {
   );
 }
 for (const item of unregistered) {
-  problems.push(`[missing-handler] ${item.channel} -- invoked by UI at ${item.where}, but not registered in src/ninide/code/electronMain.`);
+  problems.push(`[missing-handler] ${item.channel} -- invoked by UI at ${item.where}, but not registered in src/app/code/electronMain.`);
 }
 
 const declared = baseline.removedButReferenced;

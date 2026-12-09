@@ -1,0 +1,176 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-workbench/src/ViewerToolbar.module.css
+ *  Styles: Scoped component styles for ViewerToolbar (ViewerToolbar.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-workbench/src/ViewerToolbar.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.root {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  min-height: 28px;
+  color: var(--wb-fg-secondary);
+}
+
+.leading {
+  margin-inline-end: auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.separator {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--wb-border-soft);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 5px;
+  border: none;
+  border-radius: var(--wb-radius-sm);
+  background: transparent;
+  color: var(--wb-fg-secondary);
+  font: inherit;
+  font-size: var(--wb-font-size-xs);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--wb-bg-tertiary);
+  color: var(--wb-fg-primary);
+}
+
+.button:focus-visible {
+  outline: 1px solid var(--wb-accent);
+  outline-offset: 1px;
+}
+
+.button[aria-pressed="true"] {
+  background: var(--wb-accent-soft);
+  color: var(--wb-accent-fg);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconBusy {
+  animation: viewer-toolbar-spin 900ms linear infinite;
+}
+
+@keyframes viewer-toolbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconBusy {
+    animation: none;
+  }
+}
+
+.svgIcon {
+  width: 14px;
+  height: 14px;
+}
+
+.zoomLevel {
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-fg-secondary);
+}
+
+.menu {
+  min-width: 184px;
+}
+
+.menuRow {
+  display: flex;
+  flex-direction: column;
+}
+
+.menuSep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--wb-border-soft);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--wb-radius-sm);
+  background: transparent;
+  color: var(--wb-fg-primary);
+  font: inherit;
+  font-size: var(--wb-font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled) {
+  background: var(--wb-bg-tertiary);
+}
+
+.menuItem:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menuItemDanger {
+  color: var(--wb-danger);
+}
+
+.menuLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuShortcut {
+  flex: none;
+  padding: 1px 4px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: 3px;
+  background: var(--wb-bg-secondary);
+  color: var(--wb-fg-tertiary);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-font-size-2xs);
+}

@@ -1,11 +1,11 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 export const DEFAULT_EVENT_PAYLOAD_MAX_BYTES = 64 * 1024;
 const TRUNCATION_MARKER = "[truncated]";
-const TRUNCATED_KEY = "__ninide_truncated__";
+const TRUNCATED_KEY = "__app_truncated__";
 
 export interface BoundedEventPayloadOptions {
   readonly maxBytes?: number;

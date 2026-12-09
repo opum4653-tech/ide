@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { randomUUID } from "node:crypto"
 import os from "node:os"
 import path from "node:path"
-import type { Context } from "@ninide/cordis"
-import { NinIDEService } from "@ninide/cordis"
-import { CalendarCatalog, agentHome } from "@ninide/storage";
+import type { Context } from "@app/cordis"
+import { AppService } from "@app/cordis"
+import { CalendarCatalog, agentHome } from "@app/storage";
 
 export type CalendarEventId = string
 export type CalendarEventStatus = "confirmed" | "tentative" | "cancelled"
@@ -69,11 +69,11 @@ function homeDir(): string {
 }
 
 function storePath(): string {
-	return path.join(homeDir(), "ninide-calendar.json")
+	return path.join(homeDir(), "app-calendar.json")
 }
 
 function databasePath(): string {
-	return path.join(homeDir(), "ninide.sqlite")
+	return path.join(homeDir(), "app.sqlite")
 }
 
 function nowIso(): string { return new Date().toISOString() }
@@ -105,7 +105,7 @@ function normalizeInput(input: CalendarEventInput): Omit<CalendarEvent, "id" | "
 	}
 }
 
-export class Calendar extends NinIDEService {
+export class Calendar extends AppService {
 	static provide = "calendar" as const
 	static inject = [] as const
 	private readonly catalog: CalendarCatalog
@@ -173,7 +173,7 @@ export class Calendar extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Context { calendar: Calendar }
 	interface Events {
 		"calendar/listed"(payload: { count: number; roomId?: string }): void

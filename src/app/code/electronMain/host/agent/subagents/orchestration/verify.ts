@@ -1,0 +1,191 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
+import { isWithinRoot, resolveToolPath } from "../../tools/fs/paths";
+import { runToolchainCommand } from "../../tools/toolchain/exec";
+import { registerGuardedTool } from "../../tools/toolSafety";
+import { runBrowserSubagentTask } from "../browser/runner";
+
+const UI_FILE_RE = /\.(tsx|jsx|css|scss|html|vue|svelte)$/i;
+
+interface GateCheckResult {
+  command: string;
+  exitCode: number;
+  passed: boolean;
+  output: string;
+}
+
+function splitGateCommand(raw: string): { cmd: string; args: string[] } {
+  const tokens = raw.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? [];
+  const cleaned = tokens.map((token) =>
+    (token.startsWith("\"") && token.endsWith("\"")) || (token.startsWith("'") && token.endsWith("'"))
+      ? token.slice(1, -1)
+      : token,
+  );
+  return { cmd: cleaned[0] ?? "", args: cleaned.slice(1) };
+}
+
+export function registerVerificationTools(pi: ExtensionAPI, baseCwd: string): void {
+  registerGuardedTool(pi, {
+    name: "ctxCompact",
+    label: "Compact Context",
+    description: "Compact active conversation context when usage approaches limits, preserving summaries.",
+    access: "write",
+    parameters: {
+      type: "object",
+      properties: {
+        instructions: { type: "string", description: "Optional custom compaction focus instructions" },
+        thresholdPct: { type: "number", description: "Only compact if context usage percentage >= thresholdPct" },
+      },
+    },
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const extCtx = ctx as {
+        getContextUsage?: () => { percent?: number | null; tokens?: number | null; contextWindow?: number } | undefined;
+        compact?: (options?: { customInstructions?: string }) => Promise<void> | void;
+      } | undefined;
+      const usage = extCtx?.getContextUsage?.();
+      const usagePct = typeof usage?.percent === "number" ? usage.percent : null;
+      const thresholdPct = typeof params.thresholdPct === "number" ? params.thresholdPct : undefined;
+
+      if (thresholdPct !== undefined && usagePct !== null && usagePct < thresholdPct) {
+        return {
+          content: [{ type: "text", text: `Context usage (${usagePct.toFixed(1)}%) is below threshold (${thresholdPct}%).` }],
+          details: { ok: true, compacted: false, usagePct },
+        };
+      }
+
+      if (typeof extCtx?.compact !== "function") {
+        return {
+          content: [{ type: "text", text: "Context compaction API is unavailable in current extension context." }],
+          details: { ok: true, compacted: false, usagePct, available: false },
+        };
+      }
+
+      const customInstructions =
+        typeof params.instructions === "string" && params.instructions.trim()
+          ? params.instructions.trim()
+          : undefined;
+      await Promise.resolve(extCtx.compact(customInstructions ? { customInstructions } : undefined));
+      return {
+        content: [{ type: "text", text: "Triggered context compaction." }],
+        details: { ok: true, compacted: true, usagePct },
+      };
+    },
+  });
+
+  registerGuardedTool(pi, {
+    name: "verifyGate",
+    label: "Verification Gate",
+    description: "Check working-memory verification status and optionally execute explicit workspace verification commands before claiming completion.",
+    access: "exec",
+    parameters: {
+      type: "object",
+      properties: {
+        cwd: { type: "string", description: "Workspace directory relative to project root" },
+        commands: { type: "array", items: { type: "string" }, description: "Optional explicit verification commands to run" },
+        previewUrl: { type: "string", description: "Optional local UI preview URL to inspect with browserSubagent when UI files changed" },
+        requireChecks: { type: "boolean", description: "If true, fail when edited files lack a passing verification receipt" },
+      },
+    },
+    execute: async (_id, params, signal) => {
+      const targetCwd = resolveToolPath(baseCwd, params.cwd);
+      if (!isWithinRoot(baseCwd, targetCwd)) {
+        const msg = `verifyGate cwd escapes workspace root: ${targetCwd}`;
+        return {
+          content: [{ type: "text", text: msg }],
+          details: { ok: false, passed: false, error: msg, checks: [] },
+        };
+      }
+
+      const commands = Array.isArray(params.commands)
+        ? params.commands.filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+        : [];
+      const checks: GateCheckResult[] = [];
+
+      for (const rawCmd of commands) {
+        const { cmd, args } = splitGateCommand(rawCmd.trim());
+        if (!cmd) continue;
+        const res = await runToolchainCommand(cmd, args, targetCwd, 120_000, signal);
+        checks.push({
+          command: rawCmd.trim(),
+          exitCode: res.exitCode,
+          passed: res.exitCode === 0,
+          output: `${res.stdout}\n${res.stderr}`.trim().slice(0, 1000),
+        });
+      }
+
+      const mem = getWorkingMemorySnapshot(targetCwd);
+      const previewUrl = typeof params.previewUrl === "string" ? params.previewUrl.trim() : "";
+      const hasEditedUiFiles = mem.editedFiles.some((f) => UI_FILE_RE.test(f));
+      if (previewUrl && (hasEditedUiFiles || commands.length === 0)) {
+        try {
+          const visual = await runBrowserSubagentTask(
+            {
+              url: previewUrl,
+              goal: `Verify UI renders cleanly at ${previewUrl} with zero consoleErrors, zero pageErrors, and zero failedRequests.`,
+              runAudit: true,
+              captureFinalScreenshot: true,
+            },
+            signal,
+            undefined,
+          );
+          const errorCount =
+            visual.consoleErrors.length + visual.pageErrors.length + visual.failedRequests.length;
+          const visualPassed = visual.ok && errorCount === 0;
+          checks.push({
+            command: `browserVerify:${previewUrl}`,
+            exitCode: visualPassed ? 0 : 1,
+            passed: visualPassed,
+            output: `consoleErrors=${visual.consoleErrors.length}, pageErrors=${visual.pageErrors.length}, failedRequests=${visual.failedRequests.length}; ${visual.summary}`.slice(0, 1000),
+          });
+        } catch (err) {
+          checks.push({
+            command: `browserVerify:${previewUrl}`,
+            exitCode: 1,
+            passed: false,
+            output: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      const lastVerification = mem.verifications[mem.verifications.length - 1];
+      const staleVerification = isVerificationStale(mem, lastVerification);
+      const hasFailedReceipt = Boolean(lastVerification && !lastVerification.ok);
+      const requireChecks = Boolean(params.requireChecks);
+      const missingRequiredReceipt =
+        requireChecks &&
+        commands.length === 0 &&
+        !previewUrl &&
+        mem.editedFiles.length > 0 &&
+        (!lastVerification?.ok || staleVerification);
+
+      const commandsPassed = checks.every((c) => c.passed);
+      const passed = checks.length > 0
+        ? commandsPassed
+        : !hasFailedReceipt && !missingRequiredReceipt;
+
+      const summaryLines = [
+        `Verification gate: ${passed ? "PASS" : "FAIL"}`,
+        `Edited files tracked: ${mem.editedFiles.length}`,
+        `Recorded verifications: ${mem.verifications.length}`,
+        ...(lastVerification ? [`Latest receipt (${lastVerification.tool}): ${lastVerification.ok ? "PASS" : "FAIL"}`] : []),
+        ...checks.map((c) => `- [${c.passed ? "PASS" : `FAIL(${c.exitCode})`}] ${c.command}`),
+      ];
+
+      return {
+        content: [{ type: "text", text: summaryLines.join("\n") }],
+        details: {
+          ok: passed,
+          passed,
+          editedFilesCount: mem.editedFiles.length,
+          verificationsCount: mem.verifications.length,
+          checks,
+        },
+      };
+    },
+  });
+}

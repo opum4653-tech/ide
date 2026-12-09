@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -12,7 +12,7 @@ export class HarnessCursorStore {
   constructor(private readonly databasePath: string) { }
 
   private async driver(): Promise<SqliteDriver> {
-    return (await (this.storage ??= openStorage({ filePath: this.databasePath, appVersion: "ninide-harness-state" }))).driver;
+    return (await (this.storage ??= openStorage({ filePath: this.databasePath, appVersion: "app-harness-state" }))).driver;
   }
 
   async read(): Promise<Record<string, number>> {

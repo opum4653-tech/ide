@@ -83,14 +83,14 @@ Last updated: 2026-11-25
 ## Loading states
 
 - All loading surfaces use `react-loading-skeleton` through the shared
-  `@ninide/ui-primitives` `Skeleton` and `SkeletonTheme` exports.
+  `@app/ui-primitives` `Skeleton` and `SkeletonTheme` exports.
 - `globals.css` owns a renderer-wide shimmer fallback/keyframe so skeleton
   animation remains active even if package CSS is not bundled at a route boundary.
 - Reduced-motion mode disables the shimmer pseudo-element.
 
 ## Scrollbars
 
-- `src/ninide/workbench/browser/styles/scrollbars.css` is the only application scrollbar system.
+- `src/app/workbench/browser/styles/scrollbars.css` is the only application scrollbar system.
 - Sidebars, dropdowns, menus, pages, panels, editors, and scroll regions use
   the same 6px thin hover-reveal scrollbar.
 - Do not add width/color/track overrides in page or component styles.

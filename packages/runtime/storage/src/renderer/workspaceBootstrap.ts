@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -15,7 +15,7 @@ export interface WorkspaceBootstrapSummary {
 }
 
 export interface WorkspaceBootstrapSnapshot {
-  schema: "ninide.storage-workspace-bootstrap.v1";
+  schema: "app.storage-workspace-bootstrap.v1";
   order: string[];
   archivedSessionCount: number;
   workspaces: WorkspaceBootstrapSummary[];
@@ -42,7 +42,7 @@ export function summarizeWorkspaceCatalog(document: WorkspaceCatalogDocument, no
     }];
   });
   return {
-    schema: "ninide.storage-workspace-bootstrap.v1",
+    schema: "app.storage-workspace-bootstrap.v1",
     order: document.order.slice(),
     archivedSessionCount: document.archivedSessionIds.length,
     workspaces,

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -229,7 +229,7 @@ function tenantMemberships(
       .filter((entry) => entry.enabled && !entry.denied)
       .map((entry) => permissionFrom(claimName(entry)))
       .filter((value): value is CasdoorTenantPermission => Boolean(value)))];
-    const tenantAdminRole = roles.some((role) => ["tenant-admin", "tenant_admin", "ninide-tenant-admin"].includes(normalizePermission(role)));
+    const tenantAdminRole = roles.some((role) => ["tenant-admin", "tenant_admin", "app-tenant-admin"].includes(normalizePermission(role)));
     if (isAdmin || tenantAdminRole) {
       for (const capability of CASDOOR_CAPABILITIES) {
         if (!deniedCapabilities.has(capability) && !capabilities.includes(capability)) capabilities.push(capability);

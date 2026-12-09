@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 
 const eslintScript =
-  process.env.NINIDE_A11Y_ESLINT ?? join(repoRoot, "node_modules", "eslint", "bin", "eslint.js");
+  process.env.APP_A11Y_ESLINT ?? join(repoRoot, "node_modules", "eslint", "bin", "eslint.js");
 
 if (!existsSync(eslintScript)) {
   console.error(`Local eslint not found: ${eslintScript}\nRun \`pnpm install\` first.`);
@@ -31,7 +31,7 @@ if (existing.length === 0) {
   process.exit(1);
 }
 
-const eslint = process.env.NINIDE_A11Y_ESLINT
+const eslint = process.env.APP_A11Y_ESLINT
   ? spawnSync(eslintScript, [...existing, "--no-warn-ignored", "-f", "json"], {
       cwd: repoRoot,
       encoding: "utf8",

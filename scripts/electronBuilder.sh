@@ -34,7 +34,7 @@
 #   - ELECTRON_BUILDER_BINARIES_MIRROR="" ./scripts/electronBuilder.sh ...
 #
 # Override the pinned pnpm (must report major >= 11):
-#   - NINIDE_PNPM=/path/to/pnpm ./scripts/electronBuilder.sh ...
+#   - APP_PNPM=/path/to/pnpm ./scripts/electronBuilder.sh ...
 #
 # This script intentionally lives in scripts/ (not scripts/electron/) so
 # moon task commands stay short (`./scripts/electronBuilder.sh ...`).
@@ -62,7 +62,7 @@ fi
 # The shim lives next to the installed dependencies so repeated builds reuse
 # the same file, and it is regenerated on every run so it can never go stale.
 # ---------------------------------------------------------------------------
-PNPM_SHIM_DIR="${REPO_ROOT}/node_modules/.ninide-pnpm"
+PNPM_SHIM_DIR="${REPO_ROOT}/node_modules/.app-pnpm"
 PNPM_SHIM="${PNPM_SHIM_DIR}/pnpm"
 
 pnpm_major() {
@@ -86,8 +86,8 @@ AMBIENT_PNPM="$(command -v pnpm || true)"
 
 export PATH="${PNPM_SHIM_DIR}:${PATH}"
 
-if [[ -n "${NINIDE_PNPM:-}" ]]; then
-  write_pnpm_shim "\"${NINIDE_PNPM}\" \"\$@\""
+if [[ -n "${APP_PNPM:-}" ]]; then
+  write_pnpm_shim "\"${APP_PNPM}\" \"\$@\""
 elif command -v corepack >/dev/null 2>&1; then
   # corepack resolves the exact `packageManager` version from package.json,
   # with none of pnpm's own version-delegation heuristics in the way.
@@ -108,7 +108,7 @@ the first one when pnpm < 11, which produces an installer that crashes at
 startup with MODULE_NOT_FOUND. Refusing to build.
 
 Install a pnpm >= 11 (or run 'corepack enable'), or point the wrapper at one:
-  NINIDE_PNPM=/path/to/pnpm scripts/electronBuilder.sh ...
+  APP_PNPM=/path/to/pnpm scripts/electronBuilder.sh ...
 MSG
   exit 1
 fi

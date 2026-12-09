@@ -1,0 +1,17 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Copied from VS Code src/vs/base/browser/ui/grid/gridview.css at 3c3f56db86a4034c108ae3642c8a58173d31b1ae.
+ *  Licensed under the MIT License. See ../../../../base/LICENSE.txt.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-grid-view {
+	position: relative;
+	overflow: hidden;
+	width: 100%;
+	height: 100%;
+}
+
+.monaco-grid-branch-node {
+	width: 100%;
+	height: 100%;
+}

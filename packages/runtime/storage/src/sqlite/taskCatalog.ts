@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -31,7 +31,7 @@ export class TaskCatalog {
   }
 
   private storageResult(): Promise<OpenStorageResult> {
-    return this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: this.options.appVersion ?? "ninide-task" });
+    return this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: this.options.appVersion ?? "app-task" });
   }
 
   private async driver(): Promise<SqliteDriver> {

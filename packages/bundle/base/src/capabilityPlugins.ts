@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis";
+import type { Context } from "@app/cordis";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { Type } from "@earendil-works/pi-ai";
-import type { HarnessPlugin } from "@ninide/plugin-host";
-import { isPassthroughed } from "@ninide/plugin-host";
-import { NINIDE_COLLABORATION_PROTOCOL_VERSION, type BuddyCollaborationManifest } from "@ninide/collaboration-protocol";
+import { Type } from "typebox";
+import type { HarnessPlugin } from "@app/plugin-host";
+import { isPassthroughed } from "@app/plugin-host";
+import { APP_COLLABORATION_PROTOCOL_VERSION, type BuddyCollaborationManifest } from "@app/collaboration-protocol";
 
 interface CapabilityPlugin extends HarnessPlugin {
    
@@ -87,8 +87,8 @@ function trackedPlugin(plugin: CapabilityPlugin): CapabilityPlugin {
 
 export const sessionPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-session",
-    () => import("@ninide/core-session").then((m) => m.mountSession),
+    "app-session",
+    () => import("@app/core-session").then((m) => m.mountSession),
     undefined,
     ["agentHost"],
 
@@ -97,37 +97,37 @@ export const sessionPlugin = trackedPlugin(
 );
 
 export const authorizationPlugin = trackedPlugin(
-  capabilityPlugin("ninide-authorization", () =>
-    import("@ninide/capability-authorization").then((m) => m.mountAuthorization),
+  capabilityPlugin("app-authorization", () =>
+    import("@app/capability-authorization").then((m) => m.mountAuthorization),
   ),
 );
 
 export const mcpClientPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-mcp-client",
-    () => import("@ninide/capability-mcp-client").then((m) => m.mountMcpClient),
+    "app-mcp-client",
+    () => import("@app/capability-mcp-client").then((m) => m.mountMcpClient),
     undefined,
-    ["ninide-authorization", "agentHost", "mcpResources", "pi"],
+    ["app-authorization", "agentHost", "mcpResources", "pi"],
     "mcp",
   ),
 );
 
 export const emailPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-email",
-    () => import("@ninide/capability-email").then((m) => m.mountEmail),
+    "app-email",
+    () => import("@app/capability-email").then((m) => m.mountEmail),
     async () => {
-      const { createEmailPiTools } = await import("@ninide/capability-email");
+      const { createEmailPiTools } = await import("@app/capability-email");
       return createEmailPiTools();
     },
-    ["ninide-mcp-client", "agentHost", "pi"],
+    ["app-mcp-client", "agentHost", "pi"],
   ),
 );
 
 export const permissionPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-permission",
-    () => import("@ninide/auth-permission").then((m) => m.mountPermission),
+    "app-permission",
+    () => import("@app/auth-permission").then((m) => m.mountPermission),
     undefined,
     ["agentHost"],
     "permission",
@@ -136,7 +136,7 @@ export const permissionPlugin = trackedPlugin(
 
 export const memoryPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-memory",
+    "app-memory",
     async () => () => undefined,
     async () => [] as ToolDefinition[],
   ),
@@ -144,15 +144,15 @@ export const memoryPlugin = trackedPlugin(
 
 export const calendarPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-calendar",
-    () => import("@ninide/capability-calendar").then((m) => m.mountCalendar),
+    "app-calendar",
+    () => import("@app/capability-calendar").then((m) => m.mountCalendar),
     async () => {
-      const { calendarHandlers } = await import("@ninide/capability-calendar");
+      const { calendarHandlers } = await import("@app/capability-calendar");
       return [
         {
           name: "calendar_list",
           label: "List calendar events",
-          description: "List local NinIDE calendar events by time range, room, or context.",
+          description: "List local App calendar events by time range, room, or context.",
           parameters: Type.Object({
             from: Type.Optional(Type.String()),
             to: Type.Optional(Type.String()),
@@ -186,8 +186,8 @@ export const calendarPlugin = trackedPlugin(
 
 export const fsLocalPlugin = trackedPlugin(
   capabilityPlugin(
-    "ninide-fs-local",
-    () => import("@ninide/fs-fs-local").then((m) => m.mountFsLocal),
+    "app-fs-local",
+    () => import("@app/fs-fs-local").then((m) => m.mountFsLocal),
     undefined,
     ["agentHost"],
 
@@ -196,17 +196,17 @@ export const fsLocalPlugin = trackedPlugin(
 );
 
 export const teamPlugin = trackedPlugin({
-  id: "ninide-team",
-  name: "ninide-team",
+  id: "app-team",
+  name: "app-team",
   inject: ["agentHost", "pi"],
   apply: async (ctx: Context): Promise<() => void> => {
     if (isPassthroughed("goal")) {
        
       return () => undefined;
     }
-    const mount = await import("@ninide/team-team").then((m) => m.mountTeam);
+    const mount = await import("@app/team-team").then((m) => m.mountTeam);
     mount(ctx);
-    const { createTeamTools } = await import("@ninide/team-team/pi");
+    const { createTeamTools } = await import("@app/team-team/pi");
     const pi = ctx.get("pi") as {
       tools: { registerTool: (tool: ToolDefinition) => () => void };
     } | undefined;
@@ -219,12 +219,12 @@ export const teamPlugin = trackedPlugin({
 });
 
 export const collaborationPlugin = trackedPlugin({
-  id: "ninide-collaboration",
-  name: "ninide-collaboration",
+  id: "app-collaboration",
+  name: "app-collaboration",
   inject: ["agentHost", "collaborationRuntimeBridge"],
   apply: async (ctx: Context): Promise<() => void> => {
     const bridge = ctx.get("collaborationRuntimeBridge") as CollaborationRuntimeBridge | undefined;
-    if (!bridge) throw new Error("ninide-collaboration requires collaborationRuntimeBridge");
+    if (!bridge) throw new Error("app-collaboration requires collaborationRuntimeBridge");
     const cleanup = bridge.mount(ctx);
     const runtime = bridge.getRuntime();
     const pi = ctx.get("pi") as { tools?: { registerTool: (tool: ToolDefinition) => () => void } } | undefined;
@@ -236,8 +236,8 @@ export const collaborationPlugin = trackedPlugin({
         description: "Read the versioned collaboration protocol, supported modes, transports, and security invariants.",
         parameters: Type.Object({}),
         execute: async () => toolResult(runtime.collaborationManifest?.() ?? {
-          protocol: NINIDE_COLLABORATION_PROTOCOL_VERSION,
-          pluginId: "ninide-collaboration",
+          protocol: APP_COLLABORATION_PROTOCOL_VERSION,
+          pluginId: "app-collaboration",
           capabilities: [],
           invariants: ["single-runtime-source-of-truth", "discovery-is-not-authorization", "provider-cannot-self-verify", "renderer-receives-redacted-projection"],
         }),
@@ -379,7 +379,7 @@ export const collaborationPlugin = trackedPlugin({
   },
 } satisfies CapabilityPlugin);
 
-export const ninIDECapabilityPlugins: readonly CapabilityPlugin[] = [
+export const appCapabilityPlugins: readonly CapabilityPlugin[] = [
   sessionPlugin,
   authorizationPlugin,
   mcpClientPlugin,
@@ -392,6 +392,6 @@ export const ninIDECapabilityPlugins: readonly CapabilityPlugin[] = [
   collaborationPlugin,
 ];
 
-export const ninIDECapabilityPluginIndex: ReadonlyMap<string, CapabilityPlugin> = new Map(
-  ninIDECapabilityPlugins.map((plugin) => [plugin.id, plugin]),
+export const appCapabilityPluginIndex: ReadonlyMap<string, CapabilityPlugin> = new Map(
+  appCapabilityPlugins.map((plugin) => [plugin.id, plugin]),
 );

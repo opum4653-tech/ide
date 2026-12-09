@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -7,9 +7,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { extname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stringify } from "yaml";
-import type { Context } from "@ninide/cordis";
+import type { Context } from "@app/cordis";
 import { composePluginPatches, type HarnessPlugin, type PluginEntryOptions, type PluginPatch } from "./index";
-import { parseCordisPatch, patchRowsToNinIDE, type PatchRow } from "./yamlPatch";
+import { parseCordisPatch, patchRowsToApp, type PatchRow } from "./yamlPatch";
 
 type IncludeConfig = {
   path: string;
@@ -63,7 +63,7 @@ async function readEntries(filename: string): Promise<PluginEntryOptions[]> {
   const rows = parsed.layers.flatMap((layer) => layer.rows);
   const hasPatchRow = rows.some((row) => "insert" in row || !(row as { name?: unknown }).name);
   if (!hasPatchRow) return rows as PluginEntryOptions[];
-  return composePluginPatches([], parsed.layers.map((layer) => patchRowsToNinIDE(layer.rows)) as PluginPatch[][]);
+  return composePluginPatches([], parsed.layers.map((layer) => patchRowsToApp(layer.rows)) as PluginPatch[][]);
 }
 
 export function createIncludePlugin(): HarnessPlugin {
@@ -91,7 +91,7 @@ export function createIncludePlugin(): HarnessPlugin {
             }
             if (nextContent === content) return;
             const next = await readEntries(filename);
-            const patches = config.patches?.map((layer) => patchRowsToNinIDE(layer as PatchRow[], {
+            const patches = config.patches?.map((layer) => patchRowsToApp(layer as PatchRow[], {
               process: { platform: process.platform, arch: process.arch, env: process.env, cwd: process.cwd },
             }) as PluginPatch[]) ?? [];
             const desired = composePluginPatches(next, patches);

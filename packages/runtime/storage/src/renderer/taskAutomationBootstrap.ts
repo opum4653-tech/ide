@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -7,7 +7,7 @@ import { TaskCatalog, type TaskCatalogEntry } from "../sqlite/taskCatalog";
 import { redactStorageValue } from "../driver/redact";
 
 export interface TaskBootstrapSnapshot {
-  schema: "ninide.storage-task-bootstrap.v1";
+  schema: "app.storage-task-bootstrap.v1";
   sessionId: string;
   tasks: TaskCatalogEntry[];
   capturedAt: string;
@@ -32,7 +32,7 @@ export class TaskBootstrapStore {
   async snapshot(sessionId: string): Promise<TaskBootstrapSnapshot> {
     const tasks = await this.catalogInstance().list(sessionId);
     const capturedAt = (this.options.now ?? (() => new Date().toISOString()))();
-    return redactTaskSnapshot({ schema: "ninide.storage-task-bootstrap.v1", sessionId, tasks, capturedAt });
+    return redactTaskSnapshot({ schema: "app.storage-task-bootstrap.v1", sessionId, tasks, capturedAt });
   }
 
   async close(): Promise<void> {

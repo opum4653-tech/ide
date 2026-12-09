@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -10,7 +10,7 @@ export function RpcId(value: string): RpcId {
 	return value as RpcId;
 }
 
-export function createRpcId(prefix = "ninide"): RpcId {
+export function createRpcId(prefix = "app"): RpcId {
 	return RpcId(`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
 }
 
@@ -175,7 +175,7 @@ export type RpcReceipt =
 
 export type RpcMethodMap = Record<string, { request: unknown; response: unknown }>;
 
-export interface NinIDERpcMethodMap extends RpcMethodMap {
+export interface AppRpcMethodMap extends RpcMethodMap {
 	"host.describe": { request: Record<string, never>; response: { product: string; runtime: string; pluginHost: string } };
 	"host.pickDirectory": { request: Record<string, never>; response: { path: string | null } };
 	"host.listDirectory": { request: { path?: string }; response: { path: string; home: string; crumbs: readonly unknown[]; entries: readonly unknown[]; truncated: boolean } };
@@ -184,7 +184,7 @@ export interface NinIDERpcMethodMap extends RpcMethodMap {
 	"typert.catalog": { request: Record<string, never>; response: { packages: readonly unknown[]; diagnostics: readonly unknown[] } };
 	"plugin.snapshot": { request: Record<string, never>; response: unknown };
 	"deepseek-cordis.snapshot": { request: Record<string, never>; response: unknown };
-	"deepseek-pi.describe": { request: Record<string, never>; response: { protocol: "ninide.pi.v1"; runtime: "pi"; capabilities: Record<string, readonly string[]> } };
+	"deepseek-pi.describe": { request: Record<string, never>; response: { protocol: "app.pi.v1"; runtime: "pi"; capabilities: Record<string, readonly string[]> } };
 	"deepseek-cordis.invoke": { request: { service: string; method: string; args?: readonly unknown[] | Record<string, unknown>; parameters?: readonly string[] }; response: unknown };
 	"session.list": { request: { cwd?: string }; response: { items: readonly unknown[] } };
 	"session.search": { request: { query: string; cwd?: string; limit?: number }; response: { items: readonly unknown[]; hasMore: boolean } };
@@ -233,7 +233,7 @@ export type RpcMethod = keyof RpcMethodMap & string;
 
 export type RpcHandler<M extends RpcMethodMap, K extends keyof M & string> = (payload: M[K]["request"]) => M[K]["response"] | Promise<M[K]["response"]>;
 
-export class RpcMethodRegistry<M extends RpcMethodMap = NinIDERpcMethodMap> {
+export class RpcMethodRegistry<M extends RpcMethodMap = AppRpcMethodMap> {
 	private readonly handlers = new Map<string, (payload: unknown) => unknown | Promise<unknown>>();
 
 	register<K extends keyof M & string>(method: K, handler: RpcHandler<M, K>): () => void {
@@ -495,9 +495,17 @@ export class PendingRpcChannel {
 	private readonly handlers = new Map<string, (payload: unknown) => unknown | Promise<unknown>>();
 	private readonly serverRequestResults = new Map<RpcId, Promise<RpcResult<unknown>>>();
 	private readonly completedServerResponses = new Map<RpcId, { result: RpcResult<unknown>; timer: ReturnType<typeof setTimeout> }>();
+	private readonly noTimeoutMethods: ReadonlySet<string>;
 
-	constructor(private readonly send: RpcTransport, private readonly timeoutMs = 30_000) {
+	constructor(
+		private readonly send: RpcTransport,
+		private readonly timeoutMs = 30_000,
+		options?: { noTimeoutMethods?: ReadonlyArray<string> | ReadonlySet<string> },
+	) {
 		if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) throw new Error("RPC timeout must be a positive integer");
+		this.noTimeoutMethods = options?.noTimeoutMethods
+			? new Set(options.noTimeoutMethods)
+			: new Set(["session.permission", "session.question"]);
 	}
 
 	on(method: string, handler: (payload: unknown) => unknown | Promise<unknown>): () => void {
@@ -568,21 +576,23 @@ export class PendingRpcChannel {
 			const handlerResult = handler
 				? Promise.resolve().then(() => handler(message.payload)).then(rpcValue, (error) => rpcError(error))
 				: Promise.resolve(rpcError({ message: `RPC method is unavailable: ${message.method}` }, "method-unavailable", { method: message.method }));
-			resultPromise = new Promise<RpcResult<unknown>>((resolve) => {
-				let settled = false;
-				const timer = setTimeout(() => {
-					if (settled) return;
-					settled = true;
-					resolve(rpcError(new Error(`RPC server request timed out: ${message.method}`), "internal", { method: message.method }));
-				}, this.timeoutMs);
-				timer.unref?.();
-				void handlerResult.then((result) => {
-					if (settled) return;
-					settled = true;
-					clearTimeout(timer);
-					resolve(result);
-				});
-			});
+			resultPromise = this.noTimeoutMethods.has(message.method)
+				? handlerResult
+				: new Promise<RpcResult<unknown>>((resolve) => {
+						let settled = false;
+						const timer = setTimeout(() => {
+							if (settled) return;
+							settled = true;
+							resolve(rpcError(new Error(`RPC server request timed out: ${message.method}`), "internal", { method: message.method }));
+						}, this.timeoutMs);
+						timer.unref?.();
+						void handlerResult.then((result) => {
+							if (settled) return;
+							settled = true;
+							clearTimeout(timer);
+							resolve(result);
+						});
+					});
 			this.serverRequestResults.set(message.rpcId, resultPromise);
 			void resultPromise.then((result) => {
 				this.serverRequestResults.delete(message.rpcId);

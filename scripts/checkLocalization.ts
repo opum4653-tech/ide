@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -11,13 +11,13 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 
 const PRODUCT_LOCALES = ["en-US"];
-const KERNEL_DICT_DIR = "src/ninide/workbench/contrib/locale/src/dictionaries";
+const KERNEL_DICT_DIR = "src/app/workbench/contrib/locale/src/dictionaries";
 const BASELINE_PATH = "scripts/localization/baseline.json";
 
 const DICTIONARIES = [
   {
     name: "product",
-    files: Object.fromEntries(PRODUCT_LOCALES.map((l) => [l, `src/ninide/workbench/browser/locales/${l}.json`])),
+    files: Object.fromEntries(PRODUCT_LOCALES.map((l) => [l, `src/app/workbench/browser/locales/${l}.json`])),
   },
   {
     name: "kernel",
@@ -203,7 +203,7 @@ if (updateBaseline) {
       .slice(0, 30);
     fail(
       `[hardcoded-cjk] Found ${hardcodedTotal} raw CJK line(s) across codebase (allowed baseline: ${allowed}).\n` +
-      `Route UI copy via @ninide/nls localize(...) and keep codebase free of raw CJK.\n` +
+      `Route UI copy via @app/nls localize(...) and keep codebase free of raw CJK.\n` +
       (details.length ? details.join("\n") : ""),
     );
   } else if (hardcodedTotal < allowed) {

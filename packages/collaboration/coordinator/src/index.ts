@@ -1,11 +1,11 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createEvent, matchesDataScope, stableDigest, type BuddyAgentRef, type BuddyCollaborationMode, type BuddyEvent, type BuddyExecutionRef, type BuddyIdentity, type BuddyScope, type BuddyTaskEnvelope, type BuddyEvidenceBundle, type CapabilityProvider, type FederatedRoomGrant } from "@ninide/collaboration-protocol"
-import { buildVerifiedBundle, createEvidenceBundle } from "@ninide/collaboration-evidence"
-import { appendTransition, initialTaskState, transitionTask, type BuddyTaskState } from "@ninide/collaboration-task"
+import { createEvent, matchesDataScope, stableDigest, type BuddyAgentRef, type BuddyCollaborationMode, type BuddyEvent, type BuddyExecutionRef, type BuddyIdentity, type BuddyScope, type BuddyTaskEnvelope, type BuddyEvidenceBundle, type CapabilityProvider, type FederatedRoomGrant } from "@app/collaboration-protocol"
+import { buildVerifiedBundle, createEvidenceBundle } from "@app/collaboration-evidence"
+import { appendTransition, initialTaskState, transitionTask, type BuddyTaskState } from "@app/collaboration-task"
 
 export interface TaskProposalInput {
 	title: string

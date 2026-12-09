@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -10,7 +10,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = join(fileURLToPath(import.meta.url), "../..");
-const SCAN_ROOTS = ["src/ninide/workbench/contrib", "src/ninide/workbench/browser", "src/ninide/code"];
+const SCAN_ROOTS = ["src/app/workbench/contrib", "src/app/workbench/browser", "src/app/code"];
 const HOOK_NAMES = new Set([
   "useState", "useEffect", "useMemo", "useCallback", "useRef", "useContext",
   "useLayoutEffect", "useReducer", "useSyncExternalStore", "useId",

@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentPath } from "@ninide/storage";
+import { agentPath } from "@app/storage";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import type { Context } from "@ninide/cordis"
-import { NinIDEService } from "@ninide/cordis"
+import type { Context } from "@app/cordis"
+import { AppService } from "@app/cordis"
 
 export type PermissionAction = "allow" | "deny" | "ask"
 
@@ -148,7 +148,7 @@ function parseCompact(s: string, action: PermissionAction): PermissionRule {
 	return { action, tool, pattern: pattern || undefined }
 }
 
-export class Permission extends NinIDEService {
+export class Permission extends AppService {
 	static provide = "permission" as const
 
 	constructor(ctx: Context) {
@@ -175,7 +175,7 @@ export class Permission extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Context {
 		permission: Permission
 	}

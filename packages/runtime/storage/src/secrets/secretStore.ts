@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -62,7 +62,7 @@ export class PlatformKeychainSecretStore implements SecretStore {
   private readonly service: string;
 
   constructor(options: KeychainSecretStoreOptions = {}) {
-    this.service = options.service ?? "NinIDE";
+    this.service = options.service ?? "App";
   }
 
   async put(ref: string, value: string, metadata?: { label?: string }): Promise<SecretRef> {

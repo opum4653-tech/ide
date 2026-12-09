@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -17,7 +17,7 @@ const stopRequested = process.argv.includes("--stop");
 const fresh = process.argv.includes("--fresh");
 const statePath = join(
   tmpdir(),
-  `ninide-dev-${createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 16)}.json`,
+  `app-dev-${createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 16)}.json`,
 );
 
 function readState() {
@@ -34,7 +34,7 @@ function readState() {
     || (state.electronPath !== null && (typeof state.electronPath !== "string" || state.electronPath.length === 0))
     || ((state.electronPid === null) !== (state.electronPath === null))
   ) {
-    throw new Error(`Invalid NinIDE dev process state: ${statePath}`);
+    throw new Error(`Invalid App dev process state: ${statePath}`);
   }
   return state;
 }
@@ -83,7 +83,7 @@ function stopProcessTree(pid) {
   execFileSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { stdio: "inherit" });
 }
 
-function killAllWorkspaceNinideProcesses() {
+function killAllWorkspaceAppProcesses() {
   const escapedRoot = normalizedWindowsPath(root).replace(/'/g, "''");
   const psScript = [
     `$root = '${escapedRoot}';`,
@@ -147,11 +147,11 @@ function stopExistingInstance() {
     if (existsSync(statePath)) unlinkSync(statePath);
   }
 
-  const swept = killAllWorkspaceNinideProcesses();
+  const swept = killAllWorkspaceAppProcesses();
   console.log(
     swept > 0 || state
-      ? `Stopped all NinIDE processes and localhost/host services (terminated ${swept} additional process(es)).`
-      : "No running NinIDE processes were found."
+      ? `Stopped all App processes and localhost/host services (terminated ${swept} additional process(es)).`
+      : "No running App processes were found."
   );
 }
 
@@ -160,14 +160,14 @@ function assertNoExistingInstance() {
   if (!state) return;
   if (process.platform !== "win32") return;
   if (isLauncherProcess(queryWindowsProcess(state.pid))) {
-    throw new Error("NinIDE is already running. Choose Exit in dev.bat before starting another instance.");
+    throw new Error("App is already running. Choose Exit in dev.bat before starting another instance.");
   }
   if (state.electronPid && state.electronPath) {
     const electron = queryWindowsProcess(state.electronPid);
     if (electron?.ExecutablePath
       && normalizedWindowsPath(electron.ExecutablePath) === normalizedWindowsPath(state.electronPath)
       && electron.CommandLine?.replaceAll("/", "\\").toLowerCase().includes(normalizedWindowsPath(root))) {
-      throw new Error("NinIDE is already running. Choose Exit in dev.bat before starting another instance.");
+      throw new Error("App is already running. Choose Exit in dev.bat before starting another instance.");
     }
   }
   if (existsSync(statePath)) unlinkSync(statePath);
@@ -175,7 +175,7 @@ function assertNoExistingInstance() {
 
 function candidates() {
   const values = [
-    process.env.NINIDE_ELECTRON_EXEC_PATH,
+    process.env.APP_ELECTRON_EXEC_PATH,
     process.env.ELECTRON_EXEC_PATH,
     join(root, "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"),
     join(root, "node_modules/electron/dist/electron"),
@@ -209,8 +209,8 @@ if (stopRequested) {
 
 const electronPath = candidates().find((candidate) => existsSync(candidate));
 if (!electronPath) {
-  console.error("NinIDE startup failed: Electron runtime not found.");
-  console.error("Please set NINIDE_ELECTRON_EXEC_PATH or ELECTRON_EXEC_PATH pointing to electron.exe.");
+  console.error("App startup failed: Electron runtime not found.");
+  console.error("Please set APP_ELECTRON_EXEC_PATH or ELECTRON_EXEC_PATH pointing to electron.exe.");
   process.exit(1);
 }
 
@@ -219,17 +219,26 @@ writeState(null, null);
 process.once("exit", removeState);
 
 if (noBuild && existsSync(join(root, "dist/main/index.js"))) {
-  console.log("\n>>> [NinIDE] Skipping bundle build; using existing dist output.");
+  console.log("\n>>> [App] Skipping bundle build; using existing dist output.");
 } else {
   if (noBuild) {
-    console.log("\n>>> [NinIDE] No existing dist/main/index.js found; building desktop bundles first...");
+    console.log("\n>>> [App] No existing dist/main/index.js found; building desktop bundles first...");
   } else {
-    console.log("\n>>> [NinIDE] Building native desktop bundles (main, preload, workbench.html)...");
+    console.log("\n>>> [App] Building native desktop bundles (main, preload, workbench.html)...");
   }
   try {
     execFileSync(
       process.execPath,
       ["--max-old-space-size=4096", join(root, "node_modules/electron-vite/bin/electron-vite.js"), "build"],
+      {
+        cwd: root,
+        stdio: "inherit",
+        env: process.env,
+      },
+    );
+    execFileSync(
+      process.execPath,
+      ["--experimental-strip-types", join(root, "scripts/buildRenderer.ts")],
       {
         cwd: root,
         stdio: "inherit",
@@ -242,24 +251,24 @@ if (noBuild && existsSync(join(root, "dist/main/index.js"))) {
   }
 }
 
-console.log("\n>>> [NinIDE] Starting Desktop Application window (Zero localhost / Pure Native Desktop)...");
+console.log("\n>>> [App] Starting Desktop Application window (Zero localhost / Pure Native Desktop)...");
 
 const electronArgs = [root];
 const spawnEnv = { ...process.env, NODE_ENV: "production" };
 if (fresh) {
   const hash = createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 12);
-  const freshUserDataDir = join(tmpdir(), `ninide-fresh-userdata-${hash}`);
-  const freshAgentRootDir = join(tmpdir(), `ninide-fresh-home-${hash}`);
+  const freshUserDataDir = join(tmpdir(), `app-fresh-userdata-${hash}`);
+  const freshAgentRootDir = join(tmpdir(), `app-fresh-home-${hash}`);
   rmSync(freshUserDataDir, { recursive: true, force: true });
   rmSync(freshAgentRootDir, { recursive: true, force: true });
   mkdirSync(freshUserDataDir, { recursive: true });
   mkdirSync(join(freshAgentRootDir, "agent"), { recursive: true });
   electronArgs.push(`--user-data-dir=${freshUserDataDir}`);
-  spawnEnv.PI_NINIDE_DATA_DIR = freshAgentRootDir;
+  spawnEnv.PI_APP_DATA_DIR = freshAgentRootDir;
   spawnEnv.PI_HOME = freshAgentRootDir;
-  spawnEnv.NINIDE_AGENT_DIR = join(freshAgentRootDir, "agent");
-  console.log(`\n>>> [NinIDE] Fresh new-user profile: ${freshUserDataDir}`);
-  console.log(`>>> [NinIDE] Fresh agent home: ${freshAgentRootDir}`);
+  spawnEnv.APP_AGENT_DIR = join(freshAgentRootDir, "agent");
+  console.log(`\n>>> [App] Fresh new-user profile: ${freshUserDataDir}`);
+  console.log(`>>> [App] Fresh agent home: ${freshAgentRootDir}`);
 }
 
 const child = spawn(electronPath, electronArgs, {
@@ -270,7 +279,7 @@ const child = spawn(electronPath, electronArgs, {
 writeState(child.pid ?? null, electronPath);
 child.once("error", (error) => {
   removeState();
-  console.error(`NinIDE Electron desktop process failed: ${error.message}`);
+  console.error(`App Electron desktop process failed: ${error.message}`);
   process.exit(1);
 });
 child.once("exit", (code, signal) => {

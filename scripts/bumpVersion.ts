@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -69,22 +69,22 @@ const isFixture = (relative) => relative.includes("fixtures/") || relative.inclu
 
 const SITES = [
   {
-    path: "src/ninide/code/electronMain/ipc/index.ts",
+    path: "src/app/code/electronMain/ipc/index.ts",
     why: "Pi extension marketplace hostVersion should read app.getVersion(), never a hardcoded literal",
     expectNoLiteral: /(hostVersion:\s*")[0-9][^"]*(")/,
   },
   {
-    path: "apps/ninide-website/src/app/layout.tsx",
+    path: "apps/app-website/src/app/layout.tsx",
     why: "Website JSON-LD softwareVersion should read SITE_VERSION, never a hardcoded literal",
     expectNoLiteral: /(softwareVersion:\s*')[0-9][^']*(')/,
   },
   {
-    path: "apps/ninide-website/src/components/DownloadView.tsx",
+    path: "apps/app-website/src/components/DownloadView.tsx",
     why: "Website installer filenames should interpolate SITE_VERSION, never a hardcoded literal",
-    expectNoLiteral: /(NinIDE-)[0-9]+\.[0-9]+\.[0-9]+|(ninide_)[0-9]+\.[0-9]+\.[0-9]+/,
+    expectNoLiteral: /(App-)[0-9]+\.[0-9]+\.[0-9]+|(app_)[0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
-    path: "apps/ninide-website/src/lib/i18n.ts",
+    path: "apps/app-website/src/lib/i18n.ts",
     why: "Website i18n chip / installLabel should interpolate SITE_VERSION_TAG, never a hardcoded literal",
     expectNoLiteral: /(chip:\s*`v)[0-9]+\.[0-9]+\.[0-9]+|(installLabel:\s*'[^']*?v)[0-9]+\.[0-9]+\.[0-9]+/,
   },
@@ -101,17 +101,17 @@ const SITES = [
   {
     path: "scripts/electron/probeDmg.ts",
     why: "DMG probe should read APP_VERSION, never a hardcoded literal",
-    expectNoLiteral: /\/Volumes\/NinIDE [0-9]+\.[0-9]+\.[0-9]+/,
+    expectNoLiteral: /\/Volumes\/App [0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
     path: "scripts/electron/probeDmg2.ts",
     why: "DMG probe v2 should read APP_VERSION, never a hardcoded literal",
-    expectNoLiteral: /\/Volumes\/NinIDE [0-9]+\.[0-9]+\.[0-9]+/,
+    expectNoLiteral: /\/Volumes\/App [0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
     path: "packages/capability/mcpClient/src/index.ts",
     why: "MCP client SDK metadata should read its own package.json, never a hardcoded literal",
-    expectNoLiteral: /\{\s*name:\s*"ninide",\s*version:\s*"[0-9][^"]*"\s*\}/,
+    expectNoLiteral: /\{\s*name:\s*"app",\s*version:\s*"[0-9][^"]*"\s*\}/,
   },
 ];
 
@@ -177,7 +177,7 @@ if (!dryRun) {
 }
 
 const report = {
-  schema: "ninide.version-bump.v1",
+  schema: "app.version-bump.v1",
   from: currentVersion,
   to: nextVersion,
   dryRun,

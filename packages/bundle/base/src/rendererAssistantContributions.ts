@@ -1,11 +1,11 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis";
-import type { RendererContributionRegistry, RendererPlugin } from "@ninide/renderer-host";
-import { localize } from "@ninide/nls";
+import type { Context } from "@app/cordis";
+import type { RendererContributionRegistry, RendererPlugin } from "@app/renderer-host";
+import { localize } from "@app/nls";
 
 interface AssistantContributionRegistry extends RendererContributionRegistry {
   register(value: {
@@ -48,7 +48,7 @@ function assistantContributionPlugin(
 }
 
 export const rendererAssistantCrossOrgDeliveriesPlugin: RendererPlugin & { id: string } =
-  assistantContributionPlugin("ninide-assistant-cross-org-deliveries", {
+  assistantContributionPlugin("app-assistant-cross-org-deliveries", {
     label: localize("assistant.contrib.crossOrg.label", "Cross-Org Deliveries"),
     description: localize("assistant.contrib.crossOrg.description", "Inspect cross-organization pending tasks, issued Federated Room Grants, and two-way delivery status."),
     route: "Assistant·Cross-Org Delivery",
@@ -59,7 +59,7 @@ export const rendererAssistantCrossOrgDeliveriesPlugin: RendererPlugin & { id: s
   });
 
 export const rendererAssistantResearchBuddyPlugin: RendererPlugin & { id: string } =
-  assistantContributionPlugin("ninide-assistant-research-buddy", {
+  assistantContributionPlugin("app-assistant-research-buddy", {
     label: localize("assistant.contrib.research.label", "Research Agent"),
     description: localize("assistant.contrib.research.description", "Combine local memory with known peer public capabilities for long-running research; artifacts follow the Evidence chain."),
     route: "Assistant·Research Agent",
@@ -70,7 +70,7 @@ export const rendererAssistantResearchBuddyPlugin: RendererPlugin & { id: string
   });
 
 export const rendererAssistantTeamWorkflowPlugin: RendererPlugin & { id: string } =
-  assistantContributionPlugin("ninide-assistant-team-workflow", {
+  assistantContributionPlugin("app-assistant-team-workflow", {
     label: localize("assistant.contrib.teamWorkflow.label", "Team Workflow"),
     description: localize("assistant.contrib.teamWorkflow.description", "Orchestrate multi-agent workflows for projects with Provider != Verifier enforcement and evidence verification."),
     route: "Assistant·Team Workflow",
@@ -80,7 +80,7 @@ export const rendererAssistantTeamWorkflowPlugin: RendererPlugin & { id: string 
     requiredTrust: "org",
   });
 
-export const ninIDEAssistantContributionPluginIndex: ReadonlyMap<string, RendererPlugin> = new Map([
+export const appAssistantContributionPluginIndex: ReadonlyMap<string, RendererPlugin> = new Map([
   [rendererAssistantCrossOrgDeliveriesPlugin.name!, rendererAssistantCrossOrgDeliveriesPlugin],
   [rendererAssistantResearchBuddyPlugin.name!, rendererAssistantResearchBuddyPlugin],
   [rendererAssistantTeamWorkflowPlugin.name!, rendererAssistantTeamWorkflowPlugin],

@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash, createHmac, createPrivateKey, createPublicKey, KeyObject, sign, timingSafeEqual, verify, type KeyLike } from "node:crypto"
-import { matchesDataScope, type BuddyScope, type EventQueryScope, type FederatedRoomGrant } from "@ninide/collaboration-protocol"
+import { matchesDataScope, type BuddyScope, type EventQueryScope, type FederatedRoomGrant } from "@app/collaboration-protocol"
 import type { RemoteRelayCredential, RemoteRelayRequest } from "./remoteRelay"
 import type { RelayRevocationRecord } from "./durableRelay"
 import type { RelayDirectoryCard } from "./remoteRelay"

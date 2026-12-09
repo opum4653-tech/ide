@@ -1,10 +1,11 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis";
-import type { RendererPlugin } from "@ninide/renderer-host";
+import type { Context } from "@app/cordis";
+import type { RendererPlugin } from "@app/renderer-host";
+import { product } from "@app/product";
 
 function contributionPlugin(
   id: string,
@@ -23,29 +24,29 @@ function contributionPlugin(
       return registry.register({
         kind,
         id,
-        payload: { label, source: "ninide-bundle-base", hidden },
+        payload: { label, source: "app-bundle-base", hidden },
       });
     },
   };
 }
 
 export const rendererSidebarPlugin = contributionPlugin(
-  "ninide-renderer-sidebar",
+  "app-renderer-sidebar",
   "sidebar",
-  "NinIDE Agent",
+  "App Agent",
 
   true,
 );
 
 export const rendererComposerPlugin = contributionPlugin(
-  "ninide-renderer-composer",
+  "app-renderer-composer",
   "composer",
-  "Ask NinIDE",
+  `Ask ${product.nameShort}`,
    
   true,
 );
 
-export const ninIDERendererPluginIndex: ReadonlyMap<string, RendererPlugin> = new Map([
+export const appRendererPluginIndex: ReadonlyMap<string, RendererPlugin> = new Map([
   [rendererSidebarPlugin.name!, rendererSidebarPlugin],
   [rendererComposerPlugin.name!, rendererComposerPlugin],
 ]);

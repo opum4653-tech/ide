@@ -1,0 +1,46 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-shell/src/ShortcutHint.module.css
+ *  Styles: Scoped component styles for ShortcutHint (ShortcutHint.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-shell/src/ShortcutHint.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  color: var(--wb-fg-tertiary);
+  font-family: var(--wb-font);
+  font-size: var(--wb-font-size-xs);
+  line-height: 1;
+  user-select: none;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--wb-border-default);
+  border-bottom-width: 1px;
+  border-radius: var(--wb-radius-sm, 4px);
+  background: var(--wb-bg-tertiary, transparent);
+  color: var(--wb-fg-secondary);
+  font-family: inherit;
+  font-size: var(--wb-font-size-2xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.plain {
+  font-family: inherit;
+  font-size: var(--wb-font-size-xs);
+}

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -7,7 +7,7 @@ import { createHash, createPrivateKey, createPublicKey, KeyObject, sign, verify,
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
-import type { BuddyAgentCard } from "@ninide/collaboration-protocol"
+import type { BuddyAgentCard } from "@app/collaboration-protocol"
 
 export type AgentCardPublicKeyResolver = (keyRef: string, card: BuddyAgentCard) => KeyLike | undefined
 
@@ -140,7 +140,7 @@ export class JsonAgentCardTrustStore extends MemoryAgentCardTrustStore {
 		try {
 			this.loadFromDiskSync()
 		} catch (error) {
-			console.warn("[ninide-agent-card] failed to load trust store", error)
+			console.warn("[app-agent-card] failed to load trust store", error)
 		}
 	}
 
@@ -199,7 +199,7 @@ export class JsonAgentCardTrustStore extends MemoryAgentCardTrustStore {
 			chmodSync(temporaryPath, 0o600)
 			renameSync(temporaryPath, this.path)
 		} catch (error) {
-			console.warn("[ninide-agent-card] failed to persist trust store", error)
+			console.warn("[app-agent-card] failed to persist trust store", error)
 		}
 	}
 }

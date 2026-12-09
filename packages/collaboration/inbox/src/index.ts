@@ -1,9 +1,9 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { BuddyEvent, EventQueryScope } from "@ninide/collaboration-protocol"
+import type { BuddyEvent, EventQueryScope } from "@app/collaboration-protocol"
  
  export type InboxItemKind = "approval" | "incoming" | "failed" | "verification" | "message"
  

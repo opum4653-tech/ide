@@ -1,0 +1,482 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/dropdown.css
+ *  Styles: SINGLE SOURCE OF TRUTH for all dropdown menus (.monaco-dropdown, .app-dropdown, .dropdown-menu), dividers, and menu item states.
+ *  Controllers / Consumers: src/styles/globals.css; src/app/workbench/ui/app-ui-shell/src/TitleBar.tsx; Composer & Toolbar pickers.
+ *  Integration: All dropdown/menu styles MUST live in this file; never duplicate dropdown CSS across other files.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-dropdown {
+	height: 100%;
+	padding: 0;
+}
+
+.monaco-dropdown > .dropdown-label {
+	cursor: pointer;
+	height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.monaco-dropdown > .dropdown-label > .action-label.disabled {
+	cursor: default;
+}
+
+.monaco-dropdown .dropdown-menu {
+	border-radius: var(--vscode-cornerRadius-large);
+}
+
+.monaco-dropdown-with-primary {
+	display: flex !important;
+	flex-direction: row;
+	border-radius: 5px;
+}
+
+.monaco-dropdown-with-primary > .action-container > .action-label {
+	margin-right: 0;
+}
+
+.monaco-dropdown-with-primary > .dropdown-action-container > .monaco-dropdown > .dropdown-label .codicon[class*='codicon-'] {
+	font-size: 12px;
+	padding-left: 0px;
+	padding-right: 0px;
+	line-height: 16px;
+	margin-left: -3px;
+}
+
+.monaco-dropdown-with-primary > .dropdown-action-container > .monaco-dropdown > .dropdown-label > .action-label {
+	display: block;
+	background-size: 16px;
+	background-position: center center;
+	background-repeat: no-repeat;
+}
+
+/* Unified application dropdown system (@app/ui-primitives DropdownMenu) */
+.app-dropdown {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-menu-radius, 12px);
+  background: var(--vscode-menu-background, var(--wb-bg-primary));
+  color: var(--vscode-menu-foreground, var(--wb-text-strong));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 1600;
+  animation: app-dropdown-in-down var(--wb-motion-duration-sm, 150ms) ease-out;
+}
+
+/* Menus backed by Monaco DomScrollableElement must not spawn a second native scrollbar */
+.model-selector__menu.app-dropdown,
+.app-dropdown--scrollable.app-dropdown {
+  overflow: hidden !important;
+}
+
+.app-dropdown[data-placement="top"],
+.app-dropdown[data-side="top"] {
+  animation-name: app-dropdown-in-up;
+}
+
+.app-dropdown[data-side="bottom"] {
+  animation-name: app-dropdown-in-down;
+}
+
+.app-dropdown[data-ready="false"] {
+  animation: none;
+}
+
+@keyframes app-dropdown-in-up {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes app-dropdown-in-down {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dropdown {
+    animation: none;
+  }
+}
+
+.app-dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font: inherit;
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.app-dropdown__item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.app-dropdown__item:hover:not(:disabled),
+.app-dropdown__item:focus-visible:not(:disabled) {
+  background: var(--wb-bg-hover);
+  outline: none;
+}
+
+.app-dropdown:focus {
+  outline: none;
+}
+
+.app-dropdown__item--active,
+.app-dropdown__item--active:hover {
+  background: var(--wb-bg-active, var(--wb-bg-hover));
+}
+
+.app-dropdown__item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--wb-text-medium);
+}
+
+.app-dropdown__item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 16px;
+  color: var(--wb-text-strong);
+}
+
+.app-dropdown__item-shortcut {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: var(--wb-font-size-2xs);
+  color: var(--wb-text-weak);
+  font-family: var(--wb-font-code-family);
+}
+
+.app-dropdown__divider {
+  flex: 0 0 auto;
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--wb-border-default);
+}
+
+.wb-tooltip {
+  position: fixed;
+  z-index: 1650;
+  pointer-events: none;
+  max-width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--wb-bg-primary));
+  color: var(--vscode-menu-foreground, var(--wb-text-strong));
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+}
+
+.wb-tooltip[data-side="top"] {
+  transform: translate(-50%, -100%);
+}
+
+.app-dropdown__search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  margin: 0 0 2px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--wb-text-medium);
+  box-sizing: border-box;
+}
+
+.app-dropdown__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font: inherit;
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 16px;
+}
+.model-selector__search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 0 7px;
+  margin: 0 0 2px;
+  color: var(--wb-text-medium);
+  box-sizing: border-box;
+}
+.model-selector__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font: inherit;
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 16px;
+}
+
+.app-dropdown__empty {
+  padding: 12px 10px;
+  font-size: var(--wb-font-size-sm);
+  color: var(--wb-text-tertiary);
+  text-align: center;
+}
+
+.terminal-profile-dropdown {
+  position: absolute;
+  top: 34px;
+  right: 12px;
+  min-width: 200px;
+  z-index: 1200;
+}
+
+.terminal-profile-dropdown .monaco-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--wb-radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font-size: var(--wb-font-size-sm, 12px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.terminal-profile-dropdown .monaco-menu-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--wb-bg-hover));
+  color: var(--vscode-menu-selectionForeground, var(--wb-text-strong));
+}
+
+.terminal-profile-default {
+  margin-left: auto;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-medium);
+}
+.model-selector__subarrow {
+  flex: none;
+  color: var(--wb-text-weak);
+}
+.model-selector__effort-flyout {
+  min-width: 110px;
+  z-index: 1620;
+}
+.model-selector__effort-title {
+  padding: 2px 7px 3px;
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 600;
+  color: var(--wb-text-weak);
+}
+.permission-picker__trigger-icon {
+  flex: none;
+  margin-right: 4px;
+  color: var(--wb-text-medium);
+}
+
+.app-dropdown__scroll-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-dropdown__scroll-host,
+.app-dropdown__scrollable,
+.app-dropdown__scroll-list {
+  width: 100%;
+  max-width: 100%;
+}
+
+.app-dropdown__scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+/* Unified custom Select trigger & rounded popup menu (@app/ui-primitives Select) */
+.app-select__trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 136px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-md, 6px);
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  font-family: var(--wb-font-sans, inherit);
+  font-size: var(--wb-font-size-sm, 12px);
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.app-select__trigger:hover:not(:disabled) {
+  background: var(--wb-bg-hover);
+}
+
+.app-select__trigger:focus-visible {
+  outline: 1px solid var(--wb-focus-soft-outline, var(--wb-accent));
+  outline-offset: 1px;
+}
+
+.app-select__trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.app-select__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-select__arrow {
+  flex: 0 0 auto;
+  color: var(--wb-text-medium);
+  transition: transform var(--wb-motion-duration-sm, 150ms) ease;
+}
+
+.app-select__trigger--open .app-select__arrow {
+  transform: rotate(180deg);
+  color: var(--wb-text-strong);
+}
+
+.app-select__menu.app-dropdown {
+  min-width: max(var(--radix-popover-trigger-width, 148px), 156px);
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  border-radius: var(--wb-menu-radius, 12px);
+}
+
+.app-select__option {
+  justify-content: space-between;
+  border-radius: 7px;
+}
+
+.app-select__option--selected .app-dropdown__item-label {
+  font-weight: 500;
+}
+
+.app-select__check {
+  flex: 0 0 auto;
+  color: var(--wb-color-text-brand-default, var(--wb-accent));
+}
+
+.app-select__group-label {
+  padding: 4px 8px 2px;
+  font-size: var(--wb-font-size-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wb-text-weak);
+  user-select: none;
+}
+
+.app-select__trigger.models-settings-panel__select,
+.app-select__trigger.discover-launcher__select,
+.app-select__trigger.settings-input,
+.app-select__trigger.right-panel-input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+}
+
+.app-select__trigger.browser-emulation-bar__select {
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: var(--wb-font-size-xs, 11px);
+}
+
+.app-select__trigger.pd-btn {
+  min-width: 0;
+  height: 26px;
+  padding: 0 9px;
+}
+
+.app-dropdown__submenu {
+  min-width: 220px;
+  max-width: 280px;
+  max-height: 280px;
+  z-index: 1620;
+}
+
+.wb-composer-meta__menu {
+  min-width: 210px;
+  max-width: 280px;
+}
+
+.wb-composer-meta__menu--runon {
+  min-width: 220px;
+}
+
+.wb-split-pane__shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-weak);
+  font-variant-numeric: tabular-nums;
+}

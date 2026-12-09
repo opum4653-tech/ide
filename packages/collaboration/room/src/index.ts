@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -10,8 +10,8 @@ import type {
  	BuddyRoom,
  	BuddyRoomMember,
  	EventQueryScope,
- } from "@ninide/collaboration-protocol"
- import { createEvent } from "@ninide/collaboration-protocol"
+ } from "@app/collaboration-protocol"
+ import { createEvent } from "@app/collaboration-protocol"
  
  export interface RoomScope {
  	communityId: string

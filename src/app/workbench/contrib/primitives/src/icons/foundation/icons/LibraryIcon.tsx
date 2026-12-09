@@ -1,0 +1,9 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { BookOpen } from "lucide-react";
+import { createIcon } from "../Icon";
+
+export const LibraryIcon = createIcon(BookOpen, { strokeWidth: 1.5 });

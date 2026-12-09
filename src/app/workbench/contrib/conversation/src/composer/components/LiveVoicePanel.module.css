@@ -1,0 +1,123 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.panel {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 28px);
+  min-height: 0;
+  margin: 0 auto -12px;
+  padding: 0 0 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--wb-border-default);
+  border-bottom: 0;
+  border-radius: var(--wb-composer-radius, 14px) var(--wb-composer-radius, 14px) 0 0;
+  background: var(--wb-card-bg);
+  color: var(--wb-text-medium);
+}
+
+.header {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  box-sizing: border-box;
+}
+
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--wb-font-size-sm, 12px);
+  font-weight: 600;
+  color: var(--wb-text-strong, var(--wb-text-primary));
+  white-space: nowrap;
+}
+
+.timer {
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-weak, var(--wb-text-muted));
+  font-variant-numeric: tabular-nums;
+}
+
+.providerBadge {
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-secondary);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--wb-bg-tertiary, var(--wb-hover-bg));
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-control-gap, 4px);
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  background: transparent;
+  color: var(--wb-text-medium, var(--wb-text-secondary));
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  background: var(--wb-bg-tertiary, var(--wb-hover-bg));
+  color: var(--wb-text-strong, var(--wb-text-primary));
+}
+
+.iconBtnMuted {
+  color: var(--wb-danger-fg);
+}
+
+.iconBtnEnd:hover {
+  color: var(--wb-danger-fg);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 88px;
+  overflow-y: auto;
+  padding: 0 12px 6px;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-secondary);
+}
+
+.statusHint {
+  color: var(--wb-text-weak, var(--wb-text-muted));
+}
+
+.transcriptLine {
+  line-height: 1.35;
+  color: var(--wb-text-primary);
+}
+
+.transcriptRole {
+  font-weight: 600;
+  color: var(--wb-text-secondary);
+  margin-right: 6px;
+}
+
+.toolStatus {
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-accent);
+}

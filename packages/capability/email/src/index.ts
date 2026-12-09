@@ -1,17 +1,17 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome } from "@ninide/storage";
+import { agentHome } from "@app/storage";
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises"
 import { createHash, randomUUID } from "node:crypto"
 import os from "node:os"
 import path from "node:path"
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent"
-import type { Context } from "@ninide/cordis"
-import { NinIDEService } from "@ninide/cordis"
-import type { McpClient, McpToolCallResult } from "@ninide/capability-mcp-client"
+import type { Context } from "@app/cordis"
+import { AppService } from "@app/cordis"
+import type { McpClient, McpToolCallResult } from "@app/capability-mcp-client"
 import { EmailProviderRegistry, type EmailConnection, type EmailConnectionReadiness, type EmailProviderRegistryDiagnostic, type EmailRegistryProviderType } from "./providerRegistry"
 import { EmailPermissionResolver, type EmailPermission, type EmailPermissionAuditContext } from "./emailPermissions"
 
@@ -1332,7 +1332,7 @@ interface CompositeBinding {
 	sourceIndex: number
 }
 
-const COMPOSITE_DONE_CURSOR = "__ninide_done__"
+const COMPOSITE_DONE_CURSOR = "__app_done__"
 
 function encodeCompositeCursor(cursors: Record<string, string | undefined>): string | undefined {
 	const entries = Object.fromEntries(Object.entries(cursors).filter(([, value]) => Boolean(value)))
@@ -1580,7 +1580,7 @@ interface EmailStore {
 	processingPlans: EmailProcessingPlan[]
 	rules: EmailRule[]
 }
-function storePath(): string { return path.join(agentHome(), "ninide-email.json") }
+function storePath(): string { return path.join(agentHome(), "app-email.json") }
 function emptyEmailStore(): EmailStore { return { drafts: [], audit: [], connections: [], senderPolicies: [], shares: [], reminders: [], projects: [], tags: [], threadTags: [], scheduledSends: [], pendingSends: [], analyses: [], inboxReceipts: [], syncStates: [], processingPlans: [], rules: [] } }
 async function readStore(): Promise<EmailStore> {
 	let raw: string
@@ -1616,7 +1616,7 @@ async function readStore(): Promise<EmailStore> {
 
 		const backup = `${storePath()}.corrupt-${Date.now()}`
 		await writeFile(backup, raw, { encoding: "utf8", mode: 0o600 }).catch(() => undefined)
-		throw new Error(`ninide-email store is corrupt; a copy was preserved at ${backup} (${String(error)})`)
+		throw new Error(`app-email store is corrupt; a copy was preserved at ${backup} (${String(error)})`)
 	}
 }
 let storeWriteQueue: Promise<void> = Promise.resolve()
@@ -1788,7 +1788,7 @@ function sanitizeDraftHtml(value: string): string {
 	}).replace(/\s{2,}/g, " ").trim()
 }
 
-export class Email extends NinIDEService {
+export class Email extends AppService {
 	static provide = "email" as const
 	private readonly mcp: Pick<McpClient, "list" | "callTool"> & { listToolNames?: (serverName: string) => string[] }
 	private provider: EmailProvider | null = null
@@ -1819,7 +1819,7 @@ export class Email extends NinIDEService {
 		} catch {   }
 		this.reminderTimer = setInterval(() => {
 			const swallow = (label: string) => (cause: unknown) => {
-				if (process.env.NODE_ENV !== "test") console.error(`[ninide-email] ${label} failed`, cause)
+				if (process.env.NODE_ENV !== "test") console.error(`[app-email] ${label} failed`, cause)
 			}
 			void this.dispatchDueReminders().catch(swallow("reminder dispatch"))
 			void this.dispatchDueScheduledSends().catch(swallow("scheduled send dispatch"))
@@ -1828,32 +1828,32 @@ export class Email extends NinIDEService {
 		this.reminderTimer.unref?.()
 		this.pendingSendTimer = setInterval(() => {
 			void this.dispatchDuePendingSends().catch((cause) => {
-				if (process.env.NODE_ENV !== "test") console.error("[ninide-email] pending send dispatch failed", cause)
+				if (process.env.NODE_ENV !== "test") console.error("[app-email] pending send dispatch failed", cause)
 			})
 		}, 1_000)
 		this.pendingSendTimer.unref?.()
 		void this.runScheduledRules().catch((cause) => {
-			if (process.env.NODE_ENV !== "test") console.error("[ninide-email] scheduled rule startup failed", cause)
+			if (process.env.NODE_ENV !== "test") console.error("[app-email] scheduled rule startup failed", cause)
 		})
 		ctx.effect(() => () => { clearInterval(this.reminderTimer); clearInterval(this.pendingSendTimer); for (const off of this.registryPersistListeners.splice(0)) off(); if (serviceRef === this) serviceRef = null })
 		const injected = ctx.get("emailProviderRegistry") as EmailProviderRegistry | undefined
 		if (injected) this.registry = injected
 		else this.registry = new EmailProviderRegistry()
-		void this.hydrateRegistry().catch((cause) => console.error("[ninide-email] failed to hydrate registry", cause))
+		void this.hydrateRegistry().catch((cause) => console.error("[app-email] failed to hydrate registry", cause))
 	}
 	private async hydrateRegistry(): Promise<void> {
 		if (!this.registry) return
 		const store = await readStore()
 		for (const record of store.connections) {
 			try { this.registry.register({ id: record.id, providerType: record.providerType, accountId: record.accountId, displayName: record.displayName, credentialRef: record.credentialRef, mcpServerName: record.mcpServerName, scopes: record.scopes, enabledCapabilities: record.enabledCapabilities, enabled: record.enabled, status: record.status, lastError: record.lastError }) }
-			catch (cause) { console.error("[ninide-email] failed to rehydrate connection", record.id, cause) }
+			catch (cause) { console.error("[app-email] failed to rehydrate connection", record.id, cause) }
 		}
 		const options = (this.registry as unknown as { options?: { mcp?: unknown } }).options
 		if (options?.mcp) await this.registry.connectAll().catch(() => undefined)
 	}
 	setRegistry(registry: EmailProviderRegistry): void {
 		this.registry = registry
-		void this.hydrateRegistry().catch((cause) => console.error("[ninide-email] failed to re-hydrate after setRegistry", cause))
+		void this.hydrateRegistry().catch((cause) => console.error("[app-email] failed to re-hydrate after setRegistry", cause))
 	}
 	registryHandle(): EmailProviderRegistry | null { return this.registry }
 	async providerDiagnostics(): Promise<EmailProviderDiagnostic> {
@@ -1863,7 +1863,7 @@ export class Email extends NinIDEService {
 	}
 	private getProvider(): EmailProvider {
 		if (this.provider && this.providerFingerprint === "explicit") return this.provider
-		const statuses = this.mcp.list().filter((item) => item.status === "ready" && (process.env.NINIDE_EMAIL_MCP_SERVER ? item.serverName === process.env.NINIDE_EMAIL_MCP_SERVER : /mail|email|qq|gmail|google|outlook|microsoft|graph|imap|smtp|jmap|fastmail/i.test(item.serverName)))
+		const statuses = this.mcp.list().filter((item) => item.status === "ready" && (process.env.APP_EMAIL_MCP_SERVER ? item.serverName === process.env.APP_EMAIL_MCP_SERVER : /mail|email|qq|gmail|google|outlook|microsoft|graph|imap|smtp|jmap|fastmail/i.test(item.serverName)))
 		const fingerprint = statuses.map((s) => `${s.serverName}:${s.emailProfile ?? ""}`).sort().join("|")
 		 
 		if (this.provider && this.providerFingerprint === fingerprint) return this.provider
@@ -1877,7 +1877,7 @@ export class Email extends NinIDEService {
 			}
 		}
 		if (!statuses.length) throw new EmailError("provider_unavailable", "No connected email MCP service; complete authorization in Connectors Center first. This configuration error is terminal—authorize under Connectors -> Email before retrying.")
-		const profile = process.env.NINIDE_EMAIL_MCP_PROFILE
+		const profile = process.env.APP_EMAIL_MCP_PROFILE
 		const providers = statuses.map((status) => {
 			const discovered = this.mcp.listToolNames?.(status.serverName)
 			const availableTools = discovered && discovered.length > 0 ? discovered : undefined
@@ -1975,7 +1975,7 @@ export class Email extends NinIDEService {
 			if (policy?.policy === "block") return false
 			if (policy) {
 				const labels = new Set(thread.labels)
-				labels.add(policy.policy === "signal" ? "NINIDE_SIGNAL" : "NINIDE_NOISE")
+				labels.add(policy.policy === "signal" ? "APP_SIGNAL" : "APP_NOISE")
 				thread.labels = [...labels]
 			}
 			return true
@@ -2026,7 +2026,7 @@ export class Email extends NinIDEService {
 		const now = new Date().toISOString()
 		const rule: EmailRule = { id: input.id?.trim() || id("email-rule"), name, enabled: input.enabled !== false, condition: { ...condition, ...(condition.query ? { query: condition.query.slice(0, 500) } : {}), ...(condition.fromContains ? { fromContains: condition.fromContains.slice(0, 200) } : {}), ...(condition.subjectContains ? { subjectContains: condition.subjectContains.slice(0, 200) } : {}) }, actions, ...(schedule ? { schedule } : {}), createdAt: now, updatedAt: now }
 		await this.enqueue(async () => { const store = await readStore(); const existing = store.rules.find((item) => item.id === rule.id); const persisted = existing ? { ...rule, ...(input.schedule === undefined && existing.schedule ? { schedule: existing.schedule } : {}), createdAt: existing.createdAt, ...(existing.lastRun ? { lastRun: existing.lastRun } : {}), ...(existing.lastRunAt ? { lastRunAt: existing.lastRunAt } : {}) } : rule; store.rules = [persisted, ...store.rules.filter((item) => item.id !== rule.id)].slice(0, 100); await writeStore(store) })
-		await this.audit({ accountId: condition.accountId ?? "all", operation: "save-email-rule", status: "completed", resourceId: rule.id, provider: "ninide-local" })
+		await this.audit({ accountId: condition.accountId ?? "all", operation: "save-email-rule", status: "completed", resourceId: rule.id, provider: "app-local" })
 		return (await this.rules()).find((item) => item.id === rule.id) ?? rule
 	}
 	async runScheduledRules(): Promise<EmailScheduledRuleRunResult[]> {
@@ -2040,14 +2040,14 @@ export class Email extends NinIDEService {
 				const result = await this.runRule(rule.id)
 				const nextRunAt = this.nextRuleRunAt(rule.schedule!, now)
 				await this.enqueue(async () => { const store = await readStore(); const current = store.rules.find((item) => item.id === rule.id); if (current?.schedule) { current.schedule = { ...current.schedule, nextRunAt, lastScheduledAt: new Date().toISOString(), lastScheduledStatus: "completed", lastScheduledError: undefined }; current.updatedAt = new Date().toISOString() }; await writeStore(store) })
-				await this.audit({ accountId: rule.condition.accountId ?? "all", operation: "scheduled-email-rule", status: "completed", resourceId: rule.id, provider: "ninide-local", details: { matchedCount: result.matchedCount, ...(result.plan ? { planId: result.plan.id } : {}) } })
+				await this.audit({ accountId: rule.condition.accountId ?? "all", operation: "scheduled-email-rule", status: "completed", resourceId: rule.id, provider: "app-local", details: { matchedCount: result.matchedCount, ...(result.plan ? { planId: result.plan.id } : {}) } })
 				if (result.plan) await this.notify("Email rule awaiting confirmation", `Rule "${rule.name}" matched ${result.matchedCount} thread(s) and generated pending plan ${result.plan.id}`)
 				results.push({ ruleId: rule.id, status: "ran", nextRunAt, ...(result.plan ? { planId: result.plan.id } : {}) })
 			} catch (cause) {
 				const error = cause instanceof Error ? cause.message : "Rule schedule failed"
 				const nextRunAt = this.nextRuleRunAt(rule.schedule!, now)
 				await this.enqueue(async () => { const store = await readStore(); const current = store.rules.find((item) => item.id === rule.id); if (current?.schedule) { current.schedule = { ...current.schedule, nextRunAt, lastScheduledAt: new Date().toISOString(), lastScheduledStatus: "failed", lastScheduledError: error.slice(0, 500) }; current.updatedAt = new Date().toISOString() }; await writeStore(store) })
-				await this.audit({ accountId: rule.condition.accountId ?? "all", operation: "scheduled-email-rule", status: "failed", resourceId: rule.id, provider: "ninide-local", error })
+				await this.audit({ accountId: rule.condition.accountId ?? "all", operation: "scheduled-email-rule", status: "failed", resourceId: rule.id, provider: "app-local", error })
 				results.push({ ruleId: rule.id, status: "failed", nextRunAt, error })
 			} finally { this.scheduledRuleRuns.delete(rule.id) }
 		}
@@ -2057,7 +2057,7 @@ export class Email extends NinIDEService {
 		const normalized = ruleId.trim()
 		if (!normalized) throw new EmailError("invalid_input", "Email rule ID cannot be empty")
 		await this.enqueue(async () => { const store = await readStore(); store.rules = store.rules.filter((item) => item.id !== normalized); await writeStore(store) })
-		await this.audit({ accountId: "all", operation: "delete-email-rule", status: "completed", resourceId: normalized, provider: "ninide-local" })
+		await this.audit({ accountId: "all", operation: "delete-email-rule", status: "completed", resourceId: normalized, provider: "app-local" })
 	}
 	private ruleMatches(thread: EmailThreadPreview, condition: EmailRuleCondition, category?: EmailTriageCategory): boolean {
 		if (condition.accountId && thread.accountId !== condition.accountId) return false
@@ -2112,7 +2112,7 @@ export class Email extends NinIDEService {
 		const plan = operations.length ? await this.prepareProcessingPlan({ operations }) : undefined
 		const lastRunAt = new Date().toISOString()
 		const status = truncated ? "truncated" : matched.length === 0 ? "no-match" : "previewed"
-		const auditEntry = await this.audit({ accountId: input.accountId ?? "all", operation: "run-email-rule", status: "completed", resourceId: rule.id, provider: "ninide-local", details: { scannedCount: allThreads.length, pagesScanned: pages.length, matchedCount: matched.length, operationCount: operations.length, truncated, ...(plan ? { planId: plan.id } : {}) } })
+		const auditEntry = await this.audit({ accountId: input.accountId ?? "all", operation: "run-email-rule", status: "completed", resourceId: rule.id, provider: "app-local", details: { scannedCount: allThreads.length, pagesScanned: pages.length, matchedCount: matched.length, operationCount: operations.length, truncated, ...(plan ? { planId: plan.id } : {}) } })
 		const lastRun: EmailRuleRunSummary = { at: lastRunAt, scannedCount: allThreads.length, pagesScanned: pages.length, matchedCount: matched.length, operationCount: operations.length, status, ...(plan ? { planId: plan.id } : {}), auditId: auditEntry.id }
 		await this.enqueue(async () => { const store = await readStore(); const current = store.rules.find((item) => item.id === rule.id); if (current) { current.lastRunAt = lastRunAt; current.lastRun = lastRun; current.updatedAt = lastRunAt }; await writeStore(store) })
 		return { rule: { ...rule, lastRunAt, lastRun }, matchedThreadIds: matched.map((thread) => `${thread.accountId}:${thread.id}`), scannedCount: allThreads.length, pagesScanned: pages.length, matchedCount: matched.length, operationCount: operations.length, truncated, auditId: auditEntry.id, lastRun, ...(plan ? { plan } : {}) }
@@ -2193,7 +2193,7 @@ export class Email extends NinIDEService {
 			store.inboxReceipts = [receipt, ...store.inboxReceipts.filter((item) => !(item.accountId === accountId && item.threadId === threadId))].slice(0, 2000)
 			await writeStore(store)
 		})
-		await this.audit({ accountId, operation: "inbox-ack", status: "completed", resourceId: threadId, provider: "ninide-local" })
+		await this.audit({ accountId, operation: "inbox-ack", status: "completed", resourceId: threadId, provider: "app-local" })
 		return receipt
 	}
 
@@ -2289,7 +2289,7 @@ export class Email extends NinIDEService {
 			personalAddressesMasked: personalMasked,
 			contacts,
 		}
-		await this.audit({ accountId: accountId ?? "global", operation: "contact-projection", status: "completed", provider: "ninide-local", details: { total: String(snapshot.total), returned: String(snapshot.returned), masked: String(personalMasked) } })
+		await this.audit({ accountId: accountId ?? "global", operation: "contact-projection", status: "completed", provider: "app-local", details: { total: String(snapshot.total), returned: String(snapshot.returned), masked: String(personalMasked) } })
 		return snapshot
 	}
 
@@ -2435,7 +2435,7 @@ export class Email extends NinIDEService {
 			counts: { byCategory, byReplyCategory, withPendingAnalyses: withPending, withAcceptedAnalyses: withAccepted },
 			filtersApplied,
 		}
-		await this.audit({ accountId: accountId ?? "global", operation: "action-center-query", status: "completed", provider: "ninide-local", details: { filtered: String(filtered), total: String(triage.total) } })
+		await this.audit({ accountId: accountId ?? "global", operation: "action-center-query", status: "completed", provider: "app-local", details: { filtered: String(filtered), total: String(triage.total) } })
 		return snapshot
 	}
 
@@ -2492,7 +2492,7 @@ export class Email extends NinIDEService {
 			created,
 			skipped,
 		}
-		if (!dryRun) await this.audit({ accountId: accountId ?? "global", operation: "action-center-create-reminders", status: "completed", provider: "ninide-local", details: { created: String(created.length), skipped: String(skipped.length), analyses: String(matchedAnalysisCount) } })
+		if (!dryRun) await this.audit({ accountId: accountId ?? "global", operation: "action-center-create-reminders", status: "completed", provider: "app-local", details: { created: String(created.length), skipped: String(skipped.length), analyses: String(matchedAnalysisCount) } })
 		return result
 	}
 
@@ -2532,7 +2532,7 @@ export class Email extends NinIDEService {
 			store.threadTags = [...store.threadTags.filter((entry) => !(entry.accountId === input.accountId && entry.threadId === input.threadId)), ...nextIds.map((tagId) => ({ accountId: input.accountId, threadId: input.threadId, tagId, updatedAt: now }))]
 			await writeStore(store)
 		})
-		await this.audit({ accountId: input.accountId, operation: `workspace-tags:${input.mode ?? "add"}`, status: "completed", resourceId: input.threadId, provider: "ninide-local" })
+		await this.audit({ accountId: input.accountId, operation: `workspace-tags:${input.mode ?? "add"}`, status: "completed", resourceId: input.threadId, provider: "app-local" })
 		return this.workspaceTags()
 	}
 	async setSenderPolicy(input: EmailSenderPolicyInput, bypassConfirmation = false): Promise<EmailMutationResult> {
@@ -2549,7 +2549,7 @@ export class Email extends NinIDEService {
 		} catch (error) {
 			await this.audit({ accountId: input.accountId ?? "unknown", operation: `sender-policy:${input.policy}`, status: "failed", resourceId: input.threadId, provider: provider.name, error: error instanceof Error ? error.message.slice(0, 240) : "provider failure" })
 		}
-		const result = { ok: true, provider: "ninide-local", operation: `sender-policy:${input.policy}`, threadId: input.threadId, receipt: id("local-policy") }
+		const result = { ok: true, provider: "app-local", operation: `sender-policy:${input.policy}`, threadId: input.threadId, receipt: id("local-policy") }
 		await this.audit({ accountId: input.accountId ?? "unknown", operation: result.operation, status: "completed", resourceId: input.threadId, provider: result.provider })
 		return result
 	}
@@ -2579,11 +2579,11 @@ export class Email extends NinIDEService {
 					await this.audit({ accountId: input.accountId, operation: result.operation, status: result.ok ? "completed" : "failed", resourceId: input.threadId, provider: result.provider })
 					return result
 				} catch (err) {
-					console.warn(`[ninide-email] shareThread provider call failed; falling back to local`, err instanceof Error ? err.message : err)
+					console.warn(`[app-email] shareThread provider call failed; falling back to local`, err instanceof Error ? err.message : err)
 				}
 			}
 		await this.notify("Email thread shared", `${input.threadId} shared to collaboration channel ${input.channelId}`)
-		return { ok: true, provider: "ninide-local", operation: "share-thread", threadId: input.threadId, receipt: id("local-share") }
+		return { ok: true, provider: "app-local", operation: "share-thread", threadId: input.threadId, receipt: id("local-share") }
 	}
 	async createReminder(input: EmailReminderInput): Promise<EmailMutationResult> {
 		const provider = this.getProvider();
@@ -2596,11 +2596,11 @@ export class Email extends NinIDEService {
 				await this.audit({ accountId: input.accountId, operation: result.operation, status: result.ok ? "completed" : "failed", resourceId: input.threadId, provider: result.provider })
 				return result
 			} catch (err) {
-				console.warn(`[ninide-email] createReminder provider call failed; falling back to local`, err instanceof Error ? err.message : err)
+				console.warn(`[app-email] createReminder provider call failed; falling back to local`, err instanceof Error ? err.message : err)
 			}
 		}
 		await this.notify("Email follow-up reminder created", `${input.description} · ${input.remindAt}`)
-		return { ok: true, provider: "ninide-local", operation: "create-reminder", threadId: input.threadId, receipt: reminder.id }
+		return { ok: true, provider: "app-local", operation: "create-reminder", threadId: input.threadId, receipt: reminder.id }
 	}
 	async moveToProject(input: EmailProjectLinkInput): Promise<EmailMutationResult> {
 		const provider = this.getProvider();
@@ -2616,10 +2616,10 @@ export class Email extends NinIDEService {
 				await this.audit({ accountId: input.accountId, operation: result.operation, status: result.ok ? "completed" : "failed", resourceId: input.threadId, provider: result.provider })
 				return result
 			} catch (err) {
-				console.warn(`[ninide-email] moveToProject provider call failed; falling back to local`, err instanceof Error ? err.message : err)
+				console.warn(`[app-email] moveToProject provider call failed; falling back to local`, err instanceof Error ? err.message : err)
 			}
 		}
-		return { ok: true, provider: "ninide-local", operation: "move-to-project", threadId: input.threadId, receipt: id("local-project") }
+		return { ok: true, provider: "app-local", operation: "move-to-project", threadId: input.threadId, receipt: id("local-project") }
 	}
 	async projectThreads(projectId: string, limit = 50): Promise<EmailProjectThread[]> {
 		const normalizedProjectId = projectId.trim()
@@ -2922,7 +2922,7 @@ export class Email extends NinIDEService {
 			store.analyses = next.slice(-200)
 			await writeStore(store)
 		})
-		await this.audit({ accountId: input.accountId, operation: `analysis:${input.kind}`, status: "completed", resourceId: input.threadId, provider: "ninide-local" })
+		await this.audit({ accountId: input.accountId, operation: `analysis:${input.kind}`, status: "completed", resourceId: input.threadId, provider: "app-local" })
 		return record
 	}
 	async listAnalyses(input?: { accountId?: string; threadId?: string }): Promise<EmailAnalysisRecord[]> {
@@ -2938,7 +2938,7 @@ export class Email extends NinIDEService {
 		target.reviewedAt = new Date().toISOString()
 		if (input.reviewNote) target.reviewNote = input.reviewNote
 		await writeStore(store)
-		await this.audit({ accountId: target.accountId, operation: `analysis-review:${input.review}`, status: "completed", resourceId: target.threadId, provider: "ninide-local" })
+		await this.audit({ accountId: target.accountId, operation: `analysis-review:${input.review}`, status: "completed", resourceId: target.threadId, provider: "app-local" })
 		return target
 	}
 	async linkAnalysis(input: EmailAnalysisLinkInput): Promise<EmailAnalysisRecord> {
@@ -2956,7 +2956,7 @@ export class Email extends NinIDEService {
 			if (input.linkedCalendarEventId !== undefined) found.linkedCalendarEventId = input.linkedCalendarEventId
 			return found
 		})
-		await this.audit({ accountId: target.accountId, operation: "analysis-link", status: "completed", resourceId: target.threadId, provider: "ninide-local" })
+		await this.audit({ accountId: target.accountId, operation: "analysis-link", status: "completed", resourceId: target.threadId, provider: "app-local" })
 		return target
 	}
 	async createRemindersFromAnalysis(input: EmailAnalysisReminderInput): Promise<EmailAnalysisReminderResult> {
@@ -2984,13 +2984,13 @@ export class Email extends NinIDEService {
 				const action = current.actions[index]!
 				const existing = next.reminders.find((item) => item.analysisId === current.id && item.actionIndex === index)
 				if (existing) {
-					reminders.push({ ok: true, provider: "ninide-local", operation: "create-reminder", threadId: current.threadId, receipt: existing.id })
+					reminders.push({ ok: true, provider: "app-local", operation: "create-reminder", threadId: current.threadId, receipt: existing.id })
 					continue
 				}
 				const reminder = { id: id("email-reminder"), accountId: current.accountId, threadId: current.threadId, description: `Email action: ${action.content}${action.owner ? `; Owner: ${action.owner}` : ""}`, remindAt: action.dueAt!, analysisId: current.id, actionIndex: index }
 				next.reminders = [reminder, ...next.reminders].slice(0, 500)
 				newIndexes.push(index)
-				reminders.push({ ok: true, provider: "ninide-local", operation: "create-reminder", threadId: current.threadId, receipt: reminder.id })
+				reminders.push({ ok: true, provider: "app-local", operation: "create-reminder", threadId: current.threadId, receipt: reminder.id })
 			}
 			const reminderIds = reminders.map((reminder) => reminder.receipt).filter((value): value is string => Boolean(value))
 			current.linkedReminderIds = [...new Set([...(current.linkedReminderIds ?? []), ...reminderIds])]
@@ -3006,11 +3006,11 @@ export class Email extends NinIDEService {
 				const provider = this.getProvider()
 				if (provider.createReminder) await this.enqueue(() => provider.createReminder!({ accountId: prepared.result.analysis.accountId, threadId: prepared.result.analysis.threadId, description: `Email action: ${action.content}${action.owner ? `; Owner: ${action.owner}` : ""}`, remindAt: action.dueAt! }))
 			} catch (err) {
-				console.warn(`[ninide-email] analysis-create-reminders loop iteration failed (action ${index})`, err instanceof Error ? err.message : err)
+				console.warn(`[app-email] analysis-create-reminders loop iteration failed (action ${index})`, err instanceof Error ? err.message : err)
 			}
 		}
 		for (const reminder of prepared.result.reminders) await this.notify("Email follow-up reminder created", `${reminder.threadId} · ${reminder.receipt ?? ""}`)
-		await this.audit({ accountId: prepared.result.analysis.accountId, operation: "analysis-create-reminders", status: "completed", resourceId: prepared.result.analysis.threadId, provider: "ninide-local" })
+		await this.audit({ accountId: prepared.result.analysis.accountId, operation: "analysis-create-reminders", status: "completed", resourceId: prepared.result.analysis.threadId, provider: "app-local" })
 		return prepared.result
 	}
 	async registryList(): Promise<EmailConnection[]> {
@@ -3188,7 +3188,7 @@ export class EmailPermissionScopedView {
 
 let serviceRef: Email | null = null
 export function mountEmail(ctx: Context): Email { const service = new Email(ctx); serviceRef = service; return service }
-function service(): Email { if (!serviceRef) throw new Error("ninide-email: service is not initialized"); return serviceRef }
+function service(): Email { if (!serviceRef) throw new Error("app-email: service is not initialized"); return serviceRef }
 export const emailHandlers = { accounts: () => service().accounts(), providerDiagnostics: () => service().providerDiagnostics(), rules: () => service().rules(), saveRule: (input: EmailRuleInput) => service().saveRule(input), deleteRule: (ruleId: string) => service().deleteRule(ruleId), runRule: (ruleId: string) => service().runRule(ruleId), runScheduledRules: () => service().runScheduledRules(), sync: (input: EmailSyncInput) => service().sync(input), syncStates: (accountId?: string) => service().syncStates(accountId), threads: (input?: EmailSearchInput) => service().threads(input), threadsPage: (input?: EmailSearchInput) => service().threadsPage(input), replyZero: (input?: EmailSearchInput) => service().replyZero(input), actionCenterQuery: (input?: EmailActionCenterQueryInput) => service().actionCenterQuery(input), actionCenterCreateReminders: (input?: EmailActionCenterReminderInput) => service().actionCenterCreateReminders(input), projectContacts: (options?: EmailContactProjectionOptions) => service().projectContacts(options), inboxReceipts: () => service().inboxReceipts(), acknowledgeInbox: (accountId: string, threadId: string, messageDate?: string) => service().acknowledgeInbox(accountId, threadId, messageDate), digest: (input?: EmailSearchInput) => service().digest(input), triage: (input?: EmailSearchInput) => service().triage(input), thread: (accountId: string, threadId: string) => service().thread(accountId, threadId), projectThreads: (projectId: string, limit?: number) => service().projectThreads(projectId, limit), drafts: (accountId?: string) => service().drafts(accountId), scheduledSends: () => service().scheduledSends(), pendingSends: () => service().pendingSends(), prepareScheduleSend: (draftId: string, scheduledAt: string, bypassConfirmation = false) => service().prepareScheduleSend(draftId, scheduledAt, bypassConfirmation), scheduleSend: (draftId: string, scheduledAt: string, confirmationToken?: string) => service().scheduleSend(draftId, scheduledAt, confirmationToken), cancelScheduledSend: (scheduleId: string) => service().cancelScheduledSend(scheduleId), cancelPendingSend: (pendingId: string) => service().cancelPendingSend(pendingId), labels: (accountId: string) => service().labels(accountId), workspaceTags: () => service().workspaceTags(), updateWorkspaceTags: (input: EmailTagMutationInput) => service().updateWorkspaceTags(input), update: (input: EmailMutationInput, bypassConfirmation = false) => service().update(input, bypassConfirmation), setSenderPolicy: (input: EmailSenderPolicyInput, bypassConfirmation = false) => service().setSenderPolicy(input, bypassConfirmation), unsubscribe: (input: EmailUnsubscribeInput, bypassConfirmation = false) => service().unsubscribe(input, bypassConfirmation), shareThread: (input: EmailShareInput) => service().shareThread(input), createReminder: (input: EmailReminderInput) => service().createReminder(input), moveToProject: (input: EmailProjectLinkInput) => service().moveToProject(input), listAttachments: (accountId: string, messageId: string) => service().listAttachments(accountId, messageId), downloadAttachment: (accountId: string, attachmentId: string, messageId: string, destinationDir?: string) => service().downloadAttachment(accountId, attachmentId, messageId, destinationDir), prepareProcessingPlan: (input: EmailProcessingPlanInput) => service().prepareProcessingPlan(input), confirmProcessingPlan: (planId: string, bypassConfirmation = false) => service().confirmProcessingPlan(planId, bypassConfirmation), executeProcessingPlan: (planId: string, confirmationToken: string) => service().executeProcessingPlan(planId, confirmationToken), cancelProcessingPlan: (planId: string) => service().cancelProcessingPlan(planId), processingPlans: () => service().processingPlans(), createDraft: (input: EmailComposeInput) => service().createDraft(input), prepareSend: (draftId: string, bypassConfirmation = false) => service().prepareSend(draftId, bypassConfirmation), sendDraft: (draftId: string, confirmationToken?: string) => service().sendDraft(draftId, confirmationToken), queueSend: (draftId: string, confirmationToken: string, undoWindowMs?: number) => service().queueSend(draftId, confirmationToken, undoWindowMs), invalidateProvider: () => { service().invalidateProvider(); return { ok: true } },
 	audit: () => service().auditLog(), saveAnalysis: (input: EmailAnalysisSaveInput) => service().saveAnalysis(input), listAnalyses: (input?: { accountId?: string; threadId?: string }) => service().listAnalyses(input), reviewAnalysis: (input: EmailAnalysisReviewInput) => service().reviewAnalysis(input), linkAnalysis: (input: EmailAnalysisLinkInput) => service().linkAnalysis(input), createRemindersFromAnalysis: (input: EmailAnalysisReminderInput) => service().createRemindersFromAnalysis(input),
 	extractActionCandidates: (input: EmailActionCandidateInput) => extractEmailActionCandidates(input),
@@ -3217,7 +3217,7 @@ export function createEmailReadOnlyPiTools(): ToolDefinition[] {
   return createReadOnlyEmailToolDefinitions(emailHandlers as unknown as Parameters<typeof createEmailToolDefinitions>[0]);
 }
 
-declare module "@ninide/cordis" { interface Context { email: Email } }
+declare module "@app/cordis" { interface Context { email: Email } }
 
 export { GmailApiEmailProvider, createGmailApiEmailProvider } from "./gmailApiProvider"
 export type { GmailAccessToken, GmailApiEmailProviderOptions, GmailFetch } from "./gmailApiProvider"

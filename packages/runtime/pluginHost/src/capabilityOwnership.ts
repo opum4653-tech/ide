@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -9,7 +9,7 @@ export interface CapabilityOwnership {
    
   piPlugin: string;
    
-  ninidePlugin: string;
+  appPlugin: string;
    
   serviceKey: string;
    
@@ -25,15 +25,15 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "mcp",
     piPlugin: "pi-mcp-adapter",
-    ninidePlugin: "ninide-mcp-client",
+    appPlugin: "app-mcp-client",
     serviceKey: "mcpClient",
     passthrough: true,
-    pluginId: "ninide-mcp-client",
+    pluginId: "app-mcp-client",
   },
   {
     capability: "permission",
     piPlugin: "pi-permission-system",
-    ninidePlugin: "ninide-authorization",
+    appPlugin: "app-authorization",
     serviceKey: "permission",
     passthrough: true,
 
@@ -42,7 +42,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "goal",
     piPlugin: "pi-goal",
-    ninidePlugin: "ninide-team",
+    appPlugin: "app-team",
     serviceKey: "team",
     passthrough: true,
     pluginId: "pi-goal",
@@ -50,7 +50,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "plan",
     piPlugin: "pi-plan-mode",
-    ninidePlugin: "pi-plan-mode",
+    appPlugin: "pi-plan-mode",
     serviceKey: "plan",
     passthrough: true,
     pluginId: "pi-plan-mode",
@@ -58,31 +58,31 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "task",
     piPlugin: "@juicesharp/rpiv-todo",
-    ninidePlugin: "ninide-task",
+    appPlugin: "app-task",
     serviceKey: "task",
     passthrough: true,
-    pluginId: "ninide-task",
+    pluginId: "app-task",
   },
   {
     capability: "session",
     piPlugin: "pi-session",
-    ninidePlugin: "ninide-session",
+    appPlugin: "app-session",
     serviceKey: "sessions",
     passthrough: true,
-    pluginId: "ninide-session",
+    pluginId: "app-session",
   },
   {
     capability: "fs",
     piPlugin: "pi-fs",
-    ninidePlugin: "ninide-fs-local",
+    appPlugin: "app-fs-local",
     serviceKey: "fsLocal",
     passthrough: true,
-    pluginId: "ninide-fs-local",
+    pluginId: "app-fs-local",
   },
   {
     capability: "lens",
     piPlugin: "pi-lens",
-    ninidePlugin: "pi-lens",
+    appPlugin: "pi-lens",
     serviceKey: "lens",
     passthrough: true,
     pluginId: "pi-lens",
@@ -90,7 +90,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "simplify",
     piPlugin: "pi-simplify",
-    ninidePlugin: "pi-simplify",
+    appPlugin: "pi-simplify",
     serviceKey: "simplify",
     passthrough: true,
     pluginId: "pi-simplify",
@@ -98,7 +98,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "hashline",
     piPlugin: "pi-hashline-edit-pro",
-    ninidePlugin: "pi-hashline-edit-pro",
+    appPlugin: "pi-hashline-edit-pro",
     serviceKey: "hashline",
     passthrough: true,
     pluginId: "pi-hashline-edit-pro",
@@ -106,7 +106,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "worktree",
     piPlugin: "@dietrichgebert/ponytail",
-    ninidePlugin: "@dietrichgebert/ponytail",
+    appPlugin: "@dietrichgebert/ponytail",
     serviceKey: "worktree",
     passthrough: true,
     pluginId: "@dietrichgebert/ponytail",
@@ -114,7 +114,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "automation",
     piPlugin: "pi-goal-list-loop-audit",
-    ninidePlugin: "pi-goal-list-loop-audit",
+    appPlugin: "pi-goal-list-loop-audit",
     serviceKey: "automation",
     passthrough: true,
     pluginId: "pi-goal-list-loop-audit",
@@ -123,17 +123,17 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "team",
     piPlugin: "pi-goal",
-    ninidePlugin: "ninide-team",
+    appPlugin: "app-team",
     serviceKey: "team",
      
     passthrough: false,
-    pluginId: "ninide-team",
+    pluginId: "app-team",
     note: "team stays Cordis-owned; subagent delegation is pi-subagents, goal sub-capability is pi-goal.",
   },
   {
     capability: "team-subagent",
     piPlugin: "pi-subagents",
-    ninidePlugin: "pi-subagents",
+    appPlugin: "pi-subagents",
     serviceKey: "",
     passthrough: true,
     pluginId: "pi-subagents",
@@ -142,7 +142,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "team-goal",
     piPlugin: "pi-goal",
-    ninidePlugin: "pi-goal",
+    appPlugin: "pi-goal",
     serviceKey: "",
     passthrough: true,
     pluginId: "pi-goal",
@@ -151,7 +151,7 @@ export const CAPABILITY_OWNERSHIP: readonly CapabilityOwnership[] = [
   {
     capability: "web",
     piPlugin: "pi-web-access",
-    ninidePlugin: "pi-web-access",
+    appPlugin: "pi-web-access",
     serviceKey: "",
     passthrough: true,
     pluginId: "pi-web-access",
@@ -167,8 +167,8 @@ export function piPluginForCapability(capability: string): string | undefined {
   return ownershipForCapability(capability)?.piPlugin;
 }
 
-export function ninidePluginForCapability(capability: string): string | undefined {
-  return ownershipForCapability(capability)?.ninidePlugin;
+export function appPluginForCapability(capability: string): string | undefined {
+  return ownershipForCapability(capability)?.appPlugin;
 }
 
 export function pluginIdForCapability(capability: string): string | undefined {
@@ -179,7 +179,7 @@ export function listPassthroughEligible(): readonly CapabilityOwnership[] {
   return CAPABILITY_OWNERSHIP.filter((entry) => entry.passthrough);
 }
 
-export function listNinIDEOwned(): readonly CapabilityOwnership[] {
+export function listAppOwned(): readonly CapabilityOwnership[] {
   return CAPABILITY_OWNERSHIP.filter((entry) => !entry.passthrough);
 }
 

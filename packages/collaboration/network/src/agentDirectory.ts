@@ -1,12 +1,12 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
-import type { BuddyAgentCard, BuddyCapability, BuddyIdentity } from "@ninide/collaboration-protocol"
+import type { BuddyAgentCard, BuddyCapability, BuddyIdentity } from "@app/collaboration-protocol"
 import type { PeerRecord } from "./index"
 
 export interface AgentDirectoryAdapter {
@@ -56,7 +56,7 @@ export class JsonAgentDirectoryAdapter extends MemoryAgentDirectoryAdapter {
 		super()
 
 		this.loadPromise = this.loadFromDisk().catch((error) => {
-			console.warn("[ninide-agent-directory] failed to load directory store", error)
+			console.warn("[app-agent-directory] failed to load directory store", error)
 		})
 	}
 
@@ -103,7 +103,7 @@ export class JsonAgentDirectoryAdapter extends MemoryAgentDirectoryAdapter {
 			chmodSync(temporaryPath, 0o600)
 			renameSync(temporaryPath, this.path)
 		} catch (error) {
-			console.warn("[ninide-agent-directory] failed to persist directory store", error)
+			console.warn("[app-agent-directory] failed to persist directory store", error)
 		}
 	}
 }

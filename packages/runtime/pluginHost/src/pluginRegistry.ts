@@ -1,12 +1,12 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { createGenerationGate, type GenerationGate } from "./generationGate";
 import { findCapabilityOwnershipConflicts, type ActiveCapabilityBackend } from "./capabilityOwnership";
 
-export const pluginRegistrySchema = "ninide.plugin.v1" as const;
+export const pluginRegistrySchema = "app.plugin.v1" as const;
 export const pluginRegistrySurfaces = ["pi", "cordis", "bundle", "renderer", "remote", "typert", "skills", "prompts"] as const;
 export type PluginRegistrySurface = (typeof pluginRegistrySurfaces)[number];
 export type PluginRegistryState = "staged" | "active" | "disabled" | "failed" | "disposed";

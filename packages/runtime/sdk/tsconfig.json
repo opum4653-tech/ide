@@ -1,0 +1,7 @@
+{
+  "extends": "../../../build/tsconfigPackageBase.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"]
+}

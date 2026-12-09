@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { promises as fs } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import type { Context } from "@ninide/cordis"
-import { NinIDEService, brand, type Branded } from "@ninide/cordis"
-import { closeStorage, openStorage, PiSessionCatalogAdapter, SessionCatalog, type OpenStorageResult, agentHome, agentPath } from "@ninide/storage";
+import type { Context } from "@app/cordis"
+import { AppService, brand, type Branded } from "@app/cordis"
+import { closeStorage, openStorage, PiSessionCatalogAdapter, SessionCatalog, type OpenStorageResult, agentHome, agentPath } from "@app/storage";
 
 export type SessionId = Branded<"SessionId">
 export type WorkspaceCwd = Branded<"WorkspaceCwd">
@@ -49,7 +49,7 @@ class SessionStorageUnavailableError extends Error {
 }
 
 function statePath(): string {
-	return agentPath("ninide-state.json")
+	return agentPath("app-state.json")
 }
 
 async function readState(): Promise<StateFile> {
@@ -78,7 +78,7 @@ async function sessionFiles(root: string): Promise<string[]> {
 	return files
 }
 
-export class Session extends NinIDEService {
+export class Session extends AppService {
 	static provide = "sessions" as const
 	static inject = [] as const
 
@@ -90,12 +90,12 @@ export class Session extends NinIDEService {
 	#storage: Promise<OpenStorageResult> | undefined
 
 	#storagePath(): string {
-		return agentPath("ninide.sqlite")
+		return agentPath("app.sqlite")
 	}
 
 	async #catalog(): Promise<SessionCatalog> {
 		try {
-			this.#storage ??= openStorage({ filePath: this.#storagePath(), appVersion: "ninide-core-session" })
+			this.#storage ??= openStorage({ filePath: this.#storagePath(), appVersion: "app-core-session" })
 			return new SessionCatalog((await this.#storage).driver)
 		} catch (error) {
 			this.#storage = undefined
@@ -286,7 +286,7 @@ export class Session extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Context {
 		sessions: Session
 	}

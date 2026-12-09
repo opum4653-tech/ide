@@ -1,0 +1,50 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/file-icons.css
+ *  Styles: VS Code Seti/Codicon file-type icon font and color rules for file attachments, trees, and tabs.
+ *  Controllers / Consumers: src/styles/globals.css; src/lib/files/file-icons.ts.
+ *  Integration: Always use the shared file-icon helper instead of hardcoding file icons in TSX.
+ *--------------------------------------------------------------------------------------------*/
+
+@font-face {
+  font-family: "App Seti";
+  src: url("../assets/fileIcons/seti/seti.woff") format("woff");
+  font-style: normal;
+  font-weight: normal;
+  font-display: block;
+}
+
+.app-file-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.app-file-icon--seti {
+  font-family: "App Seti", sans-serif;
+}
+
+.app-file-icon__dark,
+.app-file-icon__light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-file-icon__light,
+:root[data-theme="light"] .app-file-icon__dark,
+:root[data-theme="hcLight"] .app-file-icon__dark {
+  display: none;
+}
+
+:root[data-theme="light"] .app-file-icon__light,
+:root[data-theme="hcLight"] .app-file-icon__light {
+  display: inline-flex;
+}

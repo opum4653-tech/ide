@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -63,7 +63,7 @@ function visit(dir, extensions, allowlist) {
     const stat = statSync(p);
     const lines = countLines(p);
     const rel = relative(ROOT, p);
-    const defaultLimit = rel === "src/ninide/code/electronMain/index.ts"
+    const defaultLimit = rel === "src/app/code/electronMain/index.ts"
       ? ELECTRON_INDEX_DEFAULT
       : ELECTRON_MAIN_DEFAULT;
     const allowed = limitFor(rel, defaultLimit, allowlist);
@@ -94,10 +94,10 @@ function countLines(p) {
 }
 
 const allowlist = readAllowlist();
-visit(join(ROOT, "src/ninide/code/electronMain"), TYPESCRIPT_EXTS, allowlist);
+visit(join(ROOT, "src/app/code/electronMain"), TYPESCRIPT_EXTS, allowlist);
 
 const result = {
-  schema: "ninide.architecture-budget.v1",
+  schema: "app.architecture-budget.v1",
   checkedAt: new Date().toISOString(),
   limits: {
     electronMainDefault: ELECTRON_MAIN_DEFAULT,

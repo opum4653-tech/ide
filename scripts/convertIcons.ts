@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -150,7 +150,7 @@ function buildStub(a, reason) {
 }
 
 function fail(exportName, reason) {
-  return `// NINIDE-TODO(${reason}): icon not auto-converted; re-implement by hand.
+  return `// APP-TODO(${reason}): icon not auto-converted; re-implement by hand.
 export const ${exportName}: any = () => null;
 `;
 }
@@ -257,7 +257,7 @@ for (const f of files) {
     default: src = buildStub(a, `shape:${a.shape}`); counts.stub++; unknownFiles.push(f);
   }
    
-  if (!/NINIDE-TODO/.test(src)) exports.push(a.exportName);
+  if (!/APP-TODO/.test(src)) exports.push(a.exportName);
   writeFileSync(join(outDir, f.replace(/\.tsx$/, ".tsx")), src);
 }
 

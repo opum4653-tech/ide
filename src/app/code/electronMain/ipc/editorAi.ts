@@ -1,0 +1,137 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
+import { setActiveEditorContext } from "../host/agent/context/envSnapshot";
+import { listFileSnapshots, sameSnapshotPath } from "../host/agent/sessions/rewindSnapshot";
+import { registerIpcChannel } from "./channelRouter";
+
+type RestoreSingleFileFn = (
+  sessionId: string,
+  filePath: string,
+  options?: { cwd?: string; toolCallIds?: readonly string[] },
+) => Promise<{ ok: boolean; restored: boolean; deleted: boolean; path?: string }>;
+
+function gitShowText(cwd: string, spec: string): Promise<string | null> {
+  return new Promise((resolvePromise) => {
+    execFile(
+      "git",
+      ["show", spec],
+      { cwd, timeout: 5000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
+      (err, stdout) => resolvePromise(err ? null : stdout),
+    );
+  });
+}
+
+let editorAiChannelRegistered = false;
+
+export function registerEditorAiIpcChannel(
+  resolveCwd: () => string,
+  resolveSessionId: () => string | undefined,
+  restoreSingleFile?: RestoreSingleFileFn,
+): void {
+  if (editorAiChannelRegistered) return;
+  editorAiChannelRegistered = true;
+
+  registerIpcChannel(
+    "editorAi",
+    ProxyChannel.fromService({
+      async setEditorState(arg?: {
+        activeFile?: string;
+        cursorLine?: number;
+        selectionPreview?: string;
+        openTabs?: Array<{ path?: string; label?: string; isActive?: boolean; isDirty?: boolean }>;
+        terminalSelection?: string;
+        terminalLastCommand?: string;
+        searchResultsSummary?: string;
+      }) {
+        const nextTabs = Array.isArray(arg?.openTabs)
+          ? arg.openTabs
+              .filter((t) => Boolean(t && typeof t.path === "string" && t.path.trim()))
+              .slice(0, 60)
+              .map((t) => ({
+                path: String(t.path),
+                ...(typeof t.label === "string" ? { label: t.label } : {}),
+                ...(typeof t.isActive === "boolean" ? { isActive: t.isActive } : {}),
+                ...(typeof t.isDirty === "boolean" ? { isDirty: t.isDirty } : {}),
+              }))
+          : undefined;
+        setActiveEditorContext({
+          ...(arg?.activeFile !== undefined ? { activeFile: typeof arg.activeFile === "string" ? arg.activeFile : undefined } : {}),
+          ...(arg?.cursorLine !== undefined ? { cursorLine: typeof arg.cursorLine === "number" ? arg.cursorLine : undefined } : {}),
+          ...(arg?.selectionPreview !== undefined ? { selectionPreview: typeof arg.selectionPreview === "string" ? arg.selectionPreview : undefined } : {}),
+          ...(nextTabs !== undefined ? { openTabs: nextTabs } : {}),
+          ...(arg?.terminalSelection !== undefined ? { terminalSelection: typeof arg.terminalSelection === "string" ? arg.terminalSelection : undefined } : {}),
+          ...(arg?.terminalLastCommand !== undefined ? { terminalLastCommand: typeof arg.terminalLastCommand === "string" ? arg.terminalLastCommand : undefined } : {}),
+          ...(arg?.searchResultsSummary !== undefined ? { searchResultsSummary: typeof arg.searchResultsSummary === "string" ? arg.searchResultsSummary : undefined } : {}),
+        });
+        return { ok: true };
+      },
+
+      async diffData(arg: { sessionId?: string; path: string }) {
+        const sid = arg?.sessionId || resolveSessionId() || "";
+        const target = String(arg?.path ?? "");
+        const abs = isAbsolute(target) ? resolve(target) : resolve(resolveCwd(), target);
+        const snapshots = sid ? (await listFileSnapshots(sid)).filter((s) => sameSnapshotPath(s.path, abs)) : [];
+        const baseline = snapshots.length > 0 ? snapshots[snapshots.length - 1] : undefined;
+        const before = baseline ? (baseline.exists ? baseline.content ?? "" : "") : "";
+        const after = existsSync(abs) ? await readFile(abs, "utf8").catch(() => "") : "";
+        return {
+          path: abs,
+          hasBaseline: Boolean(baseline),
+          existedBefore: baseline?.exists ?? existsSync(abs),
+          before,
+          after,
+        };
+      },
+
+      async revertFile(arg: { sessionId?: string; path: string }) {
+        const sid = arg?.sessionId || resolveSessionId() || "";
+        const target = String(arg?.path ?? "");
+        const abs = isAbsolute(target) ? resolve(target) : resolve(resolveCwd(), target);
+        if (!sid) throw new Error("No active sessionId to resolve file baseline.");
+        if (restoreSingleFile) {
+          const restored = await restoreSingleFile(sid, abs);
+          if (!restored.ok) {
+            throw new Error(`No pre-edit baseline snapshot recorded for ${abs}`);
+          }
+          return { ok: true, path: restored.path ?? abs, restoredExistence: !restored.deleted };
+        }
+        const snapshots = (await listFileSnapshots(sid)).filter((s) => sameSnapshotPath(s.path, abs));
+        const earliest = snapshots.length > 0 ? snapshots[snapshots.length - 1] : undefined;
+        if (!earliest) {
+          throw new Error(`No pre-edit baseline snapshot recorded for ${abs}`);
+        }
+        if (!earliest.exists) {
+          if (existsSync(abs)) await rm(abs, { force: true });
+        } else {
+          await mkdir(dirname(abs), { recursive: true });
+          await writeFile(abs, earliest.content ?? "", "utf8");
+        }
+        return { ok: true, path: abs, restoredExistence: earliest.exists };
+      },
+
+      async gitDiffContent(arg: { cwd?: string; path: string; staged?: boolean }) {
+        const cwd = resolve(arg?.cwd || resolveCwd());
+        const target = String(arg?.path ?? "");
+        const abs = isAbsolute(target) ? resolve(target) : resolve(cwd, target);
+        const rel = relative(cwd, abs).replace(/\\/g, "/");
+        if (arg?.staged) {
+          const original = (await gitShowText(cwd, `HEAD:${rel}`)) ?? "";
+          const modified = (await gitShowText(cwd, `:${rel}`)) ?? "";
+          return { path: abs, original, modified };
+        }
+        const indexText = await gitShowText(cwd, `:${rel}`);
+        const original = indexText ?? (await gitShowText(cwd, `HEAD:${rel}`)) ?? "";
+        const modified = existsSync(abs) ? await readFile(abs, "utf8").catch(() => "") : "";
+        return { path: abs, original, modified };
+      },
+    }),
+  );
+}

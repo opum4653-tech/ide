@@ -1,0 +1,155 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-mcp/src/InstallPreflightDialog.module.css
+ *  Styles: Scoped component styles for InstallPreflightDialog (InstallPreflightDialog.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-mcp/src/InstallPreflightDialog.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--wb-bg-overlay, rgba(0, 0, 0, 0.45));
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(520px, 100%);
+  max-height: min(78vh, 680px);
+  padding: 18px 20px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-lg, 10px);
+  background: var(--wb-bg-elevated, var(--wb-bg-primary));
+  color: var(--wb-fg-primary);
+  font-family: var(--wb-font);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: var(--wb-font-size-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wb-fg-tertiary);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--wb-font-size-md);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: var(--wb-font-size-sm);
+  color: var(--wb-fg-secondary);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupLabel {
+  font-size: var(--wb-font-size-xs);
+  font-weight: 600;
+  color: var(--wb-fg-tertiary);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--wb-border-default);
+  border-left-width: 1px;
+  border-radius: var(--wb-radius-md, 6px);
+  background: var(--wb-bg-secondary);
+}
+
+.itemInfo {
+  border-left-color: var(--wb-border-default);
+}
+
+.itemWarning {
+  border-left-color: var(--wb-border-default);
+}
+
+.itemDanger {
+  border-left-color: var(--wb-border-default);
+}
+
+.itemLabel {
+  font-size: var(--wb-font-size-sm);
+  font-weight: 600;
+}
+
+.itemDetail {
+  font-size: var(--wb-font-size-xs);
+  line-height: 1.5;
+  color: var(--wb-fg-secondary);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.hint {
+  margin-right: auto;
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-fg-tertiary);
+}
+
+.cancel,
+.confirm {
+  padding: 6px 14px;
+  border-radius: var(--wb-radius-md, 6px);
+  border: 1px solid var(--wb-border-default);
+  font-size: var(--wb-font-size-sm);
+  cursor: pointer;
+}
+
+.cancel {
+  background: transparent;
+  color: var(--wb-fg-secondary);
+}
+
+.cancel:hover {
+  background: var(--wb-bg-hover, rgba(127, 127, 127, 0.1));
+}
+
+.confirm {
+  border-color: transparent;
+  background: var(--wb-accent, #00c29a);
+  color: var(--wb-accent-fg, #ffffff);
+  font-weight: 600;
+}
+
+.confirmDanger {
+  background: var(--wb-danger, #cf222e);
+}

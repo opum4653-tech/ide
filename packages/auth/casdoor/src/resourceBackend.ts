@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -33,7 +33,7 @@ import {
   type CasdoorBillingOrderInput,
   type CasdoorBillingOrderStatus,
   type CasdoorReconciliationExport,
-} from "@ninide/auth-casdoor";
+} from "@app/auth-casdoor";
 
 import type { CasdoorTenantBudgetSummary } from "./resources";
 
@@ -463,10 +463,10 @@ export class CasdoorResourceBackend {
     }
     if (body.length > 10 * 1024 * 1024) throw new Error("Reconciliation export exceeds size limit");
     return {
-      filename: response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "ninide-reconciliation.csv",
+      filename: response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "app-reconciliation.csv",
       contentType: response.headers.get("content-type") ?? "text/csv; charset=utf-8",
-      reportId: response.headers.get("x-ninide-report-id") ?? "",
-      reportHash: response.headers.get("x-ninide-report-hash") ?? "",
+      reportId: response.headers.get("x-app-report-id") ?? "",
+      reportHash: response.headers.get("x-app-report-hash") ?? "",
       body,
     };
   }
@@ -742,8 +742,18 @@ function normalizeCommercialModelCatalog(value: unknown): CasdoorCommercialModel
       pricing: rawPricing as unknown as CasdoorCommercialModelCatalog["models"][number]["pricing"],
     }];
   }) : [];
+  const rawBaseUrl = typeof entry.baseUrl === "string" ? entry.baseUrl.trim() : "";
+  let baseUrl: string | undefined;
+  if (rawBaseUrl) {
+    try {
+      baseUrl = safeUrl(rawBaseUrl);
+    } catch {
+      baseUrl = undefined;
+    }
+  }
   return {
     ...(typeof entry.group === "string" && entry.group ? { group: entry.group } : {}),
+    ...(baseUrl ? { baseUrl } : {}),
     capabilitySource: entry.capabilitySource === "gateway-config" ? "gateway-config" : "unconfigured",
     pricingSource: "gateway-pricing",
     generatedAt: typeof entry.generatedAt === "string" ? entry.generatedAt : new Date(0).toISOString(),

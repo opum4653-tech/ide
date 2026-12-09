@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -82,7 +82,7 @@ export class McpAuthStore {
   }
 
   private async result(): Promise<OpenStorageResult> {
-    return this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: "ninide-mcp-auth" });
+    return this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: "app-mcp-auth" });
   }
 
   private async settings(): Promise<SettingsRegistry> {

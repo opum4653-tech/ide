@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -27,7 +27,7 @@ export interface CollaborationBootstrapEvent {
 }
 
 export interface CollaborationBootstrapSnapshot {
-  schema: "ninide.storage-collaboration-bootstrap.v1";
+  schema: "app.storage-collaboration-bootstrap.v1";
   contracts: CollaborationBootstrapContract[];
   cursors: CollaborationBootstrapCursor[];
   recentEvents: CollaborationBootstrapEvent[];
@@ -69,15 +69,15 @@ export class CollaborationBootstrapStore {
   constructor(private readonly options: CollaborationBootstrapOptions) {}
 
   private contractInstance(): CollaborationContractStore {
-    return (this.contractStore ??= new CollaborationContractStore({ databasePath: this.options.databasePath, ...(this.options.appVersion ? { appVersion: `${this.options.appVersion}-contracts` } : { appVersion: "ninide-collaboration-bootstrap-contracts" }) }));
+    return (this.contractStore ??= new CollaborationContractStore({ databasePath: this.options.databasePath, ...(this.options.appVersion ? { appVersion: `${this.options.appVersion}-contracts` } : { appVersion: "app-collaboration-bootstrap-contracts" }) }));
   }
 
   private cursorInstance(): CollaborationInboxCursorStore {
-    return (this.cursorStore ??= new CollaborationInboxCursorStore({ databasePath: this.options.databasePath, ...(this.options.appVersion ? { appVersion: `${this.options.appVersion}-cursors` } : { appVersion: "ninide-collaboration-bootstrap-cursors" }) }));
+    return (this.cursorStore ??= new CollaborationInboxCursorStore({ databasePath: this.options.databasePath, ...(this.options.appVersion ? { appVersion: `${this.options.appVersion}-cursors` } : { appVersion: "app-collaboration-bootstrap-cursors" }) }));
   }
 
   private syncInstance(): SyncEventCollection<{ id: string } & Record<string, unknown>> {
-    return (this.syncEvents ??= new SyncEventCollection<{ id: string } & Record<string, unknown>>({ databasePath: this.options.databasePath, stream: this.options.stream, ...(this.options.appVersion ? { appVersion: `${this.options.appVersion}-sync` } : { appVersion: "ninide-collaboration-bootstrap-sync" }) }));
+    return (this.syncEvents ??= new SyncEventCollection<{ id: string } & Record<string, unknown>>({ databasePath: this.options.databasePath, stream: this.options.stream, ...(this.options.appVersion ? { appVersion: `${this.options.appVersion}-sync` } : { appVersion: "app-collaboration-bootstrap-sync" }) }));
   }
 
   snapshot(): CollaborationBootstrapSnapshot {
@@ -86,7 +86,7 @@ export class CollaborationBootstrapStore {
     const limit = this.options.recentEventLimit ?? 16;
     const events = this.syncInstance().list().slice(-limit).map((entry) => summarizeEvent(entry as Record<string, unknown>));
     return {
-      schema: "ninide.storage-collaboration-bootstrap.v1",
+      schema: "app.storage-collaboration-bootstrap.v1",
       contracts,
       cursors,
       recentEvents: events,

@@ -1,12 +1,12 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { readFileSync } from "node:fs"
 import { chmod, mkdir, rename, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
-import type { BuddyEvent, BuddyScope, BuddyTaskEnvelope, FederatedRoomGrant } from "@ninide/collaboration-protocol"
+import type { BuddyEvent, BuddyScope, BuddyTaskEnvelope, FederatedRoomGrant } from "@app/collaboration-protocol"
 import type { BuddyRelayPort } from "./index"
 import type { RelayEncryptedDeliveryRecord } from "./relayEnvelope"
 
@@ -159,7 +159,7 @@ export class JsonRemoteRelayPersistence implements RemoteRelayPersistence {
 				await rename(temporaryPath, this.path)
 			})
 			.catch((error) => {
-				console.warn("[ninide-network] failed to persist relay state", error)
+				console.warn("[app-network] failed to persist relay state", error)
 			})
 		this.writeChain = write
 		return write
@@ -231,7 +231,7 @@ export class JsonRelayOutboxStore implements RelayOutboxStore {
 				await rename(temporaryPath, this.path)
 			})
 			.catch((error) => {
-				console.warn("[ninide-network] failed to persist relay outbox", error)
+				console.warn("[app-network] failed to persist relay outbox", error)
 			})
 		this.writeChain = write
 		return write
@@ -309,7 +309,7 @@ export class JsonRelaySyncCursorStore implements RelaySyncCursorStore {
 				await rename(temporaryPath, this.path)
 			})
 			.catch((error) => {
-				console.warn("[ninide-network] failed to persist relay sync cursor", error)
+				console.warn("[app-network] failed to persist relay sync cursor", error)
 			})
 		this.writeChain = write
 		return write
@@ -424,7 +424,7 @@ export class DurableRelayOutbox {
 	private persist(): void {
 		const savePromise = this.store.save([...this.entries.values()])
 		const write = this.writeChain.then(() => savePromise).catch((error) => {
-			console.warn("[ninide-network] failed to persist relay outbox", error)
+			console.warn("[app-network] failed to persist relay outbox", error)
 		})
 		this.writeChain = write
 	}

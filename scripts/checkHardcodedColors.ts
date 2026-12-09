@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -12,14 +12,14 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 const BASELINE_PATH = "scripts/colors/baseline.json";
 
 const EXCLUDED = new Set([
-  "src/ninide/workbench/browser/styles/tokens.css",
-  "src/ninide/workbench/contrib/theme/src/controller/themes.ts",
+  "src/app/workbench/browser/styles/tokens.css",
+  "src/app/workbench/contrib/theme/src/controller/themes.ts",
 ]);
  
 const EXCLUDED_PREFIXES = [
-  "src/ninide/platform/theme/common/colors/",
-  "src/ninide/workbench/contrib/settings/src/components/HomePage.tsx",
-  "src/ninide/workbench/contrib/experts/src/data/",
+  "src/app/platform/theme/common/colors/",
+  "src/app/workbench/contrib/settings/src/components/HomePage.tsx",
+  "src/app/workbench/contrib/experts/src/data/",
 ];
 
 const SKIP_DIRS = new Set([

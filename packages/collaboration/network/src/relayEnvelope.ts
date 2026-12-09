@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
-import type { BuddyScope, BuddyTaskEnvelope, FederatedRoomGrant } from "@ninide/collaboration-protocol"
+import type { BuddyScope, BuddyTaskEnvelope, FederatedRoomGrant } from "@app/collaboration-protocol"
 
 export interface RelayEncryptedDeliveryRecord {
 	deliveryId: string

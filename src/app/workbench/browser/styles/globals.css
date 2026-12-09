@@ -1,0 +1,571 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/globals.css
+ *  Styles: Master stylesheet entry point, VS Code CSS variable bridges, centralized light/dark theme tokens (--wb-*), icon-button sizing/hover rules (--wb-icon-btn-*), global context menu, and focus/menu overrides.
+ *  Controllers / Consumers: src/main.tsx (imported globally); src/app/workbench/ui/app-ui-theme (theme switching via data-theme & body[data-vscode-theme-name]).
+ *  Integration: SINGLE SOURCE OF TRUTH for all colors (--wb-*), font sizes (--wb-font-size-*), and icon-button hover/size rules (--wb-icon-btn-*). Add new theme tokens or global icon-button classes here, never hardcode hex/rgb in TSX or other CSS files.
+ *--------------------------------------------------------------------------------------------*/
+
+@import "@vscode/codicons/dist/codicon.css";
+@import "./fileIcons.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "../../../base/browser/ui/sash/sash.css";
+@import "../../../base/browser/ui/splitview/splitview.css";
+@import "../../../base/browser/ui/grid/gridview.css";
+@import "../media/style.css";
+@import "../media/part.css";
+@import "./scrollbars.css";
+@import "./themeDarkOverrides.css";
+@import "./chrome.css";
+@import "./shell.css";
+@import "./uiKit.css";
+@import "./sidebar.css";
+@import "./sidebarMenus.css";
+@import "./composer.css";
+@import "./chatShell.css";
+@import "./messages.css";
+@import "./prose.css";
+@import "./toolCall.css";
+@import "./workPanel.css";
+@import "./canvas.css";
+@import "./modals.css";
+@import "./settings.css";
+@import "./plugins.css";
+@import "./experts.css";
+@import "./files.css";
+@import "./home.css";
+@import "./automation.css";
+@import "./misc.css";
+@import "./workbuddyParity.css";
+@import "./homeWidgets.css";
+
+@import "./automationWb.css";
+
+@import "./interactions.css";
+@import "./accessibility.css";
+@import "./errors.css";
+@import "./menubar.css";
+@import "./dropdown.css";
+@import "./workbenchFeatures.css";
+
+:root {
+  --app-font-size: 13px;
+  --wb-composer-radius: 14px;
+  --wb-menu-radius: 12px;
+  --wb-composer-max-width: 640px;
+  --app-chat-card-width: var(--wb-composer-max-width);
+  --wb-composer-font-size: var(--wb-font-size-base);
+  --wb-composer-line-height: 20px;
+  --wb-composer-input-min-height: 24px;
+  --wb-composer-input-max-height: 120px;
+  --vscode-cornerRadius-large: var(--wb-menu-radius);
+  --vscode-shadow-lg: none;
+  --vscode-focusBorder: var(--wb-accent);
+  --vscode-menu-background: var(--wb-menu-bg);
+  --vscode-menu-border: var(--wb-menu-border);
+  --vscode-menu-foreground: var(--wb-menu-fg);
+  --vscode-menu-selectionBackground: var(--wb-bg-hover);
+  --vscode-menu-selectionForeground: var(--wb-text-strong);
+  --vscode-scrollbar-shadow: none;
+  --wb-icon-btn-size: 24px;
+  --wb-icon-btn-radius: var(--wb-radius-md, 5px);
+  --wb-icon-btn-hover-bg: var(--wb-bg-hover);
+  --wb-icon-btn-active-bg: var(--wb-bg-hover);
+  --wb-control-gap: 4px;
+  --wb-composer-border: var(--wb-border-default);
+  --wb-composer-focus-border: var(--wb-border-default);
+  --wb-focus-soft-outline: var(--wb-border-default);
+  --wb-card-shadow: none;
+  --wb-card-shadow-hover: none;
+}
+
+.react-loading-skeleton {
+  --base-color: var(--wb-skeleton-base, #e8e8e8);
+  --highlight-color: var(--wb-skeleton-highlight, #f7f7f7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-loading-skeleton {
+    --pseudo-element-display: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .react-loading-skeleton {
+  --pseudo-element-display: none;
+}
+
+.global-context-menu {
+  position: fixed;
+  z-index: 10000;
+  width: 220px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-menu-radius);
+  background: var(--wb-menu-bg);
+  color: var(--wb-menu-fg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  -webkit-app-region: no-drag;
+}
+
+.global-context-menu button {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--wb-menu-fg);
+  font: inherit;
+  font-size: var(--wb-font-size-base);
+  text-align: left;
+  cursor: default;
+}
+
+.global-context-menu button:hover,
+.global-context-menu button:focus-visible {
+  outline: none;
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+
+.global-context-menu button:disabled {
+  color: var(--wb-text-disabled, var(--wb-text-soft));
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.global-context-menu kbd {
+  margin-left: auto;
+  color: var(--wb-text-medium);
+  font-family: inherit;
+  font-size: var(--wb-font-size-base);
+  font-weight: 400;
+}
+
+.global-context-menu__separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--wb-menu-border);
+}
+
+[role="menu"],
+[role="listbox"]:not(.tabs-list),
+[role="radiogroup"],
+[class$="-menu"],
+[class$="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu),
+[class$="-popover"],
+[class$="__popover"],
+[class$="-dropdown"],
+[class$="__dropdown"] {
+  box-sizing: border-box;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-menu-radius);
+  background-color: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+}
+
+[role="menu"] [role^="menuitem"],
+[role="listbox"]:not(.tabs-list) [role="option"],
+[role="radiogroup"] [role="radio"] {
+  color: var(--vscode-menu-foreground);
+}
+
+[role="menu"] [role^="menuitem"]:hover,
+[role="menu"] [role^="menuitem"]:focus-visible,
+[role="listbox"]:not(.tabs-list) [role="option"]:hover,
+[role="listbox"]:not(.tabs-list) [role="option"]:focus-visible,
+[role="radiogroup"] [role="radio"]:hover,
+[role="radiogroup"] [role="radio"]:focus-visible,
+[role="listbox"]:not(.model-selector__menu):not(.tabs-list) [aria-selected="true"],
+[role="radiogroup"] [aria-checked="true"],
+.model-selector__item--focused {
+  background-color: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+
+[role="menu"] [role^="menuitem"]:focus-visible,
+[role="listbox"]:not(.tabs-list) [role="option"]:focus-visible,
+[role="radiogroup"] [role="radio"]:focus-visible,
+.model-selector__item--focused {
+  outline: none;
+}
+
+[role="listbox"]:not(.tabs-list) [role="option"] {
+  min-height: 22px;
+  box-sizing: border-box;
+}
+
+button[aria-haspopup="menu"]:focus-visible:not(.chatview__tool-btn):not(.wb-composer__add),
+button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
+  outline: none;
+}
+
+.menubar:not(.compact) > .menubar-menu-button:focus .menubar-menu-title {
+  outline: none;
+}
+
+/* Single source of truth for icon buttons & hover backgrounds across the app. */
+.titlebar__brand,
+.titlebar__navigation-button,
+.titlebar__settings-button,
+.main-topbar__btn,
+.sidebar__icon-btn,
+.tool-side-panel__icon-btn,
+.automation-panel__icon-btn,
+.atm-detail-icon-btn,
+.wb-composer__add,
+.wb-composer__tool:not(.wb-composer__live-voice):not(.wb-composer__tool--listening) {
+  width: var(--wb-icon-btn-size);
+  height: var(--wb-icon-btn-size);
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius);
+  background: transparent;
+}
+
+.titlebar__brand:hover:not(:disabled),
+.titlebar__navigation-button:hover:not(:disabled),
+.titlebar__settings-button:hover:not(:disabled),
+.main-topbar__btn:hover:not(:disabled),
+.sidebar__icon-btn:hover:not(:disabled),
+.tool-side-panel__icon-btn:hover:not(:disabled),
+.automation-panel__icon-btn:hover:not(:disabled),
+.atm-detail-icon-btn:hover:not(:disabled),
+.wb-composer__add:hover:not(:disabled),
+.wb-composer__tool:not(.wb-composer__live-voice):not(.wb-composer__tool--listening):hover:not(:disabled),
+.main-topbar__btn[aria-pressed="true"] {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+
+.titlebar__menu {
+  height: var(--wb-icon-btn-size);
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius);
+  background: transparent;
+}
+
+.titlebar__menu:hover,
+.titlebar__menu[aria-expanded="true"] {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+
+/* Single source of truth for composer card borders (light & dark). */
+.wb-composer,
+.composer-suggestion-menu {
+  border: 1px solid var(--wb-border-default);
+  transition: border-color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.wb-composer:focus-within {
+  border-color: var(--wb-border-default);
+}
+
+/* Single source of truth for elevated container and settings surfaces (chat-panel cards remain borderless). */
+.wb-composer,
+.composer-suggestion-menu,
+.msg__bubble,
+.msg--user .msg__bubble,
+.msg--assistant .msg__bubble,
+.markdown-body pre,
+.settings-modal,
+.models-settings-panel__card,
+.models-settings-panel__empty,
+.settings-section__body,
+.settings-section__card,
+.settings-card,
+.project-card2,
+.pd-task-item,
+.pd-collaboration__form,
+.pd-collaboration__list,
+.startup-cursor__card,
+.app__activitybar-action,
+.wb-composer,
+.error-boundary {
+  background: var(--wb-card-bg);
+}
+
+.wb-composer,
+.startup-cursor__card,
+.app__activitybar-action,
+.models-settings-panel__card,
+.models-settings-panel__empty,
+.settings-section__body,
+.settings-section__card,
+.settings-card,
+.project-card2,
+.pd-task-item,
+.msg--user .msg__bubble {
+  border: var(--wb-card-border);
+  border-radius: var(--wb-composer-radius);
+  box-shadow: var(--wb-card-shadow);
+}
+
+.wb-composer:focus-within,
+.startup-cursor__card:hover,
+.app__activitybar-action:hover,
+.project-card2:hover {
+  box-shadow: var(--wb-card-shadow-hover);
+}
+
+.msg--assistant .msg__bubble {
+  padding: var(--wb-spacing-3, 8px) var(--wb-spacing-4, 12px);
+  border-radius: var(--wb-composer-radius);
+}
+
+/* Single source of truth for all menu/dropdown corner radii matching the composer card. */
+.app-dropdown,
+.monaco-dropdown .dropdown-menu,
+.titlebar__menu-dropdown,
+.model-selector__menu,
+.workspace-picker__menu,
+.global-context-menu,
+[role="menu"] {
+  border-radius: var(--wb-menu-radius);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-composer,
+  .wb-composer:focus-within,
+  .composer-suggestion-menu {
+    transition: none;
+  }
+}
+
+.titlebar__menu:focus-visible {
+  outline: 1px solid var(--wb-focus-soft-outline) !important;
+  outline-offset: 1px !important;
+}
+
+.titlebar__menus,
+.titlebar__navigation,
+.titlebar__actions,
+.sidebar__header-actions {
+  gap: var(--wb-control-gap);
+}
+
+.titlebar__menus,
+.titlebar__menus:focus-within {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.titlebar__menus .menubar-menu-button:focus .menubar-menu-title {
+  outline: none !important;
+}
+
+/* Reduced motion is handled via @media (prefers-reduced-motion: reduce) and [data-reduce-motion="true"] in tokens.css. */
+
+/* Official VS Code JSON Theme -> Workbench CSS Variable Bridge */
+:root,
+.monaco-workbench {
+  --vscode-spacing-size40: 4px;
+  --vscode-spacing-size200: 16px;
+  --vscode-sash-hoverBorder: transparent;
+  --separator-border: var(--vscode-panel-border, var(--vscode-sideBar-border));
+
+  --wb-bg-primary: var(--vscode-editor-background);
+  --wb-main-bg: var(--vscode-editor-background);
+  --wb-bg-base: var(--vscode-editor-background);
+  --wb-bg-secondary: var(--vscode-sideBar-background);
+  --wb-bg-tertiary: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background));
+  --wb-bg-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --wb-sidebar-bg: var(--vscode-sideBar-background);
+  --wb-sidebar-border: var(--wb-border-default);
+  --wb-home-bg-primary: var(--vscode-editor-background);
+  --wb-home-bg-secondary: var(--vscode-sideBar-background);
+  --wb-card-bg: var(--wb-sidebar-bg);
+  --wb-card-border: 1px solid var(--wb-border-default);
+  --wb-bg-hover: var(--vscode-list-hoverBackground);
+  --wb-bg-active: var(--wb-bg-hover);
+  --wb-color-bg-primary-default: var(--vscode-sideBar-background);
+  --wb-color-bg-primary-hover: var(--vscode-list-hoverBackground);
+  --wb-color-bg-primary-active: var(--wb-bg-hover);
+  --wb-color-bg-secondary-default: var(--vscode-sideBar-background);
+  --wb-color-bg-secondary-hover-active: var(--vscode-editor-background);
+
+  --wb-text-strong: var(--vscode-foreground, var(--vscode-editor-foreground));
+  --wb-fg-primary: var(--vscode-foreground, var(--vscode-editor-foreground));
+  --wb-color-text-primary: var(--vscode-foreground, var(--vscode-editor-foreground));
+  --wb-text-medium: color-mix(in srgb, var(--wb-text-strong) 84%, transparent);
+  --wb-fg-secondary: var(--wb-text-medium);
+  --wb-color-text-secondary: var(--wb-text-medium);
+  --wb-text-weak: color-mix(in srgb, var(--wb-text-strong) 66%, transparent);
+  --wb-fg-tertiary: var(--wb-text-weak);
+  --wb-color-text-tertiary: var(--wb-text-weak);
+  --wb-text-disable: var(--vscode-disabledForeground);
+  --wb-color-text-disabled: var(--vscode-disabledForeground);
+
+  --wb-border-default: var(--vscode-panel-border, var(--vscode-sideBar-border));
+  --wb-border: var(--wb-border-default);
+  --wb-border-soft: var(--wb-border-default);
+  --wb-border-weak: var(--wb-border-default);
+  --wb-border-subtle: var(--wb-border-default);
+  --wb-border-strong: var(--wb-border-default);
+  --wb-border-focus: var(--wb-border-default);
+  --wb-color-border-primary: var(--wb-border-default);
+  --wb-color-border-secondary: var(--wb-border-default);
+  --wb-color-border-tertiary: var(--wb-border-default);
+  --wb-color-border-focus: var(--wb-border-default);
+  --wb-focus: var(--wb-border-default);
+  --wb-button-secondary-border: var(--wb-border-default);
+  --wb-border-drag-indicator: var(--wb-border-default);
+  --wb-quick-action-item-border-hover: var(--wb-border-default);
+  --border-color: var(--wb-border-default);
+  --border-subtle: var(--wb-border-default);
+  --email-line: var(--wb-border-default);
+  --window-border-color: var(--wb-border-default);
+  --md-blockquote-border: var(--wb-border-default);
+
+  --wb-accent: var(--wb-bg-pill-active);
+  --wb-brand: var(--wb-bg-pill-active);
+  --wb-brand-primary: var(--wb-bg-pill-active);
+  --wb-text-brand: var(--wb-text-strong);
+  --wb-accent-soft: var(--wb-bg-hover);
+  --wb-accent-fg: var(--wb-pill-active-fg);
+  --wb-text-on-primary: var(--wb-pill-active-fg);
+  --wb-button-primary-bg: var(--wb-bg-pill-active);
+  --wb-button-primary-bg-hover: var(--wb-bg-pill-active-hover);
+  --wb-button-primary-fg: var(--wb-pill-active-fg);
+  --wb-control-selected-bg: var(--wb-bg-pill-active);
+  --wb-control-selected-bg-hover: var(--wb-bg-pill-active-hover);
+  --wb-control-selected-fg: var(--wb-pill-active-fg);
+
+  --wb-menu-bg: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  --wb-menu-fg: var(--vscode-menu-foreground, var(--vscode-foreground));
+  --wb-menu-border: var(--wb-border-default);
+  --wb-icon-primary: var(--vscode-icon-foreground);
+  --wb-icon-secondary: var(--vscode-descriptionForeground);
+  --wb-icon-medium: var(--vscode-descriptionForeground);
+
+  --wb-status-success: var(--vscode-editorGutter-addedBackground, #2EA043);
+  --wb-status-warning: var(--vscode-editorWarning-foreground, #CCA700);
+  --wb-status-error: var(--vscode-errorForeground, #F85149);
+  --wb-status-info: var(--vscode-editorInfo-foreground, #3794FF);
+  --wb-list-item-gap: 4px;
+  --wb-font-size-base: calc(var(--app-font-size, 13px) * var(--wb-rem-scale, 1));
+  --wb-font-size-2xs: calc(var(--wb-font-size-base) * 0.7692);
+  --wb-font-size-xs: calc(var(--wb-font-size-base) * 0.8462);
+  --wb-font-size-sm: calc(var(--wb-font-size-base) * 0.9231);
+  --wb-font-size-md: calc(var(--wb-font-size-base) * 1.0769);
+  --wb-font-size-lg: calc(var(--wb-font-size-base) * 1.2308);
+  --wb-font-size-xl: calc(var(--wb-font-size-base) * 1.4615);
+  --wb-font-size-2xl: calc(var(--wb-font-size-base) * 1.8462);
+  --wb-font-size-3xl: calc(var(--wb-font-size-base) * 2.4615);
+  --wb-overlay-backdrop: rgba(0, 0, 0, 0.4);
+
+  --card-bg: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --input-bg: var(--vscode-input-background, var(--vscode-editor-background));
+  --modal-bg: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  --secondary-panel-bg: var(--vscode-sideBar-background);
+  --subtle-bg: var(--vscode-list-hoverBackground);
+  --pill-bg: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+
+  --app-shell-chrome-bg: var(--vscode-titleBar-activeBackground, var(--vscode-sideBar-background));
+  --app-color-sidebar: var(--vscode-sideBar-background);
+  --app-color-page: var(--vscode-editor-background);
+  --app-color-main: var(--vscode-editor-background);
+  --app-color-surface: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --app-color-surface-subtle: var(--vscode-sideBar-background);
+  --app-color-card: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  --app-color-border: var(--wb-border-default);
+  --app-color-text: var(--vscode-foreground);
+  --app-color-text-muted: var(--vscode-descriptionForeground);
+  --app-color-accent: var(--vscode-focusBorder);
+  --app-color-danger: var(--vscode-errorForeground);
+  --app-color-warning: var(--vscode-editorWarning-foreground);
+  --app-color-success: var(--vscode-editorGutter-addedBackground);
+}
+
+@keyframes ob-fade-in-up {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0,   0); }
+}
+
+@keyframes ob-scale-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ob-slide-in-right {
+  from { opacity: 0; transform: translate3d(16px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0,    0, 0); }
+}
+
+@keyframes ob-tab-indicator-slide {
+  from { transform: scaleX(0.7); opacity: 0.5; }
+  to   { transform: scaleX(1);   opacity: 1; }
+}
+
+@keyframes ob-marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.ob-motion-fade-in-up {
+  opacity: 0;
+}
+
+.ob-motion-fade-in-up.is-in-view {
+  opacity: 1;
+}
+
+.ob-motion-scale-in {
+  opacity: 0;
+}
+
+.ob-motion-slide-in-right {
+  opacity: 0;
+}
+
+:root *,
+:root *::before,
+:root *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+:root :is(button, a, [tabindex]):not(.wb-composer__input):not(input):not(select):not(textarea):not([contenteditable="true"]):focus-visible {
+  outline: 1px solid var(--wb-focus-soft-outline) !important;
+  outline-offset: 1px !important;
+}
+
+.model-selector__search input,
+.model-selector__search input:focus,
+.model-selector__search input:focus-visible,
+.workspace-picker__search input,
+.workspace-picker__search input:focus,
+.workspace-picker__search input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+:root input,
+:root input:focus,
+:root input:focus-visible,
+:root textarea,
+:root textarea:focus,
+:root textarea:focus-visible,
+:root select,
+:root select:focus,
+:root select:focus-visible,
+:root [contenteditable="true"]:focus,
+:root [contenteditable="true"]:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -9,7 +9,7 @@ import type {
 	BuddyIdentity,
 	BuddyTaskEnvelope,
 	BuddyTaskPolicy,
-} from "@ninide/collaboration-protocol"
+} from "@app/collaboration-protocol"
 
 export type A2ATaskState = "submitted" | "working" | "input-required" | "completed" | "failed" | "canceled"
 export type A2APeerTrust = "pending" | "known" | "trusted" | "blocked" | "revoked"
@@ -35,7 +35,7 @@ export interface A2AAgentCard {
 	}
 	skills: A2AAgentSkill[]
 	metadata: {
-		ninide: {
+		app: {
 			identityId: string
 			communityId: string
 			organizationId?: string
@@ -69,7 +69,7 @@ export interface A2ATaskArtifact {
 	id: string
 	name: string
 	parts: Array<{ kind: "data"; data: { artifactId: string; kind: string; digest: string; uri?: string } }>
-	metadata: { ninide: { visibility: string; taskId: string } }
+	metadata: { app: { visibility: string; taskId: string } }
 }
 
 export interface A2ATaskView {
@@ -78,7 +78,7 @@ export interface A2ATaskView {
 	status: { state: A2ATaskState; timestamp: string }
 	artifacts: A2ATaskArtifact[]
 	metadata: {
-		ninide: {
+		app: {
 			taskId: string
 			status: string
 			executionRef?: Record<string, string>
@@ -129,7 +129,7 @@ function assertExpiry(expiresAt: string, now: string): void {
 export function toA2AAgentCard(input: {
 	card: BuddyAgentCard
 	trust: A2APeerTrust
-	agentCardStatus: A2AAgentCard["metadata"]["ninide"]["agentCardStatus"]
+	agentCardStatus: A2AAgentCard["metadata"]["app"]["agentCardStatus"]
 	url?: string
 	protocolVersion?: string
 	now?: string
@@ -140,7 +140,7 @@ export function toA2AAgentCard(input: {
 	return {
 		protocolVersion: input.protocolVersion ?? "0.3.0",
 		name: card.identity.displayName,
-		description: `NinIDE ${card.identity.handle} capability endpoint`,
+		description: `App ${card.identity.handle} capability endpoint`,
 		url: input.url ?? card.endpoints[0] ?? "",
 		version: card.issuedAt,
 		capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: true },
@@ -152,7 +152,7 @@ export function toA2AAgentCard(input: {
 			outputModes: capability.acceptedArtifactTypes.length > 0 ? ["data", "text"] : ["text"],
 		})),
 		metadata: {
-			ninide: {
+			app: {
 				identityId: card.identity.id,
 				communityId: card.communityId,
 				...(card.organizationId ? { organizationId: card.organizationId } : {}),
@@ -223,10 +223,10 @@ export function toA2ATaskView(input: A2ABuddyTaskProjection, now = new Date().to
 			id: artifact.id,
 			name: artifact.title,
 			parts: [{ kind: "data", data: { artifactId: artifact.id, kind: artifact.kind, digest: artifact.digest, ...(artifact.uri ? { uri: artifact.uri } : {}) } }],
-			metadata: { ninide: { visibility: artifact.visibility, taskId: input.taskId } },
+			metadata: { app: { visibility: artifact.visibility, taskId: input.taskId } },
 		})),
 		metadata: {
-			ninide: {
+			app: {
 				taskId: input.taskId,
 				status: input.status,
 				...(input.executionRef ? { executionRef: structuredClone(input.executionRef) } : {}),

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -92,7 +92,7 @@ async function defaultReadPackageJson(path: string): Promise<Record<string, unkn
 }
 
 function clientDeclaration(packageName: string, pkg: Record<string, unknown>): ClientDeclaration | undefined {
-  for (const key of ["dsh", "ninide"]) {
+  for (const key of ["dsh", "app"]) {
     const root = pkg[key];
     if (!root || typeof root !== "object") continue;
     const client = (root as Record<string, unknown>).client;
@@ -210,7 +210,7 @@ function bootRevision(entries: readonly RendererPluginBootEntry[]): string {
     hash ^= source.charCodeAt(index);
     hash = Math.imul(hash, 16777619);
   }
-  return `ninide-client-${(hash >>> 0).toString(16)}`;
+  return `app-client-${(hash >>> 0).toString(16)}`;
 }
 
 function moduleRevision(url: string): string {

@@ -1,0 +1,132 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const tempDirs: string[] = [];
+let mockUserDataDir = "";
+let mockWorkArea = { x: 0, y: 0, width: 1536, height: 832 };
+
+vi.mock("electron", () => ({
+  app: {
+    getPath: vi.fn((name: string) => {
+      if (name === "userData") return mockUserDataDir;
+      return tmpdir();
+    }),
+  },
+  screen: {
+    getPrimaryDisplay: vi.fn(() => ({ workArea: mockWorkArea })),
+    getDisplayMatching: vi.fn(() => ({ workArea: mockWorkArea })),
+  },
+}));
+
+import { readWindowState, trackWindowState } from "../windowState";
+import { setScaledTitleBarOverlay } from "../zoom";
+
+describe("official window architecture & state persistence", () => {
+  afterEach(() => {
+    while (tempDirs.length > 0) {
+      rmSync(tempDirs.pop()!, { recursive: true, force: true });
+    }
+  });
+
+  function makeUserDataDir(): string {
+    const dir = mkdtempSync(join(tmpdir(), "nin-winstate-"));
+    tempDirs.push(dir);
+    mockUserDataDir = dir;
+    return dir;
+  }
+
+  it("clamps saved bounds to available display workArea", () => {
+    const dir = makeUserDataDir();
+    mockWorkArea = { x: 0, y: 0, width: 1280, height: 720 };
+    writeFileSync(
+      join(dir, "windowState.json"),
+      JSON.stringify({ x: 3500, y: 2000, width: 1600, height: 900, isMaximized: true }),
+      "utf8",
+    );
+
+    const state = readWindowState();
+    expect(state.width).toBe(1280);
+    expect(state.height).toBe(720);
+    expect(state.x).toBe(0);
+    expect(state.y).toBe(0);
+    expect(state.isMaximized).toBe(true);
+  });
+
+  it("persists resize, maximize, unmaximize, and close bounds", () => {
+    const dir = makeUserDataDir();
+    mockWorkArea = { x: 0, y: 0, width: 1920, height: 1040 };
+    const handlers = new Map<string, Array<() => void>>();
+    let currentBounds = { x: 100, y: 80, width: 1200, height: 760 };
+    let maxFlag = false;
+    const fakeWin = {
+      isDestroyed: () => false,
+      isMaximized: () => maxFlag,
+      isMinimized: () => false,
+      isFullScreen: () => false,
+      getBounds: () => currentBounds,
+      on(event: string, fn: () => void) {
+        const list = handlers.get(event) ?? [];
+        list.push(fn);
+        handlers.set(event, list);
+      },
+    };
+
+    trackWindowState(fakeWin as never, { width: 1280, height: 800, isMaximized: false });
+
+    currentBounds = { x: 140, y: 90, width: 1100, height: 700 };
+    for (const fn of handlers.get("resize") ?? []) fn();
+    maxFlag = true;
+    for (const fn of handlers.get("maximize") ?? []) fn();
+    for (const fn of handlers.get("close") ?? []) fn();
+
+    const persisted = JSON.parse(readFileSync(join(dir, "windowState.json"), "utf8"));
+    expect(persisted).toEqual({
+      x: 140,
+      y: 90,
+      width: 1100,
+      height: 700,
+      isMaximized: true,
+    });
+  });
+
+  it("applies titleBarOverlay cross-platform and handles unsupported Linux WM gracefully", () => {
+    const calls: unknown[] = [];
+    const fakeWin = {
+      isDestroyed: () => false,
+      webContents: { getZoomFactor: () => 1.25 },
+      setTitleBarOverlay(opts: unknown) {
+        calls.push(opts);
+      },
+    };
+    expect(setScaledTitleBarOverlay(fakeWin as never, "#ffffff", "#3b3b3b")).toBe(true);
+    expect(calls[0]).toEqual({ color: "#ffffff", symbolColor: "#3b3b3b", height: 40 });
+
+    const throwingWin = {
+      isDestroyed: () => false,
+      webContents: { getZoomFactor: () => 1 },
+      setTitleBarOverlay() {
+        throw new Error("Unsupported on WM");
+      },
+    };
+    expect(setScaledTitleBarOverlay(throwingWin as never, "#ffffff", "#3b3b3b")).toBe(false);
+  });
+
+  it("enforces official Electron BrowserWindow configuration with zero legacy frameless hacks", () => {
+    const mainWinPath = resolve(dirname(fileURLToPath(import.meta.url)), "../mainWindow.ts");
+    const content = readFileSync(mainWinPath, "utf8");
+    expect(content).toContain('titleBarStyle: "hidden"');
+    expect(content).toContain("titleBarOverlay:");
+    expect(content).not.toMatch(/\bframe\s*:\s*false\b/);
+    expect(content).not.toMatch(/\bthickFrame\s*:\s*false\b/);
+    expect(content).not.toContain("installDragRegion");
+    expect(content).not.toContain("attachFramelessWindow");
+  });
+});

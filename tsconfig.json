@@ -1,10 +1,10 @@
 // =====================================================================
-// tsconfig.json — NinIDE root project (tsc --noEmit)
+// tsconfig.json — App root project (tsc --noEmit)
 //
 // Repository tsconfig hierarchy:
 //   1. ./build/tsconfigBase.json                              — shared compiler options
 //   2. ./build/tsconfigPackageBase.json                       — shared workspace aliases
-//   3. ./src/ninide/workbench/contrib/tsconfig.base.client.json — UI aggregate project base
+//   3. ./src/app/workbench/contrib/tsconfig.base.client.json — UI aggregate project base
 //   4. ./tsconfig.json (this file)                            — root App and Vite config typecheck
 //   5. ./packages/*/tsconfig.json                             — per-package extends
 // =====================================================================

@@ -1,10 +1,11 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import type { DatabaseSync } from "node:sqlite";
 import type { SqliteDriver } from "./driver";
+import { BRAIN_MIGRATIONS } from "./brainMigrations";
 
 export interface MigrationStep {
   version: number;
@@ -36,7 +37,7 @@ export class MigrationRunner {
 
   constructor(options: { steps: readonly MigrationStep[]; appVersion?: string }) {
     this.sortedSteps = [...options.steps].sort((a, b) => a.version - b.version);
-    this.appVersion = options.appVersion ?? "ninide";
+    this.appVersion = options.appVersion ?? "app";
     validateMigrationSteps(this.sortedSteps);
   }
 
@@ -628,4 +629,5 @@ export const DEFAULT_MIGRATIONS: readonly MigrationStep[] = [
       `);
     },
   },
+  ...BRAIN_MIGRATIONS,
 ];

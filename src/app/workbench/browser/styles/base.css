@@ -1,0 +1,113 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/base.css
+ *  Styles: Document reset, box-sizing, body/root typography, selection, and base element defaults.
+ *  Controllers / Consumers: src/styles/globals.css; index.html / workbench.html.
+ *  Integration: Keep strictly global element defaults here; component styles belong in their respective feature CSS or CSS Modules.
+ *--------------------------------------------------------------------------------------------*/
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* Official VS Code workbench platform font rules (src/vs/workbench/browser/media/style.css) */
+.monaco-workbench.mac { font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+.monaco-workbench.windows { font-family: "Segoe WPC", "Segoe UI", sans-serif; }
+.monaco-workbench.linux { font-family: system-ui, "Ubuntu", "Droid Sans", sans-serif; }
+
+body {
+  font-family: inherit;
+  font-size: var(--wb-font-size-base);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--vscode-foreground, var(--wb-text-strong));
+  background: var(--vscode-editor-background, var(--wb-bg-primary));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"],
+.msg__bubble,
+.msg__bubble *,
+.markdown-body,
+.markdown-body *,
+.monaco-editor,
+.monaco-editor *,
+.xterm,
+.xterm * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+img, svg, video, canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+img, svg {
+  -webkit-user-drag: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+textarea,
+select {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background-clip: border-box;
+}
+
+[role="menu"],
+[role="listbox"]:not(.model-selector__menu):not(.tabs-list),
+[role="radiogroup"],
+[class$="-menu"]:not(.model-selector__menu),
+[class*="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu):not(.model-selector__menu),
+[class$="-popover"],
+[class*="__popover"],
+[class$="-dropdown"]:not(.model-selector__menu),
+[class*="__dropdown"]:not(.model-selector__menu) {
+  max-height: min(440px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

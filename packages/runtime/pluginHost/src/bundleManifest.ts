@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -21,7 +21,7 @@ export interface BundleManifest {
   dir: string;
   field: BundleManifestField;
 
-  manifestField?: "ninide" | "dsh";
+  manifestField?: "app" | "dsh";
 }
 
 export interface ReadBundleManifestOptions {
@@ -33,7 +33,7 @@ export interface ReadBundleManifestOptions {
   scope?: Record<string, unknown>;
 }
 
-const MANIFEST_FIELDS = ["ninide", "dsh"] as const;
+const MANIFEST_FIELDS = ["app", "dsh"] as const;
 
 export async function readBundleManifest(
   specifier: string,
@@ -71,7 +71,7 @@ export async function readBundleManifest(
     specifier,
     dir: dirname(pkgPath),
     field: bundle,
-    manifestField: (chosenField as "ninide" | "dsh") ?? "ninide",
+    manifestField: (chosenField as "app" | "dsh") ?? "app",
   };
 }
 
@@ -84,9 +84,9 @@ export async function manifestToBundle(
     const { isAbsolute, resolve } = await import("node:path");
     const patchPath = isAbsolute(field.patch) ? field.patch : resolve(dir, field.patch);
     const source = await (options.patchLoader ?? (await defaultPatchLoader()))(patchPath);
-    const { parseCordisPatch, patchRowsToNinIDE } = await import("./yamlPatch");
+    const { parseCordisPatch, patchRowsToApp } = await import("./yamlPatch");
     const parsed = parseCordisPatch(source);
-    const layers = parsed.layers.map((layer) => patchRowsToNinIDE(layer.rows, {
+    const layers = parsed.layers.map((layer) => patchRowsToApp(layer.rows, {
       ...(field.scope ?? {}),
       ...(options.scope ?? {}),
     })) as PluginPatch[][];

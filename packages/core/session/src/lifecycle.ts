@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash } from "node:crypto";
 
-export const NINIDE_LIFECYCLE_CUSTOM_TYPE = "ninide/lifecycle";
+export const APP_LIFECYCLE_CUSTOM_TYPE = "app/lifecycle";
 
-export type NinIDELifecycleOperation = "agent-setup" | "agent-lease" | "rpc";
-export type NinIDELifecyclePhase =
+export type AppLifecycleOperation = "agent-setup" | "agent-lease" | "rpc";
+export type AppLifecyclePhase =
   | "begin"
   | "commit"
   | "rollback"
@@ -19,10 +19,10 @@ export type NinIDELifecyclePhase =
   | "resolve"
   | "uncertain";
 
-export type NinIDELifecycleEvent = {
+export type AppLifecycleEvent = {
   version: 1;
-  operation: NinIDELifecycleOperation;
-  phase: NinIDELifecyclePhase;
+  operation: AppLifecycleOperation;
+  phase: AppLifecyclePhase;
   revision: number;
   timestamp: number;
   agentId?: string;
@@ -45,8 +45,8 @@ export function hashLifecycleSecret(value: string): string {
 }
 
 export function lifecycleEvent(
-  event: Omit<NinIDELifecycleEvent, "version" | "timestamp"> & { timestamp?: number },
-): NinIDELifecycleEvent {
+  event: Omit<AppLifecycleEvent, "version" | "timestamp"> & { timestamp?: number },
+): AppLifecycleEvent {
   return {
     version: 1,
     timestamp: event.timestamp ?? Date.now(),
@@ -54,7 +54,7 @@ export function lifecycleEvent(
   };
 }
 
-export function lifecycleEntry(event: NinIDELifecycleEvent): { version: 1; event: NinIDELifecycleEvent } {
+export function lifecycleEntry(event: AppLifecycleEvent): { version: 1; event: AppLifecycleEvent } {
   return { version: 1, event };
 }
 
@@ -63,7 +63,7 @@ export function lifecycleRevisionFromEntries(entries: readonly unknown[]): numbe
   for (const entry of entries) {
     if (!entry || typeof entry !== "object" || (entry as { type?: unknown }).type !== "custom") continue;
     const custom = entry as { customType?: unknown; data?: unknown };
-    if (custom.customType !== NINIDE_LIFECYCLE_CUSTOM_TYPE || !custom.data || typeof custom.data !== "object") continue;
+    if (custom.customType !== APP_LIFECYCLE_CUSTOM_TYPE || !custom.data || typeof custom.data !== "object") continue;
     const event = (custom.data as { event?: unknown }).event;
     if (!event || typeof event !== "object") continue;
     const candidate = (event as { revision?: unknown }).revision;

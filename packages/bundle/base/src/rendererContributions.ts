@@ -1,11 +1,11 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis";
-import type { RendererContributionRegistry, RendererPlugin } from "@ninide/renderer-host";
-import { localize } from "@ninide/nls";
+import type { Context } from "@app/cordis";
+import type { RendererContributionRegistry, RendererPlugin } from "@app/renderer-host";
+import { localize } from "@app/nls";
 
 type ContributionKind = "project" | "message" | "settings" | "command";
 
@@ -31,7 +31,7 @@ function contributionPlugin(
 }
 
 export const rendererProjectCrossOrgDeliveriesPlugin: RendererPlugin & { id: string } =
-  contributionPlugin("ninide-project-cross-org-deliveries", "project", {
+  contributionPlugin("app-project-cross-org-deliveries", "project", {
     label: localize("contrib.project.crossOrg.label", "Cross-Org Deliveries"),
     description: localize("contrib.project.crossOrg.description", "Inspect Federated Room Grants, pending tasks, and audit events per project."),
     projectTab: "cross-org-deliveries",
@@ -42,7 +42,7 @@ export const rendererProjectCrossOrgDeliveriesPlugin: RendererPlugin & { id: str
   });
 
 export const rendererProjectWorkflowBlackboardPlugin: RendererPlugin & { id: string } =
-  contributionPlugin("ninide-project-workflow-blackboard", "project", {
+  contributionPlugin("app-project-workflow-blackboard", "project", {
     label: localize("contrib.project.blackboard.label", "Workflow Blackboard"),
     description: localize("contrib.project.blackboard.description", "Visualize multi-agent workflow topology, dependency edges, and Provider != Verifier checks."),
     projectTab: "workflow-blackboard",
@@ -53,7 +53,7 @@ export const rendererProjectWorkflowBlackboardPlugin: RendererPlugin & { id: str
   });
 
 export const rendererMessageDelegateToBuddyPlugin: RendererPlugin & { id: string } =
-  contributionPlugin("ninide-message-delegate-to-buddy", "message", {
+  contributionPlugin("app-message-delegate-to-buddy", "message", {
     label: localize("contrib.message.delegate.label", "Delegate to Agent"),
     description: localize("contrib.message.delegate.description", "Delegate this message as a TaskEnvelope preserving stable ID and summary without copying full prompt."),
     order: 600,
@@ -63,7 +63,7 @@ export const rendererMessageDelegateToBuddyPlugin: RendererPlugin & { id: string
   });
 
 export const rendererSettingsCollaborationPlugin: RendererPlugin & { id: string } =
-  contributionPlugin("ninide-settings-collaboration", "settings", {
+  contributionPlugin("app-settings-collaboration", "settings", {
     label: localize("contrib.settings.collaboration.label", "Collaboration & Agents"),
     description: localize("contrib.settings.collaboration.description", "View effectivePolicy, organization members, Federated Room Grants, and cross-org trust roots."),
     section: "collaboration",
@@ -74,7 +74,7 @@ export const rendererSettingsCollaborationPlugin: RendererPlugin & { id: string 
   });
 
 export const rendererCommandBuddyProposePlugin: RendererPlugin & { id: string } =
-  contributionPlugin("ninide-command-buddy-propose", "command", {
+  contributionPlugin("app-command-buddy-propose", "command", {
     label: "/buddy-propose",
     description: localize("contrib.command.buddyPropose.description", "Propose a personal / organization / network collaboration task."),
     command: "buddy-propose",
@@ -87,7 +87,7 @@ export const rendererCommandBuddyProposePlugin: RendererPlugin & { id: string } 
   });
 
 export const rendererCommandFederatedGrantPlugin: RendererPlugin & { id: string } =
-  contributionPlugin("ninide-command-federated-grant", "command", {
+  contributionPlugin("app-command-federated-grant", "command", {
     label: "/federated-grant",
     description: localize("contrib.command.federatedGrant.description", "Issue or revoke a Federated Room Grant (known_peer only; public relay not configured)."),
     command: "federated-grant",
@@ -99,7 +99,7 @@ export const rendererCommandFederatedGrantPlugin: RendererPlugin & { id: string 
     requiredTrust: "known_peer",
   });
 
-export const ninIDERendererContributionPluginIndex: ReadonlyMap<string, RendererPlugin> = new Map([
+export const appRendererContributionPluginIndex: ReadonlyMap<string, RendererPlugin> = new Map([
   [rendererProjectCrossOrgDeliveriesPlugin.name!, rendererProjectCrossOrgDeliveriesPlugin],
   [rendererProjectWorkflowBlackboardPlugin.name!, rendererProjectWorkflowBlackboardPlugin],
   [rendererMessageDelegateToBuddyPlugin.name!, rendererMessageDelegateToBuddyPlugin],

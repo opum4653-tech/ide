@@ -1,14 +1,14 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome } from "@ninide/storage";
+import { agentHome } from "@app/storage";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import type { Context } from "@ninide/cordis"
-import { NinIDEService } from "@ninide/cordis"
+import type { Context } from "@app/cordis"
+import { AppService } from "@app/cordis"
 
 export interface TeamMember {
 	id: string
@@ -16,6 +16,10 @@ export interface TeamMember {
 	model?: string
 	status: "idle" | "running" | "done" | "failed" | "cancelled"
 	output?: string
+	worktreePath?: string
+	branch?: string
+	totalTokens?: number
+	costUsd?: number
 	startedAt?: number
 	endedAt?: number
 }
@@ -44,10 +48,24 @@ export interface TeamMemberInput {
 	model?: string
 	schema?: unknown
 	persist?: boolean
+	forkedContext?: boolean
+	isolatedWorktree?: boolean
+}
+
+export interface TeamRunnerUsage {
+	input?: number
+	output?: number
+	cacheRead?: number
+	cacheWrite?: number
+	totalTokens?: number
+	cost?: { total?: number }
 }
 
 export interface TeamRunner {
-	runMember(input: TeamMemberInput, signal: AbortSignal): Promise<string | { text: string; sessionId?: string }>
+	runMember(
+		input: TeamMemberInput,
+		signal: AbortSignal,
+	): Promise<string | { text: string; sessionId?: string; worktreePath?: string; branch?: string; usage?: TeamRunnerUsage }>
 }
 
 export interface TeamTenantContext {
@@ -63,7 +81,7 @@ type TeamContext = {
 }
 
 function teamsFile(): string {
-	return join(agentHome(), "ninide-teams.json")
+	return join(agentHome(), "app-teams.json")
 }
 
 async function readTeams(file = teamsFile()): Promise<TeamsFile> {
@@ -80,7 +98,7 @@ async function readTeams(file = teamsFile()): Promise<TeamsFile> {
 	} catch (error) {
 		const backup = `${file}.corrupt-${Date.now()}`
 		await writeFile(backup, raw, { encoding: "utf8", mode: 0o600 }).catch(() => undefined)
-		throw new Error(`ninide-teams store is corrupt; a copy was preserved at ${backup} (${String(error)})`)
+		throw new Error(`app-teams store is corrupt; a copy was preserved at ${backup} (${String(error)})`)
 	}
 }
 
@@ -100,7 +118,7 @@ function uid(): string {
 	return Math.random().toString(36).slice(2, 10)
 }
 
-export class Team extends NinIDEService {
+export class Team extends AppService {
 	static provide = "team" as const
 	private readonly storageFile = teamsFile()
 	private readonly activeRuns = new Map<string, AbortController>()
@@ -134,7 +152,7 @@ export class Team extends NinIDEService {
 			createdAt: Date.now(),
 			members: Array.from({ length: memberCount }, (_, i) => ({
 				id: uid(),
-				role: ["planner", "explorer", "implementer", "reviewer", "tester"][i % 5],
+				role: ["researcher", "planner", "coder", "security", "reviewer", "tester"][i % 6],
 				status: "idle",
 			})),
 		}
@@ -151,14 +169,24 @@ export class Team extends NinIDEService {
 		const controller = new AbortController()
 		this.activeRuns.set(team.id, controller)
 		await this.updateTeam(team.id, (current) => ({ ...current, members: current.members.map((member) => ({ ...member, status: "running", startedAt: Date.now() })), status: "active" }), team.tenantId)
+		let aggregatedTokens = 0
+		let aggregatedCostUsd = 0
 		await Promise.all(team.members.map(async (member) => {
 			try {
-				const output = await runner.runMember({ tenantId: team.tenantId, teamId: team.id, memberId: member.id, role: member.role, goal: team.goal }, controller.signal)
+				const output = await runner.runMember({ tenantId: team.tenantId, teamId: team.id, memberId: member.id, role: member.role, goal: team.goal, forkedContext: true }, controller.signal)
 				const text = typeof output === "string" ? output : output.text
+				const extra = typeof output === "string" ? {} : {
+					...(output.worktreePath ? { worktreePath: output.worktreePath } : {}),
+					...(output.branch ? { branch: output.branch } : {}),
+					...(output.usage?.totalTokens !== undefined ? { totalTokens: output.usage.totalTokens } : {}),
+					...(output.usage?.cost?.total !== undefined ? { costUsd: output.usage.cost.total } : {}),
+				}
+				if (typeof extra.totalTokens === "number") aggregatedTokens += extra.totalTokens
+				if (typeof extra.costUsd === "number") aggregatedCostUsd += extra.costUsd
 
 				await this.updateMember(team.id, member.id, controller.signal.aborted
-					? { status: "cancelled", output: text, endedAt: Date.now() }
-					: { status: "done", output: text, endedAt: Date.now() }, team.tenantId)
+					? { status: "cancelled", output: text, endedAt: Date.now(), ...extra }
+					: { status: "done", output: text, endedAt: Date.now(), ...extra }, team.tenantId)
 			} catch (error) {
 				await this.updateMember(team.id, member.id, controller.signal.aborted
 					? { status: "cancelled", output: "", endedAt: Date.now() }
@@ -169,7 +197,7 @@ export class Team extends NinIDEService {
 			await this.updateTeam(team.id, (current) => ({ ...current, status: current.members.every((member) => member.status === "done") ? "completed" : "failed" }), team.tenantId)
 		}
 		this.activeRuns.delete(team.id)
-		this.ctx.emit("team/finished", { id: team.id, cancelled: controller.signal.aborted })
+		this.ctx.emit("team/finished", { id: team.id, cancelled: controller.signal.aborted, totalTokens: aggregatedTokens, costUsd: aggregatedCostUsd })
 	}
 
 	private async updateTeam(teamId: string, update: (team: TeamRecord) => TeamRecord, expectedTenantId?: string): Promise<void> {
@@ -236,11 +264,11 @@ export class Team extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Events {
 		"team/created"(payload: { id: string; memberCount: number }): void
 		"team/deleted"(payload: { id: string }): void
-		"team/finished"(payload: { id: string; cancelled: boolean }): void
+		"team/finished"(payload: { id: string; cancelled: boolean; totalTokens?: number; costUsd?: number }): void
 		"team/member-updated"(payload: { teamId: string; memberId: string; patch: Partial<TeamMember> }): void
 		"team/cleanup"(payload: Record<string, never>): void
 	}

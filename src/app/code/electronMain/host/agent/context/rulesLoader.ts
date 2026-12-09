@@ -1,0 +1,158 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { minimatch } from "minimatch";
+import { product } from "@app/product";
+import { rulesDir as getGlobalRulesDir } from "@app/storage";
+import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
+
+export interface ScopedRuleDoc {
+  source: string;
+  globs: string[];
+  body: string;
+}
+
+const MAX_RULE_CHARS = 16_000;
+
+function parseRuleFrontmatter(raw: string): { globs: string[]; body: string } {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(raw);
+  if (!m) return { globs: [], body: raw.trim() };
+  const fm = m[1] ?? "";
+  const body = (m[2] ?? "").trim();
+  const globs: string[] = [];
+  for (const line of fm.split(/\r?\n/)) {
+    const gMatch = /^\s*globs?\s*:\s*(.+)$/.exec(line);
+    if (gMatch) {
+      const val = gMatch[1]!.trim().replace(/^\[|\]$/g, "");
+      for (const item of val.split(",")) {
+        const clean = item.trim().replace(/^["']|["']$/g, "");
+        if (clean) globs.push(clean);
+      }
+    }
+  }
+  return { globs, body };
+}
+
+function isPathInsideBase(baseCwd: string, candidatePath: string): boolean {
+  const normBase = resolve(baseCwd);
+  const normCand = isAbsolute(candidatePath) ? resolve(candidatePath) : resolve(normBase, candidatePath);
+  const rel = relative(normBase, normCand);
+  if (!rel) return true;
+  if (rel === ".." || rel.startsWith(`..${sep}`) || rel.startsWith("../") || rel.startsWith("..\\")) {
+    return false;
+  }
+  return !isAbsolute(rel);
+}
+
+function collectNestedRuleDirs(baseCwd: string, activeFiles: readonly string[]): string[] {
+  const normBase = resolve(baseCwd);
+  const dirSet = new Set<string>();
+  for (const file of activeFiles) {
+    const trimmed = file.trim();
+    if (!trimmed || !isPathInsideBase(normBase, trimmed)) continue;
+    const absFile = isAbsolute(trimmed) ? resolve(trimmed) : resolve(normBase, trimmed);
+    const chain: string[] = [];
+    let cur = dirname(absFile);
+    while (cur !== normBase && isPathInsideBase(normBase, cur)) {
+      chain.unshift(cur);
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+    for (const dir of chain) dirSet.add(dir);
+  }
+  return [...dirSet];
+}
+
+async function appendRulesFromDirectory(
+  dir: string,
+  includeThirdParty: boolean,
+  seenFiles: Set<string>,
+  candidates: string[],
+): Promise<void> {
+  const directFiles = includeThirdParty
+    ? ["AGENTS.md", "CLAUDE.md", ".cursorrules", ".github/copilot-instructions.md"]
+    : ["AGENTS.md"];
+  for (const fileName of directFiles) {
+    const abs = resolve(join(dir, fileName));
+    if (existsSync(abs) && !seenFiles.has(abs)) {
+      seenFiles.add(abs);
+      candidates.push(abs);
+    }
+  }
+  const rulesDir = join(dir, product.dataFolderName, "rules");
+  if (existsSync(rulesDir)) {
+    const entries = await readdir(rulesDir, { withFileTypes: true }).catch(() => []);
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const e of entries) {
+      if (e.isFile() && /\.(md|mdc|txt)$/i.test(e.name)) {
+        const abs = resolve(join(rulesDir, e.name));
+        if (!seenFiles.has(abs)) {
+          seenFiles.add(abs);
+          candidates.push(abs);
+        }
+      }
+    }
+  }
+}
+
+export async function loadWorkspaceRules(baseCwd: string, activeFiles: readonly string[] = []): Promise<ScopedRuleDoc[]> {
+  const candidates: string[] = [];
+  const seenFiles = new Set<string>();
+  const includeThirdParty = getAgentRuntimeConfig().includeThirdPartyConfigs;
+
+  await appendRulesFromDirectory(resolve(baseCwd), includeThirdParty, seenFiles, candidates);
+  for (const nestedDir of collectNestedRuleDirs(baseCwd, activeFiles)) {
+    await appendRulesFromDirectory(nestedDir, includeThirdParty, seenFiles, candidates);
+  }
+  const globalRules = getGlobalRulesDir();
+  const { listMarketplaceRuleDirs } = await import("../../piResources/marketplacePlugins");
+  const pluginRuleDirs = await listMarketplaceRuleDirs(baseCwd).catch(() => []);
+  for (const ruleRoot of [globalRules, ...pluginRuleDirs]) {
+    if (existsSync(ruleRoot)) {
+      const entries = await readdir(ruleRoot, { withFileTypes: true }).catch(() => []);
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const e of entries) {
+        if (e.isFile() && /\.(md|mdc|txt)$/i.test(e.name)) {
+          const abs = resolve(join(ruleRoot, e.name));
+          if (!seenFiles.has(abs)) {
+            seenFiles.add(abs);
+            candidates.push(abs);
+          }
+        }
+      }
+    }
+  }
+
+  const normalizedFiles = activeFiles
+    .filter((f) => f.trim() && isPathInsideBase(baseCwd, f))
+    .map((f) => relative(resolve(baseCwd), isAbsolute(f) ? resolve(f) : resolve(baseCwd, f)).replace(/\\/g, "/"));
+  const docs: ScopedRuleDoc[] = [];
+  let totalChars = 0;
+
+  for (const file of candidates) {
+    if (totalChars >= MAX_RULE_CHARS) break;
+    const raw = await readFile(file, "utf8").catch(() => "");
+    if (!raw.trim()) continue;
+    const { globs, body } = parseRuleFrontmatter(raw);
+    if (globs.length > 0 && normalizedFiles.length > 0) {
+      const matched = normalizedFiles.some((rel) => globs.some((g) => minimatch(rel, g)));
+      if (!matched) continue;
+    }
+    const remaining = MAX_RULE_CHARS - totalChars;
+    const clipped = body.length > remaining ? `${body.slice(0, remaining)}\n... [truncated]` : body;
+    docs.push({
+      source: relative(baseCwd, file).replace(/\\/g, "/"),
+      globs,
+      body: clipped,
+    });
+    totalChars += clipped.length;
+  }
+
+  return docs;
+}

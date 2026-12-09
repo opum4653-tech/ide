@@ -1,9 +1,9 @@
 {
-  "schema": "ninide.plugin.v1",
-  "name": "@ninide/sample-plugin",
+  "schema": "app.plugin.v1",
+  "name": "@app/sample-plugin",
   "version": "0.15.0",
   "engines": {
-    "ninide": ">=0.15.0"
+    "app": ">=0.15.0"
   },
   "main": "./index.js",
   "pi": {

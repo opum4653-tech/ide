@@ -1,7 +1,0 @@
-{
-  "extends": "../../../../../build/tsconfigPackageBase.json",
-  "compilerOptions": {
-    "jsx": "react-jsx"
-  },
-  "include": ["src/**/*", "../assets.d.ts"]
-}

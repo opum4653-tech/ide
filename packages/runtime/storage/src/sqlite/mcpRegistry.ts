@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -21,7 +21,7 @@ export class McpRegistry {
   private storage?: Promise<OpenStorageResult>;
   constructor(private readonly databasePath: string) { }
   private async driver(): Promise<SqliteDriver> {
-    return (await (this.storage ??= openStorage({ filePath: this.databasePath, appVersion: "ninide-mcp-registry" }))).driver;
+    return (await (this.storage ??= openStorage({ filePath: this.databasePath, appVersion: "app-mcp-registry" }))).driver;
   }
   async upsert(record: McpRegistryRecord): Promise<void> {
     const driver = await this.driver();

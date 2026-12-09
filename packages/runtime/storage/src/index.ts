@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -15,7 +15,42 @@ export {
   type StorageTransaction,
   type MigrationResult,
 } from "./driver/contract";
-export { agentHome, agentPath, defaultAgentWorkspace, userAgentsHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs, resetPiAgentDirPinForTests } from "./paths";
+export {
+  agentHome,
+  agentPath,
+  aiTrackingDir,
+  commandsDir,
+  dataRoot,
+  defaultAgentWorkspace,
+  encodeProjectSlug,
+  extensionsDir,
+  isPiAgentDirPinnedByUs,
+  isProtectedDataPath,
+  pinPiAgentDirEnv,
+  plansDir,
+  pluginsDir,
+  projectDir,
+  projectsDir,
+  resetPiAgentDirPinForTests,
+  rulesDir,
+  sandboxDir,
+  skillsDir,
+  subagentsDir,
+  userAgentsHome,
+  vaultDir,
+} from "./paths";
+export { ensureDataLayoutSync } from "./layoutMigration";
+export { syncDefaultSkillsSync } from "./defaultSkills";
+export {
+  AiTrackingStore,
+  getAiTrackingStore,
+  resetAiTrackingStoreForTests,
+  type AiCodeHashInput,
+  type AiCodeSource,
+  type ConversationSummaryInput,
+  type ScoredCommitInput,
+  type VerificationRunInput,
+} from "./sqlite/aiTrackingStore";
 export { hashRedactedValue, redactStorageValue } from "./driver/redact";
 export { SqliteDriver, type JournalMode, type SqliteDriverOptions, type StorageHealthSnapshot } from "./sqlite/driver";
 export { closeStorage, openStorage, openStorageSync, type OpenStorageOptions, type OpenStorageResult, type OpenStorageSyncResult } from "./sqlite/openStorage";
@@ -70,3 +105,93 @@ export { TaskBootstrapStore, redactTaskSnapshot, type TaskBootstrapSnapshot } fr
 export { WorkspaceBootstrapStore, summarizeWorkspaceCatalog, type WorkspaceBootstrapSnapshot, type WorkspaceBootstrapSummary } from "./renderer/workspaceBootstrap";
 export { RendererStorageGateway, RendererStorageVersionConflictError, type RendererStorageValue } from "./renderer/storageGateway";
 export { errorCode, isMissingSource, legacySourceError } from "./adapters/legacyErrors";
+export { BRAIN_MIGRATIONS } from "./sqlite/brainMigrations";
+export {
+  applyStatePatch,
+  diffState,
+  patchState,
+  type StatePatchOp,
+} from "./sqlite/brainStatePatch";
+export {
+  isWorkflowCheckpointDue,
+  WORKFLOW_STATE_CHECKPOINT_PATCHES,
+  WorkflowJournalStore,
+  WorkflowRunFenceError,
+  type BrainWorkflowEntryInput,
+  type BrainWorkflowRunHeader,
+  type BrainWorkflowRunStatus,
+  type StoredBrainWorkflowRun,
+} from "./sqlite/workflowJournalStore";
+export {
+  ObservationalMemoryStore,
+  type BufferedObservationChunk,
+  type ObservationalMemoryFlags,
+  type ObservationalMemoryRecord,
+} from "./sqlite/observationalMemoryStore";
+export {
+  ThreadStateRevisionError,
+  ThreadStateStore,
+  type ThreadBranchRecord,
+  type ThreadStateEntry,
+} from "./sqlite/threadStateStore";
+export {
+  SignalQueueStore,
+  type BrainSignalCategory,
+  type BrainSignalStatus,
+  type StoredBrainSignal,
+} from "./sqlite/signalQueueStore";
+export {
+  BrainOpsStore,
+  type BrainBackgroundTaskRecord,
+  type BrainBackgroundTaskStatus,
+  type BrainScoreRecord,
+} from "./sqlite/brainOpsStore";
+export {
+  CodebaseIndexStore,
+  cosineSimilarity,
+  type ArchitectureGraphEdge,
+  type ArchitectureGraphNode,
+  type ArchitectureGraphSlice,
+  type ChunkEmbeddingStatus,
+  type CodebaseChunkHit,
+  type CodebaseChunkInput,
+  type CodebaseEdgeInput,
+  type CodebaseEdgeKind,
+  type CodebaseFileIndexBatchItem,
+  type CodebaseFileRecord,
+  type CodebaseFileStat,
+  type CodebaseSymbolHit,
+  type CodebaseSymbolInput,
+  type EmbeddingCompatibilityProfile,
+  type RankedRepoMapFileSummary,
+  type RankedRepoMapResult,
+  type RankedRepoMapSymbolSummary,
+  type SemanticQueryCoverage,
+} from "./sqlite/codebaseStore";
+export {
+  CodebaseDiscoveryStore,
+  type DiscoveryDirRecord,
+  type DiscoveryDirState,
+  type DiscoveryRunRecord,
+  type DiscoveryRunStatus,
+  type DualCoverageSummary,
+  type FileDiscoveryState,
+  type FileSearchState,
+  type FileSemanticState,
+  type FileStateInput,
+  type FileStateRecord,
+} from "./sqlite/discoveryStore";
+export {
+  KnowledgeGraphStore,
+  extractWikilinkRefs,
+  type KnowledgeEdgeRecord,
+  type KnowledgeNodeRecord,
+  type KnowledgeOrigin,
+  type MemoryVectorRecord,
+} from "./sqlite/knowledgeGraphStore";
+export {
+  RewindBlobStore,
+  computeContentSha256,
+  type RewindDecisionRow,
+  type RewindTurnEntryRecord,
+} from "./sqlite/rewindBlobStore";

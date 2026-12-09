@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -12,43 +12,43 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 
 const TIER_BY_PACKAGE = {
    
-  "@ninide/cordis": 0,
-  "@ninide/renderer-host": 0,
-  "@ninide/plugin-host": 0,
-  "@ninide/plugin-sdk": 0,
-  "@ninide/storage": 0,
-  "@ninide/logging-main": 0,
-  "@ninide/logging-renderer": 0,
-  "@ninide/logging-shared": 0,
-  "@ninide/shared-types": 0,
+  "@app/cordis": 0,
+  "@app/renderer-host": 0,
+  "@app/plugin-host": 0,
+  "@app/plugin-sdk": 0,
+  "@app/storage": 0,
+  "@app/logging-main": 0,
+  "@app/logging-renderer": 0,
+  "@app/logging-shared": 0,
+  "@app/shared-types": 0,
 
-  "@ninide/auth-casdoor": 1,
-  "@ninide/auth-permission": 1,
-  "@ninide/files-kb": 1,
-  "@ninide/team-team": 1,
-  "@ninide/collaboration-coordinator": 1,
-  "@ninide/collaboration-inbox": 1,
-  "@ninide/collaboration-evidence": 1,
-  "@ninide/collaboration-network": 1,
-  "@ninide/collaboration-policy": 1,
-  "@ninide/collaboration-protocol": 1,
-  "@ninide/collaboration-room": 1,
-  "@ninide/collaboration-task": 1,
-  "@ninide/fs-fs-local": 1,
-  "@ninide/capability-authorization": 1,
-  "@ninide/capability-calendar": 1,
-  "@ninide/capability-email": 1,
-  "@ninide/capability-mcp-client": 1,
-  "@ninide/capability-plan": 1,
-  "@ninide/capability-folder-trust": 1,
-  "@ninide/bundle-base": 1,
-  "@ninide/core-session": 1,
+  "@app/auth-casdoor": 1,
+  "@app/auth-permission": 1,
+  "@app/files-kb": 1,
+  "@app/team-team": 1,
+  "@app/collaboration-coordinator": 1,
+  "@app/collaboration-inbox": 1,
+  "@app/collaboration-evidence": 1,
+  "@app/collaboration-network": 1,
+  "@app/collaboration-policy": 1,
+  "@app/collaboration-protocol": 1,
+  "@app/collaboration-room": 1,
+  "@app/collaboration-task": 1,
+  "@app/fs-fs-local": 1,
+  "@app/capability-authorization": 1,
+  "@app/capability-calendar": 1,
+  "@app/capability-email": 1,
+  "@app/capability-mcp-client": 1,
+  "@app/capability-plan": 1,
+  "@app/capability-folder-trust": 1,
+  "@app/bundle-base": 1,
+  "@app/core-session": 1,
 
-  "@ninide/agent-rpc": 3,
-  "@ninide/platform": 3,
+  "@app/agent-rpc": 3,
+  "@app/platform": 3,
 };
 
-const uiDir = join(repoRoot, "src/ninide/workbench/contrib");
+const uiDir = join(repoRoot, "src/app/workbench/contrib");
 if (existsSync(uiDir)) {
   for (const ent of readdirSync(uiDir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
@@ -64,7 +64,7 @@ if (existsSync(uiDir)) {
 }
 
 function targetTier(specifier) {
-  const m = specifier.match(/^(@ninide\/[^/'"`]+)(?:\/(.+))?$/);
+  const m = specifier.match(/^(@app\/[^/'"`]+)(?:\/(.+))?$/);
   if (!m) return null;
   const pkg = m[1];
   const subpath = m[2];
@@ -97,10 +97,10 @@ function* walkSrc(dir) {
 function fileToPackage(file) {
   const m = file.match(/packages\/[^/]+\/([^/]+)\/src\//);
   if (m) {
-    return "@ninide/" + m[1].replace(/^ninide-/, "");
+    return "@app/" + m[1].replace(/^app-/, "");
   }
   if (file.includes("/apps/")) return null;
-  if (file.includes("/src/ninide/code/")) return null;
+  if (file.includes("/src/app/code/")) return null;
   if (file.includes("/src/")) return null;
   return null;
 }

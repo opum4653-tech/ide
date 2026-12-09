@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -24,7 +24,7 @@ export interface ApprovalCatalogOptions { databasePath: string; appVersion?: str
 export class ApprovalCatalog {
   private readonly storage: OpenStorageSyncResult;
   constructor(options: ApprovalCatalogOptions) {
-    this.storage = openStorageSync({ filePath: options.databasePath, appVersion: options.appVersion ?? "ninide-approval" });
+    this.storage = openStorageSync({ filePath: options.databasePath, appVersion: options.appVersion ?? "app-approval" });
   }
 
   list(): ApprovalCatalogRecord[] {

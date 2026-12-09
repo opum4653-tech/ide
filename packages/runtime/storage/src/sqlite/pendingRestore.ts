@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -147,7 +147,7 @@ export async function createStorageBackup(databasePath: string, destination?: st
   const { SqliteDriver } = await import("./driver");
   const { dirname: dir } = await import("node:path");
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const target = destination ?? join(dir(databasePath), "backups", `ninide-${stamp}.sqlite`);
+  const target = destination ?? join(dir(databasePath), "backups", `app-${stamp}.sqlite`);
   mkdirSync(dir(target), { recursive: true });
   const driver = new SqliteDriver({ filePath: databasePath });
   try {

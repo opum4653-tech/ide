@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -30,7 +30,7 @@ export class CollaborationContractStore<T extends CollaborationTaskContract = Co
   private readonly storage: OpenStorageSyncResult;
 
   constructor(private readonly options: CollaborationStateOptions) {
-    this.storage = openStorageSync({ filePath: options.databasePath, appVersion: options.appVersion ?? "ninide-collaboration-contracts" });
+    this.storage = openStorageSync({ filePath: options.databasePath, appVersion: options.appVersion ?? "app-collaboration-contracts" });
     try { this.importLegacyIfEmpty(); } catch (error) { this.storage.driver.close(); throw error; }
   }
 
@@ -104,7 +104,7 @@ export class CollaborationInboxCursorStore {
   private readonly storage: OpenStorageSyncResult;
 
   constructor(private readonly options: CollaborationStateOptions) {
-    this.storage = openStorageSync({ filePath: options.databasePath, appVersion: options.appVersion ?? "ninide-collaboration-cursors" });
+    this.storage = openStorageSync({ filePath: options.databasePath, appVersion: options.appVersion ?? "app-collaboration-cursors" });
     try { this.importLegacyIfEmpty(); } catch (error) { this.storage.driver.close(); throw error; }
   }
 

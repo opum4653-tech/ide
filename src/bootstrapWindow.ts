@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
  *  Copyright (c) Microsoft Corporation. All rights reserved.
- *  Adapted from VS Code's src/bootstrap-window.ts for NinIDE.
- *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/ninide/base/LICENSE.txt.
+ *  Adapted from VS Code's .
+ *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/app/base/LICENSE.txt.
  *--------------------------------------------------------------------------------------------*/
 
-import { getNLSLanguage, setNLSMessages } from "./ninide/nls";
+import { getNLSLanguage, setNLSMessages } from "./app/nls";
 
 export interface IWindowBootstrapOptions {
   readonly title?: string;

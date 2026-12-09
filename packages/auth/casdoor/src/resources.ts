@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -102,6 +102,7 @@ export interface CasdoorCommercialModelCatalogEntry {
 
 export interface CasdoorCommercialModelCatalog {
   group?: string;
+  baseUrl?: string;
   capabilitySource: "gateway-config" | "unconfigured";
   pricingSource: "gateway-pricing";
   generatedAt: string;
@@ -209,7 +210,7 @@ export interface CasdoorReconciliationBucket {
 }
 
 export interface CasdoorReconciliationReport {
-  source: "ninide-credit-ledger";
+  source: "app-credit-ledger";
   externalNewApiCostFetched: boolean;
   tenantId: string;
   walletId?: string;

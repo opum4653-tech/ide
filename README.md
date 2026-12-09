@@ -40,10 +40,11 @@ pnpm electron:dir:win
 
 ## Architecture
 
-- **Main Process**: `src/ninide/code/electronMain/` — Background orchestration, IPC, and workspace services.
-- **Preload**: `src/ninide/code/electronPreload/` — Typed IPC allowlist bridge.
-- **Renderer**: `src/ninide/workbench/browser/` + `contrib/` — React desktop UI, canvas, editor, and chat.
-- **Packages**: `packages/` — Modular workspace libraries under the `@ninide/*` scope.
+- **Main Process**: `src/app/code/electronMain/` — Unified Brain (`host/agent/brain/`), IPC, Browser engine, and workspace services.
+- **Preload**: `src/app/code/electronPreload/` — Typed IPC allowlist bridge.
+- **Renderer**: `src/app/workbench/browser/` + `src/app/workbench/contrib/` — React desktop UI, editor, split panes, and chat.
+- **Packages**: `packages/` — Modular workspace libraries under the `@app/*` scope.
+- **Documentation**: Start at [`docs/README.md`](./docs/README.md) and [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./docs/UNIFIED_BRAIN_A_TO_Z.md) (and read [`AGENTS.md`](./AGENTS.md) before coding).
 
 ## License
 

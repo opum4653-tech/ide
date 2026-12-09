@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis";
-import { parseCordisComposition, parseCordisPatch, patchRowsToNinIDE } from "./yamlPatch";
+import type { Context } from "@app/cordis";
+import { parseCordisComposition, parseCordisPatch, patchRowsToApp } from "./yamlPatch";
 import { manifestToBundle, readBundleManifest } from "./bundleManifest";
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -651,12 +651,12 @@ export class HarnessPluginLoader {
   }
 
   async loadCordisPatchLayers(
-    layers: readonly (readonly Parameters<typeof patchRowsToNinIDE>[0][number][])[],
+    layers: readonly (readonly Parameters<typeof patchRowsToApp>[0][number][])[],
     scope: Record<string, unknown> = {},
   ): Promise<void> {
 
     const expressionScope = { ...scope, ctx: this.context };
-    const converted = layers.map((layer) => patchRowsToNinIDE(layer, expressionScope)) as PluginPatch[][];
+    const converted = layers.map((layer) => patchRowsToApp(layer, expressionScope)) as PluginPatch[][];
     const current = [...this.entryStore.values()].filter((entry) => !entry.id.includes(":"));
     await this.mutate(() => this.reconcile(composePluginPatches(current, converted)));
   }
@@ -926,7 +926,7 @@ export class HarnessPluginLoader {
       } else {
         const key = `${name}:${label}`;
         const realm = this.isolateLabels.get(key) ?? (() => {
-          const value = Symbol(`ninide:${key}`);
+          const value = Symbol(`app:${key}`);
           this.isolateLabels.set(key, value);
           return value;
         })();
@@ -1113,7 +1113,7 @@ export {
 } from "./bundleManifest";
 export {
   parseCordisPatch,
-  patchRowsToNinIDE,
+  patchRowsToApp,
   type PatchEntry,
   type PatchInsertRow,
   type PatchUpdateRow,
@@ -1159,23 +1159,23 @@ export {
   type ExportCondition,
 } from "./exportTarget";
 export {
-  materializeNinIDEProfile,
-  ensureNinIDEProfile,
-  readNinIDEProfile,
+  materializeAppProfile,
+  ensureAppProfile,
+  readAppProfile,
   discoverPiPackagePaths,
   discoverPiPackageResources,
   discoverProfilePackagePaths,
-  resolveNinIDEProfileDir,
+  resolveAppProfileDir,
   resolvePackageFromAnchors,
-  NINIDE_PROFILE_PATCH_FILE,
-  NINIDE_PROFILES_DIR,
-  defaultNinIDEProfileHome,
-  type NinIDEProfile,
-  type NinIDEProfileManifest,
+  APP_PROFILE_PATCH_FILE,
+  APP_PROFILES_DIR,
+  defaultAppProfileHome,
+  type AppProfile,
+  type AppProfileManifest,
   type PiPackageManifest,
   type PiPackageResourcePaths,
-  type NinIDEPiExtensionSpec,
-  type NinIDEProfileOptions,
+  type AppPiExtensionSpec,
+  type AppProfileOptions,
 } from "./profile";
 export {
   parseRemoteCodec,
@@ -1198,9 +1198,9 @@ export * from "./pluginLifecycle";
 export {
   CAPABILITY_OWNERSHIP,
   CAPABILITY_TO_PLUGIN_ID as AUTHORITY_CAPABILITY_TO_PLUGIN_ID,
-  listNinIDEOwned,
+  listAppOwned,
   listPassthroughEligible,
-  ninidePluginForCapability,
+  appPluginForCapability,
   ownershipForCapability,
   piPluginForCapability,
   pluginIdForCapability as authorityPluginIdForCapability,
@@ -1224,25 +1224,25 @@ export {
 } from "./piPassthrough";
 
 export {
-  applyNinIDEPluginManifestPassthrough,
-  listNinIDEPluginManifestTracks,
-  ninidePluginManifestSchema,
-  NinIDEPluginManifestError,
+  applyAppPluginManifestPassthrough,
+  listAppPluginManifestTracks,
+  appPluginManifestSchema,
+  AppPluginManifestError,
   serializeCordisTrack,
   serializeHarnessTrack,
   serializePiTrack,
   serializeSlotTrack,
-  validateNinIDEPluginManifest,
-  type NinIDEPluginManifest,
-  type NinIDEPluginTrack,
-  type NinIDEPluginTrackConfig,
-  type NinIDEPluginTrackKind,
+  validateAppPluginManifest,
+  type AppPluginManifest,
+  type AppPluginTrack,
+  type AppPluginTrackConfig,
+  type AppPluginTrackKind,
   type SerializedCordisTrack,
   type SerializedHarnessTrack,
   type SerializedPiTrack,
   type SerializedSlotTrack,
   type SerializedTrack,
-} from "./ninidePluginManifest";
+} from "./appPluginManifest";
 
 export {
   loadSkills,

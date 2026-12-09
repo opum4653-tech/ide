@@ -1,9 +1,9 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export type HookDialect = "claude-code" | "codex" | "ninide";
+export type HookDialect = "claude-code" | "codex" | "app";
 
 export type HookPoint =
   | "session/start"
@@ -128,11 +128,11 @@ function matcherMatches(group: HookMatcherGroup, query: string, dialect: HookDia
   }
 }
 
-export function matchesHookMatcher(group: HookMatcherGroup, query = "", dialect: HookDialect = "ninide"): boolean {
+export function matchesHookMatcher(group: HookMatcherGroup, query = "", dialect: HookDialect = "app"): boolean {
   return matcherMatches(group, query, dialect);
 }
 
-export function parseHookConfig(raw: unknown, dialect: HookDialect = "ninide"): ParsedHookConfig {
+export function parseHookConfig(raw: unknown, dialect: HookDialect = "app"): ParsedHookConfig {
   const root = record(raw);
   const source = record(root?.hooks) ?? root;
   const events: Partial<Record<HookPoint, HookMatcherGroup[]>> = {};
@@ -154,7 +154,7 @@ export function parseHookConfig(raw: unknown, dialect: HookDialect = "ninide"): 
         continue;
       }
       const matcher = typeof group.matcher === "string" ? group.matcher : undefined;
-      if (matcher && dialect !== "ninide") {
+      if (matcher && dialect !== "app") {
         try { new RegExp(matcher); } catch {
           if (!(dialect === "claude-code" && /^[A-Za-z0-9_|]+$/u.test(matcher))) {
             diagnostics.push({ level: "warning", message: `invalid hook matcher '${matcher}'`, event: eventName, matcher });

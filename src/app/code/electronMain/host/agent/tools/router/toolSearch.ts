@@ -1,0 +1,206 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
+import { agentPermissionBridge } from "../../../bridges/agentPermissionBridge";
+import { registerGuardedTool } from "../toolSafety";
+import {
+  coreToolsForMode,
+  DOMAIN_PACKS,
+  filterToolsForMode,
+  normalizeAgentMode,
+  type AgentExecutionMode,
+} from "./catalog";
+
+const SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
+  image: ["viewimage", "screenshot", "png", "jpeg", "vision", "chart"],
+  screenshot: ["viewimage", "browseragent", "image"],
+  diff: ["comparefiles", "fsdiff", "scmchanges", "git_diff"],
+  compare: ["comparefiles", "fsdiff"],
+  symbol: ["workspacesymbols", "astdef", "astrefs", "astoutline"],
+  notebook: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput", "ipynb"],
+  ipynb: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput"],
+  jupyter: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput"],
+  task: ["tasklist", "taskcreate", "taskrun", "taskoutput", "taskset"],
+  github: ["githubrepo", "gitremote"],
+  remote: ["githubrepo", "gitremote"],
+  question: ["askquestions"],
+  ask: ["askquestions", "switchagent"],
+  editor: ["openeditors"],
+  tab: ["openeditors"],
+  terminal: ["terminalselection", "terminallastcommand", "ptyspawn", "bgstart"],
+  scaffold: ["projectsetupinfo", "newworkspace"],
+  plugin: ["plugininstall", "idecommand"],
+  memory: ["memory", "memoryresolveuri", "memory_save", "memory_recall"],
+  mkdir: ["dircreate"],
+  folder: ["dircreate", "fstree"],
+};
+
+const STALE_EVICT_TURNS = 8;
+
+export interface RouterState {
+  activatedTools: Map<string, number>;
+  lastMode: AgentExecutionMode;
+  turnCount: number;
+}
+
+export function scoreToolRelevance(tool: ToolInfo, query: string): number {
+  const nameLower = tool.name.toLowerCase();
+  const descLower = (tool.description ?? "").toLowerCase();
+  const terms = query.toLowerCase().split(/[\s,/_-]+/).filter((t) => t.length > 1);
+  if (terms.length === 0) return 1;
+
+  let score = 0;
+  for (const term of terms) {
+    if (nameLower === term) score += 12;
+    else if (nameLower.includes(term)) score += 6;
+    if (descLower.includes(term)) score += 3;
+    const aliases = SYNONYM_MAP[term];
+    if (aliases && aliases.some((a) => nameLower.includes(a) || descLower.includes(a))) {
+      score += 4;
+    }
+  }
+  return score;
+}
+
+export function createRouterController(pi: ExtensionAPI) {
+  const state: RouterState = {
+    activatedTools: new Map<string, number>(),
+    lastMode: "agent",
+    turnCount: 0,
+  };
+
+  function safeAllTools(): ToolInfo[] {
+    return typeof pi.getAllTools === "function" ? pi.getAllTools() : [];
+  }
+
+  function applyModeToolset(mode: AgentExecutionMode): string[] {
+    if (mode !== state.lastMode) {
+      state.lastMode = mode;
+    }
+    const available = new Set(safeAllTools().map((t) => t.name));
+    const core = coreToolsForMode(mode);
+    const merged = filterToolsForMode([...core, ...state.activatedTools.keys()], mode);
+    const valid = [...new Set(merged)].filter((name) => available.size === 0 || available.has(name));
+    if (typeof pi.setActiveTools === "function" && valid.length > 0) {
+      pi.setActiveTools(valid);
+    }
+    return valid;
+  }
+
+  async function readModeAndSync(): Promise<AgentExecutionMode> {
+    let rawMode: unknown;
+    try {
+      rawMode = await agentPermissionBridge.readMode();
+    } catch {
+      rawMode = "agent";
+    }
+    const mode = normalizeAgentMode(rawMode);
+    applyModeToolset(mode);
+    return mode;
+  }
+
+  registerGuardedTool(pi, {
+    name: "toolSearch",
+    label: "Search & activate specialized tools",
+    description:
+      "Search all specialized tools/packs (fs, ast, ide, git, terminal, toolchain, notebook, debug, browser, data, workflow, orchestration, web, memory, mcp) with keyword/synonym relevance and activate matches for the next turn.",
+    access: "readonly",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Keyword, tool capability, or natural language need" },
+        pack: {
+          type: "string",
+          description: "Optional pack name: fs, ast, ide, git, terminal, toolchain, notebook, debug, browser, data, workflow, orchestration, web, memory, mcp",
+        },
+        activate: { type: "boolean", description: "Activate matched tools immediately for the next turn (default true)" },
+      },
+    },
+    execute: async (_id, params) => {
+      const mode = await readModeAndSync();
+      const query = typeof params.query === "string" ? params.query.trim() : "";
+      const pack = typeof params.pack === "string" ? params.pack.trim().toLowerCase() : "";
+      const shouldActivate = params.activate === undefined ? true : Boolean(params.activate);
+
+      const all = safeAllTools();
+      const packSet = pack && DOMAIN_PACKS[pack] ? new Set(DOMAIN_PACKS[pack]) : null;
+      const scored = all
+        .filter((tool) => {
+          if (pack === "mcp" && !tool.name.startsWith("mcp")) return false;
+          if (packSet && !packSet.has(tool.name)) return false;
+          return true;
+        })
+        .map((tool) => ({ tool, score: query ? scoreToolRelevance(tool, query) : 1 }))
+        .filter((item) => !query || item.score > 0)
+        .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name));
+
+      const matches = scored.map((s) => s.tool);
+      const topScore = scored[0]?.score ?? 0;
+      const activationCandidates =
+        !query && !pack
+          ? []
+          : query && topScore >= 6
+            ? scored
+                .filter((s) => s.score >= Math.max(3, Math.floor(topScore * 0.4)))
+                .map((s) => s.tool.name)
+            : matches.map((m) => m.name);
+      const allowedForMode = filterToolsForMode([...new Set(activationCandidates)], mode);
+      if (shouldActivate && allowedForMode.length > 0) {
+        for (const name of allowedForMode) {
+          state.activatedTools.set(name, state.turnCount);
+        }
+        applyModeToolset(mode);
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                mode,
+                availablePacks: Object.keys(DOMAIN_PACKS),
+                matchedCount: matches.length,
+                activated: shouldActivate ? allowedForMode : [],
+                tools: (!query && !pack ? [] : matches).map((t) => ({
+                  name: t.name,
+                  description: (t.description ?? "").slice(0, 140),
+                })),
+              },
+              null,
+              2,
+            ),
+          },
+        ],
+        details: { ok: true, mode, matchedCount: matches.length, activated: allowedForMode },
+      };
+    },
+  });
+
+  pi.on("tool_call", (event) => {
+    const toolName = String((event as { toolName?: string }).toolName ?? "");
+    if (toolName && state.activatedTools.has(toolName)) {
+      state.activatedTools.set(toolName, state.turnCount);
+    }
+  });
+
+  pi.on("session_start", async () => {
+    await readModeAndSync();
+  });
+
+  pi.on("before_agent_start", async () => {
+    state.turnCount += 1;
+    for (const [name, lastUsedTurn] of state.activatedTools) {
+      if (state.turnCount - lastUsedTurn > STALE_EVICT_TURNS) {
+        state.activatedTools.delete(name);
+      }
+    }
+    await readModeAndSync();
+    return undefined;
+  });
+
+  return { state, applyModeToolset, readModeAndSync };
+}

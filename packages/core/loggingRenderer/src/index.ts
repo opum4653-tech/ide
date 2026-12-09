@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { Logger, type ISettingsParam } from "tslog";
-import { generateTraceId, isLogLevel, type LogContext, type LogLevel } from "@ninide/logging-shared";
+import { generateTraceId, isLogLevel, type LogContext, type LogLevel } from "@app/logging-shared";
 
 export type { LogContext, LogLevel };
 const levelValues: Record<LogLevel, number> = { trace: 0, debug: 1, info: 2, warn: 3, error: 4, fatal: 5 };
@@ -47,7 +47,7 @@ function create(scope: string, context: LogContext, level: LogLevel, devMode: bo
 export function createRendererLogger(options: { name?: string; level?: LogLevel; devMode?: boolean; baseContext?: LogContext } = {}): RendererLogger {
   const level = options.level && isLogLevel(options.level) ? options.level : "info";
   const devMode = options.devMode ?? (typeof process !== "undefined" && process.env.NODE_ENV !== "production");
-  return create(options.name ?? "ninide-renderer", options.baseContext ?? {}, level, devMode);
+  return create(options.name ?? "app-renderer", options.baseContext ?? {}, level, devMode);
 }
 
 export function withContext(logger: RendererLogger, context: LogContext): RendererLogger { return logger.child(context); }

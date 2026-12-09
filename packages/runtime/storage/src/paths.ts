@@ -1,16 +1,25 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { product } from "@app/product";
+
+export function dataRoot(): string {
+  const override = process.env.APP_AGENT_DIR ?? process.env.PI_CODING_AGENT_DIR;
+  if (override && override.trim()) {
+    return dirname(resolve(override.trim()));
+  }
+  return join(process.env.PI_HOME ?? homedir(), product.dataFolderName);
+}
 
 export function agentHome(): string {
   return (
-    process.env.NINIDE_AGENT_DIR ??
+    process.env.APP_AGENT_DIR ??
     process.env.PI_CODING_AGENT_DIR ??
-    join(process.env.PI_HOME ?? homedir(), ".ninide", "agent")
+    join(process.env.PI_HOME ?? homedir(), product.dataFolderName, "runtime")
   );
 }
 
@@ -18,16 +27,89 @@ export function agentPath(...segments: string[]): string {
   return join(agentHome(), ...segments);
 }
 
+export function vaultDir(): string {
+  return join(dataRoot(), "vault");
+}
+
+export function aiTrackingDir(): string {
+  return join(dataRoot(), "ai-tracking");
+}
+
+export function plansDir(): string {
+  return join(dataRoot(), "plans");
+}
+
+export function pluginsDir(): string {
+  return join(dataRoot(), "plugins");
+}
+
+export function extensionsDir(): string {
+  return join(dataRoot(), "extensions");
+}
+
+export function commandsDir(): string {
+  return join(dataRoot(), "commands");
+}
+
+export function rulesDir(): string {
+  return join(dataRoot(), "rules");
+}
+
+export function skillsDir(): string {
+  return join(dataRoot(), "skills");
+}
+
+export function subagentsDir(): string {
+  return join(dataRoot(), "subagents");
+}
+
+export function sandboxDir(...segments: string[]): string {
+  return join(dataRoot(), "sandbox", ...segments);
+}
+
+export function projectsDir(): string {
+  return join(dataRoot(), "projects");
+}
+
+export function encodeProjectSlug(cwd: string): string {
+  return resolve(cwd).replace(/^[/\\]/, "").replace(/[\\/:]/g, "-");
+}
+
+export function projectDir(cwd: string, ...segments: string[]): string {
+  return join(projectsDir(), encodeProjectSlug(cwd), ...segments);
+}
+
 export function defaultAgentWorkspace(): string {
-  const override = process.env.NINIDE_DEFAULT_WORKSPACE?.trim();
+  const override = process.env.APP_DEFAULT_WORKSPACE?.trim();
   return override || join(agentHome(), "workspace");
 }
 
 export function userAgentsHome(): string {
   return (
-    process.env.NINIDE_USER_AGENTS_DIR
+    process.env.APP_USER_AGENTS_DIR
     ?? join(agentHome(), "..", "agents")
   );
+}
+
+function isInsideDir(root: string, candidate: string): boolean {
+  const rel = relative(resolve(root), resolve(candidate));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+const PROTECTED_BASENAME_RE =
+  /^(auth\.json|app-harness-token|app-harness-resume-token|.*\.pem|.*\.sqlite(?:-(?:wal|shm))?)$/i;
+
+/**
+ * Returns true if `candidate` targets protected credentials, tokens, private keys,
+ * or raw SQLite databases inside the application data directory.
+ */
+export function isProtectedDataPath(candidate: string): boolean {
+  if (!candidate || typeof candidate !== "string") return false;
+  const resolved = resolve(candidate);
+  if (isInsideDir(vaultDir(), resolved)) return true;
+  if (!isInsideDir(dataRoot(), resolved)) return false;
+  const base = resolved.split(/[\\/]/).pop() ?? "";
+  return PROTECTED_BASENAME_RE.test(base);
 }
 
 let pinnedByUs = false;

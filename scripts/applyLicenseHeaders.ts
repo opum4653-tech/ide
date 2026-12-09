@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const HEADER = [
   "/*---------------------------------------------------------------------------------------------",
-  " *  Copyright (c) NinIDE Corporation. All rights reserved.",
+  " *  Copyright (c) App Contributors. All rights reserved.",
   " *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.",
   " *--------------------------------------------------------------------------------------------*/",
 ].join("\n");
@@ -64,14 +64,14 @@ function processFile(filePath) {
     }
   }
 
-  // Remove any existing NinIDE header to keep updates idempotent
+  // Remove any existing App header to keep updates idempotent
   const hasUpstreamCopyright =
-    /Copyright\s*\(c\)\s+(?!NinIDE\b)[^\n]+/i.test(body.slice(0, 600));
+    /Copyright\s*\(c\)\s+(?!App\b)[^\n]+/i.test(body.slice(0, 600));
 
   if (!hasUpstreamCopyright) {
     body = body.replace(
       /^\s*\/\*-{10,}\n(?:\s*\*[^\n]*\n)*?\s*\*-{10,}\*\/\s*\n?/,
-      (block) => (/NinIDE Corporation/i.test(block) ? "" : block),
+      (block) => (/App Corporation/i.test(block) ? "" : block),
     );
   }
 

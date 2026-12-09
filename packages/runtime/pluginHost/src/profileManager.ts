@@ -1,16 +1,16 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome } from "@ninide/storage";
+import { agentHome } from "@app/storage";
 import { cp, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import crossSpawn from "cross-spawn";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { homedir as osHomedir } from "node:os";
-import { NINIDE_PROFILES_DIR, readNinIDEProfile, type NinIDEProfile, type NinIDEProfileManifest, type NinIDEProfileOptions, type NinIDEPiExtensionSpec } from "./profile";
+import { APP_PROFILES_DIR, readAppProfile, type AppProfile, type AppProfileManifest, type AppProfileOptions, type AppPiExtensionSpec } from "./profile";
 import { hasRuntimePackageExport, RUNTIME_EXPORT_CONDITIONS } from "./exportTarget";
 import { createUnifiedPluginManifest, type UnifiedPluginManifest } from "./pluginManifest";
 
@@ -51,8 +51,8 @@ export interface ProfileDependencyDiagnostic {
   message: string;
 }
 
-export interface ProfilePackageOptions extends NinIDEProfileOptions {
-  profile?: NinIDEProfile;
+export interface ProfilePackageOptions extends AppProfileOptions {
+  profile?: AppProfile;
   packageManager?: ProfilePackageManager;
 }
 
@@ -167,20 +167,20 @@ function packageName(value: unknown): string {
   return value;
 }
 
-function packageTarget(profile: NinIDEProfile, name: string): string {
+function packageTarget(profile: AppProfile, name: string): string {
   const parts = packageName(name).split("/");
   return join(profile.dir, "node_modules", ...parts);
 }
 
-async function profileFor(options: ProfilePackageOptions): Promise<NinIDEProfile> {
-  return options.profile ?? readNinIDEProfile(options);
+async function profileFor(options: ProfilePackageOptions): Promise<AppProfile> {
+  return options.profile ?? readAppProfile(options);
 }
 
 function packageManagerFor(options: ProfilePackageOptions): ProfilePackageManager {
   return options.packageManager ?? defaultProfilePackageManager;
 }
 
-function directProfileDependencyNames(manifest: NinIDEProfileManifest): string[] {
+function directProfileDependencyNames(manifest: AppProfileManifest): string[] {
   return [...new Set([
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.optionalDependencies ?? {}),
@@ -232,7 +232,7 @@ async function readManifest(path: string): Promise<Record<string, unknown>> {
 }
 
 async function managedDependencyFor(
-  profile: NinIDEProfile,
+  profile: AppProfile,
   requestedName: string,
 ): Promise<{ name: string; requested: string } | undefined> {
   const manifest = profile.manifest;
@@ -441,7 +441,7 @@ async function dependencyDiagnostics(
   return diagnostics;
 }
 
-function dependencyAnchors(profile: NinIDEProfile, options: ProfilePackageOptions): string[] {
+function dependencyAnchors(profile: AppProfile, options: ProfilePackageOptions): string[] {
   return [...new Set([profile.packageJson, ...(options.anchors ?? [])])];
 }
 
@@ -485,14 +485,14 @@ async function materializeDependencyClosure(
 
 function isBundleManifest(manifest: Record<string, unknown>): boolean {
   const dsh = manifest.dsh as Record<string, unknown> | undefined;
-  const ninide = manifest.ninide as Record<string, unknown> | undefined;
-  return Boolean(dsh?.bundle || ninide?.bundle);
+  const app = manifest.app as Record<string, unknown> | undefined;
+  return Boolean(dsh?.bundle || app?.bundle);
 }
 
 function hasClient(manifest: Record<string, unknown>): boolean {
   const dsh = manifest.dsh as Record<string, unknown> | undefined;
-  const ninide = manifest.ninide as Record<string, unknown> | undefined;
-  return Boolean(dsh?.client || ninide?.client);
+  const app = manifest.app as Record<string, unknown> | undefined;
+  return Boolean(dsh?.client || app?.client);
 }
 
 function hasPiManifest(manifest: Record<string, unknown>): boolean {
@@ -611,18 +611,18 @@ export async function listProfilePackages(options: ProfilePackageOptions): Promi
   return result.sort((left, right) => left.name.localeCompare(right.name));
 }
 
-async function updateProfileBundles(profile: NinIDEProfile, name: string, present: boolean): Promise<void> {
-  const manifest = JSON.parse(await readFile(profile.packageJson, "utf8")) as NinIDEProfileManifest;
+async function updateProfileBundles(profile: AppProfile, name: string, present: boolean): Promise<void> {
+  const manifest = JSON.parse(await readFile(profile.packageJson, "utf8")) as AppProfileManifest;
   const current = new Set<string>([
-    ...(manifest.ninide?.profile?.bundles ?? []),
+    ...(manifest.app?.profile?.bundles ?? []),
     ...(manifest.dsh?.profile?.bundles ?? []),
   ]);
   if (present) current.add(name);
   else current.delete(name);
   const bundles = [...current];
-  const next: NinIDEProfileManifest = {
+  const next: AppProfileManifest = {
     ...manifest,
-    ninide: { ...(manifest.ninide ?? {}), profile: { ...(manifest.ninide?.profile ?? {}), bundles } },
+    app: { ...(manifest.app ?? {}), profile: { ...(manifest.app?.profile ?? {}), bundles } },
     dsh: { ...(manifest.dsh ?? {}), profile: { ...(manifest.dsh?.profile ?? {}), bundles } },
   };
   const temporary = `${profile.packageJson}.${process.pid}.${Date.now()}.tmp`;
@@ -631,17 +631,17 @@ async function updateProfileBundles(profile: NinIDEProfile, name: string, presen
 }
 
 export async function updateProfileExtensions(
-  profile: NinIDEProfile,
-  spec: NinIDEPiExtensionSpec | { id: string; source?: string; enabled?: boolean; config?: Record<string, unknown>; passthrough?: boolean },
+  profile: AppProfile,
+  spec: AppPiExtensionSpec | { id: string; source?: string; enabled?: boolean; config?: Record<string, unknown>; passthrough?: boolean },
   present: boolean,
 ): Promise<void> {
-  const manifest = JSON.parse(await readFile(profile.packageJson, "utf8")) as NinIDEProfileManifest;
-  const current: Array<NinIDEPiExtensionSpec | { id: string; source?: string; enabled?: boolean }> = [
-    ...(manifest.ninide?.profile?.piExtensions ?? []),
+  const manifest = JSON.parse(await readFile(profile.packageJson, "utf8")) as AppProfileManifest;
+  const current: Array<AppPiExtensionSpec | { id: string; source?: string; enabled?: boolean }> = [
+    ...(manifest.app?.profile?.piExtensions ?? []),
     ...(manifest.dsh?.profile?.piExtensions ?? []),
   ];
    
-  const deduped = new Map<string, NinIDEPiExtensionSpec | { id: string; source?: string; enabled?: boolean }>();
+  const deduped = new Map<string, AppPiExtensionSpec | { id: string; source?: string; enabled?: boolean }>();
   for (const entry of current) {
     if (!entry?.id) continue;
     deduped.set(entry.id, { ...deduped.get(entry.id), ...entry });
@@ -652,9 +652,9 @@ export async function updateProfileExtensions(
     deduped.delete(spec.id);
   }
   const piExtensions = [...deduped.values()];
-  const next: NinIDEProfileManifest = {
+  const next: AppProfileManifest = {
     ...manifest,
-    ninide: { ...(manifest.ninide ?? {}), profile: { ...(manifest.ninide?.profile ?? {}), piExtensions } },
+    app: { ...(manifest.app ?? {}), profile: { ...(manifest.app?.profile ?? {}), piExtensions } },
     dsh: { ...(manifest.dsh ?? {}), profile: { ...(manifest.dsh?.profile ?? {}), piExtensions } },
   };
   const temporary = `${profile.packageJson}.${process.pid}.${Date.now()}.tmp`;
@@ -668,7 +668,7 @@ export async function installProfilePackage(options: ProfilePackageOptions, sour
   if (!source) {
     const manager = packageManagerFor(options);
     const before = await readFile(profile.packageJson, "utf8");
-    const beforeManifest = JSON.parse(before) as NinIDEProfileManifest;
+    const beforeManifest = JSON.parse(before) as AppProfileManifest;
     const lockfile = join(profile.dir, "pnpm-lock.yaml");
     const lockfileBefore = await readOptionalFile(lockfile);
     let installedName: string | undefined = packageNameFromSpecifier(sourcePath);
@@ -677,7 +677,7 @@ export async function installProfilePackage(options: ProfilePackageOptions, sour
     }
     try {
       await manager.install(profile.dir, sourcePath);
-      const refreshed = await readNinIDEProfile({ ...options, profileDir: profile.dir });
+      const refreshed = await readAppProfile({ ...options, profileDir: profile.dir });
       const candidates = directProfileDependencyNames(refreshed.manifest)
         .filter((name) => !beforeManifest.dependencies?.[name] && !beforeManifest.optionalDependencies?.[name] || name === installedName);
       installedName ??= candidates.length === 1 ? candidates[0] : undefined;
@@ -693,14 +693,14 @@ export async function installProfilePackage(options: ProfilePackageOptions, sour
       if (!result) throw new Error(`profile-package: installed source ${sourcePath} did not provide a supported package`);
       if (result.bundle && !refreshed.bundles.includes(result.name)) {
         await updateProfileBundles(refreshed, result.name, true);
-        const afterBundleUpdate = await readNinIDEProfile({ ...options, profileDir: profile.dir });
+        const afterBundleUpdate = await readAppProfile({ ...options, profileDir: profile.dir });
         return (await listProfilePackages({ ...options, profile: afterBundleUpdate })).find((item) => item.name === result.name)!;
       }
       return result;
     } catch (error) {
       try {
         const afterInstall = await readOptionalFile(profile.packageJson);
-        const afterManifest = afterInstall ? JSON.parse(afterInstall) as NinIDEProfileManifest : beforeManifest;
+        const afterManifest = afterInstall ? JSON.parse(afterInstall) as AppProfileManifest : beforeManifest;
         const names = [...new Set([
           ...(installedName ? [installedName] : []),
           ...directProfileDependencyNames(afterManifest).filter((name) =>
@@ -718,10 +718,10 @@ export async function installProfilePackage(options: ProfilePackageOptions, sour
   const sourceManifest = await readManifest(source);
   const name = packageName(sourceManifest.name);
   if (!isBundleManifest(sourceManifest) && !hasClient(sourceManifest) && !hasPiManifest(sourceManifest) && !await hasPiConventionDirectory(source) && !hasRemoteExport(sourceManifest) && !hasTypertExport(sourceManifest) && !hasCordisPlugin(sourceManifest)) {
-    throw new Error(`profile-package: ${name} does not declare a supported NinIDE, Pi, generated Harness, or Cordis plugin surface`);
+    throw new Error(`profile-package: ${name} does not declare a supported App, Pi, generated Harness, or Cordis plugin surface`);
   }
   const target = packageTarget(profile, name);
-  const temporary = `${target}.ninide-${process.pid}-${Date.now()}`;
+  const temporary = `${target}.app-${process.pid}-${Date.now()}`;
   const backup = `${target}.backup-${process.pid}-${Date.now()}`;
   const profileManifestBefore = await readFile(profile.packageJson, "utf8");
   await mkdir(dirname(target), { recursive: true });
@@ -789,7 +789,7 @@ export async function removeProfilePackage(options: ProfilePackageOptions, name:
   }
 }
 
-export const NINIDE_DEFAULT_PI_PACKAGES: readonly string[] = Object.freeze([
+export const APP_DEFAULT_PI_PACKAGES: readonly string[] = Object.freeze([
   "npm:pi-context-prune@1.3.0",
   "npm:pi-mcp-adapter@2.31.0",
   "npm:pi-web-access@0.27.0",
@@ -813,19 +813,19 @@ export async function ensureDefaultPiPackages(options: {
   const results: DefaultPiPackageResult[] = [];
   const dir = options.profileDir ?? join(
     agentHome(),
-    NINIDE_PROFILES_DIR,
+    APP_PROFILES_DIR,
     options.profileName ?? "desktop",
   );
   const profileOptions = { ...options, profileDir: dir };
-  let manifest: NinIDEProfileManifest | undefined;
+  let manifest: AppProfileManifest | undefined;
   try {
-    const profile = await readNinIDEProfile(profileOptions);
+    const profile = await readAppProfile(profileOptions);
     manifest = profile.manifest;
   } catch {
     manifest = undefined;
   }
   const installed = new Set(Object.keys(manifest?.dependencies ?? {}));
-  for (const spec of NINIDE_DEFAULT_PI_PACKAGES) {
+  for (const spec of APP_DEFAULT_PI_PACKAGES) {
     const name = packageNameFromSpecifier(spec);
     if (!options.force && name && installed.has(name)) {
       results.push({ spec, status: "skipped" });

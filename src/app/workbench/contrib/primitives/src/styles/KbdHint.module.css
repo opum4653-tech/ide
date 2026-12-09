@@ -1,0 +1,31 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-primitives/src/components/KbdHint.module.css
+ *  Styles: Scoped component styles for KbdHint (KbdHint.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-primitives/src/components/KbdHint.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.ob-kbd { display: inline-flex; gap: 4px; align-items: center; }
+.ob-kbd__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--wb-font-size-2xs);
+  font-weight: 500;
+  color: var(--wb-text-secondary);
+  background: var(--wb-bg-surface, rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--wb-border-default);
+  border-bottom-width: 1px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.ob-kbd--md .ob-kbd__key { min-width: 22px; height: 22px; font-size: var(--wb-font-size-xs); padding: 0 6px; }

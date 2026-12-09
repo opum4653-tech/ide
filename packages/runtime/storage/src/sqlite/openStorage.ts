@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -68,7 +68,7 @@ export async function openStorage(options: OpenStorageOptions): Promise<OpenStor
     try {
       const migration = await new MigrationRunner({
         steps: DEFAULT_MIGRATIONS,
-        appVersion: options.appVersion ?? "ninide-storage",
+        appVersion: options.appVersion ?? "app-storage",
       }).run(driver);
       const quick = await driver.quickCheck();
       if (!quick.ok) {
@@ -100,7 +100,7 @@ export function openStorageSync(options: OpenStorageOptions): OpenStorageSyncRes
     try {
       const migration = new MigrationRunner({
         steps: DEFAULT_MIGRATIONS,
-        appVersion: options.appVersion ?? "ninide-storage",
+        appVersion: options.appVersion ?? "app-storage",
       }).runSync(driver);
       const quick = driver.quickCheckSync();
       if (!quick.ok) {

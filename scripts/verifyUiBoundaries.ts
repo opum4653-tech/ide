@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
-const uiDir = join(repoRoot, "src/ninide/workbench/contrib");
+const uiDir = join(repoRoot, "src/app/workbench/contrib");
 
 const STUB_PACKAGES = new Set([
   "agentRpc",
@@ -31,7 +31,7 @@ function packageName(dirName) {
     const pkg = JSON.parse(readFileSync(join(uiDir, dirName, "package.json"), "utf8"));
     if (typeof pkg.name === "string" && pkg.name.length > 0) return pkg.name;
   } catch {}
-  return "@ninide/" + dirName;
+  return "@app/" + dirName;
 }
 
 function readTsconfig(configPath) {

@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Context } from "@ninide/cordis"
-import { NinIDEService } from "@ninide/cordis"
+import type { Context } from "@app/cordis"
+import { AppService } from "@app/cordis"
 
 export interface AuthorizationNotice {
 	message: string
@@ -72,7 +72,7 @@ interface RunningAttempt {
 	settled: boolean
 }
 
-export class Authorization extends NinIDEService {
+export class Authorization extends AppService {
 	static provide = "authorization" as const
 
 	private readonly flows = new Map<string, AuthorizationFlow>()
@@ -179,7 +179,7 @@ export class Authorization extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Context {
 		authorization: Authorization
 	}
@@ -207,7 +207,7 @@ export function mountAuthorization(ctx: Context): Authorization {
 
 function getAuthorization(): Authorization {
 	const service = serviceRef
-	if (!service) throw new Error("ninide-authorization: service is not initialized")
+	if (!service) throw new Error("app-authorization: service is not initialized")
 	return service
 }
 

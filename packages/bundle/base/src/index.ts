@@ -1,27 +1,27 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { PluginEntryOptions, PluginProfile } from "@ninide/plugin-host";
+import type { PluginEntryOptions, PluginProfile } from "@app/plugin-host";
 
 export {
-  ninIDECapabilityPlugins,
-  ninIDECapabilityPluginIndex,
+  appCapabilityPlugins,
+  appCapabilityPluginIndex,
 } from "./capabilityPlugins";
 export {
-  ninIDERendererPluginIndex,
+  appRendererPluginIndex,
   rendererComposerPlugin,
   rendererSidebarPlugin,
 } from "./rendererPlugins";
 export {
-  ninIDEAssistantContributionPluginIndex,
+  appAssistantContributionPluginIndex,
   rendererAssistantCrossOrgDeliveriesPlugin,
   rendererAssistantResearchBuddyPlugin,
   rendererAssistantTeamWorkflowPlugin,
 } from "./rendererAssistantContributions";
 export {
-  ninIDERendererContributionPluginIndex,
+  appRendererContributionPluginIndex,
   rendererProjectCrossOrgDeliveriesPlugin,
   rendererProjectWorkflowBlackboardPlugin,
   rendererMessageDelegateToBuddyPlugin,
@@ -29,59 +29,59 @@ export {
   rendererCommandBuddyProposePlugin,
   rendererCommandFederatedGrantPlugin,
 } from "./rendererContributions";
-export { ninIDEDeepSeekRendererEntries } from "./renderer";
+export { appDeepSeekRendererEntries } from "./renderer";
 
-import type { RendererPluginProfile } from "@ninide/renderer-host";
+import type { RendererPluginProfile } from "@app/renderer-host";
 
-export const ninIDEBaseEntries: readonly PluginEntryOptions[] = [
-  { id: "ninide-core", name: "ninide:core" },
+export const appBaseEntries: readonly PluginEntryOptions[] = [
+  { id: "app-core", name: "app:core" },
 ];
 
-export const ninIDECapabilityEntries: readonly PluginEntryOptions[] = [
-  { id: "ninide-session", name: "ninide-session" },
-  { id: "ninide-authorization", name: "ninide-authorization", inject: ["agentHost"] },
-  { id: "ninide-mcp-client", name: "ninide-mcp-client", inject: ["ninide-authorization", "agentHost", "mcpResources", "pi"] },
-  { id: "ninide-email", name: "ninide-email", inject: ["ninide-mcp-client", "agentHost", "pi"] },
-  { id: "ninide-permission", name: "ninide-permission" },
+export const appCapabilityEntries: readonly PluginEntryOptions[] = [
+  { id: "app-session", name: "app-session" },
+  { id: "app-authorization", name: "app-authorization", inject: ["agentHost"] },
+  { id: "app-mcp-client", name: "app-mcp-client", inject: ["app-authorization", "agentHost", "mcpResources", "pi"] },
+  { id: "app-email", name: "app-email", inject: ["app-mcp-client", "agentHost", "pi"] },
+  { id: "app-permission", name: "app-permission" },
 
-  { id: "ninide-memory", name: "ninide-memory" },
+  { id: "app-memory", name: "app-memory" },
 
-  { id: "ninide-calendar", name: "ninide-calendar" },
-  { id: "ninide-fs-local", name: "ninide-fs-local" },
-  { id: "ninide-team", name: "ninide-team" },
-  { id: "ninide-collaboration", name: "ninide-collaboration", inject: ["agentHost", "collaborationRuntimeBridge"] },
+  { id: "app-calendar", name: "app-calendar" },
+  { id: "app-fs-local", name: "app-fs-local" },
+  { id: "app-team", name: "app-team" },
+  { id: "app-collaboration", name: "app-collaboration", inject: ["agentHost", "collaborationRuntimeBridge"] },
 ];
 
-export const ninIDEPluginApiVersion = "1" as const;
+export const appPluginApiVersion = "1" as const;
 
-export const ninIDERendererEntries: RendererPluginProfile["entries"] = [
-  { id: "ninide-renderer-sidebar", name: "ninide-renderer-sidebar" },
-  { id: "ninide-renderer-composer", name: "ninide-renderer-composer" },
-  { id: "ninide-assistant-cross-org-deliveries", name: "ninide-assistant-cross-org-deliveries" },
-  { id: "ninide-assistant-research-buddy", name: "ninide-assistant-research-buddy" },
-  { id: "ninide-assistant-team-workflow", name: "ninide-assistant-team-workflow" },
-  { id: "ninide-project-cross-org-deliveries", name: "ninide-project-cross-org-deliveries" },
-  { id: "ninide-project-workflow-blackboard", name: "ninide-project-workflow-blackboard" },
-  { id: "ninide-message-delegate-to-buddy", name: "ninide-message-delegate-to-buddy" },
-  { id: "ninide-settings-collaboration", name: "ninide-settings-collaboration" },
-  { id: "ninide-command-buddy-propose", name: "ninide-command-buddy-propose" },
-  { id: "ninide-command-federated-grant", name: "ninide-command-federated-grant" },
+export const appRendererEntries: RendererPluginProfile["entries"] = [
+  { id: "app-renderer-sidebar", name: "app-renderer-sidebar" },
+  { id: "app-renderer-composer", name: "app-renderer-composer" },
+  { id: "app-assistant-cross-org-deliveries", name: "app-assistant-cross-org-deliveries" },
+  { id: "app-assistant-research-buddy", name: "app-assistant-research-buddy" },
+  { id: "app-assistant-team-workflow", name: "app-assistant-team-workflow" },
+  { id: "app-project-cross-org-deliveries", name: "app-project-cross-org-deliveries" },
+  { id: "app-project-workflow-blackboard", name: "app-project-workflow-blackboard" },
+  { id: "app-message-delegate-to-buddy", name: "app-message-delegate-to-buddy" },
+  { id: "app-settings-collaboration", name: "app-settings-collaboration" },
+  { id: "app-command-buddy-propose", name: "app-command-buddy-propose" },
+  { id: "app-command-federated-grant", name: "app-command-federated-grant" },
 ];
 
-export function createNinIDERendererProfile(
-  entries: RendererPluginProfile["entries"] = ninIDERendererEntries,
+export function createAppRendererProfile(
+  entries: RendererPluginProfile["entries"] = appRendererEntries,
   patches: NonNullable<RendererPluginProfile["patches"]> = [],
 ): RendererPluginProfile {
   return { entries: [...entries], patches };
 }
 
-export function createNinIDEProfile(
-  entries: readonly PluginEntryOptions[] = [...ninIDEBaseEntries, ...ninIDECapabilityEntries],
-  patches: readonly import("@ninide/plugin-host").PluginPatch[][] = [],
+export function createAppProfile(
+  entries: readonly PluginEntryOptions[] = [...appBaseEntries, ...appCapabilityEntries],
+  patches: readonly import("@app/plugin-host").PluginPatch[][] = [],
 ): PluginProfile {
   return { entries: [...entries], patches };
 }
 
-export function createNinIDECoreProfile(): PluginProfile {
-  return { entries: [...ninIDEBaseEntries], patches: [] };
+export function createAppCoreProfile(): PluginProfile {
+  return { entries: [...appBaseEntries], patches: [] };
 }

@@ -8,7 +8,7 @@ package-lock.json
 dist/
 dist-ssr/
 .next/
-
+.dev/
 # Editor / OS
 .vscode/*
 !.vscode/extensions.json
@@ -29,6 +29,11 @@ test-grok-connection.mjs
 
 # Documentation (allowlist specific files below)
 docs/*
+# R — Canonical Brain governance spec and master docs index. Both are
+# referenced as mandatory reading in AGENTS.md, so they must be tracked so
+# future developers and agents can satisfy the pre-work reading requirement.
+!docs/README.md
+!docs/UNIFIED_BRAIN_A_TO_Z.md
 !docs/adr/
 !docs/storage-verification-report.md
 !docs/distributed-buddy-network-architecture.md

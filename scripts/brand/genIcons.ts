@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -11,7 +11,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const SOURCE = join(ROOT, "src/ninide/workbench/browser/assets/logoMark.svg");
+const SOURCE = join(ROOT, "src/app/workbench/browser/assets/logoMark.svg");
 
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
 
@@ -40,7 +40,7 @@ for (const bin of ["rsvg-convert", "magick"]) {
   if (!has(bin)) throw new Error(`missing dependency: ${bin} (brew install librsvg imagemagick)`);
 }
 
-const tmp = mkdtempSync(join(tmpdir(), "ninide-icons-"));
+const tmp = mkdtempSync(join(tmpdir(), "app-icons-"));
 const done = [];
 
 try {
@@ -56,7 +56,7 @@ try {
   done.push(join(ROOT, "build/icon.ico"));
 
   if (has("iconutil")) {
-    const set = join(tmp, "NinIDE.iconset");
+    const set = join(tmp, "App.iconset");
     mkdirSync(set, { recursive: true });
     for (const [size, name] of [
       [16, "icon_16x16.png"], [32, "icon_16x16@2x.png"],

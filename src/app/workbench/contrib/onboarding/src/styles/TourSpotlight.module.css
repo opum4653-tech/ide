@@ -1,0 +1,38 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-onboarding/src/tour/TourSpotlight.module.css
+ *  Styles: Scoped component styles for TourSpotlight (TourSpotlight.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-onboarding/src/tour/TourSpotlight.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.overlay {
+  position: fixed;
+  inset: 0;
+}
+
+.dim {
+  background: color-mix(in oklch, #000 55%, transparent);
+}
+
+.hole {
+  position: fixed;
+  border-radius: 10px;
+  pointer-events: none;
+  background: transparent;
+  transition:
+    top 180ms ease,
+    left 180ms ease,
+    width 180ms ease,
+    height 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hole {
+    transition: none;
+  }
+}

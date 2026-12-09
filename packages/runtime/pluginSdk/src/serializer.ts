@@ -1,25 +1,25 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import {
-  NINIDE_PLUGIN_PROTOCOL,
-  NINIDE_PLUGIN_SCHEMA,
-  type NinIDEPluginTrack,
-  type NinIDESerializablePlugin,
-  type NinIDESerializedPlugin,
-  type NinIDESlotContribution,
-  type NinIDESlotMap,
-  type NinIDEHarnessDeclaration,
+  APP_PLUGIN_PROTOCOL,
+  APP_PLUGIN_SCHEMA,
+  type AppPluginTrack,
+  type AppSerializablePlugin,
+  type AppSerializedPlugin,
+  type AppSlotContribution,
+  type AppSlotMap,
+  type AppHarnessDeclaration,
 } from "./types";
 import { parsePluginManifest, PluginManifestError } from "./manifest";
 
 function detectTracksFromManifest(
-  manifest: NinIDESerializablePlugin,
-): ReadonlyArray<NinIDEPluginTrack> {
-  const tracks: NinIDEPluginTrack[] = [];
+  manifest: AppSerializablePlugin,
+): ReadonlyArray<AppPluginTrack> {
+  const tracks: AppPluginTrack[] = [];
   if (manifest.pi) tracks.push("pi");
   if (manifest.ui) tracks.push("ui");
   if (manifest.harness) tracks.push("harness");
@@ -38,7 +38,7 @@ export const identityPathResolver: ManifestPathResolver = {
 };
 
 function validateFactory(
-  pi: NinIDESerializablePlugin["pi"],
+  pi: AppSerializablePlugin["pi"],
   diagnostics: string[],
 ): void {
   if (!pi) return;
@@ -53,14 +53,14 @@ function validateFactory(
   }
 }
 
-function buildSlotDescriptor(ui: NinIDESlotMap | undefined): ReadonlyArray<[string, NinIDESlotContribution]> {
+function buildSlotDescriptor(ui: AppSlotMap | undefined): ReadonlyArray<[string, AppSlotContribution]> {
   if (!ui) return [];
   return Object.entries(ui).map(([key, contribution]) => [key, contribution] as const);
 }
 
 function buildHarnessDescriptor(
-  harness: NinIDEHarnessDeclaration | undefined,
-): NinIDEHarnessDeclaration | undefined {
+  harness: AppHarnessDeclaration | undefined,
+): AppHarnessDeclaration | undefined {
   if (!harness) return undefined;
   return {
     ...(harness.contributes ? { contributes: { ...harness.contributes } } : {}),
@@ -68,7 +68,7 @@ function buildHarnessDescriptor(
 }
 
 function piTrackToFactory(
-  pi: NonNullable<NinIDESerializablePlugin["pi"]>,
+  pi: NonNullable<AppSerializablePlugin["pi"]>,
   resolver: ManifestPathResolver,
 ): ExtensionFactory {
 
@@ -193,12 +193,12 @@ function attachCommandStub(api: ExtensionAPI, resolved: string): void {
  * @param resolver Optional path resolver; defaults to `identityPathResolver`.
  */
 export function manifestToExtensionFactory(
-  manifest: NinIDESerializablePlugin,
+  manifest: AppSerializablePlugin,
   manifestPath: string,
   resolver: ManifestPathResolver = identityPathResolver,
-): NinIDESerializedPlugin {
+): AppSerializedPlugin {
   const diagnostics: string[] = [];
-  const tracks: NinIDEPluginTrack[] = [];
+  const tracks: AppPluginTrack[] = [];
 
   if (!manifest.name || !manifest.version) {
     throw new PluginManifestError(manifestPath, [
@@ -207,7 +207,7 @@ export function manifestToExtensionFactory(
   }
 
   const detected = detectTracksFromManifest(manifest);
-  for (const t of detected) tracks.push(t as NinIDEPluginTrack);
+  for (const t of detected) tracks.push(t as AppPluginTrack);
 
   validateFactory(manifest.pi, diagnostics);
 
@@ -222,7 +222,7 @@ export function manifestToExtensionFactory(
     name: manifest.name,
     version: manifest.version,
     manifestPath,
-    tracks: Object.freeze(tracks) as ReadonlyArray<NinIDEPluginTrack>,
+    tracks: Object.freeze(tracks) as ReadonlyArray<AppPluginTrack>,
     factory,
     diagnostics: Object.freeze(diagnostics) as ReadonlyArray<string>,
   });
@@ -232,18 +232,18 @@ export function serializePluginManifest(
   raw: unknown,
   manifestPath: string,
   resolver: ManifestPathResolver = identityPathResolver,
-): NinIDESerializedPlugin {
+): AppSerializedPlugin {
   const manifest = parsePluginManifest(raw, manifestPath);
   return manifestToExtensionFactory(manifest, manifestPath, resolver);
 }
 
 export function isSerializedPlugin(
   value: unknown,
-): value is NinIDESerializedPlugin {
+): value is AppSerializedPlugin {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
   return (
-    candidate["schema"] === NINIDE_PLUGIN_SCHEMA ||
+    candidate["schema"] === APP_PLUGIN_SCHEMA ||
     (typeof candidate["factory"] === "function" &&
       typeof candidate["name"] === "string" &&
       typeof candidate["version"] === "string" &&
@@ -251,5 +251,5 @@ export function isSerializedPlugin(
   );
 }
 
-export const SERIALIZER_SCHEMA = NINIDE_PLUGIN_SCHEMA;
-export const SERIALIZER_PROTOCOL = NINIDE_PLUGIN_PROTOCOL;
+export const SERIALIZER_SCHEMA = APP_PLUGIN_SCHEMA;
+export const SERIALIZER_PROTOCOL = APP_PLUGIN_PROTOCOL;

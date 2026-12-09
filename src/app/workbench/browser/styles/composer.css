@@ -1,0 +1,384 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/styles/composer.css
+ *  Styles: Chat composer card (.wb-composer), input textarea, attachment chips/thumbnails, @/#// mention suggestion popup, model/mode pickers, and send controls.
+ *  Controllers / Consumers: src/styles/globals.css; src/app/workbench/ui/app-ui-conversation/src/Composer.tsx.
+ *  Integration: All colors/borders/font-sizes come from src/styles/globals.css (--wb-*). Mention/command popups share the composer card border/radius system.
+ *--------------------------------------------------------------------------------------------*/
+
+.composer-suggestion-menu {
+  box-sizing: border-box;
+  max-height: min(320px, 46vh);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  overflow: hidden;
+  background: var(--wb-bg-primary);
+  border-radius: var(--wb-composer-radius, 12px);
+  font-size: var(--wb-font-size-base, 13px);
+  color: var(--wb-text-strong);
+  animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.composer-suggestion-menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-list-item-gap, 4px);
+}
+
+.composer-suggestion-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.composer-suggestion-menu__item:hover {
+  background: var(--wb-bg-hover);
+}
+
+.composer-suggestion-menu__item--active,
+.composer-suggestion-menu__item--active:hover {
+  background: var(--wb-bg-active);
+}
+
+.composer-suggestion-menu__primary {
+  font-weight: 500;
+  color: var(--wb-text-strong);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.composer-suggestion-menu__secondary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-sm, 12px);
+}
+
+.composer-suggestion-menu__meta {
+  flex-shrink: 0;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-xs, 11px);
+  text-transform: capitalize;
+}
+
+.composer-suggestion-menu__empty {
+  padding: 12px 10px;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-sm, 12px);
+  text-align: center;
+}
+
+.slash-commands {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 6px);
+  z-index: 60;
+  max-height: min(320px, 46vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--wb-bg-elevated, var(--wb-bg-primary));
+  border: 1px solid var(--wb-border-default);
+  border-radius: 12px;
+  font-size: var(--wb-font-size-base, 13px);
+  animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes ob-slash-menu-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.slash-commands__header {
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-secondary);
+  color: var(--wb-text-tertiary);
+  font-size: var(--wb-font-size-xs);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.slash-commands__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.slash-commands__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text-strong);
+  text-align: left;
+  cursor: pointer;
+
+  transition: background var(--wb-motion-duration-fast, var(--wb-duration-fast, 120ms)) var(--wb-ease-out-expo, ease),
+              color var(--wb-motion-duration-fast, var(--wb-duration-fast, 120ms)) var(--wb-ease-out-expo, ease),
+              padding-left var(--wb-motion-duration-fast, var(--wb-duration-fast, 120ms)) var(--wb-ease-out-expo, ease);
+}
+
+.slash-commands__item:hover {
+  background: var(--wb-bg-hover);
+  padding-left: 12px;
+}
+
+.slash-commands__item--active {
+  background: var(--wb-bg-active);
+  color: var(--wb-text-strong);
+  padding-left: 13px;
+}
+
+.slash-commands__item--active:hover {
+
+  background: var(--wb-bg-active);
+}
+
+.slash-commands__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: var(--wb-font-size-sm);
+  color: var(--wb-text-strong);
+}
+
+.slash-commands__adapter-badge {
+
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-tertiary);
+  color: var(--wb-text-medium);
+  font-family: var(--wb-font-sans, system-ui), sans-serif;
+  font-size: var(--wb-font-size-2xs);
+  line-height: 15px;
+}
+
+.slash-commands__desc {
+  grid-column: 1 / -1;
+  color: var(--wb-text-medium);
+  font-size: var(--wb-font-size-sm);
+  line-height: 1.5;
+}
+
+.slash-commands__source {
+  grid-column: 2;
+  grid-row: 1;
+  flex: none;
+  color: var(--wb-text-tertiary);
+  font-size: var(--wb-font-size-xs);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-suggestion-menu,
+  .slash-commands {
+    animation: none;
+  }
+  .slash-commands__item:hover,
+  .slash-commands__item--active {
+    padding-left: 10px;
+  }
+}
+
+.composer-queued {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 28px);
+  min-height: 0;
+  margin: 0 auto -12px;
+  padding: 0 0 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--wb-border-default);
+  border-bottom: 0;
+  border-radius: var(--wb-composer-radius, 14px) var(--wb-composer-radius, 14px) 0 0;
+  background: var(--wb-bg-secondary, var(--wb-bg-primary));
+  color: var(--wb-text-medium);
+}
+.composer-queued:has(+ .file-changes-composer-bar) {
+  z-index: 0;
+  width: calc(100% - 56px);
+}
+.composer-queued:has(~ * .wb-live-voice-dock) {
+  z-index: 0;
+  width: calc(100% - 56px);
+}
+.composer-queued:has(+ .file-changes-composer-bar):has(~ * .wb-live-voice-dock) {
+  width: calc(100% - 84px);
+}
+.composer-queued__head {
+  appearance: none;
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-medium);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.composer-queued__head:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+.composer-queued--open .composer-queued__head {
+  border-bottom: 1px solid var(--wb-border-default);
+}
+.composer-queued__meta {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.composer-queued__title {
+  flex: none;
+  font-size: var(--wb-font-size-sm, 12px);
+  font-weight: 600;
+  color: var(--wb-text-strong);
+  white-space: nowrap;
+}
+.composer-queued__count {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--wb-bg-tertiary);
+  color: var(--wb-text-medium);
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.composer-queued__hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wb-font-size-xs, 11px);
+  color: var(--wb-text-weak);
+}
+.composer-queued__chevron {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  color: var(--wb-text-medium);
+}
+.composer-queued__head:hover .composer-queued__chevron {
+  color: var(--wb-text-strong);
+}
+.composer-queued__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-spacing-1, 2px);
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.composer-queued__row {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px 2px 12px;
+  border-radius: 0;
+  box-sizing: border-box;
+}
+.composer-queued__row:hover,
+.composer-queued__row:focus-visible {
+  background: var(--wb-bg-hover);
+  outline: none;
+}
+.composer-queued__row--paused {
+  opacity: 0.6;
+}
+.composer-queued__index {
+  flex: none;
+  min-width: 16px;
+  text-align: right;
+  font-size: var(--wb-font-size-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-text-weak);
+}
+.composer-queued__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wb-font-size-sm, 12px);
+  color: var(--wb-text-strong);
+}
+.composer-queued__btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  padding: 0;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  color: var(--wb-text-medium);
+  cursor: pointer;
+}
+.composer-queued__btn:hover {
+  background: var(--wb-bg-tertiary);
+  color: var(--wb-text-strong);
+}

@@ -12,13 +12,13 @@ if errorlevel 1 (
 :menu
 echo.
 echo ========================================
-echo  NinIDE Launcher
+echo  App Launcher
 echo ========================================
-echo  [R] Run NinIDE
-echo  [B] Build and Run NinIDE
+echo  [R] Run App
+echo  [B] Build and Run App
 echo  [F] Fresh start (clean temp profile)
 echo  [P] Commit and Push all to GitHub (main)
-echo  [E] Exit and kill all NinIDE processes
+echo  [E] Exit and kill all App processes
 echo.
 choice /C RBFPE /N /M "Choose R, B, F, P, or E: "
 
@@ -29,17 +29,17 @@ if errorlevel 2 goto build_and_run
 if errorlevel 1 goto run_existing
 
 :run_existing
-echo [dev.bat] Starting NinIDE...
+echo [dev.bat] Starting App...
 node --experimental-strip-types "%~dp0scripts\electron\dev.ts" --no-build
 goto menu
 
 :build_and_run
-echo [dev.bat] Building bundles and starting NinIDE...
+echo [dev.bat] Building bundles and starting App...
 node --experimental-strip-types "%~dp0scripts\electron\dev.ts"
 goto menu
 
 :fresh_start
-echo [dev.bat] Starting NinIDE with a fresh profile...
+echo [dev.bat] Starting App with a fresh profile...
 node --experimental-strip-types "%~dp0scripts\electron\dev.ts" --fresh
 goto menu
 
@@ -60,7 +60,7 @@ if not defined HAS_CHANGES goto do_push
 
 set "COMMIT_MSG="
 set /p "COMMIT_MSG=Commit message (Enter for default): "
-if "%COMMIT_MSG%"=="" set "COMMIT_MSG=chore: update NinIDE"
+if "%COMMIT_MSG%"=="" set "COMMIT_MSG=chore: update App"
 set "COMMIT_MSG=%COMMIT_MSG:"='%"
 
 git add -A
@@ -89,7 +89,7 @@ echo [dev.bat] Successfully pushed to GitHub (origin/main).
 goto menu
 
 :stop
-echo [dev.bat] Stopping all NinIDE processes, localhost servers, and child trees...
+echo [dev.bat] Stopping all App processes, localhost servers, and child trees...
 node --experimental-strip-types "%~dp0scripts\electron\dev.ts" --stop
 endlocal
 exit /b

@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -71,7 +71,7 @@ export class TeamCatalog {
   }
 
   private async driver(): Promise<SqliteDriver> {
-    return (await (this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: this.options.appVersion ?? "ninide-team" }))).driver;
+    return (await (this.storage ??= openStorage({ filePath: this.options.databasePath, appVersion: this.options.appVersion ?? "app-team" }))).driver;
   }
 
   private readRecord(driver: SqliteDriver, row: TeamRow): TeamCatalogRecord {

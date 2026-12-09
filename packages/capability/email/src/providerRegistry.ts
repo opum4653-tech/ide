@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
@@ -16,7 +16,7 @@ import {
 	type EmailProvider,
 	type EmailProviderReadiness,
 } from "./index"
-import type { McpClient, McpCredential } from "@ninide/capability-mcp-client"
+import type { McpClient, McpCredential } from "@app/capability-mcp-client"
 
 export type EmailRegistryProviderType = "mcp" | "gmail-api" | "graph-api" | "jmap-api"
 
@@ -219,7 +219,7 @@ export class EmailProviderRegistry {
 		const accounts = (await Promise.all([...this.providersById.values()].map(async (provider) => { try { return await provider.accounts() } catch { return [] } }))).flat()
 		const discoveredTools = unique([...this.connectionsById.values()].flatMap((connection) => connection.mcpServerName && this.options.mcp?.listToolNames ? this.options.mcp.listToolNames(connection.mcpServerName) : []))
 		const readiness = connections.some((item) => item.readiness === "ready") ? (connections.some((item) => item.readiness !== "ready" && item.readiness !== "unavailable") ? "partial" : "ready") : connections.some((item) => item.readiness === "reauthorization-required") ? "reauthorization-required" : "unavailable"
-		return { provider: "registry", serverName: "ninide-email-registry", profile: "composite", toolDiscovery: discoveredTools.length ? "discovered" : "not-available", discoveredTools, accounts, operations: [], availableCapabilities: unique(accounts.flatMap((account) => Object.entries(account.capabilities).filter(([, value]) => value === true).map(([key]) => key))), missingCapabilities: [], readiness, connections }
+		return { provider: "registry", serverName: "app-email-registry", profile: "composite", toolDiscovery: discoveredTools.length ? "discovered" : "not-available", discoveredTools, accounts, operations: [], availableCapabilities: unique(accounts.flatMap((account) => Object.entries(account.capabilities).filter(([, value]) => value === true).map(([key]) => key))), missingCapabilities: [], readiness, connections }
 	}
 
 	private syncMcpConnections(): void {

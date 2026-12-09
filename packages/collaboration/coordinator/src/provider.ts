@@ -1,9 +1,9 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createEvent, matchesDataScope, stableDigest, type BuddyArtifact, type BuddyCapability, type BuddyEvent, type BuddyEvidence, type BuddyExecutionRef, type BuddyIdentity, type BuddyScope, type CapabilityProvider, type FederatedRoomGrant } from "@ninide/collaboration-protocol"
+import { createEvent, matchesDataScope, stableDigest, type BuddyArtifact, type BuddyCapability, type BuddyEvent, type BuddyEvidence, type BuddyExecutionRef, type BuddyIdentity, type BuddyScope, type CapabilityProvider, type FederatedRoomGrant } from "@app/collaboration-protocol"
 
 export interface OrganizationProviderInput {
 	teamId: string
@@ -41,7 +41,7 @@ export interface OrganizationProviderRegistration {
 
 export interface CallbackCapabilityRegistration {
 	capability: BuddyCapability
-	invoke(input: { capability: BuddyCapability; envelope: import("@ninide/collaboration-protocol").BuddyTaskEnvelope; signal?: AbortSignal }): Promise<{ artifacts: BuddyArtifact[]; evidence: BuddyEvidence[]; executionRef?: BuddyExecutionRef }>
+	invoke(input: { capability: BuddyCapability; envelope: import("@app/collaboration-protocol").BuddyTaskEnvelope; signal?: AbortSignal }): Promise<{ artifacts: BuddyArtifact[]; evidence: BuddyEvidence[]; executionRef?: BuddyExecutionRef }>
 }
 
 export interface CallbackCapabilityProviderOptions {
@@ -185,7 +185,7 @@ export class OrganizationCapabilityProvider implements CapabilityProvider {
 		return structuredClone(this.capabilities)
 	}
 
-	async invoke(input: { capability: BuddyCapability; envelope: import("@ninide/collaboration-protocol").BuddyTaskEnvelope; sideEffectIntentAuthorized?: boolean; signal?: AbortSignal; crossOrgGrant?: FederatedRoomGrant }): Promise<{ artifacts: BuddyArtifact[]; evidence: BuddyEvidence[]; executionRef?: BuddyExecutionRef }> {
+	async invoke(input: { capability: BuddyCapability; envelope: import("@app/collaboration-protocol").BuddyTaskEnvelope; sideEffectIntentAuthorized?: boolean; signal?: AbortSignal; crossOrgGrant?: FederatedRoomGrant }): Promise<{ artifacts: BuddyArtifact[]; evidence: BuddyEvidence[]; executionRef?: BuddyExecutionRef }> {
 		const crossOrgByGrant = input.crossOrgGrant && input.envelope.sender.organizationId === input.crossOrgGrant.organizationId && this.scope.organizationId === input.crossOrgGrant.providerOrganizationId && input.crossOrgGrant.allowedPrincipals.includes(this.identity.id)
 		if (input.envelope.sender.organizationId !== this.scope.organizationId && !crossOrgByGrant) throw new Error("provider envelope is outside organization scope")
 		const roomRef = input.envelope.roomRef;

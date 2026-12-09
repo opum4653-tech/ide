@@ -1,9 +1,9 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome } from "@ninide/storage";
+import { agentHome } from "@app/storage";
 import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -11,18 +11,18 @@ import { homedir } from "node:os";
 import type { PluginBundle, PluginPatch, PluginProfile } from "./index";
 import { manifestToBundle, readBundleManifest, type ReadBundleManifestOptions } from "./bundleManifest";
 
-export interface NinIDEProfileManifest {
+export interface AppProfileManifest {
   name?: string;
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   pi?: PiPackageManifest;
-  ninide?: { profile?: { bundles?: readonly string[]; piExtensions?: readonly NinIDEPiExtensionSpec[] } };
-  dsh?: { profile?: { bundles?: readonly string[]; piExtensions?: readonly NinIDEPiExtensionSpec[] } };
+  app?: { profile?: { bundles?: readonly string[]; piExtensions?: readonly AppPiExtensionSpec[] } };
+  dsh?: { profile?: { bundles?: readonly string[]; piExtensions?: readonly AppPiExtensionSpec[] } };
 }
 
 function bundleDeclaration(manifest: Record<string, unknown>): boolean {
-  for (const namespace of ["ninide", "dsh"] as const) {
+  for (const namespace of ["app", "dsh"] as const) {
     const value = manifest[namespace];
     if (!value || typeof value !== "object" || Array.isArray(value)) continue;
     const bundle = (value as Record<string, unknown>).bundle;
@@ -35,7 +35,7 @@ function bundleDeclaration(manifest: Record<string, unknown>): boolean {
 
 async function discoverProfileDependencyBundles(
   profileDir: string,
-  manifest: NinIDEProfileManifest,
+  manifest: AppProfileManifest,
   explicit: readonly string[],
 ): Promise<string[]> {
   const declared = [
@@ -84,7 +84,7 @@ export interface PiPackageResourcePaths {
   themes: readonly string[];
 }
 
-export interface NinIDEPiExtensionSpec {
+export interface AppPiExtensionSpec {
   id: string;
   source?: string;
   enabled?: boolean;
@@ -93,13 +93,13 @@ export interface NinIDEPiExtensionSpec {
   passthrough?: boolean;
 }
 
-export interface NinIDEProfile {
+export interface AppProfile {
   name: string;
   dir: string;
   packageJson: string;
-  manifest: NinIDEProfileManifest;
+  manifest: AppProfileManifest;
   bundles: readonly string[];
-  piExtensions: readonly NinIDEPiExtensionSpec[];
+  piExtensions: readonly AppPiExtensionSpec[];
    
   piPackagePaths: readonly string[];
    
@@ -110,7 +110,7 @@ export interface NinIDEProfile {
   homePatchPath: string;
 }
 
-export interface NinIDEProfileOptions {
+export interface AppProfileOptions {
   home?: string;
   profileName?: string;
   profileDir?: string;
@@ -122,20 +122,20 @@ export interface NinIDEProfileOptions {
   scope?: Record<string, unknown>;
 }
 
-export const NINIDE_PROFILES_DIR = "profiles";
-export const NINIDE_PROFILE_PATCH_FILE = "cordis.patch.yml";
+export const APP_PROFILES_DIR = "profiles";
+export const APP_PROFILE_PATCH_FILE = "cordis.patch.yml";
 
 const DEFAULT_PROFILE_PACKAGE = (name: string): string => `${JSON.stringify({
-  name: `ninide-profile-${name}`,
+  name: `app-profile-${name}`,
   private: true,
   dependencies: {},
-  ninide: { profile: { bundles: [] } },
+  app: { profile: { bundles: [] } },
   dsh: { profile: { bundles: [] } },
 }, null, 2)}\n`;
 
-const DEFAULT_PROFILE_PATCH = "# NinIDE user patch layer; applied after profile bundles.\n[]\n";
+const DEFAULT_PROFILE_PATCH = "# App user patch layer; applied after profile bundles.\n[]\n";
 
-export function defaultNinIDEProfileHome(): string {
+export function defaultAppProfileHome(): string {
   return agentHome();
 }
 
@@ -145,23 +145,23 @@ function validateProfileName(name: string): void {
   }
 }
 
-export function resolveNinIDEProfileDir(name: string, home: string): string {
+export function resolveAppProfileDir(name: string, home: string): string {
   validateProfileName(name);
-  return join(home, NINIDE_PROFILES_DIR, name);
+  return join(home, APP_PROFILES_DIR, name);
 }
 
-export async function ensureNinIDEProfile(options: {
+export async function ensureAppProfile(options: {
   home?: string;
   profileName?: string;
   profileDir?: string;
 } = {}): Promise<{ dir: string; created: boolean }> {
   const dir = options.profileDir
     ? resolve(options.profileDir)
-    : resolveNinIDEProfileDir(options.profileName ?? "desktop", options.home ?? defaultNinIDEProfileHome());
+    : resolveAppProfileDir(options.profileName ?? "desktop", options.home ?? defaultAppProfileHome());
   validateProfileName(options.profileName ?? "desktop");
   await mkdir(dir, { recursive: true });
   const packageJson = join(dir, "package.json");
-  const patchPath = join(dir, NINIDE_PROFILE_PATCH_FILE);
+  const patchPath = join(dir, APP_PROFILE_PATCH_FILE);
   let created = false;
   if (!(await fileExists(packageJson))) {
     try {
@@ -438,28 +438,28 @@ export async function discoverPiPackagePaths(profileDir: string): Promise<string
   return (await discoverPiPackageResources(profileDir)).packagePaths;
 }
 
-export async function readNinIDEProfile(options: NinIDEProfileOptions): Promise<NinIDEProfile> {
+export async function readAppProfile(options: AppProfileOptions): Promise<AppProfile> {
   const dir = options.profileDir
     ? resolve(options.profileDir)
-    : resolveNinIDEProfileDir(options.profileName ?? "desktop", options.home ?? defaultNinIDEProfileHome());
+    : resolveAppProfileDir(options.profileName ?? "desktop", options.home ?? defaultAppProfileHome());
   const packageJson = join(dir, "package.json");
   const raw = await readFile(packageJson, "utf8");
-  const manifest = JSON.parse(raw) as NinIDEProfileManifest;
-  const ninIDEBundles = manifest.ninide?.profile?.bundles;
+  const manifest = JSON.parse(raw) as AppProfileManifest;
+  const appBundles = manifest.app?.profile?.bundles;
   const deepSeekBundles = manifest.dsh?.profile?.bundles;
-  const declaredBundles = ninIDEBundles?.length
-    ? ninIDEBundles
-    : deepSeekBundles ?? ninIDEBundles ?? [];
+  const declaredBundles = appBundles?.length
+    ? appBundles
+    : deepSeekBundles ?? appBundles ?? [];
   const bundles = await discoverProfileDependencyBundles(dir, manifest, declaredBundles);
-  const ninIDEExtensions = manifest.ninide?.profile?.piExtensions;
+  const appExtensions = manifest.app?.profile?.piExtensions;
   const deepSeekExtensions = manifest.dsh?.profile?.piExtensions;
-  const piExtensions = ninIDEExtensions?.length
-    ? ninIDEExtensions
-    : deepSeekExtensions ?? ninIDEExtensions ?? [];
+  const piExtensions = appExtensions?.length
+    ? appExtensions
+    : deepSeekExtensions ?? appExtensions ?? [];
   const piResources = await discoverPiPackageResources(dir);
   const packagePaths = await discoverProfilePackagePaths(dir);
-  const patchPath = resolve(dir, options.profilePatchFile ?? NINIDE_PROFILE_PATCH_FILE);
-  const homePatchPath = resolve(options.home ?? dirname(dirname(dir)), options.homePatchFile ?? NINIDE_PROFILE_PATCH_FILE);
+  const patchPath = resolve(dir, options.profilePatchFile ?? APP_PROFILE_PATCH_FILE);
+  const homePatchPath = resolve(options.home ?? dirname(dirname(dir)), options.homePatchFile ?? APP_PROFILE_PATCH_FILE);
   return {
     name: manifest.name ?? options.profileName ?? dirname(dir),
     dir,
@@ -501,10 +501,10 @@ async function readPatch(path: string, loader?: (path: string) => Promise<string
   return loader ? loader(path) : readFile(path, "utf8");
 }
 
-export async function materializeNinIDEProfile(
-  options: NinIDEProfileOptions,
-): Promise<{ profile: NinIDEProfile; bundle: PluginProfile }> {
-  const profile = await readNinIDEProfile(options);
+export async function materializeAppProfile(
+  options: AppProfileOptions,
+): Promise<{ profile: AppProfile; bundle: PluginProfile }> {
+  const profile = await readAppProfile(options);
   const anchors = options.anchors?.length ? [...options.anchors] : [profile.packageJson];
   const manifestOptions: ReadBundleManifestOptions = {
     importer: async (specifier) => resolvePackageFromAnchors(specifier, anchors),
@@ -520,10 +520,10 @@ export async function materializeNinIDEProfile(
   for (const path of [profile.patchPath, ...(options.includeHomePatch === false ? [] : [profile.homePatchPath])]) {
     const source = await readPatch(path, options.patchLoader);
     if (source?.trim()) {
-      const { parseCordisPatch, patchRowsToNinIDE } = await import("./yamlPatch");
+      const { parseCordisPatch, patchRowsToApp } = await import("./yamlPatch");
       const parsed = parseCordisPatch(source);
       for (const layer of parsed.layers) {
-        layers.push(patchRowsToNinIDE(layer.rows, { ...(options.scope ?? {}), dshHomePath: (sub: string) => join(options.home ?? dirname(dirname(profile.dir)), sub) }) as PluginPatch[]);
+        layers.push(patchRowsToApp(layer.rows, { ...(options.scope ?? {}), dshHomePath: (sub: string) => join(options.home ?? dirname(dirname(profile.dir)), sub) }) as PluginPatch[]);
       }
     }
   }

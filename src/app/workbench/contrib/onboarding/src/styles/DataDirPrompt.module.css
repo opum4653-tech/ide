@@ -1,0 +1,152 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/ui/app-ui-onboarding/src/components/DataDirPrompt.module.css
+ *  Styles: Scoped component styles for DataDirPrompt (DataDirPrompt.module.css).
+ *  Controllers / Consumers: src/app/workbench/ui/app-ui-onboarding/src/components/DataDirPrompt.tsx
+ *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
+ *--------------------------------------------------------------------------------------------*/
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 1950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in oklch, var(--wb-bg-primary) 90%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.card {
+  width: min(520px, 100%);
+  padding: 20px;
+  background: var(--wb-bg-elevated, var(--wb-bg-primary));
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-xl, 16px);
+  color: var(--wb-fg-primary);
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: var(--wb-font-size-lg);
+  font-weight: 600;
+}
+
+.description {
+  margin: 0 0 14px;
+  font-size: var(--wb-font-size-sm);
+  line-height: 1.6;
+  color: var(--wb-fg-secondary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wb-fg-secondary);
+  font: inherit;
+  font-size: var(--wb-font-size-xs);
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  color: var(--wb-fg-primary);
+  background: color-mix(in oklch, var(--wb-fg-primary) 6%, transparent);
+}
+
+.chipActive {
+  border-color: var(--wb-border-default);
+  color: var(--wb-accent);
+}
+
+.fieldLabel {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--wb-font-size-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wb-fg-tertiary);
+}
+
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--wb-radius-md, 8px);
+  background: var(--wb-bg-secondary, var(--wb-bg-primary));
+  color: var(--wb-fg-primary);
+  font-family: var(--wb-font-mono, ui-monospace, monospace);
+  font-size: var(--wb-font-size-sm);
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  border: 0;
+}
+
+.note {
+  margin: 10px 0 0;
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-fg-tertiary);
+}
+
+.error {
+  margin: 8px 0 0;
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-danger, #cf222e);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.primary,
+.ghost {
+  border-radius: var(--wb-radius-md, 8px);
+  font: inherit;
+  font-size: var(--wb-font-size-sm);
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.primary {
+  border: 1px solid transparent;
+  background: var(--wb-accent);
+  color: var(--wb-accent-fg, #fff);
+  font-weight: 500;
+}
+
+.primary:disabled,
+.ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghost {
+  border: 1px solid var(--wb-border-default);
+  background: transparent;
+  color: var(--wb-fg-secondary);
+}

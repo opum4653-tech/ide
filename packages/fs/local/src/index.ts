@@ -1,15 +1,15 @@
 /*---------------------------------------------------------------------------------------------
- *  Copyright (c) NinIDE Corporation. All rights reserved.
+ *  Copyright (c) App Contributors. All rights reserved.
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHome, defaultAgentWorkspace } from "@ninide/storage";
+import { agentHome, defaultAgentWorkspace } from "@app/storage";
 import { spawn } from "node:child_process"
 import { promises as fs } from "node:fs"
 import { platform } from "node:os"
 import path from "node:path"
-import type { Context } from "@ninide/cordis"
-import { NinIDEService } from "@ninide/cordis"
+import type { Context } from "@app/cordis"
+import { AppService } from "@app/cordis"
 
 export interface DirEntry {
 	name: string
@@ -144,7 +144,7 @@ async function revealInFolder(resolved: string): Promise<void> {
 	await openWithOS(target)
 }
 
-export class FsLocal extends NinIDEService {
+export class FsLocal extends AppService {
 	static provide = "fsLocal" as const
 
 	constructor(ctx: Context) {
@@ -282,7 +282,7 @@ export class FsLocal extends NinIDEService {
 	}
 }
 
-declare module "@ninide/cordis" {
+declare module "@app/cordis" {
 	interface Context {
 		fsLocal: FsLocal
 	}
