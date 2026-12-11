@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { TitleBar } from "@app/ui-shell";
+import { Button } from "@app/ui-primitives";
 import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
 import { openOne } from "@app/platform/electron-api";
 import { IS_MACOS } from "@app/platform/platform";
+import { localize } from "@app/nls";
 import { product } from "@app/product";
 import logoMarkUrl from "@/assets/appLogo.svg";
 import { AppStatusBar } from "../app/AppStatusBar";
@@ -23,6 +25,12 @@ import { RightSidebar } from "./RightSidebar";
 import type { AppShellRuntime, SettingsSection } from "../app/types";
 import { formatWorkspaceLabel, type StartupView } from "../app/startupState";
 import { StartupActionModal, type StartupActionModalMode } from "../app/StartupActionModal";
+import {
+  composeImportedConversationPrompt,
+  persistStartupOnboardingCompletion,
+  readStartupOnboardingStatus,
+} from "./onboardingState";
+import { StartupOnboarding, type StartupOnboardingStage } from "./StartupOnboarding";
 import { mergeRecentProjects } from "./startupHistory";
 import { useSessionsStore } from "../stores/sessionsStore";
 
@@ -37,6 +45,11 @@ export interface StartupLayoutProps {
 
 export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps) {
   const [startupView, setStartupView] = useState<StartupView>("welcome");
+  const [onboardingStage, setOnboardingStage] = useState<StartupOnboardingStage | null>(() =>
+    readStartupOnboardingStatus() === "complete" ? null : "welcome",
+  );
+  const [conversationTranscript, setConversationTranscript] = useState("");
+  const [importingConversation, setImportingConversation] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [enteringCwd, setEnteringCwd] = useState<string | null>(null);
   const [actionModal, setActionModal] = useState<StartupActionModalMode>(null);
@@ -48,6 +61,7 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
   const toggleTerminal = useCallback(() => setTerminalOpen((o) => !o), []);
 
   useEffect(() => {
+    if (onboardingStage) return;
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "`") {
         event.preventDefault();
@@ -61,7 +75,7 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("app:toggle-terminal", onToggleTerminal);
     };
-  }, [toggleTerminal]);
+  }, [toggleTerminal, onboardingStage]);
 
   const launchWorkspace = useCallback(
     async (cwd: string) => {
@@ -102,17 +116,71 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
     setStartupView("settings");
   }, []);
 
+  const completeOnboarding = useCallback(() => {
+    try {
+      persistStartupOnboardingCompletion();
+    } catch (error) {
+      runtime.setToast(
+        localize(
+          "startup.onboarding.saveFailed",
+          "Setup could not be saved for future launches: {0}",
+          String(error).replace(/^Error:\s*/u, ""),
+        ),
+        { kind: "warning" },
+      );
+    }
+    setStartupView("welcome");
+    setOnboardingStage(null);
+  }, [runtime]);
+
   const recentProjects = mergeRecentProjects(
     storeWorkspaces.length > 0 ? storeWorkspaces : runtime.workspaces,
     4,
   );
+
+  const startWithImportedContext = useCallback(async () => {
+    const transcript = conversationTranscript.trim();
+    if (!transcript || importingConversation) return;
+    const prompt = composeImportedConversationPrompt(transcript);
+    setImportingConversation(true);
+    try {
+      const picked = await openOne({
+        directory: true,
+        multiple: false,
+        title: localize("startup.onboarding.importProjectTitle", "Choose a project for this conversation"),
+      });
+      if (!picked) return;
+      if (onboardingStage) completeOnboarding();
+      await launchWorkspace(picked);
+      await runtime.handleSendNew(prompt);
+      setConversationTranscript("");
+    } catch (error) {
+      runtime.setToast(
+        localize(
+          "startup.onboarding.importFailed",
+          "Could not start a session from this conversation: {0}",
+          String(error).replace(/^Error:\s*/u, ""),
+        ),
+        { kind: "error" },
+      );
+    } finally {
+      setImportingConversation(false);
+    }
+  }, [
+    conversationTranscript,
+    importingConversation,
+    onboardingStage,
+    completeOnboarding,
+    launchWorkspace,
+    runtime,
+  ]);
 
   return (
     <div
       className={"app startup-layout" + (IS_MACOS ? " app--macos" : "")}
       data-testid="startup-layout"
     >
-      {!IS_MACOS && (
+      {!onboardingStage && !IS_MACOS && (
         <TitleBar
           onPlaceholder={() => {}}
           onGoHome={() => setStartupView("welcome")}
@@ -200,6 +268,18 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
             </Suspense>
           </div>
         </main>
+      ) : onboardingStage ? (
+        <StartupOnboarding
+          stage={onboardingStage}
+          runtime={runtime}
+          transcript={conversationTranscript}
+          importing={importingConversation}
+          onStageChange={setOnboardingStage}
+          onTranscriptChange={setConversationTranscript}
+          onOpenAgentSettings={() => openStartupSettings("agents")}
+          onImportConversation={() => void startWithImportedContext()}
+          onComplete={completeOnboarding}
+        />
       ) : (
         <main className="startup-welcome startup-welcome--cursor" data-testid="startup-welcome">
           <div className="startup-cursor__center">
@@ -219,6 +299,40 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
                 </p>
               </div>
             </div>
+
+            {conversationTranscript.trim() ? (
+              <div className="startup-cursor__recent" data-testid="startup-import-ready">
+                <div className="startup-cursor__recent-header">
+                  {localize("startup.onboarding.importReadyTitle", "Conversation context ready")}
+                </div>
+                <p className="startup-welcome__subtitle">
+                  {localize(
+                    "startup.onboarding.importReadyDescription",
+                    "Start a new session with the reviewed transcript as its initial context.",
+                  )}
+                </p>
+                <div className="startup-welcome__actions">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={importingConversation}
+                    onClick={() => void startWithImportedContext()}
+                  >
+                    {importingConversation
+                      ? localize("startup.onboarding.importing", "Opening project...")
+                      : localize("startup.onboarding.importAction", "Choose Project and Start")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={importingConversation}
+                    onClick={() => setConversationTranscript("")}
+                  >
+                    {localize("startup.onboarding.discardContext", "Discard context")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
 
             <div className="startup-cursor__grid">
               <button
@@ -283,29 +397,35 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
           </main>
         )}
             </div>
-            <TerminalViewHost
-              open={terminalOpen}
-              cwd={runtime.selectedWorkspaceCwd ?? undefined}
-              onClose={() => setTerminalOpen(false)}
-            />
+            {!onboardingStage ? (
+              <TerminalViewHost
+                open={terminalOpen}
+                cwd={runtime.selectedWorkspaceCwd ?? undefined}
+                onClose={() => setTerminalOpen(false)}
+              />
+            ) : null}
           </div>
-          <RightSidebar
-            open={rightSidebarOpen}
-            showHomePane={true}
-            onToggle={toggleRightSidebar}
-            workspaces={runtime.workspaces}
-            onSelectWorkspace={launchWorkspace}
-          />
+          {!onboardingStage ? (
+            <RightSidebar
+              open={rightSidebarOpen}
+              showHomePane={true}
+              onToggle={toggleRightSidebar}
+              workspaces={runtime.workspaces}
+              onSelectWorkspace={launchWorkspace}
+            />
+          ) : null}
         </div>
       </div>
 
-      <AppStatusBar runtime={runtime} />
+      {!onboardingStage ? <AppStatusBar runtime={runtime} /> : null}
 
-      <StartupActionModal
-        mode={actionModal}
-        onClose={() => setActionModal(null)}
-        onOpenWorkspace={launchWorkspace}
-      />
+      {!onboardingStage ? (
+        <StartupActionModal
+          mode={actionModal}
+          onClose={() => setActionModal(null)}
+          onOpenWorkspace={launchWorkspace}
+        />
+      ) : null}
     </div>
   );
 }

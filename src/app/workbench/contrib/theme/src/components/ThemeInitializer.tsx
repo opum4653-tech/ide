@@ -5,6 +5,7 @@
 
 import { useLayoutEffect } from "react";
 import {
+  DEFAULT_THEME_PREFERENCE,
   getStoredThemeName,
   getStoredThemeMode,
   getStoredThemePair,
@@ -14,9 +15,8 @@ import { getThemeByName, getThemeColorData } from "../controller/themes";
 import { applyWorkbenchColorTheme } from "../../../../services/themes/browser/workbenchThemeService.js";
 
 export interface ThemeInitializerProps {
-   
   storageKey?: string;
-   
+
   readOnly?: boolean;
 
   sync?: boolean;
@@ -47,12 +47,12 @@ function readSystemPrefersDark(): boolean {
 }
 
 function readPref(): "light" | "dark" | "system" {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return DEFAULT_THEME_PREFERENCE;
   try {
     const v = window.localStorage.getItem("app.theme");
-    return v === "light" || v === "dark" || v === "system" ? v : "system";
+    return v === "light" || v === "dark" || v === "system" ? v : DEFAULT_THEME_PREFERENCE;
   } catch {
-    return "system";
+    return DEFAULT_THEME_PREFERENCE;
   }
 }
 
@@ -97,7 +97,6 @@ function paintDocument(): void {
 
 export function ThemeInitializer(_props: ThemeInitializerProps = {}): null {
   useLayoutEffect(() => {
-     
     initDisplayPreferences();
     paintDocument();
   }, []);

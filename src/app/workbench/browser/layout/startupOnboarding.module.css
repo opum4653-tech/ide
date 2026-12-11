@@ -1,0 +1,44 @@
+.notice {
+  margin: 8px 0 0;
+  color: var(--wb-text-weak);
+  font-size: var(--wb-font-size-sm);
+  line-height: 1.5;
+}
+
+.status {
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-sm);
+  font-weight: 600;
+}
+
+.transcriptControl {
+  width: 100%;
+  max-width: 560px;
+  align-items: stretch;
+}
+
+.transcriptInput {
+  width: 100%;
+  min-height: 144px;
+  resize: vertical;
+  font-family: var(--wb-font-ui-family);
+  font-size: var(--wb-font-size-sm);
+  line-height: 1.5;
+}
+
+.transcriptPreview {
+  width: 100%;
+  max-height: 200px;
+  margin: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-composer-radius);
+  background: var(--wb-card-bg);
+  color: var(--wb-text-medium);
+  font-family: var(--wb-font-code-family, monospace);
+  font-size: var(--wb-font-size-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

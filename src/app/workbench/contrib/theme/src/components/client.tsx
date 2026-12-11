@@ -15,6 +15,7 @@ import {
 } from "react";
 import {
   createThemeStore,
+  DEFAULT_THEME_PREFERENCE,
   getStoredThemeName,
   getStoredThemeMode,
   getStoredThemePair,
@@ -28,9 +29,9 @@ import { ThemeInitializer } from "./ThemeInitializer";
 export { ThemeInitializer };
 
 function readStoredPreference(): Theme {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return DEFAULT_THEME_PREFERENCE;
   const v = window.localStorage.getItem("app.theme");
-  return v === "light" || v === "dark" || v === "system" ? v : "system";
+  return v === "light" || v === "dark" || v === "system" ? v : DEFAULT_THEME_PREFERENCE;
 }
 
 /** @deprecated use ThemeStoreInternal via createThemeStore directly. Kept
@@ -78,10 +79,12 @@ export function useThemeSnapshot<T>(selector: (s: ThemeService) => T): T {
   );
 }
 
-export function applyTheme(ctx: {
-  slots?: { register: (o: { name: string }, c: unknown) => () => void };
-  theme?: ThemeService;
-} & Record<string, unknown>): () => void {
+export function applyTheme(
+  ctx: {
+    slots?: { register: (o: { name: string }, c: unknown) => () => void };
+    theme?: ThemeService;
+  } & Record<string, unknown>,
+): () => void {
   const store = getOrCreateThemeService();
   if (ctx && typeof ctx === "object") {
     (ctx as Record<string, unknown>).theme = store;
@@ -114,12 +117,7 @@ export function useStoreName(): ThemeName | null {
   return getStoredThemeName();
 }
 
-export {
-  getStoredThemeName,
-  getStoredThemeMode,
-  getStoredThemePair,
-  getThemeByName,
-};
+export { getStoredThemeName, getStoredThemeMode, getStoredThemePair, getThemeByName };
 
 export { ThemePicker } from "./ThemePicker";
 export { ThemeCard } from "./ThemeCard";

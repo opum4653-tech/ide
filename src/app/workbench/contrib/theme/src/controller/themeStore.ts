@@ -19,6 +19,7 @@ import { ThemeTypeSelector } from "../../../../../platform/theme/common/theme.ts
 
 export type ThemeMode = "manual" | "system";
 export type ThemePreference = "light" | "dark" | "system";
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = "dark";
 
 const STORAGE_KEY = "app.theme";
 const STORAGE_NAME_KEY = "app.theme.name";
@@ -40,9 +41,7 @@ function safeSet(key: string, value: string | null): void {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
-  } catch {
-     
-  }
+  } catch {}
 }
 
 function readSystemPrefersDark(): boolean {
@@ -65,7 +64,7 @@ function isMode(v: string | null): v is ThemeMode {
 
 function readPreference(): ThemePreference {
   const v = safeGet(STORAGE_KEY);
-  return isPreference(v) ? v : "system";
+  return isPreference(v) ? v : DEFAULT_THEME_PREFERENCE;
 }
 
 function readName(): ThemeName | null {
@@ -108,13 +107,18 @@ export function getStoredThemePair(): { light: ThemeName; dark: ThemeName } {
 
 function syncNativeTitleBarOverlay(type: ThemeType): void {
   if (typeof window === "undefined") return;
-  const bridge = (window as unknown as {
-    api?: {
-      window?: {
-        setTitleBarOverlay?: (options: { color: string; symbolColor: string }) => Promise<boolean>;
+  const bridge = (
+    window as unknown as {
+      api?: {
+        window?: {
+          setTitleBarOverlay?: (options: {
+            color: string;
+            symbolColor: string;
+          }) => Promise<boolean>;
+        };
       };
-    };
-  }).api;
+    }
+  ).api;
   if (!bridge?.window?.setTitleBarOverlay) return;
   const rootStyle = getComputedStyle(document.documentElement);
   const titlebar = document.querySelector<HTMLElement>(".titlebar");
@@ -174,7 +178,6 @@ function applyThemeAttrs(theme: ThemeDefinition | null): void {
 }
 
 export interface ThemeService {
-   
   current(): ThemeType;
   preference(): ThemePreference;
   subscribe(fn: () => void): () => void;
@@ -215,12 +218,11 @@ function pickActiveThemeName(
     return systemDark ? pair.dark : pair.light;
   }
   if (stored) return stored;
-   
+
   return preference === "dark" ? pair.dark : pair.light;
 }
 
 export interface ThemeStoreInternal extends ThemeService {
-   
   __theme(): ThemeDefinition | null;
 
   syncDocument(): void;
@@ -229,7 +231,7 @@ export interface ThemeStoreInternal extends ThemeService {
 type CompatListener = (type: ThemeType) => void;
 
 let lastAppliedType: ThemeType | null = null;
- 
+
 let lastAppliedKeys: string[] = [];
 const compatListeners = new Set<CompatListener>();
 let compatObserver: MutationObserver | null = null;
@@ -239,14 +241,12 @@ function installCompatObserver(): void {
   if (compatObserver) return;
   compatObserver = new MutationObserver(() => {
     const raw = document.documentElement.getAttribute("data-theme");
-    if (raw !== "dark" && raw !== "light") return;  
-    if (raw === lastAppliedType) return;  
+    if (raw !== "dark" && raw !== "light") return;
+    if (raw === lastAppliedType) return;
     for (const fn of compatListeners) {
       try {
         fn(raw);
-      } catch {
-         
-      }
+      } catch {}
     }
   });
   compatObserver.observe(document.documentElement, {
@@ -278,9 +278,7 @@ export function createThemeStore(): ThemeStoreInternal {
     for (const fn of listeners) {
       try {
         fn();
-      } catch {
-         
-      }
+      } catch {}
     }
   }
 
@@ -310,15 +308,12 @@ export function createThemeStore(): ThemeStoreInternal {
       pref = theme;
       safeSet(STORAGE_KEY, theme);
       if (theme === "system") {
-         
         mode = "system";
         safeSet(STORAGE_MODE_KEY, "system");
       } else if (activeTheme()?.type !== theme) {
-
         mode = "manual";
         safeSet(STORAGE_MODE_KEY, "manual");
         if (name !== null) {
-
           const nextName = theme === "dark" ? pair.dark : pair.light;
           name = nextName;
           safeSet(STORAGE_NAME_KEY, nextName);
@@ -343,7 +338,6 @@ export function createThemeStore(): ThemeStoreInternal {
       return mode;
     },
     getPair() {
-
       return pair;
     },
     setThemeByName(next) {
@@ -352,7 +346,7 @@ export function createThemeStore(): ThemeStoreInternal {
       pref = getThemeByName(next)?.type ?? pref;
       safeSet(STORAGE_NAME_KEY, next);
       safeSet(STORAGE_KEY, pref);
-       
+
       mode = "manual";
       safeSet(STORAGE_MODE_KEY, "manual");
       applyThemeAttrs(getThemeByName(next));
@@ -446,7 +440,7 @@ export function createThemeStore(): ThemeStoreInternal {
   applyThemeAttrs(activeTheme());
 
   const onCompatFlip: CompatListener = (type) => {
-    if (activeTheme()?.type === type) return;  
+    if (activeTheme()?.type === type) return;
     const nextName = type === "dark" ? pair.dark : pair.light;
     name = nextName;
     safeSet(STORAGE_NAME_KEY, nextName);
