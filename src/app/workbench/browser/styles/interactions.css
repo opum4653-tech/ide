@@ -78,6 +78,10 @@
   100% { width: var(--wb-collapse-to, 64px); }
 }
 
+@keyframes wb-spin {
+  to { transform: rotate(360deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wb-press,
   .wb-lift,

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState, useMemo } from "react";
+import { Modal } from "@app/ui-primitives";
 import { useShortcut } from "../controller/useShortcut";
 
 export interface ShortcutEntry {
@@ -50,35 +51,39 @@ export function KeyboardShortcutsDialog({
   if (!open) return null;
 
   return (
-    <div className="kbd-shortcuts-overlay" role="dialog" aria-modal="true" aria-labelledby="kbd-title">
-      <div className="kbd-shortcuts-panel">
-        <header className="kbd-shortcuts-header">
-          <h2 id="kbd-title" className="kbd-shortcuts-title">Keyboard shortcuts</h2>
-          <button className="kbd-shortcuts-close" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
-        </header>
-        <input
-          type="search"
-          className="kbd-shortcuts-search"
-          placeholder="Search shortcuts..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          autoFocus
-          aria-label="Search shortcuts"
-        />
-        <ul className="kbd-shortcuts-list">
-          {filtered.length === 0 && (
-            <li className="kbd-shortcuts-empty">No matching shortcuts found</li>
-          )}
-          {filtered.map((s) => (
-            <li key={s.id} className="kbd-shortcuts-item">
-              <span className="kbd-shortcuts-label">{s.label}</span>
-              <kbd className="kbd-shortcuts-keys">{s.keys}</kbd>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <Modal
+      open={open}
+      onClose={onClose}
+      unstyledBody
+      className="request-modal request-modal--info request-modal--md kbd-shortcuts-panel"
+      ariaLabel="Keyboard shortcuts"
+    >
+      <header className="kbd-shortcuts-header">
+        <h2 id="kbd-title" className="kbd-shortcuts-title">Keyboard shortcuts</h2>
+        <button className="kbd-shortcuts-close" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </header>
+      <input
+        type="search"
+        className="kbd-shortcuts-search"
+        placeholder="Search shortcuts..."
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        autoFocus
+        aria-label="Search shortcuts"
+      />
+      <ul className="kbd-shortcuts-list">
+        {filtered.length === 0 && (
+          <li className="kbd-shortcuts-empty">No matching shortcuts found</li>
+        )}
+        {filtered.map((s) => (
+          <li key={s.id} className="kbd-shortcuts-item">
+            <span className="kbd-shortcuts-label">{s.label}</span>
+            <kbd className="kbd-shortcuts-keys">{s.keys}</kbd>
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }

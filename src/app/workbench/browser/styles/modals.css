@@ -33,7 +33,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--wb-brand, var(--wb-text-strong));
-  color: #fff;
+  color: var(--wb-button-primary-fg);
   font-weight: 700;
   font-size: var(--wb-font-size-base);
   flex-shrink: 0;
@@ -317,7 +317,7 @@
   color: var(--wb-text-strong);
 }
 .request-modal .btn--danger {
-  color: #fff;
+  color: var(--wb-button-primary-fg);
   background: linear-gradient(180deg, color-mix(in srgb, var(--wb-status-error, #e5484d) 100%, white 4%), var(--wb-status-error, #e5484d));
   border-color: var(--wb-border-default);
 }
@@ -369,7 +369,7 @@
   border-color: var(--wb-border-default);
 }
 .request-modal--danger .request-modal__badge {
-  color: #fff;
+  color: var(--wb-button-primary-fg);
   background: color-mix(in srgb, var(--wb-status-error, #e5484d) 90%, transparent);
   border-color: var(--wb-border-default);
 }
@@ -554,18 +554,7 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   border-color: var(--wb-border-default);
 }
 
-.kbd-shortcuts-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1400;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: color-mix(in srgb, var(--wb-palette-black-100, #000) 52%, transparent);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
-}
+.kbd-shortcuts-panel.request-modal,
 .kbd-shortcuts-panel {
   width: min(560px, calc(100vw - 32px));
   max-height: min(640px, calc(100vh - 48px));
@@ -601,7 +590,7 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--wb-text-medium, #6e6e80);
+  color: var(--wb-text-medium);
   font-size: var(--wb-font-size-base);
   cursor: pointer;
   transition: background-color 140ms, color 140ms;
@@ -616,13 +605,13 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   padding: 0 12px;
   border: 1px solid var(--wb-border-default);
   border-radius: 10px;
-  background: var(--wb-bg-secondary, #f4f5f8);
+  background: var(--wb-bg-secondary);
   color: var(--wb-text-strong);
   font-size: var(--wb-font-size-base);
   box-sizing: border-box;
 }
 .kbd-shortcuts-search::placeholder {
-  color: var(--wb-text-weak, #9aa0a6);
+  color: var(--wb-text-weak);
 }
 .kbd-shortcuts-list {
   list-style: none;
@@ -876,16 +865,7 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 }
 
 /* Official VS Code Quick Input Widget (Flexbox top-center, isolated from monaco-editor .quick-input-widget) */
-.wb-quick-input-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1450;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 40px 16px 16px;
-  background: transparent;
-}
+.wb-quick-input.request-modal,
 .wb-quick-input {
   width: min(600px, 100%);
   background: var(--wb-bg-primary);
@@ -1071,9 +1051,9 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   place-items: center;
   font-size: var(--wb-font-size-lg);
   font-weight: 600;
-  color: #fff;
+  color: var(--wb-palette-white-100);
   border-radius: 50%;
-  background: linear-gradient(140deg, var(--wb-brand-primary), color-mix(in srgb, var(--wb-brand-primary) 55%, #6d5efc));
+  background: linear-gradient(140deg, var(--wb-brand-primary), color-mix(in srgb, var(--wb-brand-primary) 55%, var(--wb-accent)));
 }
 .casdoor-signin__identity-text {
   display: flex;
@@ -1121,11 +1101,11 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 }
 .casdoor-signin__btn:disabled { opacity: .55; cursor: default; }
 .casdoor-signin__btn--primary {
-  color: #fff;
+  color: var(--wb-button-primary-fg);
   background: var(--wb-brand-primary);
 }
 .casdoor-signin__btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--wb-brand-primary) 88%, #000);
+  background: color-mix(in srgb, var(--wb-brand-primary) 88%, var(--wb-palette-black-100));
 }
 .casdoor-signin__btn--ghost {
   color: var(--wb-text-primary);
@@ -1140,4 +1120,111 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 }
 .casdoor-signin__btn--danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wb-danger, #d64545) 20%, transparent);
+}
+
+.feedback-dialog.request-modal,
+.feedback-dialog {
+  width: min(380px, calc(100vw - 32px));
+  background: var(--wb-bg-elevated, var(--wb-bg-primary));
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-lg, 12px);
+  overflow: hidden;
+  font-size: var(--wb-font-size-base);
+}
+.feedback-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--wb-text-strong);
+  border-bottom: 1px solid var(--wb-border-default);
+}
+.feedback-dialog__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.feedback-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--wb-text-light);
+  cursor: pointer;
+  border-radius: 6px;
+}
+.feedback-dialog__close:hover {
+  background: var(--wb-bg-tertiary);
+  color: var(--wb-text-strong);
+}
+.feedback-dialog__body {
+  padding: 16px;
+}
+.feedback-dialog__stars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.feedback-dialog__star {
+  border: none;
+  background: transparent;
+  font-size: var(--wb-font-size-2xl);
+  line-height: 1;
+  color: var(--wb-text-light);
+  cursor: pointer;
+  padding: 2px;
+}
+.feedback-dialog__star--active {
+  color: var(--wb-status-warning, var(--wb-brand));
+}
+.feedback-dialog__star-label {
+  margin-left: 8px;
+  color: var(--wb-text-light);
+  font-size: var(--wb-font-size-sm);
+}
+.feedback-dialog__note {
+  width: 100%;
+  margin-top: 12px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: var(--wb-font-size-base);
+  color: var(--wb-text-strong);
+  background: var(--wb-bg-primary);
+  border: 1px solid var(--wb-border-default);
+  border-radius: 8px;
+  resize: vertical;
+}
+.feedback-dialog__note:focus {
+  outline: none;
+  border-color: var(--wb-border-default);
+}
+.feedback-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--wb-border-default);
+}
+.feedback-dialog__btn {
+  padding: 6px 16px;
+  border: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  border-radius: 8px;
+  font-size: var(--wb-font-size-base);
+  cursor: pointer;
+}
+.feedback-dialog__btn:hover {
+  border-color: var(--wb-border-default);
+}
+.feedback-dialog__btn--primary {
+  background: var(--wb-button-primary-bg);
+  color: var(--wb-button-primary-fg);
+  border-color: var(--wb-border-default);
+}
+.feedback-dialog__btn--primary:hover {
+  opacity: 0.9;
 }

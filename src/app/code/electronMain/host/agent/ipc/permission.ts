@@ -5,6 +5,8 @@
 
 import { ipcMain } from "electron";
 
+import { ProxyChannel } from "../../../../../base/parts/ipc/common/ipc";
+import { registerIpcChannel } from "../../../ipc/channelRouter";
 import { assertMainFrameSender } from "../../../ipc/senderValidation";
 import {
   permissionRules,
@@ -96,39 +98,36 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
     return next;
   });
 
-  void import("../../../ipc/channelRouter").then(async ({ registerIpcChannel }) => {
-    const { ProxyChannel } = await import("../../../../../base/parts/ipc/common/ipc");
-    registerIpcChannel(
-      "permission",
-      ProxyChannel.fromService({
-        async getScope() {
-          const { getExecutionScope } = await import("../../core/executionScope");
-          return { scope: getExecutionScope() };
-        },
-        async setScope(arg: { scope?: unknown } | unknown) {
-          const { setExecutionScope } = await import("../../core/executionScope");
-          const raw =
-            arg && typeof arg === "object" && "scope" in arg
-              ? (arg as { scope?: unknown }).scope
-              : arg;
-          const nextScope = setExecutionScope(raw);
-          const { syncRunModeFromExecutionScope } = await import("../mainAgent/core/agentRuntimeConfig");
-          const cfg = syncRunModeFromExecutionScope(nextScope);
-          emitRendererEvent("app://agent-runtime-config-changed", cfg);
-          return { scope: nextScope };
-        },
-        async getRuntimeConfig() {
-          const { getAgentRuntimeConfig } = await import("../mainAgent/core/agentRuntimeConfig");
-          return getAgentRuntimeConfig();
-        },
-        async updateRuntimeConfig(arg: unknown) {
-          const { updateAgentRuntimeConfig } = await import("../mainAgent/core/agentRuntimeConfig");
-          const patch = recordValue(arg, "agent runtime config patch");
-          const next = updateAgentRuntimeConfig(patch);
-          emitRendererEvent("app://agent-runtime-config-changed", next);
-          return next;
-        },
-      }),
-    );
-  });
+  registerIpcChannel(
+    "permission",
+    ProxyChannel.fromService({
+      async getScope() {
+        const { getExecutionScope } = await import("../../core/executionScope");
+        return { scope: getExecutionScope() };
+      },
+      async setScope(arg: { scope?: unknown } | unknown) {
+        const { setExecutionScope } = await import("../../core/executionScope");
+        const raw =
+          arg && typeof arg === "object" && "scope" in arg
+            ? (arg as { scope?: unknown }).scope
+            : arg;
+        const nextScope = setExecutionScope(raw);
+        const { syncRunModeFromExecutionScope } = await import("../mainAgent/core/agentRuntimeConfig");
+        const cfg = syncRunModeFromExecutionScope(nextScope);
+        emitRendererEvent("app://agent-runtime-config-changed", cfg);
+        return { scope: nextScope };
+      },
+      async getRuntimeConfig() {
+        const { getAgentRuntimeConfig } = await import("../mainAgent/core/agentRuntimeConfig");
+        return getAgentRuntimeConfig();
+      },
+      async updateRuntimeConfig(arg: unknown) {
+        const { updateAgentRuntimeConfig } = await import("../mainAgent/core/agentRuntimeConfig");
+        const patch = recordValue(arg, "agent runtime config patch");
+        const next = updateAgentRuntimeConfig(patch);
+        emitRendererEvent("app://agent-runtime-config-changed", next);
+        return next;
+      },
+    }),
+  );
 }

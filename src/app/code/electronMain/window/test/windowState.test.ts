@@ -27,7 +27,7 @@ vi.mock("electron", () => ({
 }));
 
 import { readWindowState, trackWindowState } from "../windowState";
-import { setScaledTitleBarOverlay } from "../zoom";
+import { createZoomController, getZoomController, setScaledTitleBarOverlay } from "../zoom";
 
 describe("official window architecture & state persistence", () => {
   afterEach(() => {
@@ -138,5 +138,22 @@ describe("official window architecture & state persistence", () => {
     expect(content).not.toContain("attachFramelessWindow");
     expect(html).not.toContain("splash-loader");
     expect(css).not.toContain("#splash-loader");
+  });
+
+  it("shares a single ZoomController per WebContents so appMenu reuses mainWindow zoom state", () => {
+    makeUserDataDir();
+    let zoomLevel = 0;
+    const onZoomApplied = vi.fn();
+    const fakeContents = {
+      setZoomLevel(next: number) {
+        zoomLevel = next;
+      },
+    };
+    const primary = createZoomController(fakeContents as never, onZoomApplied);
+    const secondary = getZoomController(fakeContents as never) ?? createZoomController(fakeContents as never);
+    expect(secondary).toBe(primary);
+    expect(secondary.zoomIn()).toBe(1);
+    expect(zoomLevel).toBe(1);
+    expect(onZoomApplied).toHaveBeenCalledTimes(2);
   });
 });

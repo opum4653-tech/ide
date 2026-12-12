@@ -7,6 +7,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { estimateTokens } from "@earendil-works/pi-coding-agent";
+import { countTokens } from "@app/base";
 
 export const OBSERVER_SYSTEM_PROMPT = `You are the observational memory extractor for a software engineering AI agent.
 Your observations will be the ONLY durable long-term memory of older conversation turns once raw messages roll out of the context window.
@@ -55,12 +57,14 @@ export function getAgentMessageTimestamp(message: AgentMessage, fallbackMs: numb
 }
 
 export function estimateAgentMessageTokens(message: AgentMessage): number {
+  const sdkEstimate = estimateTokens(message as Parameters<typeof estimateTokens>[0]);
+  if (sdkEstimate > 0) return Math.max(4, sdkEstimate);
   const text = extractAgentMessageText(message);
-  return Math.max(4, Math.ceil(text.length / 4));
+  return Math.max(4, countTokens(text));
 }
 
 export function estimateTextTokens(text: string): number {
-  return text ? Math.ceil(text.length / 4) : 0;
+  return text ? countTokens(text) : 0;
 }
 
 export function formatMessagesForObserver(messages: readonly AgentMessage[]): string {

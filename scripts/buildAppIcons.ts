@@ -8,9 +8,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Buffer } from "node:buffer";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const sourcePng = join(root, "build", "icon.png");
 if (!existsSync(sourcePng)) {
   console.error(`[icons] source missing: ${sourcePng}`);
@@ -57,6 +58,11 @@ async function main() {
     console.warn(`[icons] source is ${width}px — expect >= 1024 for best quality`);
   }
 
+  if (process.platform !== "darwin") {
+    console.log("[icons] skip icon.ico / icon.icns (sips & iconutil require macOS)");
+    return;
+  }
+
   const work = mkdtempSync(join(tmpdir(), "ob-icons-"));
   try {
     const icoSizes = [256, 128, 64, 48, 32, 16];
@@ -72,10 +78,6 @@ async function main() {
     rmSync(work, { recursive: true, force: true });
   }
 
-  if (process.platform !== "darwin") {
-    console.log("[icons] skip icon.icns (not darwin) — CI mac job generates it");
-    return;
-  }
   const iconset = join(work, "icon.iconset");
   mkdirSync(iconset, { recursive: true });
   const icnsSpecs = [

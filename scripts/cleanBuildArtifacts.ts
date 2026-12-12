@@ -11,7 +11,9 @@ import { resolve } from "node:path";
 const repoRoot = process.cwd();
 
 const targets = [
-  { path: "out",                      why: "electron-vite output" },
+  { path: "dist/main",                why: "electron-vite main bundle" },
+  { path: "dist/preload",             why: "electron-vite preload bundle" },
+  { path: "dist/renderer",            why: "electron-vite renderer bundle" },
   { path: "release",                  why: "electron-builder artifacts" },
   { path: "build/icon.iconset",       why: "transient sips scratch directory" },
 ];

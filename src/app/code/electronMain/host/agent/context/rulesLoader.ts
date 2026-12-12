@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { minimatch } from "minimatch";
+import { parseFrontmatter, stripFrontmatter } from "@earendil-works/pi-coding-agent";
 import { product } from "@app/product";
 import { rulesDir as getGlobalRulesDir } from "@app/storage";
 import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
@@ -19,23 +20,46 @@ export interface ScopedRuleDoc {
 
 const MAX_RULE_CHARS = 16_000;
 
+function normalizeGlobTokens(rawValue: string): string[] {
+  return rawValue
+    .trim()
+    .replace(/^\[|\]$/g, "")
+    .split(",")
+    .map((item) => item.trim().replace(/^["']|["']$/g, ""))
+    .filter(Boolean);
+}
+
+function normalizeGlobsField(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item ?? "").trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean);
+  }
+  if (typeof value === "string") {
+    return normalizeGlobTokens(value);
+  }
+  return [];
+}
+
 function parseRuleFrontmatter(raw: string): { globs: string[]; body: string } {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(raw);
-  if (!m) return { globs: [], body: raw.trim() };
-  const fm = m[1] ?? "";
-  const body = (m[2] ?? "").trim();
-  const globs: string[] = [];
-  for (const line of fm.split(/\r?\n/)) {
-    const gMatch = /^\s*globs?\s*:\s*(.+)$/.exec(line);
-    if (gMatch) {
-      const val = gMatch[1]!.trim().replace(/^\[|\]$/g, "");
-      for (const item of val.split(",")) {
-        const clean = item.trim().replace(/^["']|["']$/g, "");
-        if (clean) globs.push(clean);
+  try {
+    const parsed = parseFrontmatter<{ globs?: unknown; glob?: unknown }>(raw);
+    const globs = normalizeGlobsField(parsed.frontmatter.globs ?? parsed.frontmatter.glob);
+    return { globs, body: parsed.body.trim() };
+  } catch {
+    const fmMatch = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/.exec(raw);
+    if (!fmMatch) {
+      return { globs: [], body: stripFrontmatter(raw).trim() || raw.trim() };
+    }
+    const globs: string[] = [];
+    for (const line of (fmMatch[1] ?? "").split(/\r?\n/)) {
+      const gMatch = /^\s*globs?\s*:\s*(.+)$/.exec(line);
+      if (gMatch) {
+        globs.push(...normalizeGlobTokens(gMatch[1]!));
       }
     }
+    return { globs, body: stripFrontmatter(raw).trim() };
   }
-  return { globs, body };
 }
 
 function isPathInsideBase(baseCwd: string, candidatePath: string): boolean {

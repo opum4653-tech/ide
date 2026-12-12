@@ -58,16 +58,16 @@ export function getCachedAgentRuntimeConfig(): AgentRuntimeConfig {
 export async function agentRuntimeConfigGet(): Promise<AgentRuntimeConfig> {
   ensureConfigListener();
   try {
-    const raw = await invoke<AgentRuntimeConfig>("agent:runtime-config-get");
+    const raw = await invoke<AgentRuntimeConfig>("app:channel", {
+      channel: "permission",
+      command: "getRuntimeConfig",
+    });
     const next = normalizeAgentRuntimeConfig(raw, DEFAULT_AGENT_RUNTIME_CONFIG);
     publishConfig(next);
     return next;
   } catch {
     try {
-      const raw = await invoke<AgentRuntimeConfig>("app:channel", {
-        channel: "permission",
-        command: "getRuntimeConfig",
-      });
+      const raw = await invoke<AgentRuntimeConfig>("agent:runtime-config-get");
       const next = normalizeAgentRuntimeConfig(raw, DEFAULT_AGENT_RUNTIME_CONFIG);
       publishConfig(next);
       return next;
@@ -93,17 +93,17 @@ export async function agentRuntimeConfigUpdate(
   );
   publishConfig(optimistic);
   try {
-    const raw = await invoke<AgentRuntimeConfig>("agent:runtime-config-update", patch);
+    const raw = await invoke<AgentRuntimeConfig>("app:channel", {
+      channel: "permission",
+      command: "updateRuntimeConfig",
+      arg: patch,
+    });
     const saved = normalizeAgentRuntimeConfig(raw, optimistic);
     publishConfig(saved);
     return saved;
   } catch {
     try {
-      const raw = await invoke<AgentRuntimeConfig>("app:channel", {
-        channel: "permission",
-        command: "updateRuntimeConfig",
-        arg: patch,
-      });
+      const raw = await invoke<AgentRuntimeConfig>("agent:runtime-config-update", patch);
       const saved = normalizeAgentRuntimeConfig(raw, optimistic);
       publishConfig(saved);
       return saved;

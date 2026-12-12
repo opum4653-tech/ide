@@ -27,7 +27,7 @@
   --atm-template-card-add-bg-hover: var(--wb-bg-hover, var(--wb-bg-tertiary));
   --atm-tab-active-bg: var(--wb-bg-elevated, var(--wb-bg-primary));
   --atm-tab-active-shadow: none;
-  --atm-switch-thumb: #FFFFFF;
+  --atm-switch-thumb: var(--wb-palette-white-100);
   --atm-switch-thumb-shadow: none;
   --atm-toolbar-pill-bg: var(--wb-bg-secondary);
   --atm-toolbar-pill-bg-hover: var(--wb-bg-hover, var(--wb-bg-tertiary));
@@ -269,7 +269,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #F64040;
+  background: var(--wb-status-error);
 }
 .atm-filter-menu {
   position: absolute;
@@ -581,11 +581,7 @@
 .atm-task-status-icon { flex-shrink: 0; }
 .atm-task-status-icon--scheduled { color: var(--atm-text-muted); }
 
-@keyframes atm-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.atm-status-icon-spinning { animation: atm-spin 1.2s linear infinite; display: inline-flex; align-items: center; }
+.atm-status-icon-spinning { animation: wb-spin 1.2s linear infinite; display: inline-flex; align-items: center; }
 
 .atm-row-right-text { display: inline-flex; align-items: center; gap: 8px; }
 .atm-row-hover-actions { display: none; align-items: center; gap: 12px; }
@@ -1830,7 +1826,7 @@
 }
 .atm-migration-banner__title {
   font-weight: 600;
-  color: #7c3aed;
+  color: var(--wb-accent);
   margin-bottom: 2px;
 }
 .atm-migration-banner__detail {
@@ -1849,22 +1845,22 @@
   border-radius: 6px;
   border: 1px solid var(--wb-border-default);
   background: transparent;
-  color: #7c3aed;
+  color: var(--wb-accent);
   cursor: pointer;
   font-size: var(--wb-font-size-sm);
   font-weight: 500;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .atm-migration-banner__btn:hover {
-  background: rgba(124, 58, 237, 0.10);
+  background: color-mix(in srgb, var(--wb-accent) 10%, transparent);
 }
 .atm-migration-banner__btn--primary {
-  background: #7c3aed;
-  color: #fff;
+  background: var(--wb-accent);
+  color: var(--wb-button-primary-fg);
   border-color: var(--wb-border-default);
 }
 .atm-migration-banner__btn--primary:hover {
-  background: #6d28d9;
+  background: color-mix(in srgb, var(--wb-accent) 88%, var(--wb-palette-black-100));
   border-color: var(--wb-border-default);
 }
 .atm-migration-banner__btn--ghost {

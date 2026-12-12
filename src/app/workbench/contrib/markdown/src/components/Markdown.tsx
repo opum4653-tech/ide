@@ -583,7 +583,7 @@ function MarkdownContent({
         {
           strict: false,
           throwOnError: false,
-          errorColor: "#cc0000",
+          errorColor: "var(--wb-status-error)",
           macros: {
             "\\RR": "\\mathbb{R}",
             "\\NN": "\\mathbb{N}",

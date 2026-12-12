@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { isAbsolute, resolve } from "node:path";
+import { formatPatch, structuredPatch, type StructuredPatchHunk } from "diff";
 
 export interface DiffHunkLine {
   kind: "add" | "del" | "context";
@@ -47,7 +48,6 @@ export interface RawDiffInput {
 }
 
 const MAX_INLINE_TEXT_CHARS = 120_000;
-const MAX_LCS_MATRIX_CELLS = 1_500_000;
 const DEFAULT_CONTEXT_LINES = 3;
 
 const EDIT_TOOL_NAMES = new Set([
@@ -68,16 +68,6 @@ const EDIT_TOOL_NAMES = new Set([
 export function isFileMutationToolName(toolName: string): boolean {
   const k = (toolName || "").trim().toLowerCase();
   return EDIT_TOOL_NAMES.has(k);
-}
-
-function splitLinesLf(text: string): string[] {
-  if (!text) return [];
-  const norm = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const lines = norm.split("\n");
-  if (lines.length > 1 && lines[lines.length - 1] === "") {
-    lines.pop();
-  }
-  return lines;
 }
 
 export function parseUnifiedPatchToHunks(patch: string): {
@@ -145,90 +135,57 @@ export function parseUnifiedPatchToHunks(patch: string): {
   return { hunks, added, removed, firstChangedLine };
 }
 
-function computeLineOps(
-  oldSlice: readonly string[],
-  newSlice: readonly string[],
-  oldOffset: number,
-  newOffset: number,
-): DiffHunkLine[] {
-  const n = oldSlice.length;
-  const m = newSlice.length;
-  if (n === 0 && m === 0) return [];
+function normalizeLfText(text: string): string {
+  return text ? text.replace(/\r\n/g, "\n").replace(/\r/g, "\n") : "";
+}
 
-  if (n === 0) {
-    return newSlice.map((text, idx) => ({
-      kind: "add" as const,
-      newLine: newOffset + idx + 1,
-      text,
-    }));
-  }
-  if (m === 0) {
-    return oldSlice.map((text, idx) => ({
-      kind: "del" as const,
-      oldLine: oldOffset + idx + 1,
-      text,
-    }));
-  }
+function structuredHunkToDiffEntry(hunk: StructuredPatchHunk): {
+  entry: DiffHunkEntry;
+  added: number;
+  removed: number;
+  firstChangedLine?: number;
+} {
+  let oldLine = hunk.oldStart;
+  let newLine = hunk.newStart;
+  let added = 0;
+  let removed = 0;
+  let firstChangedLine: number | undefined;
+  const hunkOldLines: string[] = [];
+  const hunkNewLines: string[] = [];
+  const lines: DiffHunkLine[] = [];
 
-  if (n * m > MAX_LCS_MATRIX_CELLS) {
-    const out: DiffHunkLine[] = [];
-    for (let i = 0; i < n; i += 1) {
-      out.push({ kind: "del", oldLine: oldOffset + i + 1, text: oldSlice[i]! });
-    }
-    for (let j = 0; j < m; j += 1) {
-      out.push({ kind: "add", newLine: newOffset + j + 1, text: newSlice[j]! });
-    }
-    return out;
-  }
-
-  const dp = new Int32Array((n + 1) * (m + 1));
-  const cols = m + 1;
-  for (let i = 1; i <= n; i += 1) {
-    const rowOff = i * cols;
-    const prevOff = (i - 1) * cols;
-    const oLine = oldSlice[i - 1]!;
-    for (let j = 1; j <= m; j += 1) {
-      if (oLine === newSlice[j - 1]!) {
-        dp[rowOff + j] = dp[prevOff + j - 1]! + 1;
-      } else {
-        const up = dp[prevOff + j]!;
-        const left = dp[rowOff + j - 1]!;
-        dp[rowOff + j] = up >= left ? up : left;
-      }
-    }
-  }
-
-  const reversed: DiffHunkLine[] = [];
-  let i = n;
-  let j = m;
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && oldSlice[i - 1] === newSlice[j - 1]) {
-      reversed.push({
-        kind: "context",
-        oldLine: oldOffset + i,
-        newLine: newOffset + j,
-        text: oldSlice[i - 1]!,
-      });
-      i -= 1;
-      j -= 1;
-    } else if (j > 0 && (i === 0 || dp[i * cols + (j - 1)]! >= dp[(i - 1) * cols + j]!)) {
-      reversed.push({
-        kind: "add",
-        newLine: newOffset + j,
-        text: newSlice[j - 1]!,
-      });
-      j -= 1;
+  for (const raw of hunk.lines) {
+    if (raw.startsWith("\\")) continue;
+    const text = raw.slice(1);
+    if (raw.startsWith("+")) {
+      if (firstChangedLine === undefined) firstChangedLine = newLine;
+      hunkNewLines.push(text);
+      lines.push({ kind: "add", newLine, text });
+      newLine += 1;
+      added += 1;
+    } else if (raw.startsWith("-")) {
+      if (firstChangedLine === undefined) firstChangedLine = oldLine;
+      hunkOldLines.push(text);
+      lines.push({ kind: "del", oldLine, text });
+      oldLine += 1;
+      removed += 1;
     } else {
-      reversed.push({
-        kind: "del",
-        oldLine: oldOffset + i,
-        text: oldSlice[i - 1]!,
-      });
-      i -= 1;
+      lines.push({ kind: "context", oldLine, newLine, text });
+      oldLine += 1;
+      newLine += 1;
     }
   }
-  reversed.reverse();
-  return reversed;
+
+  return {
+    entry: {
+      old: { start: hunk.oldStart, lines: hunkOldLines },
+      new: { start: hunk.newStart, lines: hunkNewLines },
+      lines,
+    },
+    added,
+    removed,
+    firstChangedLine,
+  };
 }
 
 export function buildUnifiedDiffData(
@@ -243,120 +200,36 @@ export function buildUnifiedDiffData(
   removed: number;
   firstChangedLine?: number;
 } {
-  const oldLines = splitLinesLf(oldText);
-  const newLines = splitLinesLf(newText);
-
-  let prefix = 0;
-  const minLen = Math.min(oldLines.length, newLines.length);
-  while (prefix < minLen && oldLines[prefix] === newLines[prefix]) {
-    prefix += 1;
-  }
-
-  let suffix = 0;
-  while (
-    suffix < minLen - prefix &&
-    oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
-  ) {
-    suffix += 1;
-  }
-
-  const midOld = oldLines.slice(prefix, oldLines.length - suffix);
-  const midNew = newLines.slice(prefix, newLines.length - suffix);
-  const ops = computeLineOps(midOld, midNew, prefix, prefix);
-
-  if (ops.length === 0) {
+  const normOld = normalizeLfText(oldText);
+  const normNew = normalizeLfText(newText);
+  if (normOld === normNew) {
     return { patch: "", hunks: [], added: 0, removed: 0 };
   }
 
-  const allLines: DiffHunkLine[] = [];
-  const leadContextStart = Math.max(0, prefix - contextLines);
-  for (let i = leadContextStart; i < prefix; i += 1) {
-    allLines.push({
-      kind: "context",
-      oldLine: i + 1,
-      newLine: i + 1,
-      text: oldLines[i]!,
-    });
-  }
-  for (const op of ops) {
-    allLines.push(op);
-  }
-  const suffixStart = oldLines.length - suffix;
-  const newSuffixStart = newLines.length - suffix;
-  const tailContextCount = Math.min(contextLines, suffix);
-  for (let i = 0; i < tailContextCount; i += 1) {
-    allLines.push({
-      kind: "context",
-      oldLine: suffixStart + i + 1,
-      newLine: newSuffixStart + i + 1,
-      text: oldLines[suffixStart + i]!,
-    });
-  }
-
-  const kept = new Array<boolean>(allLines.length).fill(false);
-  for (let k = 0; k < allLines.length; k += 1) {
-    if (allLines[k]!.kind !== "context") {
-      for (let c = Math.max(0, k - contextLines); c <= Math.min(allLines.length - 1, k + contextLines); c += 1) {
-        kept[c] = true;
-      }
-    }
+  const structured = structuredPatch(filePath, filePath, normOld, normNew, undefined, undefined, {
+    context: contextLines,
+  });
+  if (structured.hunks.length === 0) {
+    return { patch: "", hunks: [], added: 0, removed: 0 };
   }
 
   const hunks: DiffHunkEntry[] = [];
   let added = 0;
   let removed = 0;
   let firstChangedLine: number | undefined;
-  let idx = 0;
-  while (idx < allLines.length) {
-    if (!kept[idx]) {
-      idx += 1;
-      continue;
-    }
-    const startIdx = idx;
-    while (idx < allLines.length && kept[idx]) {
-      idx += 1;
-    }
-    const slice = allLines.slice(startIdx, idx);
-    const firstOld = slice.find((l) => l.oldLine !== undefined)?.oldLine ?? 1;
-    const firstNew = slice.find((l) => l.newLine !== undefined)?.newLine ?? 1;
-    const hunkOldLines: string[] = [];
-    const hunkNewLines: string[] = [];
-    for (const item of slice) {
-      if (item.kind === "del") {
-        hunkOldLines.push(item.text);
-        removed += 1;
-        if (firstChangedLine === undefined && item.oldLine !== undefined) {
-          firstChangedLine = item.oldLine;
-        }
-      } else if (item.kind === "add") {
-        hunkNewLines.push(item.text);
-        added += 1;
-        if (firstChangedLine === undefined && item.newLine !== undefined) {
-          firstChangedLine = item.newLine;
-        }
-      }
-    }
-    hunks.push({
-      old: { start: firstOld, lines: hunkOldLines },
-      new: { start: firstNew, lines: hunkNewLines },
-      lines: slice,
-    });
-  }
 
-  const patchRows: string[] = [`--- ${filePath}`, `+++ ${filePath}`];
-  for (const h of hunks) {
-    const lines = h.lines ?? [];
-    const oldCount = lines.filter((l) => l.kind !== "add").length;
-    const newCount = lines.filter((l) => l.kind !== "del").length;
-    patchRows.push(`@@ -${h.old.start},${oldCount} +${h.new.start},${newCount} @@`);
-    for (const l of lines) {
-      const prefixChar = l.kind === "add" ? "+" : l.kind === "del" ? "-" : " ";
-      patchRows.push(`${prefixChar}${l.text}`);
+  for (const hunk of structured.hunks) {
+    const converted = structuredHunkToDiffEntry(hunk);
+    hunks.push(converted.entry);
+    added += converted.added;
+    removed += converted.removed;
+    if (firstChangedLine === undefined && converted.firstChangedLine !== undefined) {
+      firstChangedLine = converted.firstChangedLine;
     }
   }
 
   return {
-    patch: patchRows.join("\n"),
+    patch: formatPatch(structured).trimEnd(),
     hunks,
     added,
     removed,

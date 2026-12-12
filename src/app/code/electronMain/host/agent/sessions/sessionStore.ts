@@ -4,12 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { unlink } from "node:fs/promises";
+import lockfile from "proper-lockfile";
 
 import { SessionManager, collectEntriesForBranchSummary, prepareBranchEntries, type AgentSession } from "@earendil-works/pi-coding-agent";
 import { formatBranchSummaryText as formatBranchSummaryTextExport } from "../../workspace/branchSummaryFormat";
 
-import { randomUUID } from "node:crypto";
-import { readFile, writeFile, open, stat, rm } from "node:fs/promises";
+import { readFile, writeFile, stat } from "node:fs/promises";
 
 import { generateTraceId } from "@app/logging-shared";
 import { lifecycleEntry, lifecycleEvent, lifecycleRevisionFromEntries, APP_LIFECYCLE_CUSTOM_TYPE, type AppLifecycleEvent } from "@app/core-session/lifecycle";
@@ -465,41 +465,28 @@ const PI_SESSION_LOCK_WAIT_MS = 5_000;
 
 async function withPersistedSessionLock<T>(path: string, operation: () => Promise<T>): Promise<T> {
 	const lockPath = `${path}.app.lock`;
-	const owner = randomUUID();
-	const deadline = Date.now() + PI_SESSION_LOCK_WAIT_MS;
-	let handle: Awaited<ReturnType<typeof open>> | undefined;
+	let release: (() => Promise<void>) | undefined;
 	try {
-		for (;;) {
-			try {
-				handle = await open(lockPath, "wx", 0o600);
-				await handle.writeFile(`${JSON.stringify({ version: 1, owner, pid: process.pid, createdAt: Date.now(), expiresAt: Date.now() + PI_SESSION_LOCK_TTL_MS })}\n`, "utf8");
-				break;
-			} catch (error) {
-				if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-				let stale = false;
-				try {
-					const lock = JSON.parse(await readFile(lockPath, "utf8")) as { pid?: unknown; expiresAt?: unknown };
-					if (typeof lock.pid === "number" && lock.pid !== process.pid) {
-						try { process.kill(lock.pid, 0); } catch (probeError) { stale = (probeError as NodeJS.ErrnoException).code !== "EPERM"; }
-					}
-					if (typeof lock.expiresAt === "number" && lock.expiresAt <= Date.now() && stale) await rm(lockPath, { force: true });
-				} catch {
-					try {
-						const metadata = await stat(lockPath);
-						if (Date.now() - metadata.mtimeMs > PI_SESSION_LOCK_TTL_MS) await rm(lockPath, { force: true });
-					} catch {   }
-				}
-				if (Date.now() >= deadline) throw new Error(`timed out acquiring Pi session lock for "${path}"`);
-				await new Promise((resolveDelay) => setTimeout(resolveDelay, 5));
-			}
-		}
+		release = await lockfile.lock(path, {
+			lockfilePath: lockPath,
+			stale: PI_SESSION_LOCK_TTL_MS,
+			realpath: false,
+			retries: {
+				retries: Math.ceil(PI_SESSION_LOCK_WAIT_MS / 25),
+				factor: 1,
+				minTimeout: 10,
+				maxTimeout: 25,
+			},
+		});
+	} catch (error) {
+		throw new Error(
+			`timed out acquiring Pi session lock for "${path}": ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+	try {
 		return await operation();
 	} finally {
-		await handle?.close().catch(() => undefined);
-		try {
-			const lock = JSON.parse(await readFile(lockPath, "utf8")) as { owner?: unknown };
-			if (lock.owner === owner) await rm(lockPath, { force: true });
-		} catch {   }
+		await release?.().catch(() => undefined);
 	}
 }
 

@@ -5,20 +5,16 @@
 
 import { product } from "../../platform/product/common/product";
 
-interface DesktopWindow extends Window {
-  process?: { type?: string };
-  electron?: unknown;
-  __ELECTRON_BRIDGE__?: unknown;
+type DesktopWindow = Window & {
+  api?: unknown;
   __APP_BROWSER_BLOCKED__?: boolean;
-}
+};
 
 export function enforceElectronDesktopHost(): void {
-  const win = typeof window !== "undefined" ? (window as DesktopWindow) : undefined;
+  const win = typeof window !== "undefined" ? (window as unknown as DesktopWindow) : undefined;
   const isElectron = Boolean(
-    win?.process?.type === "renderer" ||
-      (typeof navigator !== "undefined" && navigator.userAgent?.includes("Electron")) ||
-      win?.electron ||
-      win?.__ELECTRON_BRIDGE__,
+    win?.api ||
+      (typeof navigator !== "undefined" && navigator.userAgent?.includes("Electron")),
   );
   if (isElectron || typeof document === "undefined") return;
 

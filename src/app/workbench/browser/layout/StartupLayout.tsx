@@ -30,12 +30,21 @@ const SettingsPanel = lazy(() =>
 
 export interface StartupLayoutProps {
   runtime: AppShellRuntime;
+  skipOnboarding?: boolean;
+  onOnboardingComplete?: () => void;
   onEnterWorkspace: (cwd?: string) => void;
 }
 
-export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps) {
+export function StartupLayout({
+  runtime,
+  skipOnboarding = false,
+  onOnboardingComplete,
+  onEnterWorkspace,
+}: StartupLayoutProps) {
   const [startupView, setStartupView] = useState<StartupView>("welcome");
-  const [onboardingStage, setOnboardingStage] = useState<StartupOnboardingStage | null>("welcome");
+  const [onboardingStage, setOnboardingStage] = useState<StartupOnboardingStage | null>(() =>
+    skipOnboarding ? null : "welcome",
+  );
   const [conversationTranscript, setConversationTranscript] = useState("");
   const [importingConversation, setImportingConversation] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
@@ -106,7 +115,8 @@ export function StartupLayout({ runtime, onEnterWorkspace }: StartupLayoutProps)
   const completeOnboarding = useCallback(() => {
     setStartupView("welcome");
     setOnboardingStage(null);
-  }, []);
+    onOnboardingComplete?.();
+  }, [onOnboardingComplete]);
 
   const recentProjects = mergeRecentProjects(
     storeWorkspaces.length > 0 ? storeWorkspaces : runtime.workspaces,

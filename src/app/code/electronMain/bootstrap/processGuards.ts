@@ -6,17 +6,38 @@
 import { createMainLogger } from "@app/logging-main";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
+import { recordMainCrash } from "../runtime/crashpad";
 import { isRecoverableMainError } from "../host/agent/composition/sessionCrashGuard";
+
+export interface ProcessGuardsOptions {
+  crashpadDir?: string;
+}
 
 let installed = false;
 
-export function installProcessGuards(): void {
+export function installProcessGuards(opts: ProcessGuardsOptions = {}): void {
   if (installed) return;
   installed = true;
 
   const logger = createMainLogger({ serviceName: "process-guards" });
+  const crashpadDir = opts.crashpadDir;
+
+  const persistCrash = (kind: "uncaughtException" | "unhandledRejection", err: unknown): void => {
+    if (!crashpadDir) return;
+    try {
+      recordMainCrash(crashpadDir, {
+        kind,
+        name: err instanceof Error ? err.name : undefined,
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+    } catch {
+      // Ignore secondary crash persistence failures.
+    }
+  };
 
   process.on("unhandledRejection", (reason, _promise) => {
+    persistCrash("unhandledRejection", reason);
     writeTerminalDiagnostic("app-crash", "main process unhandledRejection", reason);
     writeIncidentReport({
       kind: "main.unhandledRejection",
@@ -35,6 +56,7 @@ export function installProcessGuards(): void {
   });
 
   process.on("uncaughtException", (err, origin) => {
+    persistCrash("uncaughtException", err);
     const recoverable = isRecoverableMainError(err);
     const originName = typeof origin === "string" ? origin : "unknown";
     writeTerminalDiagnostic(

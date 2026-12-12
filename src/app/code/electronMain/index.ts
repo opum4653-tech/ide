@@ -26,10 +26,8 @@ import { generateTraceId } from "@app/logging-shared";
 import { product } from "@app/product";
 
 import { existsSync, mkdirSync } from "node:fs";
-import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { promisify } from "node:util";
 import { applyDataDirOverride, captureDefaultUserDataPath } from "./dataDir";
 import { dispatchHarnessRpc, registerIpc, bindAgentHost, bindRendererEventEmitterFn } from "./ipc/index";
 import { setActiveHarnessServer } from "./harness/harnessServer";
@@ -37,7 +35,8 @@ import type { HarnessServer } from "./harness/harnessServer";
 import { createBridgeStatusBroadcaster, notifyBridgeUnavailable } from "./collaboration/sendSafe";
 import { bootHarnessServer } from "./bootstrap/bootHarnessServer";
 import { installAppLifecycle } from "./bootstrap/appLifecycle";
-import { getCrashpadDir, installMainCrashHandlers, startCrashpad } from "./runtime/crashpad";
+import { getCrashpadDir, startCrashpad } from "./runtime/crashpad";
+import { installProcessGuards } from "./bootstrap/processGuards";
 import { casdoorAuth } from "./casdoor/casdoorAuth";
 import { initCasdoorSecurity, type CasdoorSecurityController } from "./security/casdoor";
 import { perfTraceMark } from "./observability/perfTrace";
@@ -50,7 +49,6 @@ let agentHost!: typeof import("./host/agent/mainAgent/agentHost").agentHost;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
-const execFileAsync = promisify(execFile);
 
 app.setName(product.nameShort);
 
@@ -119,7 +117,7 @@ if (process.platform === "win32") {
   app.setAppUserModelId(product.appId);
 }
 
-installMainCrashHandlers({ crashpadDir: MAIN_CRASH_DUMP_DIR });
+installProcessGuards({ crashpadDir: MAIN_CRASH_DUMP_DIR });
 
 const SINGLE_INSTANCE_TAG = `${product.applicationName}-desktop`;
 const gotSingleInstanceLock = app.requestSingleInstanceLock({
@@ -130,17 +128,6 @@ if (!gotSingleInstanceLock) {
   app.quit();
   process.exit(0);
 }
-app.on("second-instance", () => {
-   
-  const all = BrowserWindow.getAllWindows();
-  if (all.length > 0) {
-    const win = all[0];
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  } else {
-     
-  }
-});
 
 const rendererIndex = join(mainDirname, "../../dist/renderer/workbench.html");
 const preloadCandidates = [
@@ -167,39 +154,6 @@ casdoorController = initCasdoorSecurity({
     (agentHost as any).bindCurrentSessionToTenant();
   },
 });
-
-async function ensureRendererBuild(): Promise<boolean> {
-  if (existsSync(rendererIndex) || app.isPackaged || process.env.ELECTRON_SKIP_AUTO_BUILD === "1") {
-    return existsSync(rendererIndex);
-  }
-
-  const projectRoot = join(mainDirname, "../..");
-  const electronViteCli = join(projectRoot, "node_modules", "electron-vite", "bin", "electron-vite.js");
-  if (!existsSync(electronViteCli)) {
-    console.error(`[app-pi] renderer build missing and electron-vite was not found: ${electronViteCli}`);
-    return false;
-  }
-
-  console.warn(`[app-pi] renderer build missing; building before startup: ${rendererIndex}`);
-  try {
-    await execFileAsync("node", [electronViteCli, "build"], {
-      cwd: projectRoot,
-      env: process.env,
-      timeout: 180_000,
-      maxBuffer: 8 * 1024 * 1024,
-    });
-    await execFileAsync("node", ["--experimental-strip-types", join(projectRoot, "scripts/buildRenderer.ts")], {
-      cwd: projectRoot,
-      env: process.env,
-      timeout: 180_000,
-      maxBuffer: 8 * 1024 * 1024,
-    });
-  } catch (error) {
-    console.error("[app-pi] automatic renderer build failed:", error);
-    return false;
-  }
-  return existsSync(rendererIndex);
-}
 
 function createMainWindow(): BrowserWindow {
   const win = buildMainWindow({
@@ -238,9 +192,11 @@ installAppLifecycle({
 
     casdoorController!.setStatusListener();
 
-    if (app.isPackaged) {
+    if (!autoUpdaterHandle) {
       autoUpdaterHandle = installAutoUpdater();
-      void autoUpdaterHandle.trigger();
+      if (app.isPackaged) {
+        void autoUpdaterHandle.trigger();
+      }
     }
     if (!appTrayHandle) {
       appTrayHandle = installAppTray({
@@ -277,9 +233,6 @@ async function bootBackgroundServices(): Promise<void> {
   }
 
   perfTraceMark("renderer-build-fastpath", { exists: existsSync(rendererIndex), packaged: app.isPackaged });
-  void ensureRendererBuild().catch((error) => {
-    console.error("[app-pi] automatic renderer build failed:", error);
-  });
 
   perfTraceMark("casdoor-init-start");
   try {

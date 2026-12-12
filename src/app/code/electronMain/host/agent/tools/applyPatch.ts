@@ -9,6 +9,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { applyPatch as applyUnifiedTextPatch, parsePatch, type StructuredPatch } from "diff";
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { applyHealedReplace } from "./fs/editHealing";
 import { recordModelEditOutcome } from "./fs/editLearning";
@@ -18,70 +19,32 @@ import { cleanupWindowsSandboxAcl } from "../../../deepseek/windowsSandbox";
 
 const execFileAsync = promisify(execFile);
 
-interface ParsedHunk {
-  oldStart: number;
-  oldLines: number;
-  newStart: number;
-  newLines: number;
-  body: string;
-}
 interface ParsedDiff {
   filePath: string;
-  hunks: ParsedHunk[];
+  patch: StructuredPatch;
+  hunks: StructuredPatch["hunks"];
 }
 
-const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
-
-function parseUnifiedDiff(filePath: string, patch: string): ParsedDiff {
-  const lines = patch.split(/\r?\n/);
-  const hunks: ParsedHunk[] = [];
-  let i = 0;
-  while (i < lines.length && !HUNK_RE.test(lines[i])) i++;
-  while (i < lines.length) {
-    const m = lines[i].match(HUNK_RE);
-    if (!m) break;
-    const oldStart = Number(m[1]);
-    const oldLines = m[2] ? Number(m[2]) : 1;
-    const newStart = Number(m[3]);
-    const newLines = m[4] ? Number(m[4]) : 1;
-    const bodyLines: string[] = [];
-    i++;
-    while (
-      i < lines.length &&
-      !HUNK_RE.test(lines[i]) &&
-      !lines[i].startsWith("--- ") &&
-      !lines[i].startsWith("+++ ")
-    ) {
-      bodyLines.push(lines[i]);
-      i++;
-    }
-    hunks.push({ oldStart, oldLines, newStart, newLines, body: bodyLines.join("\n") });
-  }
-  if (hunks.length === 0) {
+function parseUnifiedDiff(filePath: string, patchText: string): ParsedDiff {
+  const parsed = parsePatch(patchText);
+  const first = parsed[0];
+  const hunks = parsed.flatMap((entry) => entry.hunks);
+  if (!first || hunks.length === 0) {
     throw new Error("apply_patch: patch did not contain any hunks for " + filePath);
   }
-  return { filePath, hunks };
+  return {
+    filePath,
+    patch: { ...first, hunks },
+    hunks,
+  };
 }
 
 function applyHunks(original: string, parsed: ParsedDiff): string {
-  const origLines = original.split("\n");
-   
-  const hunks = [...parsed.hunks].sort((a, b) => b.oldStart - a.oldStart);
-  for (const h of hunks) {
-    const startIdx = h.oldStart - 1;
-    const newLines: string[] = [];
-    for (const raw of h.body.split("\n")) {
-       
-      if (raw === "") continue;
-      const prefix = raw[0];
-      if (prefix === "+" || prefix === " ") newLines.push(raw.slice(1));
-      else if (prefix === "-") continue;
-      else if (prefix === "\\") continue;
-      else throw new Error("apply_patch: malformed hunk line '" + raw.slice(0, 20) + "'");
-    }
-    origLines.splice(startIdx, h.oldLines, ...newLines);
+  const next = applyUnifiedTextPatch(original, parsed.patch);
+  if (next === false) {
+    throw new Error("apply_patch: patch hunk context did not match target file " + parsed.filePath);
   }
-  return origLines.join("\n");
+  return next;
 }
 
 interface CodexFilePatch {

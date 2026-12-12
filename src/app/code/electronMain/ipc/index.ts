@@ -40,6 +40,7 @@ import { registerRepoMapIpc } from "./repomap";
 import { registerStorageIpc } from "./storage";
 import { registerTerminalPanelIpc } from "./terminalPanel";
 import { registerWorktreesIpc } from "./worktrees";
+import { bindChannelRouterWindow } from "./channelRouter";
 
 export { agentHostReady, bindAgentHost, bindRendererEventEmitterFn, ensureAgentHostLoaded };
 export { dispatchHarnessRpc, dispatchTypedRpc } from "./typedRpc";
@@ -80,6 +81,7 @@ const STALE_HANDLERS: readonly string[] = [
 ];
 
 export async function registerIpc(getWindow: () => BrowserWindow | null): Promise<void> {
+	bindChannelRouterWindow(getWindow);
 	for (const channel of STALE_HANDLERS) ipcMain.removeHandler(channel);
 	registerRpcAndEventBridge(getWindow);
 
@@ -174,27 +176,29 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	registerCheckpointsIpc({ getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
 	registerCustomCommandsIpc();
 	registerMiscIpc(getWindow);
-	void import("./voice").then(({ registerVoiceIpc }) => registerVoiceIpc(getWindow));
-	void import("./voiceLive").then(({ registerVoiceLiveIpc }) => registerVoiceLiveIpc(getWindow));
 	registerAuditIpc(getWindow);
 	registerDiagnosticsIpc(getWindow);
 	registerDataDirIpc();
 	registerAgentPathsIpc();
 	registerPiBridgeIpc();
 
-	void import("../lsp/serverManager").then(({ registerLspIpcChannel }) => {
-		registerLspIpcChannel(() => agentHost.getCwd());
-	});
-	void import("./mentionProviders").then(({ registerMentionIpcChannel }) => {
-		registerMentionIpcChannel(() => agentHost.getCwd());
-	});
-	void import("./editorAi").then(({ registerEditorAiIpcChannel }) => {
-		registerEditorAiIpcChannel(
-			() => agentHost.getCwd(),
-			() => agentHost.getSession()?.sessionId,
-			(sessionId, filePath, options) => agentHost.restoreSingleFile(sessionId, filePath, options),
-		);
-	});
+	await Promise.all([
+		import("./voice").then(({ registerVoiceIpc }) => registerVoiceIpc(getWindow)),
+		import("./voiceLive").then(({ registerVoiceLiveIpc }) => registerVoiceLiveIpc(getWindow)),
+		import("../lsp/serverManager").then(({ registerLspIpcChannel }) => {
+			registerLspIpcChannel(() => agentHost.getCwd());
+		}),
+		import("./mentionProviders").then(({ registerMentionIpcChannel }) => {
+			registerMentionIpcChannel(() => agentHost.getCwd());
+		}),
+		import("./editorAi").then(({ registerEditorAiIpcChannel }) => {
+			registerEditorAiIpcChannel(
+				() => agentHost.getCwd(),
+				() => agentHost.getSession()?.sessionId,
+				(sessionId, filePath, options) => agentHost.restoreSingleFile(sessionId, filePath, options),
+			);
+		}),
+	]);
 
 	void app.getVersion();
 	registerPluginHashIpc(hashPluginContent);

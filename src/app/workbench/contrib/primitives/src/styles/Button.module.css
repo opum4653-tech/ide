@@ -21,16 +21,8 @@
   transition: background 0.12s, border-color 0.12s;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn:focus-visible { outline: 2px solid var(--wb-accent, #2f6feb); outline-offset: 1px; }
+.btn:focus-visible { outline: 2px solid var(--wb-focus-ring); outline-offset: 1px; }
 .icon { display: inline-flex; }
-.spinner {
-  width: 12px; height: 12px;
-  border-radius: 50%;
-  border: 1px solid var(--wb-border-default);
-  border-right-color: transparent;
-  animation: spin 0.6s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 .s_sm { padding: 4px 8px; font-size: var(--wb-font-size-sm); }
 .s_md { padding: 6px 12px; font-size: var(--wb-font-size-base); }
 .s_lg { padding: 8px 16px; font-size: var(--wb-font-size-md); }
@@ -38,11 +30,11 @@
   background: var(--wb-button-primary-bg);
   color: var(--wb-button-primary-fg);
 }
-.v_secondary { background: var(--wb-bg-secondary, #f4f5f8); color: var(--wb-fg-primary, #1f2328); border-color: var(--wb-border-default); }
-.v_ghost { background: transparent; color: var(--wb-fg-secondary, #57606a); }
-.v_ghost:hover { background: var(--wb-bg-secondary, #f4f5f8); }
-.v_danger { background: var(--wb-danger, #cf222e); color: white; }
-.v_pill { background: var(--wb-bg-tertiary, #eaeef2); color: var(--wb-fg-primary, #1f2328); border-color: transparent; padding-inline: 10px; font-size: var(--wb-font-size-sm); }
+.v_secondary { background: var(--wb-bg-secondary); color: var(--wb-fg-primary); border-color: var(--wb-border-default); }
+.v_ghost { background: transparent; color: var(--wb-fg-secondary); }
+.v_ghost:hover { background: var(--wb-bg-secondary); }
+.v_danger { background: var(--wb-danger); color: var(--wb-button-primary-fg); }
+.v_pill { background: var(--wb-bg-tertiary); color: var(--wb-fg-primary); border-color: transparent; padding-inline: 10px; font-size: var(--wb-font-size-sm); }
 .v_pill[data-tone="info"]    { background: #dbeafe; color: #1d4ed8; }
 .v_pill[data-tone="success"] { background: #d1faad5; color: #166534; }
 .v_pill[data-tone="warning"] { background: #fef3c7; color: #92400e; }

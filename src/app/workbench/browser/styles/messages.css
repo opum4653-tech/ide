@@ -228,11 +228,7 @@
   cursor: default;
 }
 .chatview__project-analysis-spin {
-  animation: chatview-analysis-spin 1s linear infinite;
-}
-@keyframes chatview-analysis-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  animation: wb-spin 1s linear infinite;
 }
 .chatview__project-analysis-details {
   display: flex;
@@ -970,7 +966,7 @@
   height: 18px;
   border-radius: 50%;
   background: var(--wb-status-success, #1a7f37);
-  color: #fff;
+  color: var(--wb-button-primary-fg);
   font-size: var(--wb-font-size-xs);
   font-weight: 700;
   line-height: 1;
@@ -1186,7 +1182,7 @@
   border: 1px solid var(--wb-border-default);
 }
 .msg__action-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 90%, #000);
+  background: color-mix(in srgb, var(--wb-brand, #00c29a) 90%, var(--wb-palette-black-100));
 }
 .msg__action-btn--primary:disabled {
   background: color-mix(in srgb, var(--wb-brand, #00c29a) 40%, transparent);
@@ -1488,7 +1484,7 @@ button.diff__path {
   line-height: 1.6;
 }
 .rewind-bar__badge--file { background: var(--wb-accent-soft); color: var(--wb-accent); }
-.rewind-bar__badge--memory { background: color-mix(in srgb, #a855f7 16%, transparent); color: #7e3ff2; }
+.rewind-bar__badge--memory { background: color-mix(in srgb, var(--wb-accent) 16%, transparent); color: var(--wb-accent); }
 .rewind-bar__badge--tool { background: color-mix(in srgb, var(--wb-brand-primary) 16%, transparent); color: var(--wb-brand-primary); }
 
 .rewind-bar__dropdown {
@@ -2204,19 +2200,19 @@ button.diff__path {
 .msg__approval-hint-action--allow {
   background: var(--wb-palette-brand-8, #00c29a);
   border-color: var(--wb-border-default);
-  color: #ffffff;
+  color: var(--wb-button-primary-fg);
 }
 .msg__approval-hint-action--allow:hover:not(:disabled) {
   background: var(--wb-palette-brand-9, #00a884);
   border-color: var(--wb-border-default);
 }
 .msg__approval-hint-action--deny {
-  background: rgb(217, 45, 32);
+  background: var(--wb-status-error);
   border-color: var(--wb-border-default);
-  color: #ffffff;
+  color: var(--wb-button-primary-fg);
 }
 .msg__approval-hint-action--deny:hover:not(:disabled) {
-  background: rgb(180, 30, 20);
+  background: color-mix(in srgb, var(--wb-status-error) 85%, var(--wb-palette-black-100));
   border-color: var(--wb-border-default);
 }
 .msg__approval-hint-action--defer {

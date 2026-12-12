@@ -18,7 +18,7 @@ import {
 } from "@app/ui-shared";
 import { ActivityTab, PlanTab, TaskTab, AssetsTab } from "@app/ui-shared";
 import { ProjectCollaborationTab } from "./ProjectCollaborationTab";
-import { ProjectInputDialog } from "@app/ui-dialogs";
+import { ModalShell, ProjectInputDialog } from "@app/ui-dialogs";
 import { Composer } from "@app/ui-conversation";
 import { RendererContributionView } from "./RendererContributionView";
 import type { ModelOption } from "../pickers/ModelSelector";
@@ -265,52 +265,52 @@ function ConfigDrawer({
   const card = CONFIG_CARDS.find((c) => c.key === drawer)!;
 
   return (
-    <div
-      className="modal-overlay"
-      role="presentation"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    <ModalShell
+      open
+      onClose={onClose}
+      size="md"
+      ariaLabel={card.title}
+      className="create-colleague-dialog proj-drawer"
     >
-      <div className="create-colleague-dialog proj-drawer" role="dialog">
-        <div className="create-colleague-header">
-          <h3>{card.title}</h3>
-          <button type="button" className="create-colleague-close" onClick={onClose} aria-label={localize("workbench.projectDetail.close", "Close")}>×</button>
-        </div>
-        <div className="create-colleague-body">
-          {drawer === "instruction" && (
-            <textarea
-              className="create-colleague-textarea"
-              rows={8}
-              value={project.instructions ?? ""}
-              onChange={(e) => updateConfig(project.id, { instructions: e.target.value })}
-              placeholder={localize("workbench.projectDetail.instructionsPlaceholder", "Set project context and guidelines for effective AI collaboration...")}
+      <div className="create-colleague-header">
+        <h3>{card.title}</h3>
+        <button type="button" className="create-colleague-close" onClick={onClose} aria-label={localize("workbench.projectDetail.close", "Close")}>×</button>
+      </div>
+      <div className="create-colleague-body">
+        {drawer === "instruction" && (
+          <textarea
+            className="create-colleague-textarea"
+            rows={8}
+            value={project.instructions ?? ""}
+            onChange={(e) => updateConfig(project.id, { instructions: e.target.value })}
+            placeholder={localize("workbench.projectDetail.instructionsPlaceholder", "Set project context and guidelines for effective AI collaboration...")}
+            autoFocus
+          />
+        )}
+        {drawer === "tags" && (
+          <label className="proj-tags-editor">
+            <span>{localize("workbench.projectDetail.tagsLabel", "Project tags (comma-separated)")}</span>
+            <input
+              className="pd-search-inline"
+              value={project.tags?.join(", ") ?? ""}
+              onChange={(event) => updateProjectTags(project.id, event.target.value.split(","))}
+              placeholder={localize("workbench.projectDetail.tagsPlaceholder", "e.g. client, priority, mail")}
               autoFocus
             />
-          )}
-          {drawer === "tags" && (
-            <label className="proj-tags-editor">
-              <span>{localize("workbench.projectDetail.tagsLabel", "Project tags (comma-separated)")}</span>
-              <input
-                className="pd-search-inline"
-                value={project.tags?.join(", ") ?? ""}
-                onChange={(event) => updateProjectTags(project.id, event.target.value.split(","))}
-                placeholder={localize("workbench.projectDetail.tagsPlaceholder", "e.g. client, priority, mail")}
-                autoFocus
-              />
-              <small>{localize("workbench.projectDetail.tagsHint", "These are {0} local workspace tags and do not modify native Gmail or Outlook labels.", product.nameShort)}</small>
-            </label>
-          )}
-          {drawer === "connectors" && (
-            <ConfigRow label={localize("workbench.projectDetail.connectorsLabel", "Connectors")} items={project.connectors} onAdd={() => onOpenPicker("connectors")} onRemove={(id) => updateConfig(project.id, { connectors: project.connectors.filter((x) => x.id !== id) })} />
-          )}
-          {drawer === "skills" && (
-            <ConfigRow label={localize("workbench.projectDetail.skillsLabel", "Skills")} items={project.skills} onAdd={() => onOpenPicker("skills")} onRemove={(id) => updateConfig(project.id, { skills: project.skills.filter((x) => x.id !== id) })} />
-          )}
-        </div>
-        <div className="create-colleague-footer">
-          <button className="btn btn--primary" onClick={onClose}>{localize("workbench.projectDetail.done", "Done")}</button>
-        </div>
+            <small>{localize("workbench.projectDetail.tagsHint", "These are {0} local workspace tags and do not modify native Gmail or Outlook labels.", product.nameShort)}</small>
+          </label>
+        )}
+        {drawer === "connectors" && (
+          <ConfigRow label={localize("workbench.projectDetail.connectorsLabel", "Connectors")} items={project.connectors} onAdd={() => onOpenPicker("connectors")} onRemove={(id) => updateConfig(project.id, { connectors: project.connectors.filter((x) => x.id !== id) })} />
+        )}
+        {drawer === "skills" && (
+          <ConfigRow label={localize("workbench.projectDetail.skillsLabel", "Skills")} items={project.skills} onAdd={() => onOpenPicker("skills")} onRemove={(id) => updateConfig(project.id, { skills: project.skills.filter((x) => x.id !== id) })} />
+        )}
       </div>
-    </div>
+      <div className="create-colleague-footer">
+        <button className="btn btn--primary" onClick={onClose}>{localize("workbench.projectDetail.done", "Done")}</button>
+      </div>
+    </ModalShell>
   );
 }
 

@@ -243,7 +243,11 @@ export function useHomeSuggestions(cwd: string | undefined, interactionMode: Hom
         });
     }
 
-    void invoke<BrainScoreSummary[]>("agent:brain-scores", { limit: 6 })
+    void invoke<BrainScoreSummary[]>("app:channel", {
+      channel: "brain",
+      command: "listScores",
+      arg: { limit: 6 },
+    })
       .then((res) => {
         if (active && Array.isArray(res)) setScores(res);
       })

@@ -3,7 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Model } from "@earendil-works/pi-ai";
+import {
+  getOverflowPatterns,
+  isRetryableAssistantError,
+  type AssistantMessage,
+  type Model,
+} from "@earendil-works/pi-ai";
 import { ModelRegistry, type ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { readAgentDefaults } from "../../piResources/config";
 import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
@@ -21,11 +26,10 @@ interface CircuitEntry {
   openUntil: number;
 }
 
-const CONTEXT_OVERFLOW_RE =
-  /(context[_\s-]*(?:length|window|limit)|maximum\s+context|prompt\s+is\s+too\s+long|too\s+many\s+tokens|max_tokens.*exceeded|request\s+entity\s+too\s+large|exceeds\s+(?:the\s+)?(?:model|token)\s+limit|\b413\b)/i;
+const CONTEXT_OVERFLOW_EXTRA_RE =
+  /(request\s+entity\s+too\s+large|exceeds\s+(?:the\s+)?(?:model|token)\s+limit|\b413\b)/i;
 
-const TRANSIENT_PROVIDER_RE =
-  /(\b(?:429|502|503|529)\b|rate[_\s-]*limit|too\s+many\s+requests|overloaded|service\s+unavailable|bad\s+gateway|gateway\s+timeout|econnreset|etimedout|upstream.*timeout|capacity\s+exceeded)/i;
+const TRANSIENT_PROVIDER_EXTRA_RE = /(bad\s+gateway|capacity\s+exceeded)/i;
 
 const ABORT_ERROR_RE = /\b(aborted|abortError|operation\s+aborted|user\s+aborted)\b/i;
 
@@ -38,8 +42,20 @@ export function classifyPromptFailure(error: unknown): PromptFailureCategory {
   }
   const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error ?? "");
   if (ABORT_ERROR_RE.test(message)) return "abort";
-  if (CONTEXT_OVERFLOW_RE.test(message)) return "context_overflow";
-  if (TRANSIENT_PROVIDER_RE.test(message)) return "transient_provider";
+  if (
+    getOverflowPatterns().some((pattern) => pattern.test(message)) ||
+    CONTEXT_OVERFLOW_EXTRA_RE.test(message)
+  ) {
+    return "context_overflow";
+  }
+  const syntheticAssistantError = {
+    role: "assistant",
+    stopReason: "error",
+    errorMessage: message,
+  } as AssistantMessage;
+  if (isRetryableAssistantError(syntheticAssistantError) || TRANSIENT_PROVIDER_EXTRA_RE.test(message)) {
+    return "transient_provider";
+  }
   return "fatal";
 }
 

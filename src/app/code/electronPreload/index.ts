@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   AGENT_BRIDGE_EVENT_CHANNELS,
   AGENT_BRIDGE_INVOKE_CHANNELS,
@@ -26,7 +26,7 @@ const allowedInvokeChannels = new Set([
   "agent:session-surface-acquire", "agent:session-surface-release", "agent:session-surface-list",
   "agent:preset-current", "agent:preset-default-save", "agent:preset-select", "agent:presets-list", "agent:profile-install", "agent:profile-install-default-pi", "agent:profile-packages", "agent:profile-remove", "agent:prompt",
   "agent:providers-benchmark", "agent:providers-delete-model", "agent:providers-delete-provider", "agent:providers-fetch-models", "agent:providers-list", "agent:providers-policy", "agent:providers-save-model", "agent:providers-save-provider", "agent:providers-sync-server", "agent:providers-toggle-model", "agent:remote-contributions", "agent:renderer-plugin-boot",
-  "agent:renderer-plugin-entries", "agent:renderer-plugin-module", "agent:resolve-permission", "agent:resolve-question", "agent:resource-inventory", "agent:session-messages", "agent:session-info", "agent:session-metadata-clear", "agent:session-usage", "agent:tools-list",
+  "agent:renderer-plugin-entries", "agent:renderer-plugin-module", "agent:resolve-permission", "agent:resolve-question", "agent:resource-inventory", "agent:session-messages", "agent:session-info", "agent:session-metadata-clear", "agent:session-usage",
   "agent:stream-port", "agent:plugin-reload", "agent:plugin-state-get", "agent:plugin-state-reset", "agent:extension-policy-reload", "agent:extension-policy-get", "agent:extension-policy-save",
   "stream-smoke:publish",
   "agent:prompt-content", "agent:set-thinking-level", "agent:set-permission-mode", "agent:approve-plan", "agent:revise-plan", "agent:reject-plan", "agent:workspace-search",
@@ -44,8 +44,6 @@ const allowedInvokeChannels = new Set([
   "host:data-dir", "host:data-dir-set", "host:data-dir-reset", "host:relaunch",
    
   "agent:paths",
-
-  "plugin:hash-content",
    
   "casdoor:ai-capabilities", "casdoor:audit-list", "casdoor:authorize", "casdoor:authorize-decision", "casdoor:authorize-resource", "casdoor:billing-order-create", "casdoor:billing-order-expire", "casdoor:billing-order-refund",
   "casdoor:billing-orders", "casdoor:billing-plan-upsert", "casdoor:billing-plans", "casdoor:billing-subscription", "casdoor:can", "casdoor:capabilities", "casdoor:commercial-model-catalog", "casdoor:config-get",
@@ -189,6 +187,16 @@ const allowedEventChannels = new Set([
   "app://workspaces-changed",
   "casdoor://member-revocation",
   "casdoor://casdoor-webhook",
+  "app:server-announcement",
+  "app://workspace-analysis",
+  "browser://state",
+  "browser://agent-action",
+  "browser://open-request",
+  "browser://confirm-request",
+  "browser://context-action",
+  "browser://element-inspected",
+  "diagnostics://incident",
+  "electron-bridge-status",
 ]);
 
 const BRIDGE_FAILURE_THRESHOLD = 3;
@@ -232,9 +240,6 @@ function invokeIpc<T = unknown>(channel: string, args?: unknown): Promise<T> {
   const normalized = channelAliases[channel] ?? channel;
   if (!isAllowedInvokeChannel(channel, allowedInvokeChannels, channelAliases)) {
     return Promise.reject(new Error(`invalid IPC channel: ${channel}`));
-  }
-  if (!bridgeHealth.available) {
-    return Promise.reject(new Error(`electron bridge unavailable: ${bridgeHealth.lastError?.message ?? "unknown"}`));
   }
 
   return (ipcRenderer.invoke(normalized, args) as Promise<T>).then(
@@ -292,41 +297,16 @@ const api = {
   }),
   isElectronBridgeUnavailable: (error: unknown) => isElectronBridgeUnavailable(error),
 
-  listenSafe: (channel: string, handler: (payload: unknown) => void) => {
-    let active = true;
-    const wrapped = (_event: unknown, payload: unknown) => {
-      if (!active) return;
-      try {
-        handler(payload);
-      } catch (error) {
-        recordBridgeFailure(error);
-         
-      }
-    };
-    try {
-      ipcRenderer.on(channel, wrapped);
-    } catch (error) {
-      recordBridgeFailure(error);
-      return () => undefined;
-    }
-    return () => {
-      active = false;
-      try { ipcRenderer.off(channel, wrapped); } catch {   }
-    };
-  },
+  listenSafe: listenIpc,
   invoke: invokeIpc,
   rpc: {
-    request: (message: unknown) => ipcRenderer.invoke("dsh:rpc", message),
-    onMessage: (handler: (message: unknown) => void) => {
-      const wrapped = (_event: unknown, message: unknown) => handler(message);
-      ipcRenderer.on("dsh://rpc", wrapped);
-      return () => ipcRenderer.off("dsh://rpc", wrapped);
-    },
+    request: (message: unknown) => invokeIpc("dsh:rpc", message),
+    onMessage: (handler: (message: unknown) => void) => listenIpc("dsh://rpc", handler),
   },
   harness: {
-    address: () => ipcRenderer.invoke("harness:address"),
-    loadSessionCursors: () => ipcRenderer.invoke("harness:session-cursors"),
-    saveSessionCursors: (cursor: unknown) => ipcRenderer.invoke("harness:session-cursors-set", cursor),
+    address: () => invokeIpc("harness:address"),
+    loadSessionCursors: () => invokeIpc("harness:session-cursors"),
+    saveSessionCursors: (cursor: unknown) => invokeIpc("harness:session-cursors-set", cursor),
   },
   platform: process.platform,
   versions: {
@@ -337,34 +317,32 @@ const api = {
 
   shell: {
     openExternal(url: string) {
-      return ipcRenderer.invoke("shell:open-external", url);
+      return invokeIpc("shell:open-external", url);
     },
   },
 
   clipboard: {
-    readText: () => ipcRenderer.invoke("clipboard:read-text"),
-    writeText: (text: string) => ipcRenderer.invoke("clipboard:write-text", text),
+    readText: () => invokeIpc("clipboard:read-text"),
+    writeText: (text: string) => invokeIpc("clipboard:write-text", text),
   },
 
   dialog: {
-    open: (options?: unknown) => ipcRenderer.invoke("dialog:open", options),
-    save: (options?: unknown) => ipcRenderer.invoke("dialog:save", options),
-    
+    open: (options?: unknown) => invokeIpc("dialog:open", options),
+    save: (options?: unknown) => invokeIpc("dialog:save", options),
   },
 
   window: {
     label: () => "main",
-    minimize: () => ipcRenderer.invoke("window:minimize"),
-    toggleMaximize: () => ipcRenderer.invoke("window:toggle-maximize"),
-    close: () => ipcRenderer.invoke("window:close"),
-    isMaximized: () => ipcRenderer.invoke("window:is-maximized"),
+    minimize: () => invokeIpc("window:minimize"),
+    toggleMaximize: () => invokeIpc("window:toggle-maximize"),
+    close: () => invokeIpc("window:close"),
+    isMaximized: () => invokeIpc("window:is-maximized"),
     setTitleBarOverlay: (options: { color: string; symbolColor: string }) =>
-      ipcRenderer.invoke("window:set-titlebar-overlay", options),
-    onResized: async (handler: () => void | Promise<void>) => {
-      const wrapped = () => { void handler(); };
-      ipcRenderer.on("app://window-resized", wrapped);
-      return () => ipcRenderer.off("app://window-resized", wrapped);
-    },
+      invokeIpc("window:set-titlebar-overlay", options),
+    onResized: async (handler: () => void | Promise<void>) =>
+      listenIpc("app://window-resized", () => {
+        void handler();
+      }),
   },
 
   webview: {
@@ -372,7 +350,13 @@ const api = {
     onDragDropEvent: async (handler: (event: { payload: unknown }) => void) => {
       const wrapped = (event: DragEvent) => {
         const paths = Array.from(event.dataTransfer?.files ?? [])
-          .map((file) => (file as File & { path?: string }).path)
+          .map((file) => {
+            try {
+              return webUtils.getPathForFile(file) || undefined;
+            } catch {
+              return undefined;
+            }
+          })
           .filter((path): path is string => Boolean(path));
         handler({ payload: { type: event.type, paths } });
       };
@@ -389,10 +373,10 @@ const api = {
 
   debug: {
     enabled: process.env.APP_DEBUG_UI !== "0",
-    toggleDevTools: () => ipcRenderer.invoke("debug:toggle-devtools"),
-    reload: () => ipcRenderer.invoke("debug:reload"),
-    forceReload: () => ipcRenderer.invoke("debug:force-reload"),
-    info: () => ipcRenderer.invoke("debug:info"),
+    toggleDevTools: () => invokeIpc("debug:toggle-devtools"),
+    reload: () => invokeIpc("debug:reload"),
+    forceReload: () => invokeIpc("debug:force-reload"),
+    info: () => invokeIpc("debug:info"),
   },
 
   events: {
@@ -413,7 +397,7 @@ const api = {
       };
       ipcRenderer.once("app://pi-stream-port", onPort);
       try {
-        await ipcRenderer.invoke("agent:stream-port");
+        await invokeIpc("agent:stream-port");
       } catch (error) {
         ipcRenderer.off("app://pi-stream-port", onPort);
         throw error;
@@ -432,14 +416,10 @@ const api = {
         }
       };
     },
-    onBridgeStatusChange: (handler: (status: { available: boolean; lastErrorMessage: string | null; hostCore?: { mode: "ok" | "degraded" | "unavailable"; crashes: number; lastReason?: string } }) => void) => {
-      const wrapped = (_event: unknown, payload: unknown) => {
-        try { handler(payload as { available: boolean; lastErrorMessage: string | null; hostCore?: { mode: "ok" | "degraded" | "unavailable"; crashes: number; lastReason?: string } }); }
-        catch {   }
-      }
-      ipcRenderer.on("electron-bridge-status", wrapped);
-      return () => ipcRenderer.off("electron-bridge-status", wrapped);
-    },
+    onBridgeStatusChange: (handler: (status: { available: boolean; lastErrorMessage: string | null; hostCore?: { mode: "ok" | "degraded" | "unavailable"; crashes: number; lastReason?: string } }) => void) =>
+      listenIpc("electron-bridge-status", (payload) => {
+        handler(payload as { available: boolean; lastErrorMessage: string | null; hostCore?: { mode: "ok" | "degraded" | "unavailable"; crashes: number; lastReason?: string } });
+      }),
     on: listenIpc,
   },
 
@@ -448,37 +428,37 @@ const api = {
   pi: {
     text: {
       parseFrontmatter: (content: string) =>
-        ipcRenderer.invoke("pi-bridge-text:parse-frontmatter", { content }) as Promise<{ frontmatter: Record<string, unknown>; body: string }>,
+        invokeIpc<{ frontmatter: Record<string, unknown>; body: string }>("pi-bridge-text:parse-frontmatter", { content }),
       stripFrontmatter: (content: string) =>
-        ipcRenderer.invoke("pi-bridge-text:strip-frontmatter", { content }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-text:strip-frontmatter", { content }),
       truncateHead: (content: string, opts?: { maxLines?: number; maxBytes?: number }) =>
-        ipcRenderer.invoke("pi-bridge-text:truncate-head", { content, ...opts }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-text:truncate-head", { content, ...opts }),
       truncateTail: (content: string, opts?: { maxLines?: number; maxBytes?: number }) =>
-        ipcRenderer.invoke("pi-bridge-text:truncate-tail", { content, ...opts }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-text:truncate-tail", { content, ...opts }),
       truncateLine: (content: string, opts?: { maxLines?: number; maxBytes?: number }) =>
-        ipcRenderer.invoke("pi-bridge-text:truncate-line", { content, ...opts }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-text:truncate-line", { content, ...opts }),
       generateDiff: (oldStr: string, newStr: string, opts?: { filePath?: string; context?: number }) =>
-        ipcRenderer.invoke("pi-bridge-text:generate-diff", { oldStr, newStr, ...opts }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-text:generate-diff", { oldStr, newStr, ...opts }),
       generatePatch: (oldStr: string, newStr: string, opts?: { filePath?: string; context?: number }) =>
-        ipcRenderer.invoke("pi-bridge-text:generate-patch", { oldStr, newStr, ...opts }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-text:generate-patch", { oldStr, newStr, ...opts }),
     },
     image: {
       detectMime: (filePath: string) =>
-        ipcRenderer.invoke("pi-bridge-image:detect-mime", { filePath }) as Promise<string | null>,
+        invokeIpc<string | null>("pi-bridge-image:detect-mime", { filePath }),
       resize: (bytes: Uint8Array, mimeType: string, opts?: { maxWidth?: number; maxHeight?: number; maxBytes?: number; jpegQuality?: number }) =>
-        ipcRenderer.invoke("pi-bridge-image:resize", { bytes: Array.from(bytes), mimeType, ...opts }) as Promise<unknown>,
+        invokeIpc<unknown>("pi-bridge-image:resize", { bytes: Array.from(bytes), mimeType, ...opts }),
       resizeFile: (filePath: string, opts?: { maxWidth?: number; maxHeight?: number; maxBytes?: number; jpegQuality?: number }) =>
-        ipcRenderer.invoke("pi-bridge-image:resize-file", { filePath, ...opts }) as Promise<unknown>,
+        invokeIpc<unknown>("pi-bridge-image:resize-file", { filePath, ...opts }),
       convertToPng: (base64Data: string, mimeType: string) =>
-        ipcRenderer.invoke("pi-bridge-image:convert-to-png", { base64Data, mimeType }) as Promise<{ data: string; mimeType: string } | null>,
+        invokeIpc<{ data: string; mimeType: string } | null>("pi-bridge-image:convert-to-png", { base64Data, mimeType }),
     },
     skills: {
       load: (opts?: { cwd?: string; agentDir?: string; skillPaths?: string[]; includeDefaults?: boolean }) =>
-        ipcRenderer.invoke("pi-bridge-skills:load", opts ?? {}) as Promise<{ skills: unknown[]; diagnostics: unknown[] }>,
+        invokeIpc<{ skills: unknown[]; diagnostics: unknown[] }>("pi-bridge-skills:load", opts ?? {}),
       loadFromDir: (dir: string, source: string) =>
-        ipcRenderer.invoke("pi-bridge-skills:load-from-dir", { dir, source }) as Promise<{ skills: unknown[]; diagnostics: unknown[] }>,
+        invokeIpc<{ skills: unknown[]; diagnostics: unknown[] }>("pi-bridge-skills:load-from-dir", { dir, source }),
       formatForPrompt: (skills: unknown[], fileReadTool?: "read" | "bash") =>
-        ipcRenderer.invoke("pi-bridge-skills:format-for-prompt", { skills, fileReadTool }) as Promise<string>,
+        invokeIpc<string>("pi-bridge-skills:format-for-prompt", { skills, fileReadTool }),
     },
   },
 

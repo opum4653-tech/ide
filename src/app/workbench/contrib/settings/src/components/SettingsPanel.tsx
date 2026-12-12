@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, User, X } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button } from "@app/ui-primitives";
+import { Button, Modal } from "@app/ui-primitives";
 import { listen } from "@app/platform/electron-api";
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
 import { RendererContributionCard, RendererSlotView } from "@app/ui-workbench";
@@ -150,21 +150,12 @@ export function SettingsPanel({
   const generalSubView =
     initialSection === "shortcuts" ? "shortcuts" : initialSection === "data" ? "data" : "none";
 
-  return (
+  const modalBody = (
     <div
-      className={"settings-modal-overlay" + (embedded ? " settings-modal-overlay--page" : "")}
-      role={embedded ? "region" : "presentation"}
+      className={"settings-modal" + (embedded ? " settings-modal--page" : "")}
+      role={embedded ? "region" : undefined}
       aria-label={embedded ? "Settings" : undefined}
-      onClick={(e) => {
-        if (!embedded && e.target === e.currentTarget) onClose();
-      }}
     >
-      <div
-        className={"settings-modal" + (embedded ? " settings-modal--page" : "")}
-        role={embedded ? "region" : "dialog"}
-        aria-modal={embedded ? undefined : "true"}
-        aria-label="Settings"
-      >
         <nav className="settings-modal__nav" aria-label="Settings Navigation">
           <button
             type="button"
@@ -366,6 +357,23 @@ export function SettingsPanel({
           </div>
         </div>
       </div>
-    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div
+        className="settings-modal-overlay settings-modal-overlay--page"
+        role="region"
+        aria-label="Settings"
+      >
+        {modalBody}
+      </div>
+    );
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} unstyledBody className="settings-modal" ariaLabel="Settings">
+      {modalBody}
+    </Modal>
   );
 }

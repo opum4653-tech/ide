@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Spinner } from "./Spinner";
 import styles from "../styles/Button.module.css";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "pill";
@@ -45,7 +46,7 @@ export function Button({
       {leadingIcon ? <span className={styles.icon}>{leadingIcon}</span> : null}
       <span>{children}</span>
       {trailingIcon ? <span className={styles.icon}>{trailingIcon}</span> : null}
-      {loading ? <span className={styles.spinner} aria-hidden /> : null}
+      {loading ? <Spinner size={12} /> : null}
     </button>
   );
 }

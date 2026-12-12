@@ -21,7 +21,7 @@ import { ProjectDetailView, type ModelOption } from "@app/ui-workbench";
 import { casdoorCreateResource, casdoorDeleteResource, casdoorListResources, casdoorStatus, casdoorUpdateResource } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
 import { confirm, listen, openOne } from "@app/platform/electron-api";
-import { ProjectConfirmDialog, ProjectInputDialog } from "@app/ui-dialogs";
+import { ModalShell, ProjectConfirmDialog, ProjectInputDialog } from "@app/ui-dialogs";
 
 interface ProjectsPanelProps {
   cwd?: string;
@@ -432,18 +432,14 @@ function CreateProjectDialog({
   };
 
   return (
-
-    <div
-      className="modal-overlay create-colleague-overlay"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onCancel();
-      }}
-    >
-      <div className="create-colleague-dialog create-project-dialog" role="dialog" aria-modal="true" aria-label={localize("collaboration.projects.createNew", "New Project")}>
+    <>
+      <ModalShell
+        open
+        onClose={onCancel}
+        size="lg"
+        ariaLabel={localize("collaboration.projects.createNew", "New Project")}
+        className="create-colleague-dialog create-project-dialog"
+      >
         <div className="create-colleague-header">
           <h3>{localize("collaboration.projects.createNew", "New Project")}</h3>
           <button type="button" className="create-colleague-close" onClick={onCancel} aria-label={localize("collaboration.common.close", "Close")}>×</button>
@@ -570,7 +566,7 @@ function CreateProjectDialog({
           <button className="btn btn--ghost" onClick={onCancel}>{localize("collaboration.common.cancel", "Cancel")}</button>
           <button className="btn btn--primary" onClick={() => void submit()} disabled={!name.trim() || busy}>{busy ? localize("collaboration.projects.creating", "Creating…") : localize("collaboration.common.confirm", "Confirm")}</button>
         </div>
-      </div>
+      </ModalShell>
 
       {pickerFor && (
         <RefPickerDialog
@@ -581,7 +577,7 @@ function CreateProjectDialog({
           onConfirm={(items) => setPicked(pickerFor, items)}
         />
       )}
-    </div>
+    </>
   );
 }
 

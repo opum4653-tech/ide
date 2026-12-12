@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
+import { ModalShell } from "@app/ui-dialogs";
 import type { RefItem } from "@app/ui-state/projects-store";
 import { CheckIcon } from "@app/ui-primitives/icons";
 import {
@@ -206,60 +207,42 @@ export function RefPickerDialog({
     );
 
   return (
-    <div className="modal-overlay">
-      {null}
-      <button
-        type="button"
-        aria-label={localize("shared.projectPicker.closePickerAria", "Close {0} selector", title)}
-        tabIndex={-1}
-        onClick={onCancel}
-        style={{
-          position: "absolute",
-          inset: 0,
-          zIndex: 0,
-          background: "transparent",
-          border: 0,
-          padding: 0,
-          cursor: "default",
-        }}
-      />
-      <div
-        className="create-colleague-dialog proj-picker-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={localize("shared.projectPicker.addTitleAria", "Add {0}", title)}
-        style={{ position: "relative", zIndex: 1 }}
-      >
-        <div className="create-colleague-header">
-          <h3>{localize("shared.projectPicker.addHeading", "Add {0}", title)}</h3>
-          <button className="create-colleague-close" onClick={onCancel} aria-label={localize("shared.projectPicker.closeAria", "Close")}>
-            ×
-          </button>
-        </div>
-        <div className="create-colleague-body proj-picker-body">
-          {options.map((o) => {
-            const on = picked.some((p) => p.id === o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                className={`proj-picker-item${on ? " proj-picker-item--on" : ""}`}
-                onClick={() => toggle(o)}
-              >
-                <span className={`proj-picker-check${on ? " proj-picker-check--on" : ""}`}>
-                  {on && <CheckIcon size="sm" />}
-                </span>
-                <span>{o.name}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="create-colleague-footer">
-          <button className="btn btn--ghost" onClick={onCancel}>{localize("shared.projectPicker.cancel", "Cancel")}</button>
-          <button className="btn btn--primary" onClick={() => onConfirm(picked)}>{localize("shared.projectPicker.confirm", "Confirm")}</button>
-        </div>
+    <ModalShell
+      open
+      onClose={onCancel}
+      size="md"
+      ariaLabel={localize("shared.projectPicker.addTitleAria", "Add {0}", title)}
+      className="create-colleague-dialog proj-picker-dialog"
+    >
+      <div className="create-colleague-header">
+        <h3>{localize("shared.projectPicker.addHeading", "Add {0}", title)}</h3>
+        <button className="create-colleague-close" onClick={onCancel} aria-label={localize("shared.projectPicker.closeAria", "Close")}>
+          ×
+        </button>
       </div>
-    </div>
+      <div className="create-colleague-body proj-picker-body">
+        {options.map((o) => {
+          const on = picked.some((p) => p.id === o.id);
+          return (
+            <button
+              key={o.id}
+              type="button"
+              className={`proj-picker-item${on ? " proj-picker-item--on" : ""}`}
+              onClick={() => toggle(o)}
+            >
+              <span className={`proj-picker-check${on ? " proj-picker-check--on" : ""}`}>
+                {on && <CheckIcon size="sm" />}
+              </span>
+              <span>{o.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="create-colleague-footer">
+        <button className="btn btn--ghost" onClick={onCancel}>{localize("shared.projectPicker.cancel", "Cancel")}</button>
+        <button className="btn btn--primary" onClick={() => onConfirm(picked)}>{localize("shared.projectPicker.confirm", "Confirm")}</button>
+      </div>
+    </ModalShell>
   );
 }
 

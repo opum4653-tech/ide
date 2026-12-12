@@ -32,6 +32,7 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
   } = runtime;
 
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("startup");
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
   const [toastNotificationsEnabled, setToastNotificationsEnabled] = useState<boolean>(() =>
     getToastNotificationsEnabled(),
   );
@@ -73,18 +74,25 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
     if (cwd) {
       runtime.handleSelectWorkspace(cwd);
     }
+    setOnboardingCompleted(true);
     setLayoutMode("ide");
   }, [runtime]);
 
   const handleCloseWorkspace = useCallback(() => {
     runtime.handleCloseWorkspace();
+    setOnboardingCompleted(true);
     setLayoutMode("startup");
   }, [runtime]);
 
   return (
     <>
       {layoutMode === "startup" ? (
-        <StartupLayout runtime={runtime} onEnterWorkspace={handleEnterWorkspace} />
+        <StartupLayout
+          runtime={runtime}
+          skipOnboarding={onboardingCompleted}
+          onOnboardingComplete={() => setOnboardingCompleted(true)}
+          onEnterWorkspace={handleEnterWorkspace}
+        />
       ) : (
         <IDELayout runtime={runtime} onCloseWorkspace={handleCloseWorkspace} />
       )}

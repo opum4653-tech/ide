@@ -75,13 +75,13 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
     onBeforeQuit,
   } = deps;
 
-  const gotSingleInstanceLock = app.requestSingleInstanceLock();
-  if (!gotSingleInstanceLock) {
-    app.quit();
-    return;
-  }
-
   app.on("second-instance", (_event, commandLine) => {
+    const all = BrowserWindow.getAllWindows();
+    if (all.length > 0) {
+      const win = all[0];
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
     onSecondInstance(commandLine);
   });
 

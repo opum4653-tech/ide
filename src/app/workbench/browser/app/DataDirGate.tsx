@@ -6,6 +6,7 @@
 import { lazy, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { localize } from "@app/nls";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { ModalShell } from "@app/ui-dialogs";
 
 import {
   dataDirDescribe,
@@ -109,8 +110,14 @@ export function DataDirGate({ open, onClose, onToast }: DataDirGateProps) {
 
   if (pendingPath) {
     return (
-      <div className="data-dir-gate data-dir-gate--modal" data-testid="data-dir-gate">
-        <div className="data-dir-gate__card" role="dialog" aria-modal="true" aria-label={localize("dataDir.updatedTitle", "Data Directory Updated")}>
+      <ModalShell
+        open={open}
+        onClose={onClose}
+        size="md"
+        ariaLabel={localize("dataDir.updatedTitle", "Data Directory Updated")}
+        className="data-dir-gate__card"
+      >
+        <div data-testid="data-dir-gate">
           <h2 className="data-dir-gate__title">{localize("dataDir.updatedTitle", "Data Directory Updated")}</h2>
           <p className="data-dir-gate__body">
             {localize("dataDir.newDirPrefix", "New directory:")} <code>{pendingPath}</code>
@@ -131,7 +138,7 @@ export function DataDirGate({ open, onClose, onToast }: DataDirGateProps) {
             </button>
           </div>
         </div>
-      </div>
+      </ModalShell>
     );
   }
 

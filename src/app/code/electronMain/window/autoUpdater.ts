@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from "electron-updater";
 import { createMainLogger, type MainLogger } from "@app/logging-main";
 
@@ -94,6 +94,15 @@ export function installAutoUpdater(opts: AutoUpdaterOptions = {}): AutoUpdaterHa
   autoUpdater.on("update-downloaded", onDownloadedIpc);
   autoUpdater.on("error", onErrorIpc);
 
+  const updaterChannels = [
+    "app:auto-update-state",
+    "app:check-updates",
+    "app:install-updates",
+  ] as const;
+  for (const ch of updaterChannels) {
+    try { ipcMain.removeHandler(ch); } catch { /* ignore if unregistered */ }
+  }
+
   ipcMain.handle("app:auto-update-state", () => state);
   ipcMain.handle("app:check-updates", async () => {
     await triggerCheck();
@@ -108,6 +117,9 @@ export function installAutoUpdater(opts: AutoUpdaterOptions = {}): AutoUpdaterHa
   let started = false;
   let checkPromise: Promise<void> | null = null;
   const triggerCheck = async (): Promise<void> => {
+    if (!app.isPackaged) {
+      return;
+    }
 
     if (checkPromise) return checkPromise;
     checkPromise = (async () => {
@@ -138,6 +150,9 @@ export function installAutoUpdater(opts: AutoUpdaterOptions = {}): AutoUpdaterHa
       autoUpdater.off("download-progress", onProgressIpc);
       autoUpdater.off("update-downloaded", onDownloadedIpc);
       autoUpdater.off("error", onErrorIpc);
+      for (const ch of updaterChannels) {
+        try { ipcMain.removeHandler(ch); } catch { /* ignore if already removed */ }
+      }
     },
   };
 }

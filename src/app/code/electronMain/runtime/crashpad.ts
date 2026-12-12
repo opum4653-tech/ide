@@ -7,12 +7,22 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
 
-function resolveElectronCrashReport(): CrashReportLike | undefined {
+interface ElectronCrashReporter {
+  start(options: { uploadToServer: boolean; submitURL?: string; ignoreSystemCrashHandler?: boolean }): void;
+}
+
+function resolveElectronCrashReporter(): {
+  crashReporter?: ElectronCrashReporter;
+  app?: { setPath?: (name: string, dir: string) => void };
+} {
   try {
     const req = createRequire(import.meta.url);
-    return (req("electron") as { crashReport?: CrashReportLike } | undefined)?.crashReport;
+    return (req("electron") as {
+      crashReporter?: ElectronCrashReporter;
+      app?: { setPath?: (name: string, dir: string) => void };
+    } | undefined) ?? {};
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -75,17 +85,30 @@ export function startCrashpad(opts: CrashpadOptions): { crashpadDir: string } {
     return { crashpadDir };
   }
    
-  const report = opts.crashReport ?? resolveElectronCrashReport();
-  if (report && typeof report.start === "function") {
+  if (opts.crashReport && typeof opts.crashReport.start === "function") {
     try {
-      report.start({
+      opts.crashReport.start({
         uploadToServer: false,
         crashpadDir,
-         
       });
     } catch (error) {
       // eslint-disable-next-line no-console
       console.warn("[crashpad] start failed; continuing without crash capture:", error);
+    }
+  } else {
+    const { crashReporter, app } = resolveElectronCrashReporter();
+    if (crashReporter && typeof crashReporter.start === "function") {
+      try {
+        app?.setPath?.("crashDumps", crashpadDir);
+        crashReporter.start({
+          uploadToServer: false,
+          submitURL: "",
+          ignoreSystemCrashHandler: false,
+        });
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn("[crashpad] crashReporter.start failed; continuing without native dumps:", error);
+      }
     }
   }
   started = true;

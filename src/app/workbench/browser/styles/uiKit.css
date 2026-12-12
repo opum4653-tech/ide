@@ -16,12 +16,8 @@
   vertical-align: middle;
 }
 .wb-icon--spin {
-  animation: wb-icon-spin 1.2s linear infinite;
+  animation: wb-spin 1.2s linear infinite;
   transform-origin: center;
-}
-@keyframes wb-icon-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 .wb-icon--themable {
   filter: none;

@@ -49,10 +49,10 @@ export function ActivityTab({ projectId }: { projectId: string }) {
 }
 
 const COL_DOT: Record<PlanStatus, string> = {
-  pending: "#bbb",
-  in_progress: "#18a058",
-  paused: "#f0a020",
-  completed: "#18a058",
+  pending: "var(--wb-text-weak)",
+  in_progress: "var(--wb-status-success)",
+  paused: "var(--wb-status-warning)",
+  completed: "var(--wb-status-success)",
 };
 
 export function PlanTab({ projectId, onToast }: { projectId: string; onToast?: (message: string) => void }) {

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Modal, Skeleton } from "@app/ui-primitives";
 import {
   AssistantIcon,
   AddCircleIcon,
@@ -515,19 +515,24 @@ function CreateColleagueDialog({
   { 
 
 }
+  const dialogTitle = d.isNew
+    ? localize("settings.assistants.createDialogTitle", "Create Assistant")
+    : localize("settings.assistants.editDialogTitle", "Edit {0}", d.name);
+
   return (
-    <div
-      className="modal-overlay create-colleague-overlay"
-      role="presentation"
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+    <Modal
+      open
+      onClose={onCancel}
+      unstyledBody
+      className="request-modal request-modal--info request-modal--lg create-colleague-dialog"
+      ariaLabel={dialogTitle}
     >
-      <div className="create-colleague-dialog" role="dialog">
-        <div className="create-colleague-header">
-          <h3>{d.isNew ? localize("settings.assistants.createDialogTitle", "Create Assistant") : localize("settings.assistants.editDialogTitle", "Edit {0}", d.name)}</h3>
-          <button type="button" className="create-colleague-close" onClick={onCancel} aria-label={localize("settings.assistants.close", "Close")}>
-            <XCloseIcon size="md" />
-          </button>
-        </div>
+      <div className="create-colleague-header">
+        <h3>{dialogTitle}</h3>
+        <button type="button" className="create-colleague-close" onClick={onCancel} aria-label={localize("settings.assistants.close", "Close")}>
+          <XCloseIcon size="md" />
+        </button>
+      </div>
 
         {null}
         {d.isNew && existingAgents.length > 0 && (
@@ -652,8 +657,7 @@ function CreateColleagueDialog({
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

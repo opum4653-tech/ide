@@ -7,8 +7,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   resolveAgentsSubTab,
   resolveSettingsTab,
@@ -254,6 +254,8 @@ vi.mock("@app/ui-mcp", () => ({
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 
 describe("Settings redesign navigation, search, preferences, and modular cleanup", () => {
+  afterEach(cleanup);
+
   beforeEach(() => {
     window.localStorage.clear();
   });

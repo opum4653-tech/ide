@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import "./desktopGuard";
-import "./rendererNodeShim";
 import "./workbench.css";
 import { bootstrapWindow } from "../../../bootstrapWindow";
 import { product } from "../../platform/product/common/product";

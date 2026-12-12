@@ -4,8 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { resolve } from "node:path";
-
-const tailByPath = new Map<string, Promise<void>>();
+import { withFileMutationQueue } from "@earendil-works/pi-coding-agent";
 
 function normalizeLockKey(filePath: string): string {
   const abs = resolve(filePath);
@@ -13,31 +12,14 @@ function normalizeLockKey(filePath: string): string {
 }
 
 /**
- * Serializes async mutations targeting the same file path while allowing
- * mutations on distinct files to execute concurrently.
+ * Serializes async mutations targeting the same file path via `@earendil-works/pi-coding-agent`'s
+ * `withFileMutationQueue`, while allowing mutations on distinct files to execute concurrently.
  */
 export async function withFileWriteLock<T>(
   filePath: string,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const key = normalizeLockKey(filePath);
-  const prev = tailByPath.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((res) => {
-    release = res;
-  });
-  const chained = prev.then(() => current, () => current);
-  tailByPath.set(key, chained);
-
-  await prev.catch(() => undefined);
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (tailByPath.get(key) === chained) {
-      tailByPath.delete(key);
-    }
-  }
+  return withFileMutationQueue(normalizeLockKey(filePath), fn);
 }
 
 /**

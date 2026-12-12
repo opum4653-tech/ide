@@ -7,7 +7,7 @@ import { app, BrowserWindow, Menu, shell, dialog } from "electron";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
-import { createZoomController } from "./zoom";
+import { createZoomController, getZoomController } from "./zoom";
 import { buildDebugReportText, clearIncidentReports } from "../diagnostics/incidentWriter";
 import { clearDiagnosticsLogFile, getFlightRecorderLogsDir } from "../diagnostics/flightRecorder";
 import { resetFreshRuntimeState } from "../diagnostics/runtimeRecovery";
@@ -65,7 +65,9 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
             accelerator: process.platform === "darwin" ? "Command++" : "Ctrl++",
             click: () => {
               const win = getMainWindow();
-              if (win && !win.isDestroyed()) createZoomController(win.webContents).zoomIn();
+              if (win && !win.isDestroyed()) {
+                (getZoomController(win.webContents) ?? createZoomController(win.webContents)).zoomIn();
+              }
             },
           },
           {
@@ -74,7 +76,9 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
             accelerator: process.platform === "darwin" ? "Command+-" : "Ctrl+-",
             click: () => {
               const win = getMainWindow();
-              if (win && !win.isDestroyed()) createZoomController(win.webContents).zoomOut();
+              if (win && !win.isDestroyed()) {
+                (getZoomController(win.webContents) ?? createZoomController(win.webContents)).zoomOut();
+              }
             },
           },
           {
@@ -83,7 +87,9 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
             accelerator: process.platform === "darwin" ? "Command+0" : "Ctrl+0",
             click: () => {
               const win = getMainWindow();
-              if (win && !win.isDestroyed()) createZoomController(win.webContents).reset();
+              if (win && !win.isDestroyed()) {
+                (getZoomController(win.webContents) ?? createZoomController(win.webContents)).reset();
+              }
             },
           },
           { type: "separator" },
@@ -146,11 +152,15 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
             click: async () => {
               const win = getMainWindow();
               const stamp = new Date().toISOString().slice(0, 10);
-              const res = await dialog.showSaveDialog(win ?? undefined as never, {
+              const saveOptions: Electron.SaveDialogOptions = {
                 title: `Export ${APP_BRAND_NAME} Debug Report`,
                 defaultPath: join(getFlightRecorderLogsDir() ?? app.getPath("logs"), `app-debug-${stamp}.log`),
                 filters: [{ name: "Log Files", extensions: ["log", "txt"] }],
-              });
+              };
+              const res =
+                win && !win.isDestroyed()
+                  ? await dialog.showSaveDialog(win, saveOptions)
+                  : await dialog.showSaveDialog(saveOptions);
               if (!res.canceled && res.filePath) {
                 await writeFile(res.filePath, buildDebugReportText(500), "utf8");
               }
@@ -161,7 +171,7 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
             label: "Reset Local Cache & Logs (Fresh Mode)",
             click: async () => {
               const win = getMainWindow();
-              const confirm = await dialog.showMessageBox(win ?? undefined as never, {
+              const msgOptions: Electron.MessageBoxOptions = {
                 type: "question",
                 buttons: ["Reset Cache", "Cancel"],
                 defaultId: 0,
@@ -169,7 +179,11 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
                 title: "Reset Runtime Cache",
                 message: "Reset local event logs, SQLite WAL buffers, and old crash/freeze traces?",
                 detail: "Your workspaces, chats, models, and settings are preserved.",
-              });
+              };
+              const confirm =
+                win && !win.isDestroyed()
+                  ? await dialog.showMessageBox(win, msgOptions)
+                  : await dialog.showMessageBox(msgOptions);
               if (confirm.response === 0) {
                 resetFreshRuntimeState(app.getPath("userData"), agentHome());
                 clearDiagnosticsLogFile();

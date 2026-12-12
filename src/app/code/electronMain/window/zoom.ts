@@ -51,10 +51,22 @@ export interface ZoomController {
   reset(): number;
 }
 
+const controllersByContents = new WeakMap<WebContents, ZoomController>();
+
+export function getZoomController(contents: WebContents): ZoomController | undefined {
+  return controllersByContents.get(contents);
+}
+
 export function createZoomController(
   contents: WebContents,
   onZoomApplied?: () => void,
 ): ZoomController {
+  const existing = controllersByContents.get(contents);
+  if (existing) {
+    if (onZoomApplied) onZoomApplied();
+    return existing;
+  }
+
   let zoomLevel = readZoomLevel();
   contents.setZoomLevel(zoomLevel);
   onZoomApplied?.();
@@ -67,13 +79,15 @@ export function createZoomController(
     return zoomLevel;
   };
 
-  return {
+  const controller: ZoomController = {
     get: () => zoomLevel,
     set,
     zoomIn: () => set(zoomLevel + 1),
     zoomOut: () => set(zoomLevel - 1),
     reset: () => set(0),
   };
+  controllersByContents.set(contents, controller);
+  return controller;
 }
 
 function readZoomLevel(): number {

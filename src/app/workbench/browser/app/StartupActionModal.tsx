@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { ModalShell } from "@app/ui-dialogs";
 import {
   cloneRepository,
   connectViaSsh,
@@ -68,19 +68,7 @@ export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupAc
     }
   }, [mode]);
 
-  useEffect(() => {
-    if (!mode) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [mode, busy, onClose]);
-
-  if (!mode || typeof document === "undefined") return null;
+  if (!mode) return null;
 
   const handleCloneConfirm = async () => {
     const repoUrl = inputValue.trim();
@@ -164,20 +152,18 @@ export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupAc
       ? "Press 'Enter' to choose destination folder or 'Escape' to cancel"
       : "Press 'Enter' to open SSH terminal or 'Escape' to cancel");
 
-  return createPortal(
-    <div
-      className="wb-quick-input-overlay"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
+  return (
+    <ModalShell
+      open={Boolean(mode)}
+      onClose={onClose}
+      closeOnEsc={!busy}
+      closeOnBackdrop={!busy}
+      busy={busy}
+      size="md"
+      ariaLabel={mode === "clone" ? "Clone repository" : "Connect via SSH"}
+      className="wb-quick-input"
     >
-      <div
-        className="wb-quick-input"
-        role="dialog"
-        aria-label={mode === "clone" ? "Clone repository" : "Connect via SSH"}
-        data-testid="startup-quick-input"
-      >
+      <div data-testid="startup-quick-input">
         <div className="wb-quick-input__header">
           <input
             ref={inputRef}
@@ -195,9 +181,6 @@ export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupAc
               if (event.key === "Enter") {
                 event.preventDefault();
                 handleConfirm();
-              } else if (event.key === "Escape" && !busy) {
-                event.preventDefault();
-                onClose();
               }
             }}
           />
@@ -223,7 +206,6 @@ export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupAc
           </div>
         ) : null}
       </div>
-    </div>,
-    document.body,
+    </ModalShell>
   );
 }

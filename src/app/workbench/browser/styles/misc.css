@@ -115,7 +115,7 @@
   -webkit-background-clip: text;
   background-clip: text;
 }
-[data-theme="dark"] .scene-tab.active { color: #0d1217; }
+[data-theme="dark"] .scene-tab.active { color: var(--wb-button-primary-fg); }
 
 .skip-to-content {
   position: absolute;
@@ -470,11 +470,11 @@
 }
 .plan-banner__step--completed .plan-banner__step-mark {
   background: var(--wb-status-success, #10b981);
-  color: #fff;
+  color: var(--wb-button-primary-fg);
 }
 .plan-banner__step--in_progress .plan-banner__step-mark {
   background: var(--wb-accent, #00c29a);
-  color: #fff;
+  color: var(--wb-button-primary-fg);
 }
 .plan-banner__step-title {
   flex: 1;
@@ -947,9 +947,9 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.sidebar__subagent-stat--running { color: #00a3ff; }
+.sidebar__subagent-stat--running { color: var(--wb-status-info); }
 .sidebar__subagent-stat--completed { color: var(--wb-brand-primary); }
-.sidebar__subagent-stat--failed { color: #ef4444; }
+.sidebar__subagent-stat--failed { color: var(--wb-status-error); }
 .sidebar__subagent-label {
   opacity: 0.7;
 }
@@ -983,10 +983,10 @@
   cursor: default;
   opacity: 0.55;
 }
-.sidebar__subagent-row--running .sidebar__subagent-glyph { color: #00a3ff; }
+.sidebar__subagent-row--running .sidebar__subagent-glyph { color: var(--wb-status-info); }
 .sidebar__subagent-row--completed .sidebar__subagent-glyph { color: var(--wb-brand-primary); }
-.sidebar__subagent-row--failed .sidebar__subagent-glyph { color: #ef4444; }
-.sidebar__subagent-row--cancelled .sidebar__subagent-glyph { color: #94a3b8; }
+.sidebar__subagent-row--failed .sidebar__subagent-glyph { color: var(--wb-status-error); }
+.sidebar__subagent-row--cancelled .sidebar__subagent-glyph { color: var(--wb-text-weak); }
 .sidebar__subagent-glyph {
   flex: none;
   width: 12px;
@@ -1276,7 +1276,7 @@
   font-size: var(--wb-font-size-2xs);
   padding: 1px 6px;
   border-radius: 3px;
-  color: #fff;
+  color: var(--wb-button-primary-fg);
 }
 .workflow-canvas__kind--trigger {
   background: var(--wb-accent);
@@ -1780,18 +1780,6 @@ code.language-latex {
 }
 
 .feedback-gate {
-  position: fixed;
-  inset: 0;
-  z-index: 1960;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: color-mix(in oklch, var(--wb-bg-primary) 88%, transparent);
-  backdrop-filter: blur(6px);
-}
-
-.data-dir-gate--modal {
   position: fixed;
   inset: 0;
   z-index: 1960;
