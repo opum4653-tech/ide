@@ -30,20 +30,24 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
   const isDark = nativeTheme.shouldUseDarkColors;
+  const initialOverlayColor = isMac ? "#00000000" : isDark ? "#181818" : "#ffffff";
+  const initialSymbolColor = isMac ? "#ffffff" : isDark ? "#cccccc" : "#3b3b3b";
   const savedState = readWindowState();
   const win = new BrowserWindow({
-    ...(savedState.x !== undefined && savedState.y !== undefined ? { x: savedState.x, y: savedState.y } : {}),
+    ...(savedState.x !== undefined && savedState.y !== undefined
+      ? { x: savedState.x, y: savedState.y }
+      : {}),
     width: savedState.width,
     height: savedState.height,
     minWidth: 680,
     minHeight: 440,
     title: APP_BRAND_NAME,
     icon: appIconPath,
-    backgroundColor: isDark ? "#0f172a" : "#ffffff",
+    backgroundColor: isDark ? "#1f1f1f" : "#ffffff",
     titleBarStyle: "hidden",
     titleBarOverlay: {
-      color: isMac ? "#00000000" : isDark ? "#181818" : "#ffffff",
-      symbolColor: isMac ? "#ffffff" : isDark ? "#cccccc" : "#3b3b3b",
+      color: initialOverlayColor,
+      symbolColor: initialSymbolColor,
       height: 32,
     },
     show: false,
@@ -56,6 +60,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     },
   });
 
+  setScaledTitleBarOverlay(win, initialOverlayColor, initialSymbolColor);
   const zoomController = createZoomController(win.webContents, () => {
     setScaledTitleBarOverlay(win);
     getBrowserService()?.syncWindowLayout();
@@ -112,7 +117,9 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   }, 5000);
   win.once("closed", () => clearTimeout(readyShowTimeout));
   win.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL) => {
-    console.error(`[app-pi] renderer failed to load (${errorCode}): ${errorDescription} ${validatedURL}`);
+    console.error(
+      `[app-pi] renderer failed to load (${errorCode}): ${errorDescription} ${validatedURL}`,
+    );
     recordDiagnostic({
       level: "error",
       category: "renderer",
@@ -188,7 +195,10 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       stack: error instanceof Error ? error.stack : undefined,
       meta: { preload },
     });
-    showFailurePage(`${APP_BRAND_NAME} bridge failed to load`, `Electron preload bridge unavailable\n\n${preload}\n${String(error)}`);
+    showFailurePage(
+      `${APP_BRAND_NAME} bridge failed to load`,
+      `Electron preload bridge unavailable\n\n${preload}\n${String(error)}`,
+    );
     notifyBridgeUnavailable("preload-error");
   });
   let unresponsiveStartedAt: number | null = null;
@@ -204,7 +214,10 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   win.on("responsive", () => {
     const blockedMs = unresponsiveStartedAt ? Date.now() - unresponsiveStartedAt : undefined;
     unresponsiveStartedAt = null;
-    writeTerminalDiagnostic("app-freeze", `BrowserWindow became responsive again${blockedMs ? ` after ${blockedMs}ms` : ""}`);
+    writeTerminalDiagnostic(
+      "app-freeze",
+      `BrowserWindow became responsive again${blockedMs ? ` after ${blockedMs}ms` : ""}`,
+    );
     recordDiagnostic({
       level: "warn",
       category: "freeze",

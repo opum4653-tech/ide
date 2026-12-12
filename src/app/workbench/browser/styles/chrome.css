@@ -255,54 +255,6 @@
   user-select: none;
 }
 
-.startup-splash {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--wb-bg-primary);
-  color: var(--wb-text-strong);
-}
-.startup-splash__halo {
-  position: absolute;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--wb-brand-primary, #00c29a) 18%, transparent) 0%, transparent 68%);
-  filter: blur(28px);
-  pointer-events: none;
-}
-.startup-splash__content {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  min-width: 240px;
-}
-.startup-splash__logo {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  user-select: none;
-  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.25));
-}
-.startup-splash__progress {
-  width: 220px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--wb-bg-tertiary, #ebedf2);
-  overflow: hidden;
-}
-.startup-splash__progress-bar {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--wb-brand-primary, #00c29a);
-  transition: width 240ms var(--wb-ease-out-expo, cubic-bezier(.16, 1, .3, 1));
-}
-
 .onboarding-checklist {
   display: flex;
   flex-direction: column;
@@ -367,10 +319,14 @@
   padding: 0 max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)))) 0 8px;
   color: var(--wb-text-medium);
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: none;
   user-select: none;
   overflow: hidden;
   -webkit-app-region: drag;
+  app-region: drag;
+}
+.titlebar--minimal {
+  background: var(--wb-bg-primary);
 }
 .app--macos .titlebar {
   padding: 0 12px 0 max(78px, env(titlebar-area-x, 78px));
@@ -471,10 +427,6 @@
 }
 .app-titlebar--macos {
   padding-left: 78px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .startup-splash__progress-bar { transition: none; }
 }
 
 .titlebar__spacer {

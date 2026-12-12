@@ -22,13 +22,22 @@ describe("ComposerMetaRow, ExecutionTargetPicker & BranchPicker", () => {
     delete (window as unknown as { api?: unknown }).api;
   });
 
-  it("renders top meta bar before messages with Workspace, Branch, and This Computer", async () => {
-    const invokeSpy = vi.fn(async (channel: string) => {
+  it("renders top meta bar before messages with Workspace, Branch, This Computer, and Execution Scope", async () => {
+    const invokeSpy = vi.fn(async (channel: string, args?: unknown) => {
       if (channel === "git:status") return { isRepo: true, branch: "main", entries: [] };
       if (channel === "git:worktrees") {
         return { worktrees: [{ path: "/repo/dekora", head: "abc1234", branch: "main", isMain: true }] };
       }
       if (channel === "startup:list-ssh-hosts") return { hosts: [], configPath: "~/.ssh/config" };
+      if (channel === "app:channel") {
+        const req = args as { channel?: string; command?: string; arg?: { scope?: string } };
+        if (req?.channel === "permission" && req?.command === "getScope") {
+          return { scope: "full_access" };
+        }
+        if (req?.channel === "permission" && req?.command === "setScope") {
+          return { scope: req.arg?.scope ?? "ask" };
+        }
+      }
       return null;
     });
     (window as unknown as { api?: { apiVersion: number; invoke: typeof invokeSpy } }).api = {
@@ -53,9 +62,25 @@ describe("ComposerMetaRow, ExecutionTargetPicker & BranchPicker", () => {
     expect(screen.getByText("dekora")).toBeTruthy();
     expect(screen.getByText("main")).toBeTruthy();
     expect(screen.getByText("This Computer")).toBeTruthy();
+    expect(screen.getByText("Full Access")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Execution scope: Full Access/i }));
+    });
+    expect(screen.getByText("Execution Scope")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    });
+    expect(invokeSpy).toHaveBeenCalledWith("app:channel", {
+      channel: "permission",
+      command: "setScope",
+      arg: { scope: "ask" },
+    });
+    expect(screen.getByText("Ask")).toBeTruthy();
   });
 
-  it("renders bottom meta bar after messages without workspace picker and opens real Run on options", async () => {
+  it("renders bottom meta bar after messages without workspace picker and opens real Run on and Execution Scope options", async () => {
     const invokeSpy = vi.fn(async (channel: string, args?: unknown) => {
       if (channel === "git:status") return { isRepo: true, branch: "fix/layout", entries: [] };
       if (channel === "git:worktrees") {
@@ -63,6 +88,12 @@ describe("ComposerMetaRow, ExecutionTargetPicker & BranchPicker", () => {
       }
       if (channel === "startup:list-ssh-hosts") {
         return { hosts: [{ alias: "prod-box", hostName: "10.0.0.5", user: "ubuntu", port: 22 }], configPath: "" };
+      }
+      if (channel === "app:channel") {
+        const req = args as { channel?: string; command?: string };
+        if (req?.channel === "permission" && req?.command === "getScope") {
+          return { scope: "full_access" };
+        }
       }
       if (channel === "git:worktree-add") {
         const input = args as { name?: string };
@@ -93,6 +124,7 @@ describe("ComposerMetaRow, ExecutionTargetPicker & BranchPicker", () => {
     expect(screen.queryByText("dekora")).toBeNull();
     expect(screen.getByText("fix/layout")).toBeTruthy();
     expect(screen.getByText("This Computer")).toBeTruthy();
+    expect(screen.getByText("Full Access")).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Run on This Computer/i }));

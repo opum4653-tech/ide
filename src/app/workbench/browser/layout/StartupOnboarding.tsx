@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useState } from "react";
 import type { AppShellRuntime } from "../app/types";
 import { StartupSetup } from "./StartupSetup";
 import { StartupWelcome } from "./StartupWelcome";
@@ -33,7 +34,7 @@ export function StartupOnboarding({
   onComplete,
 }: StartupOnboardingProps) {
   if (stage === "welcome") {
-    return <StartupWelcome onStageChange={onStageChange} />;
+    return <StartupWelcome onContinue={() => onStageChange("setup")} />;
   }
   return (
     <StartupSetup

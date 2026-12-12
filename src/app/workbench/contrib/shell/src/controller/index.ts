@@ -27,8 +27,6 @@ export { PlanModeBanner } from "../components/PlanModeBanner";
 
 export { useShortcut } from "./useShortcut";
 export type { ShortcutOptions } from "./useShortcut";
-export { StartupSplash } from "../components/StartupSplash";
-export type { StartupSplashProps } from "../components/StartupSplash";
 export { OnboardingChecklist } from "../components/OnboardingChecklist";
 export type { OnboardingChecklistProps } from "../components/OnboardingChecklist";
 export { StatusBar } from "../components/StatusBar";

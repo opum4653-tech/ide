@@ -5,88 +5,80 @@
 
 import { useState } from "react";
 import { Button } from "@app/ui-primitives";
+import { invoke } from "@app/platform/electron-api";
 import { localize } from "@app/nls";
 import { product } from "@app/product";
-import logoMarkUrl from "@/assets/appLogo.svg";
+import { StartupBrandHeader } from "./StartupBrandHeader";
 import styles from "./startupOnboarding.module.css";
-import type { StartupOnboardingStage } from "./StartupOnboarding";
 
-export function StartupWelcome({
-  onStageChange,
-}: {
-  onStageChange(stage: StartupOnboardingStage): void;
-}) {
-  const [accountNotice, setAccountNotice] = useState("");
-  const showAccountUnavailable = () =>
-    setAccountNotice(
-      localize(
-        "startup.onboarding.accountUnavailable",
-        "Account services are not configured in this build. No account data was sent.",
-      ),
-    );
+export function StartupWelcome({ onContinue }: { onContinue(): void }) {
+  const [openingAccountPage, setOpeningAccountPage] = useState<"login" | "signup" | null>(null);
+  const [accountPageError, setAccountPageError] = useState<string | null>(null);
+
+  const openAccountPage = async (page: "login" | "signup") => {
+    setOpeningAccountPage(page);
+    setAccountPageError(null);
+    try {
+      const url = new URL(`/${page}`, `https://${product.domain}`).toString();
+      await invoke("shell:open-external", { url });
+    } catch (error) {
+      setAccountPageError(
+        localize(
+          "startup.onboarding.accountPageError",
+          "Could not open the Ninsor account page: {0}",
+          String(error).replace(/^Error:\s*/u, ""),
+        ),
+      );
+    } finally {
+      setOpeningAccountPage(null);
+    }
+  };
 
   return (
-    <main className="startup-welcome" data-testid="startup-onboarding-welcome">
-      <div className="startup-welcome__inner">
-        <section className="settings-section">
-          <header className="startup-welcome__hero">
-            <img
-              className="startup-welcome__logo"
-              src={logoMarkUrl}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-            />
-            <div>
-              <h2 className="settings-section__title">
-                {localize("startup.onboarding.welcomeTitle", "Welcome to {0}", product.nameShort)}
-              </h2>
-              <p className="startup-welcome__subtitle">
-                {localize(
-                  "startup.onboarding.welcomeDescription",
-                  "Set up your workspace preferences before you begin.",
-                )}
-              </p>
-            </div>
-          </header>
+    <main className={`startup-welcome ${styles.welcome}`} data-testid="startup-onboarding-welcome">
+      <div className={`startup-welcome__inner ${styles.welcomeInner}`}>
+        <div
+          className={`wb-spring-in ${styles.welcomeBody}`}
+          data-testid="startup-welcome-actions-center"
+        >
+          <div className={styles.welcomeStack}>
+            <StartupBrandHeader />
 
-          <h3 className="settings-group-heading">
-            {localize("startup.onboarding.accountHeading", "Choose how to continue")}
-          </h3>
-          <div className="settings-group">
-            <div className="settings-group__row">
-              <div className="settings-group__info">
-                <div className="settings-group__title">
-                  {localize("startup.onboarding.accountTitle", "Account")}
-                </div>
-                <div className="settings-group__desc">
-                  {localize(
-                    "startup.onboarding.accountDescription",
-                    "Account access is optional. You can continue without signing in.",
-                  )}
-                </div>
-              </div>
-              <div className="settings-group__control">
-                <div className="startup-welcome__actions">
-                  <Button variant="secondary" onClick={showAccountUnavailable}>
-                    {localize("startup.onboarding.signIn", "Sign In")}
-                  </Button>
-                  <Button variant="secondary" onClick={showAccountUnavailable}>
-                    {localize("startup.onboarding.signUp", "Sign Up")}
-                  </Button>
-                  <Button variant="primary" onClick={() => onStageChange("setup")}>
-                    {localize("startup.onboarding.continueGuest", "Continue as Guest")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-            {accountNotice ? (
-              <p className={styles.notice} role="status" aria-live="polite">
-                {accountNotice}
+            <div className={`startup-welcome__actions ${styles.welcomeActions}`}>
+            <Button
+              size="md"
+              variant="primary"
+              loading={openingAccountPage === "login"}
+              disabled={openingAccountPage !== null}
+              onClick={() => void openAccountPage("login")}
+            >
+              {localize("startup.onboarding.signIn", "Sign In")}
+            </Button>
+            <Button
+              size="md"
+              variant="primary"
+              loading={openingAccountPage === "signup"}
+              disabled={openingAccountPage !== null}
+              onClick={() => void openAccountPage("signup")}
+            >
+              {localize("startup.onboarding.signUp", "Sign Up")}
+            </Button>
+            <Button
+              size="md"
+              variant="primary"
+              disabled={openingAccountPage !== null}
+              onClick={onContinue}
+            >
+              {localize("startup.onboarding.continue", "Continue")}
+            </Button>
+            {accountPageError ? (
+              <p role="alert" className={styles.accountPageError}>
+                {accountPageError}
               </p>
             ) : null}
+            </div>
           </div>
-        </section>
+        </div>
       </div>
     </main>
   );

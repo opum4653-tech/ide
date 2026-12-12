@@ -7,6 +7,7 @@ import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
 import { WorkspacePicker } from "@app/ui-shell";
 import { ChevronDownIcon } from "@app/ui-primitives/icons";
 import { BranchPicker } from "./BranchPicker";
+import { ExecutionScopePicker } from "./ExecutionScopePicker";
 import { ExecutionTargetPicker } from "./ExecutionTargetPicker";
 
 export function ComposerMetaRow({
@@ -63,6 +64,11 @@ export function ComposerMetaRow({
         cwd={cwd}
         preferredPosition={preferredPosition}
         onSelectWorkspace={onSelectWorkspace}
+        onToast={onToast}
+      />
+
+      <ExecutionScopePicker
+        preferredPosition={preferredPosition}
         onToast={onToast}
       />
     </div>

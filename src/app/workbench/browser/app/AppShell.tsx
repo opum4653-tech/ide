@@ -5,7 +5,6 @@
 
 import { memo, Suspense, useCallback, useEffect, useState } from "react";
 import { GlobalConfirmHost } from "@/components/GlobalConfirmHost";
-import { StartupSplash } from "@app/ui-shell";
 import { AnnouncementCard, Toast } from "@app/ui-primitives";
 import {
   useAnnouncementStore,
@@ -17,7 +16,6 @@ import { invoke, listen } from "@app/platform/electron-api";
 import type { AppShellRuntime } from "./types";
 import { StartupLayout } from "../layout/StartupLayout";
 import { IDELayout } from "../layout/IDELayout";
-import { computeBootProgress } from "./startupBoot";
 import type { LayoutMode } from "./startupState";
 import { FeedbackGate } from "./FeedbackGate";
 import { DataDirGate } from "./DataDirGate";
@@ -33,8 +31,6 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
     showToast,
   } = runtime;
 
-  const [splashOpen, setSplashOpen] = useState(true);
-  const [bootTimedOut, setBootTimedOut] = useState(false);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("startup");
   const [toastNotificationsEnabled, setToastNotificationsEnabled] = useState<boolean>(() =>
     getToastNotificationsEnabled(),
@@ -73,14 +69,6 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
     };
   }, []);
 
-  useEffect(() => {
-    if (!splashOpen) return;
-    const timer = window.setTimeout(() => setBootTimedOut(true), 5000);
-    return () => window.clearTimeout(timer);
-  }, [splashOpen]);
-
-  const bootState = computeBootProgress(runtime, bootTimedOut);
-
   const handleEnterWorkspace = useCallback((cwd?: string) => {
     if (cwd) {
       runtime.handleSelectWorkspace(cwd);
@@ -100,13 +88,6 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
       ) : (
         <IDELayout runtime={runtime} onCloseWorkspace={handleCloseWorkspace} />
       )}
-      <StartupSplash
-        open={splashOpen}
-        progress={bootState.progress}
-        stageLabel={bootState.stageLabel}
-        ready={bootState.ready}
-        onComplete={() => setSplashOpen(false)}
-      />
       <Suspense fallback={null}>
         <FeedbackGate
           open={feedbackOpen}

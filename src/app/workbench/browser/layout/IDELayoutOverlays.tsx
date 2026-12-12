@@ -43,7 +43,7 @@ function TrustSurface(props: React.ComponentProps<typeof FolderTrustDialog>) {
   return <Component {...props} />;
 }
 
-function SignInSurface(props: React.ComponentProps<typeof CasdoorSignInDialog>) {
+export function SignInSurface(props: React.ComponentProps<typeof CasdoorSignInDialog>) {
   const Component = useSlotComponent("overlay.sign-in", CasdoorSignInDialog);
   return <Component {...props} />;
 }
@@ -139,7 +139,9 @@ export function IDELayoutOverlays({
       </Suspense>
       <ChatShortcutOverlay
         open={shortcutsOpen}
-        onOpenChange={(next) => { if (!next) setShortcutsOpen(false); }}
+        onOpenChange={(next) => {
+          if (!next) setShortcutsOpen(false);
+        }}
       />
       <CustomCommandModal
         open={customCmdModal.open}

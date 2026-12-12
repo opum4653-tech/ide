@@ -10,7 +10,7 @@
     "type": "module",
     "private": true,
     "scripts": {
-        "dev": "node --experimental-strip-types scripts/electron/dev.ts",
+        "dev": "pnpm run start",
         "build:renderer": "node --experimental-strip-types scripts/buildRenderer.ts",
         "build": "pnpm run typecheck && node --max-old-space-size=4096 ./node_modules/electron-vite/bin/electron-vite.js build && pnpm run build:renderer",
         "preview": "node ./node_modules/electron-vite/bin/electron-vite.js preview",
@@ -26,7 +26,7 @@
         "clean": "node --experimental-strip-types scripts/cleanBuildArtifacts.ts",
         "clean:build": "node --experimental-strip-types scripts/cleanBuildArtifacts.ts",
         "app:typecheck": "node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.json --noEmit",
-        "electron:dev": "node --experimental-strip-types scripts/electron/dev.ts",
+        "electron:dev": "pnpm run start",
         "electron:start": "pnpm run start",
         "electron:build": "pnpm run build && bash scripts/electronBuilder.sh --config build/electronBuilder.yml",
         "electron:build:win": "pnpm run build && node ./node_modules/electron-builder/cli.js --win --config build/electronBuilder.yml",

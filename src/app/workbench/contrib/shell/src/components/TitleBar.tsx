@@ -125,6 +125,7 @@ export function TitleBar({
   onNavigateBack,
   onNavigateForward,
   actions,
+  minimal = false,
 }: {
   onPlaceholder: (label: string) => void;
   onGoHome?: () => void;
@@ -140,6 +141,7 @@ export function TitleBar({
   onNavigateBack?: () => void;
   onNavigateForward?: () => void;
   actions?: ReactNode;
+  minimal?: boolean;
 }) {
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const [compactMenu, setCompactMenu] = useState(false);
@@ -387,6 +389,19 @@ export function TitleBar({
     event.preventDefault();
     items[nextIndex]?.focus();
   };
+
+  if (minimal) {
+    return (
+      <div
+        ref={titlebarRef}
+        className="titlebar titlebar--minimal"
+        data-app-drag
+        data-testid="titlebar-minimal"
+      >
+        <div className="titlebar__spacer" data-app-drag />
+      </div>
+    );
+  }
 
   return (
     <div

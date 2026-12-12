@@ -3,18 +3,19 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@app/ui-primitives";
 import { LanguagePicker } from "@app/ui-locale/client";
 import { ThemePicker } from "@app/ui-theme/client";
 import { localize } from "@app/nls";
-import { product } from "@app/product";
-import logoMarkUrl from "@/assets/appLogo.svg";
 import type { AppShellRuntime } from "../app/types";
+import { StartupBrandHeader } from "./StartupBrandHeader";
 import styles from "./startupOnboarding.module.css";
 import type { StartupOnboardingStage } from "./StartupOnboarding";
 
 export interface StartupSetupProps {
-  runtime: AppShellRuntime;
+  runtime: Pick<AppShellRuntime, "init" | "initError">;
   transcript: string;
   importing: boolean;
   onStageChange(stage: StartupOnboardingStage): void;
@@ -39,39 +40,68 @@ export function StartupSetup({
     : runtime.init
       ? localize("startup.onboarding.sdkReady", "Ready")
       : localize("startup.onboarding.sdkStarting", "Starting");
+  const sdkStatusKind = runtime.initError ? "error" : runtime.init ? "ready" : "starting";
+  const [conversationOpen, setConversationOpen] = useState(() => Boolean(transcript.trim()));
 
   return (
-    <main className="startup-welcome" data-testid="startup-onboarding-setup">
-      <div className="startup-welcome__inner">
-        <header className="startup-welcome__hero">
-          <img
-            className="startup-welcome__logo"
-            src={logoMarkUrl}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-          />
-          <div>
-            <h2 className="settings-section__title">
-              {localize("startup.onboarding.setupTitle", "Set up {0}", product.nameShort)}
-            </h2>
-            <p className="startup-welcome__subtitle">
-              {localize(
-                "startup.onboarding.setupDescription",
-                "Choose your preferences and review the available agent services.",
-              )}
-            </p>
-          </div>
-        </header>
+    <main className={`startup-welcome ${styles.setup}`} data-testid="startup-onboarding-setup">
+      <div className={`startup-welcome__inner ${styles.setupInner}`}>
+        <StartupBrandHeader />
 
-        <div className="startup-welcome__grid">
+        <div className={`wb-spring-in ${styles.setupStageBody}`}>
+        <div className={`startup-welcome__grid ${styles.setupGrid}`}>
+          <section className={`settings-section startup-welcome__col ${styles.policySection}`} data-testid="startup-setup-policies">
+            <h2 className="settings-section__title">
+              {localize("startup.onboarding.policyHeading", "Workspace & Security Policy")}
+            </h2>
+            <div className={styles.policyBody}>
+              <div className={styles.policyBlock}>
+                <h3 className="settings-group-heading">
+                  {localize("startup.onboarding.policyPrivacyHeading", "Local Data & Boundaries")}
+                </h3>
+                <p className={styles.policyParagraph}>
+                  <strong>{localize("startup.onboarding.policyLocalTitle", "Local-First Storage")}:</strong>{" "}
+                  {localize(
+                    "startup.onboarding.policyLocalDescription",
+                    "Workspaces, indexes, and session history stay in your local app directory unless you invoke a configured remote model.",
+                  )}
+                </p>
+                <p className={styles.policyParagraph}>
+                  <strong>{localize("startup.onboarding.policySandboxTitle", "Workspace & Sandbox Isolation")}:</strong>{" "}
+                  {localize(
+                    "startup.onboarding.policySandboxDescription",
+                    "Agent tools enforce root-path confinement, sensitive-file shielding (.env, keys), and OS-level process/network controls where supported.",
+                  )}
+                </p>
+              </div>
+
+              <div className={styles.policyBlock}>
+                <h3 className="settings-group-heading">
+                  {localize("startup.onboarding.policyGovernanceHeading", "Permissions & Governance")}
+                </h3>
+                <p className={styles.policyParagraph}>
+                  <strong>{localize("startup.onboarding.policyPermissionTitle", "Permission Modes & Rules")}:</strong>{" "}
+                  {localize(
+                    "startup.onboarding.policyPermissionDescription",
+                    "File edits, shell execution, model allowlists, and feature policies remain governed by Settings → Policy.",
+                  )}
+                </p>
+                <p className={styles.policyParagraph}>
+                  <strong>{localize("startup.onboarding.policyLicenseTitle", "Open License & Memory Guarantee")}:</strong>{" "}
+                  {localize(
+                    "startup.onboarding.policyLicenseDescription",
+                    "MIT-licensed runtime. Optional imported transcripts remain strictly in memory until you pick a workspace folder.",
+                  )}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <div className={`startup-welcome__col ${styles.setupControlsCol}`} data-testid="startup-setup-controls">
           <section className="settings-section startup-welcome__col">
             <h2 className="settings-section__title">
               {localize("startup.onboarding.preferencesHeading", "Preferences")}
             </h2>
-            <h3 className="settings-group-heading">
-              {localize("startup.onboarding.languageAppearanceHeading", "Language and appearance")}
-            </h3>
             <div className="settings-group">
               <div className="settings-group__row">
                 <div className="settings-group__info">
@@ -112,9 +142,6 @@ export function StartupSetup({
           </section>
 
           <section className="settings-section startup-welcome__col">
-            <h2 className="settings-section__title">
-              {localize("startup.onboarding.agentHeading", "Agent")}
-            </h2>
             <h3 className="settings-group-heading">
               {localize("startup.onboarding.agentSettingsHeading", "Agent settings")}
             </h3>
@@ -160,31 +187,23 @@ export function StartupSetup({
                         )}
                   </div>
                 </div>
-                <div className="settings-group__control settings-group__control--inline">
-                  <span className={styles.status} data-testid="startup-sdk-status">
+                <div className="settings-group__control">
+                  <span
+                    className={styles.status}
+                    data-status={sdkStatusKind}
+                    data-testid="startup-sdk-status"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <span className={styles.statusDot} aria-hidden="true" />
                     {sdkStatus}
                   </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled
-                    aria-label={localize(
-                      "startup.onboarding.sdkManaged",
-                      "SDK activation is managed by the app",
-                    )}
-                  >
-                    {localize("startup.onboarding.sdkManagedLabel", "Managed by app")}
-                  </Button>
                 </div>
               </div>
             </div>
           </section>
-        </div>
 
-        <section className="settings-section">
-          <h2 className="settings-section__title">
-            {localize("startup.onboarding.conversationHeading", "Conversation history")}
-          </h2>
+          <section className={`settings-section ${styles.conversationSection}`}>
           <h3 className="settings-group-heading">
             {localize(
               "startup.onboarding.conversationImportHeading",
@@ -192,58 +211,15 @@ export function StartupSetup({
             )}
           </h3>
           <div className="settings-group">
-            <div className="settings-group__row">
+            <div className={`settings-group__row ${styles.importToggleRow}`}>
               <div className="settings-group__info">
                 <div className="settings-group__title">
                   {localize("startup.onboarding.conversationPasteTitle", "Paste conversation text")}
                 </div>
-                <div className="settings-group__desc">
+                <div className={`settings-group__desc ${styles.transcriptDescription}`}>
                   {localize(
-                    "startup.onboarding.conversationPasteDescription",
-                    "Review the transcript below. Provider export files are not parsed; paste readable conversation text instead.",
-                  )}
-                </div>
-              </div>
-              <div className={`settings-group__control ${styles.transcriptControl}`}>
-                <textarea
-                  className={`settings-input ${styles.transcriptInput}`}
-                  aria-label={localize(
-                    "startup.onboarding.conversationInputLabel",
-                    "Conversation text",
-                  )}
-                  value={transcript}
-                  onChange={(event) => onTranscriptChange(event.currentTarget.value)}
-                  placeholder={localize(
-                    "startup.onboarding.conversationPlaceholder",
-                    "Paste a conversation transcript here",
-                  )}
-                  spellCheck={false}
-                />
-                {transcript.trim() ? (
-                  <>
-                    <div className="settings-group__title">
-                      {localize("startup.onboarding.conversationPreview", "Preview")}
-                    </div>
-                    <pre className={styles.transcriptPreview}>{transcript}</pre>
-                  </>
-                ) : null}
-                <div className={styles.notice}>
-                  {localize(
-                    "startup.onboarding.conversationImportBehavior",
-                    "Import starts a new session with the transcript as one context message. Original turns are not reconstructed, and the pasted text is held in memory until you start.",
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="settings-group__row">
-              <div className="settings-group__info">
-                <div className="settings-group__title">
-                  {localize("startup.onboarding.importActionTitle", "Start from this context")}
-                </div>
-                <div className="settings-group__desc">
-                  {localize(
-                    "startup.onboarding.importActionDescription",
-                    "Choose a project folder to create a real Ninsor session from the reviewed transcript.",
+                    "startup.onboarding.conversationOptionalDescription",
+                    "Optional. Paste a transcript to start a new session with earlier context.",
                   )}
                 </div>
               </div>
@@ -251,25 +227,99 @@ export function StartupSetup({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!transcript.trim() || importing}
-                  onClick={onImportConversation}
+                  aria-expanded={conversationOpen}
+                  aria-controls="startup-conversation-import"
+                  onClick={() => setConversationOpen((open) => !open)}
+                  trailingIcon={
+                    <ChevronDown
+                      size={14}
+                      className={conversationOpen ? styles.chevronOpen : undefined}
+                      aria-hidden="true"
+                    />
+                  }
                 >
-                  {importing
-                    ? localize("startup.onboarding.importing", "Opening project...")
-                    : localize("startup.onboarding.importAction", "Choose Project and Start")}
+                  {conversationOpen
+                    ? localize("startup.onboarding.hideConversationImport", "Hide")
+                    : transcript.trim()
+                      ? localize("startup.onboarding.editConversation", "Edit transcript")
+                      : localize("startup.onboarding.addConversation", "Add transcript")}
                 </Button>
+              </div>
+            </div>
+            <div
+              id="startup-conversation-import"
+              className={styles.conversationContent}
+              hidden={!conversationOpen}
+            >
+              <div className={`settings-group__row ${styles.transcriptRow}`}>
+                <div className="settings-group__info">
+                  <label className="settings-group__title" htmlFor="startup-conversation-input">
+                    {localize("startup.onboarding.conversationInputLabel", "Conversation text")}
+                  </label>
+                  <div
+                    id="startup-conversation-description"
+                    className={`settings-group__desc ${styles.transcriptDescription}`}
+                  >
+                    {localize(
+                      "startup.onboarding.conversationImportBehavior",
+                      "Import starts a new session with the transcript as one context message. Original turns are not reconstructed, and the pasted text is held in memory until you start.",
+                    )}
+                  </div>
+                </div>
+                <div className={`settings-group__control ${styles.transcriptControl}`}>
+                  <textarea
+                    id="startup-conversation-input"
+                    className={`settings-input ${styles.transcriptInput}`}
+                    aria-describedby="startup-conversation-description"
+                    value={transcript}
+                    onChange={(event) => onTranscriptChange(event.currentTarget.value)}
+                    placeholder={localize(
+                      "startup.onboarding.conversationPlaceholder",
+                      "Paste a conversation transcript here",
+                    )}
+                    spellCheck={false}
+                  />
+                </div>
+              </div>
+              <div className={`settings-group__row ${styles.importActionRow}`}>
+                <div className="settings-group__info">
+                  <div className="settings-group__title">
+                    {localize("startup.onboarding.importActionTitle", "Start from this context")}
+                  </div>
+                  <div className={`settings-group__desc ${styles.importActionDescription}`}>
+                    {localize(
+                      "startup.onboarding.importActionDescription",
+                      "Choose a project folder to create a real Ninsor session from the reviewed transcript.",
+                    )}
+                  </div>
+                </div>
+                <div className="settings-group__control">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={!transcript.trim() || importing}
+                    onClick={onImportConversation}
+                  >
+                    {importing
+                      ? localize("startup.onboarding.importing", "Opening project...")
+                      : localize("startup.onboarding.importAction", "Choose Project and Start")}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <div className="startup-welcome__actions">
-          <Button variant="secondary" onClick={() => onStageChange("welcome")}>
-            {localize("startup.onboarding.back", "Back")}
-          </Button>
-          <Button variant="primary" onClick={onComplete}>
-            {localize("startup.onboarding.finish", "Continue to Home")}
-          </Button>
+          <div className={`startup-welcome__actions ${styles.footerActions}`}>
+            <Button variant="secondary" onClick={() => onStageChange("welcome")}>
+              {localize("startup.onboarding.back", "Back")}
+            </Button>
+            <Button variant="primary" onClick={onComplete}>
+              {localize("startup.onboarding.finish", "Continue to Home")}
+            </Button>
+          </div>
+        </div>
+        </div>
         </div>
       </div>
     </main>

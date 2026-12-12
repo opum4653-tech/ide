@@ -106,8 +106,10 @@ describe("official window architecture & state persistence", () => {
         calls.push(opts);
       },
     };
-    expect(setScaledTitleBarOverlay(fakeWin as never, "#ffffff", "#3b3b3b")).toBe(true);
-    expect(calls[0]).toEqual({ color: "#ffffff", symbolColor: "#3b3b3b", height: 40 });
+    expect(setScaledTitleBarOverlay(fakeWin as never, "#181818", "#cccccc")).toBe(true);
+    expect(calls[0]).toEqual({ color: "#181818", symbolColor: "#cccccc", height: 40 });
+    expect(setScaledTitleBarOverlay(fakeWin as never)).toBe(true);
+    expect(calls[1]).toEqual({ color: "#181818", symbolColor: "#cccccc", height: 40 });
 
     const throwingWin = {
       isDestroyed: () => false,
@@ -119,14 +121,22 @@ describe("official window architecture & state persistence", () => {
     expect(setScaledTitleBarOverlay(throwingWin as never, "#ffffff", "#3b3b3b")).toBe(false);
   });
 
-  it("enforces official Electron BrowserWindow configuration with zero legacy frameless hacks", () => {
-    const mainWinPath = resolve(dirname(fileURLToPath(import.meta.url)), "../mainWindow.ts");
+  it("enforces official Electron BrowserWindow configuration with zero legacy frameless or custom splash hacks", () => {
+    const windowDir = dirname(fileURLToPath(import.meta.url));
+    const mainWinPath = resolve(windowDir, "../mainWindow.ts");
+    const workbenchHtmlPath = resolve(windowDir, "../../../electronBrowser/workbench.html");
+    const workbenchCssPath = resolve(windowDir, "../../../electronBrowser/workbench.css");
     const content = readFileSync(mainWinPath, "utf8");
+    const html = readFileSync(workbenchHtmlPath, "utf8");
+    const css = readFileSync(workbenchCssPath, "utf8");
     expect(content).toContain('titleBarStyle: "hidden"');
     expect(content).toContain("titleBarOverlay:");
+    expect(content).toContain("#1f1f1f");
     expect(content).not.toMatch(/\bframe\s*:\s*false\b/);
     expect(content).not.toMatch(/\bthickFrame\s*:\s*false\b/);
     expect(content).not.toContain("installDragRegion");
     expect(content).not.toContain("attachFramelessWindow");
+    expect(html).not.toContain("splash-loader");
+    expect(css).not.toContain("#splash-loader");
   });
 });
