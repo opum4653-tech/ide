@@ -1,7 +1,6 @@
-# NinIDE packages — capability seams
+# Ninsor packages — capability seams
 
-Mirrors [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)'s
-package layout. Each package is a Cordis plugin authored as a `Service` subclass
+Modular package layout where each package is a Cordis plugin authored as a `Service` subclass
 with typed declaration merging into `@ninide/cordis` — see
 [`docs/full-pluginization-plan.md`](../docs/full-pluginization-plan.md).
 

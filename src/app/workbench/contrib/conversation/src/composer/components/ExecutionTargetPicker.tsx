@@ -19,6 +19,12 @@ import {
 import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
 import { PromptDialog } from "@app/ui-dialogs";
 import { invoke } from "@app/platform/electron-api";
+import { useSessionStore } from "@app/ui-state/session-store";
+import {
+  piGetExecutionTarget,
+  piSetExecutionTarget,
+  type SessionExecutionTarget,
+} from "@app/ui-contract/pi-client";
 
 interface GitWorktreeEntry {
   path: string;
@@ -38,7 +44,9 @@ interface ConnectSshResponse {
   ok: boolean;
   target: string;
   port: number;
+  remotePath?: string;
   error?: string;
+  needsInteractiveAuth?: boolean;
   launchedTerminal?: boolean;
 }
 
@@ -87,16 +95,32 @@ export function ExecutionTargetPicker({
   onSelectWorkspace?: (cwd: string) => void;
   onToast?: (msg: string) => void;
 }) {
+  const sessionId = useSessionStore((s) => s.sessionId);
   const [open, setOpen] = useState(false);
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [remotePos, setRemotePos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const [sshQuery, setSshQuery] = useState("");
   const [sshHosts, setSshHosts] = useState<SshConfiguredHost[]>([]);
   const [worktrees, setWorktrees] = useState<GitWorktreeEntry[]>([]);
-  const [activeRemoteTarget, setActiveRemoteTarget] = useState<string | null>(null);
+  const [sessionTarget, setSessionTarget] = useState<SessionExecutionTarget>({ kind: "local" });
   const [sshDialogOpen, setSshDialogOpen] = useState(false);
   const [worktreeDialogOpen, setWorktreeDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const activeRemoteTarget =
+    sessionTarget.kind === "ssh"
+      ? sessionTarget.label || (sessionTarget.user ? `${sessionTarget.user}@${sessionTarget.host}` : sessionTarget.host)
+      : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    void piGetExecutionTarget(sessionId).then((target) => {
+      if (!cancelled) setSessionTarget(target);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
   const remoteRowRef = useRef<HTMLButtonElement>(null);
   const remoteMenuRef = useRef<HTMLDivElement>(null);
@@ -140,6 +164,9 @@ export function ExecutionTargetPicker({
 
   useEffect(() => {
     void loadWorktrees();
+    const onBranchChanged = () => void loadWorktrees();
+    window.addEventListener("app:branch-changed", onBranchChanged);
+    return () => window.removeEventListener("app:branch-changed", onBranchChanged);
   }, [loadWorktrees]);
 
   useEffect(() => {
@@ -200,8 +227,9 @@ export function ExecutionTargetPicker({
     );
   }, [sshHosts, sshQuery]);
 
-  const handleSelectLocal = () => {
-    setActiveRemoteTarget(null);
+  const handleSelectLocal = async () => {
+    const next = await piSetExecutionTarget({ kind: "local" }, sessionId).catch(() => ({ kind: "local" as const }));
+    setSessionTarget(next);
     if (isWorktreeActive && mainWorktree && onSelectWorkspace) {
       onSelectWorkspace(mainWorktree.path);
     }
@@ -216,17 +244,40 @@ export function ExecutionTargetPicker({
         host: target.host,
         ...(target.user ? { user: target.user } : {}),
         port: target.port,
-        openTerminal: true,
+        ...(target.label ? { label: target.label } : {}),
+        ...(sessionId && !sessionId.startsWith("__pending_") ? { sessionId, bindSession: true } : {}),
+        openTerminal: false,
       });
       if (!res?.ok) {
+        if (res?.needsInteractiveAuth) {
+          onToast?.(
+            `SSH key/agent auth required for ${res.target}. Opening interactive SSH terminal to complete setup...`,
+          );
+          void invoke("startup:connect-ssh", {
+            host: target.host,
+            ...(target.user ? { user: target.user } : {}),
+            port: target.port,
+            openTerminal: true,
+          }).catch(() => undefined);
+          return;
+        }
         onToast?.(res?.error || "SSH connection failed");
         return;
       }
-      setActiveRemoteTarget(target.label || res.target);
+      const nextTarget: SessionExecutionTarget = {
+        kind: "ssh",
+        host: target.host,
+        ...(target.user ? { user: target.user } : {}),
+        port: target.port,
+        remotePath: res.remotePath || ".",
+        ...(target.label ? { label: target.label } : {}),
+      };
+      const persisted = await piSetExecutionTarget(nextTarget, sessionId).catch(() => nextTarget);
+      setSessionTarget(persisted);
       setOpen(false);
       setRemoteOpen(false);
       setSshDialogOpen(false);
-      onToast?.(`Opened SSH session for ${res.target}`);
+      onToast?.(`Agent connected via SSH to ${res.target} (${res.remotePath || "~"})`);
     } catch (error) {
       onToast?.(error instanceof Error ? error.message.replace(/^Error:\s*/, "") : String(error));
     } finally {
@@ -244,7 +295,11 @@ export function ExecutionTargetPicker({
         cwd,
         name: clean,
       });
-      setActiveRemoteTarget(null);
+      const nextWt: SessionExecutionTarget = created?.path
+        ? { kind: "worktree", path: created.path, ...(created.branch ? { branch: created.branch } : {}) }
+        : { kind: "local" };
+      const persisted = await piSetExecutionTarget(nextWt, sessionId).catch(() => nextWt);
+      setSessionTarget(persisted);
       setWorktreeDialogOpen(false);
       setOpen(false);
       await loadWorktrees();
@@ -280,9 +335,9 @@ export function ExecutionTargetPicker({
             aria-label={`Run on ${triggerLabel}`}
             title={`Run on: ${triggerLabel}`}
           >
-            <TriggerIcon size={13} strokeWidth={1.75} className="wb-composer-meta__icon" aria-hidden="true" />
+            <TriggerIcon size={11} strokeWidth={1.75} className="wb-composer-meta__icon" aria-hidden="true" />
             <span className="wb-composer-meta__label">{triggerLabel}</span>
-            <ChevronDown size={12} strokeWidth={1.75} className="wb-composer-meta__arrow" aria-hidden="true" />
+            <ChevronDown size={10} strokeWidth={1.75} className="wb-composer-meta__arrow" aria-hidden="true" />
           </button>
         }
         className="wb-composer-meta__menu wb-composer-meta__menu--runon"
@@ -296,7 +351,7 @@ export function ExecutionTargetPicker({
         <button
           type="button"
           className={"app-dropdown__item" + (isLocalMainActive ? " app-dropdown__item--active" : "")}
-          onClick={handleSelectLocal}
+          onClick={() => void handleSelectLocal()}
         >
           <span className="app-dropdown__item-icon" aria-hidden="true">
             <Laptop size={14} strokeWidth={1.75} />
@@ -362,7 +417,12 @@ export function ExecutionTargetPicker({
                   type="button"
                   className={"app-dropdown__item" + (active ? " app-dropdown__item--active" : "")}
                   onClick={() => {
-                    setActiveRemoteTarget(null);
+                    void piSetExecutionTarget(
+                      { kind: "worktree", path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) },
+                      sessionId,
+                    )
+                      .then(setSessionTarget)
+                      .catch(() => setSessionTarget({ kind: "worktree", path: wt.path }));
                     onSelectWorkspace?.(wt.path);
                     setOpen(false);
                   }}

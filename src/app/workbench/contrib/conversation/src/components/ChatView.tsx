@@ -23,7 +23,7 @@ import {
   useChatViewShortcuts,
 } from "../chatview/controller/useChatViewShortcuts";
 import { useSessionStore, type ChatMessage, type ToolCallView } from "@app/ui-state/session-store";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton, Spinner } from "@app/ui-primitives";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
 import {
@@ -1068,8 +1068,14 @@ export function ChatView({
           activeView="live"
           emptyState={
             historyLoading ? (
-              <div className="chatview__history-loading" role="status" aria-busy="true">
-                <Skeleton count={5} height={28} />
+              <div
+                className="chatview__history-loading"
+                role="status"
+                aria-busy="true"
+                aria-label="Loading conversation"
+                data-testid="chatview-history-loading"
+              >
+                <Spinner size={24} label="Loading conversation" />
               </div>
             ) : (
               <ChatViewEmptyState />
@@ -1129,7 +1135,15 @@ export function ChatView({
           onSend={onSend}
           messages={messages}
           onRewound={onRewound}
-          onOpenFileChanges={() => setFileChangesOpen((open) => !open)}
+          onOpenFileChanges={(focusPath?: string) => {
+            setPanelOpen(false);
+            closeCanvas();
+            window.dispatchEvent(
+              new CustomEvent("app:open-review-panel", {
+                detail: { path: focusPath, sessionId: sessionId ?? undefined, toggle: !focusPath },
+              }),
+            );
+          }}
           onToast={onToast}
         />
       </div>

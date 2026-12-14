@@ -5,7 +5,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { Button, Select } from "@app/ui-primitives";
+import { Button, Select, Spinner } from "@app/ui-primitives";
 import {
   Store,
   RefreshCw,
@@ -15,7 +15,6 @@ import {
   Check,
   X,
   Globe,
-  Loader2,
   Package,
   Puzzle,
   Search as SearchIcon,
@@ -434,7 +433,7 @@ export function MarketplacePanel({
           : ""}
         {loading && (
           <span className="marketplace-panel__loading-inline" role="status" aria-label="Loading marketplace sources">
-            <Loader2 size={13} strokeWidth={2} className="marketplace-panel__spinner" aria-hidden="true" />
+            <Spinner size={13} className="marketplace-panel__spinner" label="Loading marketplace sources" />
             <span>Loading...</span>
           </span>
         )}
@@ -488,7 +487,7 @@ export function MarketplacePanel({
       )}
       {loading && filtered.length === 0 && (
         <div className="marketplace-panel__loading" role="status" aria-busy="true" data-testid="marketplace-loading-spinner">
-          <Loader2 size={24} strokeWidth={2} className="marketplace-panel__spinner" aria-hidden="true" />
+          <Spinner size={24} className="marketplace-panel__spinner" label="Loading official marketplace" />
           <span>Loading official marketplace...</span>
         </div>
       )}

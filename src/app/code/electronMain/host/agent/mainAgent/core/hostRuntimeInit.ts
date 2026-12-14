@@ -29,7 +29,7 @@ import { canonicalEventNamespace, emitPluginEvent, eventNamespace, pluginLifecyc
 import { enqueueLifecycle } from "./lifecycle";
 import { readModelsConfig } from "../../providers";
 import { publicQueueItems } from "../../sessions/sessionQueueItems";
-import { reloadMcp } from "../../plugins/mcpRuntime";
+import { mcpStatus, reloadMcp } from "../../plugins/mcpRuntime";
 import { prompt as promptImpl, abort as abortImpl, promptContent as promptContentImpl, onEvent as onEventImpl } from "../agentPrompt";
 import { setModel as setModelImpl, getModel as getModelImpl, setThinkingLevel as setThinkingLevelImpl } from "../agentModel";
 import { getSession as getSessionImpl } from "../agentPrompt";
@@ -55,6 +55,7 @@ import { profilePackages as profilePackagesImpl } from "../../plugins/profile/un
 import { refreshMarketplacePiResourcePaths, setProfilePiResourcePaths, profileArtifactModuleUrl } from "../../plugins/profile/resourcePaths";
 import { startProfileWatchers as startProfileWatchersImpl, stopProfileWatchers } from "../../plugins/profile/watchers";
 import { requestHookPermission } from "../../permissions/hookPermission";
+import { setMarketplaceRuntimeHooks } from "../../tools/ide/marketplace";
 import { createPiToolExtension, createSubagentResourceLoader, sessionPresetSelection } from "../presetHelpers";
 import { questionAnswer } from "./dshBridgeHelpers";
 import { listAllPiSessions, persistedSessionPath } from "../../plugins/piRuntimeFactories";
@@ -248,6 +249,12 @@ export function createHostRuntimeInitializer(deps: AgentHostRuntimeInitDeps) {
   }
 
   queueMicrotask(() => {
+    setMarketplaceRuntimeHooks({
+      reloadMcp: () => reloadMcp(state),
+      refreshResources: () => refreshMarketplacePiResourcePaths(),
+      mcpStatus: () => mcpStatus(state),
+      requestPermission: (title, message, req) => requestHookPermission(title, message, req),
+    });
     const built = buildMicrokernelHostDeps();
     installHostModules(state, {
       profile: built.profile,

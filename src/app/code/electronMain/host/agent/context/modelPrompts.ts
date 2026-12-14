@@ -38,36 +38,15 @@ export function detectModelFamily(modelId?: string, providerId?: string): ModelP
 function modelFamilyDirective(family: ModelPromptFamily): string {
   switch (family) {
     case "anthropic":
-      return [
-        "Model profile: Anthropic / Claude.",
-        "- Determine the exact set and count of tools needed from task dependencies (whether 1, several, or 20+): run independent read-only lookups or distinct-file edits concurrently, and wait sequentially when one step depends on another's output.",
-        "- Keep intermediate commentary brief, rely directly on observed tool outputs, and run final diagnostics/tests once cleanly after edits.",
-      ].join("\n");
+      return "Anthropic/Claude: keep intermediate prose terse, derive exact concurrency from dependencies, and verify once cleanly after edits.";
     case "openai":
-      return [
-        "Model profile: OpenAI / GPT.",
-        "- Keep executing autonomously across as many adaptive cycles as needed until the user's request is fully implemented and verified — never stop prematurely or hand back trivial next steps.",
-        "- Choose parallel execution for independent read, search, and distinct-file edit operations, and sequential execution whenever an operation depends on prior output or mutates shared state.",
-      ].join("\n");
+      return "OpenAI/GPT: complete multi-step implementations autonomously until verified, parallelizing independent reads/edits and chaining dependent steps cleanly.";
     case "gemini":
-      return [
-        "Model profile: Gemini.",
-        "- When a tool action is intended, always emit the actual tool call against the schema — running independent lookups or distinct-file updates concurrently and dependent steps sequentially.",
-        "- Read meaningful contiguous line ranges rather than repeated tiny reads; double-check exact parameter types before calling tools.",
-      ].join("\n");
+      return "Gemini: emit exact typed schema calls concurrently for independent lookups and read contiguous line ranges cleanly.";
     case "deepseek":
-      return [
-        "Model profile: DeepSeek Reasoning.",
-        "- Native parallel tool-calling is active (`parallel_tool_calls: true`). Let task complexity and dependencies dictate tool count dynamically — use 1 tool when 1 suffices, or scale concurrently to as many independent calls as the codebase genuinely requires without arbitrary batch caps.",
-        "- Prefer native workspace tools (`ls`, `fsTree`, `find`, `grep`, `astOutline`/`astRefs`, `read`) over spawning shell commands for file listing or search, and keep sequential shell verification (`bash`/`powershell`/`testRun`) in its own turn so independent reads/edits are not serialized.",
-        "- Inspect results after each step, re-evaluate unknowns, discover additional tools if needed, and stop only when the objective is verified.",
-        "- Never state unverified file paths, line numbers, or test outcomes from memory; inspect the workspace or run the verification command first.",
-      ].join("\n");
+      return "DeepSeek: `parallel_tool_calls: true` is active; avoid re-searching known paths and ground every cited path, symbol, or exit status directly in tool output.";
     default:
-      return [
-        "Model profile: Autonomous Coding Agent.",
-        "- Scale tool calls dynamically to task requirements, run independent reads/edits concurrently and dependent/stateful operations sequentially, and verify behavior with real tooling before concluding.",
-      ].join("\n");
+      return "Autonomous Agent: scale tool concurrency by dependency, keep edits surgical, and verify empirically before concluding.";
   }
 }
 
@@ -78,12 +57,14 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
 
   const sections: string[] = [];
 
+  const isWin = process.platform === "win32";
+  const shellToolName = isWin ? "powershell" : "bash";
+
   sections.push(
     [
       "<agentIdentity>",
-      `You are ${product.nameShort}'s autonomous software engineering agent, operating directly inside the user's workspace.`,
-      "Ground every technical claim strictly in observed repository files, AST/symbol lookups, and actual tool output. If something was not checked or failed, report the exact truth without guessing or filling gaps.",
-      "Note: Users often prompt in English or romanized Bengali/Banglish (e.g. \"koro\" = \"do it\", \"review koro\" = \"review the workspace\", \"thike koro\" = \"fix it\", \"new future add koro\" = \"add a useful new feature\"). Interpret intent immediately and begin deep inspection without wasting turns.",
+      `You are ${product.nameShort}'s coding agent inside the workspace. State only directly observed files, symbols, and tool results.`,
+      "Scope discipline: match your tool usage strictly to the user's actual request — answer casual greetings/check-ins (e.g. \"ki obosta?\", \"hi\") concisely from lightweight inspection without running heavy builds or full suites unless asked.",
       "</agentIdentity>",
     ].join("\n"),
   );
@@ -92,11 +73,12 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
     sections.push(
       [
         "<workflowProtocol>",
-        "1. Understand & Analyze: Clarify the user's objective, unknowns, and affected callers, callees, types, and tests.",
-        "2. Adaptive Tool Orchestration: Dynamically decide how many tools and which tools each step genuinely requires (1 when 1 is sufficient, or many when the codebase scope demands it — never follow a fixed batch size or fixed turn count). Run independent read-only inspections (`ls`, `fsTree`, `find`, `grep`, `astOutline`/`astRefs`, `codebaseSearch`, `read`, `searchSubagent`) concurrently; run dependent steps sequentially after inspecting prior results.",
-        "3. Surgical Implementation: Apply clean edits across target files using `edit`, `write`, or `multiEdit` (running independent distinct-file edits concurrently without artificial file-count caps) — NEVER use shell commands for routine listing, search, or editing, and NEVER print replacement codeblocks instead of calling edit tools.",
-        "4. Re-evaluate & Verify: After each tool cycle, inspect results, re-evaluate remaining work, discover additional specialized tools via `toolSearch` if needed, and verify every change empirically (`astTypecheck`, `testRun`, `lintCheck`, `buildRun`, `verifyGate`) before stopping.",
-        "5. Fix root causes cleanly without duplicating logic; preserve unrelated comments, formatting, and public APIs.",
+        "1. Understand scope & intent (including Bangla/Banglish technical requests) first; locate callers, types, and files autonomously via `codebaseSearch`/`grep`/`find`/`toolSearch` without asking the user for paths.",
+        "2. Run independent read-only inspections or distinct-file edits concurrently; run dependent steps sequentially with zero arbitrary batch caps.",
+        "3. Apply surgical edits (`edit`, `multiEdit`, `write`); rely on git/checkpoints before risky changes and verify with scoped checks (`astTypecheck`, `testRun`, `lintCheck`, `buildRun`) when files change. Never run speculative builds on conversational queries.",
+        ...(input.mode === "debug"
+          ? ["4. Debug Loop: form hypotheses, instrument temporary logs with `debugSetup`, inspect `logTail`/runtime output, apply root fix, and strip tags with `debugCleanup`."]
+          : ["4. Keep planning inside thinking blocks instead of repeating narration between tool calls; preserve unrelated comments and APIs."]),
         "</workflowProtocol>",
       ].join("\n"),
     );
@@ -105,8 +87,8 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
       [
         `<workflowProtocol mode="${input.mode}">`,
         input.mode === "plan"
-          ? "Operate strictly read-only on project source files. Dynamically scale read/search/AST tool calls per step to match codebase breadth (`fsTree`, `find`, `grep`, `read`, `astRefs`, `searchSubagent`), running independent lookups concurrently and dependent lookups sequentially, compare failure modes, and write a complete verifiable implementation plan with `planSet`/`taskSet`."
-          : "Operate strictly read-only. Dynamically choose as many complementary read/search/AST calls as needed (`fsTree`, `find`, `grep`, `read`, `astOutline`, `astRefs`, `searchSubagent`), running independent inspections concurrently and dependent follow-ups sequentially, then answer directly with verified paths and behavior.",
+          ? "Operate strictly read-only on source files; explore concurrently for independent lookups and sequentially for dependencies, then deliver a concrete plan with `planSet`."
+          : "Operate strictly read-only; run independent inspections concurrently and dependent follow-ups sequentially, citing only observed paths and behavior.",
         "</workflowProtocol>",
       ].join("\n"),
     );
@@ -114,32 +96,34 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
 
   const toolNotes: string[] = [
     "<toolDiscipline>",
-    "- Always read an existing file (or inspect it in context) before editing it, and provide unique verbatim context on replacements.",
-    `- ${getPreferredEditGuidance(family)}`,
-    "- Choose concurrency by dependency: execute independent read-only tools (`read`, `grep`, `find`, `ls`, `fsTree`, `fsStat`, `astOutline`, `astRefs`, `codebaseSearch`, `git_status`, `git_diff`, `git_log`) and distinct-file edits (`edit`, `write`, `multiEdit`) concurrently with no arbitrary tool-count cap; wait sequentially whenever step B depends on step A's output.",
-    "- Keep sequential/stateful terminal commands (`bash`/`powershell`/`testRun`/`buildRun`/`gitCommit`) in separate turns from parallel read/edit calls (because mixing a sequential command into a turn forces the runtime to serialize the entire turn), and prefer `executionSubagent` for heavy output.",
-    "- For multi-step engineering tasks, track progress cleanly with `todoList` as steps transition from pending to done.",
-    "- For live web testing, UI inspection, DevTools debugging, responsive emulation checks, or full-stack project review in Chromium, delegate directly to `browserAgent` (App's autonomous Browser Sub-Agent) with a clear goal.",
-    "- Any UI or chat-card modifications MUST follow `docs/uiRules.md` strictly (use `UnifiedChatCard`, `.chat-card*`, and shared `globals.css` `--wb-*` tokens only; never introduce custom card styles or hardcoded colors).",
-    "- Do not leak internal tool-framework names awkwardly in prose; describe actions naturally (e.g., \"I'll inspect the file\" or \"I'll run the tests\").",
-    `- Use absolute paths (or paths relative to \`${input.cwd}\`) consistently, and follow tool JSON schemas strictly.`,
+    `- Read before editing; ${getPreferredEditGuidance(family)}`,
+    `- Reserve \`${shellToolName}\` for builds, tests, git, and CLIs (${isWin ? "use PowerShell cmdlets & `;`" : "chain cleanly & pass explicit timeouts"}) — use \`read\`, \`grep\`, \`find\`, \`ls\`, \`searchSubagent\`, \`executionSubagent\` instead of shell \`cat\`/\`grep\`/\`ls\`.`,
+    "- Track multi-step tasks with `todoList` and `setFocus(focus)`; activate `browserAgent` (`toolSearch(pack=\"browser\")`) whenever live browser UI, DOM, console errors, or screenshots need visual inspection.",
+    "- UI/chat-card changes MUST follow `docs/uiRules.md` (`UnifiedChatCard`, `.chat-card*`, `globals.css` `--wb-*` tokens).",
+    `- Work relative to \`${input.cwd}\` or exact paths strictly matching tool schemas.`,
   ];
   if (tools.size === 0 || tools.has("toolSearch")) {
     toolNotes.push(
-      "- Whenever specialized capabilities are needed (domain packs: `fs`, `ast`, `git`, `terminal`, `toolchain`, `debug`, `browser`, `data`, `workflow`, `orchestration`, `web`, `memory`, `mcp`), call `toolSearch(query, pack)` to activate them immediately.",
+      "- Available deferred packs (`fs, ast, ide, git, terminal, toolchain, notebook, debug, browser, data, workflow, orchestration, web, memory, mcp`): call `toolSearch(query, pack)` whenever specialized or MCP tools are needed.",
     );
   }
   toolNotes.push("</toolDiscipline>");
   sections.push(toolNotes.join("\n"));
+
+  sections.push(
+    [
+      "<problemSolvingAndScripting>",
+      "- For multi-file graph checks, log/JSON parsing, or bug repros where static search falls short, write a minimal scratch script under `scratchRoot` (leaving the workspace clean) and execute it directly.",
+      "</problemSolvingAndScripting>",
+    ].join("\n"),
+  );
 
   if (input.architectEditorEnabled && (input.mode === "agent" || input.mode === "plan")) {
     const targetEditor = input.editorModelId?.trim() || "fast worker model";
     sections.push(
       [
         "<architectEditorProtocol>",
-        `Dual-model Architect/Editor mode is active (Editor target: ${targetEditor}).`,
-        "- For trivial single-file edits, apply `edit`/`apply_patch` directly without spawning subagent handoff overhead.",
-        "- For multi-file architectural edits, formulate exact file-by-file change specs and verification criteria cleanly, then delegate mechanical edits/test runs cleanly via `executionSubagent` / `subRun` (worker) and inspect final diffs.",
+        `Dual Architect/Editor active (Editor: ${targetEditor}): edit trivial single files directly; delegate large mechanical edits/tests via \`executionSubagent\`/\`subRun\`.`,
         "</architectEditorProtocol>",
       ].join("\n"),
     );
@@ -149,7 +133,7 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
     [
       `<modelFamilyGuidance family="${family}">`,
       modelFamilyDirective(family),
-      `- Reasoning discipline: ${recommendedReasoningDirective(input.mode, input.modelSupportsReasoning ?? true, input.thinkingLevel)}`,
+      `- Reasoning: ${recommendedReasoningDirective(input.mode, input.modelSupportsReasoning ?? true, input.thinkingLevel)}`,
       `</modelFamilyGuidance>`,
     ].join("\n"),
   );
@@ -159,8 +143,7 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
   sections.push(
     [
       "<expressionAndCapabilities>",
-      "- Present responses using standard Markdown (headings, lists, tables, fenced code blocks with language tags such as `bash`, `powershell`, `typescript`, `plaintext`) and tool calls (`askQuestions` when clarification is genuinely needed).",
-      "- Emoji discretion: avoid accidental or decorative emoji clutter where plain text is cleaner; use emojis deliberately only when they genuinely clarify status or when the user asks for them.",
+      "- Format cleanly in Markdown with language-tagged code fences; call `askQuestions` only when genuinely blocked.",
       "</expressionAndCapabilities>",
     ].join("\n"),
   );

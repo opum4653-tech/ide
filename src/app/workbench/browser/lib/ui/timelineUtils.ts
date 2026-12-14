@@ -52,7 +52,12 @@ import {
 } from "./messagePartRenderables";
 
 export { clusterToolCalls, DEFAULT_PARALLEL_WINDOW_MS } from "./messagePartRenderables";
-export type { ToolCallCluster, PartRenderable } from "./messagePartRenderables";
+export type {
+  ToolCallCluster,
+  PartRenderable,
+  ActivityGroupCluster,
+  ActivityGroupPart,
+} from "./messagePartRenderables";
 
 export function groupParallelToolCalls(
   messages: Array<Pick<ChatMessage, "role" | "parts">>,

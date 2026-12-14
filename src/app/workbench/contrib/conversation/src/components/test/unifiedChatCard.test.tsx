@@ -4,13 +4,16 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ToolCallView } from "@app/ui-state/session-store";
 import { Tooltip } from "@app/ui-primitives";
 import { ToolCallCard } from "../UnifiedChatCard";
 
 describe("UnifiedChatCard browserAgent & clean streaming rendering", () => {
+  afterEach(() => {
+    cleanup();
+  });
   it("renders browserAgent summary, reasoning excerpt, and nested browser steps inside UnifiedChatCard", () => {
     const payload = {
       ok: true,
@@ -61,6 +64,50 @@ describe("UnifiedChatCard browserAgent & clean streaming rendering", () => {
     expect(screen.queryByText(/Live output/i)).toBeNull();
     expect(screen.queryByText("{}")).toBeNull();
     expect(container.querySelector(".tool-detail__streaming")).toBeNull();
+  });
+
+  it("shows 4-dot running spinner while terminal or file-read tool is active, then shows exit code or hides spinner on completion", () => {
+    const runningCmd: ToolCallView = {
+      toolCallId: "tc-cmd-spin-1",
+      title: "bash",
+      kind: "bash",
+      status: "in_progress",
+      rawInput: { command: "git status" },
+      content: [],
+    };
+    const { container: cmdRunning } = render(<ToolCallCard tc={runningCmd} expandMode="compact" />);
+    expect(cmdRunning.querySelector("[data-testid='chat-card-running-spinner']")).toBeTruthy();
+    expect(cmdRunning.querySelector("[data-testid='wb-dot-spinner']")).toBeTruthy();
+    expect(cmdRunning.querySelector(".chat-card__exit")).toBeNull();
+
+    const finishedCmd: ToolCallView = {
+      ...runningCmd,
+      status: "completed",
+      content: [{ type: "command_output", command: "git status", output: "clean", exitCode: 0 }],
+    };
+    const { container: cmdDone } = render(<ToolCallCard tc={finishedCmd} expandMode="compact" />);
+    expect(cmdDone.querySelector("[data-testid='chat-card-running-spinner']")).toBeNull();
+    expect(cmdDone.querySelector(".chat-card__exit")?.textContent).toBe("exit 0");
+
+    const runningRead: ToolCallView = {
+      toolCallId: "tc-read-spin-1",
+      title: "read_file",
+      kind: "read_file",
+      status: "in_progress",
+      rawInput: { path: "src/index.ts" },
+      content: [],
+    };
+    const { container: readRunning } = render(<ToolCallCard tc={runningRead} expandMode="compact" />);
+    expect(readRunning.querySelector("[data-testid='chat-card-running-spinner']")).toBeTruthy();
+
+    const finishedRead: ToolCallView = {
+      ...runningRead,
+      status: "completed",
+      content: [{ type: "text", text: "ok" }],
+    };
+    const { container: readDone } = render(<ToolCallCard tc={finishedRead} expandMode="compact" />);
+    expect(readDone.querySelector("[data-testid='chat-card-running-spinner']")).toBeNull();
+    expect(readDone.querySelector(".chat-card__exit")).toBeNull();
   });
 
   it("renders official portal Tooltip on hover instead of native HTML title attribute", () => {

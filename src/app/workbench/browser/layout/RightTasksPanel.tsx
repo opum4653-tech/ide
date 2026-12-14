@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, GitFork, Loader2, Plus, Trash2, XCircle } from "lucide-react";
+import { Check, GitFork, Plus, Trash2, XCircle } from "lucide-react";
+import { Spinner } from "@app/ui-primitives";
 import { invoke } from "@app/platform/electron-api";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { TasksPanel } from "@/components/shared/TasksPanel";
@@ -147,7 +148,7 @@ export function RightTasksPanel({
             <li key={sa.id} className="right-subagent-node">
               <div className="right-subagent-node__row">
                 {sa.status === "running" ? (
-                  <Loader2 size={13} className="spin" />
+                  <Spinner size={13} label="Subagent running" />
                 ) : sa.status === "error" ? (
                   <XCircle size={13} />
                 ) : (

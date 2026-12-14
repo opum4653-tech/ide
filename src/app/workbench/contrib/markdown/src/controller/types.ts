@@ -47,11 +47,6 @@ export type MarkdownConfig = {
     type: PathType;
   }) => ReactNode;
 
-  onApplyCode?: (
-    code: string,
-    language: string,
-    preferredPath?: string,
-  ) => void;
   onCodeBlockAction?: (
     action: string,
     code: string,

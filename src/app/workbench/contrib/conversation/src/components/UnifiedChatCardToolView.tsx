@@ -259,9 +259,34 @@ export function ToolCallDetailBody({
     text: string;
   }>;
   const browserResult = useMemo(() => parseBrowserSubagentPayload(tc, texts), [tc, texts]);
+  const rawInputObj =
+    tc.rawInput && typeof tc.rawInput === "object" && !Array.isArray(tc.rawInput)
+      ? (tc.rawInput as Record<string, unknown>)
+      : undefined;
+  const actionRisk =
+    !isTerminal &&
+    (rawInputObj?.securityRisk === "medium" || rawInputObj?.securityRisk === "high")
+      ? rawInputObj.securityRisk
+      : undefined;
+  const actionRiskReason =
+    typeof rawInputObj?.securityReason === "string" && rawInputObj.securityReason.trim()
+      ? rawInputObj.securityReason.trim()
+      : undefined;
 
   return (
     <div className="tool-detail">
+      {actionRisk && (
+        <div className="chat-card__risks" data-testid="tool-security-risk-badge">
+          <span
+            className={actionRisk === "high" ? "cmd-risk cmd-risk--high" : "cmd-risk cmd-risk--medium"}
+            title={actionRiskReason}
+          >
+            <AlertTriangle size={12} aria-hidden="true" />
+            {actionRisk === "high" ? "High risk" : "Medium risk"}
+            {actionRiskReason ? `: ${actionRiskReason}` : ""}
+          </span>
+        </div>
+      )}
       {diffs.map((d, idx) => (
         <DiffView
           key={`${d.diff.path || "diff"}-${idx}`}

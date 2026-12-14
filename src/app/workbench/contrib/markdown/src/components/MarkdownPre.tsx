@@ -7,7 +7,7 @@ import { memo, useCallback, useEffect, useMemo, useState, type HTMLAttributes, t
 import { localize } from "@app/nls";
 import { CodeBlockActions } from "./CodeBlockActions";
 import { extractCodeFromChildren } from "./utils/collectText";
-import { formatLanguageDisplayName, isShellLanguage, resolveLanguageIconSpec } from "./utils/languageUtil";
+import { formatLanguageDisplayName, resolveLanguageIconSpec } from "./utils/languageUtil";
 import type { MarkdownConfig } from "../controller/types";
 
 type FileInfo = {
@@ -86,7 +86,6 @@ type Props = HTMLAttributes<HTMLPreElement> & {
   isLatex?: boolean;
   pathClickHandler?: MarkdownConfig["pathClickHandler"];
   codeBlockActions?: MarkdownConfig["codeBlockActions"];
-  onApplyCode?: MarkdownConfig["onApplyCode"];
   requestId?: string;
   onCodeBlockAction?: MarkdownConfig["onCodeBlockAction"];
 };
@@ -100,7 +99,6 @@ export const MarkdownPre = memo(function MarkdownPre({
   isLatex = false,
   pathClickHandler,
   codeBlockActions,
-  onApplyCode,
   requestId,
   onCodeBlockAction,
   ...preProps
@@ -127,13 +125,6 @@ export const MarkdownPre = memo(function MarkdownPre({
     });
   }, [clickable, fileInfo, pathClickHandler]);
 
-  const handleApply = useCallback(() => {
-    if (onApplyCode) onApplyCode(code, language, fileInfo?.filePath);
-    if (onCodeBlockAction && requestId && language) {
-      onCodeBlockAction("apply", code, language, requestId);
-    }
-  }, [onApplyCode, onCodeBlockAction, requestId, code, language, fileInfo]);
-
   const handleAction = useCallback(
     (action: string, actionCode: string, actionLanguage: string) => {
       if (onCodeBlockAction && requestId) {
@@ -153,18 +144,6 @@ export const MarkdownPre = memo(function MarkdownPre({
 
   const displayLanguage = useMemo(() => formatLanguageDisplayName(language), [language]);
   const languageIcon = useMemo(() => resolveLanguageIconSpec(language), [language]);
-  const isPlainTextOrNonCode = useMemo(() => {
-    const key = (language || "").trim().toLowerCase();
-    return (
-      !key ||
-      key === "code" ||
-      key === "text" ||
-      key === "txt" ||
-      key === "plaintext" ||
-      key === "plain-text" ||
-      isShellLanguage(key)
-    );
-  }, [language]);
 
   useEffect(() => {
     if (!shouldRenderAsLatex || !code) {
@@ -202,21 +181,7 @@ export const MarkdownPre = memo(function MarkdownPre({
     };
   }, [shouldRenderAsLatex, code]);
 
-  const showHeader = !!(language || codeBlockActions?.length || onApplyCode || code);
-
-  const showApply = Boolean(onApplyCode && (fileInfo?.filePath || !isPlainTextOrNonCode));
-
-  const applyButton = showApply ? (
-    <button
-      type="button"
-      className="md-code-action"
-      onClick={handleApply}
-      aria-label={localize("markdown.code.applyToChat", "Apply to conversation")}
-      title={localize("markdown.code.apply", "Apply")}
-    >
-      <span className="md-code-action-label">{localize("markdown.code.apply", "Apply")}</span>
-    </button>
-  ) : undefined;
+  const showHeader = !!(language || codeBlockActions?.length || code);
 
   return (
     <div className="md-code-wrapper">
@@ -256,7 +221,6 @@ export const MarkdownPre = memo(function MarkdownPre({
               code={code}
               language={language}
               actions={codeBlockActions}
-              applyButton={applyButton}
               requestId={requestId}
               onAction={handleAction}
               copyIconOnly

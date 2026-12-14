@@ -133,18 +133,14 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:steer", traceId, sessionId);
-    const key = resolveAbortKey(agentHost, sessionId, traceId);
-    const { controller, release } = beginInflightAbort(key);
     try {
       await awaitExtensionsBound(deps);
-      await agentHost.steer(requiredString(payload.text, "text"), { traceId, sessionId, signal: controller.signal });
+      await agentHost.steer(requiredString(payload.text, "text"), { traceId, sessionId });
       hostDispatched("agent:steer", traceId, sessionId);
       return { ok: true };
     } catch (err) {
       hostFailed("agent:steer", traceId, err);
       throw err;
-    } finally {
-      release();
     }
   });
   ipcMain.handle("agent:follow-up", async (_e, input: { sessionId?: string; text: string; traceId?: string }) => {
@@ -154,18 +150,14 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:follow-up", traceId, sessionId);
-    const key = resolveAbortKey(agentHost, sessionId, traceId);
-    const { controller, release } = beginInflightAbort(key);
     try {
       await awaitExtensionsBound(deps);
-      await agentHost.followUp(requiredString(payload.text, "text"), { traceId, sessionId, signal: controller.signal });
+      await agentHost.followUp(requiredString(payload.text, "text"), { traceId, sessionId });
       hostDispatched("agent:follow-up", traceId, sessionId);
       return { ok: true };
     } catch (err) {
       hostFailed("agent:follow-up", traceId, err);
       throw err;
-    } finally {
-      release();
     }
   });
   ipcMain.handle("agent:abort", async (_e, input?: { sessionId?: string; traceId?: string }) => {

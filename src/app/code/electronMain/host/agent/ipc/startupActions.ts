@@ -18,6 +18,12 @@ import {
   recordValue,
   requiredString,
 } from "../../../ipc/validation";
+import {
+  getSessionExecutionTarget,
+  setSessionExecutionTarget,
+  verifySshConnection,
+  type SessionExecutionTarget,
+} from "../../workspace/remoteExecution";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { emitRendererEvent } from "./agentHostProxy";
 
@@ -214,6 +220,9 @@ export function registerStartupActionsIpc(deps?: AgentHostIpcDeps): void {
       return { ok: false, target: host, port, error: "SSH port must be between 1 and 65535" };
     }
     const remotePath = optionalString(args.remotePath, "remotePath");
+    const sessionId = optionalString(args.sessionId, "sessionId");
+    const label = optionalString(args.label, "label");
+    const bindSession = args.bindSession === true;
     const openTerminal = args.openTerminal === true;
     const target = user ? `${user}@${host}` : host;
 
@@ -237,56 +246,64 @@ export function registerStartupActionsIpc(deps?: AgentHostIpcDeps): void {
       }
     }
 
-    const remoteCheck = remotePath
-      ? `cd ${JSON.stringify(remotePath)} && pwd`
-      : "echo APP_SSH_OK && uname -a";
-
-    try {
-      const { stdout } = await execFileAsync(
-        "ssh",
-        [
-          "-p",
-          String(port),
-          "-o",
-          "BatchMode=yes",
-          "-o",
-          "ConnectTimeout=8",
-          "-o",
-          "StrictHostKeyChecking=accept-new",
-          target,
-          remoteCheck,
-        ],
-        {
-          timeout: 12_000,
-          windowsHide: true,
-          maxBuffer: 1024 * 1024,
-        },
-      );
-
-      return {
-        ok: true,
-        target,
+    const verified = await verifySshConnection({ host, user, port, remotePath });
+    if (verified.ok && bindSession && sessionId) {
+      const boundTarget = setSessionExecutionTarget(sessionId, {
+        kind: "ssh",
+        host,
+        ...(user ? { user } : {}),
         port,
-        ...(remotePath ? { remotePath } : {}),
-        output: stdout.trim(),
-      };
-    } catch (error) {
-      const stderr =
-        error && typeof error === "object" && "stderr" in error && typeof error.stderr === "string"
-          ? error.stderr.trim()
-          : error instanceof Error
-            ? error.message
-            : String(error);
-      const needsInteractiveAuth = /permission denied|publickey|password|passphrase|host key verification/i.test(stderr);
-      return {
-        ok: false,
-        target,
-        port,
-        ...(remotePath ? { remotePath } : {}),
-        error: stderr || "SSH connection failed",
-        needsInteractiveAuth,
-      };
+        remotePath: verified.remotePath || remotePath || ".",
+        ...(label ? { label } : {}),
+      });
+      emitRendererEvent("app://execution-target-changed", { sessionId, target: boundTarget });
     }
+    return verified;
+  });
+
+  ipcMain.handle("startup:get-execution-target", async (_event, rawArgs?: unknown) => {
+    const sessionId =
+      rawArgs && typeof rawArgs === "object" && "sessionId" in rawArgs
+        ? optionalString((rawArgs as { sessionId?: unknown }).sessionId, "sessionId")
+        : undefined;
+    return { target: getSessionExecutionTarget(sessionId), ...(sessionId ? { sessionId } : {}) };
+  });
+
+  ipcMain.handle("startup:set-execution-target", async (_event, rawArgs: unknown) => {
+    const args = recordValue(rawArgs, "startup:set-execution-target.args");
+    const sessionId = optionalString(args.sessionId, "sessionId");
+    const rawTarget = recordValue(args.target, "startup:set-execution-target.target");
+    const kind = String(rawTarget.kind ?? "local");
+    let next: SessionExecutionTarget;
+    if (kind === "ssh") {
+      const host = sanitizeSshHost(requiredString(rawTarget.host, "target.host"));
+      const user = sanitizeSshUser(optionalString(rawTarget.user, "target.user"));
+      const port = optionalFiniteInteger(rawTarget.port, "target.port", 22, 1, 65535);
+      const remotePath = optionalString(rawTarget.remotePath, "target.remotePath") ?? ".";
+      const label = optionalString(rawTarget.label, "target.label");
+      next = setSessionExecutionTarget(sessionId, {
+        kind: "ssh",
+        host,
+        ...(user ? { user } : {}),
+        port,
+        remotePath,
+        ...(label ? { label } : {}),
+      });
+    } else if (kind === "worktree") {
+      const wtPath = requiredString(rawTarget.path, "target.path");
+      const branch = optionalString(rawTarget.branch, "target.branch");
+      next = setSessionExecutionTarget(sessionId, {
+        kind: "worktree",
+        path: wtPath,
+        ...(branch ? { branch } : {}),
+      });
+    } else {
+      next = setSessionExecutionTarget(sessionId, { kind: "local" });
+    }
+    if (sessionId) {
+      emitRendererEvent("app://execution-target-changed", { sessionId, target: next });
+    }
+    return { target: next, ...(sessionId ? { sessionId } : {}) };
   });
 
   ipcMain.handle("startup:list-ssh-hosts", async (): Promise<{ hosts: SshConfiguredHost[]; configPath: string }> => {

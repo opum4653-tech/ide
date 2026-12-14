@@ -105,13 +105,17 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
       const usage = context.getContextUsage?.();
       const tokens = typeof usage?.tokens === "number" ? usage.tokens : null;
       if (tokens === null) return;
-      const crossed = previousTokens !== null && previousTokens <= threshold && tokens > threshold;
+      const effectiveWindow =
+        typeof usage?.contextWindow === "number" && usage.contextWindow > 0
+          ? usage.contextWindow
+          : threshold;
+      const crossed = previousTokens !== null && previousTokens <= effectiveWindow && tokens > effectiveWindow;
       previousTokens = tokens;
 
       const compactionSettings = buildAppCompactionSettings();
-      const shouldCompactNow = shouldCompact(tokens, threshold, compactionSettings);
+      const shouldCompactNow = shouldCompact(tokens, effectiveWindow, compactionSettings);
       if (!crossed || !shouldCompactNow || !context.compact) return;
-      emit("pi/context-compaction-requested", { thresholdTokens: threshold, tokens });
+      emit("pi/context-compaction-requested", { thresholdTokens: effectiveWindow, tokens });
       context.compact();
     });
   },
@@ -122,7 +126,7 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
   "app-pi-compact-announce": (_emit, _config, _options): ExtensionFactory => (pi) => {
     const api = pi as unknown as {
       on?: (event: string, handler: (payload: unknown) => void) => void;
-      sendUserMessage?: (text: string, options?: { source?: string }) => void;
+      sendUserMessage?: (text: string, options?: { source?: string; deliverAs?: "followUp" | "steer" }) => void;
     };
     if (typeof api.on !== "function" || typeof api.sendUserMessage !== "function") return;
     api.on("session_compact", (raw) => {
@@ -131,14 +135,14 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
         reason?: "manual" | "threshold" | "overflow";
         willRetry?: boolean;
       };
+      if (ev.willRetry) return;
       const before = ev.compactionEntry?.tokensBefore;
       const after = ev.compactionEntry?.tokensAfter;
       const reason = ev.reason ?? "manual";
-      const willRetry = ev.willRetry ?? false;
       const reclaimed =
         typeof before === "number" && typeof after === "number" ? before - after : null;
       const lines: string[] = [];
-      lines.push(`[App] Context compacted (${reason}${willRetry ? ", retrying automatically" : ""})`);
+      lines.push(`[App] Context compacted (${reason})`);
       if (reclaimed !== null && reclaimed > 0) {
         lines.push(`Tokens saved: ${reclaimed} (${before} → ${after})`);
       }
@@ -147,7 +151,9 @@ export const builtinPiExtensionFactories: Record<string, (emit: PiExtensionResol
         const oneLine = summary.replace(/\s+/g, " ").trim();
         lines.push(`Summary: ${oneLine.length > 240 ? oneLine.slice(0, 240) + "…" : oneLine}`);
       }
-      api.sendUserMessage!(lines.join("\n"), { source: "extension" });
+      void Promise.resolve(
+        api.sendUserMessage!(lines.join("\n"), { source: "extension", deliverAs: "followUp" }),
+      ).catch(() => undefined);
     });
   },
   "app-pi-session-metadata": (_emit, _config, _options) => sessionMetadataBridgeFactory,

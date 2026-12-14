@@ -97,3 +97,20 @@ export interface BrainTaskNode {
   status: BrainTaskStatus;
   blockedBy: string[];
 }
+
+export type ToolSecurityRisk = "unknown" | "low" | "medium" | "high";
+
+export interface ToolActionSummaryMeta {
+  actionSummary?: string;
+  securityRisk?: ToolSecurityRisk;
+  securityReason?: string;
+}
+
+export interface CriticGateVerdict {
+  score: number;
+  passed: boolean;
+  reason?: string;
+  missingChecks: string[];
+  turnId?: string;
+  evaluatedAt: number;
+}

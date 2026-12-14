@@ -13,6 +13,12 @@ const DSH_CORE_EXTENSIONS = [
   "messageFeedback",
 ] as const;
 
+const BUILTIN_FEATURE_EXTENSIONS = [
+  "debugloop/debugloop.ts",
+  "worktreerace/worktreerace.ts",
+  "diffreview/diffreview.ts",
+] as const;
+
 const PACKAGE_SOURCE_ROOT = "@app/dsh-core";
 
 function findRepoRootWithDshCore(): string | undefined {
@@ -39,6 +45,14 @@ function defaultResolveDshCoreExtensionPath(name: string): string | undefined {
   return undefined;
 }
 
+function defaultResolveFeatureExtensionPath(relPath: string): string | undefined {
+  const repoRoot = findRepoRootWithDshCore();
+  if (!repoRoot) return undefined;
+  const tsSourcePath = resolvePath(repoRoot, "packages/extensions", relPath);
+  if (existsSync(tsSourcePath)) return tsSourcePath;
+  return undefined;
+}
+
 export function resolveDshCoreExtensionPaths(state: Pick<AgentHostState, "dshCoreExtensionPathsOverride">): readonly string[] {
   if (state.dshCoreExtensionPathsOverride && state.dshCoreExtensionPathsOverride.length > 0) {
     return [...state.dshCoreExtensionPathsOverride];
@@ -46,6 +60,10 @@ export function resolveDshCoreExtensionPaths(state: Pick<AgentHostState, "dshCor
   const resolved: string[] = [];
   for (const name of DSH_CORE_EXTENSIONS) {
     const path = defaultResolveDshCoreExtensionPath(name);
+    if (path) resolved.push(path);
+  }
+  for (const relPath of BUILTIN_FEATURE_EXTENSIONS) {
+    const path = defaultResolveFeatureExtensionPath(relPath);
     if (path) resolved.push(path);
   }
   return resolved;

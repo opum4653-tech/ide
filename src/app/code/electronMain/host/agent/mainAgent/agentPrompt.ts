@@ -39,7 +39,7 @@ import { extractPdfTextByPage } from "../context/documents/pdfTextExtractor";
 import { extractDocxTextByParagraph } from "../context/documents/docxTextExtractor";
 import { DEFAULT_TRUNCATION_OPTIONS, truncateDocumentBlocks } from "../context/documents/documentTruncator";
 import { getSessionRunCoordinator } from "../brain/controller/doorbellCoordinator";
-import { runWithSelfHealing, type SelfHealingSession } from "../providers/failoverPolicy";
+import { classifyPromptFailure, runWithSelfHealing, type SelfHealingSession } from "../providers/failoverPolicy";
 import { assertModelAllowedByLocalLock } from "../composition/modelRouting";
 import { getAgentRuntimeConfig } from "./core/agentRuntimeConfig";
 import { scrubSecretsFromText } from "../tools/guard/secretScrubber";
@@ -102,6 +102,76 @@ function createAbortError(signal?: AbortSignal): Error {
 
 const activeAbortPromises = new Map<string, Promise<void>>();
 
+class RecoverableSessionError extends Error {
+  readonly alreadyRecordedOnSession = true;
+  constructor(message: string) {
+    super(message);
+    this.name = "RecoverableSessionError";
+  }
+}
+
+function getTrailingErrorAssistantMessage(
+  session: NonNullable<AgentHostState["session"]>,
+): { stopReason?: string; errorMessage?: string } | undefined {
+  const messages = (session as unknown as { messages?: ReadonlyArray<{ role?: unknown; stopReason?: unknown; errorMessage?: unknown }> }).messages;
+  if (!Array.isArray(messages) || messages.length === 0) return undefined;
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== "assistant" || last.stopReason !== "error") return undefined;
+  return {
+    stopReason: typeof last.stopReason === "string" ? last.stopReason : undefined,
+    errorMessage: typeof last.errorMessage === "string" ? last.errorMessage : undefined,
+  };
+}
+
+async function runSessionPromptAttempt(
+  targetSession: NonNullable<AgentHostState["session"]>,
+  isRetryAttempt: boolean,
+  initialRun: () => Promise<void>,
+): Promise<void> {
+  if (isRetryAttempt) {
+    const agentObj = (
+      targetSession as unknown as {
+        messages?: Array<{ role?: unknown; stopReason?: unknown }>;
+        agent?: {
+          replaceMessages?: (msgs: unknown[]) => void;
+          continue?: () => Promise<void>;
+        };
+      }
+    );
+    if (
+      Array.isArray(agentObj.messages) &&
+      typeof agentObj.agent?.replaceMessages === "function" &&
+      typeof agentObj.agent?.continue === "function"
+    ) {
+      const cleaned = [...agentObj.messages];
+      while (
+        cleaned.length > 0 &&
+        cleaned[cleaned.length - 1]?.role === "assistant" &&
+        cleaned[cleaned.length - 1]?.stopReason === "error"
+      ) {
+        cleaned.pop();
+      }
+      agentObj.agent.replaceMessages(cleaned);
+      await agentObj.agent.continue();
+      return;
+    }
+  }
+  await initialRun();
+}
+
+function throwIfRecoverableAssistantFailure(
+  targetSession: NonNullable<AgentHostState["session"]>,
+  signal: AbortSignal | undefined,
+): void {
+  if (signal?.aborted) return;
+  const trailingError = getTrailingErrorAssistantMessage(targetSession);
+  if (!trailingError?.errorMessage) return;
+  const category = classifyPromptFailure(trailingError.errorMessage);
+  if (category === "context_overflow" || category === "transient_provider") {
+    throw new RecoverableSessionError(trailingError.errorMessage);
+  }
+}
+
 function selfHealingHooks<T>(
   targetSession: NonNullable<AgentHostState["session"]>,
   signal: AbortSignal | undefined,
@@ -117,6 +187,29 @@ function selfHealingHooks<T>(
       emitPluginEvent("agent/self-healed", {
         sessionId: targetSession.sessionId,
         kind: "context_compaction",
+        reason,
+      });
+    },
+    onTransientRetry: ({
+      modelId,
+      attempt,
+      maxAttempts,
+      delayMs,
+      reason,
+    }: {
+      modelId: string;
+      attempt: number;
+      maxAttempts: number;
+      delayMs: number;
+      reason: string;
+    }) => {
+      emitPluginEvent("agent/self-healed", {
+        sessionId: targetSession.sessionId,
+        kind: "transient_retry",
+        modelId,
+        attempt,
+        maxAttempts,
+        delayMs,
         reason,
       });
     },
@@ -261,11 +354,29 @@ export async function prompt(
         state.setSessionBusy?.(targetSession.sessionId, true);
         busySet = true;
         spanId = beginDiagnosticSpan("agent.prompt", { sessionId: targetSession.sessionId });
-        await runWithSelfHealing(
-          selfHealingHooks(targetSession, runSignal, () => targetSession.prompt(safeText)),
-        );
+        let isRetryAttempt = false;
+        try {
+          await runWithSelfHealing(
+            selfHealingHooks(targetSession, runSignal, async () => {
+              const retry = isRetryAttempt;
+              isRetryAttempt = true;
+              await runSessionPromptAttempt(targetSession, retry, () => targetSession.prompt(safeText));
+              throwIfRecoverableAssistantFailure(targetSession, runSignal);
+            }),
+          );
+        } catch (healingError) {
+          if (healingError instanceof RecoverableSessionError) {
+            // pi-coding-agent already persisted and streamed `stopReason: "error"` to the UI.
+            abortBinding.throwIfAborted();
+            turnSucceeded = false;
+            endDiagnosticSpan(spanId, { error: healingError, category: "agent" });
+            hostFailedLog("agent:prompt", traceId, healingError);
+            return;
+          }
+          throw healingError;
+        }
         abortBinding.throwIfAborted();
-        turnSucceeded = true;
+        turnSucceeded = !getTrailingErrorAssistantMessage(targetSession);
         endDiagnosticSpan(spanId, { warnThresholdMs: 15_000, category: "agent" });
         console.log("[app] pi prompt.dispatched", { traceId, sessionId });
         hostDispatchedLog("agent:prompt", traceId, sessionId);
@@ -492,22 +603,37 @@ async function promptContent(
   busySet = true;
   try {
     void state.queueMirror;
-    await runWithSelfHealing(
-      selfHealingHooks(targetSession, effectiveSignal, async () => {
-        await targetSession.sendUserMessage(
-          safeWireContent,
-          mode === "steer" ? { deliverAs: "steer" } : { deliverAs: "followUp" },
-        );
-        if (isFollowUpWhileStreaming) {
-          const waitFn = (targetSession as unknown as { waitForIdle?: () => Promise<void> }).waitForIdle;
-          if (typeof waitFn === "function") {
-            await waitFn.call(targetSession);
-          }
-        }
-      }),
-    );
+    let isRetryAttempt = false;
+    try {
+      await runWithSelfHealing(
+        selfHealingHooks(targetSession, effectiveSignal, async () => {
+          const retry = isRetryAttempt;
+          isRetryAttempt = true;
+          await runSessionPromptAttempt(targetSession, retry, async () => {
+            await targetSession.sendUserMessage(
+              safeWireContent,
+              mode === "steer" ? { deliverAs: "steer" } : { deliverAs: "followUp" },
+            );
+            if (isFollowUpWhileStreaming) {
+              const waitFn = (targetSession as unknown as { waitForIdle?: () => Promise<void> }).waitForIdle;
+              if (typeof waitFn === "function") {
+                await waitFn.call(targetSession);
+              }
+            }
+          });
+          throwIfRecoverableAssistantFailure(targetSession, effectiveSignal);
+        }),
+      );
+    } catch (healingError) {
+      if (healingError instanceof RecoverableSessionError) {
+        abortBinding.throwIfAborted();
+        contentSucceeded = false;
+        return {};
+      }
+      throw healingError;
+    }
     abortBinding.throwIfAborted();
-    contentSucceeded = true;
+    contentSucceeded = !getTrailingErrorAssistantMessage(targetSession);
     return {};
   } catch (error) {
     emitPluginEvent("agent/error", {

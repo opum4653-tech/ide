@@ -62,14 +62,17 @@ describe("Agent audit fixes", () => {
     expect(tools.get("web_fetch")?.executionMode).toBe("parallel");
   });
 
-  it("routes web search/fetch directly and delegates Chromium automation via browserAgent sub-agent", () => {
+  it("keeps core static toolset minimal (~48% reduction) with hybrid search and routes specialized packs via toolSearch", () => {
     const agentTools = coreToolsForMode("agent");
-    expect(agentTools).toContain("web_search");
-    expect(agentTools).toContain("web_fetch");
-    expect(agentTools).toContain("browserAgent");
+    expect(agentTools.length).toBeLessThanOrEqual(13);
+    expect(agentTools).toContain("codebaseSearch");
+    expect(agentTools).toContain("toolSearch");
+    expect(agentTools).not.toContain("web_search");
+    expect(agentTools).not.toContain("web_fetch");
+    expect(agentTools).not.toContain("browserAgent");
     expect(agentTools).not.toContain("browser_navigate");
     expect(agentTools).not.toContain("browser_get_snapshot");
-    expect(agentTools).toContain("fsStat");
+    expect(agentTools).not.toContain("fsStat");
 
     const debugTools = coreToolsForMode("debug");
     expect(debugTools).toContain("browserAgent");

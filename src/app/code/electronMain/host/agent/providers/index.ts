@@ -441,8 +441,19 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
     ...(provider.location !== undefined ? { location: provider.location } : {}),
     ...(provider.disabledModels !== undefined ? { disabledModels: provider.disabledModels } : {}),
   };
-  delete nextMeta.customBaseUrl;
-  delete nextMeta.overrideBaseUrl;
+  if (provider.overrideBaseUrl === false) {
+    delete nextMeta.customBaseUrl;
+    delete nextMeta.overrideBaseUrl;
+  } else if (provider.baseUrl !== undefined) {
+    const trimmedRawUrl = provider.baseUrl.trim();
+    if (trimmedRawUrl) {
+      nextMeta.customBaseUrl = trimmedRawUrl;
+      nextMeta.overrideBaseUrl = true;
+    } else {
+      delete nextMeta.customBaseUrl;
+      delete nextMeta.overrideBaseUrl;
+    }
+  }
   metaMap[provider.id] = nextMeta;
   await writeProviderMetaMap(metaMap);
 
@@ -487,18 +498,25 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
   } else if (effectiveBaseUrl || existingModels.length > 0 || !isBuiltinRuntimeProvider) {
     const rawFallbackUrl = effectiveBaseUrl || (isBuiltinRuntimeProvider ? undefined : builtinMeta?.baseUrl);
     const isChatCompletionsEndpoint = Boolean(rawFallbackUrl && /\/chat\/completions\/?$/u.test(rawFallbackUrl));
-    const fallbackUrl = isChatCompletionsEndpoint
-      ? rawFallbackUrl!.replace(/\/chat\/completions\/?$/u, "")
+    const isResponsesEndpoint = Boolean(rawFallbackUrl && /\/responses\/?$/u.test(rawFallbackUrl));
+    const isMessagesEndpoint = Boolean(rawFallbackUrl && /\/messages\/?$/u.test(rawFallbackUrl));
+    const fallbackUrl = rawFallbackUrl
+      ? rawFallbackUrl.replace(/\/(?:chat\/completions|responses|messages)\/?$/u, "")
       : rawFallbackUrl;
+    const inferredApi = isChatCompletionsEndpoint
+      ? "openai-completions"
+      : isResponsesEndpoint
+        ? "openai-responses"
+        : isMessagesEndpoint
+          ? "anthropic-messages"
+          : resolvePiApiName(provider.apiBackend ?? builtinMeta?.apiBackend, current.api);
     const nextProviderEntry: Record<string, unknown> = {
       ...current,
       providerKind: policyResult.kind,
       origin: policyResult.origin,
       name: nextMeta.label,
-      api: isChatCompletionsEndpoint
-        ? "openai-completions"
-        : resolvePiApiName(provider.apiBackend ?? builtinMeta?.apiBackend, current.api),
-      authHeader: isChatCompletionsEndpoint
+      api: inferredApi,
+      authHeader: (isChatCompletionsEndpoint || isResponsesEndpoint)
         ? true
         : (provider.authScheme ?? builtinMeta?.authScheme) === "bearer",
       models: existingModels,
@@ -585,9 +603,9 @@ export async function saveModel(model: ModelDraft): Promise<void> {
   );
   models.push({
     id: model.modelId,
-    name: model.name ?? model.modelId,
+    name: typeof model.name === "string" ? model.name.trim() : "",
     contextWindow: model.contextWindow ?? previous?.contextWindow ?? 128000,
-    maxTokens: model.maxTokens ?? previous?.maxTokens ?? 16384,
+    maxTokens: model.maxTokens ?? previous?.maxTokens ?? 32768,
     reasoning,
     ...(input ? { input } : {}),
     ...(cost ? { cost } : {}),

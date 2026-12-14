@@ -7,7 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readFile } from "node:fs/promises";
 import { resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
-import { runGitCommand } from "./exec";
+import { resolveGitExecutionCwd, runGitCommand } from "./exec";
 
 export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void {
   registerGuardedTool(pi, {
@@ -24,14 +24,15 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["path"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const target = String(params.path).trim();
       const args = ["blame", "--date=short"];
       if (typeof params.startLine === "number" && typeof params.endLine === "number") {
         args.push("-L", `${Math.max(1, params.startLine)},${Math.max(1, params.endLine)}`);
       }
       args.push("--", target);
-      const { stdout } = await runGitCommand(args, baseCwd);
+      const { stdout } = await runGitCommand(args, execCwd);
       return {
         content: [{ type: "text", text: stdout || "(no blame output)" }],
         details: { ok: true, path: target },
@@ -53,13 +54,14 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
         limit: { type: "number", description: "Max commits (default 20)" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const limit = Math.max(1, Math.min(100, Number(params.limit ?? 20)));
       const args = ["log", `-${limit}`, "--oneline", "--decorate"];
       if (params.messageQuery) args.push(`--grep=${String(params.messageQuery)}`, "-i");
       if (params.codeQuery) args.push("-S", String(params.codeQuery));
       if (params.author) args.push(`--author=${String(params.author)}`);
-      const { stdout } = await runGitCommand(args, baseCwd);
+      const { stdout } = await runGitCommand(args, execCwd);
       return {
         content: [{ type: "text", text: stdout || "(no matching commits found)" }],
         details: { ok: true, count: stdout ? stdout.split("\n").length : 0 },
@@ -76,8 +78,9 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
       type: "object",
       properties: {},
     },
-    execute: async () => {
-      const { stdout } = await runGitCommand(["diff", "--name-only", "--diff-filter=U"], baseCwd);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
+      const { stdout } = await runGitCommand(["diff", "--name-only", "--diff-filter=U"], execCwd);
       const files = stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
       if (files.length === 0) {
         return {
@@ -87,7 +90,7 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
       }
       const conflicts: Array<{ file: string; lines: number[] }> = [];
       for (const rel of files) {
-        const text = await readFile(resolveToolPath(baseCwd, rel), "utf8").catch(() => "");
+        const text = await readFile(resolveToolPath(execCwd, rel), "utf8").catch(() => "");
         const lines: number[] = [];
         text.split(/\r?\n/).forEach((line, idx) => {
           if (line.startsWith("<<<<<<<") || line.startsWith("=======") || line.startsWith(">>>>>>>")) {

@@ -8,7 +8,12 @@
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { BrainAgentMode, BrainGoalView, BrainOmProgress } from "../../../../../../platform/agent/common/brainTypes";
+import type {
+  BrainAgentMode,
+  BrainGoalView,
+  BrainOmProgress,
+  CriticGateVerdict,
+} from "../../../../../../platform/agent/common/brainTypes";
 import { registerGuardedTool } from "../../tools/toolSafety";
 import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
 import { CriticGateEvaluator } from "../evals/criticGate";
@@ -34,7 +39,6 @@ import { createDanglingToolRepairProcessor } from "../processors/danglingToolRep
 import { createExpectedReplyProcessor, ExpectedReplyTracker } from "../processors/expectedReply";
 import { createFinishRecoveryProcessor } from "../processors/finishRecovery";
 import { createInputSanitizerProcessor } from "../processors/inputSanitizer";
-import { createToolOutputBudgetProcessor } from "../processors/outputBudget";
 import { createStuckDetectorProcessor } from "../processors/stuckDetector";
 import { createTaskStateProcessor } from "../processors/taskProcessor";
 import { ToolReceiptStore } from "../processors/toolReceipt";
@@ -51,6 +55,7 @@ import { ForkedSubagentCoordinator } from "./forkedSubagent";
 import { applyBrainModeToExtension } from "./modePolicy";
 import { PlanApprovalBridge } from "./planApproval";
 import { BrainScheduleRunner } from "./scheduleRunner";
+import { generateSessionTitle } from "./sessionTitler";
 
 export interface BrainControllerOptions {
   storage: BrainStorageBundle;
@@ -59,6 +64,9 @@ export interface BrainControllerOptions {
   onGoalEvent?: (event: { sessionId: string; goal: BrainGoalView | null }) => void;
   onOmProgress?: (progress: BrainOmProgress) => void;
   onPlanSubmitted?: (pending: PendingPlanRecord) => void;
+  onCriticVerdict?: (event: { sessionId: string; verdict: CriticGateVerdict }) => void;
+  shouldAutoTitleSession?: (sessionId: string) => boolean;
+  onSessionTitle?: (event: { sessionId: string; title: string }) => void;
   bufferTokens?: number;
   messageTokens?: number;
   observationTokens?: number;
@@ -108,6 +116,8 @@ export class BrainAgentController {
   readonly pipeline: BrainPipelineHandle;
 
   private readonly threadModes = new Map<string, BrainAgentMode>();
+  private readonly titledSessions = new Set<string>();
+  private readonly titlingInFlight = new Set<string>();
 
   constructor(private readonly options: BrainControllerOptions) {
     const { storage } = options;
@@ -161,7 +171,6 @@ export class BrainAgentController {
     });
     this.pipeline.registerProcessor(createInputSanitizerProcessor());
     this.pipeline.registerProcessor(createDanglingToolRepairProcessor());
-    this.pipeline.registerProcessor(createToolOutputBudgetProcessor());
     this.pipeline.registerProcessor(createContextPinProcessor(this.contextPins));
     this.pipeline.registerProcessor(createTaskNotesProcessor(this.taskNotes));
     this.pipeline.registerProcessor(createClarifierAndImpactGateProcessor());
@@ -200,6 +209,14 @@ export class BrainAgentController {
     const span = startBrainSpan("agentSettled", { sessionId: ctx.sessionId });
     try {
       await this.goalActivity.stop(ctx.threadId);
+      const lastAssistant = [...ctx.messages]
+        .reverse()
+        .find((m) => (m as { role?: unknown } | undefined)?.role === "assistant") as
+        | { stopReason?: unknown }
+        | undefined;
+      if (lastAssistant?.stopReason === "error" || lastAssistant?.stopReason === "aborted") {
+        return;
+      }
       const goal = this.goalStore.getObjective(ctx.threadId);
 
       // Run completion scorers first when a goal is active (or scorers demand verification)
@@ -253,6 +270,18 @@ export class BrainAgentController {
         lastAssistantText: ctx.lastAssistantText,
         messages: ctx.messages,
       });
+      if (criticVerdict.evaluated) {
+        this.options.onCriticVerdict?.({
+          sessionId: ctx.sessionId,
+          verdict: {
+            score: criticVerdict.score,
+            passed: criticVerdict.passed,
+            ...(criticVerdict.critique ? { reason: criticVerdict.critique } : {}),
+            missingChecks: criticVerdict.missingChecks,
+            evaluatedAt: Date.now(),
+          },
+        });
+      }
 
       const usedTools: string[] = [];
       for (const msg of ctx.messages.slice(-16)) {
@@ -294,6 +323,36 @@ export class BrainAgentController {
           passed: true,
           ...(hasFreshPassingVerif && lastVerif ? { verificationCmd: lastVerif.tool } : {}),
         }).catch(() => undefined);
+      }
+
+      if (
+        this.options.onSessionTitle &&
+        !this.titledSessions.has(ctx.sessionId) &&
+        !this.titlingInFlight.has(ctx.sessionId) &&
+        (lastUserText.trim().length > 0 || ctx.lastAssistantText.trim().length > 0) &&
+        (this.options.shouldAutoTitleSession?.(ctx.sessionId) ?? true)
+      ) {
+        this.titlingInFlight.add(ctx.sessionId);
+        void generateSessionTitle({
+          userText: lastUserText,
+          assistantText: ctx.lastAssistantText,
+          toolsUsed: usedTools,
+          cwd: ctx.cwd,
+          modelInvoker: this.options.modelInvoker,
+        })
+          .then((title) => {
+            if (!title) return;
+            if (this.options.shouldAutoTitleSession && !this.options.shouldAutoTitleSession(ctx.sessionId)) {
+              this.titledSessions.add(ctx.sessionId);
+              return;
+            }
+            this.titledSessions.add(ctx.sessionId);
+            this.options.onSessionTitle?.({ sessionId: ctx.sessionId, title });
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            this.titlingInFlight.delete(ctx.sessionId);
+          });
       }
     } finally {
       span.end();
@@ -521,11 +580,32 @@ export class BrainAgentController {
     });
   }
 
+  async notifyWatchUpdate(
+    threadId: string,
+    label: string,
+    status: string,
+    summary: string,
+  ): Promise<void> {
+    await this.signalLane.sendSignal({
+      threadId,
+      category: "reactive",
+      transient: true,
+      tagName: "watchMonitorUpdate",
+      contents: summary,
+      metadata: { label, status },
+    });
+    if (this.options.dispatchFollowUp) {
+      await this.options.dispatchFollowUp(threadId, `[Monitor Update: ${label} (${status})] ${summary}`);
+    }
+  }
+
   async bootRecover(): Promise<void> {
     await this.backgroundTasks.adoptOrphanTasksOnBoot();
   }
 
   disposeSession(sessionId: string, threadId = sessionId): void {
+    this.titledSessions.delete(sessionId);
+    this.titlingInFlight.delete(sessionId);
     this.taskNotes.clearThread(threadId);
     this.historyArchive.clearThread(threadId);
     this.toolReceipts.clearSession(sessionId);

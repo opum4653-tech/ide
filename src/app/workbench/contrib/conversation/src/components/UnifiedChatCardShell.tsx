@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState, type ReactNode } from "react";
+import { Spinner } from "@app/ui-primitives";
 import { useThemeSnapshot } from "@app/ui-theme/client";
 import type { ToolCallView } from "@app/ui-state/session-store";
 import { formatDurationMs } from "@/lib/ui/duration";
@@ -62,7 +63,8 @@ export function UnifiedChatCard({
     .filter(Boolean)
     .join(" ");
 
-  const labelCls = active ? "chat-card__verb ob-shining-text" : "chat-card__verb";
+  const isInlineSummaryGroup = kind === "group";
+  const labelWrapCls = active ? "chat-card__label ob-shining-text" : "chat-card__label";
 
   return (
     <section
@@ -70,16 +72,25 @@ export function UnifiedChatCard({
       data-testid={testId}
       {...dataAttributes}
     >
-      <div className="chat-card__header">
+      <div
+        className={collapsible ? "chat-card__header chat-card__header--clickable" : "chat-card__header"}
+        onClick={(e) => {
+          if (!collapsible || !onToggle) return;
+          const targetEl = e.target as HTMLElement | null;
+          if (targetEl?.closest("button, a, input, select, textarea, [data-no-card-toggle='true']")) return;
+          onToggle();
+        }}
+      >
         <button
           type="button"
-          className="chat-card__toggle"
+          className={isInlineSummaryGroup ? "chat-card__toggle chat-card__toggle--group" : "chat-card__toggle"}
           onClick={collapsible ? onToggle : undefined}
           disabled={!collapsible}
           aria-expanded={collapsible ? expanded : undefined}
           aria-label={ariaLabel ?? (target ? `${verb} ${target}` : verb)}
+          title={ariaLabel}
         >
-          {collapsible && (
+          {!isInlineSummaryGroup && collapsible && (
             <ChevronRight
               size={13}
               strokeWidth={1.85}
@@ -92,34 +103,61 @@ export function UnifiedChatCard({
               {icon}
             </span>
           )}
-          <span className={labelCls}>{verb}</span>
-          {target && (
-            <span className="chat-card__target" title={target}>
-              {target}
-            </span>
-          )}
+          <span className={labelWrapCls}>
+            <span className="chat-card__verb">{verb}</span>
+            {target && (
+              <span className="chat-card__target" title={target}>
+                {isInlineSummaryGroup ? ` ${target}` : target}
+              </span>
+            )}
+          </span>
           {secondaryMeta && (
             <span className="chat-card__chip" title={secondaryMeta}>
-              <Folder size={11} strokeWidth={1.75} aria-hidden="true" />
+              {kind !== "group" && <Folder size={11} strokeWidth={1.75} aria-hidden="true" />}
               <span>{secondaryMeta}</span>
             </span>
           )}
+          {isInlineSummaryGroup && trailingMeta && (
+            <span className="chat-card__duration chat-card__duration--inline">{trailingMeta}</span>
+          )}
+          {isInlineSummaryGroup && collapsible && (
+            <ChevronRight
+              size={13}
+              strokeWidth={1.85}
+              className="chat-card__chevron"
+              aria-hidden="true"
+            />
+          )}
         </button>
 
-        <div className="chat-card__meta">
-          {trailingMeta && <span className="chat-card__duration">{trailingMeta}</span>}
-          {typeof exitCode === "number" && (
-            <span
-              className={
-                "chat-card__exit " +
-                (exitCode === 0 ? "chat-card__exit--ok" : "chat-card__exit--err")
-              }
-            >
-              exit {exitCode}
-            </span>
-          )}
-          {actions}
-        </div>
+        {(!isInlineSummaryGroup || typeof exitCode === "number" || actions != null) && (
+          <div className="chat-card__meta">
+            {!isInlineSummaryGroup && trailingMeta && (
+              <span className="chat-card__duration">{trailingMeta}</span>
+            )}
+            {!isInlineSummaryGroup && active && (
+              <span
+                className="chat-card__status-spinner"
+                data-testid="chat-card-running-spinner"
+                aria-label="Running"
+                title="Running"
+              >
+                <Spinner size={12} label="Running" />
+              </span>
+            )}
+            {typeof exitCode === "number" && !active && (
+              <span
+                className={
+                  "chat-card__exit " +
+                  (exitCode === 0 ? "chat-card__exit--ok" : "chat-card__exit--err")
+                }
+              >
+                exit {exitCode}
+              </span>
+            )}
+            {actions}
+          </div>
+        )}
       </div>
 
       {expanded && children != null && (
@@ -160,12 +198,26 @@ export function ThoughtCard(props: MessagePartRenderProps) {
       : formatDurationMs(tickMs);
 
   const thoughtText = props.part.kind === "thought" ? props.part.text : "";
+  const thoughtHeadline = thoughtText
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[#>*\-\s`]+/, "").replace(/[`*_]+/g, "").trim())
+    .find(Boolean) ?? "";
+  const shortThoughtHeadline =
+    thoughtHeadline.length > 48 ? `${thoughtHeadline.slice(0, 45).trimEnd()}...` : thoughtHeadline;
 
   return (
     <UnifiedChatCard
       kind="thinking"
       icon={null}
-      verb={streaming ? "Thinking" : elapsedText ? `Thought for ${elapsedText}` : "Reasoning"}
+      verb={
+        streaming
+          ? "Thinking"
+          : elapsedText
+            ? `Thought for ${elapsedText}`
+            : shortThoughtHeadline
+              ? `Thought · ${shortThoughtHeadline}`
+              : "Thought"
+      }
       trailingMeta={streaming ? elapsedText : undefined}
       active={streaming}
       expanded={expanded}

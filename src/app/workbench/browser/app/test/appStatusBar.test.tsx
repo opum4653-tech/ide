@@ -15,10 +15,11 @@ vi.mock("../slotBridge", () => ({
 afterEach(cleanup);
 
 describe("AppStatusBar", () => {
-  it("renders nothing when execution scope moved out of the footer", () => {
-    const { container } = render(<AppStatusBar runtime={{} as never} />);
-    expect(container.firstChild).toBeNull();
-    expect(screen.queryByText("Full Access")).toBeNull();
-    expect(screen.queryByTestId("status-bar")).toBeNull();
+  it("renders a clean empty footer bar with no options or text", () => {
+    render(<AppStatusBar runtime={{} as never} />);
+    const bar = screen.getByTestId("status-bar");
+    expect(bar).toBeTruthy();
+    expect(bar.textContent).toBe("");
+    expect(bar.querySelectorAll("button")).toHaveLength(0);
   });
 });

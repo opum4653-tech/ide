@@ -7,6 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { resolve } from "node:path";
+import { LRUCache } from "lru-cache";
 import type {
   KnowledgeEdgeRecord,
   KnowledgeGraphStore,
@@ -88,7 +89,9 @@ export class KnowledgeService {
    * query token set, avoiding repeated regex tokenization and Set construction
    * on every recall.
    */
-  private readonly tokenizedTextCache = new Map<string, Set<string>>();
+  private readonly tokenizedTextCache = new LRUCache<string, Set<string>>({
+    max: TOKENIZED_TEXT_CACHE_MAX,
+  });
 
   constructor(private readonly store: KnowledgeGraphStore) {}
 
@@ -100,20 +103,11 @@ export class KnowledgeService {
   private getTokenizedNodeTextSet(node: KnowledgeNodeRecord): Set<string> {
     const key = `${node.nodeId}:${node.updatedAt}`;
     const cached = this.tokenizedTextCache.get(key);
-    if (cached) {
-      this.tokenizedTextCache.delete(key);
-      this.tokenizedTextCache.set(key, cached);
-      return cached;
-    }
+    if (cached) return cached;
     const tokens = new Set(
       tokenizeSemanticIdentifiers(`${node.title} ${node.tags.join(" ")} ${node.body}`),
     );
     this.tokenizedTextCache.set(key, tokens);
-    while (this.tokenizedTextCache.size > TOKENIZED_TEXT_CACHE_MAX) {
-      const oldest = this.tokenizedTextCache.keys().next().value;
-      if (oldest === undefined) break;
-      this.tokenizedTextCache.delete(oldest);
-    }
     return tokens;
   }
 

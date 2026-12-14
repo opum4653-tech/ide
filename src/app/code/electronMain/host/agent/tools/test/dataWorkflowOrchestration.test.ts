@@ -153,11 +153,15 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
       "sessExport",
       "sessFork",
       "sessionSearch",
+      "setFocus",
       "switchAgent",
       "taskNote",
       "taskSet",
       "vscodeApiDocs",
     ]);
+
+    const focusRes = await tools.get("setFocus")!.execute("focus-1", { focus: "Inspecting workflow registry" });
+    expect(focusRes.details).toMatchObject({ ok: true, focus: "Inspecting workflow registry" });
 
     await tools.get("planSet")!.execute("1", { title: "Build Plan", markdown: "# Step 1\n", approved: true });
     const plan = await tools.get("planGet")!.execute("2", {});

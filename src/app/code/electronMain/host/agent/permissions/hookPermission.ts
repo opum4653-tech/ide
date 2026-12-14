@@ -9,7 +9,7 @@ import {
   evaluateExecutionScope,
   extractTargetPathFromToolRequest,
   extractTargetPathsFromToolRequest,
-  getExecutionScope,
+  getSessionExecutionScope,
 } from "../../core/executionScope";
 import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
 import { evaluateRuntimeToolPolicy } from "../mainAgent/core/agentRuntimePolicy";
@@ -56,13 +56,13 @@ export function installHookPermission(deps: {
 
 async function requestHookPermission(title: string, message: string, request?: any): Promise<any> {
   if (!request) return "deny";
-  const scope = getExecutionScope();
   const runtimeCfg = getAgentRuntimeConfig();
   const sessionId =
     typeof request.sessionId === "string" && request.sessionId
       ? request.sessionId
       : state.session?.sessionId;
   if (!sessionId) return "deny";
+  const scope = getSessionExecutionScope(sessionId);
   const sessionCwd =
     (typeof request.cwd === "string" && request.cwd ? request.cwd : undefined) ??
     (state.resolveSession?.(sessionId) as { cwd?: string } | null)?.cwd ??
@@ -91,7 +91,7 @@ async function requestHookPermission(title: string, message: string, request?: a
   if (runtimePolicy.action === "deny") {
     return "deny";
   }
-  if (scope === "full_access") {
+  if (scope === "full_access" && !request.forceConfirm) {
     return "allow";
   }
 
@@ -191,8 +191,8 @@ async function requestHookPermission(title: string, message: string, request?: a
   });
 }
 
-export async function confirmGateAllows(): Promise<boolean | undefined> {
-  if (getExecutionScope() === "full_access") return true;
+export async function confirmGateAllows(sessionId?: string): Promise<boolean | undefined> {
+  if (getSessionExecutionScope(sessionId) === "full_access") return true;
   return undefined;
 }
 

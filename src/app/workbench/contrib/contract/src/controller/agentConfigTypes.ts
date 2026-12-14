@@ -121,6 +121,9 @@ export interface AgentRuntimeConfig {
   architectEditorEnabled: boolean;
   editorModelId: string;
 
+  // Post-mutation self-critique UI chip
+  criticVerdictChip: boolean;
+
   // Workspace Privacy Lock (restricts execution & failover strictly to local providers)
   localOnlyMode: boolean;
 }
@@ -217,6 +220,7 @@ export const DEFAULT_AGENT_RUNTIME_CONFIG: AgentRuntimeConfig = {
   verifyMaxRetries: 2,
   architectEditorEnabled: false,
   editorModelId: "",
+  criticVerdictChip: true,
   localOnlyMode: false,
 };
 
@@ -407,6 +411,7 @@ export function normalizeAgentRuntimeConfig(
     verifyMaxRetries: clampInt(input.verifyMaxRetries, 0, 5, base.verifyMaxRetries),
     architectEditorEnabled: boolOr(input.architectEditorEnabled, base.architectEditorEnabled),
     editorModelId: typeof input.editorModelId === "string" ? input.editorModelId.trim().slice(0, 256) : base.editorModelId,
+    criticVerdictChip: boolOr(input.criticVerdictChip, base.criticVerdictChip),
     localOnlyMode: boolOr(input.localOnlyMode, base.localOnlyMode),
   };
 }

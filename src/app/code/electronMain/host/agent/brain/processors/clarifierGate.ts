@@ -66,12 +66,16 @@ export function createClarifierAndImpactGateProcessor(): BrainProcessor {
     name: "Ambiguity Clarifier & Pre-Edit Impact Analysis Gate",
     async processInput(args: ProcessInputArgs) {
       if (!args.signalLane) return undefined;
+      // Do not trigger clarification on follow-up turns in an active conversation
+      // (e.g. "bug fix koro" right after a review).
       const assessment = assessPromptClarityAndImpact(args.prompt);
-      if (!assessment.needsClarification && !assessment.needsImpactAnalysis) {
+      const isInitialTurn = !args.messages || args.messages.length <= 2;
+      const shouldClarify = assessment.needsClarification && isInitialTurn;
+      if (!shouldClarify && !assessment.needsImpactAnalysis) {
         return undefined;
       }
 
-      if (assessment.needsClarification) {
+      if (shouldClarify) {
         await args.signalLane.sendSignal({
           threadId: args.threadId,
           category: "reactive",

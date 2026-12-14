@@ -14,7 +14,7 @@ import {
   McpIcon,
 } from "@app/ui-primitives/icons";
 import { confirm } from "@app/platform/electron-api";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@app/ui-primitives";
 import { pluginsAction, pluginsList, reloadPiExtensions } from "@app/ui-contract/pi-client";
 import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
 import type { PluginEntry } from "@app/shared-types";
@@ -203,7 +203,7 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
         ))}
         {loading && (
           <div className="marketplace-panel__loading" role="status" aria-busy="true">
-            <Loader2 size={22} strokeWidth={2} className="marketplace-panel__spinner" aria-hidden="true" />
+            <Spinner size={22} className="marketplace-panel__spinner" label="Loading installed plugins" />
             <span>Loading installed plugins...</span>
           </div>
         )}

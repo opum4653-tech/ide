@@ -10,18 +10,6 @@
  *  Integration: Use centralized --wb-* color & --wb-font-size-* tokens from src/styles/globals.css; keep global dialogs in src/styles/modals.css and dropdowns in src/styles/dropdown.css.
  *--------------------------------------------------------------------------------------------*/
 
-.root {
-  position: fixed;
-  inset: 0;
-  z-index: 1950;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: color-mix(in oklch, var(--wb-bg-primary) 90%, transparent);
-  backdrop-filter: blur(8px);
-}
-
 .card {
   width: min(520px, 100%);
   padding: 20px;

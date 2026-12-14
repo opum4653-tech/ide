@@ -20,7 +20,6 @@ type Props = {
   codeBlockActions?: MarkdownConfig["codeBlockActions"];
   requestId?: string;
   onCodeBlockAction?: MarkdownConfig["onCodeBlockAction"];
-  onApplyCode?: MarkdownConfig["onApplyCode"];
   expandThreshold?: number;
 };
 

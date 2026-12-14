@@ -8,12 +8,15 @@
 
 import type { BrainProcessor, ProcessOutputStepArgs } from "./processorTypes";
 
+const MAX_TRACKED_THREADS = 256;
+
 export function createFinishRecoveryProcessor(): BrainProcessor {
-  let lengthRetries = 0;
+  const lengthRetriesByThread = new Map<string, number>();
   return {
     id: "brain-finish-recovery",
     name: "Finish Reason Length & Safety Recovery",
     processOutputStep(args: ProcessOutputStepArgs) {
+      const threadKey = args.threadId || args.sessionId || "default";
       const msg = args.assistantMessage as {
         stopReason?: unknown;
         errorMessage?: unknown;
@@ -21,11 +24,17 @@ export function createFinishRecoveryProcessor(): BrainProcessor {
       const stopReason = String(msg?.stopReason ?? "").toLowerCase();
 
       if (stopReason === "length" || stopReason === "max_tokens") {
-        if (lengthRetries < 2) {
-          lengthRetries += 1;
+        const prev = lengthRetriesByThread.get(threadKey) ?? 0;
+        if (prev < 2) {
+          if (lengthRetriesByThread.size >= MAX_TRACKED_THREADS && !lengthRetriesByThread.has(threadKey)) {
+            const oldest = lengthRetriesByThread.keys().next().value;
+            if (oldest !== undefined) lengthRetriesByThread.delete(oldest);
+          }
+          const next = prev + 1;
+          lengthRetriesByThread.set(threadKey, next);
           args.abort(
             "Previous response hit the model output token limit and was truncated. Continue cleanly from where you left off with concise output.",
-            { retry: true, metadata: { finishReason: stopReason, attempt: lengthRetries } },
+            { retry: true, metadata: { finishReason: stopReason, attempt: next } },
           );
         }
         return;
@@ -39,7 +48,7 @@ export function createFinishRecoveryProcessor(): BrainProcessor {
         return;
       }
 
-      lengthRetries = 0;
+      lengthRetriesByThread.delete(threadKey);
     },
   };
 }

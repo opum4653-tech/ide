@@ -63,7 +63,7 @@ export function ProviderModelFields({
       await providersSaveModel({
         providerId,
         modelId: trimmedId,
-        name: nextDisplayName.trim() || trimmedId,
+        name: nextDisplayName.trim(),
         ...(nextReasoning !== undefined ? { reasoning: nextReasoning } : {}),
       });
       await onRefresh();

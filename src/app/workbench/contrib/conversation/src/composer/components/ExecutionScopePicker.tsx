@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, Shield, ShieldAlert } from "lucide-react";
 import { DropdownMenu } from "@app/ui-primitives";
+import { useSessionStore } from "@app/ui-state/session-store";
 import {
   piGetExecutionScope,
   piSetExecutionScope,
@@ -36,28 +37,29 @@ export function ExecutionScopePicker({
   preferredPosition?: "above" | "below";
   onToast?: (msg: string) => void;
 }) {
+  const sessionId = useSessionStore((s) => s.sessionId);
   const [executionScope, setExecutionScope] = useState<ExecutionScope>("ask");
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void piGetExecutionScope().then((next) => {
+    void piGetExecutionScope(sessionId).then((next) => {
       if (!cancelled) {
         setExecutionScope(next);
       }
     });
     const onScopeChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ scope?: ExecutionScope }>).detail;
-      if (detail?.scope) {
-        setExecutionScope(detail.scope);
-      }
+      const detail = (event as CustomEvent<{ scope?: ExecutionScope; sessionId?: string | null }>).detail;
+      if (!detail?.scope) return;
+      if (detail.sessionId && sessionId && detail.sessionId !== sessionId) return;
+      setExecutionScope(detail.scope);
     };
     window.addEventListener("app:execution-scope-changed", onScopeChanged);
     return () => {
       cancelled = true;
       window.removeEventListener("app:execution-scope-changed", onScopeChanged);
     };
-  }, []);
+  }, [sessionId]);
 
   const currentScopeMeta =
     SCOPE_OPTIONS.find((opt) => opt.id === executionScope) ?? SCOPE_OPTIONS[1]!;
@@ -77,14 +79,14 @@ export function ExecutionScopePicker({
             title={`Execution Scope: ${currentScopeMeta.label} — ${currentScopeMeta.desc}`}
           >
             <TriggerIcon
-              size={13}
+              size={11}
               strokeWidth={1.75}
               className="wb-composer-meta__icon"
               aria-hidden="true"
             />
             <span className="wb-composer-meta__label">{currentScopeMeta.label}</span>
             <ChevronDown
-              size={12}
+              size={10}
               strokeWidth={1.75}
               className="wb-composer-meta__arrow"
               aria-hidden="true"
@@ -111,7 +113,7 @@ export function ExecutionScopePicker({
               onClick={() => {
                 setOpen(false);
                 if (opt.id === executionScope) return;
-                void piSetExecutionScope(opt.id)
+                void piSetExecutionScope(opt.id, sessionId)
                   .then(setExecutionScope)
                   .catch((error) => {
                     onToast?.(

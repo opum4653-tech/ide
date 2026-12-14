@@ -14,6 +14,7 @@ export type ExecutionScope =
 
 const EXECUTION_SCOPE_KEY = "permission.executionScope";
 const EXECUTION_SCOPE_APP_VERSION = "app-execution-scope";
+const SESSION_SCOPE_KEY_PREFIX = "permission.executionScope.";
 
 export const READONLY_TOOL_RE =
   /(^|[_:.])(read|glob|grep|search|list|find|snapshot|describe|status|info|usage|history|preview|query|fetch|export|view)([_:.]|$)/i;
@@ -21,6 +22,7 @@ export const READONLY_TOOL_RE =
 let cachedStore: SettingsStore | null = null;
 let cachedDriver: { close?: () => void } | null = null;
 let cachedScope: ExecutionScope | null = null;
+const cachedSessionScopes = new Map<string, ExecutionScope>();
 let testDbPath: string | null = null;
 
 function getSettingsStore(): SettingsStore | null {
@@ -48,6 +50,7 @@ export function resetExecutionScopeCacheForTest(dbPath?: string | null): void {
   cachedDriver = null;
   cachedStore = null;
   cachedScope = null;
+  cachedSessionScopes.clear();
   if (dbPath !== undefined) testDbPath = dbPath;
 }
 
@@ -78,6 +81,37 @@ export function setExecutionScope(scope: unknown): ExecutionScope {
   cachedScope = normalized;
   try {
     getSettingsStore()?.set("permission", EXECUTION_SCOPE_KEY, normalized);
+  } catch {
+    // Keep in-memory scope active even if disk write fails.
+  }
+  return normalized;
+}
+
+export function getSessionExecutionScope(sessionId?: string | null): ExecutionScope {
+  const sid = typeof sessionId === "string" ? sessionId.trim() : "";
+  if (!sid) return getExecutionScope();
+  const cached = cachedSessionScopes.get(sid);
+  if (cached) return cached;
+  try {
+    const raw = getSettingsStore()?.get("permission", `${SESSION_SCOPE_KEY_PREFIX}${sid}`)?.value;
+    if (typeof raw === "string") {
+      const normalized = normalizeExecutionScope(raw);
+      cachedSessionScopes.set(sid, normalized);
+      return normalized;
+    }
+  } catch {
+    // Fall back to global scope if session lookup fails.
+  }
+  return getExecutionScope();
+}
+
+export function setSessionExecutionScope(sessionId: string | undefined | null, scope: unknown): ExecutionScope {
+  const sid = typeof sessionId === "string" ? sessionId.trim() : "";
+  if (!sid) return setExecutionScope(scope);
+  const normalized = normalizeExecutionScope(scope);
+  cachedSessionScopes.set(sid, normalized);
+  try {
+    getSettingsStore()?.set("permission", `${SESSION_SCOPE_KEY_PREFIX}${sid}`, normalized);
   } catch {
     // Keep in-memory scope active even if disk write fails.
   }

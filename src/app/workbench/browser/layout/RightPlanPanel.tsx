@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { CheckCircle2, Circle, Loader2, Sparkles, XCircle } from "lucide-react";
+import { CheckCircle2, Circle, Sparkles, XCircle } from "lucide-react";
+import { Spinner } from "@app/ui-primitives";
 import { useMemo } from "react";
 import { useSessionStore } from "@app/ui-state/session-store";
 
@@ -109,7 +110,7 @@ export function RightPlanPanel() {
             <li key={step.id} className="right-plan-item">
               <span className="right-plan-item__icon" aria-hidden="true">
                 {step.status === "running" ? (
-                  <Loader2 size={14} className="spin" />
+                  <Spinner size={14} label="Step running" />
                 ) : step.status === "done" ? (
                   <CheckCircle2 size={14} />
                 ) : step.status === "error" ? (

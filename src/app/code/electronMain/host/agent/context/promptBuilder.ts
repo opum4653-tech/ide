@@ -8,7 +8,12 @@ import { product } from "@app/product";
 import { agentPermissionBridge } from "../../bridges/agentPermissionBridge";
 import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
 import { normalizeAgentMode } from "../tools/router/catalog";
-import { buildDynamicEnvBlock, getActiveEditorContext } from "./envSnapshot";
+import {
+  buildDynamicEnvBlock,
+  buildStaticEnvBlock,
+  buildTurnEnvDeltaBlock,
+  getActiveEditorContext,
+} from "./envSnapshot";
 import { buildIntentGuidanceSection } from "./intentPrompts";
 import { buildAgentBrainSections } from "./modelPrompts";
 import { loadWorkspaceRules } from "./rulesLoader";
@@ -19,7 +24,7 @@ export function buildIdeIdentityPrompt(baseCwd: string): string {
   return `You are ${product.nameShort}, an AI coding assistant in ${baseCwd}.`;
 }
 
-export async function buildComposedAgentSystemPrompt(opts: {
+export interface AgentPromptOptions {
   baseSystemPrompt?: string;
   baseCwd: string;
   promptText?: string;
@@ -28,7 +33,87 @@ export async function buildComposedAgentSystemPrompt(opts: {
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
   activeTools?: readonly string[];
   sessionId?: string;
-}): Promise<string> {
+}
+
+/**
+ * Separates the prompt into a cache-stable static system prefix (preserving provider KV caches
+ * across turns, aligned with OpenCode) and a per-turn volatile context message injected at the tail.
+ */
+export async function buildSplitAgentPromptParts(opts: AgentPromptOptions): Promise<{
+  systemPrompt: string;
+  turnContext: string;
+}> {
+  const mode = normalizeAgentMode(opts.mode);
+  const runtimeCfg = getAgentRuntimeConfig();
+  const brainSections = buildAgentBrainSections({
+    mode,
+    modelId: opts.model?.id,
+    providerId: opts.model?.provider,
+    activeTools: opts.activeTools,
+    cwd: opts.baseCwd,
+    thinkingLevel: opts.thinkingLevel,
+    modelSupportsReasoning: opts.model?.reasoning,
+    architectEditorEnabled: runtimeCfg.architectEditorEnabled,
+    editorModelId: runtimeCfg.editorModelId,
+  });
+
+  const [rules, staticEnvBlock, scopedMemoriesBlock, turnEnvDelta] = await Promise.all([
+    loadWorkspaceRules(opts.baseCwd, []).catch(() => []),
+    buildStaticEnvBlock(opts.baseCwd).catch(() => ""),
+    formatScopedMemoryDirectoryHint(opts.baseCwd, opts.sessionId).catch(() => ""),
+    buildTurnEnvDeltaBlock(opts.baseCwd).catch(() => ""),
+  ]);
+
+  const rulesBlock = rules.length > 0
+    ? [
+        "<workspaceRules>",
+        ...rules.map((doc) => `## ${doc.source}\n${doc.body}`),
+        "</workspaceRules>",
+      ].join("\n\n")
+    : "";
+
+  const editor = getActiveEditorContext();
+  const editedFiles = getWorkingMemorySnapshot(opts.baseCwd).editedFiles;
+  const activeFiles = [...new Set([...(editor.activeFile ? [editor.activeFile] : []), ...editedFiles])];
+  const scopedRules =
+    activeFiles.length > 0 || (opts.promptText && opts.promptText.trim().length > 0)
+      ? await loadWorkspaceRules(opts.baseCwd, activeFiles, opts.promptText).catch(() => [])
+      : [];
+  const rootPaths = new Set(rules.map((r) => r.source));
+  const extraRules = scopedRules.filter((r) => !rootPaths.has(r.source));
+  const extraRulesBlock = extraRules.length > 0
+    ? [
+        "<scopedWorkspaceRules>",
+        ...extraRules.map((doc) => `## ${doc.source}\n${doc.body}`),
+        "</scopedWorkspaceRules>",
+      ].join("\n\n")
+    : "";
+
+  const memoryBlock = formatWorkingMemoryBlock(opts.baseCwd);
+  const intentBlock = opts.promptText ? buildIntentGuidanceSection(opts.promptText) : "";
+
+  const systemParts = [
+    opts.baseSystemPrompt?.trim() || buildIdeIdentityPrompt(opts.baseCwd),
+    ...brainSections,
+    rulesBlock,
+    staticEnvBlock,
+    scopedMemoriesBlock,
+  ].filter((part) => typeof part === "string" && part.trim().length > 0);
+
+  const turnParts = [
+    extraRulesBlock,
+    turnEnvDelta,
+    memoryBlock,
+    intentBlock,
+  ].filter((part) => typeof part === "string" && part.trim().length > 0);
+
+  return {
+    systemPrompt: systemParts.join("\n\n"),
+    turnContext: turnParts.join("\n\n"),
+  };
+}
+
+export async function buildComposedAgentSystemPrompt(opts: AgentPromptOptions): Promise<string> {
   const mode = normalizeAgentMode(opts.mode);
   const runtimeCfg = getAgentRuntimeConfig();
   const brainSections = buildAgentBrainSections({
@@ -47,7 +132,7 @@ export async function buildComposedAgentSystemPrompt(opts: {
   const editedFiles = getWorkingMemorySnapshot(opts.baseCwd).editedFiles;
   const activeFiles = [...new Set([...(editor.activeFile ? [editor.activeFile] : []), ...editedFiles])];
   const [rules, envBlock, scopedMemoriesBlock] = await Promise.all([
-    loadWorkspaceRules(opts.baseCwd, activeFiles).catch(() => []),
+    loadWorkspaceRules(opts.baseCwd, activeFiles, opts.promptText).catch(() => []),
     buildDynamicEnvBlock(opts.baseCwd).catch(() => ""),
     formatScopedMemoryDirectoryHint(opts.baseCwd, opts.sessionId).catch(() => ""),
   ]);
@@ -92,7 +177,7 @@ export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
     } | undefined;
     const promptText =
       "prompt" in event && typeof event.prompt === "string" ? event.prompt : undefined;
-    const systemPrompt = await buildComposedAgentSystemPrompt({
+    const { systemPrompt, turnContext } = await buildSplitAgentPromptParts({
       baseSystemPrompt: event.systemPrompt,
       baseCwd: activeCwd,
       promptText,
@@ -102,6 +187,16 @@ export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
       activeTools: api.getActiveTools?.(),
       sessionId: ctxTyped?.sessionManager?.getSessionId?.(),
     });
+    if (turnContext) {
+      return {
+        systemPrompt,
+        message: {
+          customType: "app-turn-context",
+          content: turnContext,
+          display: false,
+        },
+      };
+    }
     return { systemPrompt };
   });
 }

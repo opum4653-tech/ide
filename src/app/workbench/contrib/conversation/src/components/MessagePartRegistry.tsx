@@ -20,6 +20,9 @@ export function MessagePartRegistry({
   isStreaming,
   messageId,
   complete,
+  activeFocus,
+  messageCreatedAt,
+  messageCompletedAt,
   theme,
   markdownConfig,
   onOpenTool,
@@ -27,18 +30,36 @@ export function MessagePartRegistry({
 }: Omit<MessagePartRenderProps, "part"> & {
   parts: readonly MessagePart[];
   messageId: string;
+  activeFocus?: string;
+  messageCreatedAt?: number;
+  messageCompletedAt?: number;
 }) {
 
-  const partRenderables = useMemo(() => buildPartRenderables(partsProp), [partsProp]);
+  const partRenderables = useMemo(
+    () => buildPartRenderables(partsProp, { isStreaming }),
+    [partsProp, isStreaming],
+  );
 
   return (
     <>
       {partRenderables.map((item, i) => {
         if (item.type === "cluster") {
+          const isLiveGroup = Boolean(isStreaming && !complete && i === partRenderables.length - 1);
           return (
             <ToolGroupSummary
-              key={`${messageId}-cluster-${i}-${item.cluster.toolCallIds.join("_")}`}
+              key={`${messageId}-${item.cluster.groupKey}`}
               cluster={item.cluster}
+              persistenceKey={`${messageId}:${item.cluster.groupKey}`}
+              isLive={isLiveGroup}
+              isStreaming={isStreaming}
+              complete={complete}
+              activeFocus={isLiveGroup ? activeFocus : undefined}
+              turnTiming={{
+                startedAt: i === 0 ? messageCreatedAt : undefined,
+                completedAt: i === partRenderables.length - 1 ? messageCompletedAt : undefined,
+              }}
+              theme={theme}
+              markdownConfig={markdownConfig}
               onOpenTool={(tc) => onOpenTool?.(tc.toolCallId)}
             />
           );

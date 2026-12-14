@@ -33,23 +33,14 @@
 .msg__footer {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 6px;
-
-  opacity: 0;
-  transition: opacity var(--wb-motion-duration-fast, 60ms) var(--wb-ease-standard, ease-out);
-}
-.msg:hover .msg__footer,
-.msg__footer:focus-within,
-.msg:focus-within .msg__footer {
   opacity: 1;
-  transition-duration: var(--wb-motion-duration-base, 120ms);
 }
-
-@media (hover: none) {
-  .msg__footer {
-    opacity: 1;
-  }
+.msg__footer .msg__meta {
+  margin-top: 0;
+  margin-left: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
   .msg__footer {
@@ -85,22 +76,9 @@
   font-size: var(--wb-font-size-xs);
   line-height: 1;
   letter-spacing: 0.01em;
-  color: var(--wb-text-weak, rgba(0, 0, 0, 0.5));
-
-  opacity: 0;
-  user-select: none;
-  transition: opacity var(--wb-motion-duration-fast, 60ms) var(--wb-ease-standard, ease-out);
-}
-.msg:hover .msg__meta,
-.msg__meta:focus-within,
-.msg:focus-within .msg__meta {
+  color: var(--wb-text-weak);
   opacity: 0.95;
-  transition-duration: var(--wb-motion-duration-base, 120ms);
-}
-@media (hover: none) {
-  .msg__meta {
-    opacity: 0.95;
-  }
+  user-select: none;
 }
 .msg__meta--user {
   margin-top: 0;
@@ -116,10 +94,6 @@
   min-width: 22px;
   height: 22px;
   padding: 0 4px;
-}
-.msg:hover .msg__meta,
-.msg__meta:focus-within {
-  opacity: 0.95;
 }
 .msg__meta--streaming {
   display: none;
@@ -157,10 +131,6 @@
   max-width: 180px;
 }
 
-.msg__meta-chip--model {
-  background: color-mix(in srgb, var(--wb-text-strong, #000) 6%, transparent);
-  color: var(--wb-text-medium, rgba(0, 0, 0, 0.65));
-}
 .msg__meta-chip--throughput {
 
   background: color-mix(in srgb, var(--wb-text-strong, #000) 7%, transparent);
@@ -182,10 +152,6 @@
 .msg__meta-chip svg {
   flex-shrink: 0;
   opacity: 0.85;
-}
-@keyframes msg-meta-pulse {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .msg__meta--streaming {
@@ -760,11 +726,7 @@
 }
 .subagent-panel__row--running .subagent-panel__dot {
   background: var(--wb-status-info);
-  animation: subagent-pulse 1.5s ease-in-out infinite;
-}
-@keyframes subagent-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  animation: wb-pulse 1.5s ease-in-out infinite;
 }
 .subagent-panel__row--completed .subagent-panel__dot {
   background: var(--wb-status-success);
@@ -1596,25 +1558,32 @@
 }
 
 .ob-shining-text,
-.chat-card__verb.ob-shining-text {
+.chat-card__verb.ob-shining-text,
+.chat-card__label.ob-shining-text {
   position: relative;
   display: inline-block;
   max-width: 100%;
   background: linear-gradient(
     105deg,
-    var(--wb-shimmer-text-base, color-mix(in srgb, var(--wb-text-weak, #6e7781) 50%, transparent)) 0%,
-    var(--wb-shimmer-text-base, color-mix(in srgb, var(--wb-text-weak, #6e7781) 50%, transparent)) 35%,
-    var(--wb-shimmer-text-highlight, var(--wb-text-strong, #000000)) 50%,
-    var(--wb-shimmer-text-base, color-mix(in srgb, var(--wb-text-weak, #6e7781) 50%, transparent)) 65%,
-    var(--wb-shimmer-text-base, color-mix(in srgb, var(--wb-text-weak, #6e7781) 50%, transparent)) 100%
+    var(--wb-shimmer-text-base) 0%,
+    var(--wb-shimmer-text-base) 36%,
+    var(--wb-shimmer-text-highlight) 50%,
+    var(--wb-shimmer-text-base) 64%,
+    var(--wb-shimmer-text-base) 100%
   );
-  background-size: 220% 100%;
+  background-size: 240% 100%;
   background-position: 100% 0;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: ob-shining-sweep 1.25s ease-in-out infinite alternate;
+  animation: ob-shining-sweep 1.45s ease-in-out infinite alternate;
+}
+.ob-shining-text .chat-card__verb,
+.ob-shining-text .chat-card__target {
+  display: inline;
+  color: inherit;
+  -webkit-text-fill-color: inherit;
 }
 @keyframes ob-shining-sweep {
   0% {
@@ -1625,22 +1594,24 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ob-shining-text {
+  .ob-shining-text,
+  .chat-card__label.ob-shining-text {
     animation: none;
     background: none;
     -webkit-background-clip: border-box;
     background-clip: border-box;
     -webkit-text-fill-color: currentColor;
-    color: var(--wb-text-strong, #1a1a1a);
+    color: var(--wb-text-strong);
   }
 }
-:root[data-reduce-motion="true"] .ob-shining-text {
+:root[data-reduce-motion="true"] .ob-shining-text,
+:root[data-reduce-motion="true"] .chat-card__label.ob-shining-text {
   animation: none;
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
   -webkit-text-fill-color: currentColor;
-  color: var(--wb-text-strong, #1a1a1a);
+  color: var(--wb-text-strong);
 }
 
 .msg__loading-tip {

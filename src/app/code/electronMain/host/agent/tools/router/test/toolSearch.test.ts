@@ -75,10 +75,30 @@ describe("toolSearch adaptive discovery", () => {
     expect(new Set(activeAfterFs).size).toBe(activeAfterFs.length);
     expect(activeAfterFs).not.toContain("customTool1");
 
-    // Stale eviction after > 8 turns without usage
+    // KV-cache stability: before_agent_start must NOT thrash/evict active tools mid-session.
     for (let i = 0; i < 10; i++) {
       await fake.emit("before_agent_start", {});
     }
+    expect(router.state.activatedTools.size).toBe(DOMAIN_PACKS.fs.length);
+    expect(fake.getActiveTools()).toEqual(activeAfterFs);
+
+    // Pruning happens cleanly on session_compact boundaries instead of mid-turn.
+    await fake.emit("session_compact", {});
     expect(router.state.activatedTools.size).toBe(0);
+  });
+
+  it("discovers MCP tools regardless of mcp prefix or server__tool convention", async () => {
+    const mcpCatalog: ToolInfo[] = [
+      makeTool("read", "Read file"),
+      makeTool("toolSearch", "Search tools"),
+      makeTool("mcpReadResource", "Read MCP resource"),
+      makeTool("github__create_issue", "Create GitHub issue via MCP server"),
+    ];
+    const fake = buildFakePi(mcpCatalog);
+    createRouterController(fake.pi);
+    const toolSearch = fake.getTool("toolSearch");
+    const res = (await toolSearch.execute("m1", { pack: "mcp" })) as { details: { activated: string[] } };
+    expect(res.details.activated).toContain("mcpReadResource");
+    expect(res.details.activated).toContain("github__create_issue");
   });
 });

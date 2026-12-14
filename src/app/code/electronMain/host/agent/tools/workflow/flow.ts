@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { agentPermissionBridge } from "../../../bridges/agentPermissionBridge";
+import { setWorkingMemoryFocus } from "../../context/sessionTracker";
 import { requestInteractiveQuestions } from "../../permissions/hookPermission";
 import { registerGuardedTool } from "../toolSafety";
 
@@ -146,6 +147,35 @@ export function registerWorkflowFlowTools(pi: ExtensionAPI): void {
           },
         ],
         details: { ok: true, mode },
+      };
+    },
+  });
+
+  registerGuardedTool(pi, {
+    name: "setFocus",
+    label: "Update live phase focus",
+    description:
+      "Update the real-time UI status summary shown to the user on multi-step tasks (concise 3-8 word present-participle phrase, e.g. 'Inspecting auth token refresh flow').",
+    access: "readonly",
+    parameters: {
+      type: "object",
+      properties: {
+        focus: {
+          type: "string",
+          description: "Concise present-participle phrase describing the current high-level goal",
+        },
+      },
+      required: ["focus"],
+    },
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const cwd = (ctx as { cwd?: string } | undefined)?.cwd ?? process.cwd();
+      const cleaned = setWorkingMemoryFocus(cwd, typeof params.focus === "string" ? params.focus : "");
+      if (!cleaned) {
+        throw new Error("'focus' must be a non-empty concise phrase.");
+      }
+      return {
+        content: [{ type: "text", text: `Focus updated: ${cleaned}` }],
+        details: { ok: true, focus: cleaned },
       };
     },
   });

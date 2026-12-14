@@ -47,10 +47,7 @@ import {
   ACTIVE_SESSION_STORAGE_KEY,
   STREAM_DEBUG,
   appLogger,
-  deriveTitle,
   extractMarkdownBody,
-  isPlaceholderTitle,
-  lookupSessionTitle,
 } from "./shellHelpers";
 import type { ToastOptions } from "./types";
 
@@ -128,7 +125,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       sessionsStore.getState().setCurrent(null);
       sessionStore.getState().reset();
     },
-    [sessionStore, sessionsStore, setPlaceholderView],
+    [cwdRef, init?.cwd, sessionStore, sessionsStore, setPlaceholderView, setSelectedWorkspaceCwd],
   );
 
   const handleSelectKnowledgeFromSearch = useCallback(
@@ -161,7 +158,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       const optimisticContent = content ?? [{ type: "text" as const, text }];
       sessionStore.getState().pushOptimisticUserContent(optimisticContent);
       sessionStore.getState().setStreaming(true);
-      sessionsStore.getState().upsert({ sessionId: pendingId, title: deriveTitle(text), cwd: cwdRef.current, status: "working" });
+      sessionsStore.getState().upsert({ sessionId: pendingId, title: "New Chat", cwd: cwdRef.current, status: "working" });
       const pendingExpert = usePendingExpertStore.getState().expert;
       if (pendingExpert && pendingExpert.prompt) usePendingExpertStore.getState().clear();
       try {
@@ -212,24 +209,25 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       const store = sessionStore.getState();
       const isForeground = store.sessionId === targetSessionId;
       if (isForeground ? store.streaming : store.runningSessionIds.has(targetSessionId)) return;
+      const targetCwd = currentEntry?.sessionId === targetSessionId
+        ? (currentEntry.cwd || cwdRef.current)
+        : cwdRef.current;
       try {
-        sessionsStore.getState().upsert({ sessionId: targetSessionId, status: "working" });
-        const t = lookupSessionTitle(targetSessionId);
-        if (isPlaceholderTitle(t)) {
-          const derivedTitle = deriveTitle(text);
-          sessionsStore.getState().upsert({ sessionId: targetSessionId, title: derivedTitle });
-          void piRenameSession(targetSessionId, derivedTitle, cwdRef.current).catch(() => undefined);
-        }
+        sessionsStore.getState().upsert({
+          sessionId: targetSessionId,
+          ...(targetCwd ? { cwd: targetCwd } : {}),
+          status: "working",
+        });
         if (isForeground) {
           sessionStore.getState().pushOptimisticUser(text);
           sessionStore.getState().setStreaming(true);
         } else {
           sessionStore.getState().pushOptimisticToSession(targetSessionId, [{ type: "text", text }], true);
         }
-        if (cwdRef.current) {
+        if (targetCwd) {
           void invoke("checkpoint:create", {
             sessionId: targetSessionId,
-            cwd: cwdRef.current,
+            cwd: targetCwd,
             label: text.slice(0, 60),
           }).catch(() => undefined);
         }
@@ -243,11 +241,15 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
           sessionStore.getState().setSessionError(targetSessionId, friendlyError(e));
           sessionStore.getState().setSessionStreaming(targetSessionId, false);
         }
-        sessionsStore.getState().upsert({ sessionId: targetSessionId, status: "failed" });
+        sessionsStore.getState().upsert({
+          sessionId: targetSessionId,
+          ...(targetCwd ? { cwd: targetCwd } : {}),
+          status: "failed",
+        });
         if (isElectronBridgeUnavailable(e)) notifyBridgeUnavailable();
       }
     },
-    [sessionStore, sessionsStore, notifyBridgeUnavailable, autoModelMode, cwdRef],
+    [sessionStore, sessionsStore, notifyBridgeUnavailable, autoModelMode, cwdRef, currentEntry],
   );
 
   const handleSendCurrent = useCallback(
@@ -267,24 +269,25 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       const store = sessionStore.getState();
       const isForeground = store.sessionId === targetSessionId;
       if (isForeground ? store.streaming : store.runningSessionIds.has(targetSessionId)) return;
+      const targetCwd = currentEntry?.sessionId === targetSessionId
+        ? (currentEntry.cwd || cwdRef.current)
+        : cwdRef.current;
       try {
-        sessionsStore.getState().upsert({ sessionId: targetSessionId, status: "working" });
-        const t = lookupSessionTitle(targetSessionId);
-        if (isPlaceholderTitle(t) && textPart?.text) {
-          const derivedTitle = deriveTitle(textPart.text);
-          sessionsStore.getState().upsert({ sessionId: targetSessionId, title: derivedTitle });
-          void piRenameSession(targetSessionId, derivedTitle, cwdRef.current).catch(() => undefined);
-        }
+        sessionsStore.getState().upsert({
+          sessionId: targetSessionId,
+          ...(targetCwd ? { cwd: targetCwd } : {}),
+          status: "working",
+        });
         if (isForeground) {
           sessionStore.getState().pushOptimisticUserContent(content);
           sessionStore.getState().setStreaming(true);
         } else {
           sessionStore.getState().pushOptimisticToSession(targetSessionId, content, true);
         }
-        if (cwdRef.current) {
+        if (targetCwd) {
           void invoke("checkpoint:create", {
             sessionId: targetSessionId,
-            cwd: cwdRef.current,
+            cwd: targetCwd,
             label: (textForLog || "Attachment turn").slice(0, 60),
           }).catch(() => undefined);
         }
@@ -298,11 +301,15 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
           sessionStore.getState().setSessionError(targetSessionId, friendlyError(e));
           sessionStore.getState().setSessionStreaming(targetSessionId, false);
         }
-        sessionsStore.getState().upsert({ sessionId: targetSessionId, status: "failed" });
+        sessionsStore.getState().upsert({
+          sessionId: targetSessionId,
+          ...(targetCwd ? { cwd: targetCwd } : {}),
+          status: "failed",
+        });
         if (isElectronBridgeUnavailable(e)) notifyBridgeUnavailable();
       }
     },
-    [sessionStore, sessionsStore, notifyBridgeUnavailable, autoModelMode, cwdRef],
+    [sessionStore, sessionsStore, notifyBridgeUnavailable, autoModelMode, cwdRef, currentEntry],
   );
 
   const handleSendContent = useCallback(
@@ -420,8 +427,8 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
         const selectedCwd = created?.workspace?.cwd ?? created?.workspace?.path ?? newCwd;
         cwdRef.current = selectedCwd;
         setSelectedWorkspaceCwd(selectedCwd);
-        setInit((previous) => (previous ? { ...previous, cwd: selectedCwd } : previous));
-        sessionsStore.getState().setHomeCwd(selectedCwd);
+        // Never overwrite init.cwd or sessionsStore.homeCwd with a selected repo —
+        // homeCwd identifies neutral repo-less ("No Repo") sessions only.
         sessionsStore.getState().setExpanded(selectedCwd, true);
         void folderTrustIsTrusted(selectedCwd)
           .then((trusted) => {
@@ -487,6 +494,15 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
   const handleSelectSession = useCallback(
     async (sessionId: string, sessionCwd?: string) => {
       setPlaceholderView(null);
+      if (sessionCwd && sessionCwd.trim()) {
+        const neutralNorm = (init?.cwd ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+        const nextNorm = sessionCwd.trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+        if (nextNorm && nextNorm !== neutralNorm) {
+          cwdRef.current = sessionCwd;
+          setSelectedWorkspaceCwd(sessionCwd);
+          sessionsStore.getState().setExpanded(sessionCwd, true);
+        }
+      }
       useSplitPaneStore.getState().syncExternalSession(sessionId);
       sessionsStore.getState().setCurrent(sessionId);
       const isLiveRunning = sessionStore.getState().runningSessionIds.has(sessionId);
@@ -514,7 +530,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
         sessionStore.getState().setHistoryLoading(sessionId, false);
       }
     },
-    [sessionStore, sessionsStore, setPlaceholderView],
+    [cwdRef, init?.cwd, sessionStore, sessionsStore, setPlaceholderView, setSelectedWorkspaceCwd],
   );
 
   const handleRewound = useCallback(async () => {
@@ -571,7 +587,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       const { pendingId, promise } = optimisticSession.ensureNewSession(cwd);
       sessionStore.getState().pushOptimisticUser(body);
       sessionStore.getState().setStreaming(true);
-      sessionsStore.getState().upsert({ sessionId: pendingId, title: agent ? agent.name : deriveTitle(prompt), cwd, status: "working" });
+      sessionsStore.getState().upsert({ sessionId: pendingId, title: agent ? agent.name : "New Chat", cwd, status: "working" });
       try {
         await newSessionFlow({ pendingId, promise, text: body, cwd, autoModelMode, flowDeps: { awaitPendingNewSession: optimisticSession.awaitPendingNewSession } });
       } catch (e) {
@@ -616,7 +632,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       const project = useProjectsStore.getState().projects.find((p) => p.id === projectId);
       if (!project) return;
       const cwd = project.cwd || cwdRef.current;
-      const title = message ? deriveTitle(message) : localize("project.chatTitle", "{0} Chat", project.name);
+      const title = localize("project.chatTitle", "{0} Chat", project.name);
       setPlaceholderView(null);
       const { pendingId, promise } = optimisticSession.ensureNewSession(cwd);
       sessionStore.getState().setStreaming(true);

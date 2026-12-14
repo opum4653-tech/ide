@@ -29,12 +29,87 @@ interface CircuitEntry {
 const CONTEXT_OVERFLOW_EXTRA_RE =
   /(request\s+entity\s+too\s+large|exceeds\s+(?:the\s+)?(?:model|token)\s+limit|\b413\b)/i;
 
-const TRANSIENT_PROVIDER_EXTRA_RE = /(bad\s+gateway|capacity\s+exceeded)/i;
+// Malformed tool-use/tool-result history patterns (OpenHands SDK classifier parity) trigger
+// emergency compaction recovery once rather than fatally bricking the session.
+const MALFORMED_HISTORY_RE =
+  /(messages\s+with\s+role\s+['"]tool['"]\s+must\s+be\s+a\s+response|tool_use\s+ids\s+were\s+found\s+without|must\s+be\s+followed\s+by\s+tool\s+messages\s+responding\s+to\s+each)/i;
+
+const TRANSIENT_PROVIDER_EXTRA_RE =
+  /(bad\s+gateway|capacity\s+exceeded|service\s+(?:is\s+)?(?:currently\s+)?busy|try\s+again\s+in\s+a\s+moment|unable\s+to\s+get\s+json\s+response|upstream\s+connect\s+error|remote\s+protocol\s+error)/i;
 
 const ABORT_ERROR_RE = /\b(aborted|abortError|operation\s+aborted|user\s+aborted)\b/i;
 
 export const DEFAULT_FAILOVER_THRESHOLD = 2;
 export const DEFAULT_FAILOVER_COOLDOWN_MS = 60_000;
+export const MAX_RETRY_AFTER_WAIT_MS = 60_000;
+
+function readHeaderValueCaseInsensitive(headers: unknown, name: string): string | undefined {
+  if (!headers || typeof headers !== "object") return undefined;
+  const want = name.toLowerCase();
+  const maybeHeaders = headers as { get?: (key: string) => string | null | undefined };
+  if (typeof maybeHeaders.get === "function") {
+    const val = maybeHeaders.get(name) ?? maybeHeaders.get(want);
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  for (const [k, v] of Object.entries(headers as Record<string, unknown>)) {
+    if (k.toLowerCase() !== want) continue;
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (Array.isArray(v) && typeof v[0] === "string" && v[0].trim()) return v[0].trim();
+  }
+  return undefined;
+}
+
+/**
+ * Parses `Retry-After` / `retry-after-ms` HTTP headers or error-message hints
+ * (adapted from OpenHands SDK `retry_after.py`), clamped safely between `0` and `maxWaitMs`.
+ */
+export function parseRetryAfterMs(
+  error: unknown,
+  nowMs = Date.now(),
+  maxWaitMs = MAX_RETRY_AFTER_WAIT_MS,
+): number {
+  const errObj = error && typeof error === "object" ? (error as Record<string, unknown>) : undefined;
+  const respObj = errObj?.response && typeof errObj.response === "object"
+    ? (errObj.response as Record<string, unknown>)
+    : undefined;
+  const headerContainers = [errObj?.headers, respObj?.headers];
+
+  for (const container of headerContainers) {
+    const retryMsRaw = readHeaderValueCaseInsensitive(container, "retry-after-ms");
+    if (retryMsRaw) {
+      const ms = Number(retryMsRaw);
+      if (Number.isFinite(ms) && ms > 0) {
+        return Math.min(maxWaitMs, Math.ceil(ms));
+      }
+    }
+    const retryAfterRaw = readHeaderValueCaseInsensitive(container, "retry-after");
+    if (retryAfterRaw) {
+      const seconds = Number(retryAfterRaw);
+      if (Number.isFinite(seconds) && seconds > 0) {
+        return Math.min(maxWaitMs, Math.ceil(seconds * 1000));
+      }
+      const dateMs = Date.parse(retryAfterRaw);
+      if (Number.isFinite(dateMs)) {
+        const delta = dateMs - nowMs;
+        if (delta > 0) return Math.min(maxWaitMs, Math.ceil(delta));
+      }
+    }
+  }
+
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const match =
+    /\bretry[- ]after(?:-ms)?[:=\s]+(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec|seconds?)?\b/i.exec(message) ??
+    /\btry\s+again\s+in\s+(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec|seconds?)\b/i.exec(message);
+  if (match) {
+    const amount = Number(match[1]);
+    if (Number.isFinite(amount) && amount > 0) {
+      const unit = (match[2] ?? "s").toLowerCase();
+      const rawMs = unit.startsWith("ms") || unit.startsWith("millisecond") ? amount : amount * 1000;
+      return Math.min(maxWaitMs, Math.ceil(rawMs));
+    }
+  }
+  return 0;
+}
 
 export function classifyPromptFailure(error: unknown): PromptFailureCategory {
   if (error && typeof error === "object" && "name" in error && (error as { name?: unknown }).name === "AbortError") {
@@ -44,7 +119,8 @@ export function classifyPromptFailure(error: unknown): PromptFailureCategory {
   if (ABORT_ERROR_RE.test(message)) return "abort";
   if (
     getOverflowPatterns().some((pattern) => pattern.test(message)) ||
-    CONTEXT_OVERFLOW_EXTRA_RE.test(message)
+    CONTEXT_OVERFLOW_EXTRA_RE.test(message) ||
+    MALFORMED_HISTORY_RE.test(message)
   ) {
     return "context_overflow";
   }
@@ -242,8 +318,36 @@ export interface RunWithSelfHealingOptions<T> {
   metaMap?: Record<string, ProviderMetaEntry>;
   enforcePolicy?: (qualifiedModelId: string) => Promise<void>;
   execute: () => Promise<T>;
+  maxSameModelRetries?: number;
+  retryBaseDelayMs?: number;
   onCompactionRecovery?: (info: { reason: string }) => void;
+  onTransientRetry?: (info: {
+    modelId: string;
+    attempt: number;
+    maxAttempts: number;
+    delayMs: number;
+    reason: string;
+  }) => void;
   onModelFailover?: (info: { fromModelId: string; toModelId: string; model: Model<any>; reason: string }) => void;
+}
+
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolvePromise, rejectPromise) => {
+    if (signal?.aborted) {
+      rejectPromise(Object.assign(new Error("Operation aborted"), { name: "AbortError" }));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      rejectPromise(Object.assign(new Error("Operation aborted"), { name: "AbortError" }));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolvePromise();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>): Promise<T> {
@@ -251,6 +355,9 @@ export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>):
   const attemptedModels = new Set<string>();
   let compactedOnce = false;
   let failoverUsed = false;
+  let sameModelRetries = 0;
+  const maxSameModelRetries = Math.max(0, opts.maxSameModelRetries ?? 2);
+  const retryBaseDelayMs = Math.max(0, opts.retryBaseDelayMs ?? 1_500);
 
   for (;;) {
     if (opts.signal?.aborted) {
@@ -304,6 +411,25 @@ export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>):
             });
             continue;
           }
+        }
+        // Aligned with OpenCode's ModelRetry: when no backup failover candidate is configured or
+        // available, retry transient failures on the active model with bounded exponential backoff.
+        if (sameModelRetries < maxSameModelRetries) {
+          sameModelRetries += 1;
+          const jitter = Math.floor(Math.random() * Math.min(400, Math.max(1, retryBaseDelayMs * 0.2)));
+          const backoffMs = retryBaseDelayMs * 2 ** (sameModelRetries - 1) + jitter;
+          const retryAfterMs = parseRetryAfterMs(error);
+          const delayMs = Math.max(backoffMs, retryAfterMs);
+          const reason = error instanceof Error ? error.message : String(error);
+          opts.onTransientRetry?.({
+            modelId: activeId,
+            attempt: sameModelRetries,
+            maxAttempts: maxSameModelRetries,
+            delayMs,
+            reason,
+          });
+          await abortableSleep(delayMs, opts.signal);
+          continue;
         }
       }
 

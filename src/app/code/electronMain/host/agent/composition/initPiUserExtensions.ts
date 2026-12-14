@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app } from "electron";
@@ -54,7 +54,13 @@ export async function initPiUserExtensions(
   const { state, cwd, emitPluginEvent } = deps;
 
   const bridgePaths = await collectBridgeExtensionPaths();
-  const loadPaths = [...new Set([...state.profilePiPackagePaths, ...bridgePaths])].filter((entry) => existsSync(entry));
+  const localDropDir = join(app.getPath("userData"), "extensions");
+  const localDropPaths = existsSync(localDropDir)
+    ? readdirSync(localDropDir, { withFileTypes: true })
+        .filter((e) => e.isFile() && /\.(ts|js|mjs)$/i.test(e.name))
+        .map((e) => join(localDropDir, e.name))
+    : [];
+  const loadPaths = [...new Set([...state.profilePiPackagePaths, ...bridgePaths, ...localDropPaths])].filter((entry) => existsSync(entry));
 
   if (loadPaths.length === 0) {
     return { loaded: 0, failed: 0, failedIds: [] };

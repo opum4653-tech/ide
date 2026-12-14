@@ -5,6 +5,7 @@
 
 import { create } from "zustand";
 import type { Plan, ToolCallContent } from "@app/shared-types";
+import type { CriticGateVerdict } from "@app/platform-agent/common";
 import {
   INITIAL_STREAMING_STATE,
   streamReducer,
@@ -39,6 +40,12 @@ export interface ChatMessage {
   outputTokens?: number;
 
   inputTokens?: number;
+
+  criticVerdict?: CriticGateVerdict;
+
+  activeFocus?: string;
+
+  compactionNotice?: { tokensBefore?: number; tokensAfter?: number; reason?: string };
 }
 
 export interface MessageError {
@@ -73,6 +80,8 @@ export interface ToolCallView {
   startedAt?: number;
 
   completedAt?: number;
+
+  durationMs?: number;
 }
 
 interface UiSessionState {
@@ -162,6 +171,12 @@ interface UiSessionActions {
   bumpArtifacts: () => void;
 
   finishStreamingMessage: (meta?: { modelId?: string; outputTokens?: number; inputTokens?: number }) => void;
+
+  attachCriticVerdict: (sessionId: string, verdict: CriticGateVerdict) => void;
+
+  setLiveFocus: (sessionId: string, focus: string) => void;
+
+  attachCompactionNotice: (sessionId: string, notice: { tokensBefore?: number; tokensAfter?: number; reason?: string }) => void;
 
   abandonStreamingMessage: (reason: string, error?: MessageError) => void;
 
@@ -934,32 +949,84 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
       if (typeof meta?.inputTokens === "number" && meta.inputTokens > 0) {
         extra.inputTokens = meta.inputTokens;
       }
+      const nextMessages = s.messages.map((m) =>
+        m.id === target.id
+          ? {
+              ...m,
+              parts: m.parts.map((part) =>
+                part.kind === "tool_call" && part.toolCall.status === "in_progress"
+                  ? {
+                      ...part,
+                      toolCall: {
+                        ...part.toolCall,
+                        status: "completed" as const,
+                        partial: false,
+                        completedAt: part.toolCall.completedAt ?? completedAt,
+                      },
+                    }
+                  : part,
+              ),
+              complete: true,
+              completedAt,
+              activeFocus: undefined,
+              ...extra,
+            }
+          : m,
+      );
       return {
-        messages: s.messages.map((m) =>
-          m.id === target.id
-            ? {
-                ...m,
-                parts: m.parts.map((part) =>
-                  part.kind === "tool_call" && part.toolCall.status === "in_progress"
-                    ? {
-                        ...part,
-                        toolCall: {
-                          ...part.toolCall,
-                          status: "completed",
-                          partial: false,
-                          completedAt: part.toolCall.completedAt ?? completedAt,
-                        },
-                      }
-                    : part,
-                ),
-                complete: true,
-                completedAt,
-                ...extra,
-              }
-            : m,
-        ),
+        messages: nextMessages,
         ...finalizeIdleStreamPatch(s),
       };
+    });
+  },
+
+  attachCriticVerdict: (targetSessionId, verdict) => {
+    set((s) => {
+      if (targetSessionId && s.sessionId && targetSessionId !== s.sessionId) {
+        return s;
+      }
+      const next = [...s.messages];
+      for (let i = next.length - 1; i >= 0; i--) {
+        if (next[i]?.role === "assistant") {
+          next[i] = { ...next[i]!, criticVerdict: verdict };
+          return { messages: next };
+        }
+      }
+      return s;
+    });
+  },
+
+  attachCompactionNotice: (targetSessionId, notice) => {
+    set((s) => {
+      if (targetSessionId && s.sessionId && targetSessionId !== s.sessionId) {
+        return s;
+      }
+      const next = [...s.messages];
+      for (let i = next.length - 1; i >= 0; i--) {
+        if (next[i]?.role === "assistant") {
+          next[i] = { ...next[i]!, compactionNotice: notice };
+          return { messages: next };
+        }
+      }
+      return s;
+    });
+  },
+
+  setLiveFocus: (targetSessionId, focus) => {
+    const cleaned = focus.replace(/\s+/g, " ").trim();
+    if (!cleaned) return;
+    set((s) => {
+      if (targetSessionId && s.sessionId && targetSessionId !== s.sessionId) {
+        return s;
+      }
+      const next = [...s.messages];
+      for (let i = next.length - 1; i >= 0; i--) {
+        if (next[i]?.role === "assistant" && !next[i]?.complete) {
+          next[i] = { ...next[i]!, activeFocus: cleaned };
+          return { messages: next };
+        }
+      }
+      return s;
     });
   },
 
@@ -1192,7 +1259,14 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
           (p) => p.kind === "tool_call" && p.toolCall.toolCallId === tc.toolCallId,
         );
         const rawUpdate = tc as ToolCallView & {
-          update?: { partial?: boolean; partialResult?: unknown; rawInput?: unknown };
+          update?: {
+            partial?: boolean;
+            partialResult?: unknown;
+            rawInput?: unknown;
+            startedAt?: number;
+            completedAt?: number;
+            durationMs?: number;
+          };
         };
         const newParts = target.parts.slice();
         if (existingPartIdx >= 0) {
@@ -1219,6 +1293,24 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
             prevTc.completedAt === undefined;
           const isPartial = rawUpdate.update?.partial ?? tc.partial;
           const partialResult = rawUpdate.update?.partialResult ?? tc.partialResult;
+          const startedAtUpdate =
+            typeof rawUpdate.update?.startedAt === "number"
+              ? rawUpdate.update.startedAt
+              : typeof tc.startedAt === "number"
+                ? tc.startedAt
+                : undefined;
+          const completedAtUpdate =
+            typeof rawUpdate.update?.completedAt === "number"
+              ? rawUpdate.update.completedAt
+              : typeof tc.completedAt === "number"
+                ? tc.completedAt
+                : undefined;
+          const durationMsUpdate =
+            typeof rawUpdate.update?.durationMs === "number"
+              ? rawUpdate.update.durationMs
+              : typeof tc.durationMs === "number"
+                ? tc.durationMs
+                : undefined;
           newParts[existingPartIdx] = {
             kind: "tool_call",
             toolCall: {
@@ -1227,10 +1319,18 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
               kind: tc.kind || prevTc.kind,
               status: prevTc.status !== "in_progress" ? prevTc.status : nextStatus,
               content: nextContent,
+              ...(startedAtUpdate !== undefined && (nextStatus === "in_progress" || prevTc.startedAt === undefined)
+                ? { startedAt: startedAtUpdate }
+                : {}),
               ...(hasRawInput ? { rawInput: nextRawInput } : {}),
               ...(isPartial !== undefined ? { partial: isPartial } : {}),
               ...(partialResult !== undefined ? { partialResult } : {}),
-              ...(isTerminal ? { completedAt: Date.now(), partial: false } : {}),
+              ...(isTerminal
+                ? { completedAt: completedAtUpdate ?? Date.now(), partial: false }
+                : completedAtUpdate !== undefined
+                  ? { completedAt: completedAtUpdate }
+                  : {}),
+              ...(durationMsUpdate !== undefined ? { durationMs: durationMsUpdate } : {}),
             },
           };
         } else {
@@ -1243,7 +1343,17 @@ export const useSessionStore = create<UiSessionState & UiSessionActions>((set, g
               status: tc.status || "in_progress",
               content: Array.isArray(tc.content) ? tc.content : [],
               ...(tc.rawInput !== undefined ? { rawInput: tc.rawInput } : {}),
-              startedAt: tc.startedAt ?? Date.now(),
+              startedAt: tc.startedAt ?? rawUpdate.update?.startedAt ?? Date.now(),
+              ...(typeof tc.completedAt === "number"
+                ? { completedAt: tc.completedAt }
+                : typeof rawUpdate.update?.completedAt === "number"
+                  ? { completedAt: rawUpdate.update.completedAt }
+                  : {}),
+              ...(typeof tc.durationMs === "number"
+                ? { durationMs: tc.durationMs }
+                : typeof rawUpdate.update?.durationMs === "number"
+                  ? { durationMs: rawUpdate.update.durationMs }
+                  : {}),
             },
           });
         }

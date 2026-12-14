@@ -43,49 +43,49 @@ function extractToolCalls(msg: unknown): ToolCallRef[] {
   return refs;
 }
 
-function extractResolvedToolCallIds(messages: readonly AgentMessage[]): Set<string> {
-  const resolved = new Set<string>();
-  for (const msg of messages) {
-    if (!msg || typeof msg !== "object") continue;
-    const obj = msg as { role?: unknown; toolCallId?: unknown; tool_call_id?: unknown; content?: unknown };
-    if (obj.role === "toolResult" || obj.role === "tool") {
-      if (typeof obj.toolCallId === "string" && obj.toolCallId) resolved.add(obj.toolCallId);
-      if (typeof obj.tool_call_id === "string" && obj.tool_call_id) resolved.add(obj.tool_call_id);
-    }
-    if (Array.isArray(obj.content)) {
-      for (const part of obj.content) {
-        if (part && typeof part === "object") {
-          const p = part as { type?: unknown; toolCallId?: unknown; tool_use_id?: unknown };
-          if ((p.type === "toolResult" || p.type === "tool_result")) {
-            if (typeof p.toolCallId === "string" && p.toolCallId) resolved.add(p.toolCallId);
-            if (typeof p.tool_use_id === "string" && p.tool_use_id) resolved.add(p.tool_use_id);
-          }
-        }
+function extractInlineToolResultIds(msg: unknown): string[] {
+  if (!msg || typeof msg !== "object") return [];
+  const obj = msg as { role?: unknown; content?: unknown };
+  if (!Array.isArray(obj.content)) return [];
+  const ids: string[] = [];
+  for (const part of obj.content) {
+    if (part && typeof part === "object") {
+      const p = part as { type?: unknown; toolCallId?: unknown; tool_use_id?: unknown };
+      if (p.type === "toolResult" || p.type === "tool_result") {
+        if (typeof p.toolCallId === "string" && p.toolCallId) ids.push(p.toolCallId);
+        if (typeof p.tool_use_id === "string" && p.tool_use_id) ids.push(p.tool_use_id);
       }
     }
   }
-  return resolved;
+  return ids;
 }
 
+function getStandaloneToolResultId(msg: unknown): string | undefined {
+  if (!msg || typeof msg !== "object") return undefined;
+  const obj = msg as { role?: unknown; toolCallId?: unknown; tool_call_id?: unknown };
+  if (obj.role !== "toolResult" && obj.role !== "tool") return undefined;
+  if (typeof obj.toolCallId === "string" && obj.toolCallId) return obj.toolCallId;
+  if (typeof obj.tool_call_id === "string" && obj.tool_call_id) return obj.tool_call_id;
+  return "";
+}
+
+/**
+ * Enforces strict OpenAI / DeepSeek / Anthropic tool-call adjacency:
+ * 1. Every `assistant` tool call must be matched immediately by a `toolResult` before any non-tool turn.
+ * 2. Orphaned or duplicate standalone `toolResult`/`tool` messages without an active preceding tool call
+ *    are stripped so providers never reject the request with 400 malformed conversation history.
+ */
 export function repairDanglingToolCalls(messages: readonly AgentMessage[]): {
   messages: AgentMessage[];
   repairedCount: number;
 } {
-  const resolved = extractResolvedToolCallIds(messages);
   const patched: AgentMessage[] = [];
+  let pendingCalls: ToolCallRef[] = [];
   let repairedCount = 0;
 
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i]!;
-    patched.push(msg);
-
-    const calls = extractToolCalls(msg);
-    if (calls.length === 0) continue;
-
-    // Only repair calls that lack a matching toolResult anywhere later in history
-    for (const call of calls) {
-      if (resolved.has(call.id)) continue;
-      resolved.add(call.id);
+  const flushPendingAsInterrupted = () => {
+    if (pendingCalls.length === 0) return;
+    for (const call of pendingCalls) {
       repairedCount += 1;
       patched.push({
         role: "toolResult",
@@ -96,8 +96,44 @@ export function repairDanglingToolCalls(messages: readonly AgentMessage[]): {
         timestamp: Date.now(),
       } as unknown as AgentMessage);
     }
+    pendingCalls = [];
+  };
+
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i]!;
+    const standaloneResultId = getStandaloneToolResultId(msg);
+
+    if (standaloneResultId !== undefined) {
+      const idx = standaloneResultId ? pendingCalls.findIndex((c) => c.id === standaloneResultId) : -1;
+      if (idx === -1) {
+        // Orphaned or duplicate toolResult without a preceding unresolved assistant toolCall.
+        repairedCount += 1;
+        continue;
+      }
+      pendingCalls.splice(idx, 1);
+      patched.push(msg);
+      continue;
+    }
+
+    const inlineIds = extractInlineToolResultIds(msg);
+    if (inlineIds.length > 0 && pendingCalls.length > 0) {
+      const matchedInline = new Set(inlineIds);
+      pendingCalls = pendingCalls.filter((c) => !matchedInline.has(c.id));
+      patched.push(msg);
+      continue;
+    }
+
+    // Any non-tool-result message closes the previous assistant tool-call window.
+    flushPendingAsInterrupted();
+    patched.push(msg);
+
+    const calls = extractToolCalls(msg);
+    if (calls.length > 0) {
+      pendingCalls = [...calls];
+    }
   }
 
+  flushPendingAsInterrupted();
   return { messages: repairedCount > 0 ? patched : [...messages], repairedCount };
 }
 

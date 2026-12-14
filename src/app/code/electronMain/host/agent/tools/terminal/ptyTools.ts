@@ -14,6 +14,7 @@ import {
   spawnManagedTerminal,
 } from "./ptyStore";
 import { detectInteractivePromptStall, distillTerminalOutput } from "./outputDistiller";
+import { checkForegroundTimeoutPolicy } from "./timeoutPolicy";
 
 function formatCapturedOutput(raw: string, exited: boolean, maxChars: number): {
   text: string;
@@ -32,7 +33,10 @@ export function registerPtyTools(pi: ExtensionAPI, baseCwd: string): void {
   registerGuardedTool(pi, {
     name: "ptySpawn",
     label: "Spawn interactive terminal",
-    description: "Spawn a persistent interactive shell/PTY session that stays alive across turns.",
+    description:
+      process.platform === "win32"
+        ? "Spawn a persistent interactive PowerShell/PTY session that stays alive across turns (use ';' to chain commands and $env:VAR for environment variables)."
+        : "Spawn a persistent interactive shell/PTY session that stays alive across turns (use '&&' or ';' cleanly; avoid 'set -euo pipefail').",
     access: "exec",
     parameters: {
       type: "object",
@@ -80,9 +84,16 @@ export function registerPtyTools(pi: ExtensionAPI, baseCwd: string): void {
       const entry = getManagedTerminal(id);
       if (!entry) throw new Error(`Terminal session not found: ${id}`);
       const raw = String(params.input);
+      const waitMs = Math.max(0, Math.min(10_000, Number(params.waitMs ?? 350)));
+      const policyRejection = checkForegroundTimeoutPolicy({
+        command: raw,
+        timeoutSeconds: waitMs / 1000,
+      });
+      if (policyRejection) {
+        throw new Error(policyRejection);
+      }
       const appendNewline = params.appendNewline === undefined ? true : Boolean(params.appendNewline);
       entry.write(appendNewline && !raw.endsWith("\n") && !raw.endsWith("\r") ? `${raw}\r\n` : raw);
-      const waitMs = Math.max(0, Math.min(10_000, Number(params.waitMs ?? 350)));
       if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
       const { text: tail, stall } = formatCapturedOutput(entry.buffer, entry.exited, 8_000);
       return {

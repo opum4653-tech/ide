@@ -17,6 +17,8 @@ import {
 import { ProcessorRunner } from "./processorRunner";
 import type { BrainProcessor, ProcessorContext } from "./processorTypes";
 import { TripWireRetryTracker } from "./tripWire";
+import { runDeclarativeHooks, type DeclarativeHookOutcome } from "../../permissions/declarativeHooks";
+import { clearPendingBrainContinuation, markPendingBrainContinuation } from "../../composition/pendingContinuation";
 
 export interface BrainRuntimeHooks {
   onBeforeAgentStart?: (ctx: {
@@ -55,6 +57,15 @@ function resolveSessionId(ctx: unknown): string {
 function resolveCwd(ctx: unknown, fallback: string): string {
   const rec = ctx as { cwd?: string } | undefined;
   return rec?.cwd && typeof rec.cwd === "string" ? rec.cwd : fallback;
+}
+
+function hasFailedOrAbortedTail(messages: readonly AgentMessage[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i] as { role?: unknown; stopReason?: unknown } | undefined;
+    if (msg?.role !== "assistant") continue;
+    return msg.stopReason === "error" || msg.stopReason === "aborted";
+  }
+  return false;
 }
 
 function extractTextFromMessages(messages: readonly AgentMessage[]): string {
@@ -203,6 +214,17 @@ function attachBrainPipelineToPi(
         ? event.prompt
         : "";
     const baseCtx = await buildCtx(sessionId, cwd, s.state, s.runId);
+    const declPromptHook = await runDeclarativeHooks({
+      eventType: "UserPromptSubmit",
+      sessionId,
+      cwd,
+      message: promptText,
+    }).catch((): DeclarativeHookOutcome => ({ allowed: true, outputs: [] }));
+    if (!declPromptHook.allowed) {
+      return {
+        systemPrompt: `${event.systemPrompt}\n\n[Hook Notice]: ${declPromptHook.blockedReason ?? "Prompt blocked by declarative hook."}`,
+      };
+    }
     const span = beginTraceSpan("brain.pipeline.input", resolveTraceContext(sessionId, { runId: s.runId }));
     const outcome = await deps.runner.runProcessInput(baseCtx, {
       systemPrompt: event.systemPrompt,
@@ -227,6 +249,36 @@ function attachBrainPipelineToPi(
       nextSystemPrompt = hookRes.systemPrompt;
     }
     return nextSystemPrompt !== event.systemPrompt ? { systemPrompt: nextSystemPrompt } : undefined;
+  });
+
+  pi.on("tool_call", async (event, ctx) => {
+    const sessionId = resolveSessionId(ctx);
+    const cwd = resolveCwd(ctx, baseCwd);
+    const toolName = String((event as { toolName?: unknown }).toolName ?? "");
+    const rawInput = (event as { input?: Record<string, unknown> }).input;
+    const res = await runDeclarativeHooks({
+      eventType: "PreToolUse",
+      sessionId,
+      cwd,
+      toolName,
+      toolInput: rawInput,
+    }).catch((): DeclarativeHookOutcome => ({ allowed: true, outputs: [] }));
+    if (!res.allowed) {
+      return { block: true, reason: res.blockedReason ?? `Blocked by PreToolUse hook (${toolName})` };
+    }
+    return undefined;
+  });
+
+  pi.on("tool_execution_end", async (event, ctx) => {
+    const sessionId = resolveSessionId(ctx);
+    const cwd = resolveCwd(ctx, baseCwd);
+    const toolName = String((event as { toolName?: unknown }).toolName ?? "");
+    await runDeclarativeHooks({
+      eventType: "PostToolUse",
+      sessionId,
+      cwd,
+      toolName,
+    }).catch(() => undefined);
   });
 
   pi.on("context", async (event, ctx) => {
@@ -297,19 +349,33 @@ function attachBrainPipelineToPi(
     }
   });
 
-  pi.on("agent_settled", async (_event, ctx) => {
+  pi.on("agent_settled", async (event, ctx) => {
     const sessionId = resolveSessionId(ctx);
     const cwd = resolveCwd(ctx, baseCwd);
     const s = deps.ensureSessionState(sessionId);
     const triggerFollowUp = async (text: string): Promise<void> => {
-      if (deps.dispatchFollowUp) {
-        await deps.dispatchFollowUp(sessionId, text);
-      } else if (typeof pi.sendUserMessage === "function") {
-        pi.sendUserMessage(text, { deliverAs: "followUp" });
+      markPendingBrainContinuation(sessionId);
+      try {
+        if (deps.dispatchFollowUp) {
+          await deps.dispatchFollowUp(sessionId, text);
+        } else if (typeof pi.sendUserMessage === "function") {
+          pi.sendUserMessage(text, { deliverAs: "followUp" });
+        }
+      } catch (err) {
+        clearPendingBrainContinuation(sessionId);
+        throw err;
       }
     };
 
     try {
+      const turnAborted =
+        Boolean((event as { aborted?: unknown } | undefined)?.aborted) ||
+        hasFailedOrAbortedTail(s.messages);
+      if (turnAborted) {
+        s.pendingRetryReason = undefined;
+        return;
+      }
+
       if (s.pendingRetryReason) {
         const reason = s.pendingRetryReason;
         s.pendingRetryReason = undefined;
@@ -326,6 +392,12 @@ function attachBrainPipelineToPi(
         messages: s.messages,
         triggerFollowUp,
       });
+      await runDeclarativeHooks({
+        eventType: "Stop",
+        sessionId,
+        cwd,
+        message: extractTextFromMessages(s.messages).slice(0, 1000),
+      }).catch(() => undefined);
     } finally {
       // Turn duration = agent_start -> agent_settled for this run.
       s.turnSpan?.end();

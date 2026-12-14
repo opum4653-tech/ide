@@ -44,16 +44,28 @@ export function scrubSecretsFromText(input: string, extraPatterns?: readonly str
   return { text, redactedCount };
 }
 
-export function scrubSecretsFromValue(value: unknown, customPatterns?: readonly string[]): { value: unknown; redactedCount: number } {
+export function scrubSecretsFromValue(
+  value: unknown,
+  customPatterns?: readonly string[],
+  options: { preserveDataUrls?: boolean; seen?: WeakSet<object> } = {},
+): { value: unknown; redactedCount: number } {
+  const preserveDataUrls = options.preserveDataUrls !== false;
+  const seen = options.seen ?? new WeakSet<object>();
+
   if (typeof value === "string") {
+    if (preserveDataUrls && value.startsWith("data:") && value.includes(";base64,")) {
+      return { value, redactedCount: 0 };
+    }
     const res = scrubSecretsFromText(value, customPatterns);
     return { value: res.text, redactedCount: res.redactedCount };
   }
   if (Array.isArray(value)) {
+    if (seen.has(value)) return { value, redactedCount: 0 };
+    seen.add(value);
     let total = 0;
     let changed = false;
     const next = value.map((item) => {
-      const res = scrubSecretsFromValue(item, customPatterns);
+      const res = scrubSecretsFromValue(item, customPatterns, { preserveDataUrls, seen });
       if (res.redactedCount > 0) {
         total += res.redactedCount;
         changed = true;
@@ -63,21 +75,22 @@ export function scrubSecretsFromValue(value: unknown, customPatterns?: readonly 
     return { value: changed ? next : value, redactedCount: total };
   }
   if (value && typeof value === "object") {
+    if (seen.has(value)) return { value, redactedCount: 0 };
+    seen.add(value);
     const obj = value as Record<string, unknown>;
     let total = 0;
     let changed = false;
-    const next: Record<string, unknown> = { ...obj };
-    for (const key of ["text", "content", "prompt", "systemPrompt", "thinking"]) {
-      if (key in obj && obj[key] !== undefined) {
-        const res = scrubSecretsFromValue(obj[key], customPatterns);
-        if (res.redactedCount > 0) {
-          next[key] = res.value;
-          total += res.redactedCount;
-          changed = true;
-        }
+    const next: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(obj)) {
+      if (entry === undefined) continue;
+      const res = scrubSecretsFromValue(entry, customPatterns, { preserveDataUrls, seen });
+      next[key] = res.value;
+      if (res.redactedCount > 0) {
+        total += res.redactedCount;
+        changed = true;
       }
     }
-    return { value: changed ? next : value, redactedCount: total };
+    return { value: changed ? { ...obj, ...next } : value, redactedCount: total };
   }
   return { value, redactedCount: 0 };
 }

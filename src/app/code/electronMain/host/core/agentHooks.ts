@@ -14,7 +14,7 @@ import {
 } from "@app/plugin-host";
 import {
   extractTargetPathFromToolRequest,
-  getExecutionScope,
+  getSessionExecutionScope,
 } from "./executionScope";
 import { getAgentRuntimeConfig } from "../agent/mainAgent/core/agentRuntimeConfig";
 import { evaluateRuntimeToolPolicy } from "../agent/mainAgent/core/agentRuntimePolicy";
@@ -383,7 +383,7 @@ export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeCon
         return { block: true, reason: policy.reason };
       }
 
-      if (policy.action === "ask" || (getExecutionScope() === "ask" && policy.action !== "allow")) {
+      if (policy.action === "ask" || (getSessionExecutionScope(ctxInfo.sessionId) === "ask" && policy.action !== "allow")) {
         const needsPermission = policy.action === "ask" || !isToolReadonly(event.toolName) || Boolean(targetPath);
         if (needsPermission) {
           if (!options.confirm || !context.hasUI) {

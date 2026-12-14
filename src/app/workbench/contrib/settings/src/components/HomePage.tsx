@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Compass, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { ArrowUpRight, FolderGit2, Layers, Sparkles, Terminal } from "lucide-react";
 import { Composer } from "@app/ui-conversation";
 import { RendererSlotView, type ModelOption, type ThinkingLevel } from "@app/ui-workbench";
 import type { AgentEntry } from "@app/shared-types";
@@ -21,6 +21,7 @@ import {
 } from "@app/ui-contract/pi-client";
 import { useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
 import { useHomePageController } from "../controller/homeController";
+import { HandoffModal } from "./HandoffModal";
 
 export function HomePage({
   onSend,
@@ -62,7 +63,9 @@ export function HomePage({
   const {
     mode,
     interactionMode,
-    suggestions,
+    handoffs,
+    selectedHandoff,
+    setSelectedHandoff,
     fillComposer,
     homeDraft,
     draftKey,
@@ -79,6 +82,7 @@ export function HomePage({
     }
     onSend(text);
   };
+  void fillComposer;
 
   const workspaceHeroSlots = useRendererSlot("conversation.hero.workspace");
   const brandHeroSlots = useRendererSlot("conversation.hero.brand.mark");
@@ -199,26 +203,27 @@ export function HomePage({
             activeExpertName={pendingExpert?.name}
             activeExpertAvatar={pendingExpert?.avatarLocal}
           />
-          {suggestions.length > 0 && (
-            <div className="home__suggestions" data-testid="home-dynamic-suggestions">
-              {suggestions.map((item) => {
+          {handoffs.length > 0 && (
+            <div className="home__suggestions" data-testid="home-external-handoffs">
+              {handoffs.map((item) => {
                 const Icon =
-                  item.kind === "security"
-                    ? ShieldCheck
-                    : item.kind === "debug"
-                      ? Wrench
-                      : item.kind === "task"
+                  item.source === "claude"
+                    ? Terminal
+                    : item.source === "cursor"
+                      ? Layers
+                      : item.source === "antigravity"
                         ? Sparkles
-                        : Compass;
+                        : FolderGit2;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     className="home__suggestion-btn"
-                    onClick={() => fillComposer(item.prompt)}
+                    onClick={() => setSelectedHandoff(item.handoff)}
                   >
                     <Icon size={14} strokeWidth={1.9} aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span className="home__suggestion-label">{item.label}</span>
+                    <span className="home__suggestion-detail">{item.detail}</span>
                     <ArrowUpRight size={13} strokeWidth={1.8} aria-hidden="true" />
                   </button>
                 );
@@ -227,6 +232,18 @@ export function HomePage({
           )}
         </section>
       </div>
+      <HandoffModal
+        handoff={selectedHandoff}
+        onClose={() => setSelectedHandoff(null)}
+        onError={(msg) => onPlaceholder(msg)}
+        onCompleted={async (result) => {
+          setSelectedHandoff(null);
+          if (result.cwd && onSelectWorkspace) {
+            await Promise.resolve(onSelectWorkspace(result.cwd));
+          }
+          handleHomeSend(result.initialPrompt);
+        }}
+      />
     </div>
   );
 }

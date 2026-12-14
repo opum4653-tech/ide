@@ -7,6 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash } from "node:crypto";
+import { LRUCache } from "lru-cache";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { scrubSecretsFromText } from "../../tools/guard/secretScrubber";
 
@@ -63,28 +64,11 @@ function makeSourceId(role: HistoryRole, seq: number, text: string): string {
 }
 
 export class HistoryArchiveStore {
-  private readonly threads = new Map<string, ArchivedHistoryEntry[]>();
-  private readonly threadLastAccess = new Map<string, number>();
   private readonly maxEntriesPerThread = 600;
   private readonly maxThreads = 48;
-
-  private touchThread(threadId: string): void {
-    this.threadLastAccess.set(threadId, Date.now());
-    if (this.threads.size > this.maxThreads) {
-      let oldestId: string | null = null;
-      let oldestTs = Infinity;
-      for (const [id, ts] of this.threadLastAccess.entries()) {
-        if (id !== threadId && ts < oldestTs) {
-          oldestTs = ts;
-          oldestId = id;
-        }
-      }
-      if (oldestId) {
-        this.threads.delete(oldestId);
-        this.threadLastAccess.delete(oldestId);
-      }
-    }
-  }
+  private readonly threads = new LRUCache<string, ArchivedHistoryEntry[]>({
+    max: this.maxThreads,
+  });
 
   recordMessages(threadId: string, messages: readonly AgentMessage[]): void {
     const list = this.threads.get(threadId) ?? [];
@@ -108,17 +92,14 @@ export class HistoryArchiveStore {
       list.splice(0, list.length - this.maxEntriesPerThread);
     }
     this.threads.set(threadId, list);
-    this.touchThread(threadId);
   }
 
   clearThread(threadId: string): void {
     this.threads.delete(threadId);
-    this.threadLastAccess.delete(threadId);
   }
 
   dispose(): void {
     this.threads.clear();
-    this.threadLastAccess.clear();
   }
 
   search(

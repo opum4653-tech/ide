@@ -162,7 +162,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
             { message: rawDetail || "Turn failed", ...(code ? { code } : {}) },
           );
         }
-        useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "failed" });
+        useSessionsStore.getState().patchExisting({ sessionId: p.sessionId, status: "failed" });
         void notificationAppend(
           "turn_error",
           `Turn failed (${(rawDetail || p.stopReason || "error").slice(0, 80)})`,
@@ -183,7 +183,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         });
         useSessionStore.getState().bumpArtifacts();
         useSessionStore.getState().bumpTasks();
-        useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "completed" });
+        useSessionsStore.getState().patchExisting({ sessionId: p.sessionId, status: "completed" });
       } else {
         const preState = useSessionStore.getState();
         if (!preState.streaming && !preState.streamingMessageId) {
@@ -206,7 +206,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         thoughtShapeRef.current = null;
         useSessionStore.getState().bumpArtifacts();
         useSessionStore.getState().bumpTasks();
-        useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "completed" });
+        useSessionsStore.getState().patchExisting({ sessionId: p.sessionId, status: "completed" });
       }
       if (p.usage && (p.usage.promptTokens || p.usage.completionTokens)) {
         recordUsage(loadUsage(), {
@@ -236,7 +236,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
       if (hasActiveItems(q)) {
         const next = useMessageQueueStore.getState().shiftNext(p.sessionId);
         if (next) {
-          useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "working" });
+          useSessionsStore.getState().patchExisting({ sessionId: p.sessionId, status: "working" });
           const isFocused = useSessionStore.getState().sessionId === p.sessionId;
           if (isFocused) {
             if (next.content && next.content.length > 0) {
@@ -265,25 +265,27 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
               useSessionStore.getState().setSessionStreaming(p.sessionId, false);
               useSessionStore.getState().setSessionError(p.sessionId, friendlyError(e));
             }
-            useSessionsStore.getState().upsert({ sessionId: p.sessionId, status: "failed" });
+            useSessionsStore.getState().patchExisting({ sessionId: p.sessionId, status: "failed" });
           });
         }
       }
     },
     onSummary: (p: { sessionId: string; title: string; traceId?: string }) => {
+      const nextTitle = (p.title ?? "").trim();
+      if (!nextTitle || nextTitle === "App") return;
       const log = p.traceId ? withTrace(appLogger, p.traceId) : appLogger;
-      log.info("pi://summary", { msg: "pi.summary.received", traceId: p.traceId, sessionId: p.sessionId, title: p.title });
-      useSessionsStore.getState().upsert({ sessionId: p.sessionId, title: p.title, updatedAt: new Date().toISOString() });
+      log.info("pi://summary", { msg: "pi.summary.received", traceId: p.traceId, sessionId: p.sessionId, title: nextTitle });
+      useSessionsStore.getState().patchExisting({ sessionId: p.sessionId, title: nextTitle, updatedAt: new Date().toISOString() });
       const allProjects = useProjectsStore.getState().projects;
       for (const project of allProjects) {
         if (project.conversations.some((c) => c.sessionId === p.sessionId)) {
-          useProjectsStore.getState().updateConversationTitle(project.id, p.sessionId, p.title);
+          useProjectsStore.getState().updateConversationTitle(project.id, p.sessionId, nextTitle);
           break;
         }
       }
       void notificationAppend(
         "summary",
-        localize("agent.sessionTitled", "Generated session title: {0}", p.title),
+        localize("agent.sessionTitled", "Generated session title: {0}", nextTitle),
         undefined,
         p.sessionId,
         "info",

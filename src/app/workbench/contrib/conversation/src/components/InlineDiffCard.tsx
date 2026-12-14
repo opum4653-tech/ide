@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useMemo, useState, type ReactNode } from "react";
+import { Spinner } from "@app/ui-primitives";
 import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileDiff, Undo2 } from "lucide-react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import { aggregateFileChanges } from "@/lib/files/fileChanges";
@@ -164,6 +165,16 @@ function SingleFileDiffCard({
         </div>
 
         <div className="inline-diff-card__actions">
+          {entry.isStreaming && (
+            <span
+              className="chat-card__status-spinner"
+              data-testid="inline-diff-running-spinner"
+              aria-label="Running"
+              title="Running"
+            >
+              <Spinner size={12} label="Running" />
+            </span>
+          )}
           {headerActions}
           <button
             type="button"

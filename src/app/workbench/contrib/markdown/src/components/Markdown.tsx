@@ -28,7 +28,6 @@ function useStableConfigParts(config?: MarkdownConfig) {
       resolveCode: MarkdownConfig["resolveCode"];
       openCodeLink: MarkdownConfig["openCodeLink"];
       renderInlineCodePathIcon: MarkdownConfig["renderInlineCodePathIcon"];
-      onApplyCode: MarkdownConfig["onApplyCode"];
       onCodeBlockAction: MarkdownConfig["onCodeBlockAction"];
       codeBlockActions: MarkdownConfig["codeBlockActions"];
       imageUrlResolver: MarkdownConfig["imageUrlResolver"];
@@ -53,7 +52,6 @@ function useStableConfigParts(config?: MarkdownConfig) {
       resolveCode: config.resolveCode,
       openCodeLink: config.openCodeLink,
       renderInlineCodePathIcon: config.renderInlineCodePathIcon,
-      onApplyCode: config.onApplyCode,
       onCodeBlockAction: config.onCodeBlockAction,
       codeBlockActions: config.codeBlockActions,
       imageUrlResolver: config.imageUrlResolver,
@@ -74,7 +72,6 @@ function useStableConfigParts(config?: MarkdownConfig) {
     resolveCode: config.resolveCode,
     openCodeLink: config.openCodeLink,
     renderInlineCodePathIcon: config.renderInlineCodePathIcon,
-    onApplyCode: config.onApplyCode,
     onCodeBlockAction: config.onCodeBlockAction,
     codeBlockActions: config.codeBlockActions,
     imageUrlResolver: config.imageUrlResolver,
@@ -633,7 +630,6 @@ function MarkdownContent({
                 codeBlockActions={stableParts?.codeBlockActions}
                 requestId={config?.requestId}
                 onCodeBlockAction={stableParts?.onCodeBlockAction}
-                onApplyCode={stableParts?.onApplyCode}
                 expandThreshold={stableParts?.expandThreshold}
               >
                 {preChildren}
@@ -655,7 +651,6 @@ function MarkdownContent({
               meta={meta}
               pathClickHandler={stableParts?.pathClickHandler}
               codeBlockActions={stableParts?.codeBlockActions}
-              onApplyCode={stableParts?.onApplyCode}
               isLatex
               requestId={config?.requestId}
               onCodeBlockAction={stableParts?.onCodeBlockAction}
@@ -673,7 +668,6 @@ function MarkdownContent({
             meta={meta}
             pathClickHandler={stableParts?.pathClickHandler}
             codeBlockActions={stableParts?.codeBlockActions}
-            onApplyCode={stableParts?.onApplyCode}
             requestId={config?.requestId}
             onCodeBlockAction={stableParts?.onCodeBlockAction}
           >
@@ -777,7 +771,6 @@ function MarkdownContent({
       stableParts?.resolveCode,
       stableParts?.openCodeLink,
       stableParts?.renderInlineCodePathIcon,
-      stableParts?.onApplyCode,
       stableParts?.onCodeBlockAction,
       stableParts?.codeBlockActions,
       stableParts?.imageUrlResolver,

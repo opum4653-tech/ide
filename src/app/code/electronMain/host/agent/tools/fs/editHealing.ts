@@ -9,7 +9,7 @@
  * over-escaping without risking ambiguous multi-match corruptions.
  */
 
-export type MatchStrategy = "exact" | "eol" | "trimmedLines" | "unescaped";
+export type MatchStrategy = "exact" | "eol" | "trimmedLines" | "unescaped" | "indentAdjusted";
 
 export interface HealedReplacementResult {
   matched: boolean;
@@ -108,6 +108,77 @@ function tryTrimmedLineMatch(
   };
 }
 
+function leadingSpaces(line: string): string {
+  const m = /^[ \t]*/.exec(line);
+  return m ? m[0] : "";
+}
+
+function tryIndentAdjustedMatch(
+  content: string,
+  oldString: string,
+  newString: string,
+  eol: "\r\n" | "\n",
+): HealedReplacementResult | null {
+  const normContent = normalizeEol(content, "\n");
+  const normOld = normalizeEol(oldString, "\n");
+  const contentLines = normContent.split("\n");
+  const oldLines = normOld.split("\n");
+  if (oldLines.length < 2) return null;
+
+  const trimmedOld = oldLines.map((l) => l.trim());
+  const firstNonEmptyIdx = trimmedOld.findIndex((t) => t.length > 0);
+  if (firstNonEmptyIdx === -1) return null;
+
+  const oldBaseIndent = leadingSpaces(oldLines[firstNonEmptyIdx]!);
+  const matchIndices: number[] = [];
+
+  for (let i = 0; i <= contentLines.length - oldLines.length; i += 1) {
+    let allMatch = true;
+    for (let j = 0; j < oldLines.length; j += 1) {
+      if (contentLines[i + j]!.trim() !== trimmedOld[j]) {
+        allMatch = false;
+        break;
+      }
+    }
+    if (allMatch) matchIndices.push(i);
+  }
+
+  if (matchIndices.length === 0) return null;
+  if (matchIndices.length > 1) {
+    return { matched: false, ambiguous: true, occurrences: matchIndices.length };
+  }
+
+  const start = matchIndices[0]!;
+  const targetBaseIndent = leadingSpaces(contentLines[start + firstNonEmptyIdx]!);
+  const normNewLines = normalizeEol(newString, "\n").split("\n");
+  const reindentedNewLines = normNewLines.map((line) => {
+    if (!line.trim()) return "";
+    if (oldBaseIndent && line.startsWith(oldBaseIndent)) {
+      return `${targetBaseIndent}${line.slice(oldBaseIndent.length)}`;
+    }
+    const lineIndent = leadingSpaces(line);
+    if (!oldBaseIndent && targetBaseIndent) {
+      return `${targetBaseIndent}${line}`;
+    }
+    return lineIndent.length >= oldBaseIndent.length
+      ? `${targetBaseIndent}${line.slice(oldBaseIndent.length)}`
+      : line;
+  });
+
+  const nextLines = [
+    ...contentLines.slice(0, start),
+    ...reindentedNewLines,
+    ...contentLines.slice(start + oldLines.length),
+  ];
+  return {
+    matched: true,
+    ambiguous: false,
+    occurrences: 1,
+    strategy: "indentAdjusted",
+    updatedContent: normalizeEol(nextLines.join("\n"), eol),
+  };
+}
+
 export function applyHealedReplace(
   currentContent: string,
   oldString: string,
@@ -157,6 +228,12 @@ export function applyHealedReplace(
   if (targetCount === 1) {
     const trimmedResult = tryTrimmedLineMatch(currentContent, oldString, newString, originalEol);
     if (trimmedResult) return trimmedResult;
+  }
+
+  // 4. Leading-indentation-shifted line block match (single-occurrence safe)
+  if (targetCount === 1) {
+    const indentResult = tryIndentAdjustedMatch(currentContent, oldString, newString, originalEol);
+    if (indentResult) return indentResult;
   }
 
   // 4. LLM over-escape healing fallback (e.g., double-escaped newlines/quotes)

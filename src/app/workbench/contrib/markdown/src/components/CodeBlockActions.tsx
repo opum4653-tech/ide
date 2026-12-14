@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { localize } from "@app/nls";
 import type { CodeBlockAction } from "../controller/types";
@@ -12,7 +12,6 @@ type Props = {
   code: string;
   language: string;
   actions?: CodeBlockAction[];
-  applyButton?: ReactNode;
   requestId?: string;
   onAction?: (
     action: string,
@@ -27,7 +26,6 @@ export const CodeBlockActions = memo(function CodeBlockActions({
   code,
   language,
   actions = [],
-  applyButton,
   requestId,
   onAction,
   copyIconOnly = true,
@@ -117,12 +115,6 @@ export const CodeBlockActions = memo(function CodeBlockActions({
           </button>
         );
       })}
-      {applyButton ? (
-        <>
-          <div className="md-code-divider" />
-          {applyButton}
-        </>
-      ) : null}
     </div>
   );
 });

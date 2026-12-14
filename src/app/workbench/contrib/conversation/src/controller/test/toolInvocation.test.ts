@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extractCdPrefix,
+  formatActivityGroupPresentation,
   formatToolCardPresentation,
   formatToolGroupPresentation,
   isTerminalToolKind,
@@ -294,5 +295,165 @@ describe("toolInvocation", () => {
     });
     expect(dirAnalyzePres).toMatchObject({ category: "analyze", verb: "Analyzed", officialIconKey: "analyze" });
     expect(dirAnalyzePres.targetPath).toBeUndefined();
+  });
+
+  it("formats OpenHands-parity activity groups for live active steps and multi-category settled summaries", () => {
+    const readDone: ToolCallView = {
+      toolCallId: "r1",
+      title: "read",
+      kind: "read",
+      status: "completed",
+      rawInput: { path: "src/app.ts" },
+      content: [],
+    };
+    const bashRunning: ToolCallView = {
+      toolCallId: "b1",
+      title: "bash",
+      kind: "bash",
+      status: "in_progress",
+      rawInput: { command: "pnpm vitest" },
+      content: [],
+    };
+
+    const live = formatActivityGroupPresentation([readDone, bashRunning], true);
+    expect(live).toMatchObject({
+      isActive: true,
+      verb: "Running",
+      target: "pnpm vitest",
+      showProgressRatio: true,
+      finished: 1,
+      total: 2,
+    });
+
+    const thinkingBetweenWithThought = formatActivityGroupPresentation(
+      [readDone],
+      true,
+      [
+        { kind: "thought", text: "Tracing OpenHands event grouping across tool calls" },
+        { kind: "tool_call" },
+      ],
+    );
+    expect(thinkingBetweenWithThought).toMatchObject({
+      isActive: true,
+      verb: "Thinking",
+      target: "Tracing OpenHands event grouping across tool calls",
+      showProgressRatio: false,
+    });
+
+    const pausedWithoutThought = formatActivityGroupPresentation([readDone], true);
+    expect(pausedWithoutThought).toMatchObject({
+      isActive: true,
+      verb: "Read",
+      target: "1 file",
+      showProgressRatio: false,
+    });
+    expect(pausedWithoutThought.target).not.toContain("steps done");
+
+    const rangedRead = formatToolCardPresentation({
+      toolCallId: "r2",
+      title: "read",
+      kind: "read",
+      status: "completed",
+      rawInput: { path: "sdk/utils.py", offset: 101, limit: 100 },
+      content: [],
+    });
+    expect(rangedRead.target).toBe("sdk/utils.py #L101-200");
+    expect(rangedRead.targetPath).toBe("sdk/utils.py");
+
+    const settledMixed = formatActivityGroupPresentation(
+      [
+        { ...readDone, startedAt: 1_700_000_000_000, completedAt: 1_700_000_060_000 },
+        { ...bashRunning, status: "completed", startedAt: 1_700_000_060_000, completedAt: 1_700_000_180_000 },
+      ],
+      false,
+    );
+    expect(settledMixed).toMatchObject({
+      isActive: false,
+      verb: "Checked app.ts & ran tests",
+      target: "",
+      detailSummary: "Read 1 file, ran 1 command",
+      failedCount: 0,
+      showProgressRatio: false,
+      finished: 2,
+      total: 2,
+      elapsedMs: 180_000,
+    });
+
+    const settledGit = formatActivityGroupPresentation(
+      [
+        { toolCallId: "g1", title: "git_status", kind: "git_status", status: "completed", rawInput: {}, content: [] },
+        { toolCallId: "g2", title: "bash", kind: "bash", status: "completed", rawInput: { command: "git diff --stat" }, content: [] },
+      ],
+      false,
+    );
+    expect(settledGit.verb).toBe("Reviewed Git status & diff");
+
+    const grepTool: ToolCallView = {
+      toolCallId: "s1",
+      title: "grep",
+      kind: "grep",
+      status: "completed",
+      rawInput: { pattern: "UnifiedChatCard" },
+      content: [],
+    };
+    const settledSearchAndRead = formatActivityGroupPresentation(
+      [
+        grepTool,
+        readDone,
+        { ...readDone, toolCallId: "r2", rawInput: { path: "src/SeoHead.tsx" } },
+      ],
+      false,
+    );
+    expect(settledSearchAndRead.verb).toBe("Searched UnifiedChatCard & read 2 files");
+
+    const settledWithThinkingTime = formatActivityGroupPresentation(
+      [{ ...readDone, startedAt: 1_700_000_040_000, completedAt: 1_700_000_040_120 }],
+      false,
+      [{ kind: "thought", text: "Planning inspection" }, { kind: "tool_call" }],
+      1_700_000_065_000,
+      undefined,
+      { startedAt: 1_700_000_000_000, completedAt: 1_700_000_065_000 },
+    );
+    expect(settledWithThinkingTime).toMatchObject({
+      isActive: false,
+      verb: "Read",
+      target: "src/app.ts",
+      elapsedMs: 65_000,
+    });
+  });
+
+  it("prefers explicit backend durationMs over same-tick 1ms timestamps and counts live active elapsed time", () => {
+    const batchedCmd: ToolCallView = {
+      toolCallId: "cmd-1",
+      title: "bash",
+      kind: "bash",
+      status: "completed",
+      startedAt: 1000,
+      completedAt: 1001,
+      durationMs: 4250,
+      rawInput: { command: "sed -n '1,20p' composer.css" },
+      content: [],
+    };
+    const single = formatToolCardPresentation(batchedCmd, 9999);
+    expect(single.durationMs).toBe(4250);
+
+    const group = formatActivityGroupPresentation([
+      batchedCmd,
+      { ...batchedCmd, toolCallId: "cmd-2", durationMs: 1850 },
+    ], false, undefined, 9999);
+    expect(group.elapsedMs).toBe(6100);
+
+    const live = formatActivityGroupPresentation([
+      {
+        toolCallId: "cmd-live",
+        title: "bash",
+        kind: "bash",
+        status: "in_progress",
+        startedAt: 10_000,
+        rawInput: { command: "pnpm build" },
+        content: [],
+      },
+    ], true, undefined, 13_400);
+    expect(live.elapsedMs).toBe(3400);
   });
 });

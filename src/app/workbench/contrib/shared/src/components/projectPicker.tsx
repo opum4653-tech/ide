@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
 import { ModalShell } from "@app/ui-dialogs";
 import type { RefItem } from "@app/ui-state/projects-store";
@@ -244,17 +244,4 @@ export function RefPickerDialog({
       </div>
     </ModalShell>
   );
-}
-
-export function useOutsideClose<T extends HTMLElement>(open: boolean, onClose: () => void) {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [open, onClose]);
-  return ref;
 }

@@ -1228,3 +1228,70 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 .feedback-dialog__btn--primary:hover {
   opacity: 0.9;
 }
+
+.handoff-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.handoff-modal__path {
+  margin: 0;
+  font-family: var(--wb-font-code-family);
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-text-weak);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.handoff-modal__preview {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-subtle);
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-text-medium);
+}
+.handoff-modal__preview strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--wb-text-strong);
+  font-weight: 600;
+}
+.handoff-modal__preview p {
+  margin: 0;
+  max-height: 72px;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.handoff-modal__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.handoff-modal__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--wb-font-size-sm);
+  color: var(--wb-text-strong);
+  cursor: pointer;
+}
+.handoff-modal__check input {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: var(--wb-brand);
+}
+.handoff-modal__check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.handoff-modal__check small {
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-text-weak);
+}

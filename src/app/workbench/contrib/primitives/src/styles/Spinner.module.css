@@ -11,10 +11,50 @@
  *--------------------------------------------------------------------------------------------*/
 
 .spinner {
-  display: inline-block;
-  border: 1px solid var(--wb-border-default);
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: currentColor;
+  line-height: 0;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+
+.svg {
+  display: block;
+}
+
+.dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dotPulse 1.05s ease-in-out infinite;
+}
+
+.dot1 { animation-delay: 0s; }
+.dot2 { animation-delay: 0.22s; }
+.dot3 { animation-delay: 0.44s; }
+.dot4 { animation-delay: 0.66s; }
+
+@keyframes dotPulse {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scale(0.76);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+  .dot1,
+  .dot3 {
+    opacity: 0.9;
+  }
+  .dot2,
+  .dot4 {
+    opacity: 0.45;
+  }
+}

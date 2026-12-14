@@ -14,6 +14,7 @@ import type { ProvideRpcUiContextDeps } from "./provideRpcUiContext";
 import { provideRpcUiContext } from "./provideRpcUiContext";
 import { readAgentDefaults } from "../../piResources/config";
 import { normalizeRuntimeModelReasoning, type ModelLikeForReasoning } from "../context/modelReasoning";
+import { buildSessionBaseToolsOverride } from "../../workspace/remoteExecution";
 
 import { type AgentHostState, type PiPromptContentPart } from "../mainAgent/core/stateShape";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
@@ -117,16 +118,21 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     await piResourceLoader.reload();
     state.piResourceLoader = piResourceLoader;
 
+    const sessionManager = sessionPath
+      ? SessionManager.open(sessionPath, undefined, cwd)
+      : SessionManager.create(cwd, piSessionDir(cwd));
+    const targetSessionId = sessionManager.getSessionId?.() ?? "";
+    const baseToolsOverride = buildSessionBaseToolsOverride(targetSessionId, cwd);
+
     session = await piSessionRuntime.create({
       cwd,
       agentDir: piHome(),
       modelRuntime: modelRuntime ?? undefined,
-      sessionManager: sessionPath
-        ? SessionManager.open(sessionPath, undefined, cwd)
-        : SessionManager.create(cwd, piSessionDir(cwd)),
+      sessionManager,
 
       settingsManager: SettingsManager.create(cwd, piHome()),
       resourceLoader: piResourceLoader,
+      baseToolsOverride: baseToolsOverride as never,
     });
     if (!sessionPath) {
       await persistPiSessionHeaderImpl(session);

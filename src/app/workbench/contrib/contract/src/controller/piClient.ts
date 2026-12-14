@@ -846,6 +846,7 @@ export interface SessionEntriesProjection {
     role: "user" | "assistant";
 
     createdAt?: number;
+    completedAt?: number;
     parts: Array<
       | { kind: "text"; text: string }
       | { kind: "thought"; text: string }
@@ -859,6 +860,9 @@ export interface SessionEntriesProjection {
             status: "completed" | "failed";
             rawInput?: unknown;
             content: unknown[];
+            startedAt?: number;
+            completedAt?: number;
+            durationMs?: number;
           };
         }
     >;
@@ -879,7 +883,13 @@ export function inferErrorCode(raw: string): string | undefined {
   if (/403|forbidden|permission/.test(text)) return "permission_error";
   if (/404|not found|unknown model|model.*not.*exist/.test(text)) return "model_not_found";
   if (/5\d\d|server error|overloaded|unavailable/.test(text)) return "provider_error";
-  if (/timeout|timed ?out|socket hang up|econnreset|eai_again|etimedout/.test(text)) return "network_error";
+  if (
+    /timeout|timed ?out|socket hang up|econnreset|eai_again|etimedout|terminated|fetch failed|network.?error|connection.?(?:closed|reset|lost)|other side closed|stream disconnected|socket connection was closed/.test(
+      text,
+    )
+  ) {
+    return "network_error";
+  }
   if (/abort|cancel/.test(text)) return "aborted";
 
   return undefined;
@@ -961,6 +971,17 @@ function extractDiffPartsFromToolResult(
     });
   }
   return diffs;
+}
+
+function isSyntheticBrainFollowUp(parts: SessionEntriesProjection["messages"][number]["parts"]): boolean {
+  if (parts.length !== 1 || parts[0]?.kind !== "text") return false;
+  const trimmed = parts[0].text.trimStart();
+  return (
+    trimmed.startsWith("[TripWire Corrective Retry]:") ||
+    trimmed.startsWith("Self-critic check flagged missing verification") ||
+    trimmed.startsWith("<goalJudgeFeedback ") ||
+    trimmed.startsWith("Continue objective.")
+  );
 }
 
 export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[]): SessionEntriesProjection {
@@ -1057,6 +1078,18 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
             }
           }
           const failed = linkedResult ? linkedResult.isError : Boolean(tc.isError);
+          const resultDetails =
+            linkedResult?.details && typeof linkedResult.details === "object"
+              ? (linkedResult.details as { startedAt?: unknown; completedAt?: unknown; durationMs?: unknown })
+              : undefined;
+          const startedAt = typeof resultDetails?.startedAt === "number" ? resultDetails.startedAt : undefined;
+          const completedAt = typeof resultDetails?.completedAt === "number" ? resultDetails.completedAt : undefined;
+          const durationMs =
+            typeof resultDetails?.durationMs === "number" && Number.isFinite(resultDetails.durationMs)
+              ? Math.max(0, resultDetails.durationMs)
+              : startedAt !== undefined && completedAt !== undefined
+                ? Math.max(0, completedAt - startedAt)
+                : undefined;
           parts.push({
             kind: "tool_call",
             toolCall: {
@@ -1065,6 +1098,9 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
               kind: tc.name ?? "tool",
               status: failed ? "failed" : "completed",
               ...(tc.arguments !== undefined ? { rawInput: tc.arguments } : {}),
+              ...(startedAt !== undefined ? { startedAt } : {}),
+              ...(completedAt !== undefined ? { completedAt } : {}),
+              ...(durationMs !== undefined ? { durationMs } : {}),
               content,
             },
           });
@@ -1089,18 +1125,25 @@ export function sessionEntriesToChatMessages(entries: readonly PiSessionEntry[])
           }
         : undefined;
       if (parts.length === 0 && !messageError) continue;
+      if (role === "user" && isSyntheticBrainFollowUp(parts)) continue;
 
       const createdAt =
         typeof rawMsg.timestamp === "number"
           ? rawMsg.timestamp
           : Date.parse(entry.timestamp) || Date.now();
+      const prev = messages[messages.length - 1];
+      if (role === "assistant" && prev && prev.role === "assistant" && !prev.error && !messageError) {
+        prev.parts.push(...parts);
+        prev.completedAt = createdAt;
+        continue;
+      }
       messages.push({
         id: entry.id,
         role,
         parts,
         complete: true,
         createdAt,
-
+        ...(role === "assistant" ? { completedAt: createdAt } : {}),
         ...(messageError ? { error: messageError } : {}),
       });
     } else if (entry.type === "model_change" && entry.provider && entry.modelId) {
@@ -2126,6 +2169,11 @@ export type ExecutionScope =
   | "full_access"
   | "ask";
 
+export type SessionExecutionTarget =
+  | { kind: "local" }
+  | { kind: "worktree"; path: string; branch?: string }
+  | { kind: "ssh"; host: string; user?: string; port: number; remotePath: string; label?: string };
+
 function normalizeClientScope(raw: unknown): ExecutionScope {
   if (raw === "full_access" || raw === "desktop") {
     return "full_access";
@@ -2133,16 +2181,18 @@ function normalizeClientScope(raw: unknown): ExecutionScope {
   return "ask";
 }
 
-export async function piGetExecutionScope(): Promise<ExecutionScope> {
+export async function piGetExecutionScope(sessionId?: string | null): Promise<ExecutionScope> {
+  const sid = typeof sessionId === "string" && sessionId && !sessionId.startsWith("__pending_") ? sessionId : undefined;
   try {
     const res = await invoke<{ scope?: string }>("app:channel", {
       channel: "permission",
       command: "getScope",
+      ...(sid ? { arg: { sessionId: sid } } : {}),
     });
     return normalizeClientScope(res?.scope);
   } catch {
     try {
-      const res = await invoke<{ scope?: string }>("permission:get-scope");
+      const res = await invoke<{ scope?: string }>("permission:get-scope", sid ? { sessionId: sid } : {});
       return normalizeClientScope(res?.scope);
     } catch {
       return "ask";
@@ -2150,22 +2200,52 @@ export async function piGetExecutionScope(): Promise<ExecutionScope> {
   }
 }
 
-export async function piSetExecutionScope(scope: ExecutionScope): Promise<ExecutionScope> {
+export async function piSetExecutionScope(
+  scope: ExecutionScope,
+  sessionId?: string | null,
+): Promise<ExecutionScope> {
+  const sid = typeof sessionId === "string" && sessionId && !sessionId.startsWith("__pending_") ? sessionId : undefined;
   let res: { scope?: string } | undefined;
   try {
     res = await invoke<{ scope?: string }>("app:channel", {
       channel: "permission",
       command: "setScope",
-      arg: { scope },
+      arg: { scope, ...(sid ? { sessionId: sid } : {}) },
     });
   } catch {
-    res = await invoke<{ scope?: string }>("permission:set-scope", { scope });
+    res = await invoke<{ scope?: string }>("permission:set-scope", { scope, ...(sid ? { sessionId: sid } : {}) });
   }
   const next = normalizeClientScope(res?.scope);
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("app:execution-scope-changed", { detail: { scope: next } }));
+    window.dispatchEvent(
+      new CustomEvent("app:execution-scope-changed", { detail: { scope: next, sessionId: sid ?? null } }),
+    );
   }
   return next;
+}
+
+export async function piGetExecutionTarget(sessionId?: string | null): Promise<SessionExecutionTarget> {
+  const sid = typeof sessionId === "string" && sessionId && !sessionId.startsWith("__pending_") ? sessionId : undefined;
+  if (!sid) return { kind: "local" };
+  try {
+    const res = await invoke<{ target?: SessionExecutionTarget }>("startup:get-execution-target", { sessionId: sid });
+    return res?.target ?? { kind: "local" };
+  } catch {
+    return { kind: "local" };
+  }
+}
+
+export async function piSetExecutionTarget(
+  target: SessionExecutionTarget,
+  sessionId?: string | null,
+): Promise<SessionExecutionTarget> {
+  const sid = typeof sessionId === "string" && sessionId && !sessionId.startsWith("__pending_") ? sessionId : undefined;
+  if (!sid) return target;
+  const res = await invoke<{ target?: SessionExecutionTarget }>("startup:set-execution-target", {
+    sessionId: sid,
+    target,
+  });
+  return res?.target ?? target;
 }
 
 export interface RendererStorageReadResult<T = unknown> {
@@ -2310,6 +2390,130 @@ export async function getGitFileDiffContent(
     channel: "editorAi",
     command: "gitDiffContent",
     arg: { cwd, path, staged },
+  });
+}
+
+export interface EditorInlineEditPayload {
+  path: string;
+  language: string;
+  content: string;
+  selectionText?: string;
+  startLine: number;
+  endLine: number;
+  instruction: string;
+}
+
+export interface EditorInlineEditResponse {
+  originalContent: string;
+  modifiedContent: string;
+  replacedRange: { startLine: number; endLine: number };
+  estimatedInputChars: number;
+}
+
+export async function runEditorInlineEdit(
+  payload: EditorInlineEditPayload,
+): Promise<EditorInlineEditResponse> {
+  return invoke<EditorInlineEditResponse>("app:channel", {
+    channel: "editorAi",
+    command: "inlineEdit",
+    arg: payload,
+  });
+}
+
+export async function requestEditorInlineCompletion(payload: {
+  path: string;
+  language: string;
+  content: string;
+  cursorLine: number;
+  cursorColumn: number;
+}): Promise<{ completion: string }> {
+  return invoke<{ completion: string }>("app:channel", {
+    channel: "editorAi",
+    command: "inlineComplete",
+    arg: payload,
+  });
+}
+
+export type ExternalAgentSourceId = "claude" | "cursor" | "antigravity" | "codex";
+
+export interface DetectedExternalSkill {
+  name: string;
+  sourcePath: string;
+  kind: "directory" | "markdown";
+  description?: string;
+}
+
+export interface DetectedExternalRule {
+  name: string;
+  sourcePath: string;
+}
+
+export interface DetectedExternalMcp {
+  name: string;
+  config: Record<string, unknown>;
+  hasSecretEnv: boolean;
+}
+
+export interface DetectedExternalSessionSummary {
+  sessionId?: string;
+  cwd?: string;
+  updatedAtMs: number;
+  goalOrLastUser?: string;
+  lastAssistantSummary?: string;
+  editedFiles: string[];
+  stoppedAtNote?: string;
+  artifactPaths: string[];
+}
+
+export interface DetectedExternalHandoff {
+  id: string;
+  source: ExternalAgentSourceId;
+  label: string;
+  cwd?: string;
+  updatedAtMs: number;
+  skills: DetectedExternalSkill[];
+  rules: DetectedExternalRule[];
+  mcpServers: DetectedExternalMcp[];
+  sessionSummary?: DetectedExternalSessionSummary;
+}
+
+export interface ExecuteExternalHandoffPayload {
+  handoff: DetectedExternalHandoff;
+  includeSkills?: boolean;
+  includeRules?: boolean;
+  includeMcp?: boolean;
+  includeHandoffDoc?: boolean;
+}
+
+export interface ExecuteExternalHandoffResult {
+  ok: boolean;
+  source: ExternalAgentSourceId;
+  cwd?: string;
+  targetSkillsDir: string;
+  skillsImported: string[];
+  rulesImported: string[];
+  mcpImported: string[];
+  mcpSkipped: string[];
+  handoffFilePath?: string;
+  handoffMarkdown: string;
+  initialPrompt: string;
+}
+
+export async function detectExternalHandoffs(cwd?: string): Promise<DetectedExternalHandoff[]> {
+  return invoke<DetectedExternalHandoff[]>("app:channel", {
+    channel: "handoff",
+    command: "detect",
+    arg: cwd ? { cwd } : {},
+  });
+}
+
+export async function executeExternalHandoff(
+  payload: ExecuteExternalHandoffPayload,
+): Promise<ExecuteExternalHandoffResult> {
+  return invoke<ExecuteExternalHandoffResult>("app:channel", {
+    channel: "handoff",
+    command: "execute",
+    arg: payload,
   });
 }
 

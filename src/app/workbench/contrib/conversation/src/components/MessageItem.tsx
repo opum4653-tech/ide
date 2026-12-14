@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import AlertTriangle from "lucide-react/dist/esm/icons/alert-triangle";
+import CheckCircle2 from "lucide-react/dist/esm/icons/check-circle-2";
 import RefreshCw from "lucide-react/dist/esm/icons/refresh-cw";
 import Volume2 from "lucide-react/dist/esm/icons/volume-2";
 import VolumeX from "lucide-react/dist/esm/icons/volume-x";
@@ -13,6 +15,7 @@ import { TooltipButton } from "./TooltipButton";
 import { type MarkdownConfig } from "@app/ui-markdown";
 import { useSlotComponents } from "@app/ui-runtime/client";
 import { MessagePartRegistry } from "./MessagePartRegistry";
+import { hasLiveTrailingActivityGroup } from "@/lib/ui/messagePartRenderables";
 import { MessageRewindMenu } from "../parts/MessageRewindMenu";
 import { InlineApprovalHint } from "../parts/InlineApprovalHint";
 import { MessageMeta } from "../parts/MessageMeta";
@@ -24,7 +27,9 @@ import { LoadingRow } from "./LoadingRow";
 import { TurnErrorCard } from "./TurnErrorCard";
 import { useThemeSnapshot } from "@app/ui-theme/client";
 import type { ChatMessage, ToolCallView } from "@app/ui-state/session-store";
+import type { CriticGateVerdict } from "@app/platform-agent/common";
 import { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "../controller/personaMarkers";
+import { UnifiedChatCard } from "./UnifiedChatCardShell";
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
 import { RendererContributionView, RendererSlotView } from "@app/ui-workbench";
 
@@ -37,6 +42,42 @@ function stripPersona(text: string): string {
    
   const rest = text.slice(after).replace(/^\n+/, "");
   return (text.slice(0, begin) + rest).trim();
+}
+
+function CriticVerdictSummaryCard({ verdict }: { verdict: CriticGateVerdict }) {
+  const [expanded, setExpanded] = useState(false);
+  const pct = Math.round(Math.max(0, Math.min(1, verdict.score)) * 100);
+  const hasDetails = Boolean(verdict.reason || verdict.missingChecks.length > 0);
+  return (
+    <UnifiedChatCard
+      kind="tool"
+      icon={
+        verdict.passed
+          ? <CheckCircle2 size={13} strokeWidth={1.85} />
+          : <AlertTriangle size={13} strokeWidth={1.85} />
+      }
+      verb={verdict.passed ? "Verified" : "Checks needed"}
+      target={`${pct}% self-check`}
+      failed={!verdict.passed}
+      collapsible={hasDetails}
+      expanded={expanded}
+      onToggle={() => setExpanded((v) => !v)}
+      testId="critic-verdict-chip"
+    >
+      {hasDetails && (
+        <div className="chat-card__prose">
+          {verdict.reason && <p>{verdict.reason}</p>}
+          {verdict.missingChecks.length > 0 && (
+            <ul>
+              {verdict.missingChecks.map((check, i) => (
+                <li key={i}>{check}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </UnifiedChatCard>
+  );
 }
 
 function MessageItemInner({
@@ -56,6 +97,7 @@ function MessageItemInner({
   rewindPromptIndex,
   onRewindTo,
   allowFork,
+  isTurnFinalAssistant = true,
   onForkFromHere,
   editComposerProps,
 }: {
@@ -89,6 +131,7 @@ function MessageItemInner({
   onRewindTo?: (promptIndex: number) => Promise<void> | void;
    
   allowFork?: boolean;
+  isTurnFinalAssistant?: boolean;
   onForkFromHere?: () => void;
   editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
 }) {
@@ -249,7 +292,6 @@ function MessageItemInner({
       createdAt,
       durationMs,
       isStreaming,
-      modelId: message.modelId,
       outputTokens: message.outputTokens,
 
       inputTokens: message.inputTokens,
@@ -265,14 +307,17 @@ function MessageItemInner({
     return null;
   }
 
+  const isCurrentlyStreaming = Boolean(streaming && !message.complete);
   const lastPart = message.parts[message.parts.length - 1];
+  const tailIsActivityGroup = hasLiveTrailingActivityGroup(message.parts, isCurrentlyStreaming);
   const hasInProgressTool = message.parts.some(
     (part) => part.kind === "tool_call" && part.toolCall.status === "in_progress",
   );
   const showBottomLoading =
     !message.complete &&
+    !message.activeFocus &&
     (message.parts.length === 0 ||
-      (streaming && !hasInProgressTool && lastPart?.kind !== "text"));
+      (streaming && !hasInProgressTool && !tailIsActivityGroup && lastPart?.kind !== "text"));
 
   const rootCls = justCompleted
     ? "msg msg--assistant msg--just-completed"
@@ -348,8 +393,11 @@ function MessageItemInner({
           <MessagePartRegistry
             parts={message.parts}
             messageId={message.id}
-            isStreaming={streaming && !message.complete}
+            isStreaming={isCurrentlyStreaming}
             complete={message.complete}
+            activeFocus={message.activeFocus}
+            messageCreatedAt={message.createdAt}
+            messageCompletedAt={message.completedAt}
             theme={theme}
             markdownConfig={markdownConfig}
             onOpenTool={onOpenTool ? (toolCallId) => {
@@ -361,7 +409,39 @@ function MessageItemInner({
             } : undefined}
             onToast={onToast}
           />
-          {showBottomLoading && <LoadingRow activeLastPartKind={lastPart?.kind} />}
+          {!message.complete && streaming && message.activeFocus && !tailIsActivityGroup && (
+            <LoadingRow focusLabel={message.activeFocus} startedAt={message.createdAt} />
+          )}
+          {showBottomLoading && (
+            <LoadingRow activeLastPartKind={lastPart?.kind} startedAt={message.createdAt} />
+          )}
+          {message.complete &&
+            (message as { compactionNotice?: { tokensBefore?: number; tokensAfter?: number } }).compactionNotice && (() => {
+              const cn = (message as { compactionNotice?: { tokensBefore?: number; tokensAfter?: number } }).compactionNotice!;
+              const saved =
+                typeof cn.tokensBefore === "number" && typeof cn.tokensAfter === "number"
+                  ? Math.max(0, cn.tokensBefore - cn.tokensAfter)
+                  : undefined;
+              return (
+                <div className="chat-card chat-card--done" data-testid="compaction-notice-chip">
+                  <div className="chat-card__header">
+                    <div className="chat-card__toggle">
+                      <span className="chat-card__verb">Context condensed</span>
+                      {saved !== undefined && saved > 0 && (
+                        <span className="chat-card__target">{saved.toLocaleString()} tokens reclaimed</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          {message.complete &&
+            runtimeCfg.criticVerdictChip !== false &&
+            (message as { criticVerdict?: CriticGateVerdict }).criticVerdict && (
+            <CriticVerdictSummaryCard
+              verdict={(message as { criticVerdict?: CriticGateVerdict }).criticVerdict!}
+            />
+          )}
           {pluginMessageContributions.map((contribution) => (
             <div key={contribution.id} className="msg__plugin-contribution">
               <RendererContributionView contribution={contribution} onPlaceholder={onToast} />
@@ -373,7 +453,8 @@ function MessageItemInner({
         </div>
         {null}
         {message.complete &&
-          (plainText || message.error || typeof rewindPromptIndex === "number") && (
+          (message.role !== "assistant" || isTurnFinalAssistant !== false) &&
+          (plainText || message.error || typeof rewindPromptIndex === "number" || metaProps) && (
           <div className="msg__footer">
             {plainText && (
               <CopyIconButton
@@ -425,9 +506,9 @@ function MessageItemInner({
             {sessionId && (
               <FeedbackButtons sessionId={sessionId} messageId={message.id} />
             )}
+            {metaProps && <MessageMeta {...metaProps} />}
           </div>
         )}
-        {message.complete && metaProps && <MessageMeta {...metaProps} />}
         {DraftImpl ? (
           <DraftImpl
             open={draftOpen}

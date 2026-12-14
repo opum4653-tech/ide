@@ -20,6 +20,14 @@ export interface MonacoCodePreviewProps {
   onSelectionAskAi?: (selectionText: string, startLine: number, endLine: number) => void;
   onCursorChange?: (info: { cursorLine: number; selectionPreview?: string }) => void;
   onInlinePrompt?: (promptText: string, selectionText: string, startLine: number, endLine: number) => void;
+  onInlineCompletion?: (info: {
+    filename?: string;
+    language: string;
+    value: string;
+    cursorLine: number;
+    cursorColumn: number;
+    signal: AbortSignal;
+  }) => Promise<string | null>;
 }
 
 export function MonacoCodePreview({
@@ -34,6 +42,7 @@ export function MonacoCodePreview({
   onSelectionAskAi,
   onCursorChange,
   onInlinePrompt,
+  onInlineCompletion,
 }: MonacoCodePreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -42,11 +51,13 @@ export function MonacoCodePreview({
   const onAskAiRef = useRef(onSelectionAskAi);
   const onCursorRef = useRef(onCursorChange);
   const onInlineRef = useRef(onInlinePrompt);
+  const onInlineCompletionRef = useRef(onInlineCompletion);
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
   onAskAiRef.current = onSelectionAskAi;
   onCursorRef.current = onCursorChange;
   onInlineRef.current = onInlinePrompt;
+  onInlineCompletionRef.current = onInlineCompletion;
   const [failed, setFailed] = useState(false);
   const [inlinePrompt, setInlinePrompt] = useState<{
     selectionText: string;
@@ -62,6 +73,7 @@ export function MonacoCodePreview({
     let disposed = false;
     let resizeObserver: ResizeObserver | null = null;
     let themeObserver: MutationObserver | null = null;
+    let completionDisposable: Monaco.IDisposable | null = null;
 
     configureMonacoWorkers();
 
@@ -150,6 +162,61 @@ export function MonacoCodePreview({
         });
       }
 
+      if (!readOnly && onInlineCompletionRef.current) {
+        completionDisposable = monaco.languages.registerInlineCompletionsProvider(language, {
+          provideInlineCompletions: async (model, position, _context, token) => {
+            if (!onInlineCompletionRef.current || token.isCancellationRequested) {
+              return { items: [] };
+            }
+            const controller = new AbortController();
+            const sub = token.onCancellationRequested(() => controller.abort());
+            try {
+              await new Promise<void>((resolveDelay) => {
+                const timer = setTimeout(resolveDelay, 320);
+                controller.signal.addEventListener(
+                  "abort",
+                  () => {
+                    clearTimeout(timer);
+                    resolveDelay();
+                  },
+                  { once: true },
+                );
+              });
+              if (token.isCancellationRequested || controller.signal.aborted) {
+                return { items: [] };
+              }
+              const suggestion = await onInlineCompletionRef.current({
+                filename,
+                language,
+                value: model.getValue(),
+                cursorLine: position.lineNumber,
+                cursorColumn: position.column,
+                signal: controller.signal,
+              });
+              if (!suggestion || token.isCancellationRequested) {
+                return { items: [] };
+              }
+              return {
+                items: [
+                  {
+                    insertText: suggestion,
+                    range: new monaco.Range(
+                      position.lineNumber,
+                      position.column,
+                      position.lineNumber,
+                      position.column,
+                    ),
+                  },
+                ],
+              };
+            } finally {
+              sub.dispose();
+            }
+          },
+          freeInlineCompletions: () => {},
+        });
+      }
+
       resizeObserver = new ResizeObserver(() => editor.layout());
       resizeObserver.observe(host);
 
@@ -168,6 +235,7 @@ export function MonacoCodePreview({
 
     return () => {
       disposed = true;
+      completionDisposable?.dispose();
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
       editorRef.current?.dispose();

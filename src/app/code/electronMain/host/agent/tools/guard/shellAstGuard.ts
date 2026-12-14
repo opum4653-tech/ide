@@ -38,7 +38,7 @@ const NESTED_SHELL_EXECUTABLES = new Set(["sh", "bash", "zsh", "dash", "ash", "k
 const INLINE_SCRIPT_EXECUTABLES = new Set(["node", "node.exe", "python", "python3", "python.exe", "py", "ruby", "perl"]);
 
 const HARD_DESTRUCTIVE_PATTERNS: ReadonlyArray<{ re: RegExp; reason: string }> = [
-  { re: /\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(?:\/(?:\*|\s|$|[;|&"'`)\r\n])|~(?:\/|\s|$|[;|&"'`)\r\n])|\$HOME(?:\/|\s|$|[;|&"'`)\r\n])|\*(?=\s|$|[;|&"'`)\r\n]))/i, reason: "Destructive root/home deletion (rm -rf)" },
+  { re: /\brm\s+(?:[^\r\n]*\s)?(?:-[a-zA-Z]*[rf][a-zA-Z]*|--recursive|--force)(?:\s+[^\r\n]*?)?\s+(?:--\s+)?(?:\/(?:\*|\s|$|[;|&"'`)\r\n])|~(?:\/|\s|$|[;|&"'`)\r\n])|\$HOME(?:\/|\s|$|[;|&"'`)\r\n])|\*(?=\s|$|[;|&"'`)\r\n]))/i, reason: "Destructive root/home deletion (rm -rf / --recursive)" },
   { re: /\b(?:del|erase|rmdir|rd)\s+(?:\/[sqf]\s+)*[a-zA-Z]:\\/i, reason: "Destructive drive-level Windows deletion" },
   { re: /\b(?:mkfs(?:\.[a-z0-9]+)?|fdisk|diskpart|format\s+[a-zA-Z]:)\b/i, reason: "Disk formatting / partition destruction command" },
   { re: /\bdd\b[^|\n]*\bof=\/dev\/(?:sd|nvme|hd|vd)/i, reason: "Raw block device overwrite via dd" },
@@ -278,8 +278,8 @@ export async function analyzeShellCommandAst(
   }
 
   if (baseCwd) {
-    const rmAbsMatch = trimmed.match(/\b(?:rm|del|rmdir)\b[^\r\n]*?(\/[^\s"'`;]+|[a-zA-Z]:\\[^\s"'`;]+)/i);
-    if (rmAbsMatch?.[1]) {
+    const rmAbsMatch = trimmed.match(/\b(?:rm|del|rmdir)\b[^\r\n]*?(?:--\s+)?(\/[^\s"'`;]+|[a-zA-Z]:\\[^\s"'`;]+)/i);
+    if (rmAbsMatch?.[1] && !rmAbsMatch[1].startsWith("--")) {
       try {
         const resolved = resolveToolPath(baseCwd, rmAbsMatch[1]);
         if (!isWithinRoot(baseCwd, resolved)) {
@@ -326,6 +326,18 @@ export async function analyzeShellCommandAst(
   }
 
   return { level: "allow", reasons: [], astParsed, commands };
+}
+
+export function mapShellAstToSecurityRisk(
+  astResult: ShellAstAnalysisResult,
+): { risk: "low" | "medium" | "high"; reason?: string } {
+  if (astResult.level === "block") {
+    return { risk: "high", reason: astResult.reasons[0] || "Blocked by AST security guard" };
+  }
+  if (astResult.level === "confirm") {
+    return { risk: "medium", reason: astResult.reasons[0] || "Requires explicit confirmation" };
+  }
+  return { risk: "low" };
 }
 
 export function registerShellAstGuard(pi: ExtensionAPI, baseCwd: string): void {

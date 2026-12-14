@@ -6,9 +6,7 @@
  *  Copyright (c) 2025 Kepler Software, Inc. — Licensed under the Apache License 2.0.
  *--------------------------------------------------------------------------------------------*/
 
-import { createHash } from "node:crypto";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { formatWorkingMemoryBlock } from "../../context/sessionTracker";
 import { beginTraceSpan, resolveTraceContext } from "../observability/trace";
 import { formatSignalForContext } from "../signals/signalLane";
 import type { BrainProcessor, ProcessInputStepArgs, ProcessOutputStepArgs } from "./processorTypes";
@@ -45,19 +43,10 @@ export function createWorkingMemorySignalProcessor(): BrainProcessor {
   return {
     id: "brain-working-memory-signal",
     name: "Working Memory State Signal",
-    async processInputStep(args: ProcessInputStepArgs) {
-      if (!args.signalLane) return undefined;
-      const block = formatWorkingMemoryBlock(args.cwd);
-      if (!block) return undefined;
-      const cacheKey = createHash("sha1").update(block).digest("hex").slice(0, 12);
-      const res = await args.signalLane.sendStateSignal({
-        threadId: args.threadId,
-        stateId: "working-memory",
-        cacheKey,
-        mode: "snapshot",
-        contents: block,
-      });
-      if (res.deduped) return undefined;
+    async processInputStep(_args: ProcessInputStepArgs) {
+      // Turn-level working memory is injected cleanly via `app-turn-context` in `promptBuilder.ts`;
+      // injecting extra `role: "user"` signal messages inside active tool-call loops mutates
+      // message history on every edit and breaks provider KV prompt caching.
       return undefined;
     },
   };

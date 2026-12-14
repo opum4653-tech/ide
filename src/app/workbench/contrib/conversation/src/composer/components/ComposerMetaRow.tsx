@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import { piAnalyzeWorkspace } from "@app/ui-contract/pi-client";
 import { WorkspacePicker } from "@app/ui-shell";
 import { ChevronDownIcon } from "@app/ui-primitives/icons";
 import { BranchPicker } from "./BranchPicker";
@@ -57,6 +58,14 @@ export function ComposerMetaRow({
       <BranchPicker
         cwd={cwd}
         preferredPosition={preferredPosition}
+        onBranchChanged={(branch) => {
+          if (cwd) {
+            void piAnalyzeWorkspace(cwd, true).catch(() => undefined);
+          }
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("app:branch-changed", { detail: { cwd, branch } }));
+          }
+        }}
         onToast={onToast}
       />
 

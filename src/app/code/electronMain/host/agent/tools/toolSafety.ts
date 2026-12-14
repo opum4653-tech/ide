@@ -4,9 +4,25 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import {
+  classifyToolSecurityRisk,
+  extractActionSummary,
+  hasOwnSummaryProperty,
+  normalizeToolArgumentsAgainstSchema,
+  withOptionalSummarySchema,
+  type JsonObjectSchema,
+} from "@app/sdk";
 import { auditTrail } from "../../../audit/auditLog";
-import { DEFAULT_TRUNCATION_OPTIONS, truncateDocumentBlocks } from "../context/documents/documentTruncator";
+import { truncateDocumentBlocks } from "../context/documents/documentTruncator";
 import { getSharedResourceLockManager } from "../mainAgent/core/resourceLocks";
+import {
+  MAX_BULKY_TOOL_OUTPUT_CHARS,
+  MAX_BULKY_TOOL_OUTPUT_LINES,
+  MAX_TOOL_OUTPUT_CHARS,
+  MAX_TOOL_OUTPUT_LINES,
+  compressSequentialLineAnchors,
+  spillAndBoundToolOutput,
+} from "./toolOutput";
 
 export type ToolAccessLevel = "readonly" | "write" | "exec" | "network" | "destructive";
 
@@ -39,6 +55,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["toolSearch", "readonly"],
   ["todoList", "write"],
   ["askQuestions", "readonly"],
+  ["setFocus", "readonly"],
   ["switchAgent", "write"],
   ["openEditors", "readonly"],
   ["searchResults", "readonly"],
@@ -53,6 +70,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["projectSetupInfo", "readonly"],
   ["newWorkspace", "write"],
   ["vscodeApiDocs", "readonly"],
+  ["marketplaceSearch", "readonly"],
   ["pluginInstall", "write"],
   ["ideCommand", "readonly"],
   ["codebaseSearch", "readonly"],
@@ -62,6 +80,10 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["httpProbe", "network"],
   ["monoGraph", "readonly"],
   ["dbgAttach", "exec"],
+  ["debugSetup", "write"],
+  ["debugCleanup", "write"],
+  ["worktreeRace", "exec"],
+  ["diffReview", "readonly"],
   ["mcpListResources", "readonly"],
   ["mcpReadResource", "readonly"],
   ["mcpListPrompts", "readonly"],
@@ -140,9 +162,16 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["taskCreate", "write"],
   ["taskRun", "exec"],
   ["taskOutput", "readonly"],
+  ["watchStart", "exec"],
+  ["watchStatus", "readonly"],
+  ["watchStop", "write"],
 
   // Phase 6: Live Debugger & Crash Forensics
   ["dbgAttach", "exec"],
+  ["debugSetup", "write"],
+  ["debugCleanup", "write"],
+  ["worktreeRace", "exec"],
+  ["diffReview", "readonly"],
   ["dbgBreak", "write"],
   ["dbgStep", "exec"],
   ["dbgStack", "readonly"],
@@ -316,7 +345,7 @@ export interface GuardedToolSpec {
   }>;
 }
 
-export function truncateToolText(text: string, maxChars = DEFAULT_TRUNCATION_OPTIONS.maxChars): string {
+export function truncateToolText(text: string, maxChars = MAX_TOOL_OUTPUT_CHARS): string {
   if (text.length <= maxChars) return text;
   const lines = text.split("\n");
   if (lines.length > 16) {
@@ -343,13 +372,15 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
       : (spec.timeoutMs ?? 60_000);
   const resolvedExecutionMode =
     spec.executionMode ?? (spec.access === "readonly" || spec.access === "network" ? "parallel" : "sequential");
+  const baseSchema = spec.parameters as JsonObjectSchema;
+  const ownSummaryParam = hasOwnSummaryProperty(baseSchema);
   api.registerTool({
     name: spec.name,
     label: spec.label,
     description: spec.description,
     promptSnippet: spec.promptSnippet ?? spec.description,
     executionMode: resolvedExecutionMode,
-    parameters: spec.parameters as ToolDefinition["parameters"],
+    parameters: withOptionalSummarySchema(baseSchema) as ToolDefinition["parameters"],
     execute: async (
       toolCallId: string,
       params: unknown,
@@ -365,9 +396,19 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
       }
       const timer = timeoutMs !== undefined ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
       const startedAt = Date.now();
+      const rawInput = (params && typeof params === "object" && !Array.isArray(params) ? params : {}) as Record<string, unknown>;
+      const input = normalizeToolArgumentsAgainstSchema(rawInput, baseSchema);
+      const { summary: actionSummary } = extractActionSummary(spec.name, input, ownSummaryParam);
+      const security = classifyToolSecurityRisk(spec.name, spec.access, input);
       try {
-        onUpdate?.({ status: "running", tool: spec.name });
-        const input = (params && typeof params === "object" ? params : {}) as Record<string, unknown>;
+        onUpdate?.({
+          status: "running",
+          tool: spec.name,
+          startedAt,
+          actionSummary,
+          securityRisk: security.risk,
+          ...(security.reason ? { securityReason: security.reason } : {}),
+        });
         const ctxCwd = (ctx as { cwd?: string } | undefined)?.cwd ?? process.cwd();
         const result = await Promise.race([
           getSharedResourceLockManager().withToolLocks(
@@ -392,41 +433,87 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
             );
           }),
         ]);
-        const normalizedContent = (result.content ?? []).map((item) =>
-          item.type === "image"
-            ? {
+        const isBulkyTool =
+          spec.access === "exec" ||
+          spec.access === "network" ||
+          spec.name.startsWith("mcp") ||
+          spec.name.includes("__") ||
+          spec.name === "logTail" ||
+          spec.name === "bgLogs";
+        const spillChars = isBulkyTool ? MAX_BULKY_TOOL_OUTPUT_CHARS : MAX_TOOL_OUTPUT_CHARS;
+        const spillLines = isBulkyTool ? MAX_BULKY_TOOL_OUTPUT_LINES : MAX_TOOL_OUTPUT_LINES;
+        const spilledFiles: string[] = [];
+        const normalizedContent = await Promise.all(
+          (result.content ?? []).map(async (item) => {
+            if (item.type === "image") {
+              return {
                 type: "image" as const,
                 data: String(item.data ?? ""),
                 mimeType: String(item.mimeType ?? "image/png"),
-              }
-            : {
-                type: "text" as const,
-                text: truncateToolText(String(item.text ?? "")),
-              },
+              };
+            }
+            const rawText = spec.name === "read" ? compressSequentialLineAnchors(String(item.text ?? "")) : String(item.text ?? "");
+            const spilled = await spillAndBoundToolOutput(rawText, {
+              maxChars: spillChars,
+              maxLines: spillLines,
+              formatTruncated: (raw, limit) => truncateToolText(raw, limit),
+            });
+            if (spilled.outputPath) spilledFiles.push(spilled.outputPath);
+            return {
+              type: "text" as const,
+              text: spilled.text,
+            };
+          }),
         );
+        const completedAt = Date.now();
+        const durationMs = Math.max(0, completedAt - startedAt);
         void auditTrail.record({
           event: "tool",
           outcome: "success",
           source: "main",
           subject: spec.name,
-          detail: { access: spec.access, durationMs: Date.now() - startedAt, toolCallId },
+          detail: { access: spec.access, durationMs, toolCallId },
         }).catch((error: unknown) => console.warn("[tool-safety] audit record failed", error));
         return {
           content: normalizedContent,
-          details: { ...(result.details ?? {}), access: spec.access, durationMs: Date.now() - startedAt },
+          details: {
+            ...(result.details ?? {}),
+            access: spec.access,
+            startedAt,
+            completedAt,
+            durationMs,
+            actionSummary,
+            securityRisk: (result.details?.securityRisk as string | undefined) ?? security.risk,
+            ...((result.details?.securityReason ?? security.reason)
+              ? { securityReason: (result.details?.securityReason as string | undefined) ?? security.reason }
+              : {}),
+            ...(spilledFiles.length > 0 ? { fullOutputPath: spilledFiles[0], truncated: true } : {}),
+          },
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        const completedAt = Date.now();
+        const durationMs = Math.max(0, completedAt - startedAt);
         void auditTrail.record({
           event: "tool",
           outcome: "failure",
           source: "main",
           subject: spec.name,
-          detail: { access: spec.access, reason: message, durationMs: Date.now() - startedAt, toolCallId },
+          detail: { access: spec.access, reason: message, durationMs, toolCallId },
         }).catch((error: unknown) => console.warn("[tool-safety] audit record failed", error));
         return {
           content: [{ type: "text" as const, text: `${spec.name} error: ${message}` }],
-          details: { ok: false, error: message, access: spec.access, durationMs: Date.now() - startedAt },
+          details: {
+            ok: false,
+            error: message,
+            access: spec.access,
+            startedAt,
+            completedAt,
+            durationMs,
+            actionSummary,
+            securityRisk: security.risk,
+            ...(security.reason ? { securityReason: security.reason } : {}),
+          },
         };
       } finally {
         clearTimeout(timer);

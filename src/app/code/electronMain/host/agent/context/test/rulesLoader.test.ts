@@ -68,4 +68,27 @@ describe("P2.7 Nested Subdirectory AGENTS.md & Rule Discovery", () => {
     expect(composed).not.toContain("Mobile only rule.");
     resetWorkingMemory(repo);
   });
+
+  it("activates OpenHands keyword-triggered and path-triggered rules only when matched", async () => {
+    const repo = makeTempDir("app-triggers-");
+    mkdirSync(join(repo, product.dataFolderName, "rules"), { recursive: true });
+    writeFileSync(
+      join(repo, product.dataFolderName, "rules", "migrations.md"),
+      "---\nkeywords: [migration, prisma]\n---\nAlways generate reversible SQL migrations.\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(repo, product.dataFolderName, "rules", "styles.md"),
+      "---\npaths: src/styles/**\n---\nUse centralized theme tokens.\n",
+      "utf8",
+    );
+
+    const noPrompt = await loadWorkspaceRules(repo, [], "");
+    expect(noPrompt.map((d) => d.source)).not.toContain(`${product.dataFolderName}/rules/migrations.md`);
+    expect(noPrompt.map((d) => d.source)).not.toContain(`${product.dataFolderName}/rules/styles.md`);
+
+    const matchedPrompt = await loadWorkspaceRules(repo, ["src/styles/main.css"], "Please create a prisma migration");
+    expect(matchedPrompt.map((d) => d.source)).toContain(`${product.dataFolderName}/rules/migrations.md`);
+    expect(matchedPrompt.map((d) => d.source)).toContain(`${product.dataFolderName}/rules/styles.md`);
+  });
 });

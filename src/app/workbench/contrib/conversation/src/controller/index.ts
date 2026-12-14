@@ -43,6 +43,10 @@ export { Composer } from "../components/Composer";
 export { PiReloadFailureBanner } from "../components/PiReloadFailureBanner";
 export type { PiReloadFailureState } from "../components/PiReloadFailureBanner";
 export { FileChangesPanel } from "../components/FileChangesPanel";
+export {
+  SessionChangesReviewPanel,
+  type SessionChangesReviewPanelProps,
+} from "../parts/SessionChangesReviewPanel";
 export { FindBar, isFindHit } from "../components/FindBar";
 export { InputAddMenu } from "../components/InputAddMenu";
 export { LoadingRow } from "../components/LoadingRow";

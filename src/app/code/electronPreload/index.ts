@@ -67,7 +67,7 @@ const allowedInvokeChannels = new Set([
    
   "prompt_history", "rewind_execute", "rewind_points", "session_fork", "session_search", "sessions:delete", "sessions:list", "sessions:list-workspaces",
   ...SESSION_FILE_REVIEW_INVOKE_CHANNELS,
-  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "startup:list-ssh-hosts", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
+  "sessions:rename", "sessions:set-all-archived", "sessions:set-archived", "sessions:set-expert", "sessions:set-pinned", "startup:clone-repo", "startup:connect-ssh", "startup:get-execution-target", "startup:list-ssh-hosts", "startup:set-execution-target", "workspace:archive-session", "workspace:create", "workspace:delete", "workspace:insert-before",
   "workspace:insert-session-before", "workspace:list", "workspace:rename", "workspace:analyze", "workspace:analysis-status",
   "diagnostics:record",
   ...BROWSER_INVOKE_CHANNELS,

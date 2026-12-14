@@ -82,6 +82,8 @@
   --wb-focus-soft-outline: var(--wb-border-default);
   --wb-card-shadow: none;
   --wb-card-shadow-hover: none;
+  --wb-shimmer-text-base: color-mix(in srgb, var(--wb-text-weak) 72%, transparent);
+  --wb-shimmer-text-highlight: var(--wb-text-strong);
 }
 
 .react-loading-skeleton {
@@ -164,7 +166,7 @@
 [role="menu"],
 [role="listbox"]:not(.tabs-list),
 [role="radiogroup"],
-[class$="-menu"],
+[class$="-menu"]:not(.msg-rewind-menu):not(.model-selector__menu),
 [class$="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu),
 [class$="-popover"],
 [class$="__popover"],
@@ -513,6 +515,11 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 @keyframes ob-marquee {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }
+}
+
+@keyframes wb-dot-pulse {
+  0%, 100% { opacity: 0.26; transform: scale(0.76); }
+  40%      { opacity: 1;    transform: scale(1); }
 }
 
 .ob-motion-fade-in-up {

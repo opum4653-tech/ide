@@ -110,7 +110,7 @@ function makeDiffMessages(specs: Array<{ toolCallId: string; path: string; added
   ];
 }
 
-describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", () => {
+describe("FileChangesComposerBar Accept / Reject persistence & sequential controls", () => {
   beforeEach(() => {
     mockClient.decisionsBySession.clear();
     mockClient.undoResultByPath.clear();
@@ -125,7 +125,52 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
     cleanup();
   });
 
-  it("does not reappear after Keep when switching away to another session and returning", async () => {
+  it("shows Accept/Reject for 1 file and Accept All/Reject All for >1 files, stepping down sequentially on Accept All", async () => {
+    const observedCounts: string[] = [];
+    mockClient.sessionKeepFile.mockImplementationOnce(async (sessionId, filePath, options) => {
+      observedCounts.push(screen.getByTestId("file-changes-composer-bar").textContent ?? "");
+      const existing = mockClient.decisionsBySession.get(sessionId) ?? [];
+      if (filePath) {
+        mockClient.decisionsBySession.set(sessionId, [
+          ...existing.filter((d) => d.path !== filePath),
+          { path: filePath, action: "keep", toolCallIds: [...(options?.toolCallIds ?? [])], decidedAt: Date.now() },
+        ]);
+      }
+      return { ok: true, cleared: 1 };
+    });
+
+    const messages = makeDiffMessages([
+      { toolCallId: "tc-1", path: "C:\\Repo\\src\\a.ts" },
+      { toolCallId: "tc-2", path: "C:\\Repo\\src\\b.ts" },
+      { toolCallId: "tc-3", path: "C:\\Repo\\src\\c.ts" },
+    ]);
+
+    render(<FileChangesComposerBar sessionId="sess-seq" cwd={"C:\\Repo"} messages={messages} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("3 Files")).toBeTruthy();
+    });
+    expect(screen.getByRole("button", { name: "Accept All" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject All" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Accept All" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("2 Files")).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(screen.getByText("1 File")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("file-changes-composer-bar")).toBeNull();
+    });
+    expect(mockClient.sessionKeepFile).toHaveBeenCalledTimes(3);
+    expect(observedCounts[0]).toContain("3 Files");
+  });
+
+  it("does not reappear after Accept All when switching away to another session and returning", async () => {
     const messagesA = makeDiffMessages([
       { toolCallId: "tc-1", path: "C:\\Repo\\src\\a.ts" },
       { toolCallId: "tc-2", path: "C:\\Repo\\src\\b.ts" },
@@ -140,7 +185,7 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
       expect(screen.getByText("2 Files")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept All" }));
 
     await waitFor(() => {
       expect(screen.queryByTestId("file-changes-composer-bar")).toBeNull();
@@ -150,6 +195,8 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
     rerender(<FileChangesComposerBar sessionId="sess-b" cwd={"C:\\Other"} messages={messagesB} />);
     await waitFor(() => {
       expect(screen.getByText("1 File")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
     });
 
     // Simulate store reload / return to sess-a with persisted history (relative path reload too)
@@ -166,7 +213,7 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
     expect(screen.queryByTestId("file-changes-composer-bar")).toBeNull();
   });
 
-  it("supports per-file Keep and Undo and stays persisted across session switches, only reappearing on new edits", async () => {
+  it("supports per-file Accept and Reject and stays persisted across session switches, only reappearing on new edits", async () => {
     const messagesA = makeDiffMessages([
       { toolCallId: "tc-1", path: "C:\\Repo\\src\\a.ts" },
       { toolCallId: "tc-2", path: "C:\\Repo\\src\\b.ts" },
@@ -181,12 +228,12 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
     });
 
     fireEvent.click(screen.getByRole("button", { name: /2 Files/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Keep a.ts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept a.ts" }));
 
     await waitFor(() => {
       expect(screen.getByText("1 File")).toBeTruthy();
     });
-    expect(screen.queryByRole("button", { name: "Keep a.ts" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accept a.ts" })).toBeNull();
 
     // Switch away and back; only b.ts stays pending
     rerender(<FileChangesComposerBar sessionId="sess-2" cwd={"C:\\Other"} messages={[]} />);
@@ -195,9 +242,9 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
       expect(screen.getByText("1 File")).toBeTruthy();
     });
 
-    // Undo remaining b.ts individually
+    // Reject remaining b.ts individually
     fireEvent.click(screen.getByRole("button", { name: /1 File/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Undo b.ts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reject b.ts" }));
     await waitFor(() => {
       expect(screen.queryByTestId("file-changes-composer-bar")).toBeNull();
     });
@@ -214,7 +261,7 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
     });
   });
 
-  it("only marks files reverted when undoAll succeeds and never triggers rewindExecute fallback", async () => {
+  it("only marks files reverted when rejectAll succeeds and never triggers rewindExecute fallback", async () => {
     const onToast = vi.fn();
     mockClient.undoResultByPath.set("C:\\Repo\\src\\missing.ts", {
       ok: false,
@@ -234,12 +281,12 @@ describe("FileChangesComposerBar Keep / Undo persistence & per-file controls", (
       expect(screen.getByText("2 Files")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reject All" }));
 
     await waitFor(() => {
       expect(screen.getByText("1 File")).toBeTruthy();
+      expect(onToast).toHaveBeenCalledWith("Reverted 1 file(s); 1 had no snapshot");
     });
     expect(mockClient.rewindExecute).not.toHaveBeenCalled();
-    expect(onToast).toHaveBeenCalledWith("Reverted 1 file(s); 1 had no snapshot");
   });
 });

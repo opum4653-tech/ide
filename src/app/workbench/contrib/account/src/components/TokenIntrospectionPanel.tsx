@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, Loader2, RefreshCw, Search } from "lucide-react";
+import { KeyRound, RefreshCw, Search } from "lucide-react";
+import { Spinner } from "@app/ui-primitives";
 import { localize } from "@app/nls";
 import {
   casdoorIntrospectToken,
@@ -166,7 +167,7 @@ export function TokenIntrospectionPanel() {
             disabled={loading}
             data-testid="token-introspection-submit"
           >
-            {loading ? <Loader2 size={14} className="spin" /> : <Search size={14} />} {localize("account.token.inspect", "Introspect")}
+            {loading ? <Spinner size={14} label="Introspecting token" /> : <Search size={14} />} {localize("account.token.inspect", "Introspect")}
           </button>
           <button
             className="settings-btn settings-btn--ghost"

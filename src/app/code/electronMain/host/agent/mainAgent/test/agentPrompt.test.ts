@@ -31,7 +31,7 @@ describe("agentPrompt AbortSignal handling", () => {
     vi.spyOn(casdoorResources, "assertAiModelCapability").mockResolvedValue();
 
     const busyTransitions: boolean[] = [];
-    const sessionPrompt = vi.fn(async () => undefined);
+    const sessionPrompt = vi.fn(async (_text?: string): Promise<void> => undefined);
     const sessionSteer = vi.fn(async () => undefined);
     const sessionFollowUp = vi.fn(async () => undefined);
     const sessionSendUserMessage = vi.fn(async () => undefined);
@@ -108,5 +108,52 @@ describe("agentPrompt AbortSignal handling", () => {
     await prompt("clean run", { sessionId: "sess-abort", signal: c2.signal });
     c2.abort();
     expect(mocks.sessionAbort).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers via agent.continue() when pi-coding-agent resolves with a retryable stopReason error", async () => {
+    const mocks = setupSessionMocks();
+    const stateSession = (await import("../agentPrompt")).getSession("sess-abort") as unknown as {
+      messages: Array<Record<string, unknown>>;
+      agent: {
+        replaceMessages: (next: Array<Record<string, unknown>>) => void;
+        continue: () => Promise<void>;
+      };
+    };
+
+    stateSession.messages = [];
+    let continueCalls = 0;
+    mocks.sessionPrompt.mockImplementation(async (text?: string) => {
+      stateSession.messages.push(
+        { role: "user", content: text ?? "hello" },
+        {
+          role: "assistant",
+          stopReason: "error",
+          errorMessage: "The service is busy right now. Please try again in a moment.",
+          content: [],
+        },
+      );
+      return undefined;
+    });
+    stateSession.agent = {
+      replaceMessages: (next) => {
+        stateSession.messages = next;
+      },
+      continue: async () => {
+        continueCalls += 1;
+        stateSession.messages.push({
+          role: "assistant",
+          stopReason: "stop",
+          content: [{ type: "text", text: "Recovered answer" }],
+        });
+      },
+    };
+
+    await prompt("hello", { sessionId: "sess-abort" });
+
+    expect(mocks.sessionPrompt).toHaveBeenCalledTimes(1);
+    expect(continueCalls).toBe(1);
+    expect(stateSession.messages).toHaveLength(2);
+    expect(stateSession.messages[0]?.role).toBe("user");
+    expect(stateSession.messages[1]?.stopReason).toBe("stop");
   });
 });

@@ -96,4 +96,43 @@ export class MultiPerspectiveReviewer {
       synthesizedGuidance: critiques.map((c) => `[${c.perspective}:${c.verdict}] ${c.summary}`).join("\n\n"),
     };
   }
+
+  /**
+   * Second-opinion reasoning consultation (OpenHands `ask_oracle` parity) routed through
+   * the Brain's governed `ModelInvoker` (respecting `billingPolicy` and `localOnlyMode`).
+   */
+  async consultOracle(
+    question: string,
+    contextText?: string,
+    signal?: AbortSignal,
+  ): Promise<{ verdict: "pass" | "warn"; recommendation: string }> {
+    const cleanQuestion = question.trim();
+    if (!cleanQuestion) {
+      return { verdict: "warn", recommendation: "Oracle consultation skipped: empty question." };
+    }
+    if (!this.invoker) {
+      return {
+        verdict: "warn",
+        recommendation: "No reasoning model invoker available; fall back to local verification checks.",
+      };
+    }
+    try {
+      const reply = await this.invoker({
+        systemPrompt:
+          "You are the Oracle — an impartial principal engineering advisor. Give a sharp, concrete second-opinion recommendation, call out hidden assumptions/failure modes, and keep advice directly actionable.",
+        userPrompt: `Question:\n${cleanQuestion.slice(0, 8000)}${contextText ? `\n\nContext:\n${contextText.slice(0, 4000)}` : ""}`,
+        role: "coordinator",
+        signal,
+      });
+      return {
+        verdict: "pass",
+        recommendation: reply.trim().slice(0, 4000) || "No recommendation returned.",
+      };
+    } catch (err) {
+      return {
+        verdict: "warn",
+        recommendation: `Oracle consultation unavailable: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
 }

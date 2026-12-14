@@ -525,7 +525,8 @@
       "@app/team-team/pi": ["../packages/team/team/src/pi.ts"],
       "@app/base/lifecycle": ["../src/app/base/common/lifecycle.ts"],
       "@app/base/layout": ["../src/app/base/common/layout.ts"],
-      "@app/ui-state/project-analysis-store": ["../src/app/workbench/contrib/state/src/controller/projectAnalysisStore.ts"]
+      "@app/ui-state/project-analysis-store": ["../src/app/workbench/contrib/state/src/controller/projectAnalysisStore.ts"],
+      "@app/extensions": ["../packages/extensions/index.ts"]
             }
   }
 }

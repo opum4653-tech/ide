@@ -4,8 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { invoke } from "@app/platform/electron-api";
-import { ask, save } from "@app/platform/electron-api";
+import { invoke, save } from "@app/platform/electron-api";
 import type { MarkdownConfig, PathType } from "@app/ui-markdown/components/types";
 
 export type MarkdownHostOptions = {
@@ -21,47 +20,12 @@ type PathStat = {
   absolute: string;
 };
 
-function linePreview(code: string, maxLines = 8): string {
-  const lines = code.split(/\r?\n/);
-  const head = lines.slice(0, maxLines).join("\n");
-  if (lines.length > maxLines) {
-    return `${head}\n${localize("markdownHost.moreLines", "... {0} lines total", lines.length)}`;
-  }
-  return head;
-}
-
 function joinPath(cwd: string, relative: string): string {
   const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
   const base = cwd.endsWith("/") || cwd.endsWith("\\") ? cwd : `${cwd}${sep}`;
    
   if (/^(?:[a-zA-Z]:[\\/]|[\\/])/.test(relative)) return relative;
   return `${base}${relative.replace(/^\.[\\/]/, "")}`;
-}
-
-function defaultSnippetName(language: string): string {
-  const ext =
-    language === "typescript" || language === "ts"
-      ? "ts"
-      : language === "javascript" || language === "js"
-        ? "js"
-        : language === "python" || language === "py"
-          ? "py"
-          : language === "rust" || language === "rs"
-            ? "rs"
-            : language === "json"
-              ? "json"
-              : language === "markdown" || language === "md"
-                ? "md"
-                : language === "css"
-                  ? "css"
-                  : language === "html"
-                    ? "html"
-                    : language === "tsx"
-                      ? "tsx"
-                      : language === "jsx"
-                        ? "jsx"
-                        : "txt";
-  return `snippet.${ext}`;
 }
 
 export async function openLocalPath(
@@ -151,92 +115,6 @@ export function createMarkdownHostConfig(
     return;
   };
 
-  const onApplyCode: MarkdownConfig["onApplyCode"] = (
-    code,
-    language,
-    preferredPath,
-  ) => {
-    void (async () => {
-      if (!cwd) {
-        toast(localize("markdownHost.noWorkspaceApply", "No workspace open; cannot apply code to file"));
-        return;
-      }
-
-      let target: string | null = null;
-
-      if (preferredPath && preferredPath.trim()) {
-        const resolved = joinPath(cwd, preferredPath.trim());
-        const preview = linePreview(code);
-        let ok = false;
-        try {
-          ok = await ask(localize("markdownHost.confirmWrite", "Write code to:\n{0}\n\n{1}\n\nOverwrite or create this file?", resolved, preview));
-        } catch {
-          toast(localize("markdownHost.confirmUnavailable", "Unable to show confirmation dialog"));
-          return;
-        }
-        if (!ok) {
-          toast(localize("markdownHost.writeCancelled", "Write cancelled"));
-          return;
-        }
-        try {
-          const written = await invoke<string>("shellfs:write-text", {
-            path: preferredPath.trim(),
-            content: code,
-            workspaceRoot: cwd,
-          });
-          toast(localize("markdownHost.written", "Written to {0}", written));
-        } catch (e) {
-          toast(String(e).replace(/^Error:\s*/, ""));
-        }
-        return;
-      }
-
-      try {
-        const picked = await save({
-          defaultPath: joinPath(cwd, defaultSnippetName(language)),
-          filters: [
-            {
-              name: "Code",
-              extensions: [defaultSnippetName(language).split(".").pop() || "txt", "txt", "*"],
-            },
-          ],
-        });
-        if (!picked) {
-          toast(localize("markdownHost.applyCancelled", "Apply cancelled"));
-          return;
-        }
-        target = picked;
-      } catch (e) {
-        toast(localize("markdownHost.pickPathFailed", "Failed to choose save path: {0}", String(e).replace(/^Error:\s*/, "")));
-        return;
-      }
-
-      const preview = linePreview(code);
-      let ok = false;
-      try {
-        ok = await ask(localize("markdownHost.confirmWrite", "Write code to:\n{0}\n\n{1}\n\nOverwrite or create this file?", target, preview));
-      } catch {
-        toast(localize("markdownHost.confirmUnavailable", "Unable to show confirmation dialog"));
-        return;
-      }
-      if (!ok) {
-        toast(localize("markdownHost.writeCancelled", "Write cancelled"));
-        return;
-      }
-
-      try {
-        const written = await invoke<string>("shellfs:write-text", {
-          path: target,
-          content: code,
-          workspaceRoot: cwd,
-        });
-        toast(localize("markdownHost.written", "Written to {0}", written));
-      } catch (e) {
-        toast(String(e).replace(/^Error:\s*/, ""));
-      }
-    })();
-  };
-
   const onDownloadMermaid: MarkdownConfig["onDownloadMermaid"] = (svg) => {
     void (async () => {
       if (!cwd) {
@@ -268,7 +146,6 @@ export function createMarkdownHostConfig(
     resolveCode,
     openCodeLink,
     onLinkClick,
-    onApplyCode,
     onDownloadMermaid,
   };
 }

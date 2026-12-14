@@ -7,8 +7,9 @@ import type { Context } from "@app/cordis";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { AgentHostState } from "../mainAgent/core/stateShape";
-import { initBrainHost } from "../brain";
+import { initBrainHost, isPlaceholderTitleName } from "../brain";
 import { getSessionRunCoordinator } from "../brain/controller/doorbellCoordinator";
+import { invalidateSessionsCache } from "../mainAgent/core/cache";
 import { bindBrainGoalSync } from "./wireDshServices";
 import type { InstallHostModuleDeps, InstallHostModuleDepsWithDomains, InstallHostModuleDomainInput } from "./installHostModules";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
@@ -193,6 +194,22 @@ export async function runInitPipeline(deps: InitPipelineDeps): Promise<Context> 
       });
     },
     emitRendererEvent: deps.emitRendererEvent,
+    shouldAutoTitleSession: (sessionId) => {
+      const target =
+        deps.state.resolveSession?.(sessionId) ??
+        (deps.state.session?.sessionId === sessionId ? deps.state.session : undefined);
+      if (!target) return false;
+      return isPlaceholderTitleName(target.sessionManager?.getSessionName?.());
+    },
+    onSessionTitle: ({ sessionId, title }) => {
+      const target =
+        deps.state.resolveSession?.(sessionId) ??
+        (deps.state.session?.sessionId === sessionId ? deps.state.session : undefined);
+      if (!target) return;
+      if (!isPlaceholderTitleName(target.sessionManager?.getSessionName?.())) return;
+      target.setSessionName(title);
+      invalidateSessionsCache();
+    },
   });
   context.provide("brain", brainController);
   bindBrainGoalSync(brainController);

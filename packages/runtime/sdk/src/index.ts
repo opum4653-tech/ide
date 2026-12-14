@@ -14,6 +14,14 @@ import {
   vaultDir,
 } from "@app/storage";
 
+import { AgentConversation, type AgentConversationOptions } from "./conversation";
+
+export * from "./conversation";
+export * from "./events";
+export * from "./security";
+export * from "./stats";
+export * from "./tools";
+
 export interface AgentSdkConnectOptions {
   baseUrl: string;
   token?: string;
@@ -42,7 +50,7 @@ export function readHarnessTokenFromVault(): string | null {
 }
 
 /**
- * Programmatic TypeScript client for the local Agent Harness HTTP/RPC server.
+ * Programmatic TypeScript client for the local Agent Harness HTTP/SSE server.
  */
 export class AgentSdkClient {
   private readonly baseUrl: string;
@@ -59,6 +67,17 @@ export class AgentSdkClient {
       throw new Error("AgentSdkClient: missing harness auth token (pass options.token or start the desktop app first)");
     }
     return new AgentSdkClient(options.baseUrl, token);
+  }
+
+  conversation(options: AgentConversationOptions = {}): AgentConversation {
+    return new AgentConversation(
+      {
+        baseUrl: this.baseUrl,
+        token: this.token,
+        request: (method, params) => this.request(method, params),
+      },
+      options,
+    );
   }
 
   async request<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<HarnessRpcResponse<T>> {

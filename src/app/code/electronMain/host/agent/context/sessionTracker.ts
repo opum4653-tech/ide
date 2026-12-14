@@ -26,6 +26,7 @@ interface WorkspaceWorkingMemory {
   recentFailures: FailureRecord[];
   lastEditedAt?: number;
   editSeq: number;
+  activeFocus?: string;
 }
 
 const MAX_RECORDS = 12;
@@ -109,12 +110,20 @@ export function hydrateWorkingMemoryFromDurable(
   }
 }
 
+export function setWorkingMemoryFocus(cwd: string, focus: string | undefined): string {
+  const mem = bucket(cwd);
+  const clean = (focus ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+  mem.activeFocus = clean || undefined;
+  return clean;
+}
+
 export interface WorkingMemorySnapshot {
   editedFiles: string[];
   verifications: VerificationRecord[];
   recentFailures: FailureRecord[];
   lastEditedAt?: number;
   editSeq: number;
+  activeFocus?: string;
 }
 
 export function getWorkingMemorySnapshot(cwd: string): WorkingMemorySnapshot {
@@ -128,6 +137,7 @@ export function getWorkingMemorySnapshot(cwd: string): WorkingMemorySnapshot {
     recentFailures: [...mem.recentFailures],
     lastEditedAt: mem.lastEditedAt,
     editSeq: mem.editSeq,
+    ...(mem.activeFocus ? { activeFocus: mem.activeFocus } : {}),
   };
 }
 

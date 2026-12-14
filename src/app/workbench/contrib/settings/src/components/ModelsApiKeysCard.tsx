@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { Select } from "@app/ui-primitives";
 import {
   providersSaveProvider,
   type ModelEntry,
@@ -44,7 +45,7 @@ export function ModelsApiKeysCard({
   const openai = byId.get("openai");
   const anthropic = byId.get("anthropic");
   const google = byId.get("google");
-  const azure = byId.get("azure-openai-responses");
+  const custom = byId.get("custom");
   const bedrock = byId.get("amazon-bedrock");
 
   const saveProviderField = async (entry: ModelProviderEntry) => {
@@ -125,36 +126,33 @@ export function ModelsApiKeysCard({
       }),
   });
 
-  const azureBaseUrlAuto = useAutoSaveSetting({
-    value: azure?.baseUrl || "",
+  const customLabelAuto = useAutoSaveSetting({
+    value: custom?.label || "",
     onSave: (v) =>
       saveProviderField({
-        id: "azure-openai-responses",
-        providerKind: "azure-openai-responses",
+        id: "custom",
+        providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
+        label: v.trim(),
+      }),
+  });
+  const customBaseUrlAuto = useAutoSaveSetting({
+    value: custom?.baseUrl || "",
+    onSave: (v) =>
+      saveProviderField({
+        id: "custom",
+        providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
         overrideBaseUrl: Boolean(v.trim()),
         baseUrl: v.trim(),
       }),
   });
-  const azureDeploymentAuto = useAutoSaveSetting({
-    value: azure?.deploymentName || "",
+  const customKeyAuto = useAutoSaveSetting({
+    value: custom?.apiKey || "",
     onSave: (v) =>
       saveProviderField({
-        id: "azure-openai-responses",
-        providerKind: "azure-openai-responses",
-        deploymentName: v.trim(),
+        id: "custom",
+        providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
+        apiKey: v.trim(),
       }),
-  });
-  const azureKeyAuto = useAutoSaveSetting({
-    value: azure?.apiKey || "",
-    onSave: (v) => {
-      const trimmed = v.trim();
-      return saveProviderField({
-        id: "azure-openai-responses",
-        providerKind: "azure-openai-responses",
-        apiKey: trimmed,
-        ...(trimmed.length === 0 ? { enabled: false } : {}),
-      });
-    },
   });
 
   const awsBaseUrlAuto = useAutoSaveSetting({
@@ -438,26 +436,31 @@ export function ModelsApiKeysCard({
             />
           </div>
 
-          {/* Azure OpenAI */}
-          <h3 className="settings-group-heading">Azure OpenAI</h3>
+          {/* Custom Provider (Universal) */}
+          <h3 className="settings-group-heading">Custom Provider</h3>
           <div className="settings-group">
             <div className="settings-group__row">
               <div className="settings-group__info">
-                <div className="settings-group__title">Use Azure OpenAI</div>
-                <div className="settings-group__desc">Configure Azure OpenAI to use OpenAI models through your Azure account.</div>
+                <div className="settings-group__title">Use Custom Provider</div>
+                <div className="settings-group__desc">
+                  Connect any custom or OpenAI-compatible provider. Full endpoint URLs (e.g. /v1 or /v1/chat/completions) are preserved as entered.
+                </div>
               </div>
               <div className="settings-group__control">
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={Boolean(azure?.enabled)}
-                  aria-label="Use Azure OpenAI"
-                  className={"settings-switch" + (azure?.enabled ? " settings-switch--on" : "")}
+                  aria-checked={Boolean(custom?.enabled)}
+                  aria-label="Use Custom Provider"
+                  className={"settings-switch" + (custom?.enabled ? " settings-switch--on" : "")}
                   onClick={() =>
                     void saveProviderField({
-                      id: "azure-openai-responses",
-                      providerKind: "azure-openai-responses",
-                      enabled: !azure?.enabled,
+                      id: "custom",
+                      providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
+                      ...(custom?.label ? { label: custom.label } : {}),
+                      apiBackend: custom?.apiBackend || "chat_completions",
+                      authScheme: custom?.authScheme || "bearer",
+                      enabled: !custom?.enabled,
                     })
                   }
                 >
@@ -465,35 +468,59 @@ export function ModelsApiKeysCard({
                 </button>
               </div>
             </div>
-            {Boolean(azure?.enabled) && (
+            {Boolean(custom?.enabled) && (
               <>
                 <div className="settings-group__row">
-                  <div className="settings-group__info"><div className="settings-group__title">Base URL</div></div>
-                  <div className="settings-group__control">
-                    <input
-                      type="url"
-                      className="settings-input"
-                      aria-label="Azure Base URL"
-                      value={azureBaseUrlAuto.value}
-                      onChange={(e) => azureBaseUrlAuto.onChange(e.target.value)}
-                      onBlur={azureBaseUrlAuto.onBlur}
-                      onKeyDown={azureBaseUrlAuto.onKeyDown}
-                      placeholder="https://my-resource.openai.azure.com/openai/v1"
-                    />
-                  </div>
-                </div>
-                <div className="settings-group__row">
-                  <div className="settings-group__info"><div className="settings-group__title">Deployment Name</div></div>
+                  <div className="settings-group__info"><div className="settings-group__title">Provider Name</div></div>
                   <div className="settings-group__control">
                     <input
                       type="text"
                       className="settings-input"
-                      aria-label="Azure Deployment Name"
-                      value={azureDeploymentAuto.value}
-                      onChange={(e) => azureDeploymentAuto.onChange(e.target.value)}
-                      onBlur={azureDeploymentAuto.onBlur}
-                      onKeyDown={azureDeploymentAuto.onKeyDown}
-                      placeholder="e.g. gpt-4o-deployment"
+                      aria-label="Custom Provider Name"
+                      value={customLabelAuto.value}
+                      onChange={(e) => customLabelAuto.onChange(e.target.value)}
+                      onBlur={customLabelAuto.onBlur}
+                      onKeyDown={customLabelAuto.onKeyDown}
+                      placeholder="e.g. My Custom Provider"
+                    />
+                  </div>
+                </div>
+                <div className="settings-group__row">
+                  <div className="settings-group__info"><div className="settings-group__title">Base URL</div></div>
+                  <div className="settings-group__control">
+                    <input
+                      type="text"
+                      inputMode="url"
+                      spellCheck={false}
+                      className="settings-input"
+                      aria-label="Custom Base URL"
+                      value={customBaseUrlAuto.value}
+                      onChange={(e) => customBaseUrlAuto.onChange(e.target.value)}
+                      onBlur={customBaseUrlAuto.onBlur}
+                      onKeyDown={customBaseUrlAuto.onKeyDown}
+                      placeholder="https://example.com/v1 or /v1/chat/completions"
+                    />
+                  </div>
+                </div>
+                <div className="settings-group__row">
+                  <div className="settings-group__info"><div className="settings-group__title">API Format</div></div>
+                  <div className="settings-group__control">
+                    <Select
+                      aria-label="Custom API Format"
+                      value={custom?.apiBackend || "chat_completions"}
+                      options={[
+                        { value: "chat_completions", label: "OpenAI Chat Completions (/chat/completions)" },
+                        { value: "responses", label: "OpenAI Responses (/responses)" },
+                        { value: "messages", label: "Anthropic Messages (/messages)" },
+                      ]}
+                      onValueChange={(nextBackend) =>
+                        void saveProviderField({
+                          id: "custom",
+                          providerKind: nextBackend === "messages" ? "custom_anthropic" : "custom",
+                          apiBackend: nextBackend as ModelProviderEntry["apiBackend"],
+                          authScheme: nextBackend === "messages" ? "x_api_key" : "bearer",
+                        })
+                      }
                     />
                   </div>
                 </div>
@@ -502,23 +529,23 @@ export function ModelsApiKeysCard({
                   <div className="settings-group__control">
                     <input
                       type="password"
-                      name="azure-api-key"
+                      name="custom-api-key"
                       autoComplete="new-password"
                       className="settings-input"
-                      aria-label="Azure API Key"
-                      value={azureKeyAuto.value}
-                      onChange={(e) => azureKeyAuto.onChange(e.target.value)}
-                      onBlur={azureKeyAuto.onBlur}
-                      onKeyDown={azureKeyAuto.onKeyDown}
-                      placeholder="Enter Azure API Key"
+                      aria-label="Custom API Key"
+                      value={customKeyAuto.value}
+                      onChange={(e) => customKeyAuto.onChange(e.target.value)}
+                      onBlur={customKeyAuto.onBlur}
+                      onKeyDown={customKeyAuto.onKeyDown}
+                      placeholder="Enter API Key (optional for local servers)"
                     />
                   </div>
                 </div>
                 <ProviderModelFields
-                  providerId="azure-openai-responses"
-                  providerModels={modelsByProvider.get("azure-openai-responses")}
-                  modelPlaceholder="e.g. gpt-4o"
-                  namePlaceholder="e.g. GPT-4o"
+                  providerId="custom"
+                  providerModels={modelsByProvider.get("custom")}
+                  modelPlaceholder="e.g. gpt-4o or deepseek-chat"
+                  namePlaceholder="e.g. My Custom Model"
                   onRefresh={onRefresh}
                   onNotify={onNotify}
                 />

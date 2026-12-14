@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import React, { memo, useEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useSessionStore, type ToolCallView } from "@app/ui-state/session-store";
 import { usePermissionStore, selectPermissionForSession } from "@app/ui-state/permission-store";
 import { piResolvePermission } from "@app/ui-contract/pi-client";
@@ -11,7 +11,9 @@ import { checkCommandRisk } from "@app/platform/security/command-risk";
 import { precheckCommand } from "@app/platform/security/sandbox-guard";
 import { extractInlineDiffEntries, isEditDiffToolKind } from "../controller/streamingDiff";
 import { InlineDiffCard } from "./InlineDiffCard";
-import type { ToolCallCluster } from "@/lib/ui/timelineUtils";
+import { useThemeSnapshot } from "@app/ui-theme/client";
+import type { ActivityGroupCluster } from "@/lib/ui/timelineUtils";
+import { ConversationMarkdown } from "./conversationSlots";
 import {
   Check,
   Copy,
@@ -27,10 +29,13 @@ import {
 } from "lucide-react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
+  formatActivityGroupPresentation,
+  formatCompactElapsed,
   formatToolCardPresentation,
   formatToolGroupPresentation,
   isTerminalToolKind,
   normalizeTerminalInvocation,
+  type ActivityGroupTiming,
   type ToolCardCategory,
 } from "../controller/toolInvocation";
 import {
@@ -122,11 +127,6 @@ function resolveCardIcon(
   return categoryIcon(presentation.category);
 }
 
-function shortFolderLabel(dir: string): string {
-  const parts = dir.replace(/\\/g, "/").split("/").filter(Boolean);
-  return parts.length > 0 ? parts[parts.length - 1]! : dir;
-}
-
 export type ToolCallCardProps = {
   tc: ToolCallView;
   onOpen?: (tc: ToolCallView) => void;
@@ -185,7 +185,8 @@ function ToolCallCardInner({
 
   useEffect(() => {
     if (tc.status !== "in_progress") return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [tc.status]);
 
@@ -299,7 +300,6 @@ function ToolCallCardInner({
       icon={resolveCardIcon(presentation)}
       verb={presentation.verb}
       target={presentation.target}
-      secondaryMeta={termInfo?.cdDirectory ? shortFolderLabel(termInfo.cdDirectory) : undefined}
       trailingMeta={durationText}
       exitCode={isTerminal && !termInfo?.isRunning ? termInfo?.exitCode : undefined}
       active={presentation.isActive}
@@ -357,56 +357,167 @@ export const TerminalToolCard = memo(function TerminalToolCardCompat({
   );
 });
 
+const groupExpansionMemory = new Map<string, boolean>();
+const MAX_GROUP_EXPANSION_ENTRIES = 500;
+
+function readRememberedGroupExpanded(key: string | undefined, fallback: boolean): boolean {
+  if (!key) return fallback;
+  return groupExpansionMemory.get(key) ?? fallback;
+}
+
+function writeRememberedGroupExpanded(key: string | undefined, expanded: boolean): void {
+  if (!key) return;
+  if (groupExpansionMemory.has(key)) groupExpansionMemory.delete(key);
+  groupExpansionMemory.set(key, expanded);
+  while (groupExpansionMemory.size > MAX_GROUP_EXPANSION_ENTRIES) {
+    const oldest = groupExpansionMemory.keys().next().value;
+    if (!oldest) break;
+    groupExpansionMemory.delete(oldest);
+  }
+}
+
 export type ToolGroupSummaryProps = {
-  cluster: Extract<ToolCallCluster, { kind: "parallel" }>;
+  cluster: ActivityGroupCluster | (Omit<ActivityGroupCluster, "groupKey" | "parts"> & { groupKey?: string; parts?: ActivityGroupCluster["parts"] });
   onOpenTool?: (tc: ToolCallView) => void;
   defaultExpanded?: boolean;
+  persistenceKey?: string;
+  isLive?: boolean;
+  isStreaming?: boolean;
+  complete?: boolean;
+  activeFocus?: string;
+  turnTiming?: ActivityGroupTiming;
+  theme?: "light" | "dark";
+  markdownConfig?: unknown;
 };
 
 export function ToolGroupCard({
   cluster,
   onOpenTool,
   defaultExpanded = false,
+  persistenceKey,
+  isLive = false,
+  isStreaming = false,
+  complete = true,
+  activeFocus,
+  turnTiming,
+  theme,
+  markdownConfig,
 }: ToolGroupSummaryProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const currentTheme = useThemeSnapshot((s) => s.current());
+  const resolvedTheme = (theme ?? currentTheme) as "light" | "dark";
+  const [expanded, setExpanded] = useState(() => readRememberedGroupExpanded(persistenceKey, defaultExpanded));
+  useEffect(() => {
+    if (!persistenceKey) return;
+    const saved = groupExpansionMemory.get(persistenceKey);
+    if (saved !== undefined && saved !== expanded) {
+      setExpanded(saved);
+    }
+  }, [persistenceKey]);
+
+  const handleToggle = () => {
+    setExpanded((prev) => {
+      const next = !prev;
+      writeRememberedGroupExpanded(persistenceKey, next);
+      return next;
+    });
+  };
+
+  const hasRunningTool = isLive || cluster.toolCalls.some((tc) => tc.status === "in_progress");
+  const liveFallbackStartRef = useRef<number | undefined>(undefined);
+  if (hasRunningTool && liveFallbackStartRef.current === undefined && turnTiming?.startedAt === undefined) {
+    liveFallbackStartRef.current = Date.now();
+  }
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!hasRunningTool) return;
+    setNowTick(Date.now());
+    const handle = window.setInterval(() => setNowTick(Date.now()), 250);
+    return () => window.clearInterval(handle);
+  }, [hasRunningTool]);
+
+  const effectiveTiming: ActivityGroupTiming | undefined =
+    turnTiming?.startedAt !== undefined || turnTiming?.completedAt !== undefined
+      ? turnTiming
+      : liveFallbackStartRef.current !== undefined
+        ? { startedAt: liveFallbackStartRef.current }
+        : undefined;
+
   const summary = useMemo(
-    () => formatToolGroupPresentation(cluster.toolCalls),
-    [cluster.toolCalls],
+    () => formatActivityGroupPresentation(cluster.toolCalls, isLive, cluster.parts, nowTick, activeFocus, effectiveTiming),
+    [cluster.toolCalls, cluster.parts, isLive, nowTick, activeFocus, effectiveTiming],
   );
+
+  const nestedParts = useMemo(
+    () =>
+      cluster.parts && cluster.parts.length > 0
+        ? cluster.parts
+        : cluster.toolCalls.map((tc) => ({ kind: "tool_call" as const, toolCall: tc })),
+    [cluster.parts, cluster.toolCalls],
+  );
+
+  const elapsedLabel = formatCompactElapsed(summary.elapsedMs);
+  const trailingLabel = summary.showProgressRatio
+    ? (elapsedLabel ? `${summary.finished}/${summary.total} · ${elapsedLabel}` : `${summary.finished}/${summary.total}`)
+    : (elapsedLabel || undefined);
+  const fullAriaLabel = [
+    `${summary.verb}${summary.target ? ` ${summary.target}` : ""}`,
+    summary.detailSummary,
+    summary.showProgressRatio ? `${summary.finished}/${summary.total}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <UnifiedChatCard
       kind="group"
-      icon={
-        summary.isAnalyze
-          ? <ScanSearch size={13} strokeWidth={1.85} />
-          : summary.isExplore
-            ? <Search size={13} strokeWidth={1.85} />
-            : <Layers size={13} strokeWidth={1.85} />
-      }
+      icon={null}
       verb={summary.verb}
       target={summary.target}
-      trailingMeta={summary.isActive ? `${summary.finished}/${summary.total}` : undefined}
+      trailingMeta={trailingLabel}
       active={summary.isActive}
+      failed={!summary.isActive && summary.failedCount > 0}
       expanded={expanded}
-      onToggle={() => setExpanded((v) => !v)}
+      onToggle={handleToggle}
       testId="tool-group-summary"
       dataAttributes={{
         "data-tool-count": summary.total,
         "data-tool-ids": cluster.toolCallIds.join(","),
+        "data-group-live": isLive ? "true" : "false",
       }}
-      ariaLabel={`${summary.verb} ${summary.target} (${summary.finished}/${summary.total})`}
+      ariaLabel={fullAriaLabel}
     >
       <div className="chat-card__nested-list">
-        {cluster.toolCalls.map((tc) => (
-          <ToolCallCard
-            key={tc.toolCallId}
-            tc={tc}
-            expandMode="compact"
-            nested
-            onOpen={onOpenTool ? () => onOpenTool(tc) : undefined}
-          />
-        ))}
+        {nestedParts.map((part, idx) => {
+          if (part.kind === "thought") {
+            if (!part.text.trim()) return null;
+            return (
+              <div
+                key={`thought-${idx}`}
+                className="chat-card__prose"
+                data-testid="group-nested-thought"
+              >
+                <ConversationMarkdown
+                  text={part.text}
+                  streaming={isStreaming && isLive && idx === nestedParts.length - 1}
+                  complete={complete}
+                  markdownTheme="reasoning"
+                  theme={resolvedTheme}
+                  config={markdownConfig as never}
+                />
+              </div>
+            );
+          }
+          const tc = part.toolCall;
+          return (
+            <ToolCallCard
+              key={tc.toolCallId}
+              tc={tc}
+              expandMode="compact"
+              nested
+              onOpen={onOpenTool ? () => onOpenTool(tc) : undefined}
+            />
+          );
+        })}
       </div>
     </UnifiedChatCard>
   );

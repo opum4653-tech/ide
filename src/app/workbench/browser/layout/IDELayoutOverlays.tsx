@@ -5,8 +5,7 @@
 
 import { lazy, Suspense, type MutableRefObject, type RefObject } from "react";
 import { ChatShortcutOverlay } from "@app/ui-conversation";
-import type { PluginCommandPayload } from "@app/ui-workbench";
-import { useSlotComponent, useSlotPayloadValues } from "../app/slotBridge";
+import { useSlotComponent } from "../app/slotBridge";
 import { CustomCommandModal } from "../app/CustomCommandModal";
 import type { AppShellRuntime } from "../app/types";
 import type { TourModalHostHandle } from "../app/TourModalHost";
@@ -14,29 +13,12 @@ import type { TourModalHostHandle } from "../app/TourModalHost";
 const TourModalHost = lazy(() =>
   import("../app/TourModalHost").then((m) => ({ default: m.TourModalHost })),
 );
-const SearchOverlay = lazy(() =>
-  import("@app/ui-workbench").then((m) => ({ default: m.SearchOverlay })),
-);
-const SettingsPanel = lazy(() =>
-  import("@app/ui-settings").then((m) => ({ default: m.SettingsPanel })),
-);
 const FolderTrustDialog = lazy(() =>
   import("@app/ui-dialogs").then((m) => ({ default: m.FolderTrustDialog })),
 );
 const CasdoorSignInDialog = lazy(() =>
   import("@app/ui-dialogs").then((m) => ({ default: m.CasdoorSignInDialog })),
 );
-
-function SettingsSurface(props: React.ComponentProps<typeof SettingsPanel>) {
-  const Component = useSlotComponent("overlay.settings", SettingsPanel);
-  return <Component {...props} />;
-}
-
-function SearchSurface(props: React.ComponentProps<typeof SearchOverlay>) {
-  const Component = useSlotComponent("overlay.search", SearchOverlay);
-  const pluginCommands = useSlotPayloadValues<PluginCommandPayload>("plugin.command");
-  return <Component {...props} pluginCommands={pluginCommands} />;
-}
 
 function TrustSurface(props: React.ComponentProps<typeof FolderTrustDialog>) {
   const Component = useSlotComponent("overlay.folder-trust", FolderTrustDialog);
@@ -66,27 +48,15 @@ export function IDELayoutOverlays({
   onCloseCustomCmd: () => void;
 }) {
   const {
-    settingsOpen,
-    settingsSection,
     shortcutsOpen,
-    searchOpen,
     trustRequest,
     signInOpen,
     setSignInOpen,
     setCasdoorSession,
-    setSettingsOpen,
-    setSearchOpen,
-    setDataDirOpen,
     setShortcutsOpen,
     setTrustRequest,
-    currentSessionId,
-    handleSelectSession,
-    handleNavigate,
-    handleOpenProjectFromSidebar,
     openSettings,
     showToast,
-    handleSelectKnowledgeFromSearch,
-    refreshModels,
     selectedWorkspaceCwd,
   } = runtime;
 
@@ -96,24 +66,6 @@ export function IDELayoutOverlays({
         <TourModalHost ref={tourHostRef} />
       </Suspense>
       <Suspense fallback={null}>
-        <SearchSurface
-          open={searchOpen}
-          onClose={() => setSearchOpen(false)}
-          onSelect={handleSelectSession}
-          onSelectProject={handleOpenProjectFromSidebar}
-          onSelectAssistant={() => handleNavigate("Assistant·Inbox")}
-          onSelectKnowledge={handleSelectKnowledgeFromSearch}
-          currentSessionId={currentSessionId}
-          onSelectCalendar={() => handleNavigate("Assistant·Calendar")}
-        />
-        <SettingsSurface
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          onModelsChanged={refreshModels}
-          initialSection={settingsSection}
-          onOpenDataDirPicker={() => setDataDirOpen(true)}
-          onReplayTour={replayTour}
-        />
         <TrustSurface
           request={trustRequest}
           onResolve={(trusted) => {

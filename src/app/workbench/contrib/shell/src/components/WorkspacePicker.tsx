@@ -69,14 +69,14 @@ export function WorkspacePicker({
             type="button"
             aria-busy={loading ? "true" : undefined}
           >
-            <Folder size={14} strokeWidth={1.75} style={{ marginRight: 6 }} />
+            <Folder size={11} strokeWidth={1.75} style={{ marginRight: 3 }} />
             <span className="workspace-picker__label">{triggerLabel}</span>
             {loading ? (
               <span role="status" aria-label="Switching workspace">
-                <Skeleton width={14} height={14} circle />
+                <Skeleton width={11} height={11} circle />
               </span>
             ) : (
-              <ChevronDown size={14} strokeWidth={1.75} className="workspace-picker__arrow" />
+              <ChevronDown size={10} strokeWidth={1.75} className="workspace-picker__arrow" />
             )}
           </button>
         }

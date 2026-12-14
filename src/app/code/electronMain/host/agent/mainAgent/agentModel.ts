@@ -308,8 +308,14 @@ async function computeProviderCatalog(
       hasStoredSecret,
       label: isServerProviderId(id) ? "App Server" : (meta?.label ?? (config?.name as string | undefined) ?? presetMeta?.label ?? id),
       apiKey: isServerProviderId(id) ? undefined : (typeof cred?.key === "string" && cred.key.trim().length > 0 ? cred.key.trim() : undefined),
-      baseUrl: isServerProviderId(id) ? undefined : (typeof storedEntry.baseUrl === "string" && storedEntry.baseUrl.trim().length > 0 ? storedEntry.baseUrl.trim() : undefined),
-      overrideBaseUrl: Boolean(typeof storedEntry.baseUrl === "string" && storedEntry.baseUrl.trim().length > 0),
+      baseUrl: isServerProviderId(id)
+        ? undefined
+        : (meta?.customBaseUrl?.trim() || (typeof storedEntry.baseUrl === "string" && storedEntry.baseUrl.trim().length > 0 ? storedEntry.baseUrl.trim() : undefined)),
+      overrideBaseUrl: Boolean(
+        meta?.overrideBaseUrl ||
+          (meta?.customBaseUrl && meta.customBaseUrl.trim().length > 0) ||
+          (typeof storedEntry.baseUrl === "string" && storedEntry.baseUrl.trim().length > 0),
+      ),
       apiBackend,
       authScheme: config?.authHeader ? "bearer" : (presetMeta?.authScheme ?? "x_api_key"),
       deploymentName: meta?.deploymentName,
@@ -349,7 +355,7 @@ async function computeProviderCatalog(
     return [{
       modelId,
       providerId,
-      name: configuredModel?.name ?? value.name ?? modelId,
+      name: configuredModel?.name !== undefined ? configuredModel.name : (value.name ?? ""),
       contextWindow: value.contextWindow,
       maxOutputTokens: value.maxTokens,
       reasoning,

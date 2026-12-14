@@ -7,7 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
-import { runGitCommand } from "./exec";
+import { resolveGitExecutionCwd, runGitCommand } from "./exec";
 
 function applyConfiguredBranchPrefix(name: string): string {
   const cfg = getAgentRuntimeConfig();
@@ -46,10 +46,11 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
         includeRemote: { type: "boolean", description: "Include remote-tracking branches (default true)" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const includeRemote = params.includeRemote === undefined ? true : Boolean(params.includeRemote);
       const args = ["branch", "-vv", ...(includeRemote ? ["-a"] : [])];
-      const { stdout } = await runGitCommand(args, baseCwd);
+      const { stdout } = await runGitCommand(args, execCwd);
       return {
         content: [{ type: "text", text: stdout || "(no branches found)" }],
         details: { ok: true, count: stdout ? stdout.split("\n").length : 0 },
@@ -72,7 +73,8 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["action", "name"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const action = params.action === "delete" ? "delete" : "create";
       const rawName = assertSafeGitRef(params.name, "branch name");
       const cfg = getAgentRuntimeConfig();
@@ -85,7 +87,7 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
         action === "create"
           ? ["branch", "--", name, ...(startPoint ? [startPoint] : [])]
           : ["branch", params.force ? "-D" : "-d", "--", name];
-      const { stdout, stderr } = await runGitCommand(args, baseCwd);
+      const { stdout, stderr } = await runGitCommand(args, execCwd);
       const text = [stdout, stderr].filter(Boolean).join("\n") || `${action}d branch '${name}'.`;
       return {
         content: [{ type: "text", text }],
@@ -107,10 +109,11 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["branch"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const branch = assertSafeGitRef(params.branch, "branch name");
       const args = ["switch", ...(params.create ? ["-c"] : []), "--", branch];
-      const { stdout, stderr } = await runGitCommand(args, baseCwd);
+      const { stdout, stderr } = await runGitCommand(args, execCwd);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `Switched to '${branch}'.` }],
         details: { ok: true, branch },
@@ -133,34 +136,35 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["action"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd);
       const action = String(params.action);
       if (action === "list") {
-        const { stdout } = await runGitCommand(["worktree", "list", "--porcelain"], baseCwd);
+        const { stdout } = await runGitCommand(["worktree", "list", "--porcelain"], execCwd);
         return { content: [{ type: "text", text: stdout || "(no worktrees)" }], details: { ok: true, action } };
       }
       if (action === "prune") {
-        const { stdout, stderr } = await runGitCommand(["worktree", "prune"], baseCwd);
+        const { stdout, stderr } = await runGitCommand(["worktree", "prune"], execCwd);
         return {
           content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || "Pruned stale worktrees." }],
           details: { ok: true, action },
         };
       }
       if (!params.path) throw new Error("'path' is required for add/remove worktree");
-      const wtPath = resolveToolPath(baseCwd, params.path);
+      const wtPath = resolveToolPath(execCwd, params.path);
       if (action === "add") {
         const args = ["worktree", "add"];
         const branchRef = params.branch ? assertSafeGitRef(params.branch, "branch name") : undefined;
         if (params.createBranch && branchRef) args.push("-b", branchRef);
         args.push("--", wtPath);
         if (!params.createBranch && branchRef) args.push(branchRef);
-        const { stdout, stderr } = await runGitCommand(args, baseCwd);
+        const { stdout, stderr } = await runGitCommand(args, execCwd);
         return {
           content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `Added worktree at ${wtPath}` }],
           details: { ok: true, action, path: wtPath },
         };
       }
-      const { stdout, stderr } = await runGitCommand(["worktree", "remove", "--", wtPath], baseCwd);
+      const { stdout, stderr } = await runGitCommand(["worktree", "remove", "--", wtPath], execCwd);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `Removed worktree ${wtPath}` }],
         details: { ok: true, action, path: wtPath },

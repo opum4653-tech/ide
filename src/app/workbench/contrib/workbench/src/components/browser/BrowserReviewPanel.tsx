@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Crosshair, Loader2, Play, Send } from "lucide-react";
-import { Tooltip } from "@app/ui-primitives";
+import { Crosshair, Play, Send } from "lucide-react";
+import { Spinner, Tooltip } from "@app/ui-primitives";
 import type { BrowserProjectReviewAudit } from "../../controller/browserController";
 
 interface BrowserReviewPanelProps {
@@ -33,7 +33,7 @@ export function BrowserReviewPanel({
             disabled={running}
             onClick={onRunAudit}
           >
-            {running ? <Loader2 size={13} /> : <Play size={13} />}
+            {running ? <Spinner size={13} label="Running audit" /> : <Play size={13} />}
           </button>
         </Tooltip>
 

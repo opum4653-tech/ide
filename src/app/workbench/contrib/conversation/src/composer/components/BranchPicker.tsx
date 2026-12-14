@@ -126,9 +126,9 @@ export function BranchPicker({
             aria-label={`Git branch ${currentBranch}`}
             title={`Branch: ${currentBranch}`}
           >
-            <GitBranch size={13} strokeWidth={1.75} className="wb-composer-meta__icon" aria-hidden="true" />
+            <GitBranch size={11} strokeWidth={1.75} className="wb-composer-meta__icon" aria-hidden="true" />
             <span className="wb-composer-meta__label">{currentBranch}</span>
-            <ChevronDown size={12} strokeWidth={1.75} className="wb-composer-meta__arrow" aria-hidden="true" />
+            <ChevronDown size={10} strokeWidth={1.75} className="wb-composer-meta__arrow" aria-hidden="true" />
           </button>
         }
         className="wb-composer-meta__menu"

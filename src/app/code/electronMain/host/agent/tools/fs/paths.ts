@@ -7,6 +7,7 @@ import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 
 import { dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import ignore, { type Ignore } from "ignore";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
+import { getAgentScratchRoot } from "./scratchWorkspace";
 
 const SENSITIVE_SHIELD_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_ed25519"];
 const MAX_SYMLINK_HOPS = 16;
@@ -35,7 +36,12 @@ export function resolveToolPath(
     throw new Error(`Unsafe path syntax rejected: ${raw}`);
   }
   const resolved = isAbsolute(raw) ? resolve(raw) : resolve(baseCwd, raw);
-  if (options?.allowOutsideRoot !== true && !isWithinRoot(baseCwd, resolved)) {
+  const scratchRoot = getAgentScratchRoot();
+  if (
+    options?.allowOutsideRoot !== true &&
+    !isWithinRoot(baseCwd, resolved) &&
+    !isWithinRoot(scratchRoot, resolved)
+  ) {
     throw new Error(`Path escapes workspace root: ${raw}`);
   }
   return resolved;

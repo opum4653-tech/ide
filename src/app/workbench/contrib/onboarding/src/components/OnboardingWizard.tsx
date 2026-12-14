@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
 import { product } from "@app/product";
+import { Modal } from "@app/ui-primitives";
 
 import {
   activeOnboardingStep,
@@ -225,16 +226,20 @@ export function OnboardingWizard({
   const nextDisabled = busy || Boolean(step.blocked);
 
   return (
-    <div
-      className={className ? `${styles.root} ${className}` : styles.root}
-      data-testid="onboarding-wizard"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-step-id={step.id}
-      data-step-index={current}
+    <Modal
+      open={visible}
+      onClose={() => {
+        if (!busy && (onDismiss || onSkip)) dismissWhole(onDismiss ?? onSkip);
+      }}
+      unstyledBody
+      className={className ? `${styles.card} ${className}` : styles.card}
+      ariaLabel={title}
     >
-      <div className={styles.card}>
+      <div
+        data-testid="onboarding-wizard"
+        data-step-id={step.id}
+        data-step-index={current}
+      >
         <header className={styles.header}>
           <div className={styles.dots} role="tablist" aria-label={localize("onboarding.wizard.progressAria", "Onboarding progress")}>
             {steps.map((entry, i) => {
@@ -340,6 +345,6 @@ export function OnboardingWizard({
           {activeRecord?.status ?? "pending"}
         </span>
       </div>
-    </div>
+    </Modal>
   );
 }

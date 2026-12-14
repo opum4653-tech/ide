@@ -75,10 +75,6 @@ export function emitContextEvent(
   const finalArgs = traceId === undefined ? args : attachTraceIdToEventArg(args, traceId);
   try {
     context.emit(event, ...finalArgs);
-    withContext(logger, bridgeContext(event, traceId)).debug(
-      { msg: "bridge.emit.ok", argCount: finalArgs.length },
-      `emitted ${event}`,
-    );
   } catch (error) {
     withContext(logger, bridgeContext(event, traceId)).error(
       { msg: "bridge.emit.failed" },

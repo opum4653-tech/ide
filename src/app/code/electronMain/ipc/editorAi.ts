@@ -10,6 +10,13 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import { setActiveEditorContext } from "../host/agent/context/envSnapshot";
 import { listFileSnapshots, sameSnapshotPath } from "../host/agent/sessions/rewindSnapshot";
+import {
+  generateInlineCompletion,
+  generateInlineEdit,
+  type InlineCompletionRequest,
+  type InlineEditRequest,
+  type ScopedModelCall,
+} from "@app/extensions";
 import { registerIpcChannel } from "./channelRouter";
 
 type RestoreSingleFileFn = (
@@ -35,6 +42,7 @@ export function registerEditorAiIpcChannel(
   resolveCwd: () => string,
   resolveSessionId: () => string | undefined,
   restoreSingleFile?: RestoreSingleFileFn,
+  completeScoped?: ScopedModelCall,
 ): void {
   if (editorAiChannelRegistered) return;
   editorAiChannelRegistered = true;
@@ -131,6 +139,46 @@ export function registerEditorAiIpcChannel(
         const original = indexText ?? (await gitShowText(cwd, `HEAD:${rel}`)) ?? "";
         const modified = existsSync(abs) ? await readFile(abs, "utf8").catch(() => "") : "";
         return { path: abs, original, modified };
+      },
+
+      async inlineEdit(arg: InlineEditRequest) {
+        if (!completeScoped) {
+          throw new Error("Inline edit model runtime is not initialized.");
+        }
+        if (!arg || typeof arg.content !== "string" || typeof arg.instruction !== "string") {
+          throw new Error("Invalid inline edit request payload.");
+        }
+        return generateInlineEdit(
+          {
+            path: String(arg.path ?? ""),
+            language: String(arg.language ?? "plaintext"),
+            content: arg.content,
+            selectionText: typeof arg.selectionText === "string" ? arg.selectionText : undefined,
+            startLine: Number(arg.startLine ?? 1),
+            endLine: Number(arg.endLine ?? 1),
+            instruction: arg.instruction,
+          },
+          completeScoped,
+        );
+      },
+
+      async inlineComplete(arg: InlineCompletionRequest) {
+        if (!completeScoped) {
+          return { completion: "" };
+        }
+        if (!arg || typeof arg.content !== "string") {
+          return { completion: "" };
+        }
+        return generateInlineCompletion(
+          {
+            path: String(arg.path ?? ""),
+            language: String(arg.language ?? "plaintext"),
+            content: arg.content,
+            cursorLine: Number(arg.cursorLine ?? 1),
+            cursorColumn: Number(arg.cursorColumn ?? 1),
+          },
+          completeScoped,
+        ).catch(() => ({ completion: "" }));
       },
     }),
   );

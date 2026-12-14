@@ -15,6 +15,7 @@ import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
 export interface ScopedRuleDoc {
   source: string;
   globs: string[];
+  keywords?: string[];
   body: string;
 }
 
@@ -41,24 +42,36 @@ function normalizeGlobsField(value: unknown): string[] {
   return [];
 }
 
-function parseRuleFrontmatter(raw: string): { globs: string[]; body: string } {
+function parseRuleFrontmatter(raw: string): { globs: string[]; keywords: string[]; body: string } {
   try {
-    const parsed = parseFrontmatter<{ globs?: unknown; glob?: unknown }>(raw);
-    const globs = normalizeGlobsField(parsed.frontmatter.globs ?? parsed.frontmatter.glob);
-    return { globs, body: parsed.body.trim() };
+    const parsed = parseFrontmatter<{
+      globs?: unknown;
+      glob?: unknown;
+      paths?: unknown;
+      triggers?: unknown;
+      keywords?: unknown;
+    }>(raw);
+    const globs = normalizeGlobsField(parsed.frontmatter.globs ?? parsed.frontmatter.glob ?? parsed.frontmatter.paths);
+    const keywords = normalizeGlobsField(parsed.frontmatter.keywords ?? parsed.frontmatter.triggers);
+    return { globs, keywords, body: parsed.body.trim() };
   } catch {
     const fmMatch = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/.exec(raw);
     if (!fmMatch) {
-      return { globs: [], body: stripFrontmatter(raw).trim() || raw.trim() };
+      return { globs: [], keywords: [], body: stripFrontmatter(raw).trim() || raw.trim() };
     }
     const globs: string[] = [];
+    const keywords: string[] = [];
     for (const line of (fmMatch[1] ?? "").split(/\r?\n/)) {
-      const gMatch = /^\s*globs?\s*:\s*(.+)$/.exec(line);
+      const gMatch = /^\s*(?:globs?|paths?)\s*:\s*(.+)$/.exec(line);
       if (gMatch) {
         globs.push(...normalizeGlobTokens(gMatch[1]!));
       }
+      const kMatch = /^\s*(?:keywords?|triggers?)\s*:\s*(.+)$/.exec(line);
+      if (kMatch) {
+        keywords.push(...normalizeGlobTokens(kMatch[1]!));
+      }
     }
-    return { globs, body: stripFrontmatter(raw).trim() };
+    return { globs, keywords, body: stripFrontmatter(raw).trim() };
   }
 }
 
@@ -125,7 +138,11 @@ async function appendRulesFromDirectory(
   }
 }
 
-export async function loadWorkspaceRules(baseCwd: string, activeFiles: readonly string[] = []): Promise<ScopedRuleDoc[]> {
+export async function loadWorkspaceRules(
+  baseCwd: string,
+  activeFiles: readonly string[] = [],
+  promptText?: string,
+): Promise<ScopedRuleDoc[]> {
   const candidates: string[] = [];
   const seenFiles = new Set<string>();
   const includeThirdParty = getAgentRuntimeConfig().includeThirdPartyConfigs;
@@ -159,13 +176,19 @@ export async function loadWorkspaceRules(baseCwd: string, activeFiles: readonly 
   const docs: ScopedRuleDoc[] = [];
   let totalChars = 0;
 
+  const lowerPrompt = typeof promptText === "string" ? promptText.toLowerCase() : "";
   for (const file of candidates) {
     if (totalChars >= MAX_RULE_CHARS) break;
     const raw = await readFile(file, "utf8").catch(() => "");
     if (!raw.trim()) continue;
-    const { globs, body } = parseRuleFrontmatter(raw);
-    if (globs.length > 0 && normalizedFiles.length > 0) {
-      const matched = normalizedFiles.some((rel) => globs.some((g) => minimatch(rel, g)));
+    const { globs, keywords, body } = parseRuleFrontmatter(raw);
+    if (keywords.length > 0) {
+      const keywordMatched =
+        lowerPrompt.length > 0 && keywords.some((kw) => lowerPrompt.includes(kw.toLowerCase()));
+      if (!keywordMatched) continue;
+    }
+    if (globs.length > 0) {
+      const matched = normalizedFiles.length > 0 && normalizedFiles.some((rel) => globs.some((g) => minimatch(rel, g)));
       if (!matched) continue;
     }
     const remaining = MAX_RULE_CHARS - totalChars;
@@ -173,6 +196,7 @@ export async function loadWorkspaceRules(baseCwd: string, activeFiles: readonly 
     docs.push({
       source: relative(baseCwd, file).replace(/\\/g, "/"),
       globs,
+      ...(keywords.length > 0 ? { keywords } : {}),
       body: clipped,
     });
     totalChars += clipped.length;

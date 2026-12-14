@@ -13,6 +13,12 @@ export interface MonacoDiffViewProps {
   language?: string;
   filename?: string;
   className?: string;
+  renderSideBySide?: boolean;
+  hideUnchangedRegions?: boolean;
+  compactGutter?: boolean;
+  minHeight?: number;
+  maxHeight?: number;
+  autoHeight?: boolean;
 }
 
 export function MonacoDiffView({
@@ -21,14 +27,29 @@ export function MonacoDiffView({
   language = "plaintext",
   filename,
   className,
+  renderSideBySide = true,
+  hideUnchangedRegions = false,
+  compactGutter = false,
+  minHeight = 360,
+  maxHeight,
+  autoHeight = false,
 }: MonacoDiffViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const diffRef = useRef<Monaco.editor.IStandaloneDiffEditor | null>(null);
   const modelsRef = useRef<{ orig: Monaco.editor.ITextModel; mod: Monaco.editor.ITextModel } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
 
   const latestValuesRef = useRef({ original, modified });
   latestValuesRef.current = { original, modified };
+  const sideBySideRef = useRef(renderSideBySide);
+  sideBySideRef.current = renderSideBySide;
+  const hideUnchangedRef = useRef(hideUnchangedRegions);
+  hideUnchangedRef.current = hideUnchangedRegions;
+  const compactRef = useRef(compactGutter);
+  compactRef.current = compactGutter;
+  const boundsRef = useRef({ autoHeight, minHeight, maxHeight });
+  boundsRef.current = { autoHeight, minHeight, maxHeight };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -36,6 +57,9 @@ export function MonacoDiffView({
     let disposed = false;
     let resizeObserver: ResizeObserver | null = null;
     let themeObserver: MutationObserver | null = null;
+    let origSizeSub: Monaco.IDisposable | null = null;
+    let modSizeSub: Monaco.IDisposable | null = null;
+    let diffUpdateSub: Monaco.IDisposable | null = null;
 
     configureMonacoWorkers();
 
@@ -44,10 +68,21 @@ export function MonacoDiffView({
       const isDark = document.documentElement.getAttribute("data-theme") === "dark";
       const diffEditor = monaco.editor.createDiffEditor(host, {
         readOnly: true,
-        renderSideBySide: true,
-        automaticLayout: false,
+        renderSideBySide: sideBySideRef.current,
+        hideUnchangedRegions: hideUnchangedRef.current ? { enabled: true } : undefined,
+        compactMode: compactRef.current,
+        renderMarginRevertIcon: !compactRef.current,
+        renderGutterMenu: !compactRef.current,
+        renderOverviewRuler: !compactRef.current,
+        glyphMargin: !compactRef.current,
+        folding: !compactRef.current,
+        lineNumbersMinChars: compactRef.current ? 3 : 5,
+        lineDecorationsWidth: compactRef.current ? 4 : 10,
+        experimental: compactRef.current ? { useTrueInlineView: true } : undefined,
+        automaticLayout: true,
         scrollBeyondLastLine: false,
         minimap: { enabled: false },
+        scrollbar: { alwaysConsumeMouseWheel: false },
         theme: isDark ? "vs-dark" : "vs",
         ariaLabel: filename ? `Diff view: ${filename}` : "File diff view",
       });
@@ -56,6 +91,29 @@ export function MonacoDiffView({
       diffEditor.setModel({ original: origModel, modified: modModel });
       diffRef.current = diffEditor;
       modelsRef.current = { orig: origModel, mod: modModel };
+
+      const syncContentHeight = () => {
+        if (disposed || !boundsRef.current.autoHeight) return;
+        const origH = diffEditor.getOriginalEditor().getContentHeight();
+        const modH = diffEditor.getModifiedEditor().getContentHeight();
+        const rawH = Math.max(origH, modH) + 20;
+        const minH = boundsRef.current.minHeight;
+        const maxH = boundsRef.current.maxHeight ?? rawH;
+        const clamped = Math.max(minH, Math.min(rawH, maxH));
+        setMeasuredHeight(clamped);
+        diffEditor.layout();
+      };
+      if (boundsRef.current.autoHeight) {
+        syncContentHeight();
+        origSizeSub = diffEditor.getOriginalEditor().onDidContentSizeChange(syncContentHeight);
+        modSizeSub = diffEditor.getModifiedEditor().onDidContentSizeChange(syncContentHeight);
+        diffUpdateSub = diffEditor.onDidUpdateDiff(() => {
+          syncContentHeight();
+          window.requestAnimationFrame(() => {
+            if (!disposed) diffEditor.layout();
+          });
+        });
+      }
 
       resizeObserver = new ResizeObserver(() => {
         if (!disposed) diffEditor.layout();
@@ -77,6 +135,9 @@ export function MonacoDiffView({
 
     return () => {
       disposed = true;
+      diffUpdateSub?.dispose();
+      origSizeSub?.dispose();
+      modSizeSub?.dispose();
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
       const editor = diffRef.current;
@@ -112,10 +173,33 @@ export function MonacoDiffView({
   }, [filename, language]);
 
   useEffect(() => {
+    diffRef.current?.updateOptions({
+      renderSideBySide,
+      hideUnchangedRegions: hideUnchangedRegions ? { enabled: true } : { enabled: false },
+    });
+    const raf = window.requestAnimationFrame(() => {
+      diffRef.current?.layout();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [renderSideBySide, hideUnchangedRegions]);
+
+  useEffect(() => {
+    if (!autoHeight || measuredHeight === null) return;
+    const raf = window.requestAnimationFrame(() => {
+      diffRef.current?.layout();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [autoHeight, measuredHeight]);
+
+  useEffect(() => {
     const models = modelsRef.current;
     if (!models) return;
     if (models.orig.getValue() !== original) models.orig.setValue(original);
     if (models.mod.getValue() !== modified) models.mod.setValue(modified);
+    const raf = window.requestAnimationFrame(() => {
+      diffRef.current?.layout();
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [original, modified]);
 
   if (failed) {
@@ -130,7 +214,11 @@ export function MonacoDiffView({
     <div
       ref={hostRef}
       className={className}
-      style={{ width: "100%", height: "100%", minHeight: 360 }}
+      style={{
+        width: "100%",
+        height: autoHeight && measuredHeight !== null ? `${measuredHeight}px` : "100%",
+        minHeight,
+      }}
       data-testid="monaco-diff-view"
     />
   );

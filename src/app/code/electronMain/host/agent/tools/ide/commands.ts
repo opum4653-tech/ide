@@ -15,51 +15,6 @@ const SAFE_READONLY_IDE_ACTIONS = new Set([
 
 export function registerIdeCommandAndPluginTools(pi: ExtensionAPI): void {
   registerGuardedTool(pi, {
-    name: "pluginInstall",
-    label: "Inspect or suggest IDE plugin",
-    description:
-      "Check installed App plugins by ID or name and return installation guidance if missing (Copilot install_extension equivalent).",
-    access: "write",
-    parameters: {
-      type: "object",
-      properties: {
-        id: { type: "string", description: "Plugin ID or package identifier" },
-        name: { type: "string", description: "Display name of the plugin" },
-      },
-      required: ["id"],
-    },
-    execute: async (_id, params) => {
-      const id = String(params.id ?? "").trim();
-      const name = typeof params.name === "string" && params.name.trim() ? params.name.trim() : id;
-      const snap = await pluginSnapshot().catch(() => null);
-      const packages = snap?.packages ?? [];
-      const existing = packages.find(
-        (pkg) => pkg.name === id || pkg.name.toLowerCase() === name.toLowerCase(),
-      );
-      if (existing) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Plugin '${existing.name}' is already installed (version=${existing.version ?? "unknown"}).`,
-            },
-          ],
-          details: { ok: true, alreadyInstalled: true, plugin: existing },
-        };
-      }
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Plugin '${name}' (${id}) is not installed locally. Recommend installing it from the App Plugins Marketplace.`,
-          },
-        ],
-        details: { ok: true, alreadyInstalled: false, id, name },
-      };
-    },
-  });
-
-  registerGuardedTool(pi, {
     name: "ideCommand",
     label: "Run allowlisted IDE command",
     description:

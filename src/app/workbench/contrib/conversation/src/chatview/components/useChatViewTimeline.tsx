@@ -107,6 +107,8 @@ export function useChatViewTimeline({
       const m = node.message as ChatMessage;
       const idx = node.index;
       const isLastAssistant = m.role === "assistant" && idx === messagesLength - 1;
+      const isTurnFinalAssistant =
+        m.role === "assistant" && (idx === messagesLength - 1 || messages[idx + 1]?.role === "user");
       const findCls =
         findOpen && isFindHit(findHits as string[], m.id)
           ? m.id === findCurrent
@@ -145,6 +147,7 @@ export function useChatViewTimeline({
             }
             onRewindTo={m.role === "assistant" ? onRewindTo : undefined}
             allowFork={allowFork}
+            isTurnFinalAssistant={isTurnFinalAssistant}
             onForkFromHere={m.role === "assistant" ? onForkFromHere : undefined}
             editComposerProps={m.role === "user" ? editComposerProps : undefined}
           />
@@ -152,6 +155,7 @@ export function useChatViewTimeline({
       );
     },
     [
+      messages,
       messagesLength,
       streaming,
       streamingMessageId,

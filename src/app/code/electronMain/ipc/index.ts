@@ -191,11 +191,39 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		import("./mentionProviders").then(({ registerMentionIpcChannel }) => {
 			registerMentionIpcChannel(() => agentHost.getCwd());
 		}),
-		import("./editorAi").then(({ registerEditorAiIpcChannel }) => {
+		import("./handoff").then(({ registerHandoffIpcChannel }) => {
+			registerHandoffIpcChannel(() => agentHost.getCwd());
+		}),
+		Promise.all([
+			import("./editorAi"),
+			import("../host/agent/brain/modelAdapter"),
+			import("../host/agent/brain/observability/sessionMetrics"),
+		]).then(([{ registerEditorAiIpcChannel }, { createPiModelInvoker }, { recordSessionUsageSample }]) => {
+			const scopedInvoker = createPiModelInvoker({
+				getModelRuntime: () => agentHost.getModelRuntime(),
+			});
 			registerEditorAiIpcChannel(
 				() => agentHost.getCwd(),
 				() => agentHost.getSession()?.sessionId,
 				(sessionId, filePath, options) => agentHost.restoreSingleFile(sessionId, filePath, options),
+				async (req) => {
+					const started = Date.now();
+					const out = await scopedInvoker({
+						systemPrompt: req.systemPrompt,
+						userPrompt: req.userPrompt,
+						role: "fast",
+						signal: req.signal,
+					});
+					const sid = agentHost.getSession()?.sessionId;
+					if (sid) {
+						recordSessionUsageSample({
+							sessionId: sid,
+							category: "inline",
+							latencyMs: Math.max(0, Date.now() - started),
+						});
+					}
+					return out;
+				},
 			);
 		}),
 	]);

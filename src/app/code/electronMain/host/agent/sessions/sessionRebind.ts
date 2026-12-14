@@ -5,6 +5,7 @@
 
 import { invalidateSessionsCache } from "../mainAgent/core/cache";
 import { type AgentHostState } from "../mainAgent/core/stateShape";
+import { buildSessionBaseToolsOverride } from "../../workspace/remoteExecution";
 
 let state: AgentHostState | null = null;
 
@@ -87,12 +88,15 @@ export async function rebindSession(sessionPath: string, cwd: string): Promise<v
     await initializeImpl({ cwd, sessionPath });
     return;
   }
+  const sm = sessionManagerOpenImpl(sessionPath, undefined, cwd);
+  const rebindSid = sm?.getSessionId?.() ?? "";
   const session = await replaceSessionImpl({
     cwd,
     agentDir: agentHomeImpl(),
     modelRuntime,
-    sessionManager: sessionManagerOpenImpl(sessionPath, undefined, cwd),
+    sessionManager: sm,
     resourceLoader,
+    ...(rebindSid ? { baseToolsOverride: buildSessionBaseToolsOverride(rebindSid, cwd) } : {}),
   });
 
   state.session = session;

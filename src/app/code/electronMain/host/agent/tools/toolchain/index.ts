@@ -9,6 +9,7 @@ import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
 import { registerPackageTools } from "./packageTools";
 import { registerWorkspaceTaskTools } from "./tasks";
 import { registerTestAndBuildTools } from "./testBuild";
+import { registerWatchTools } from "./watch";
 
 export interface BuildToolsConfig {
   cwd?: string;
@@ -20,5 +21,6 @@ export default function appBuildTools(config: BuildToolsConfig = {}): ExtensionF
     registerTestAndBuildTools(pi, baseCwd);
     registerPackageTools(pi, baseCwd);
     registerWorkspaceTaskTools(pi, baseCwd);
+    registerWatchTools(pi, baseCwd);
   };
 }

@@ -67,6 +67,19 @@ describe("DeerFlow Brain & Builtin Tools Parity", () => {
     expect(repaired.repairedCount).toBe(1);
     expect(repaired.messages).toHaveLength(2);
 
+    const orphanFixed = repairDanglingToolCalls([
+      { role: "toolResult", toolCallId: "orphan-0", toolName: "read", content: [], timestamp: 90 } as any,
+      { role: "assistant", content: [{ type: "toolCall", id: "call-2", name: "read" }], timestamp: 100 } as any,
+      { role: "user", content: "interleaved message", timestamp: 110 } as any,
+      { role: "toolResult", toolCallId: "call-2", toolName: "read", content: [], timestamp: 120 } as any,
+    ]);
+    expect(orphanFixed.repairedCount).toBe(3); // drops orphan-0, inserts synthetic call-2 before user, drops late call-2
+    expect((orphanFixed.messages[0] as any).role).toBe("assistant");
+    expect((orphanFixed.messages[1] as any).role).toBe("toolResult");
+    expect((orphanFixed.messages[1] as any).toolCallId).toBe("call-2");
+    expect((orphanFixed.messages[2] as any).role).toBe("user");
+    expect(orphanFixed.messages).toHaveLength(3);
+
     const bigText = "A".repeat(40_000);
     const budgeted = applyToolOutputBudget(
       [{ role: "toolResult", toolCallId: "c1", content: [{ type: "text", text: bigText }], timestamp: 1 } as any],
@@ -80,6 +93,8 @@ describe("DeerFlow Brain & Builtin Tools Parity", () => {
     const finishProc = createFinishRecoveryProcessor();
     let abortedRetry = false;
     finishProc.processOutputStep?.({
+      threadId: "thread-a",
+      sessionId: "thread-a",
       assistantMessage: { stopReason: "length" } as any,
       toolResultCount: 0,
       stepIndex: 0,
@@ -88,6 +103,28 @@ describe("DeerFlow Brain & Builtin Tools Parity", () => {
       },
     } as any);
     expect(abortedRetry).toBe(true);
+
+    // Exhaust thread-a retries (2nd retry), then ensure thread-b still has its own budget.
+    finishProc.processOutputStep?.({
+      threadId: "thread-a",
+      sessionId: "thread-a",
+      assistantMessage: { stopReason: "length" } as any,
+      toolResultCount: 0,
+      stepIndex: 1,
+      abort: () => {},
+    } as any);
+    let threadBRetried = false;
+    finishProc.processOutputStep?.({
+      threadId: "thread-b",
+      sessionId: "thread-b",
+      assistantMessage: { stopReason: "length" } as any,
+      toolResultCount: 0,
+      stepIndex: 0,
+      abort: (_reason: string, opts?: { retry?: boolean }) => {
+        threadBRetried = Boolean(opts?.retry);
+      },
+    } as any);
+    expect(threadBRetried).toBe(true);
   });
 
   it("enforces DelegationLedger bounds, ToolReceiptStore digests, Skill static analyzer, and Batch DAG waves", () => {

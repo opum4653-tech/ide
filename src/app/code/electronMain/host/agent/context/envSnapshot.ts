@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildWorkspaceRepoMap } from "../../../ipc/repomap";
 import { getWorkspaceAnalysisStatus } from "../../../workspace/projectAnalyzer";
+import { getAgentScratchRoot } from "../tools/fs/scratchWorkspace";
 import { formatLiveTerminalStateBlock } from "../tools/terminal/terminalState";
 
 export interface OpenTabSnapshot {
@@ -49,7 +50,7 @@ function quickGitSummary(cwd: string): Promise<GitSummary | null> {
   return new Promise((resolvePromise) => {
     execFile(
       "git",
-      ["status", "--porcelain=v1", "-b"],
+      ["status", "--porcelain=v1", "-uno", "-b"],
       { cwd, timeout: 2500, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
       (err, stdout) => {
         if (err) return resolvePromise(null);
@@ -59,6 +60,22 @@ function quickGitSummary(cwd: string): Promise<GitSummary | null> {
         const fileLines = lines.slice(1);
         const dirtyPreview = fileLines.slice(0, 12).map((l) => l.trim());
         resolvePromise({ branch, dirtyCount: fileLines.length, dirtyPreview });
+      },
+    );
+  });
+}
+
+function quickGitBranch(cwd: string): Promise<string | null> {
+  if (!existsSync(join(cwd, ".git"))) return Promise.resolve(null);
+  return new Promise((resolvePromise) => {
+    execFile(
+      "git",
+      ["rev-parse", "--abbrev-ref", "HEAD"],
+      { cwd, timeout: 1500, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
+      (err, stdout) => {
+        if (err) return resolvePromise(null);
+        const branch = stdout.trim();
+        resolvePromise(branch || null);
       },
     );
   });
@@ -124,10 +141,30 @@ async function readPackageSummary(cwd: string): Promise<PackageSummary | null> {
 }
 
 let cachedRepoSummary: { cwd: string; text: string; at: number } | null = null;
+const sessionStaticRepoSummary = new Map<string, string>();
+const sessionStaticBranch = new Map<string, string>();
+const sessionStaticEnvBlock = new Map<string, string>();
 
-async function cachedTopRepoMap(cwd: string): Promise<string> {
+export function resetStaticEnvCache(cwd?: string): void {
+  if (cwd) {
+    sessionStaticRepoSummary.delete(cwd);
+    sessionStaticBranch.delete(cwd);
+    sessionStaticEnvBlock.delete(cwd);
+    return;
+  }
+  sessionStaticRepoSummary.clear();
+  sessionStaticBranch.clear();
+  sessionStaticEnvBlock.clear();
+}
+
+async function cachedTopRepoMap(cwd: string, sessionPinned = false): Promise<string> {
+  if (sessionPinned) {
+    const pinned = sessionStaticRepoSummary.get(cwd);
+    if (pinned !== undefined) return pinned;
+  }
   const now = Date.now();
   if (cachedRepoSummary && cachedRepoSummary.cwd === cwd && now - cachedRepoSummary.at < 60_000) {
+    if (sessionPinned) sessionStaticRepoSummary.set(cwd, cachedRepoSummary.text);
     return cachedRepoSummary.text;
   }
   try {
@@ -140,21 +177,104 @@ async function cachedTopRepoMap(cwd: string): Promise<string> {
     const lines = res.files.slice(0, 12).map((f) => `- ${f.file}`);
     const text = lines.join("\n");
     cachedRepoSummary = { cwd, text, at: now };
+    if (sessionPinned) {
+      sessionStaticRepoSummary.set(cwd, text);
+    }
     return text;
   } catch {
     return "";
   }
 }
 
-export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
+function detectWorkspaceStacks(cwd: string): string[] {
   const stacks: string[] = [];
   if (existsSync(join(cwd, "package.json"))) stacks.push("Node/TypeScript");
   if (existsSync(join(cwd, "Cargo.toml"))) stacks.push("Rust/Cargo");
   if (existsSync(join(cwd, "pyproject.toml")) || existsSync(join(cwd, "requirements.txt"))) stacks.push("Python");
+  return stacks;
+}
+
+/**
+ * Cache-stable environment anchor for the system prompt. Values here remain fixed per workspace
+ * session so multi-turn prompt prefixes hit provider KV caches cleanly (aligned with OpenCode).
+ */
+export async function buildStaticEnvBlock(cwd: string): Promise<string> {
+  const frozen = sessionStaticEnvBlock.get(cwd);
+  if (frozen !== undefined) return frozen;
+  const stacks = detectWorkspaceStacks(cwd);
+  const [branchFromGit, repoTop, pkg] = await Promise.all([
+    sessionStaticBranch.has(cwd) ? Promise.resolve(sessionStaticBranch.get(cwd)!) : quickGitBranch(cwd),
+    cachedTopRepoMap(cwd, true),
+    readPackageSummary(cwd),
+  ]);
+  if (branchFromGit && !sessionStaticBranch.has(cwd)) {
+    sessionStaticBranch.set(cwd, branchFromGit);
+  }
+  const analyzed = getWorkspaceAnalysisStatus(cwd);
+
+  const lines: string[] = [
+    `<environment>`,
+    `cwd: ${cwd}`,
+    `scratchRoot: ${getAgentScratchRoot()}`,
+    `os: ${process.platform} (${process.arch}), node: ${process.version}`,
+    `stack: ${stacks.join(", ") || "Generic"}`,
+  ];
+  if (analyzed.phase === "analyzed") {
+    const langSummary = analyzed.languages.slice(0, 4).map((l) => `${l.name}:${l.count}`).join(", ");
+    lines.push(`analyzedProject: ${analyzed.projectName} (${analyzed.fileCount} files across ${analyzed.dirCount} dirs${langSummary ? `; ${langSummary}` : ""})`);
+  }
+  if (pkg) {
+    if (pkg.name) lines.push(`projectName: ${pkg.name}`);
+    if (pkg.frameworks.length > 0) lines.push(`frameworks: ${pkg.frameworks.join(", ")}`);
+    if (pkg.scripts.length > 0) lines.push(`packageScripts: ${pkg.scripts.join(", ")}`);
+  }
+  if (branchFromGit) {
+    lines.push(`gitBranch: ${branchFromGit}`);
+  }
+  if (repoTop) {
+    lines.push(`keyModules:\n${repoTop}`);
+  }
+  lines.push(`</environment>`);
+  const formatted = lines.join("\n");
+  sessionStaticEnvBlock.set(cwd, formatted);
+  return formatted;
+}
+
+/**
+ * Volatile per-turn workspace state (dirty files, active editor selection, live PTYs)
+ * intended for tail-message injection so it never invalidates the cached system prefix.
+ */
+export async function buildTurnEnvDeltaBlock(cwd: string): Promise<string> {
+  const git = await quickGitSummary(cwd);
+  const editor = getActiveEditorContext();
+  const terminalsBlock = formatLiveTerminalStateBlock();
+  const lines: string[] = [];
+
+  if (git) {
+    lines.push(`git: branch=${git.branch}, dirtyFiles=${git.dirtyCount}`);
+    if (git.dirtyPreview.length > 0) {
+      lines.push(`dirtyPaths:\n${git.dirtyPreview.map((p) => `- ${p}`).join("\n")}`);
+    }
+  }
+  if (editor.activeFile) {
+    lines.push(`activeFile: ${editor.activeFile}${editor.cursorLine ? `:${editor.cursorLine}` : ""}`);
+    if (editor.selectionPreview) {
+      lines.push(`selection:\n${editor.selectionPreview.slice(0, 1200)}`);
+    }
+  }
+  if (terminalsBlock) {
+    lines.push(terminalsBlock);
+  }
+  if (lines.length === 0) return "";
+  return `<environmentDelta>\n${lines.join("\n")}\n</environmentDelta>`;
+}
+
+export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
+  const stacks = detectWorkspaceStacks(cwd);
 
   const [git, repoTop, pkg] = await Promise.all([
     quickGitSummary(cwd),
-    cachedTopRepoMap(cwd),
+    cachedTopRepoMap(cwd, false),
     readPackageSummary(cwd),
   ]);
   const editor = getActiveEditorContext();
@@ -163,6 +283,7 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
   const lines: string[] = [
     `<environment>`,
     `cwd: ${cwd}`,
+    `scratchRoot: ${getAgentScratchRoot()}`,
     `os: ${process.platform} (${process.arch}), node: ${process.version}`,
     `stack: ${stacks.join(", ") || "Generic"}`,
   ];

@@ -210,13 +210,18 @@ export function registerHermesParityTools(pi: ExtensionAPI, baseCwd: string): vo
     name: "multiPerspectiveReview",
     label: "Multi-Perspective Brain Review",
     description:
-      "Run independent Architect, Security Red-Team, and Edge-Case critiques on a proposed plan, diff, or code snippet.",
+      "Run independent Architect, Security Red-Team, and Edge-Case critiques on a proposed plan/diff (`mode='perspectives'`), or ask for a second-opinion Oracle consultation when stuck (`mode='oracle'`).",
     access: "readonly",
     parameters: {
       type: "object",
       properties: {
-        subject: { type: "string", description: "Proposed code, diff, or implementation plan to review" },
-        context: { type: "string", description: "Optional constraints or environment notes" },
+        subject: { type: "string", description: "Proposed code, diff, implementation plan, or dilemma/question" },
+        context: { type: "string", description: "Optional constraints, approaches tried, or environment notes" },
+        mode: {
+          type: "string",
+          enum: ["perspectives", "oracle"],
+          description: "Review mode: 'perspectives' (3-way critique) or 'oracle' (single deep second opinion)",
+        },
       },
       required: ["subject"],
     },
@@ -225,6 +230,18 @@ export function registerHermesParityTools(pi: ExtensionAPI, baseCwd: string): vo
       if (!controller) {
         return { content: [{ type: "text", text: JSON.stringify({ error: "brain_unavailable" }) }], details: { ok: false } };
       }
+      const mode = params.mode === "oracle" ? "oracle" : "perspectives";
+      if (mode === "oracle") {
+        const oracle = await controller.multiReviewer.consultOracle(
+          String(params.subject ?? ""),
+          typeof params.context === "string" ? params.context : undefined,
+          signal,
+        );
+        return {
+          content: [{ type: "text", text: JSON.stringify(oracle) }],
+          details: { ok: true, mode: "oracle", overallVerdict: oracle.verdict },
+        };
+      }
       const report = await controller.multiReviewer.review(
         String(params.subject ?? ""),
         typeof params.context === "string" ? params.context : undefined,
@@ -232,7 +249,7 @@ export function registerHermesParityTools(pi: ExtensionAPI, baseCwd: string): vo
       );
       return {
         content: [{ type: "text", text: JSON.stringify(report) }],
-        details: { ok: true, overallVerdict: report.overallVerdict },
+        details: { ok: true, mode: "perspectives", overallVerdict: report.overallVerdict },
       };
     },
   });

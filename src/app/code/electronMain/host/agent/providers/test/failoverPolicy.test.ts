@@ -8,6 +8,7 @@ import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   classifyPromptFailure,
+  parseRetryAfterMs,
   ProviderCircuitBreaker,
   resetProviderCircuitBreakerForTests,
   runWithSelfHealing,
@@ -115,5 +116,50 @@ describe("P2.6 Provider Failover Circuit Breaker & Overflow Self-Healing", () =>
     expect(session.memoryStatePreserved).toBe("intact");
     expect(compactEvents).toHaveLength(1);
     expect(failoverEvents).toEqual(["openai/gpt-4o->anthropic/claude-sonnet-4-6"]);
+  });
+
+  it("retries transient 'service is busy' errors on the same model when no backup failover candidate exists", async () => {
+    const breaker = new ProviderCircuitBreaker(5, 30_000);
+    const models = [
+      { provider: "custom", id: "deepseek-v4.1-flash-free", reasoning: false, contextWindow: 128_000 },
+    ] as unknown as Model<any>[];
+
+    const runtime = {
+      getModels: () => models,
+      getAvailable: async () => models,
+      getModel: (p: string, id: string) => models.find((m) => m.provider === p && m.id === id),
+    } as unknown as ModelRuntime;
+
+    const retryEvents: number[] = [];
+    let attempts = 0;
+    const result = await runWithSelfHealing({
+      session: { model: models[0] },
+      runtime,
+      circuitBreaker: breaker,
+      fallbackSpecs: [],
+      metaMap: {},
+      retryBaseDelayMs: 0,
+      maxSameModelRetries: 2,
+      onTransientRetry: ({ attempt }) => retryEvents.push(attempt),
+      execute: async () => {
+        attempts += 1;
+        if (attempts < 3) {
+          throw new Error("The service is busy right now. Please try again in a moment.");
+        }
+        return "recovered-same-model";
+      },
+    });
+
+    expect(result).toBe("recovered-same-model");
+    expect(attempts).toBe(3);
+    expect(retryEvents).toEqual([1, 2]);
+  });
+
+  it("parses Retry-After seconds, retry-after-ms, and error-message hints clamped safely", () => {
+    expect(parseRetryAfterMs({ headers: { "Retry-After": "4" } })).toBe(4_000);
+    expect(parseRetryAfterMs({ response: { headers: { "retry-after-ms": "2500" } } })).toBe(2_500);
+    expect(parseRetryAfterMs(new Error("Rate limit reached, try again in 3.5 seconds"))).toBe(3_500);
+    expect(parseRetryAfterMs({ headers: { "Retry-After": "999" } }, 0, 60_000)).toBe(60_000);
+    expect(parseRetryAfterMs(new Error("unrelated error"))).toBe(0);
   });
 });

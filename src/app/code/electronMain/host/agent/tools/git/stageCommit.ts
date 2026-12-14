@@ -6,7 +6,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { registerGuardedTool } from "../toolSafety";
-import { runGitCommand } from "./exec";
+import { resolveGitExecutionCwd, runGitCommand } from "./exec";
 
 export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): void {
   registerGuardedTool(pi, {
@@ -22,13 +22,14 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       },
       required: ["action", "paths"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const action = params.action === "unstage" ? "unstage" : "stage";
       const paths = Array.isArray(params.paths) ? params.paths.map(String).filter(Boolean) : [];
       if (paths.length === 0) throw new Error("'paths' must include at least one path.");
       const args = action === "stage" ? ["add", "--", ...paths] : ["reset", "HEAD", "--", ...paths];
-      await runGitCommand(args, baseCwd);
-      const { stdout } = await runGitCommand(["status", "--short"], baseCwd);
+      await runGitCommand(args, execCwd);
+      const { stdout } = await runGitCommand(["status", "--short"], execCwd);
       return {
         content: [{ type: "text", text: stdout || `${action}d ${paths.length} path(s).` }],
         details: { ok: true, action, paths },
@@ -49,7 +50,8 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       },
       required: ["message"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const rawMessage = String(params.message ?? "").trim();
       if (!rawMessage) throw new Error("Commit message cannot be empty.");
       const cfg = getAgentRuntimeConfig();
@@ -57,7 +59,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
         ? `${rawMessage}\n\nCo-authored-by: App Agent <agent@app.dev>`
         : rawMessage;
       const args = ["commit", ...(params.amend ? ["--amend"] : []), "-m", message];
-      const { stdout, stderr } = await runGitCommand(args, baseCwd);
+      const { stdout, stderr } = await runGitCommand(args, execCwd);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") }],
         details: {
@@ -86,10 +88,11 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       },
       required: ["action"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const action = String(params.action);
       if (action === "list") {
-        const { stdout } = await runGitCommand(["stash", "list"], baseCwd);
+        const { stdout } = await runGitCommand(["stash", "list"], execCwd);
         return { content: [{ type: "text", text: stdout || "(stash list is empty)" }], details: { ok: true, action } };
       }
       const args = ["stash", action];
@@ -99,7 +102,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       } else if (params.ref) {
         args.push(String(params.ref).trim());
       }
-      const { stdout, stderr } = await runGitCommand(args, baseCwd);
+      const { stdout, stderr } = await runGitCommand(args, execCwd);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `git stash ${action} done.` }],
         details: { ok: true, action },
@@ -122,10 +125,11 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       },
       required: ["action"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const action = String(params.action);
       if (action === "list") {
-        const { stdout } = await runGitCommand(["remote", "-v"], baseCwd);
+        const { stdout } = await runGitCommand(["remote", "-v"], execCwd);
         return { content: [{ type: "text", text: stdout || "(no remotes configured)" }], details: { ok: true } };
       }
       const remote = typeof params.remote === "string" && params.remote.trim() ? params.remote.trim() : "origin";
@@ -136,7 +140,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
           : action === "pull"
             ? ["pull", "--ff-only", remote, ...(branch ? [branch] : [])]
             : ["push", remote, ...(branch ? [branch] : [])];
-      const { stdout, stderr } = await runGitCommand(args, baseCwd, 45_000);
+      const { stdout, stderr } = await runGitCommand(args, execCwd, 45_000);
       return {
         content: [{ type: "text", text: [stdout, stderr].filter(Boolean).join("\n") || `git ${action} completed.` }],
         details: { ok: true, action, remote, branch },
@@ -162,7 +166,8 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
         includeDiff: { type: "boolean", description: "Include unified diff text (default true)" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const states = new Set(
         Array.isArray(params.sourceControlState) && params.sourceControlState.length > 0
           ? params.sourceControlState.map(String)
@@ -172,25 +177,25 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       const sections: string[] = [];
 
       if (states.has("merge-conflicts")) {
-        const { stdout } = await runGitCommand(["diff", "--name-only", "--diff-filter=U"], baseCwd);
+        const { stdout } = await runGitCommand(["diff", "--name-only", "--diff-filter=U"], execCwd);
         if (stdout.trim()) sections.push(`Merge conflicts:\n${stdout.trim()}`);
       }
       if (states.has("staged")) {
         const { stdout } = await runGitCommand(
           includeDiff ? ["diff", "--cached"] : ["diff", "--cached", "--name-status"],
-          baseCwd,
+          execCwd,
         );
         if (stdout.trim()) sections.push(`Staged changes:\n${stdout.trim().slice(0, 12_000)}`);
       }
       if (states.has("unstaged")) {
-        const { stdout: statusOut } = await runGitCommand(["status", "--porcelain=v1"], baseCwd);
+        const { stdout: statusOut } = await runGitCommand(["status", "--porcelain=v1"], execCwd);
         const untracked = statusOut
           .split(/\r?\n/)
           .filter((l) => l.startsWith("?? "))
           .map((l) => l.slice(3).trim());
         const { stdout: diffOut } = await runGitCommand(
           includeDiff ? ["diff"] : ["diff", "--name-status"],
-          baseCwd,
+          execCwd,
         );
         const parts = [diffOut.trim().slice(0, 12_000), untracked.length > 0 ? `Untracked:\n${untracked.join("\n")}` : ""]
           .filter(Boolean)

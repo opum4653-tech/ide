@@ -6,11 +6,15 @@
 import { startProgress, finishProgress } from "../../workspace/progressRuns";
 import { syncSessionTasksFromTool } from "../mainAgent/core/taskService";
 import { extractThinkingBlock } from "../context/thinkingState";
+import { InlineThinkStreamSplitter, stripInlineThinkBlocks } from "../context/inlineThinkSplitter";
 import { recordAgentActivity } from "../../../runtime/stallWatchdog";
 import { recordDiagnostic } from "../../../diagnostics/flightRecorder";
 import { clampStreamingToolOutput } from "../../../session/streamingOutput";
 import { beginTraceSpan, resolveTraceContext, type BrainTraceSpanHandle } from "../brain/observability/trace";
+import { recordSessionUsageSample } from "../brain/observability/sessionMetrics";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { isRetryableAssistantError, type AssistantMessage } from "@earendil-works/pi-ai";
+import { recordAgentEndOutcome, resetTurnSettleState, resolveSettledCompletion } from "./pendingContinuation";
 
 interface PendingDeltaBatch {
   sessionId: string;
@@ -24,6 +28,16 @@ interface PendingDeltaBatch {
 const DELTA_BATCH_MS = 24;
 const pendingDeltaBatches = new Map<string, PendingDeltaBatch>();
 const pendingFileSnapshots = new Map<string, Promise<void>>();
+const inlineThinkSplitters = new Map<string, InlineThinkStreamSplitter>();
+
+function getInlineThinkSplitter(sessionId: string): InlineThinkStreamSplitter {
+  let splitter = inlineThinkSplitters.get(sessionId);
+  if (!splitter) {
+    splitter = new InlineThinkStreamSplitter();
+    inlineThinkSplitters.set(sessionId, splitter);
+  }
+  return splitter;
+}
 /** Open `brain.tool.*` spans keyed by toolCallId, so tool execution is attributable to the trace. */
 const activeToolSpans = new Map<string, BrainTraceSpanHandle>();
 
@@ -167,7 +181,17 @@ interface PiSessionEventLike {
   [key: string]: unknown;
 }
 
-const turnCompletedSessions = new WeakSet<object>();
+function isRetryableErrorDetail(errorMessage: string | undefined): boolean {
+  if (!errorMessage) return false;
+  if (/service\s+(?:is\s+)?(?:currently\s+)?busy|try\s+again\s+in\s+a\s+moment/i.test(errorMessage)) {
+    return true;
+  }
+  return isRetryableAssistantError({
+    role: "assistant",
+    stopReason: "error",
+    errorMessage,
+  } as AssistantMessage);
+}
 
 export function handleSessionEvent(
   deps: HandleSessionEventDeps,
@@ -211,12 +235,14 @@ export function handleSessionEvent(
     });
     if (m?.role === "assistant") {
       flushDeltaBatch(session.sessionId);
-      const combinedText = Array.isArray(m.content)
+      const rawCombinedText = Array.isArray(m.content)
         ? m.content
             .filter((part): part is { type: string; text?: string } => Boolean(part && typeof part === "object" && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string"))
             .map((part) => part.text ?? "")
             .join("")
         : "";
+      const combinedText = stripInlineThinkBlocks(rawCombinedText);
+      inlineThinkSplitters.get(session.sessionId)?.reset();
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_message_chunk",
@@ -442,8 +468,12 @@ export function handleSessionEvent(
     const blockId = typeof ame?.id === "string" ? ame.id : undefined;
 
     if (ameType === "text_delta" && typeof ame?.delta === "string") {
-      enqueueDeltaBatch(session.sessionId, "text_delta", ame.delta, blockId, emitRendererEvent);
+      const segments = getInlineThinkSplitter(session.sessionId).push(ame.delta);
+      for (const seg of segments) {
+        enqueueDeltaBatch(session.sessionId, seg.kind, seg.text, blockId, emitRendererEvent);
+      }
     } else if (ameType === "text_start") {
+      inlineThinkSplitters.get(session.sessionId)?.reset();
       flushDeltaBatch(session.sessionId);
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
@@ -451,11 +481,16 @@ export function handleSessionEvent(
         content: [{ type: "text_start", ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
       });
     } else if (ameType === "text_end" && typeof ame?.content === "string") {
+      const leftover = inlineThinkSplitters.get(session.sessionId)?.flush() ?? [];
+      for (const seg of leftover) {
+        enqueueDeltaBatch(session.sessionId, seg.kind, seg.text, blockId, emitRendererEvent);
+      }
       flushDeltaBatch(session.sessionId);
+      const cleanEndContent = stripInlineThinkBlocks(ame.content);
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_message_chunk",
-        content: [{ type: "text_end", content: ame.content, ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
+        content: [{ type: "text_end", content: cleanEndContent, ...(blockId ? { id: blockId } : {}), contentIndex: ame?.contentIndex ?? 0 }],
       });
     } else if (ameType === "thinking_delta" && typeof ame?.delta === "string") {
       enqueueDeltaBatch(session.sessionId, "thinking_delta", ame.delta, blockId, emitRendererEvent);
@@ -493,17 +528,28 @@ export function handleSessionEvent(
       const tc = ame.toolCall;
       if (typeof tc.id === "string" && tc.id.length > 0) {
         const toolName = typeof tc.name === "string" ? tc.name : "tool";
-        emitRendererEvent("pi://update", {
-          sessionId: session.sessionId,
-          type: "tool_call",
-          toolCallId: tc.id,
-          title: toolName,
-          kind: toolName,
-          status: "in_progress",
-          content: [],
-          rawInput: tc.arguments ?? {},
-          ...(typeof tc.thoughtSignature === "string" ? { thoughtSignature: tc.thoughtSignature } : {}),
-        });
+        if (toolName === "setFocus") {
+          const rawFocus = (tc.arguments as { focus?: unknown } | undefined)?.focus;
+          if (typeof rawFocus === "string" && rawFocus.trim()) {
+            emitRendererEvent("pi://update", {
+              sessionId: session.sessionId,
+              type: "focus_update",
+              focus: rawFocus.trim(),
+            });
+          }
+        } else {
+          emitRendererEvent("pi://update", {
+            sessionId: session.sessionId,
+            type: "tool_call",
+            toolCallId: tc.id,
+            title: toolName,
+            kind: toolName,
+            status: "in_progress",
+            content: [],
+            rawInput: tc.arguments ?? {},
+            ...(typeof tc.thoughtSignature === "string" ? { thoughtSignature: tc.thoughtSignature } : {}),
+          });
+        }
       }
     } else if (ameType === "toolcall_delta" && ame?.toolCall && typeof ame.toolCall === "object") {
 
@@ -520,20 +566,49 @@ export function handleSessionEvent(
 
       const tc = ame.toolCall;
       if (typeof tc.id === "string" && tc.id.length > 0) {
-        emitRendererEvent("pi://update", {
-          sessionId: session.sessionId,
-          type: "tool_call_update",
-          toolCallId: tc.id,
-          update: {
-            ...(tc.arguments !== undefined ? { rawInput: tc.arguments } : {}),
-          },
-        });
+        if (tc.name === "setFocus") {
+          const rawFocus = (tc.arguments as { focus?: unknown } | undefined)?.focus;
+          if (typeof rawFocus === "string" && rawFocus.trim()) {
+            emitRendererEvent("pi://update", {
+              sessionId: session.sessionId,
+              type: "focus_update",
+              focus: rawFocus.trim(),
+            });
+          }
+        } else {
+          emitRendererEvent("pi://update", {
+            sessionId: session.sessionId,
+            type: "tool_call_update",
+            toolCallId: tc.id,
+            update: {
+              ...(tc.arguments !== undefined ? { rawInput: tc.arguments } : {}),
+            },
+          });
+        }
       }
     } else if (ameType === "done") {
 
       const usage = (ame?.message?.usage ?? undefined) as
-        | { promptTokens?: number; completionTokens?: number; totalTokens?: number }
+        | {
+            promptTokens?: number;
+            completionTokens?: number;
+            totalTokens?: number;
+            cacheRead?: number;
+            cacheWrite?: number;
+            cost?: { total?: number };
+          }
         | undefined;
+      if (usage && (typeof usage.promptTokens === "number" || typeof usage.completionTokens === "number")) {
+        recordSessionUsageSample({
+          sessionId: session.sessionId,
+          category: "main",
+          ...(typeof usage.promptTokens === "number" ? { promptTokens: usage.promptTokens } : {}),
+          ...(typeof usage.completionTokens === "number" ? { completionTokens: usage.completionTokens } : {}),
+          ...(typeof usage.cacheRead === "number" ? { cacheReadTokens: usage.cacheRead } : {}),
+          ...(typeof usage.cacheWrite === "number" ? { cacheWriteTokens: usage.cacheWrite } : {}),
+          ...(typeof usage.cost?.total === "number" ? { costUsd: usage.cost.total } : {}),
+        });
+      }
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "usage_update",
@@ -550,18 +625,22 @@ export function handleSessionEvent(
       const errMsg = typeof ame?.errorMessage === "string"
         ? ame.errorMessage
         : (typeof ame?.message?.errorMessage === "string" ? ame.message.errorMessage : "provider error");
-      emitRendererEvent("pi://update", {
-        sessionId: session.sessionId,
-        type: "usage_update",
-        usage: {},
-        errorMessage: errMsg,
-        reason: typeof ame?.reason === "string" ? ame.reason : "error",
-      });
-      emitPluginEvent("turn/error", {
-        sessionId: session.sessionId,
-        kind: "error",
-        detail: errMsg,
-      });
+      // Defer UI termination for retryable stream errors until auto_retry_end / agent_settled,
+      // so pi-coding-agent's built-in auto-retry can recover without killing the active stream.
+      if (!isRetryableErrorDetail(errMsg)) {
+        emitRendererEvent("pi://update", {
+          sessionId: session.sessionId,
+          type: "usage_update",
+          usage: {},
+          errorMessage: errMsg,
+          reason: typeof ame?.reason === "string" ? ame.reason : "error",
+        });
+        emitPluginEvent("turn/error", {
+          sessionId: session.sessionId,
+          kind: "error",
+          detail: errMsg,
+        });
+      }
     }
      
   }
@@ -572,37 +651,34 @@ export function handleSessionEvent(
     event.type === "message_start" ||
     event.type === "auto_retry_start"
   ) {
-    turnCompletedSessions.delete(session);
+    resetTurnSettleState(session, event.type === "agent_start" || event.type === "auto_retry_start");
   }
   if (event.type === "agent_end" || event.type === "agent_settled") {
     flushDeltaBatch(session.sessionId);
-    const evWithMessages = event as { messages?: Array<{ role?: string; stopReason?: string; errorMessage?: string }>; message?: { stopReason?: string; errorMessage?: string } };
-    const lastArrayMsg = Array.isArray(evWithMessages.messages)
-      ? [...evWithMessages.messages].reverse().find((m) => m && m.role === "assistant") ?? evWithMessages.messages[evWithMessages.messages.length - 1]
-      : undefined;
-    const msg = evWithMessages.message ?? lastArrayMsg;
-    const stopReason = typeof msg?.stopReason === "string" ? msg.stopReason : "end_turn";
-    if (!turnCompletedSessions.has(session)) {
-      const errorMessage = typeof msg?.errorMessage === "string" ? msg.errorMessage : undefined;
-      if (stopReason === "length") {
-        emitRendererEvent("pi://update", {
+    if (event.type === "agent_end") {
+      recordAgentEndOutcome(session, event);
+    } else {
+      const settled = resolveSettledCompletion(session, event);
+      if (settled.shouldEmit) {
+        if (settled.stopReason === "length") {
+          emitRendererEvent("pi://update", {
+            sessionId: session.sessionId,
+            type: "agent_message_chunk",
+            content: [
+              {
+                type: "text_delta",
+                text: "\n\n> [Output token limit reached (`stopReason: length`). Send `continue` to resume or lower the Thinking level.]",
+              },
+            ],
+          });
+        }
+        emitRendererEvent("pi://complete", {
           sessionId: session.sessionId,
-          type: "agent_message_chunk",
-          content: [
-            {
-              type: "text_delta",
-              text: "\n\n> [Output token limit reached (`stopReason: length`). Send `continue` to resume or lower the Thinking level.]",
-            },
-          ],
+          promptId: "",
+          stopReason: settled.stopReason,
+          errorMessage: settled.errorMessage,
         });
       }
-      turnCompletedSessions.add(session);
-      emitRendererEvent("pi://complete", {
-        sessionId: session.sessionId,
-        promptId: "",
-        stopReason,
-        errorMessage,
-      });
     }
   }
 
@@ -630,8 +706,32 @@ export function handleSessionEvent(
   if (canonicalType) emitPluginEvent(canonicalType, pluginPayload);
 
   if (event.type === "session_info_changed" && typeof event.name === "string") {
-    emitPluginEvent("session/summary", { sessionId: session.sessionId, title: event.name });
-    emitRendererEvent("pi://summary", { sessionId: session.sessionId, title: event.name });
+    const trimmedTitle = event.name.trim();
+    if (trimmedTitle && trimmedTitle !== "App") {
+      emitPluginEvent("session/summary", { sessionId: session.sessionId, title: trimmedTitle });
+      emitRendererEvent("pi://summary", { sessionId: session.sessionId, title: trimmedTitle });
+    }
+  }
+
+  if (event.type === "session_compact") {
+    const compactEv = event as {
+      compactionEntry?: { tokensBefore?: number; tokensAfter?: number };
+      reason?: string;
+      willRetry?: boolean;
+    };
+    if (!compactEv.willRetry) {
+      emitRendererEvent("pi://update", {
+        sessionId: session.sessionId,
+        type: "compaction_notice",
+        ...(typeof compactEv.compactionEntry?.tokensBefore === "number"
+          ? { tokensBefore: compactEv.compactionEntry.tokensBefore }
+          : {}),
+        ...(typeof compactEv.compactionEntry?.tokensAfter === "number"
+          ? { tokensAfter: compactEv.compactionEntry.tokensAfter }
+          : {}),
+        ...(typeof compactEv.reason === "string" ? { reason: compactEv.reason } : {}),
+      });
+    }
   }
 
   if (event.type === "auto_retry_end" && event.success === false) {

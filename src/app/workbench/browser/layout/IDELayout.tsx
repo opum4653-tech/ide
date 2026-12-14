@@ -7,6 +7,7 @@ import { Search, Settings } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { TitleBar } from "@app/ui-shell";
 import { Sidebar, SidebarHeader, SidebarHeaderActions } from "@app/ui-sidebar";
+import { SessionChangesReviewPanel } from "@app/ui-conversation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Resizable } from "@app/ui-primitives";
 import { folderTrustIsTrusted, setEditorTelemetry } from "@app/ui-contract/pi-client";
@@ -15,7 +16,7 @@ import { useSlotComponent } from "../app/slotBridge";
 import { RightSidebar } from "./RightSidebar";
 import { AppStatusBar } from "../app/AppStatusBar";
 import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
-import { WorkspaceEditorPane, WorkspaceEditorTabStrip } from "@app/editor/WorkspaceEditorPane";
+import { WorkspaceEditorPane } from "@app/editor/WorkspaceEditorPane";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 import { MainContent } from "./IDELayoutContent";
 import { IDELayoutOverlays } from "./IDELayoutOverlays";
@@ -79,6 +80,11 @@ export const IDELayout = memo(function IDELayout({
   } = runtime;
 
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
+  const [reviewPanel, setReviewPanel] = useState<{
+    open: boolean;
+    focusPath: string | null;
+    sessionId?: string;
+  }>({ open: false, focusPath: null });
   const [terminalOpen, setTerminalOpen] = useState(false);
   const pendingTerminalOpenRef = useRef(false);
   const [customCmdModal, setCustomCmdModal] = useState<{ open: boolean; initialName: string }>({
@@ -88,13 +94,22 @@ export const IDELayout = memo(function IDELayout({
   const editorTabs = useWorkspaceTabsStore((s) => s.tabs);
   const activeEditorTabId = useWorkspaceTabsStore((s) => s.activeTabId);
   const openEditorFile = useWorkspaceTabsStore((s) => s.openFile);
-  const openSessionDiff = useWorkspaceTabsStore((s) => s.openSessionDiff);
+  const closeEditorTab = useWorkspaceTabsStore((s) => s.closeTab);
+  const setActiveEditorTab = useWorkspaceTabsStore((s) => s.setActiveTab);
   const refreshOpenFiles = useWorkspaceTabsStore((s) => s.refreshOpenFiles);
   const activeEditorTab = editorTabs.find((t) => t.id === activeEditorTabId) ?? null;
 
   const toggleRightSidebar = useCallback(
-    () => setRightSidebarOpen((open) => !open),
-    [],
+    () =>
+      setRightSidebarOpen((open) => {
+        const next = !open;
+        if (next) {
+          setReviewPanel({ open: false, focusPath: null });
+          setActiveEditorTab(null);
+        }
+        return next;
+      }),
+    [setActiveEditorTab],
   );
 
   const toggleTerminalWithTrust = useCallback(() => {
@@ -145,19 +160,38 @@ export const IDELayout = memo(function IDELayout({
       const filePath = (event as CustomEvent<{ path?: string; line?: number }>).detail?.path;
       const line = (event as CustomEvent<{ path?: string; line?: number }>).detail?.line;
       if (filePath) {
+        setReviewPanel({ open: false, focusPath: null });
+        setRightSidebarOpen(false);
         void openEditorFile(filePath, selectedWorkspaceCwd ?? undefined, line);
       }
     };
     const onOpenDiff = (event: Event) => {
-      const detail = (event as CustomEvent<{ path?: string; sessionId?: string; line?: number }>).detail;
+      if (event.defaultPrevented) return;
+      const detail = (event as CustomEvent<{ path?: string; sessionId?: string }>).detail;
       if (!detail?.path) return;
       event.preventDefault();
-      void openSessionDiff(
-        detail.path,
-        detail.sessionId ?? currentSessionId ?? undefined,
-        selectedWorkspaceCwd ?? undefined,
-        detail.line,
-      );
+      setActiveEditorTab(null);
+      setRightSidebarOpen(false);
+      setReviewPanel({
+        open: true,
+        focusPath: detail.path,
+        sessionId: detail.sessionId ?? currentSessionId ?? undefined,
+      });
+    };
+    const onOpenReviewPanel = (event: Event) => {
+      const detail = (event as CustomEvent<{ path?: string; sessionId?: string; toggle?: boolean }>).detail;
+      setActiveEditorTab(null);
+      setRightSidebarOpen(false);
+      setReviewPanel((prev) => {
+        if (detail?.toggle && prev.open && !detail.path) {
+          return { open: false, focusPath: null };
+        }
+        return {
+          open: true,
+          focusPath: detail?.path ?? prev.focusPath,
+          sessionId: detail?.sessionId ?? currentSessionId ?? undefined,
+        };
+      });
     };
     const onEditorTelemetry = (event: Event) => {
       const detail = (event as CustomEvent<{ activeFile?: string; cursorLine?: number; selectionPreview?: string }>).detail;
@@ -184,11 +218,17 @@ export const IDELayout = memo(function IDELayout({
     const onToggleTerminalEvent = () => {
       toggleTerminalWithTrust();
     };
+    const onOpenRightTool = () => {
+      setActiveEditorTab(null);
+      setReviewPanel({ open: false, focusPath: null });
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("app:toggle-terminal", onToggleTerminalEvent);
     window.addEventListener("app:open-custom-command-modal", onOpenCustomCmd);
     window.addEventListener("app:open-file", onOpenFile);
     window.addEventListener("app:open-diff", onOpenDiff);
+    window.addEventListener("app:open-review-panel", onOpenReviewPanel);
+    window.addEventListener("app:open-right-tool", onOpenRightTool);
     window.addEventListener("app:editor-telemetry", onEditorTelemetry);
     window.addEventListener("app:file-changes-resolved", onFileChangesResolved);
     return () => {
@@ -197,10 +237,23 @@ export const IDELayout = memo(function IDELayout({
       window.removeEventListener("app:open-custom-command-modal", onOpenCustomCmd);
       window.removeEventListener("app:open-file", onOpenFile);
       window.removeEventListener("app:open-diff", onOpenDiff);
+      window.removeEventListener("app:open-review-panel", onOpenReviewPanel);
+      window.removeEventListener("app:open-right-tool", onOpenRightTool);
       window.removeEventListener("app:editor-telemetry", onEditorTelemetry);
       window.removeEventListener("app:file-changes-resolved", onFileChangesResolved);
     };
-  }, [currentSessionId, openEditorFile, openSessionDiff, refreshOpenFiles, selectedWorkspaceCwd, toggleTerminalWithTrust]);
+  }, [currentSessionId, openEditorFile, refreshOpenFiles, selectedWorkspaceCwd, setActiveEditorTab, toggleTerminalWithTrust]);
+
+  useEffect(() => {
+    if (!activeEditorTabId) return;
+    setReviewPanel({ open: false, focusPath: null });
+    setRightSidebarOpen(false);
+  }, [activeEditorTabId]);
+
+  useEffect(() => {
+    setReviewPanel({ open: false, focusPath: null });
+    setActiveEditorTab(null);
+  }, [currentSessionId, setActiveEditorTab]);
 
   useEffect(() => {
     const openTabs = editorTabs
@@ -340,6 +393,8 @@ export const IDELayout = memo(function IDELayout({
             onOpenSettingsSection={(section: string) => openSettings(section as SettingsSection)}
             onOpenProject={handleOpenProjectFromSidebar}
             onStartProjectConversation={handleStartProjectConversation}
+            activeWorkspaceCwd={selectedWorkspaceCwd}
+            onSelectWorkspace={handleSelectWorkspace}
             onToggleCollapse={() => setSidebarCollapsed(true)}
             activeNav={activeNav}
           />
@@ -356,25 +411,11 @@ export const IDELayout = memo(function IDELayout({
               }
             >
               <div className="app__workspace-main">
-                {placeholderView !== "Settings" && (
-                  <WorkspaceEditorTabStrip
-                    hasSettingsTab={false}
-                    onSelectChat={() => setPlaceholderView(null)}
-                  />
-                )}
-                {activeEditorTab && placeholderView !== "Settings" ? (
-                  <WorkspaceEditorPane
-                    tab={activeEditorTab}
-                    cwd={selectedWorkspaceCwd ?? undefined}
-                    onToast={showToast}
-                  />
-                ) : (
-                  <MainContent
-                    runtime={runtime}
-                    replayTour={replayTour}
-                    rightSidebarVisible={rightSidebarOpen}
-                  />
-                )}
+                <MainContent
+                  runtime={runtime}
+                  replayTour={replayTour}
+                  rightSidebarVisible={rightSidebarOpen}
+                />
               </div>
               <TerminalViewHost
                 open={terminalOpen}
@@ -382,6 +423,36 @@ export const IDELayout = memo(function IDELayout({
                 onClose={() => setTerminalOpen(false)}
               />
             </div>
+            {activeEditorTab && placeholderView !== "Settings" && (
+              <Resizable
+                edge="left"
+                min={360}
+                max={920}
+                defaultWidth={540}
+                storageKey="app.workspaceEditor.width"
+                className="workspace-editor-shell"
+                handleClassName="workspace-editor-shell__sash"
+                handleLabel="Drag to resize editor"
+              >
+                <WorkspaceEditorPane
+                  tab={activeEditorTab}
+                  cwd={selectedWorkspaceCwd ?? undefined}
+                  onClose={() => {
+                    closeEditorTab(activeEditorTab.id);
+                    setActiveEditorTab(null);
+                  }}
+                  onToast={showToast}
+                />
+              </Resizable>
+            )}
+            <SessionChangesReviewPanel
+              open={reviewPanel.open && placeholderView !== "Settings"}
+              sessionId={reviewPanel.sessionId ?? currentSessionId ?? undefined}
+              cwd={selectedWorkspaceCwd ?? undefined}
+              initialFocusPath={reviewPanel.focusPath}
+              onClose={() => setReviewPanel({ open: false, focusPath: null })}
+              onToast={showToast}
+            />
             <RightSidebar
               visible={true}
               open={rightSidebarOpen}

@@ -256,4 +256,68 @@ describe("P2.4 5-Mode StuckDetector & Architect/Editor Routing", () => {
     expect(pair.enabled).toBe(true);
     expect(pair.editorModel?.id).toBe("gpt-4o-mini");
   });
+
+  it("resets per-thread stuck history when a fresh user prompt starts via processInput", async () => {
+    const opened = await makeTempStorage();
+    try {
+      const storage = createBrainStorageFromDriver(opened.driver);
+      const lane = new SignalLane(storage.signals);
+      const processor = createStuckDetectorProcessor();
+      const abortFn = vi.fn(() => {
+        throw new Error("aborted_stuck");
+      });
+
+      // Turn 1 accumulates 2 identical error steps (just below 3-step threshold)
+      for (let step = 0; step < 2; step++) {
+        await processor.processOutputStep!({
+          sessionId: "s-turn-reset",
+          threadId: "t-turn-reset",
+          cwd: "C:/repo",
+          runId: `r-${step}`,
+          retryCount: 0,
+          stepIndex: step,
+          assistantMessage: assistantTextMsg("", "enoent foo.ts"),
+          toolResultCount: 0,
+          signalLane: lane,
+          abort: abortFn as never,
+          state: {},
+        });
+      }
+
+      // Fresh user prompt clears Turn 1 history
+      await processor.processInput!({
+        sessionId: "s-turn-reset",
+        threadId: "t-turn-reset",
+        cwd: "C:/repo",
+        runId: "r-fresh",
+        retryCount: 0,
+        prompt: "Now inspect bar.ts",
+        systemPrompt: "sys",
+        messages: [],
+        signalLane: lane,
+        abort: abortFn as never,
+        state: {},
+      });
+
+      // First identical error on Turn 2 must NOT false-positive abort as 3rd error
+      await expect(
+        processor.processOutputStep!({
+          sessionId: "s-turn-reset",
+          threadId: "t-turn-reset",
+          cwd: "C:/repo",
+          runId: "r-2",
+          retryCount: 0,
+          stepIndex: 0,
+          assistantMessage: assistantTextMsg("", "enoent foo.ts"),
+          toolResultCount: 0,
+          signalLane: lane,
+          abort: abortFn as never,
+          state: {},
+        }),
+      ).resolves.toBeUndefined();
+      expect(abortFn).not.toHaveBeenCalled();
+    } finally {
+      closeStorage(opened);
+    }
+  });
 });

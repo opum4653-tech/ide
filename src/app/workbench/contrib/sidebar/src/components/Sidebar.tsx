@@ -15,12 +15,12 @@ import {
   Copy,
   ExternalLink,
   Folder,
+  FolderOpen,
   FolderPlus,
   GitFork,
   Home,
   Layers,
   ListFilter,
-  Loader2,
   Pencil,
   Pin,
   PinOff,
@@ -36,6 +36,7 @@ import { useProjectsStore } from "@app/ui-state/projects-store";
 import { setToast } from "@app/ui-state/toast-store";
 import { IS_MACOS } from "@app/platform/platform";
 import { openOne } from "@app/platform/electron-api";
+import { Spinner } from "@app/ui-primitives";
 import {
   piCreateWorkspace,
   piDeleteSession,
@@ -365,7 +366,7 @@ export const SessionRow = memo(function SessionRow({
       )}
       {!editing && isStreaming ? (
         <span className="sidebar__conv-spinner" aria-label="Agent running" title="Agent running">
-          <Loader2 size={12} strokeWidth={2} className="sidebar__conv-spinner-icon" />
+          <Spinner size={12} className="sidebar__conv-spinner-icon" label="Agent running" />
         </span>
       ) : !editing && showTime && s.updatedAt ? (
         <span className="sidebar__conv-time">{compactRelativeTime(s.updatedAt)}</span>
@@ -397,6 +398,8 @@ export function Sidebar({
   onOpenSettingsSection,
   onOpenProject,
   onStartProjectConversation,
+  activeWorkspaceCwd,
+  onSelectWorkspace,
   activeNav,
 }: {
   onNewSession: () => void;
@@ -406,6 +409,8 @@ export function Sidebar({
   onOpenSettingsSection?: (section: string) => void;
   onOpenProject?: (projectId: string) => void;
   onStartProjectConversation?: (projectId: string) => void;
+  activeWorkspaceCwd?: string | null;
+  onSelectWorkspace?: (cwd: string) => void;
   onToggleCollapse: () => void;
   activeNav: string;
 }) {
@@ -674,17 +679,32 @@ export function Sidebar({
         return;
       }
       try {
+        onSelectWorkspace?.(repo.cwd);
         const newSessionId = await piNewSession(repo.cwd);
         const sessions = await piListSessions(repo.cwd).catch(() => []);
         setWorkspaceSessions(repo.cwd, sessions);
+        upsert({
+          sessionId: newSessionId,
+          cwd: repo.cwd,
+          title: "New Chat",
+          status: "pending",
+          updatedAt: new Date().toISOString(),
+        });
         setExpanded(repo.key, true);
         onSelect(newSessionId, repo.cwd);
       } catch {
         onNewSession();
       }
     },
-    [onNewSession, onSelect, onStartProjectConversation, setExpanded, setWorkspaceSessions],
+    [onNewSession, onSelect, onSelectWorkspace, onStartProjectConversation, setExpanded, setWorkspaceSessions, upsert],
   );
+
+  useEffect(() => {
+    if (!activeWorkspaceCwd) return;
+    const targetNorm = normalizeWorkspacePath(activeWorkspaceCwd);
+    const matched = effectiveWorkspaces.find((w) => normalizeWorkspacePath(w.cwd) === targetNorm);
+    setExpanded(matched?.cwd ?? activeWorkspaceCwd, true);
+  }, [activeWorkspaceCwd, effectiveWorkspaces, setExpanded]);
 
   const handleDeleteRepository = useCallback(
     (repo: SidebarRepoGroup) => {
@@ -1279,18 +1299,49 @@ export function Sidebar({
                   const isOpen = expanded[repo.key] !== false;
                   const isRenaming = renamingRepoKey === repo.key;
                   const canRename = Boolean(repo.workspaceId || repo.projectId);
+                  const isActiveRepo = Boolean(
+                    activeWorkspaceCwd &&
+                      repo.cwd &&
+                      normalizeWorkspacePath(repo.cwd) === normalizeWorkspacePath(activeWorkspaceCwd),
+                  );
                   return (
                     <div key={repo.key} className="sidebar__repo-group">
                       <div
-                        className="sidebar__repo-row"
+                        className={
+                          "sidebar__repo-row" +
+                          (isActiveRepo ? " sidebar__repo-row--active" : "")
+                        }
                         onContextMenu={(e) => handleOpenRepoContextMenu(e, repo)}
                       >
                         <button
                           type="button"
-                          className="sidebar__repo-toggle"
+                          className="sidebar__repo-chevron-btn"
+                          aria-label={isOpen ? `Collapse ${repo.name}` : `Expand ${repo.name}`}
                           aria-expanded={isOpen}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpanded(repo.key, !isOpen);
+                          }}
+                        >
+                          <ChevronRight
+                            size={12}
+                            strokeWidth={1.75}
+                            className={"sidebar__repo-chevron" + (isOpen ? " sidebar__repo-chevron--open" : "")}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          className="sidebar__repo-toggle"
+                          aria-current={isActiveRepo ? "location" : undefined}
                           onClick={() => {
-                            if (!isRenaming) setExpanded(repo.key, !isOpen);
+                            if (isRenaming) return;
+                            if (repo.cwd && onSelectWorkspace) {
+                              onSelectWorkspace(repo.cwd);
+                              setExpanded(repo.key, true);
+                            } else {
+                              setExpanded(repo.key, !isOpen);
+                            }
                           }}
                           onDoubleClick={(e) => {
                             if (!canRename) return;
@@ -1302,6 +1353,8 @@ export function Sidebar({
                         >
                           {repo.kind === "project" ? (
                             <Layers size={14} strokeWidth={1.75} className="sidebar__repo-icon" />
+                          ) : isOpen || isActiveRepo ? (
+                            <FolderOpen size={14} strokeWidth={1.75} className="sidebar__repo-icon" />
                           ) : (
                             <Folder size={14} strokeWidth={1.75} className="sidebar__repo-icon" />
                           )}

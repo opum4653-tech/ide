@@ -143,4 +143,62 @@ describe("ModelsApiKeysCard", () => {
       expect(mocks.providersDeleteModel).toHaveBeenCalledWith("anthropic", "claude-sonnet-4-5");
     });
   });
+
+  it("replaces Azure OpenAI with universal Custom Provider and preserves full /v1/chat/completions Base URL", async () => {
+    const onRefresh = vi.fn();
+    render(
+      <ModelsApiKeysCard
+        providers={[
+          {
+            id: "custom",
+            providerKind: "custom",
+            label: "My Gateway",
+            baseUrl: "https://example.com/v1/chat/completions",
+            overrideBaseUrl: true,
+            apiBackend: "chat_completions",
+            authScheme: "bearer",
+            enabled: true,
+          },
+        ]}
+        models={[]}
+        onRefresh={onRefresh}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "API Keys" }));
+
+    expect(screen.queryByText("Use Azure OpenAI")).toBeNull();
+    expect(screen.getByText("Use Custom Provider")).toBeTruthy();
+
+    const urlInput = screen.getByLabelText("Custom Base URL") as HTMLInputElement;
+    expect(urlInput.value).toBe("https://example.com/v1/chat/completions");
+
+    fireEvent.change(urlInput, { target: { value: "https://api.example.org/v1/chat/completions" } });
+    fireEvent.blur(urlInput);
+
+    await waitFor(() => {
+      expect(mocks.providersSaveProvider).toHaveBeenCalledWith({
+        id: "custom",
+        providerKind: "custom",
+        overrideBaseUrl: true,
+        baseUrl: "https://api.example.org/v1/chat/completions",
+      });
+    });
+
+    const modelInput = screen.getByPlaceholderText("e.g. gpt-4o or deepseek-chat") as HTMLInputElement;
+    const displayNameInput = screen.getByPlaceholderText("e.g. My Custom Model") as HTMLInputElement;
+    expect(displayNameInput.value).toBe("");
+
+    fireEvent.change(modelInput, { target: { value: "free/claude-opus-4.6" } });
+    fireEvent.blur(modelInput);
+
+    await waitFor(() => {
+      expect(mocks.providersSaveModel).toHaveBeenCalledWith({
+        providerId: "custom",
+        modelId: "free/claude-opus-4.6",
+        name: "",
+      });
+    });
+    expect(displayNameInput.value).toBe("");
+  });
 });

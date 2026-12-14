@@ -72,17 +72,19 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
     const input = recordValue(args, "permission_save payload");
     return (await import("../../bridges/agentPermissionBridge")).agentPermissionBridge.writeRules(permissionRules(input.rules) as never);
   });
-  ipcMain.handle("permission:get-scope", async () => {
-    const { getExecutionScope } = await import("../../core/executionScope");
-    return { scope: getExecutionScope() };
+  ipcMain.handle("permission:get-scope", async (_e, args?: { sessionId?: unknown }) => {
+    const { getSessionExecutionScope } = await import("../../core/executionScope");
+    const sessionId = typeof args?.sessionId === "string" ? args.sessionId : undefined;
+    return { scope: getSessionExecutionScope(sessionId), ...(sessionId ? { sessionId } : {}) };
   });
-  ipcMain.handle("permission:set-scope", async (_e, args: { scope?: unknown }) => {
-    const { setExecutionScope } = await import("../../core/executionScope");
-    const nextScope = setExecutionScope(args?.scope);
+  ipcMain.handle("permission:set-scope", async (_e, args: { scope?: unknown; sessionId?: unknown }) => {
+    const { setSessionExecutionScope } = await import("../../core/executionScope");
+    const sessionId = typeof args?.sessionId === "string" ? args.sessionId : undefined;
+    const nextScope = setSessionExecutionScope(sessionId, args?.scope);
     const { syncRunModeFromExecutionScope } = await import("../mainAgent/core/agentRuntimeConfig");
     const cfg = syncRunModeFromExecutionScope(nextScope);
     emitRendererEvent("app://agent-runtime-config-changed", cfg);
-    return { scope: nextScope };
+    return { scope: nextScope, ...(sessionId ? { sessionId } : {}) };
   });
   ipcMain.handle("agent:runtime-config-get", async (e) => {
     assertMainFrameSender(e, deps.getWindow, "agent:runtime-config-get");
@@ -101,21 +103,27 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
   registerIpcChannel(
     "permission",
     ProxyChannel.fromService({
-      async getScope() {
-        const { getExecutionScope } = await import("../../core/executionScope");
-        return { scope: getExecutionScope() };
+      async getScope(arg?: { sessionId?: unknown } | unknown) {
+        const { getSessionExecutionScope } = await import("../../core/executionScope");
+        const sessionId = arg && typeof arg === "object" && "sessionId" in arg && typeof (arg as { sessionId?: unknown }).sessionId === "string"
+          ? (arg as { sessionId: string }).sessionId
+          : undefined;
+        return { scope: getSessionExecutionScope(sessionId), ...(sessionId ? { sessionId } : {}) };
       },
-      async setScope(arg: { scope?: unknown } | unknown) {
-        const { setExecutionScope } = await import("../../core/executionScope");
+      async setScope(arg: { scope?: unknown; sessionId?: unknown } | unknown) {
+        const { setSessionExecutionScope } = await import("../../core/executionScope");
         const raw =
           arg && typeof arg === "object" && "scope" in arg
             ? (arg as { scope?: unknown }).scope
             : arg;
-        const nextScope = setExecutionScope(raw);
+        const sessionId = arg && typeof arg === "object" && "sessionId" in arg && typeof (arg as { sessionId?: unknown }).sessionId === "string"
+          ? (arg as { sessionId: string }).sessionId
+          : undefined;
+        const nextScope = setSessionExecutionScope(sessionId, raw);
         const { syncRunModeFromExecutionScope } = await import("../mainAgent/core/agentRuntimeConfig");
         const cfg = syncRunModeFromExecutionScope(nextScope);
         emitRendererEvent("app://agent-runtime-config-changed", cfg);
-        return { scope: nextScope };
+        return { scope: nextScope, ...(sessionId ? { sessionId } : {}) };
       },
       async getRuntimeConfig() {
         const { getAgentRuntimeConfig } = await import("../mainAgent/core/agentRuntimeConfig");

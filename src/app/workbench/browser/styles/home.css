@@ -228,20 +228,48 @@
 .sidebar__repo-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 2px 4px;
   border-radius: 8px;
 }
-.sidebar__repo-row:hover {
+.sidebar__repo-row:hover,
+.sidebar__repo-row--active {
   background: var(--wb-bg-hover);
+}
+.sidebar__repo-row--active .sidebar__repo-icon {
+  color: var(--wb-brand);
+}
+.sidebar__repo-chevron-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.sidebar__repo-chevron-btn:hover {
+  color: var(--wb-text-strong);
+  background: var(--wb-bg-hover);
+}
+.sidebar__repo-chevron {
+  transition: transform 140ms ease;
+}
+.sidebar__repo-chevron--open {
+  transform: rotate(90deg);
 }
 .sidebar__repo-toggle {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
+  gap: 6px;
+  padding: 4px 6px 4px 2px;
   border: 0;
   background: transparent;
   color: var(--wb-text-strong);
@@ -305,6 +333,7 @@
 .sidebar__repo-items {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: var(--wb-list-item-gap, 4px);
 }
 .sidebar__repo-items .sidebar__conv {
@@ -360,7 +389,9 @@
   color: var(--wb-brand, var(--wb-text-medium));
 }
 .sidebar__conv-spinner-icon {
-  animation: spin 0.9s linear infinite;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .sidebar__conv-action {
   display: inline-flex;
@@ -3487,7 +3518,9 @@
   color: var(--wb-text-medium);
 }
 .marketplace-panel__spinner {
-  animation: wb-spin 0.8s linear infinite;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--wb-text-medium);
   flex-shrink: 0;
 }

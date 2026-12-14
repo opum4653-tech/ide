@@ -173,7 +173,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 
 	void (async () => {
 		await ensureAgentHostLoaded();
-		const activeToolMeta = new Map<string, { toolName: string; args: unknown }>();
+		const activeToolMeta = new Map<string, { toolName: string; args: unknown; startedAt: number }>();
 		agentHost.onEvent((event: any) => {
 			const win = getWindow();
 			if (!win || win.isDestroyed()) return;
@@ -182,10 +182,21 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 			win.webContents.send("app://agent-event", event);
 			const payload = event as unknown as Record<string, any>;
 			if (payload.type === "tool_execution_start") {
-				if (typeof payload.toolCallId === "string") {
-					activeToolMeta.set(payload.toolCallId, { toolName: String(payload.toolName ?? ""), args: payload.args });
+				const startToolName = String(payload.toolName ?? "");
+				if (startToolName === "setFocus") {
+					const rawFocus = (payload.args as { focus?: unknown } | undefined)?.focus;
+					if (typeof rawFocus === "string" && rawFocus.trim()) {
+						const focusUpdate = { sessionId, type: "focus_update", focus: rawFocus.trim() };
+						sendSafe(win, "pi://update", focusUpdate);
+						piStream.publish(focusUpdate);
+					}
+					return;
 				}
-				const update = { sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [] };
+				const startedAt = Date.now();
+				if (typeof payload.toolCallId === "string") {
+					activeToolMeta.set(payload.toolCallId, { toolName: startToolName, args: payload.args, startedAt });
+				}
+				const update = { sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [], startedAt };
 				sendSafe(win, "pi://update", update);
 				piStream.publish(update);
 			}
@@ -203,6 +214,19 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				const meta = typeof payload.toolCallId === "string" ? activeToolMeta.get(payload.toolCallId) : undefined;
 				if (typeof payload.toolCallId === "string") activeToolMeta.delete(payload.toolCallId);
 				const toolName = String(payload.toolName ?? meta?.toolName ?? "");
+				const details =
+					payload.result && typeof payload.result === "object" && !Array.isArray(payload.result)
+						? ((payload.result as { details?: Record<string, unknown> }).details ?? {})
+						: {};
+				if (toolName === "setFocus") {
+					const focusText = typeof details.focus === "string" ? details.focus.trim() : "";
+					if (focusText) {
+						const focusUpdate = { sessionId, type: "focus_update", focus: focusText };
+						sendSafe(win, "pi://update", focusUpdate);
+						piStream.publish(focusUpdate);
+					}
+					return;
+				}
 				const argsObj = (meta?.args && typeof meta.args === "object" ? meta.args : {}) as Record<string, unknown>;
 				const resultText = payload.result !== undefined ? extractToolResultText(payload.result) : "";
 				let content: unknown[] = [];
@@ -233,7 +257,41 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 						content = [{ type: "text", text: resultText }];
 					}
 				}
-				const update = { sessionId, type: "tool_call_update", toolCallId: payload.toolCallId, status: payload.isError ? "failed" : "completed", content };
+				const metaUpdate: Record<string, unknown> = {};
+				if (typeof details.actionSummary === "string" && details.actionSummary.trim()) {
+					metaUpdate.actionSummary = details.actionSummary;
+				}
+				if (details.securityRisk === "low" || details.securityRisk === "medium" || details.securityRisk === "high") {
+					metaUpdate.securityRisk = details.securityRisk;
+				}
+				if (typeof details.securityReason === "string" && details.securityReason.trim()) {
+					metaUpdate.securityReason = details.securityReason;
+				}
+				const completedAt = typeof details.completedAt === "number" && Number.isFinite(details.completedAt)
+					? details.completedAt
+					: Date.now();
+				const startedAt = typeof details.startedAt === "number" && Number.isFinite(details.startedAt)
+					? details.startedAt
+					: meta?.startedAt;
+				const durationMs = typeof details.durationMs === "number" && Number.isFinite(details.durationMs)
+					? Math.max(0, details.durationMs)
+					: startedAt !== undefined
+						? Math.max(0, completedAt - startedAt)
+						: undefined;
+				if (startedAt !== undefined) metaUpdate.startedAt = startedAt;
+				metaUpdate.completedAt = completedAt;
+				if (durationMs !== undefined) metaUpdate.durationMs = durationMs;
+				const update = {
+					sessionId,
+					type: "tool_call_update",
+					toolCallId: payload.toolCallId,
+					status: payload.isError ? "failed" : "completed",
+					content,
+					...(startedAt !== undefined ? { startedAt } : {}),
+					completedAt,
+					...(durationMs !== undefined ? { durationMs } : {}),
+					...(Object.keys(metaUpdate).length > 0 ? { update: metaUpdate } : {}),
+				};
 				sendSafe(win, "pi://update", update);
 				piStream.publish(update);
 			}

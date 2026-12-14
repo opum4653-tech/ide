@@ -72,3 +72,80 @@ export async function runBoundedCompaction<T>(
     if (timer !== undefined) clearTimeout(timer);
   }
 }
+
+export interface ScaledCompactionOptions<T> {
+  maxRetries?: number;
+  scalingFactor?: number;
+  initialMaxChars?: number;
+  minProgressRatio?: number;
+  keepFirstCount?: number;
+  totalItems?: number;
+  scopeKey?: string;
+  timeoutMs?: number;
+  fallbackValue?: T;
+}
+
+/**
+ * Exponential scaling retry guard adapted from OpenHands `LLMSummarizingCondenser`:
+ * retries oversized summarization requests at 0.8x budget per attempt until success or ceiling.
+ */
+export async function runScaledCompaction<T>(
+  operation: (maxCharsPerEvent: number, attempt: number, signal: AbortSignal) => Promise<T>,
+  options: ScaledCompactionOptions<T> = {},
+): Promise<{ ok: boolean; attempts: number; timedOut: boolean; value?: T; error?: string }> {
+  const maxRetries = Math.max(1, options.maxRetries ?? 5);
+  const scalingFactor = Math.min(0.95, Math.max(0.25, options.scalingFactor ?? 0.8));
+  let budget = Math.max(400, options.initialMaxChars ?? 8_000);
+
+  if (
+    typeof options.totalItems === "number" &&
+    typeof options.keepFirstCount === "number" &&
+    typeof options.minProgressRatio === "number" &&
+    options.totalItems > 0
+  ) {
+    const compressible = Math.max(0, options.totalItems - options.keepFirstCount);
+    const ratio = compressible / options.totalItems;
+    if (ratio < options.minProgressRatio) {
+      return {
+        ok: false,
+        attempts: 0,
+        timedOut: false,
+        ...(options.fallbackValue !== undefined ? { value: options.fallbackValue } : {}),
+        error: `Insufficient compressible items (${ratio.toFixed(2)} < ${options.minProgressRatio})`,
+      };
+    }
+  }
+
+  let lastError: string | undefined;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const bounded = await runBoundedCompaction(
+      (signal) => operation(Math.round(budget), attempt, signal),
+      {
+        timeoutMs: options.timeoutMs,
+        scopeKey: options.scopeKey,
+      },
+    );
+    if (bounded.ok) {
+      return { ok: true, attempts: attempt, timedOut: false, value: bounded.value };
+    }
+    lastError = bounded.error;
+    if (bounded.timedOut) {
+      return {
+        ok: false,
+        attempts: attempt,
+        timedOut: true,
+        ...(options.fallbackValue !== undefined ? { value: options.fallbackValue } : {}),
+        error: lastError,
+      };
+    }
+    budget = Math.max(250, budget * scalingFactor);
+  }
+
+  return {
+    ok: false,
+    attempts: maxRetries,
+    timedOut: false,
+    ...(options.fallbackValue !== undefined ? { value: options.fallbackValue } : {}),
+    error: lastError ?? "Scaled compaction exhausted retries",
+  };
+}

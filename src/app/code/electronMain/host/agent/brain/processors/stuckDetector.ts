@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import type { DurableGoalStore } from "../goal/goalStore";
 import { recordBrainEvent } from "../observability/spanTracer";
 import type { TaskGraphStore } from "../workflows/taskGraph";
-import type { BrainProcessor, ProcessInputStepArgs, ProcessOutputStepArgs } from "./processorTypes";
+import type { BrainProcessor, ProcessInputArgs, ProcessInputStepArgs, ProcessOutputStepArgs } from "./processorTypes";
 
 export type StuckDetectionMode =
   | "repeating_action"
@@ -212,6 +212,16 @@ export function createStuckDetectorProcessor(deps: StuckDetectorDependencies = {
     name: "5-Mode Stuck & Monologue Detector",
     resetThread(threadId: string) {
       histories.delete(threadId);
+    },
+    async processInput(args: ProcessInputArgs) {
+      if (
+        args.retryCount === 0 &&
+        !args.prompt.startsWith("Self-critic check flagged") &&
+        !args.prompt.startsWith("Continue objective.")
+      ) {
+        histories.delete(args.threadId);
+      }
+      return undefined;
     },
     async processInputStep(args: ProcessInputStepArgs) {
       const history = ensureHistory(args.threadId);

@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { registerIdeCommandAndPluginTools } from "./commands";
+import { registerMarketplaceTools } from "./marketplace";
 import { registerIdeWorkspaceTools } from "./workspace";
 
 export interface IdeToolsConfig {
@@ -15,5 +16,6 @@ export default function appIdeTools(_config: IdeToolsConfig = {}): ExtensionFact
   return (pi: ExtensionAPI) => {
     registerIdeWorkspaceTools(pi);
     registerIdeCommandAndPluginTools(pi);
+    registerMarketplaceTools(pi);
   };
 }

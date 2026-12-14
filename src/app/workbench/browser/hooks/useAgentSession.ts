@@ -127,60 +127,10 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
   const thoughtShapeRef = useRef<string | null>(null);
   const completedTurnSeqBySessionRef = useRef<Map<string, number>>(new Map());
 
-  const STREAMING_WATCHDOG_MS = 90_000;
-  const streamingWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const resetStreamingWatchdog = useCallback(() => {
-    if (streamingWatchdogRef.current !== null) {
-      clearTimeout(streamingWatchdogRef.current);
-    }
-    streamingWatchdogRef.current = setTimeout(() => {
-      streamingWatchdogRef.current = null;
-      const store = useSessionStore.getState();
-      if (!store.streaming) return;
-      const activeMsg = store.streamingMessageId
-        ? store.messages.find((m) => m.id === store.streamingMessageId)
-        : undefined;
-      const hasRunningTool = Boolean(
-        activeMsg?.parts.some((p) => p.kind === "tool_call" && p.toolCall.status === "in_progress"),
-      );
-      const permQueues = usePermissionStore.getState().queues;
-      const questQueues = useQuestionStore.getState().queues;
-      const hasPendingUserPrompt =
-        Object.values(permQueues).some((q) => q.length > 0) ||
-        Object.values(questQueues).some((q) => q.length > 0);
-      if (hasRunningTool || hasPendingUserPrompt) {
-        return;
-      }
-      console.warn("[App] streaming watchdog 90s timeout — finalising orphan message");
-      recordRendererDiagnostic({
-        level: "warn",
-        category: "agent",
-        message: "Streaming watchdog 90s timeout — finalising stalled assistant turn",
-        sessionId: store.sessionId ?? undefined,
-      });
-      void import("@/lib/agent/abandonStream").then(({ abandonInFlightStream }) => {
-        const sid = store.sessionId;
-        if (sid) {
-          abandonInFlightStream({
-            sessionId: sid,
-            reason: "watchdog-15s",
-            error: {
-              message: "The AI request stopped responding. The current turn was ended. Try again or reload the app.",
-              code: "network_error",
-            },
-          });
-        }
-      });
-    }, STREAMING_WATCHDOG_MS);
-  }, []);
-
-  const clearStreamingWatchdog = useCallback(() => {
-    if (streamingWatchdogRef.current !== null) {
-      clearTimeout(streamingWatchdogRef.current);
-      streamingWatchdogRef.current = null;
-    }
-  }, []);
+  // Stream completion and idle timeouts are governed directly by pi-coding-agent
+  // (httpIdleTimeoutMs, auto_retry, and agent_settled) without a custom renderer timer.
+  const resetStreamingWatchdog = useCallback(() => {}, []);
+  const clearStreamingWatchdog = useCallback(() => {}, []);
 
   useEffect(() => {
     textShapeRef.current = null;

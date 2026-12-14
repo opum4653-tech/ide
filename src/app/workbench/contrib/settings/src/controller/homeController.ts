@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getMode, type HomeModeId } from "@app/ui-shared";
 import { usePendingExpertStore } from "@app/ui-state/pending-expert-store";
 import { HOME_DRAFT_KEY, useSessionsStore } from "@/stores/sessionsStore";
-import { useHomeSuggestions, type HomeInteractionMode } from "./homeSuggestions";
+import { useExternalHandoffs, type HomeInteractionMode } from "./homeSuggestions";
+import type { DetectedExternalHandoff } from "@app/ui-contract/pi-client";
 
 export function useHomePageController(
   onSelectMode?: (modeId: HomeModeId) => void,
@@ -19,11 +20,12 @@ export function useHomePageController(
   const [interactionMode, setInteractionMode] = useState<HomeInteractionMode>("chat");
   const [externalText, setExternalText] = useState("");
   const [externalTextNonce, setExternalTextNonce] = useState(0);
+  const [selectedHandoff, setSelectedHandoff] = useState<DetectedExternalHandoff | null>(null);
   const homeDraft = useSessionsStore((s) => s.drafts[effectiveDraftKey] ?? "");
   const setDraft = useSessionsStore((s) => s.setDraft);
   const pendingExpert = usePendingExpertStore((s) => s.expert);
   const pendingHandledRef = useRef<string | null>(null);
-  const { suggestions } = useHomeSuggestions(cwd, interactionMode);
+  const { handoffs, refresh: refreshHandoffs } = useExternalHandoffs(cwd);
 
   const fillComposer = useCallback((text: string) => {
     setExternalText(text);
@@ -58,7 +60,10 @@ export function useHomePageController(
     mode,
     interactionMode,
     setInteractionMode,
-    suggestions,
+    handoffs,
+    refreshHandoffs,
+    selectedHandoff,
+    setSelectedHandoff,
     fillComposer,
     homeDraft,
     draftKey: effectiveDraftKey,

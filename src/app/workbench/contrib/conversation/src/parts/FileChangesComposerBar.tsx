@@ -3,25 +3,27 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileDiff } from "lucide-react";
 
 import { FileIcon } from "@/lib/files/fileIcons";
 import { aggregateFileChanges } from "@/lib/files/fileChanges";
-import {
-  sessionFileDecisions,
-  sessionKeepFile,
-  sessionUndoFile,
-} from "@app/ui-contract/pi-client";
+import { sessionFileDecisions } from "@app/ui-contract/pi-client";
 import type { ChatMessage } from "@app/ui-state/session-store";
 import { isFileChangePending, useFileReviewStore } from "@app/ui-state/file-review-store";
+import {
+  acceptAllFileChanges,
+  acceptFileChange,
+  rejectAllFileChanges,
+  rejectFileChange,
+} from "../controller/fileReviewActions";
 
 export interface FileChangesComposerBarProps {
   sessionId: string;
   cwd?: string;
   messages: readonly ChatMessage[];
   onRewound?: () => void;
-  onOpenFileChanges?: () => void;
+  onOpenFileChanges?: (focusPath?: string) => void;
   onToast?: (message: string) => void;
 }
 
@@ -39,15 +41,16 @@ function buildToolFingerprint(messages: readonly ChatMessage[]): string {
   return acc;
 }
 
-function dispatchOpenDiff(path: string, sessionId: string, fallback?: () => void): void {
+function dispatchOpenDiff(path: string, sessionId: string, onOpenFileChanges?: (focusPath?: string) => void): void {
+  if (onOpenFileChanges) {
+    onOpenFileChanges(path);
+    return;
+  }
   const ev = new CustomEvent("app:open-diff", {
     cancelable: true,
     detail: { path, sessionId },
   });
-  const notCancelled = window.dispatchEvent(ev);
-  if (notCancelled && fallback) {
-    fallback();
-  }
+  window.dispatchEvent(ev);
 }
 
 export function FileChangesComposerBar({
@@ -61,6 +64,13 @@ export function FileChangesComposerBar({
   void onRewound;
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const isPendingPlaceholder = !sessionId || sessionId.startsWith("__pending_");
   const hydrated = useFileReviewStore(
@@ -106,129 +116,70 @@ export function FileChangesComposerBar({
   const totalAdded = pendingFiles.reduce((acc, f) => acc + f.added, 0);
   const totalRemoved = pendingFiles.reduce((acc, f) => acc + f.removed, 0);
 
-  const keepAll = async () => {
+  const acceptAll = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const files = pendingFiles;
-      const res = await sessionKeepFile(sessionId, undefined, {
-        cwd,
-        files: files.map((file) => ({ filePath: file.path, toolCallIds: file.toolCallIds })),
-      });
-      if (!res.ok) throw new Error("Failed to keep changes");
-      useFileReviewStore.getState().recordDecisions(
+      const { acceptedCount, failedCount } = await acceptAllFileChanges({
         sessionId,
-        files.map((file) => ({ path: file.path, action: "keep", toolCallIds: file.toolCallIds })),
+        files: pendingFiles,
         cwd,
-      );
-      window.dispatchEvent(
-        new CustomEvent("app:file-changes-resolved", {
-          detail: { sessionId, path: "*", cwd, action: "keep" },
-        }),
-      );
-      onToast?.("All changes kept");
-    } catch (error) {
-      onToast?.(`Keep failed: ${String(error).replace(/^Error:\s*/u, "")}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const keepOne = async (file: (typeof pendingFiles)[number]) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const res = await sessionKeepFile(sessionId, file.path, {
-        cwd,
-        toolCallIds: file.toolCallIds,
+        isMounted: () => mountedRef.current,
       });
-      if (!res.ok) throw new Error(`Failed to keep ${file.name}`);
-      useFileReviewStore.getState().recordDecisions(
-        sessionId,
-        [{ path: file.path, action: "keep", toolCallIds: file.toolCallIds }],
-        cwd,
-      );
-      window.dispatchEvent(
-        new CustomEvent("app:file-changes-resolved", {
-          detail: { sessionId, path: file.path, cwd, action: "keep" },
-        }),
-      );
-    } catch (error) {
-      onToast?.(`Keep failed: ${String(error).replace(/^Error:\s*/u, "")}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const undoOne = async (file: (typeof pendingFiles)[number]) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const res = await sessionUndoFile(sessionId, file.path, {
-        cwd,
-        toolCallIds: file.toolCallIds,
-      });
-      if (!res.ok) {
-        throw new Error("No snapshot recorded for this file");
+      if (acceptedCount === 0 && failedCount > 0) {
+        throw new Error("Failed to accept changes");
       }
-      useFileReviewStore.getState().recordDecisions(
-        sessionId,
-        [{ path: res.path ?? file.path, action: "undo", toolCallIds: file.toolCallIds }],
-        cwd,
-      );
-      window.dispatchEvent(
-        new CustomEvent("app:file-changes-resolved", {
-          detail: { sessionId, path: file.path, resolvedPath: res.path, cwd, action: "undo" },
-        }),
-      );
+      if (failedCount > 0) {
+        onToast?.(`Accepted ${acceptedCount} file(s); ${failedCount} failed`);
+      } else {
+        onToast?.(pendingFiles.length === 1 ? `Accepted ${pendingFiles[0]!.name}` : "All changes accepted");
+      }
+    } catch (error) {
+      onToast?.(`Accept failed: ${String(error).replace(/^Error:\s*/u, "")}`);
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  };
+
+  const acceptOne = async (file: (typeof pendingFiles)[number]) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await acceptFileChange(sessionId, file, cwd);
+      if (!res.ok) throw new Error(`Failed to accept ${file.name}`);
+    } catch (error) {
+      onToast?.(`Accept failed: ${String(error).replace(/^Error:\s*/u, "")}`);
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  };
+
+  const rejectOne = async (file: (typeof pendingFiles)[number]) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await rejectFileChange(sessionId, file, cwd);
       onToast?.(res.deleted ? `Removed created file ${file.name}` : `Reverted ${file.name}`);
     } catch (error) {
-      onToast?.(`Undo failed: ${String(error).replace(/^Error:\s*/u, "")}`);
+      onToast?.(`Reject failed: ${String(error).replace(/^Error:\s*/u, "")}`);
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   };
 
-  const undoAll = async () => {
+  const rejectAll = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const reverted: Array<(typeof pendingFiles)[number] & { resolvedPath?: string }> = [];
-      let failedCount = 0;
-      for (const file of pendingFiles) {
-        const res = await sessionUndoFile(sessionId, file.path, {
-          cwd,
-          toolCallIds: file.toolCallIds,
-        }).catch(() => ({ ok: false, restored: false, deleted: false, path: undefined }));
-        if (res.ok) {
-          reverted.push({ ...file, resolvedPath: res.path });
-        } else {
-          failedCount += 1;
-        }
-      }
+      const { reverted, failedCount } = await rejectAllFileChanges({
+        sessionId,
+        files: pendingFiles,
+        cwd,
+        isMounted: () => mountedRef.current,
+      });
       if (reverted.length === 0) {
         throw new Error("No pre-edit snapshot recorded for pending files");
       }
-      useFileReviewStore.getState().recordDecisions(
-        sessionId,
-        reverted.map((file) => ({
-          path: file.resolvedPath ?? file.path,
-          action: "undo",
-          toolCallIds: file.toolCallIds,
-        })),
-        cwd,
-      );
-      window.dispatchEvent(
-        new CustomEvent("app:file-changes-resolved", {
-          detail: {
-            sessionId,
-            path: failedCount === 0 ? "*" : undefined,
-            paths: reverted.map((file) => file.resolvedPath ?? file.path),
-            cwd,
-            action: "undo",
-          },
-        }),
-      );
       if (failedCount > 0) {
         onToast?.(`Reverted ${reverted.length} file(s); ${failedCount} had no snapshot`);
       } else {
@@ -239,18 +190,18 @@ export function FileChangesComposerBar({
         );
       }
     } catch (error) {
-      onToast?.(`Undo failed: ${String(error).replace(/^Error:\s*/u, "")}`);
+      onToast?.(`Reject failed: ${String(error).replace(/^Error:\s*/u, "")}`);
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   };
 
   const handleReview = () => {
     const first = pendingFiles[0];
-    if (first) {
-      dispatchOpenDiff(first.path, sessionId, onOpenFileChanges);
-    } else {
-      onOpenFileChanges?.();
+    if (onOpenFileChanges) {
+      onOpenFileChanges(first?.path);
+    } else if (first) {
+      dispatchOpenDiff(first.path, sessionId);
     }
   };
 
@@ -270,9 +221,9 @@ export function FileChangesComposerBar({
           title={expanded ? "Collapse modified files" : "Expand modified files"}
         >
           {expanded ? (
-            <ChevronDown size={14} strokeWidth={1.85} aria-hidden="true" />
+            <ChevronDown size={11} strokeWidth={1.85} aria-hidden="true" />
           ) : (
-            <ChevronRight size={14} strokeWidth={1.85} aria-hidden="true" />
+            <ChevronRight size={11} strokeWidth={1.85} aria-hidden="true" />
           )}
           <span>{pendingFiles.length} {pendingFiles.length === 1 ? "File" : "Files"}</span>
           <span className="file-changes-composer-bar__stats">
@@ -288,14 +239,14 @@ export function FileChangesComposerBar({
             disabled={busy}
             title="Review modified files"
           >
-            <FileDiff size={12} strokeWidth={1.75} aria-hidden="true" />
+            <FileDiff size={10} strokeWidth={1.75} aria-hidden="true" />
             <span>Review</span>
           </button>
-          <button type="button" className="file-changes-composer-bar__keep" onClick={() => void keepAll()} disabled={busy}>
-            Keep
+          <button type="button" className="file-changes-composer-bar__keep" onClick={() => void acceptAll()} disabled={busy}>
+            {pendingFiles.length > 1 ? "Accept All" : "Accept"}
           </button>
-          <button type="button" className="file-changes-composer-bar__undo" onClick={() => void undoAll()} disabled={busy}>
-            Undo
+          <button type="button" className="file-changes-composer-bar__undo" onClick={() => void rejectAll()} disabled={busy}>
+            {pendingFiles.length > 1 ? "Reject All" : "Reject"}
           </button>
         </div>
       </div>
@@ -324,20 +275,20 @@ export function FileChangesComposerBar({
                 <button
                   type="button"
                   className="file-changes-composer-bar__row-btn"
-                  onClick={() => void keepOne(file)}
+                  onClick={() => void acceptOne(file)}
                   disabled={busy}
-                  title={`Keep ${file.name}`}
-                  aria-label={`Keep ${file.name}`}
+                  title={`Accept ${file.name}`}
+                  aria-label={`Accept ${file.name}`}
                 >
                   <span className="codicon codicon-check" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   className="file-changes-composer-bar__row-btn file-changes-composer-bar__row-btn--undo"
-                  onClick={() => void undoOne(file)}
+                  onClick={() => void rejectOne(file)}
                   disabled={busy}
-                  title={`Undo ${file.name}`}
-                  aria-label={`Undo ${file.name}`}
+                  title={`Reject ${file.name}`}
+                  aria-label={`Reject ${file.name}`}
                 >
                   <span className="codicon codicon-discard" aria-hidden="true" />
                 </button>

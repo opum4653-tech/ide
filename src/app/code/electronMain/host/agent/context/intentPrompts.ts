@@ -8,12 +8,13 @@
  * (`explainIntent.ts`, `fixIntent.ts`, `reviewIntent.ts`, `terminalIntent.ts`).
  */
 
-export type SlashIntentKind = "explain" | "fix" | "review" | "terminal" | "tests";
+export type SlashIntentKind = "explain" | "fix" | "review" | "terminal" | "tests" | "bestofn";
 
 export function detectSlashIntent(promptText: string): SlashIntentKind | null {
-  const m = /^\s*\/(explain|fix|review|terminal|tests)\b/i.exec(promptText || "");
+  const m = /^\s*\/(explain|fix|review|terminal|tests|best-of-n|bestofn)\b/i.exec(promptText || "");
   if (!m) return null;
   const raw = m[1]!.toLowerCase();
+  if (raw === "best-of-n" || raw === "bestofn") return "bestofn";
   if (raw === "explain" || raw === "fix" || raw === "review" || raw === "terminal" || raw === "tests") {
     return raw;
   }
@@ -43,7 +44,13 @@ export function buildIntentGuidanceSection(promptText: string): string {
       return [
         `<intentGuidance kind="review">`,
         "Perform an adversarial senior code review focusing on correctness, edge cases, race conditions, security/layer boundaries, and missing tests.",
-        "- Prioritize concrete defects backed by file paths and line numbers over formatting nitpicks.",
+        "- Optionally activate `diffReview` via `toolSearch(pack=\"git\")` to scan current diffs and cite clickable `[file#Lline](path#Lline)` findings.",
+        "</intentGuidance>",
+      ].join("\n");
+    case "bestofn":
+      return [
+        `<intentGuidance kind="best-of-n">`,
+        "Run parallel candidate solutions in isolated git worktrees: activate `worktreeRace` via `toolSearch(pack=\"git\")`, bootstrap worktree configs if present, compare diffs/tests objectively, and merge or apply the winning candidate cleanly.",
         "</intentGuidance>",
       ].join("\n");
     case "terminal":

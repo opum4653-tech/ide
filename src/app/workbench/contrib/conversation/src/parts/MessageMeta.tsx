@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
 import Hourglass from "lucide-react/dist/esm/icons/hourglass";
 import Clock3 from "lucide-react/dist/esm/icons/clock-3";
-import Cpu from "lucide-react/dist/esm/icons/cpu";
 import Hash from "lucide-react/dist/esm/icons/hash";
 import Zap from "lucide-react/dist/esm/icons/zap";
 import {
@@ -16,7 +15,6 @@ import {
   formatThroughput,
   formatTokenCount,
 } from "@/lib/ui/duration";
-import { shortModelLabel } from "@/lib/ui/timelineUtils";
 
 function useNowTick(isStreaming: boolean, createdAt: number): number {
   const [now, setNow] = useState(() => Date.now());
@@ -32,15 +30,12 @@ export function MessageMeta({
   createdAt,
   durationMs,
   isStreaming,
-  modelId,
   outputTokens,
   inputTokens,
 }: {
   createdAt: number;
   durationMs: number | null;
   isStreaming: boolean;
-
-  modelId?: string;
 
   outputTokens?: number;
 
@@ -71,7 +66,6 @@ export function MessageMeta({
     : detail
       ? localize("conversation.meta.elapsed", "{0}, took {1}", label, detail)
       : label;
-  const showModelChip = !isStreaming && typeof modelId === "string" && modelId.length > 0;
   return (
     <div
       className={
@@ -91,12 +85,6 @@ export function MessageMeta({
       {detail && (
         <span className="msg__meta-detail" aria-hidden="true">
           · {detail}
-        </span>
-      )}
-      {showModelChip && (
-        <span className="msg__meta-chip msg__meta-chip--model" title={modelId ?? undefined}>
-          <Cpu size={9} strokeWidth={1.75} aria-hidden="true" />
-          <span className="msg__meta-chip-text">{shortModelLabel(modelId)}</span>
         </span>
       )}
       {null}

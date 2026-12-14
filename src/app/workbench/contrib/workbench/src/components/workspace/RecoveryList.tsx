@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Loader2, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
-import { Skeleton } from "@app/ui-primitives";
+import { CheckCircle2, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
+import { Skeleton, Spinner } from "@app/ui-primitives";
 import {
   harnessRecoveryClaim,
   harnessRecoveryList,
@@ -130,10 +130,10 @@ export function RecoveryList({ onToast }: RecoveryListProps) {
                   ) : (
                     <>
                       <button type="button" onClick={() => void handleResolve(intent.rpcId, "committed")} disabled={claim.busy !== null}>
-                        {claim.busy === "committed" ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />} committed
+                        {claim.busy === "committed" ? <Spinner size={14} label="Committing" /> : <CheckCircle2 size={14} />} committed
                       </button>
                       <button type="button" onClick={() => void handleResolve(intent.rpcId, "aborted")} disabled={claim.busy !== null} className="danger">
-                        {claim.busy === "aborted" ? <Loader2 size={14} className="spin" /> : <XCircle size={14} />} aborted
+                        {claim.busy === "aborted" ? <Spinner size={14} label="Aborting" /> : <XCircle size={14} />} aborted
                       </button>
                     </>
                   )}

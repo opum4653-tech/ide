@@ -14,7 +14,52 @@ function isDeletedSession(deletedIds: readonly string[], sessionId: string): boo
   return deletedIds.includes(sessionId);
 }
 
-function normalizeStorePath(input: string): string {
+function isPlaceholderSessionTitle(title?: string | null): boolean {
+  if (!title) return true;
+  return /^(\(no messages\)|New Chat|Forked Chat|Untitled Chat|App|Pi \u4f1a\u8bdd|\u65b0\u4f1a\u8bdd|\u5206\u53c9\u4f1a\u8bdd|\u672a\u547d\u540d\u4f1a\u8bdd)$/i.test(
+    title.trim(),
+  );
+}
+
+function mergeRefreshedSessions(
+  existing: readonly SessionSummary[],
+  incoming: readonly SessionSummary[],
+): SessionSummary[] {
+  const existingById = new Map(existing.map((item) => [item.sessionId, item]));
+  const mergedIds = new Set<string>();
+  const merged = incoming.map((item) => {
+    mergedIds.add(item.sessionId);
+    const prev = existingById.get(item.sessionId);
+    if (!prev) return item;
+    const preserveTitle =
+      !isPlaceholderSessionTitle(prev.title) && isPlaceholderSessionTitle(item.title)
+        ? prev.title
+        : item.title;
+    const preserveStatus =
+      prev.status === "working" && !item.status ? prev.status : item.status;
+    return {
+      ...prev,
+      ...item,
+      title: preserveTitle,
+      ...(preserveStatus ? { status: preserveStatus } : {}),
+    };
+  });
+  // Keep in-flight optimistic/new-repo entries not yet flushed to JSONL on disk.
+  const pendingOrActive: SessionSummary[] = [];
+  for (const prev of existing) {
+    if (mergedIds.has(prev.sessionId)) continue;
+    if (
+      prev.sessionId.startsWith("__pending_") ||
+      prev.status === "working" ||
+      prev.status === "pending"
+    ) {
+      pendingOrActive.push(prev);
+    }
+  }
+  return [...pendingOrActive, ...merged];
+}
+
+export function normalizeStorePath(input: string): string {
   const trimmed = (input || "").trim();
   if (!trimmed) return "";
   const slashed = trimmed.replace(/\\/g, "/");
@@ -87,6 +132,9 @@ interface SessionsState {
   renameDraft: (oldId: string, newId: string) => void;
 
   upsert: (s: Partial<SessionSummary> & { sessionId: string }) => void;
+
+  /** Update a session only if it is already tracked (never spawns orphan No Repo rows). */
+  patchExisting: (s: Partial<SessionSummary> & { sessionId: string }) => void;
    
   remove: (id: string) => void;
    
@@ -129,11 +177,12 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   deletedIds: [],
 
   setIndependent: (independent) =>
-    set((state) => ({
-      independent: state.deletedIds.length === 0
+    set((state) => {
+      const filtered = state.deletedIds.length === 0
         ? independent
-        : independent.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId)),
-    })),
+        : independent.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId));
+      return { independent: mergeRefreshedSessions(state.independent, filtered) };
+    }),
   setWorkspaces: (workspaces) => set({ workspaces }),
   setWorkspaceSessions: (cwd, list) =>
     set((state) => {
@@ -142,10 +191,11 @@ export const useSessionsStore = create<SessionsState>((set) => ({
         ? list
         : list.filter((session) => !isDeletedSession(state.deletedIds, session.sessionId));
       const workspaceSessions = { ...state.workspaceSessions };
+      const previousList = existingKey ? (workspaceSessions[existingKey] ?? []) : [];
       if (existingKey && existingKey !== cwd) {
         delete workspaceSessions[existingKey];
       }
-      workspaceSessions[cwd] = nextSessions;
+      workspaceSessions[cwd] = mergeRefreshedSessions(previousList, nextSessions);
       return { workspaceSessions };
     }),
   setTasksOpen: (tasksOpen) => set({ tasksOpen }),
@@ -198,10 +248,29 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       // Late pi events / replayed history must not resurrect a deleted chat.
       if (isDeletedSession(state.deletedIds, id)) return {};
 
+      const normIncomingCwd = s.cwd ? normalizeStorePath(s.cwd) : "";
+      const normHome = normalizeStorePath(state.homeCwd);
+      const incomingBelongsToRepo = Boolean(normIncomingCwd && normIncomingCwd !== normHome);
+
       const iIdx = state.independent.findIndex((x) => x.sessionId === id);
       if (iIdx !== -1) {
+        const merged = { ...state.independent[iIdx], ...s };
+        if (incomingBelongsToRepo) {
+          // Recover sessions mistakenly staged in No Repo once a repository cwd arrives.
+          const independent = state.independent.filter((x) => x.sessionId !== id);
+          const existingKey = findMatchingWorkspaceKey(state.workspaceSessions, s.cwd!);
+          const bucketKey = existingKey ?? s.cwd!;
+          const prevBucket = existingKey ? state.workspaceSessions[existingKey] ?? [] : [];
+          return {
+            independent,
+            workspaceSessions: {
+              ...state.workspaceSessions,
+              [bucketKey]: [{ ...merged, cwd: bucketKey }, ...prevBucket],
+            },
+          };
+        }
         const independent = [...state.independent];
-        independent[iIdx] = { ...independent[iIdx], ...s };
+        independent[iIdx] = merged;
         return { independent };
       }
 
@@ -217,7 +286,6 @@ export const useSessionsStore = create<SessionsState>((set) => ({
 
       const cwd = s.cwd ?? "";
       const normCwd = normalizeStorePath(cwd);
-      const normHome = normalizeStorePath(state.homeCwd);
       const isInbox = !normCwd || normCwd === normHome;
       if (isInbox) {
         const inserted: SessionSummary = {
@@ -245,6 +313,30 @@ export const useSessionsStore = create<SessionsState>((set) => ({
           [bucketKey]: [inserted, ...prevBucket],
         },
       };
+    }),
+
+  patchExisting: (s) =>
+    set((state) => {
+      const id = s.sessionId;
+      if (isDeletedSession(state.deletedIds, id)) return {};
+
+      const iIdx = state.independent.findIndex((x) => x.sessionId === id);
+      if (iIdx !== -1) {
+        const independent = [...state.independent];
+        independent[iIdx] = { ...independent[iIdx], ...s };
+        return { independent };
+      }
+
+      for (const cwd of Object.keys(state.workspaceSessions)) {
+        const list = state.workspaceSessions[cwd];
+        const wIdx = list.findIndex((x) => x.sessionId === id);
+        if (wIdx !== -1) {
+          const next = [...list];
+          next[wIdx] = { ...next[wIdx], ...s };
+          return { workspaceSessions: { ...state.workspaceSessions, [cwd]: next } };
+        }
+      }
+      return {};
     }),
 
   remove: (id) =>

@@ -9,11 +9,30 @@ export type ToolCallCluster =
   | { kind: "parallel"; toolCallIds: string[]; toolCalls: ToolCallView[] }
   | { kind: "single"; toolCallId: string; toolCall: ToolCallView };
 
+export type ActivityGroupPart = Extract<MessagePart, { kind: "thought" | "tool_call" }>;
+
+export interface ActivityGroupCluster {
+  kind: "parallel";
+  groupKey: string;
+  parts: ActivityGroupPart[];
+  toolCallIds: string[];
+  toolCalls: ToolCallView[];
+}
+
 export type PartRenderable =
   | { type: "part"; part: MessagePart }
-  | { type: "cluster"; cluster: Extract<ToolCallCluster, { kind: "parallel" }> };
+  | { type: "cluster"; cluster: ActivityGroupCluster };
 
 export const DEFAULT_PARALLEL_WINDOW_MS = 15000;
+
+const GROUP_BREAKER_TOOL_KINDS = new Set([
+  "askquestions",
+  "ask_questions",
+  "switchagent",
+  "switch_agent",
+  "planapproval",
+  "plan_approval",
+]);
 
 const EDIT_TOOL_KINDS = new Set([
   "edit",
@@ -90,29 +109,110 @@ export function clusterToolCalls(
   return clusters;
 }
 
-export function buildPartRenderables(parts: readonly MessagePart[]): PartRenderable[] {
-  const clusters = clusterToolCalls(parts);
-  const byFirstId = new Map<string, Extract<ToolCallCluster, { kind: "parallel" }>>();
-  const consumed = new Set<string>();
-  for (const cluster of clusters) {
-    if (cluster.kind !== "parallel") continue;
-    byFirstId.set(cluster.toolCallIds[0], cluster);
-    for (const id of cluster.toolCallIds) consumed.add(id);
-  }
+function isBreakerToolCall(tc: ToolCallView): boolean {
+  if (isEditToolKind(tc)) return true;
+  const k = (tc.kind || "").trim().toLowerCase();
+  return GROUP_BREAKER_TOOL_KINDS.has(k);
+}
+
+/**
+ * Builds chat-panel renderables using OpenHands `groupEvents` continuity rules:
+ * consecutive `thought` + non-breaker `tool_call` parts fold into a single live
+ * collapsible activity group until a real group breaker (visible assistant text,
+ * file edit/diff card, interactive question, or file attachment) appears.
+ */
+export function buildPartRenderables(
+  parts: readonly MessagePart[],
+  options: { isStreaming?: boolean } = {},
+): PartRenderable[] {
   const out: PartRenderable[] = [];
-  for (const part of parts) {
-    if (part.kind !== "tool_call") {
-      out.push({ type: "part", part });
+  let run: {
+    startIndex: number;
+    groupKey: string;
+    parts: ActivityGroupPart[];
+    toolCalls: ToolCallView[];
+  } | null = null;
+
+  const ensureRun = (index: number, seedPart: ActivityGroupPart) => {
+    if (!run) {
+      const groupKey =
+        seedPart.kind === "tool_call"
+          ? `phase-tool-${seedPart.toolCall.toolCallId}`
+          : `phase-thought-${index}`;
+      run = {
+        startIndex: index,
+        groupKey,
+        parts: [],
+        toolCalls: [],
+      };
+    }
+    return run;
+  };
+
+  const flushRun = (isTrailing: boolean) => {
+    if (!run) return;
+    const activeTrailing = Boolean(options.isStreaming) && isTrailing;
+    // OpenHands `minSize = 1` invariant for tool runs: fold any run with >= 1 tool_call
+    // (or active streaming thought-before-tool) cleanly into the group shell so a lone
+    // tool never remounts/jumps when a second tool or thought arrives.
+    const shouldFold =
+      run.toolCalls.length >= 1 ||
+      (activeTrailing && run.parts.length >= 1);
+
+    if (shouldFold) {
+      out.push({
+        type: "cluster",
+        cluster: {
+          kind: "parallel",
+          groupKey: run.groupKey,
+          parts: run.parts,
+          toolCallIds: run.toolCalls.map((tc) => tc.toolCallId),
+          toolCalls: run.toolCalls,
+        },
+      });
+    } else {
+      for (const p of run.parts) {
+        out.push({ type: "part", part: p });
+      }
+    }
+    run = null;
+  };
+
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]!;
+    if (part.kind === "thought") {
+      const current = ensureRun(i, part);
+      current.parts.push(part);
       continue;
     }
-    const id = part.toolCall.toolCallId;
-    const cluster = byFirstId.get(id);
-    if (cluster) {
-      out.push({ type: "cluster", cluster });
+    if (part.kind === "tool_call") {
+      if (isBreakerToolCall(part.toolCall)) {
+        flushRun(false);
+        out.push({ type: "part", part });
+        continue;
+      }
+      const current = ensureRun(i, part);
+      current.parts.push(part);
+      current.toolCalls.push(part.toolCall);
       continue;
     }
-    if (consumed.has(id)) continue;
+    if (part.kind === "text" && !part.text.trim()) {
+      // Ignore empty whitespace-only streaming text deltas so they do not fragment active groups.
+      continue;
+    }
+    flushRun(false);
     out.push({ type: "part", part });
   }
+
+  flushRun(true);
   return out;
+}
+
+export function hasLiveTrailingActivityGroup(
+  parts: readonly MessagePart[],
+  isStreaming: boolean,
+): boolean {
+  if (!isStreaming || parts.length === 0) return false;
+  const renderables = buildPartRenderables(parts, { isStreaming });
+  return renderables.length > 0 && renderables[renderables.length - 1]?.type === "cluster";
 }

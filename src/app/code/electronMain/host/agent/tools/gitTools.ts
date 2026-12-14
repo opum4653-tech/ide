@@ -7,6 +7,7 @@ import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-a
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../mainAgent/core/hostPaths";
+import { resolveGitExecutionCwd } from "./git/exec";
 
 export interface GitToolsConfig {
   cwd?: string;
@@ -45,13 +46,15 @@ export default function appGitTools(config: GitToolsConfig = {}): ExtensionFacto
         type: "object",
         properties: {
           path: { type: "string", description: "Optional relative subpath or directory to check" },
+          cwd: { type: "string", description: "Optional repository directory within workspace" },
         },
       },
-      execute: async (_toolCallId: string, params: unknown) => {
-        const input = (params ?? {}) as { path?: unknown };
+      execute: async (_toolCallId: string, params: unknown, _signal?: AbortSignal, _onUpdate?: (u: unknown) => void, ctx?: unknown) => {
+        const input = (params ?? {}) as { path?: unknown; cwd?: unknown };
+        const execCwd = resolveGitExecutionCwd(ctx, baseCwd, input.cwd);
         const targetPath = input.path ? String(input.path) : ".";
         try {
-          const { stdout } = await runGit(["status", "--porcelain=v1", "-b", targetPath], baseCwd, timeoutMs);
+          const { stdout } = await runGit(["status", "--porcelain=v1", "-b", targetPath], execCwd, timeoutMs);
           return {
             content: [{ type: "text" as const, text: stdout || "Working tree clean (no changes)." }],
             details: { ok: true, output: stdout },
@@ -76,10 +79,12 @@ export default function appGitTools(config: GitToolsConfig = {}): ExtensionFacto
         properties: {
           staged: { type: "boolean", description: "If true, view staged (--cached) diffs" },
           path: { type: "string", description: "Optional path or filename to limit the diff to" },
+          cwd: { type: "string", description: "Optional repository directory within workspace" },
         },
       },
-      execute: async (_toolCallId: string, params: unknown) => {
-        const input = (params ?? {}) as { staged?: unknown; path?: unknown };
+      execute: async (_toolCallId: string, params: unknown, _signal?: AbortSignal, _onUpdate?: (u: unknown) => void, ctx?: unknown) => {
+        const input = (params ?? {}) as { staged?: unknown; path?: unknown; cwd?: unknown };
+        const execCwd = resolveGitExecutionCwd(ctx, baseCwd, input.cwd);
         const args = ["diff"];
         if (input.staged) {
           args.push("--cached");
@@ -89,7 +94,7 @@ export default function appGitTools(config: GitToolsConfig = {}): ExtensionFacto
         }
 
         try {
-          const { stdout } = await runGit(args, baseCwd, timeoutMs);
+          const { stdout } = await runGit(args, execCwd, timeoutMs);
           const text = stdout || "(no diff found)";
           const truncated = text.length > 20000;
           const displayText = truncated
@@ -120,10 +125,12 @@ export default function appGitTools(config: GitToolsConfig = {}): ExtensionFacto
         properties: {
           limit: { type: "number", description: "Number of commits to return (default: 10, max: 50)" },
           path: { type: "string", description: "Optional file path to trace history for" },
+          cwd: { type: "string", description: "Optional repository directory within workspace" },
         },
       },
-      execute: async (_toolCallId: string, params: unknown) => {
-        const input = (params ?? {}) as { limit?: unknown; path?: unknown };
+      execute: async (_toolCallId: string, params: unknown, _signal?: AbortSignal, _onUpdate?: (u: unknown) => void, ctx?: unknown) => {
+        const input = (params ?? {}) as { limit?: unknown; path?: unknown; cwd?: unknown };
+        const execCwd = resolveGitExecutionCwd(ctx, baseCwd, input.cwd);
         const limit = Math.max(1, Math.min(50, Number(input.limit ?? 10)));
         const args = ["log", `-${limit}`, "--oneline", "--decorate"];
         if (input.path) {
@@ -131,7 +138,7 @@ export default function appGitTools(config: GitToolsConfig = {}): ExtensionFacto
         }
 
         try {
-          const { stdout } = await runGit(args, baseCwd, timeoutMs);
+          const { stdout } = await runGit(args, execCwd, timeoutMs);
           return {
             content: [{ type: "text" as const, text: stdout || "(no commits found)" }],
             details: { ok: true, count: stdout ? stdout.split("\n").length : 0 },

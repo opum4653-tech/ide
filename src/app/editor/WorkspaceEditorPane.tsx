@@ -3,9 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
 import { MonacoCodePreview, MonacoDiffView } from "@app/ui-workbench";
-import { setEditorTelemetry, useAgentRuntimeConfig } from "@app/ui-contract/pi-client";
+import {
+  requestEditorInlineCompletion,
+  runEditorInlineEdit,
+  setEditorTelemetry,
+  useAgentRuntimeConfig,
+} from "@app/ui-contract/pi-client";
 import { codeLanguage } from "@app/platform/files/file-kind";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
 
@@ -124,10 +130,12 @@ function DiffLinesView({ patch }: { patch: string }) {
 export function WorkspaceEditorPane({
   tab,
   cwd,
+  onClose,
   onToast,
 }: {
   tab: WorkspaceEditorTab;
   cwd?: string;
+  onClose?: () => void;
   onToast?: (msg: string) => void;
 }) {
   const runtimeCfg = useAgentRuntimeConfig();
@@ -136,6 +144,17 @@ export function WorkspaceEditorPane({
   const setActiveTab = useWorkspaceTabsStore((s) => s.setActiveTab);
 
   const dirty = tab.kind === "file" && tab.content !== tab.savedContent;
+  const [inlineDiff, setInlineDiff] = useState<{
+    original: string;
+    modified: string;
+    label: string;
+  } | null>(null);
+  const [inlineBusy, setInlineBusy] = useState(false);
+
+  useEffect(() => {
+    setInlineDiff(null);
+    setInlineBusy(false);
+  }, [tab.id]);
 
   const handleSave = async () => {
     const ok = await saveTab(tab.id, cwd);
@@ -166,16 +185,44 @@ export function WorkspaceEditorPane({
           {tab.path}
         </span>
         <div className="workspace-editor-pane__actions">
-          <button
-            type="button"
-            className="workspace-editor-pane__btn"
-            onClick={() => handleAskAi()}
-            title="Send file reference to AI Chat"
-          >
-            <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
-            <span>Ask AI</span>
-          </button>
-          {tab.kind === "file" && (
+          {inlineDiff ? (
+            <>
+              <button
+                type="button"
+                className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
+                onClick={() => {
+                  updateContent(tab.id, inlineDiff.modified);
+                  setInlineDiff(null);
+                  onToast?.(`Applied inline edit (${inlineDiff.label})`);
+                }}
+                title="Apply inline AI diff"
+              >
+                <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Apply</span>
+              </button>
+              <button
+                type="button"
+                className="workspace-editor-pane__btn"
+                onClick={() => setInlineDiff(null)}
+                title="Discard inline AI diff"
+              >
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Discard</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="workspace-editor-pane__btn"
+              disabled={inlineBusy}
+              onClick={() => handleAskAi()}
+              title="Send file reference to AI Chat"
+            >
+              <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>{inlineBusy ? "Editing…" : "Ask AI"}</span>
+            </button>
+          )}
+          {tab.kind === "file" && !inlineDiff && (
             <button
               type="button"
               className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
@@ -185,6 +232,18 @@ export function WorkspaceEditorPane({
             >
               <Save size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>{tab.saving ? "Saving…" : dirty ? "Save" : "Saved"}</span>
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              className="session-review-panel__close"
+              onClick={onClose}
+              aria-label={`Close ${tab.title}`}
+              title={`Close ${tab.title}`}
+              data-testid="workspace-editor-close"
+            >
+              <X size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -208,6 +267,16 @@ export function WorkspaceEditorPane({
         ) : (
           <DiffLinesView patch={tab.patch ?? ""} />
         )
+      ) : inlineDiff ? (
+        <div className="workspace-editor-pane__editor">
+          <MonacoDiffView
+            original={inlineDiff.original}
+            modified={inlineDiff.modified}
+            filename={tab.path}
+            language={tab.language}
+            className="workspace-editor-pane__monaco"
+          />
+        </div>
       ) : (
         <div className="workspace-editor-pane__editor">
           <MonacoCodePreview
@@ -228,13 +297,41 @@ export function WorkspaceEditorPane({
               }).catch(() => undefined);
             }}
             onInlinePrompt={(promptText, selectionText, startLine, endLine) => {
-              const formatted = `@${tab.path} (L${startLine}–L${endLine}): ${promptText}\n\`\`\`${tab.language}\n${selectionText}\n\`\`\``;
-              window.dispatchEvent(
-                new CustomEvent("app:insert-composer-text", {
-                  detail: { text: formatted, append: true },
-                }),
-              );
-              setActiveTab(null);
+              setInlineBusy(true);
+              void runEditorInlineEdit({
+                path: tab.path,
+                language: tab.language,
+                content: tab.content,
+                selectionText,
+                startLine,
+                endLine,
+                instruction: promptText,
+              })
+                .then((res) => {
+                  setInlineDiff({
+                    original: res.originalContent,
+                    modified: res.modifiedContent,
+                    label: `L${startLine}–L${endLine}`,
+                  });
+                })
+                .catch((err) => {
+                  onToast?.(
+                    `Inline edit unavailable: ${err instanceof Error ? err.message : String(err)}`,
+                  );
+                })
+                .finally(() => {
+                  setInlineBusy(false);
+                });
+            }}
+            onInlineCompletion={async ({ filename: reqFile, language: reqLang, value: reqVal, cursorLine, cursorColumn }) => {
+              const res = await requestEditorInlineCompletion({
+                path: reqFile || tab.path,
+                language: reqLang,
+                content: reqVal,
+                cursorLine,
+                cursorColumn,
+              }).catch(() => null);
+              return res?.completion || null;
             }}
           />
         </div>

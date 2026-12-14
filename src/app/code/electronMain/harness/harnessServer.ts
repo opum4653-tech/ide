@@ -9,6 +9,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import { createRpcId, parseRpcMessage, rpcError, rpcValue, type ClientRequest, type ClientResponse } from "@app/plugin-host";
 import { attachRemoteRelayWebSocket } from "@app/collaboration-network";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
+import { cleanupSessionScratchDir } from "../host/agent/tools/fs/scratchWorkspace";
 import { harnessRpcIdentity } from "./harnessRpcStore";
 import { HarnessRpcLedger } from "./harnessRecovery";
 import { HarnessStreamHub } from "./harnessStreams";
@@ -144,6 +145,7 @@ export class HarnessServer {
 
   releaseSessionLifecycle(sessionId: string): void {
     this.ledger.releaseSessionLifecycle(sessionId);
+    cleanupSessionScratchDir(sessionId);
   }
 
   releaseAllSessionsLifecycle(): void {

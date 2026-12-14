@@ -10,15 +10,15 @@ export type AgentExecutionMode = "agent" | "plan" | "debug" | "ask";
 export const DOMAIN_PACKS: Readonly<Record<string, readonly string[]>> = {
   fs: ["fsStat", "fsTree", "fsCopy", "fsMove", "fsTrash", "fsRenameBatch", "fsHash", "fsDiff", "compareFiles", "dirCreate", "viewImage", "multiEdit", "zipCreate", "zipExtract", "docRead"],
   ast: ["astOutline", "astDef", "astRefs", "astCalls", "astFnBody", "astRenamePreview", "astRename", "astTypecheck", "astImports", "astDeadCode", "codeFormat", "workspaceSymbols"],
-  ide: ["openEditors", "searchResults", "terminalSelection", "terminalLastCommand", "pluginInstall", "ideCommand"],
+  ide: ["openEditors", "searchResults", "terminalSelection", "terminalLastCommand", "marketplaceSearch", "pluginInstall", "ideCommand"],
   notebook: ["notebookSummary", "notebookCellOutput", "notebookCreate", "notebookEdit", "notebookRunCell"],
-  git: ["git_status", "git_diff", "git_log", "scmChanges", "githubRepo", "gitBranches", "gitBranch", "gitSwitch", "gitWorktree", "gitStage", "gitCommit", "gitStash", "gitRemote", "gitBlame", "gitSearch", "gitConflicts"],
-  terminal: ["ptySpawn", "ptySend", "ptyRead", "ptyList", "ptyKill", "procList", "procKill", "portCheck", "envRead", "bgStart", "bgLogs"],
-  toolchain: ["testFind", "testRun", "testFailure", "covRead", "buildRun", "lintCheck", "lintFix", "pkgInfo", "pkgOutdated", "pkgInstall", "pkgAudit", "monoGraph", "taskList", "taskCreate", "taskRun", "taskOutput", "verifyGate"],
-  debug: ["dbgAttach", "dbgBreak", "dbgStep", "dbgStack", "dbgEval", "logTail", "stackParse", "cpuProf", "heapSnap", "httpProbe", "crashBundle"],
+  git: ["git_status", "git_diff", "git_log", "scmChanges", "githubRepo", "gitBranches", "gitBranch", "gitSwitch", "gitWorktree", "worktreeRace", "diffReview", "gitStage", "gitCommit", "gitStash", "gitRemote", "gitBlame", "gitSearch", "gitConflicts"],
+  terminal: ["bash", "powershell", "ptySpawn", "ptySend", "ptyRead", "ptyList", "ptyKill", "procList", "procKill", "portCheck", "envRead", "bgStart", "bgLogs"],
+  toolchain: ["testFind", "testRun", "testFailure", "covRead", "buildRun", "lintCheck", "lintFix", "pkgInfo", "pkgOutdated", "pkgInstall", "pkgAudit", "monoGraph", "taskList", "taskCreate", "taskRun", "taskOutput", "watchStart", "watchStatus", "watchStop", "verifyGate"],
+  debug: ["dbgAttach", "dbgBreak", "dbgStep", "dbgStack", "dbgEval", "logTail", "stackParse", "cpuProf", "heapSnap", "httpProbe", "crashBundle", "debugSetup", "debugCleanup"],
   browser: ["browserAgent"],
   data: ["dbSchema", "dbQuery", "dbExec", "cfgQuery", "cfgPatch", "envCheck", "apiCall", "gqlCall", "rxTest", "cronNext", "sshCheck"],
-  workflow: ["planSet", "planGet", "submitPlan", "taskSet", "taskWrite", "taskUpdate", "taskComplete", "taskCheck", "todoList", "askQuestions", "switchAgent", "projectSetupInfo", "newWorkspace", "vscodeApiDocs", "artWrite", "artRead", "ckptSave", "ckptDiff", "ckptLoad", "sessExport", "sessFork", "ctxPin"],
+  workflow: ["planSet", "planGet", "submitPlan", "taskSet", "taskWrite", "taskUpdate", "taskComplete", "taskCheck", "todoList", "askQuestions", "setFocus", "switchAgent", "projectSetupInfo", "newWorkspace", "vscodeApiDocs", "artWrite", "artRead", "ckptSave", "ckptDiff", "ckptLoad", "sessExport", "sessFork", "ctxPin"],
   orchestration: ["codeRank", "codebaseSearch", "codeMode", "dtsLookup", "skillRead", "skillWrite", "searchSubagent", "executionSubagent", "subRun", "subWait", "swarmRun", "swarmWorktree", "swarmMerge", "ctxCompact", "verifyGate", "knowledgeManage"],
   web: ["web_search", "web_fetch"],
   memory: ["memory", "memoryResolveUri", "memory_save", "memory_recall", "knowledgeManage", "workspace_diagnostics", "workspace_repomap", "impactAnalysis"],
@@ -34,38 +34,31 @@ export function coreToolsForMode(mode: AgentExecutionMode): string[] {
   if (mode === "plan") {
     return [
       "read", "grep", "find", "ls",
-      "fsTree", "fsStat", "astOutline", "astDef", "astRefs", "searchSubagent", "codebaseSearch",
-      "web_search", "web_fetch",
-      "planSet", "planGet", "submitPlan", "taskSet", "taskWrite", "taskUpdate", "taskComplete", "taskCheck", "todoList",
-      "git_status", "git_diff", "git_log", "workspace_repomap", "impactAnalysis", "codeRank",
-      "codeMode", "toolSearch",
+      "codebaseSearch",
+      "planSet", "planGet", "submitPlan", "todoList", "setFocus", "askQuestions",
+      "toolSearch",
     ];
   }
   if (mode === "ask") {
     return [
       "read", "grep", "find", "ls",
-      "fsTree", "fsStat", "astOutline", "astDef", "astRefs", "docRead", "searchSubagent", "codebaseSearch",
-      "web_search", "web_fetch",
-      "taskCheck",
-      "git_status", "git_diff", "git_log", "workspace_repomap", "impactAnalysis", "codeRank",
-      "codeMode", "toolSearch",
+      "codebaseSearch",
+      "setFocus", "askQuestions",
+      "toolSearch",
     ];
   }
   if (mode === "debug") {
     return [
-      "read", "edit", "multiEdit", "write", shellTool, "bash", "grep", "find", "ls",
-      "fsTree", "fsStat", "astTypecheck", "astCalls", "astDef", "searchSubagent", "codebaseSearch", "executionSubagent",
-      "web_search", "web_fetch", "browserAgent",
-      "logTail", "stackParse", "dbgAttach", "dbgBreak", "dbgStep", "dbgStack", "dbgEval",
-      "testRun", "testFailure", "httpProbe", "crashBundle", "taskWrite", "taskUpdate", "taskComplete", "taskCheck", "todoList", "codeMode", "toolSearch",
+      "read", "edit", "multiEdit", "write", shellTool, "grep", "find", "ls",
+      "logTail", "stackParse", "dbgAttach", "testFailure", "browserAgent",
+      "todoList", "setFocus", "askQuestions", "toolSearch",
     ];
   }
+  // Cursor-aligned minimal core toolset (~48% static built-in reduction + zero upfront MCP bloat)
+  // combining hybrid search (codebaseSearch + grep/find) with on-demand packs via toolSearch.
   return [
-    "read", "edit", "multiEdit", "write", shellTool, "bash", "grep", "find", "ls",
-    "apply_patch", "viewImage", "fsTree", "fsStat", "astTypecheck", "astDef", "astRefs",
-    "searchSubagent", "codebaseSearch", "executionSubagent", "testFailure", "taskWrite", "taskUpdate", "taskComplete", "taskCheck", "todoList",
-    "web_search", "web_fetch", "browserAgent",
-    "git_status", "git_diff", "git_log", "verifyGate", "codeMode", "toolSearch",
+    "read", "edit", "multiEdit", "write", shellTool, "grep", "find", "ls", "codebaseSearch",
+    "todoList", "setFocus", "askQuestions", "toolSearch",
   ];
 }
 

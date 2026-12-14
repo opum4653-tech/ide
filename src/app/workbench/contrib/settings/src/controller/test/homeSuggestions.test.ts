@@ -4,32 +4,43 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it } from "vitest";
-import { buildDynamicHomeSuggestions } from "../homeSuggestions";
+import { buildExternalHandoffSuggestions } from "../homeSuggestions";
 
-describe("Home Dynamic Brain Context Suggestions & Chat/Task Modes", () => {
-  it("synthesizes workspace-grounded suggestions referencing live repoMap files and adapts by mode", () => {
-    const chatSuggestions = buildDynamicHomeSuggestions({
-      cwd: "C:\\work\\alpha-app",
-      repoFiles: ["src/router.ts", "src/authService.ts"],
-      scores: [],
-      interactionMode: "chat",
-    });
+describe("Home External Agent Handoff Suggestions", () => {
+  it("maps detected Cursor, Claude Code, Antigravity, and Codex agents into Home handoff rows capped at 4", () => {
+    const rows = buildExternalHandoffSuggestions([
+      {
+        id: "handoff-claude",
+        source: "claude",
+        label: "Claude Code",
+        cwd: "C:\\work\\website",
+        updatedAtMs: 4000,
+        skills: [{ name: "seo", sourcePath: "C:\\skills\\seo", kind: "directory" }],
+        rules: [{ name: "CLAUDE.md", sourcePath: "C:\\work\\website\\CLAUDE.md" }],
+        mcpServers: [{ name: "github", config: {}, hasSecretEnv: false }],
+        sessionSummary: {
+          updatedAtMs: 4000,
+          goalOrLastUser: "Finish checkout fix",
+          editedFiles: [],
+          artifactPaths: [],
+        },
+      },
+      {
+        id: "handoff-cursor",
+        source: "cursor",
+        label: "Cursor",
+        cwd: "C:\\work\\website",
+        updatedAtMs: 3000,
+        skills: [],
+        rules: [{ name: ".cursorrules", sourcePath: "C:\\work\\website\\.cursorrules" }],
+        mcpServers: [],
+      },
+    ]);
 
-    expect(chatSuggestions.length).toBe(4);
-    expect(chatSuggestions[0]?.label).toContain("src/router.ts");
-    expect(chatSuggestions[0]?.label).toContain("src/authService.ts");
-    expect(chatSuggestions.every((s) => s.mode === "chat")).toBe(true);
-
-    const taskSuggestions = buildDynamicHomeSuggestions({
-      cwd: "C:\\work\\alpha-app",
-      repoFiles: ["src/router.ts", "src/authService.ts"],
-      scores: [{ scorerId: "critic-gate", score: 0.3, summary: "Missing regression test in authService" }],
-      interactionMode: "task",
-    });
-
-    expect(taskSuggestions.length).toBe(4);
-    expect(taskSuggestions.every((s) => s.mode === "task")).toBe(true);
-    expect(taskSuggestions.some((s) => s.prompt.includes("Missing regression test"))).toBe(true);
-    expect(taskSuggestions.some((s) => s.label.includes("src/router.ts"))).toBe(true);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.label).toBe("Continue from Claude Code · website");
+    expect(rows[0]?.detail).toBe("1 skill · 1 rule · 1 MCP · Session handoff");
+    expect(rows[1]?.label).toBe("Continue from Cursor · website");
+    expect(rows[1]?.detail).toBe("1 rule");
   });
 });

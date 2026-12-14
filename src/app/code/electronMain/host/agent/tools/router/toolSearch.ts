@@ -24,6 +24,10 @@ const SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   ipynb: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput"],
   jupyter: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput"],
   task: ["tasklist", "taskcreate", "taskrun", "taskoutput", "taskset"],
+  watch: ["watchstart", "watchstatus", "watchstop", "bglogs"],
+  monitor: ["watchstart", "watchstatus", "watchstop", "httpprobe", "bglogs"],
+  pipeline: ["watchstart", "watchstatus", "watchstop", "gitremote", "githubrepo"],
+  docker: ["watchstart", "watchstatus", "bgstart", "bglogs", "bash"],
   github: ["githubrepo", "gitremote"],
   remote: ["githubrepo", "gitremote"],
   question: ["askquestions"],
@@ -32,7 +36,9 @@ const SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   tab: ["openeditors"],
   terminal: ["terminalselection", "terminallastcommand", "ptyspawn", "bgstart"],
   scaffold: ["projectsetupinfo", "newworkspace"],
-  plugin: ["plugininstall", "idecommand"],
+  plugin: ["marketplacesearch", "plugininstall", "idecommand"],
+  marketplace: ["marketplacesearch", "plugininstall"],
+  mcp: ["marketplacesearch", "plugininstall", "mcplistresources", "mcpreadresource"],
   memory: ["memory", "memoryresolveuri", "memory_save", "memory_recall"],
   mkdir: ["dircreate"],
   folder: ["dircreate", "fstree"],
@@ -44,6 +50,13 @@ export interface RouterState {
   activatedTools: Map<string, number>;
   lastMode: AgentExecutionMode;
   turnCount: number;
+  lastAppliedKey: string;
+}
+
+function isMcpTool(tool: ToolInfo): boolean {
+  const name = tool.name.toLowerCase();
+  const desc = (tool.description ?? "").toLowerCase();
+  return name.startsWith("mcp") || name.includes("__") || desc.includes("mcp");
 }
 
 export function scoreToolRelevance(tool: ToolInfo, query: string): number {
@@ -70,6 +83,7 @@ export function createRouterController(pi: ExtensionAPI) {
     activatedTools: new Map<string, number>(),
     lastMode: "agent",
     turnCount: 0,
+    lastAppliedKey: "",
   };
 
   function safeAllTools(): ToolInfo[] {
@@ -81,13 +95,33 @@ export function createRouterController(pi: ExtensionAPI) {
       state.lastMode = mode;
     }
     const available = new Set(safeAllTools().map((t) => t.name));
-    const core = coreToolsForMode(mode);
-    const merged = filterToolsForMode([...core, ...state.activatedTools.keys()], mode);
-    const valid = [...new Set(merged)].filter((name) => available.size === 0 || available.has(name));
-    if (typeof pi.setActiveTools === "function" && valid.length > 0) {
+    const core = filterToolsForMode(coreToolsForMode(mode), mode);
+    const coreSet = new Set(core);
+    // Keep core prefix stable and sort activated tail deterministically so KV caches stay warm.
+    const activatedTail = filterToolsForMode(
+      [...state.activatedTools.keys()].filter((name) => !coreSet.has(name)).sort(),
+      mode,
+    );
+    const merged = [...new Set([...core, ...activatedTail])];
+    const valid = merged.filter((name) => available.size === 0 || available.has(name));
+    const key = valid.join("\0");
+    if (typeof pi.setActiveTools === "function" && valid.length > 0 && key !== state.lastAppliedKey) {
+      state.lastAppliedKey = key;
       pi.setActiveTools(valid);
     }
     return valid;
+  }
+
+  function pruneStaleActivatedTools(force = false): number {
+    let removed = 0;
+    for (const [name, lastUsedTurn] of state.activatedTools) {
+      if (force || state.turnCount - lastUsedTurn > STALE_EVICT_TURNS) {
+        state.activatedTools.delete(name);
+        removed += 1;
+      }
+    }
+    if (removed > 0) applyModeToolset(state.lastMode);
+    return removed;
   }
 
   async function readModeAndSync(): Promise<AgentExecutionMode> {
@@ -129,7 +163,7 @@ export function createRouterController(pi: ExtensionAPI) {
       const packSet = pack && DOMAIN_PACKS[pack] ? new Set(DOMAIN_PACKS[pack]) : null;
       const scored = all
         .filter((tool) => {
-          if (pack === "mcp" && !tool.name.startsWith("mcp")) return false;
+          if (pack === "mcp" && !isMcpTool(tool)) return false;
           if (packSet && !packSet.has(tool.name)) return false;
           return true;
         })
@@ -188,19 +222,21 @@ export function createRouterController(pi: ExtensionAPI) {
   });
 
   pi.on("session_start", async () => {
+    state.activatedTools.clear();
+    state.lastAppliedKey = "";
     await readModeAndSync();
+  });
+
+  pi.on("session_compact", async () => {
+    // Prune unused activated packs only at compaction boundaries to preserve active KV caches.
+    pruneStaleActivatedTools(false);
   });
 
   pi.on("before_agent_start", async () => {
     state.turnCount += 1;
-    for (const [name, lastUsedTurn] of state.activatedTools) {
-      if (state.turnCount - lastUsedTurn > STALE_EVICT_TURNS) {
-        state.activatedTools.delete(name);
-      }
-    }
     await readModeAndSync();
     return undefined;
   });
 
-  return { state, applyModeToolset, readModeAndSync };
+  return { state, applyModeToolset, readModeAndSync, pruneStaleActivatedTools };
 }

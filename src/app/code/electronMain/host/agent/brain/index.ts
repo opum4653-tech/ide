@@ -91,10 +91,19 @@ export {
   COMPACTION_WATCHDOG_TIMEOUT_MS,
   COMPACTION_COOLDOWN_MS,
   runBoundedCompaction,
+  runScaledCompaction,
   markCompactionCompleted,
   shouldSkipRedundantCompaction,
   resetCompactionWatchdogForTests,
 } from "./memory/compactionWatchdog";
+export {
+  recordSessionUsageSample,
+  getSessionMetricsSnapshot,
+  resetSessionMetricsForTests,
+  type MetricsUsageCategory,
+  type TurnUsageSample,
+  type SessionMetricsSnapshot,
+} from "./observability/sessionMetrics";
 export {
   KnowledgeService,
   normalizeWorkspaceScope,
@@ -124,12 +133,20 @@ export { ToolReceiptStore, type ToolReceipt } from "./processors/toolReceipt";
 export { ContextPinStore, createContextPinProcessor, computeContextBreakdown, type PinnedContextEntry, type ContextBreakdownReport } from "./memory/contextPin";
 export { MultiPerspectiveReviewer, type PerspectiveCritique, type MultiPerspectiveReport } from "./evals/multiPerspective";
 export { normalizeEscapedSnippet, parseRetryAfterHeaderMs } from "./processors/escapeDrift";
+export {
+  generateSessionTitle,
+  deriveFallbackSessionTitle,
+  normalizeGeneratedSessionTitle,
+  isPlaceholderTitleName,
+} from "./controller/sessionTitler";
 
 export interface BrainHostInitDeps {
   getModelRuntime: () => ModelRuntime | null | undefined;
   getFallbackModel?: () => Model<Api> | undefined;
   dispatchFollowUp?: (sessionId: string, text: string) => Promise<void>;
   emitRendererEvent?: (channel: string, payload: unknown) => void;
+  shouldAutoTitleSession?: (sessionId: string) => boolean;
+  onSessionTitle?: (ev: { sessionId: string; title: string }) => void;
   dbPath?: string;
 }
 
@@ -170,6 +187,20 @@ export async function initBrainHost(deps: BrainHostInitDeps): Promise<BrainAgent
           plan,
         });
       },
+      onCriticVerdict: (ev) => {
+        deps.emitRendererEvent?.("app://agent-event", {
+          type: "brain:critic-result",
+          sessionId: ev.sessionId,
+          verdict: ev.verdict,
+        });
+        deps.emitRendererEvent?.("pi://update", {
+          sessionId: ev.sessionId,
+          type: "critic_result",
+          verdict: ev.verdict,
+        });
+      },
+      shouldAutoTitleSession: deps.shouldAutoTitleSession,
+      onSessionTitle: deps.onSessionTitle,
     });
     activeCoherenceUnsubscribe?.();
     activeCoherenceUnsubscribe = getWindowCoherenceBus().onChange((notice) => {

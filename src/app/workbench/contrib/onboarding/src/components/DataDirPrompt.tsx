@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
+import { Modal } from "@app/ui-primitives";
 
 import styles from "../styles/DataDirPrompt.module.css";
 
@@ -62,14 +63,16 @@ export function DataDirPrompt({
   }
 
   return (
-    <div
-      className={className ? `${styles.root} ${className}` : styles.root}
-      data-testid="data-dir-prompt"
-      role="dialog"
-      aria-modal="true"
-      aria-label={resolvedTitle}
+    <Modal
+      open
+      onClose={() => {
+        if (!busy) onCancel?.();
+      }}
+      unstyledBody
+      className={className ? `${styles.card} ${className}` : styles.card}
+      ariaLabel={resolvedTitle}
     >
-      <div className={styles.card}>
+      <div data-testid="data-dir-prompt">
         <h2 className={styles.title}>{resolvedTitle}</h2>
         <p className={styles.description}>{resolvedDescription}</p>
 
@@ -148,6 +151,6 @@ export function DataDirPrompt({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

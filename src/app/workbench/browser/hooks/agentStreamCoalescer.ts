@@ -97,6 +97,11 @@ function applyBackgroundUpdate(
       const prop = propUpdate.proposal as import("@app/ui-state/session-store").PlanProposal;
       store.setPlanProposal(prop.sessionId || sid, prop);
     }
+  } else if (bgType === "focus_update") {
+    const focusUpdate = u as { sessionId?: string; focus?: string };
+    if (typeof focusUpdate.focus === "string" && focusUpdate.focus.trim()) {
+      store.setLiveFocus(focusUpdate.sessionId || sid, focusUpdate.focus);
+    }
   }
 }
 
@@ -185,6 +190,7 @@ export function applyStreamBatch(
           break;
         }
         case "usage_update": {
+          resetStreamingWatchdog();
           const usagePayload = u as {
             usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
             errorMessage?: string;
@@ -208,11 +214,14 @@ export function applyStreamBatch(
             status: "in_progress" | "completed" | "failed";
             content: unknown;
             rawInput: unknown;
+            startedAt?: number;
+            completedAt?: number;
+            durationMs?: number;
           };
           resetStreamingWatchdog();
           store.completeStreamingThoughts();
           store.applyPhaseEvent({ type: "tool_start", toolCallId: tc.toolCallId, toolName: tc.kind || tc.title });
-          const startedAt = Date.now();
+          const startedAt = typeof tc.startedAt === "number" ? tc.startedAt : Date.now();
           if (!useSessionStore.getState().streamingMessageId) {
             store.beginStreamingMessage();
           }
@@ -252,6 +261,11 @@ export function applyStreamBatch(
                   title: tc.title || prevTc.title,
                   kind: tc.kind || prevTc.kind,
                   status: prevTc.status !== "in_progress" ? prevTc.status : (tc.status || prevTc.status),
+                  ...(typeof tc.startedAt === "number" && (prevTc.status === "in_progress" || prevTc.startedAt === undefined)
+                    ? { startedAt: tc.startedAt }
+                    : {}),
+                  ...(typeof tc.completedAt === "number" ? { completedAt: tc.completedAt } : {}),
+                  ...(typeof tc.durationMs === "number" ? { durationMs: tc.durationMs } : {}),
                   content: nextContent,
                   ...(hasNewRawInput ? { rawInput: tc.rawInput } : {}),
                 },
@@ -274,6 +288,8 @@ export function applyStreamBatch(
                 kind: tc.kind,
                 status: tc.status,
                 startedAt,
+                ...(typeof tc.completedAt === "number" ? { completedAt: tc.completedAt } : {}),
+                ...(typeof tc.durationMs === "number" ? { durationMs: tc.durationMs } : {}),
                 content: Array.isArray(tc.content) ? (tc.content as never) : [],
                 ...(tc.rawInput != null ? { rawInput: tc.rawInput } : {}),
               },
@@ -293,6 +309,9 @@ export function applyStreamBatch(
             update?: Record<string, unknown>;
             status?: "in_progress" | "completed" | "failed";
             content?: unknown;
+            startedAt?: number;
+            completedAt?: number;
+            durationMs?: number;
           };
           const { toolCallId, status, content } = upd;
           if (status === "completed" || status === "failed") {
@@ -321,13 +340,58 @@ export function applyStreamBatch(
               rawInputUpdate !== null &&
               !(typeof rawInputUpdate === "object" && !Array.isArray(rawInputUpdate) && Object.keys(rawInputUpdate as Record<string, unknown>).length === 0);
             const newParts = [...msg.parts];
+            const actionSummaryUpdate = typeof upd.update?.actionSummary === "string" ? upd.update.actionSummary : undefined;
+            const securityRiskUpdate =
+              upd.update?.securityRisk === "low" || upd.update?.securityRisk === "medium" || upd.update?.securityRisk === "high"
+                ? upd.update.securityRisk
+                : undefined;
+            const securityReasonUpdate = typeof upd.update?.securityReason === "string" ? upd.update.securityReason : undefined;
+            const mergedRawInput =
+              hasRawInput
+                ? rawInputUpdate
+                : toolCall.rawInput;
+            const enrichedRawInput =
+              actionSummaryUpdate || securityRiskUpdate || securityReasonUpdate
+                ? {
+                    ...((mergedRawInput && typeof mergedRawInput === "object" && !Array.isArray(mergedRawInput)
+                      ? mergedRawInput
+                      : {}) as Record<string, unknown>),
+                    ...(actionSummaryUpdate ? { actionSummary: actionSummaryUpdate } : {}),
+                    ...(securityRiskUpdate ? { securityRisk: securityRiskUpdate } : {}),
+                    ...(securityReasonUpdate ? { securityReason: securityReasonUpdate } : {}),
+                  }
+                : mergedRawInput;
+            const startedAtUpdate =
+              typeof upd.startedAt === "number"
+                ? upd.startedAt
+                : typeof upd.update?.startedAt === "number"
+                  ? upd.update.startedAt
+                  : undefined;
+            const completedAtUpdate =
+              typeof upd.completedAt === "number"
+                ? upd.completedAt
+                : typeof upd.update?.completedAt === "number"
+                  ? upd.update.completedAt
+                  : undefined;
+            const durationMsUpdate =
+              typeof upd.durationMs === "number"
+                ? upd.durationMs
+                : typeof upd.update?.durationMs === "number"
+                  ? upd.update.durationMs
+                  : undefined;
             newParts[partIdx] = {
               kind: "tool_call",
               toolCall: {
                 ...toolCall,
                 ...(status ? { status } : {}),
-                ...(hasRawInput ? { rawInput: rawInputUpdate } : {}),
-                ...(reachedTerminal ? { completedAt: Date.now(), partial: false } : {}),
+                ...(startedAtUpdate !== undefined ? { startedAt: startedAtUpdate } : {}),
+                ...(enrichedRawInput !== undefined ? { rawInput: enrichedRawInput } : {}),
+                ...(reachedTerminal
+                  ? { completedAt: completedAtUpdate ?? Date.now(), partial: false }
+                  : completedAtUpdate !== undefined
+                    ? { completedAt: completedAtUpdate }
+                    : {}),
+                ...(durationMsUpdate !== undefined ? { durationMs: durationMsUpdate } : {}),
                 ...(Array.isArray(content) ? { content: content as never } : {}),
                 ...(partial ? { partial: true, partialResult } : {}),
               },
@@ -356,6 +420,40 @@ export function applyStreamBatch(
               store.setPlanProposal(targetSid, prop);
             }
           }
+          break;
+        }
+        case "critic_result": {
+          const criticUpdate = u as {
+            sessionId?: string;
+            verdict?: import("@app/platform-agent/common").CriticGateVerdict;
+          };
+          if (criticUpdate?.verdict && typeof criticUpdate.verdict === "object") {
+            const targetSid = criticUpdate.sessionId || sid || store.sessionId || "";
+            store.attachCriticVerdict(targetSid, criticUpdate.verdict);
+          }
+          break;
+        }
+        case "focus_update": {
+          const focusUpdate = u as { sessionId?: string; focus?: string };
+          if (typeof focusUpdate.focus === "string" && focusUpdate.focus.trim()) {
+            const targetSid = focusUpdate.sessionId || sid || store.sessionId || "";
+            store.setLiveFocus(targetSid, focusUpdate.focus);
+          }
+          break;
+        }
+        case "compaction_notice": {
+          const compact = u as {
+            sessionId?: string;
+            tokensBefore?: number;
+            tokensAfter?: number;
+            reason?: string;
+          };
+          const targetSid = compact.sessionId || sid || store.sessionId || "";
+          store.attachCompactionNotice(targetSid, {
+            ...(typeof compact.tokensBefore === "number" ? { tokensBefore: compact.tokensBefore } : {}),
+            ...(typeof compact.tokensAfter === "number" ? { tokensAfter: compact.tokensAfter } : {}),
+            ...(typeof compact.reason === "string" ? { reason: compact.reason } : {}),
+          });
           break;
         }
       }

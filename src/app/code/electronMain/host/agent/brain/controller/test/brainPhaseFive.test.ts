@@ -126,4 +126,61 @@ describe("Phase 5 BrainAgentController Orchestration", () => {
       await closeStorage(opened);
     }
   });
+
+  it("skips post-turn evaluators and follow-up retries when turn ended with error or aborted", async () => {
+    const opened = await makeTempStorage();
+    try {
+      const bundle = createBrainStorageFromDriver(opened.driver);
+      const followUps: Array<{ sessionId: string; text: string }> = [];
+      const modelInvoker = vi.fn(async () => '{"decision":"continue","reason":"Should not run"}');
+      const controller = new BrainAgentController({
+        storage: bundle,
+        modelInvoker,
+        dispatchFollowUp: async (sessionId, text) => {
+          followUps.push({ sessionId, text });
+        },
+      });
+
+      await controller.goalStore.setObjective("sess-abort", { objective: "Finish task", maxRuns: 3 });
+
+      const handlers = new Map<string, Array<(ev: unknown, ctx: unknown) => Promise<unknown> | unknown>>();
+      const fakePi = {
+        on(event: string, fn: (ev: unknown, ctx: unknown) => unknown) {
+          const list = handlers.get(event) ?? [];
+          list.push(fn);
+          handlers.set(event, list);
+        },
+        registerTool: vi.fn(),
+      } as unknown as ExtensionAPI;
+
+      controller.registerExtension(fakePi, "C:/repo");
+      const ctx = { cwd: "C:/repo", sessionManager: { getSessionId: () => "sess-abort" } };
+
+      await handlers.get("agent_start")![0]!({ type: "agent_start" }, ctx);
+      await handlers.get("agent_end")![0]!(
+        {
+          type: "agent_end",
+          messages: [{ role: "assistant", stopReason: "error", errorMessage: "terminated", content: [] }],
+        },
+        ctx,
+      );
+      await handlers.get("agent_settled")![0]!({ type: "agent_settled", aborted: false }, ctx);
+
+      await handlers.get("agent_start")![0]!({ type: "agent_start" }, ctx);
+      await handlers.get("agent_end")![0]!(
+        {
+          type: "agent_end",
+          messages: [{ role: "assistant", stopReason: "stop", content: [{ type: "text", text: "partial" }] }],
+        },
+        ctx,
+      );
+      await handlers.get("agent_settled")![0]!({ type: "agent_settled", aborted: true }, ctx);
+
+      expect(followUps).toHaveLength(0);
+      expect(modelInvoker).not.toHaveBeenCalled();
+      controller.dispose();
+    } finally {
+      await closeStorage(opened);
+    }
+  });
 });

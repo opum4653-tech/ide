@@ -15,7 +15,9 @@ import { optionalString, recordValue, requiredString } from "./validation";
 
 const execFileAsync = promisify(execFile);
 
-const MAX_FILE_BYTES = 512 * 1024;
+const MAX_FILE_BYTES = 256 * 1024;
+const MAX_CHECKPOINT_FILES = 60;
+const MAX_TOTAL_BYTES = 2 * 1024 * 1024;
 const MAX_CHECKPOINTS_PER_SESSION = 30;
 
 export interface CheckpointFileRecord {
@@ -95,7 +97,7 @@ export function registerCheckpointsIpc(options: {
     const label = optionalString(input.label, "label") ?? "Turn snapshot";
     await assertTrusted(cwd);
 
-    const statusRaw = await runGitSafe(cwd, ["status", "--porcelain=v1"]);
+    const statusRaw = await runGitSafe(cwd, ["status", "--porcelain=v1", "-uno"]);
     const headRaw = await runGitSafe(cwd, ["rev-parse", "--short", "HEAD"]);
     const dirtyPaths = new Set<string>();
 
@@ -106,10 +108,12 @@ export function registerCheckpointsIpc(options: {
         const arrow = pathPart.indexOf(" -> ");
         if (arrow >= 0) pathPart = pathPart.slice(arrow + 4).trim();
         if (pathPart) dirtyPaths.add(pathPart);
+        if (dirtyPaths.size >= MAX_CHECKPOINT_FILES) break;
       }
     }
 
     const records: CheckpointFileRecord[] = [];
+    let totalBytes = 0;
     for (const relPath of dirtyPaths) {
       try {
         const abs = resolveInside(cwd, relPath);
@@ -118,8 +122,9 @@ export function registerCheckpointsIpc(options: {
           records.push({ path: relPath, existed: false });
           continue;
         }
-        if (st.size > MAX_FILE_BYTES) continue;
+        if (st.size > MAX_FILE_BYTES || totalBytes + st.size > MAX_TOTAL_BYTES) continue;
         const content = await fs.readFile(abs, "utf8");
+        totalBytes += Buffer.byteLength(content, "utf8");
         records.push({ path: relPath, existed: true, content });
       } catch {
         continue;
@@ -141,7 +146,7 @@ export function registerCheckpointsIpc(options: {
 
     const dir = checkpointsDir(sessionId);
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(join(dir, `${id}.json`), JSON.stringify(snapshot, null, 2), "utf8");
+    await fs.writeFile(join(dir, `${id}.json`), JSON.stringify(snapshot), "utf8");
 
     const allFiles = (await fs.readdir(dir)).filter((f) => f.endsWith(".json")).sort();
     if (allFiles.length > MAX_CHECKPOINTS_PER_SESSION) {

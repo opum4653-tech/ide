@@ -10,7 +10,7 @@
  *  Integration: Use --wb-* tokens from src/styles/globals.css; dialog shell styles come from src/styles/modals.css.
  *--------------------------------------------------------------------------------------------*/
 
-.settings-modal {
+.settings-modal:not(.settings-modal--page) {
 
   width: min(1040px, calc(100vw - 64px));
   height: min(720px, calc(100vh - 64px));
@@ -48,10 +48,10 @@
   animation: none;
 }
 @media (max-height: 600px) {
-  .settings-modal {
+  .settings-modal:not(.settings-modal--page) {
     height: calc(100vh - 32px);
   }
-  .settings-modal__nav {
+  .settings-modal:not(.settings-modal--page) .settings-modal__nav {
     width: 200px;
   }
 }
@@ -59,16 +59,18 @@
 .settings-modal__nav {
   width: 244px;
   flex-shrink: 0;
+  min-height: 0;
+  box-sizing: border-box;
   border-right: 1px solid var(--wb-border-default);
   background: var(--wb-bg-secondary, var(--wb-bg-tertiary));
   display: flex;
   flex-direction: column;
-  padding: 18px 10px 12px;
+  padding: 18px 10px 18px;
   gap: 8px;
 }
 .settings-modal--page .settings-modal__nav {
   width: calc(234px + clamp(24px, 3.5vw, 48px));
-  padding: 18px 10px 12px clamp(24px, 3.5vw, 48px);
+  padding: 18px 10px 20px clamp(24px, 3.5vw, 48px);
   border-right: none;
   background: var(--wb-bg-primary);
 }
@@ -107,7 +109,8 @@
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-height: 0;
 }
 .settings-navigation__item {
   display: flex;

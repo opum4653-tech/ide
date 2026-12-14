@@ -847,6 +847,9 @@
 .chat-card__header:hover {
   background: var(--wb-bg-hover);
 }
+.chat-card__header--clickable {
+  cursor: pointer;
+}
 .chat-card__toggle {
   display: inline-flex;
   align-items: center;
@@ -863,6 +866,52 @@
   color: var(--wb-text-medium);
   text-align: left;
   cursor: pointer;
+}
+.chat-card__toggle--group {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.chat-card__label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-card--group > .chat-card__header .chat-card__label {
+  display: inline-block;
+}
+.chat-card--group > .chat-card__header .chat-card__verb {
+  font-weight: 500;
+  color: var(--wb-text-medium);
+}
+.chat-card--group > .chat-card__header .chat-card__target {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--wb-text-medium);
+}
+.chat-card--group.chat-card--active > .chat-card__header .chat-card__label {
+  font-weight: 500;
+}
+.chat-card--group.chat-card--active > .chat-card__header .chat-card__verb,
+.chat-card--group.chat-card--active > .chat-card__header .chat-card__target {
+  font-weight: 500;
+}
+.chat-card--group.chat-card--done:not(.chat-card--failed):hover > .chat-card__header .chat-card__verb,
+.chat-card--group.chat-card--done:not(.chat-card--failed):hover > .chat-card__header .chat-card__target {
+  color: var(--wb-text-strong);
+}
+.chat-card__duration--inline {
+  flex: none;
+  padding: 0;
+  white-space: nowrap;
 }
 .chat-card__toggle:disabled {
   cursor: default;
@@ -986,6 +1035,14 @@
   padding: 0 4px;
   border: none;
   background: transparent;
+}
+.chat-card__status-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0 2px;
+  color: var(--wb-brand, var(--wb-text-medium));
 }
 .chat-card__exit--ok {
   color: var(--wb-status-success);
@@ -1530,20 +1587,26 @@
 
 .question-inline-card {
   width: 100%;
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(300px, 44vh);
+  overflow: hidden;
   border-radius: var(--wb-composer-radius, 12px);
   background: var(--wb-card-bg);
   border: 1px solid var(--wb-border-default);
-  padding: 12px 14px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 .question-inline-card__head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 .question-inline-card__identity {
   display: flex;
@@ -1552,9 +1615,9 @@
   min-width: 0;
 }
 .question-inline-card__icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1568,21 +1631,24 @@
   min-width: 0;
 }
 .question-inline-card__eyebrow {
-  font-size: var(--wb-font-size-xs, 11px);
+  font-size: var(--wb-font-size-2xs, 11px);
   color: var(--wb-text-weak);
   line-height: 1.2;
 }
 .question-inline-card__title {
   margin: 0;
-  font-size: var(--wb-font-size-base, 13px);
+  font-size: var(--wb-font-size-sm, 12px);
   font-weight: 600;
   color: var(--wb-text-strong);
-  line-height: 1.3;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .question-inline-card__count {
-  font-size: var(--wb-font-size-xs, 11px);
+  font-size: var(--wb-font-size-2xs, 11px);
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   background: var(--wb-bg-subtle);
   border: 1px solid var(--wb-border-subtle);
@@ -1590,32 +1656,42 @@
   flex-shrink: 0;
 }
 .question-inline-card__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+  padding-right: 4px;
 }
 .question-inline-card__item {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
+}
+.question-inline-card__item + .question-inline-card__item {
+  padding-top: 8px;
+  border-top: 1px solid var(--wb-border-subtle);
 }
 .question-inline-card__prompt {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  font-size: var(--wb-font-size-base, 13px);
+  gap: 6px;
+  font-size: var(--wb-font-size-sm, 12px);
   font-weight: 500;
   color: var(--wb-text-strong);
+  line-height: 1.35;
 }
 .question-inline-card__num {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: var(--wb-font-size-xs, 11px);
+  font-size: var(--wb-font-size-2xs, 11px);
   font-weight: 600;
   background: var(--wb-bg-subtle);
   color: var(--wb-text-medium);
@@ -1623,34 +1699,37 @@
 .question-inline-card__options {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  padding: 0;
 }
 .question-inline-card__option {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  align-items: center;
+  gap: 8px;
   width: 100%;
+  box-sizing: border-box;
   text-align: left;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--wb-bg-base);
-  border: 1px solid var(--wb-border-subtle);
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--wb-text-strong);
   cursor: pointer;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 .question-inline-card__option:hover:not(:disabled) {
   background: var(--wb-bg-hover);
-  border-color: var(--wb-border-default);
 }
 .question-inline-card__option--selected {
-  border-color: var(--wb-brand);
-  background: color-mix(in srgb, var(--wb-brand) 8%, var(--wb-bg-base));
+  border-color: color-mix(in srgb, var(--wb-brand) 30%, transparent);
+  background: color-mix(in srgb, var(--wb-brand) 10%, transparent);
 }
 .question-inline-card__indicator {
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
+  width: 14px;
+  height: 14px;
+  margin-top: 0;
   border-radius: 999px;
   border: 1.5px solid var(--wb-border-default);
   display: inline-flex;
@@ -1667,52 +1746,62 @@
   background: var(--wb-brand);
 }
 .question-inline-card__dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 999px;
   background: currentColor;
 }
 .question-inline-card__option-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
+  flex: 1;
 }
 .question-inline-card__option-label {
-  font-size: var(--wb-font-size-base, 13px);
+  font-size: var(--wb-font-size-sm, 12px);
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 .question-inline-card__option-desc {
-  font-size: var(--wb-font-size-xs, 11px);
+  font-size: var(--wb-font-size-2xs, 11px);
   color: var(--wb-text-weak);
-  line-height: 1.35;
+  line-height: 1.25;
 }
 .question-inline-card__custom {
   width: 100%;
-  padding: 7px 10px;
-  border-radius: 8px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-radius: 6px;
   border: 1px solid var(--wb-border-default);
-  background: var(--wb-bg-base);
+  background: var(--wb-bg-primary);
   color: var(--wb-text-strong);
-  font-size: var(--wb-font-size-sm, 12px);
+  font-size: var(--wb-font-size-xs, 11px);
 }
 .question-inline-card__custom:focus {
   outline: none;
   border-color: var(--wb-brand);
 }
 .question-inline-card__footer {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--wb-border-subtle);
 }
 .question-inline-card__hint {
-  font-size: var(--wb-font-size-xs, 11px);
+  font-size: var(--wb-font-size-2xs, 11px);
   color: var(--wb-text-weak);
 }
 .question-inline-card__actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.question-inline-card__actions .btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: var(--wb-font-size-xs, 11px);
 }

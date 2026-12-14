@@ -5,8 +5,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
-import { AddIcon, SearchIcon, MoreDotsIcon, ChevronDownIcon } from "@app/ui-primitives/icons";
-import { Skeleton } from "@app/ui-primitives";
+import { AddIcon, SearchIcon, MoreDotsIcon } from "@app/ui-primitives/icons";
+import { Select, Skeleton } from "@app/ui-primitives";
 import heroImg from "@/assets/landingHero.png";
 import { useProjectsStore, type ProjectMeta, type RefItem } from "@app/ui-state/projects-store";
 import {
@@ -14,7 +14,6 @@ import {
   getTemplate,
   ConfigRow,
   RefPickerDialog,
-  useOutsideClose,
   useLiveProjectPickerOptions,
 } from "@app/ui-shared";
 import { ProjectDetailView, type ModelOption } from "@app/ui-workbench";
@@ -371,12 +370,10 @@ function CreateProjectDialog({
   const [skills, setSkills] = useState<RefItem[]>(initial?.skills ?? []);
   const [pickerFor, setPickerFor] = useState<null | "connectors" | "experts" | "skills">(null);
   const pickerOptions = useLiveProjectPickerOptions();
-  const [tplOpen, setTplOpen] = useState(false);
   const [enterprise, setEnterprise] = useState(Boolean(enterpriseContext));
   const [encryptAtRest, setEncryptAtRest] = useState(false);
   const [busy, setBusy] = useState(false);
   const createIdempotencyKey = useRef(`project-create:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`);
-  const tplRef = useOutsideClose<HTMLDivElement>(tplOpen, () => setTplOpen(false));
 
   const applyTemplate = (id: string) => {
     const t = getTemplate(id);
@@ -385,10 +382,7 @@ function CreateProjectDialog({
     setConnectors(t?.connectors ?? []);
     setExperts(t?.experts ?? []);
     setSkills(t?.skills ?? []);
-    setTplOpen(false);
   };
-
-  const currentTpl = getTemplate(templateId);
 
   const setPicked = (k: typeof pickerFor, items: RefItem[]) => {
     if (k === "connectors") setConnectors(items);
@@ -511,34 +505,14 @@ function CreateProjectDialog({
           <div className="create-colleague-field">
             <div className="proj-field-head">
               <label className="create-colleague-label" htmlFor="create-project-instructions">{localize("collaboration.projects.instructions", "Instructions")}</label>
-              <div className="proj-tpl-select" ref={tplRef}>
-                <button
-                  type="button"
+              <div className="proj-tpl-select">
+                <Select
+                  value={templateId ?? ""}
+                  placeholder={localize("collaboration.projects.selectTemplateShort", "Select Template")}
                   aria-label={localize("collaboration.projects.selectTemplate", "Select instruction template")}
-                  className="proj-tpl-select__btn"
-                  onClick={() => setTplOpen((v) => !v)}
-                >
-                  {currentTpl && currentTpl.id !== "custom" ? currentTpl.title : localize("collaboration.projects.selectTemplateShort", "Select Template")}
-                  <ChevronDownIcon size="sm" />
-                </button>
-                {tplOpen && (
-                  <div
-                    className="proj-tpl-select__menu app-dropdown"
-                    data-placement="bottom"
-                    data-ready="true"
-                  >
-                    {TEMPLATE_OPTIONS.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className={`proj-tpl-select__item${t.id === templateId ? " proj-tpl-select__item--on" : ""}`}
-                        onClick={() => applyTemplate(t.id)}
-                      >
-                        {t.title}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                  options={TEMPLATE_OPTIONS.map((t) => ({ value: t.id, label: t.title }))}
+                  onValueChange={applyTemplate}
+                />
               </div>
             </div>
             <textarea
