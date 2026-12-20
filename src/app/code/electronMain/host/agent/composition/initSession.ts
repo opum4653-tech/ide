@@ -14,7 +14,9 @@ import type { ProvideRpcUiContextDeps } from "./provideRpcUiContext";
 import { provideRpcUiContext } from "./provideRpcUiContext";
 import { readAgentDefaults } from "../../piResources/config";
 import { normalizeRuntimeModelReasoning, type ModelLikeForReasoning } from "../context/modelReasoning";
+import { warmWorkspaceIndexes } from "../search/warmup";
 import { buildSessionBaseToolsOverride } from "../../workspace/remoteExecution";
+import { getAgentRuntimeConfig, onAgentRuntimeConfigChange } from "../mainAgent/core/agentRuntimeConfig";
 
 import { type AgentHostState, type PiPromptContentPart } from "../mainAgent/core/stateShape";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
@@ -209,6 +211,7 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
 
   context.emit("pi/ready", { sessionId: session.sessionId, cwd });
   emitPluginEvent("session/created", { sessionId: session.sessionId, cwd });
+  warmWorkspaceIndexes(cwd);
 
   const handler = buildSessionEventSubscriber({
     state,
@@ -221,9 +224,26 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     eventNamespace,
     canonicalEventNamespace,
   } as unknown as HandleSessionEventDeps);
-  state.sessionUnsubscribe = piSessionRuntime.subscribe(
+  try {
+    session.setAutoRetryEnabled?.(getAgentRuntimeConfig().autoRetryOnFailure);
+  } catch {
+    // non-fatal if underlying session stub omits setAutoRetryEnabled
+  }
+  const unsubscribeRuntimeConfigSync = onAgentRuntimeConfigChange((cfg) => {
+    try {
+      session.setAutoRetryEnabled?.(cfg.autoRetryOnFailure);
+    } catch {
+      // ignore if session already disposed
+    }
+  });
+
+  const unsubscribeSessionRuntime = piSessionRuntime.subscribe(
     handler as unknown as (event: unknown, session: AgentSession) => void,
   );
+  state.sessionUnsubscribe = () => {
+    unsubscribeRuntimeConfigSync();
+    unsubscribeSessionRuntime?.();
+  };
 
   try {
     if (!session.sessionManager.getSessionName()) session.setSessionName("App");

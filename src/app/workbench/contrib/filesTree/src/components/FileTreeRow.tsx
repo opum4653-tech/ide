@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import type { TreeNode } from "../lib/treeUtils";
 import styles from "../styles/FileTree.module.css";
@@ -92,7 +93,7 @@ export function FileTreeRow({
           onClick={(e) => onChevronClick(node, e)}
           aria-hidden
         >
-          ▸
+          <ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
         </span>
       ) : (
         <span className={styles.chevronSpacer} aria-hidden />

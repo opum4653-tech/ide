@@ -9,6 +9,7 @@ import {
   useRef,
   type MutableRefObject,
 } from "react";
+import { LRUCache } from "lru-cache";
 import type { SessionUpdate } from "@app/shared-types";
 import {
   subscribePiEvents,
@@ -125,7 +126,9 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
   const abortedRef = useRef(false);
   const textShapeRef = useRef<string | null>(null);
   const thoughtShapeRef = useRef<string | null>(null);
-  const completedTurnSeqBySessionRef = useRef<Map<string, number>>(new Map());
+  const completedTurnSeqBySessionRef = useRef<Pick<Map<string, number>, "get" | "set" | "delete">>(
+    new LRUCache<string, number>({ max: 512 }) as unknown as Pick<Map<string, number>, "get" | "set" | "delete">,
+  );
 
   // Stream completion and idle timeouts are governed directly by pi-coding-agent
   // (httpIdleTimeoutMs, auto_retry, and agent_settled) without a custom renderer timer.
@@ -166,11 +169,16 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     }),
   );
 
-  const subscribeOnce = useCallback(async (): Promise<boolean> => {
+  const subscribeOnce = useCallback(async (isCancelled?: () => boolean): Promise<boolean> => {
     try {
       const handlers = buildHandlersRef.current();
       if (!handlers) return false;
       const unlisten = await subscribePiEvents(handlers, { eventGate: gateLivePiEvent });
+      if (isCancelled?.()) {
+        try { unlisten(); } catch {}
+        return false;
+      }
+      piUnlistenRef.current?.();
       piUnlistenRef.current = () => {
         try { unlisten(); } catch {}
         piUnlistenRef.current = null;
@@ -190,6 +198,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
   }, [notifyBridgeUnavailable, gateLivePiEvent, piUnlistenRef]);
 
   useEffect(() => {
+    let cancelled = false;
     if (updateCoalescerRef.current === null) {
       updateCoalescerRef.current = createUpdateCoalescer((batch) =>
         applyStreamBatch(batch, {
@@ -203,10 +212,11 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     }
 
     void (async () => {
-      await subscribeOnce();
+      await subscribeOnce(() => cancelled);
     })();
 
     return () => {
+      cancelled = true;
       const store = useSessionStore.getState();
       if (store.streaming && !abortedRef.current) {
         const sid = store.sessionId;

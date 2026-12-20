@@ -4,34 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { unzipSync, zipSync } from "fflate";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
-import { deflateRawSync, inflateRawSync } from "node:zlib";
 import * as XLSX from "xlsx";
 import { extractDocxTextByParagraph } from "../../context/documents/docxTextExtractor";
 import { extractPdfTextByPage } from "../../context/documents/pdfTextExtractor";
 import { registerGuardedTool } from "../toolSafety";
-import { isWithinRoot, resolveToolPath } from "./paths";
+import { isWithinRoot, resolveActiveCwd, resolveToolPath } from "./paths";
 
-const CRC32_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let k = 0; k < 8; k += 1) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(buf: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i += 1) {
-    c = CRC32_TABLE[(c ^ buf[i]!) & 0xff]! ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
+const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
 
 async function collectFilesForZip(inputPaths: readonly string[]): Promise<Array<{ absPath: string; archiveName: string }>> {
   const items: Array<{ absPath: string; archiveName: string }> = [];
@@ -54,103 +37,32 @@ async function collectFilesForZip(inputPaths: readonly string[]): Promise<Array<
 }
 
 function encodeZipArchive(entries: ReadonlyArray<{ name: string; data: Uint8Array }>): Buffer {
-  const localParts: Buffer[] = [];
-  const centralParts: Buffer[] = [];
-  let offset = 0;
-
+  const archiveMap: Record<string, Uint8Array> = Object.create(null);
   for (const entry of entries) {
-    const nameBuf = Buffer.from(entry.name, "utf8");
-    const raw = Buffer.from(entry.data);
-    const compressed = deflateRawSync(raw);
-    const crc = crc32(raw);
-
-    const localHeader = Buffer.alloc(30);
-    localHeader.writeUInt32LE(0x04034b50, 0);
-    localHeader.writeUInt16LE(20, 4);
-    localHeader.writeUInt16LE(0x0800, 6);
-    localHeader.writeUInt16LE(8, 8);
-    localHeader.writeUInt16LE(0, 10);
-    localHeader.writeUInt16LE(0, 12);
-    localHeader.writeUInt32LE(crc, 14);
-    localHeader.writeUInt32LE(compressed.length, 18);
-    localHeader.writeUInt32LE(raw.length, 22);
-    localHeader.writeUInt16LE(nameBuf.length, 26);
-    localHeader.writeUInt16LE(0, 28);
-    localParts.push(localHeader, nameBuf, compressed);
-
-    const centralHeader = Buffer.alloc(46);
-    centralHeader.writeUInt32LE(0x02014b50, 0);
-    centralHeader.writeUInt16LE(20, 4);
-    centralHeader.writeUInt16LE(20, 6);
-    centralHeader.writeUInt16LE(0x0800, 8);
-    centralHeader.writeUInt16LE(8, 10);
-    centralHeader.writeUInt16LE(0, 12);
-    centralHeader.writeUInt16LE(0, 14);
-    centralHeader.writeUInt32LE(crc, 16);
-    centralHeader.writeUInt32LE(compressed.length, 20);
-    centralHeader.writeUInt32LE(raw.length, 24);
-    centralHeader.writeUInt16LE(nameBuf.length, 28);
-    centralHeader.writeUInt16LE(0, 30);
-    centralHeader.writeUInt16LE(0, 32);
-    centralHeader.writeUInt16LE(0, 34);
-    centralHeader.writeUInt16LE(0, 36);
-    centralHeader.writeUInt32LE(0, 38);
-    centralHeader.writeUInt32LE(offset, 42);
-    centralParts.push(centralHeader, nameBuf);
-
-    offset += localHeader.length + nameBuf.length + compressed.length;
+    archiveMap[entry.name] = entry.data;
   }
-
-  const centralDir = Buffer.concat(centralParts);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(0, 4);
-  eocd.writeUInt16LE(0, 6);
-  eocd.writeUInt16LE(entries.length, 8);
-  eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(centralDir.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  eocd.writeUInt16LE(0, 20);
-
-  return Buffer.concat([...localParts, centralDir, eocd]);
+  return Buffer.from(zipSync(archiveMap));
 }
 
 function decodeZipArchive(bytes: Buffer): Array<{ name: string; data: Buffer }> {
-  let eocdOffset = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i -= 1) {
-    if (bytes.readUInt32LE(i) === 0x06054b50) {
-      eocdOffset = i;
-      break;
-    }
-  }
-  if (eocdOffset < 0) throw new Error("Invalid ZIP archive: EOCD header not found");
-  const entryCount = bytes.readUInt16LE(eocdOffset + 10);
-  let cdOffset = bytes.readUInt32LE(eocdOffset + 16);
-  const results: Array<{ name: string; data: Buffer }> = [];
-
-  for (let i = 0; i < entryCount; i += 1) {
-    if (bytes.readUInt32LE(cdOffset) !== 0x02014b50) {
-      throw new Error("Invalid ZIP central directory entry");
-    }
-    const method = bytes.readUInt16LE(cdOffset + 10);
-    const compressedSize = bytes.readUInt32LE(cdOffset + 20);
-    const nameLen = bytes.readUInt16LE(cdOffset + 28);
-    const extraLen = bytes.readUInt16LE(cdOffset + 30);
-    const commentLen = bytes.readUInt16LE(cdOffset + 32);
-    const localOffset = bytes.readUInt32LE(cdOffset + 42);
-    const name = bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
-    cdOffset += 46 + nameLen + extraLen + commentLen;
-
-    if (name.endsWith("/")) continue;
-    const localNameLen = bytes.readUInt16LE(localOffset + 26);
-    const localExtraLen = bytes.readUInt16LE(localOffset + 28);
-    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
-    const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
-    const data = method === 0 ? Buffer.from(compressed) : method === 8 ? inflateRawSync(compressed) : null;
-    if (!data) throw new Error(`Unsupported ZIP compression method ${method} for ${name}`);
-    results.push({ name, data });
-  }
-  return results;
+  let totalBytes = 0;
+  const unpacked = unzipSync(new Uint8Array(bytes), {
+    filter(file) {
+      if (file.name.endsWith("/")) return false;
+      if (file.originalSize > MAX_ZIP_ENTRY_BYTES) {
+        throw new Error(`ZIP entry exceeds size limit (${file.originalSize} bytes): ${file.name}`);
+      }
+      totalBytes += file.originalSize;
+      if (totalBytes > MAX_ZIP_TOTAL_BYTES) {
+        throw new Error(`ZIP archive total extracted size exceeds limit (${MAX_ZIP_TOTAL_BYTES} bytes)`);
+      }
+      return true;
+    },
+  });
+  return Object.entries(unpacked).map(([name, data]) => ({
+    name,
+    data: Buffer.from(data),
+  }));
 }
 
 export function registerFsArchiveDocTools(pi: ExtensionAPI, baseCwd: string): void {
@@ -167,10 +79,11 @@ export function registerFsArchiveDocTools(pi: ExtensionAPI, baseCwd: string): vo
       },
       required: ["sources", "outputPath"],
     },
-    execute: async (_id, params) => {
-      const sourceList = Array.isArray(params.sources) ? params.sources.map((s) => resolveToolPath(baseCwd, s)) : [];
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const sourceList = Array.isArray(params.sources) ? params.sources.map((s) => resolveToolPath(activeCwd, s)) : [];
       if (sourceList.length === 0) throw new Error("'sources' must contain at least one path");
-      const outPath = resolveToolPath(baseCwd, params.outputPath);
+      const outPath = resolveToolPath(activeCwd, params.outputPath);
       const collected = await collectFilesForZip(sourceList);
       const entries = await Promise.all(
         collected.map(async (item) => ({
@@ -201,9 +114,10 @@ export function registerFsArchiveDocTools(pi: ExtensionAPI, baseCwd: string): vo
       },
       required: ["archivePath", "destinationDir"],
     },
-    execute: async (_id, params) => {
-      const archivePath = resolveToolPath(baseCwd, params.archivePath);
-      const destDir = resolveToolPath(baseCwd, params.destinationDir);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const archivePath = resolveToolPath(activeCwd, params.archivePath);
+      const destDir = resolveToolPath(activeCwd, params.destinationDir);
       const raw = await readFile(archivePath);
       const entries = decodeZipArchive(raw);
       await mkdir(destDir, { recursive: true });
@@ -237,8 +151,8 @@ export function registerFsArchiveDocTools(pi: ExtensionAPI, baseCwd: string): vo
       },
       required: ["path"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.path);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.path);
       const ext = extname(absPath).toLowerCase();
       const raw = await readFile(absPath);
       const limit = Math.max(1, Number(params.maxPagesOrSheets ?? 50));

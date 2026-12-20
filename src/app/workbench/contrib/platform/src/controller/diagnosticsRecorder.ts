@@ -107,12 +107,17 @@ export function installRendererDiagnosticWatchdogs(getSessionId?: () => string |
   if (watchdogsInstalled) return () => undefined;
   watchdogsInstalled = true;
 
+  const BENIGN_RESIZE_OBSERVER_RE =
+    /^ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)\.?$/i;
+
   const onError = (event: ErrorEvent) => {
     const err = event.error as Error | undefined;
+    const message = event.message || err?.message || "Uncaught window error";
+    if (BENIGN_RESIZE_OBSERVER_RE.test(message.trim())) return;
     recordRendererDiagnostic({
       level: "error",
       category: "renderer",
-      message: event.message || err?.message || "Uncaught window error",
+      message,
       stack: err?.stack ?? (event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : undefined),
       sessionId: getSessionId?.() ?? undefined,
       incidentKind: "renderer.error",

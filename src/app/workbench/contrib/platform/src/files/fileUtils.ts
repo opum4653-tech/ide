@@ -3,13 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import prettyBytes from "pretty-bytes";
+import { formatDistanceToNowStrict } from "date-fns";
+
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "-";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024)
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return prettyBytes(bytes, { maximumFractionDigits: bytes >= 1024 * 1024 * 1024 ? 2 : 1 });
 }
 
 export type FileType =
@@ -59,25 +58,8 @@ export function inferFileTypeFromExt(
 export function relativeTime(ts: number): string {
   if (!ts) return "—";
   const diff = Date.now() - ts;
-  const sec = Math.floor(diff / 1000);
-  if (sec < 0) {
-    const futureMin = Math.ceil(-sec / 60);
-    if (futureMin < 60) return `in ${futureMin}m`;
-    const futureHr = Math.ceil(futureMin / 60);
-    if (futureHr < 24) return `in ${futureHr}h`;
-    const futureDay = Math.ceil(futureHr / 24);
-    return `in ${futureDay}d`;
-  }
-  if (sec < 60) return "just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  if (day === 1) return "yesterday";
-  if (day < 7) return `${day}d ago`;
-  const d = new Date(ts);
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  if (diff >= 0 && diff < 60_000) return "just now";
+  return formatDistanceToNowStrict(ts, { addSuffix: true });
 }
 
 export interface LocalFileItem {

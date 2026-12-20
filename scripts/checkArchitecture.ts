@@ -12,10 +12,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST_PATH = join(ROOT, "docs/architecture/allowlist.json");
 const ELECTRON_MAIN_DEFAULT = 800;
 const ELECTRON_INDEX_DEFAULT = 1500;
+const MODULE_DEFAULT = 800;
 const TYPESCRIPT_EXTS = new Set([".ts", ".tsx"]);
 
 const violations = [];
-const checked = { electron: 0 };
+const checked = { electron: 0, workspace: 0 };
 
 function readAllowlist() {
   if (!existsSync(ALLOWLIST_PATH)) return [];
@@ -40,7 +41,7 @@ function limitFor(relPath, defaultLimit, allowlist) {
   return matched;
 }
 
-function visit(dir, extensions, allowlist) {
+function visit(dir, extensions, allowlist, trackElectron) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -50,22 +51,25 @@ function visit(dir, extensions, allowlist) {
   for (const e of entries) {
     const p = join(dir, e.name);
     if (e.isDirectory()) {
-      if (e.name === "node_modules" || e.name === "target" || e.name === "dist") continue;
-      visit(p, extensions, allowlist);
+      if (e.name === "node_modules" || e.name === "target" || e.name === "dist" || e.name === "test" || e.name === "tests") continue;
+      visit(p, extensions, allowlist, trackElectron);
       continue;
     }
     if (!e.isFile()) continue;
 
-    if (p.endsWith(".test.ts") || p.endsWith(".test.tsx")) continue;
+    if (p.endsWith(".test.ts") || p.endsWith(".test.tsx") || p.endsWith(".d.ts")) continue;
     const dot = p.lastIndexOf(".");
     if (dot < 0) continue;
     if (!extensions.has(p.slice(dot))) continue;
     const stat = statSync(p);
     const lines = countLines(p);
-    const rel = relative(ROOT, p);
+    const rel = relative(ROOT, p).replace(/\\/g, "/");
+    const isElectronMain = rel.startsWith("src/app/code/electronMain/");
     const defaultLimit = rel === "src/app/code/electronMain/index.ts"
       ? ELECTRON_INDEX_DEFAULT
-      : ELECTRON_MAIN_DEFAULT;
+      : isElectronMain
+        ? ELECTRON_MAIN_DEFAULT
+        : MODULE_DEFAULT;
     const allowed = limitFor(rel, defaultLimit, allowlist);
     if (lines > allowed) {
       const entry = allowlist.find((x) => x?.path === rel);
@@ -79,7 +83,8 @@ function visit(dir, extensions, allowlist) {
         size: stat.size,
       });
     }
-    checked.electron++;
+    if (trackElectron && isElectronMain) checked.electron++;
+    checked.workspace++;
   }
 }
 
@@ -94,7 +99,8 @@ function countLines(p) {
 }
 
 const allowlist = readAllowlist();
-visit(join(ROOT, "src/app/code/electronMain"), TYPESCRIPT_EXTS, allowlist);
+visit(join(ROOT, "src"), TYPESCRIPT_EXTS, allowlist, true);
+visit(join(ROOT, "packages"), TYPESCRIPT_EXTS, allowlist, false);
 
 const result = {
   schema: "app.architecture-budget.v1",
@@ -102,6 +108,7 @@ const result = {
   limits: {
     electronMainDefault: ELECTRON_MAIN_DEFAULT,
     electronMainIndex: ELECTRON_INDEX_DEFAULT,
+    moduleDefault: MODULE_DEFAULT,
   },
   counts: checked,
   violations: violations.map((v) => ({
@@ -124,8 +131,8 @@ process.exit(result.passed ? 0 : 1);
 
 function format(r) {
   const lines = [];
-  lines.push(`architecture budget — checked ${r.counts.electron} electron TypeScript files`);
-  lines.push(`limits: electron-main ${r.limits.electronMainDefault} LOC, electron-main/index.ts ${r.limits.electronMainIndex} LOC`);
+  lines.push(`architecture budget — checked ${r.counts.electron} electronMain / ${r.counts.workspace} total TS/TSX files`);
+  lines.push(`limits: module ${r.limits.moduleDefault} LOC, electron-main/index.ts ${r.limits.electronMainIndex} LOC`);
   if (r.violations.length === 0) {
     lines.push("✓ all files within budget");
   } else {

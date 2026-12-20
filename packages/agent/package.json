@@ -1,0 +1,18 @@
+{
+  "name": "@app/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ports": "./src/ports.ts",
+    "./protocol": "./src/protocol.ts",
+    "./intent": "./src/intent.ts",
+    "./telemetry": "./src/telemetry.ts",
+    "./taskLedger": "./src/taskLedger.ts",
+    "./promptComposer": "./src/promptComposer.ts",
+    "./engine": "./src/engine.ts"
+  }
+}

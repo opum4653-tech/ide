@@ -71,7 +71,7 @@ describe("OpenHands-parity activity grouping (buildPartRenderables)", () => {
     );
   });
 
-  it("breaks groups at visible text replies, file edits, and askQuestions, starting a fresh dropdown afterward", () => {
+  it("keeps file edits inside the chronological dropdown cluster and breaks only at visible text or interactive prompts", () => {
     const parts: MessagePart[] = [
       { kind: "thought", text: "Inspecting first" },
       {
@@ -88,13 +88,17 @@ describe("OpenHands-parity activity grouping (buildPartRenderables)", () => {
         kind: "tool_call",
         toolCall: { toolCallId: "b1", title: "bash", kind: "bash", status: "in_progress", content: [] },
       },
+      {
+        kind: "tool_call",
+        toolCall: { toolCallId: "q1", title: "askQuestions", kind: "askQuestions", status: "in_progress", content: [] },
+      },
     ];
 
     const renderables = buildPartRenderables(parts, { isStreaming: true });
-    expect(renderables.map((r) => r.type)).toEqual(["cluster", "part", "part", "cluster"]);
-    if (renderables[0]?.type === "cluster" && renderables[3]?.type === "cluster") {
-      expect(renderables[0].cluster.toolCallIds).toEqual(["r1"]);
-      expect(renderables[3].cluster.toolCallIds).toEqual(["b1"]);
+    expect(renderables.map((r) => r.type)).toEqual(["cluster", "part", "cluster", "part"]);
+    if (renderables[0]?.type === "cluster" && renderables[2]?.type === "cluster") {
+      expect(renderables[0].cluster.toolCallIds).toEqual(["r1", "e1"]);
+      expect(renderables[2].cluster.toolCallIds).toEqual(["b1"]);
     }
   });
 });

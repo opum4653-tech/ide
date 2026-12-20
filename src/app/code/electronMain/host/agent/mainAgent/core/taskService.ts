@@ -7,22 +7,50 @@ import { TaskCatalog, type TaskCatalogEntry } from "@app/storage";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
+import { syncBrainTaskMarkdown } from "../../brain/workflows/brainFiles";
+import type { BrainTaskNode } from "../../../../../../platform/agent/common/brainTypes";
 import { piHome } from "./hostPaths";
 
 export interface TaskServiceEntry {
   id: string;
   content: string;
   status: string;
+  blockedBy?: string[];
   createdAt: string;
   updatedAt: string;
   order: number;
 }
 
 export class TaskService {
+  private readonly blockedByBySession = new Map<string, Map<string, string[]>>();
+
   constructor(private readonly catalog: TaskCatalog) {}
 
   async list(sessionId: string): Promise<TaskServiceEntry[]> {
-    return await this.catalog.list(sessionId);
+    const entries = await this.catalog.list(sessionId);
+    const deps = this.blockedByBySession.get(sessionId);
+    if (!deps || deps.size === 0) return entries;
+    return entries.map((entry) => {
+      const blockedBy = deps.get(entry.id);
+      return blockedBy && blockedBy.length > 0 ? { ...entry, blockedBy } : entry;
+    });
+  }
+
+  private syncTaskMarkdown(sessionId: string, entries: readonly TaskCatalogEntry[]): void {
+    const deps = this.blockedByBySession.get(sessionId);
+    const nodes: BrainTaskNode[] = entries.map((entry) => ({
+      id: entry.id,
+      content: entry.content,
+      activeForm: entry.content,
+      status:
+        entry.status === "completed"
+          ? "completed"
+          : entry.status === "in_progress"
+            ? "in_progress"
+            : "pending",
+      blockedBy: deps?.get(entry.id) ?? [],
+    }));
+    syncBrainTaskMarkdown(sessionId, nodes);
   }
 
   async add(sessionId: string, content: string): Promise<{ id: string }> {
@@ -37,7 +65,9 @@ export class TaskService {
       updatedAt: now,
       order: existing.length,
     };
-    await this.catalog.replace(sessionId, [...existing, entry]);
+    const next = [...existing, entry];
+    await this.catalog.replace(sessionId, next);
+    this.syncTaskMarkdown(sessionId, next);
     return { id };
   }
 
@@ -58,6 +88,7 @@ export class TaskService {
     const next = [...existing];
     next[idx] = updated;
     await this.catalog.replace(sessionId, next);
+    this.syncTaskMarkdown(sessionId, next);
     return { id: target.id };
   }
 
@@ -66,6 +97,7 @@ export class TaskService {
     const next = existing.filter((entry) => entry.id !== taskId);
     if (next.length !== existing.length) {
       await this.catalog.replace(sessionId, next);
+      this.syncTaskMarkdown(sessionId, next);
     }
   }
 
@@ -75,15 +107,18 @@ export class TaskService {
     const remaining = existing.filter((entry) => entry.status !== "completed");
     if (remaining.length !== existing.length) {
       await this.catalog.replace(sessionId, remaining);
+      this.syncTaskMarkdown(sessionId, remaining);
     }
   }
 
   async syncFromWorkflow(
     sessionId: string,
-    tasks: ReadonlyArray<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown }>,
+    tasks: ReadonlyArray<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown; blockedBy?: unknown }>,
   ): Promise<void> {
     const now = new Date().toISOString();
+    const depMap = new Map<string, string[]>();
     const mapped: TaskCatalogEntry[] = tasks.map((t, index) => {
+      const id = String(t.id ?? `task-${index + 1}`);
       const rawStatus = String(t.status ?? "pending");
       const normalizedStatus =
         rawStatus === "done" || rawStatus === "completed"
@@ -91,8 +126,10 @@ export class TaskService {
           : rawStatus === "inProgress" || rawStatus === "in_progress"
             ? "in_progress"
             : "pending";
+      const deps = Array.isArray(t.blockedBy) ? t.blockedBy.map(String).filter(Boolean) : [];
+      if (deps.length > 0) depMap.set(id, deps);
       return {
-        id: String(t.id ?? `task-${index + 1}`),
+        id,
         content: String(t.title ?? t.content ?? ""),
         status: normalizedStatus,
         createdAt: now,
@@ -100,6 +137,8 @@ export class TaskService {
         order: index,
       };
     });
+    if (depMap.size > 0) this.blockedByBySession.set(sessionId, depMap);
+    else this.blockedByBySession.delete(sessionId);
     await this.catalog.replace(sessionId, mapped);
   }
 }
@@ -122,7 +161,7 @@ export function resetSharedTaskServiceForTests(): void {
 
 export async function syncSessionTasksFromTool(
   sessionId: string,
-  tasks: ReadonlyArray<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown }>,
+  tasks: ReadonlyArray<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown; blockedBy?: unknown }>,
 ): Promise<void> {
   await getSharedTaskService().syncFromWorkflow(sessionId, tasks);
 }

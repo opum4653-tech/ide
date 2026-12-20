@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FolderOpen, RefreshCw, Trash2 } from "lucide-react";
-import { Button } from "@app/ui-primitives";
+import { Button, Switch } from "@app/ui-primitives";
 import { invoke } from "@app/platform/electron-api";
 import {
   worktreesList,
@@ -16,6 +16,7 @@ import {
   type ManagedWorktreesSummary,
 } from "@app/ui-contract/pi-client";
 import { setToast } from "@app/ui-state/toast-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 interface AgentsWorktreesCardProps {
   config: AgentRuntimeConfig;
@@ -32,6 +33,7 @@ function formatMb(bytes: number): string {
 export function AgentsWorktreesCard({ config, onUpdateConfig }: AgentsWorktreesCardProps) {
   const [summary, setSummary] = useState<ManagedWorktreesSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  const gitVersion = useLiveStatusStore((s) => s.gitVersion);
 
   const loadWorktrees = useCallback(async () => {
     setBusy(true);
@@ -47,7 +49,7 @@ export function AgentsWorktreesCard({ config, onUpdateConfig }: AgentsWorktreesC
 
   useEffect(() => {
     void loadWorktrees();
-  }, [loadWorktrees]);
+  }, [loadWorktrees, gitVersion]);
 
   const handlePrune = async () => {
     setBusy(true);
@@ -164,16 +166,11 @@ export function AgentsWorktreesCard({ config, onUpdateConfig }: AgentsWorktreesC
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.autoPruneWorktrees}
+            <Switch
+              checked={config.autoPruneWorktrees}
               aria-label="Auto-Prune Completed Swarm Worktrees"
-              className={"settings-switch" + (config.autoPruneWorktrees ? " settings-switch--on" : "")}
-              onClick={() => onUpdateConfig({ autoPruneWorktrees: !config.autoPruneWorktrees })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => onUpdateConfig({ autoPruneWorktrees: checked })}
+            />
           </div>
         </div>
       </div>

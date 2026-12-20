@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { X } from "lucide-react";
 import { localize } from "@app/nls";
 import { ModalShell } from "./ModalShell";
 
@@ -26,22 +27,19 @@ export function ProjectInputDialog({
 }) {
   const [value, setValue] = useState(initialValue);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Enter" && !event.isComposing && value.trim()) {
-        const el = event.target as HTMLElement | null;
-        if (el?.closest("button, a, [role='button']")) return;
-        event.preventDefault();
-        onConfirm(value.trim());
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onConfirm, value]);
-
   return (
     <ModalShell open={true} size="sm" role="dialog" ariaLabel={title} onClose={onCancel}>
-      <div className="monaco-dialog-box" data-testid="project-input-dialog">
+      <div
+        className="monaco-dialog-box"
+        data-testid="project-input-dialog"
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || !value.trim()) return;
+          const el = event.target as HTMLElement | null;
+          if (el?.closest("button, a, [role='button']")) return;
+          event.preventDefault();
+          onConfirm(value.trim());
+        }}
+      >
         <div className="dialog-toolbar-row">
           <button
             type="button"
@@ -49,10 +47,7 @@ export function ProjectInputDialog({
             onClick={onCancel}
             aria-label={localize("common.close", "Close")}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6 L18 18" />
-              <path d="M18 6 L6 18" />
-            </svg>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -113,10 +108,7 @@ export function ProjectConfirmDialog({
             onClick={onCancel}
             aria-label={localize("common.close", "Close")}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6 L18 18" />
-              <path d="M18 6 L6 18" />
-            </svg>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

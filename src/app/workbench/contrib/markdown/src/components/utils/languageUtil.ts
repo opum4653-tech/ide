@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import path from "path-browserify";
+
 const FILE_NAME_TO_LANG: Record<string, string> = {
   dockerfile: "dockerfile",
   makefile: "makefile",
@@ -210,11 +212,11 @@ export function resolveLanguageIconSpec(language?: string): LanguageIconSpec {
 export const LanguageUtil = {
   getLanguageByFilename(filename = ""): string {
     if (!filename) return "plaintext";
-    const basename = filename.split(/[\\/]/).pop() || filename;
-    const lowerBasename = basename.toLowerCase();
+    const base = path.basename(filename.replace(/\\/g, "/")) || filename;
+    const lowerBasename = base.toLowerCase();
     if (FILE_NAME_TO_LANG[lowerBasename]) return FILE_NAME_TO_LANG[lowerBasename];
-    const ext = basename.split(".").pop();
-    if (ext && ext !== basename) {
+    const ext = path.extname(base).slice(1);
+    if (ext) {
       const langByExt = EXT_TO_LANG[ext.toLowerCase()];
       if (langByExt) return langByExt;
     }

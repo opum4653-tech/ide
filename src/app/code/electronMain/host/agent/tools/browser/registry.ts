@@ -6,14 +6,14 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { registerGuardedTool } from "../toolSafety";
-import { dispatchBrowserToolAction } from "../../../../browser/ipc";
+import { dispatchBrowserActionViaBridge } from "../../../../agentSlot/workerBridge";
 import { BROWSER_TOOL_SPECS } from "./schemas";
 
 export type BrowserToolDispatcher = (actionName: string, params: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
 export function registerUnifiedBrowserTools(
   pi: ExtensionAPI,
-  dispatcher: BrowserToolDispatcher = dispatchBrowserToolAction,
+  dispatcher: BrowserToolDispatcher = dispatchBrowserActionViaBridge,
 ): void {
   for (const spec of BROWSER_TOOL_SPECS) {
     registerGuardedTool(pi, {

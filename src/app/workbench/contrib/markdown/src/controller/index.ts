@@ -8,6 +8,8 @@ export { MarkdownInlineCode } from "../components/MarkdownInlineCode";
 export { MarkdownPre } from "../components/MarkdownPre";
 export { MarkdownCards, parseMarkdownCardsPayload } from "../components/MarkdownCards";
 export type { MarkdownCardItem, MarkdownCardGroup, MarkdownCardsPayload } from "../components/MarkdownCards";
+export { MarkdownWidget, MarkdownEmbedFrame } from "../components/MarkdownWidget";
+export type { MarkdownWidgetProps } from "../components/MarkdownWidget";
 export { MarkdownPreMermaid } from "../components/MarkdownPreMermaid";
 export { CodeBlockActions } from "../components/CodeBlockActions";
 export type { MarkdownProps } from "../components/Markdown";
@@ -19,7 +21,12 @@ export type {
   CodeBlockAction,
 } from "./types";
 export { preprocessMarkdown } from "./preprocess";
-export { extractClosedMermaidContents, splitStreamingMarkdownBlocks } from "./streamingBlocks";
+export {
+  extractClosedFencedContents,
+  extractClosedMermaidContents,
+  extractClosedWidgetContents,
+  splitStreamingMarkdownBlocks,
+} from "./streamingBlocks";
 export {
   LanguageUtil,
   formatLanguageDisplayName,

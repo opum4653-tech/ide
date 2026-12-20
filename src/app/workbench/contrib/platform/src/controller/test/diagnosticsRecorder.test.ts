@@ -9,6 +9,7 @@ import { installRendererDiagnosticWatchdogs } from "../diagnosticsRecorder";
 describe("installRendererDiagnosticWatchdogs", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 

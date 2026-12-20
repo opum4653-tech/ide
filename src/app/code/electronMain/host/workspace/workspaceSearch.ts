@@ -5,10 +5,11 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { performance } from "node:perf_hooks";
+import ignore from "ignore";
 import { getAgentRuntimeConfig } from "../agent/mainAgent/core/agentRuntimeConfig";
 
 const SENSITIVE_FILE_RE = /(?:^|\/)(\.env(?:\.[^/]+)?|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|keystore))$/iu;
@@ -39,7 +40,7 @@ export interface WorkspaceSearchOptions {
   kinds?: ReadonlyArray<WorkspaceSearchHit["kind"]>;
 }
 
-const DEFAULT_IGNORED = new Set([
+const BASE_IGNORES = [
   "node_modules",
   ".git",
   "dist",
@@ -52,7 +53,21 @@ const DEFAULT_IGNORED = new Set([
   ".moon",
   ".worktrees",
   "__snapshots__",
-]);
+];
+
+function createWorkspaceIgnoreFilter(cwd: string) {
+  const ig = ignore().add(BASE_IGNORES);
+  try {
+    const gitignorePath = join(cwd, ".gitignore");
+    if (existsSync(gitignorePath)) {
+      const content = statSync(gitignorePath).size < 256_000 ? readFileSync(gitignorePath, "utf8") : "";
+      if (content) ig.add(content);
+    }
+  } catch {
+    // ignore unreadable .gitignore
+  }
+  return ig;
+}
 
 function isBinaryPath(path: string): boolean {
   const lower = path.toLowerCase();
@@ -204,12 +219,12 @@ function scoreAndFilter(
   kinds?: ReadonlyArray<WorkspaceSearchHit["kind"]>,
 ): WorkspaceSearchHit[] {
   const lower = q.toLowerCase();
+  const ig = createWorkspaceIgnoreFilter(cwd);
   const hits: WorkspaceSearchHit[] = [];
   for (const abs of paths) {
     const normalized = resolve(cwd, abs).replace(/\\/g, "/");
     const rel = relative(cwd, normalized).replace(/\\/g, "/");
-    if (rel.startsWith("..")) continue;
-    if (DEFAULT_IGNORED.has(rel.split("/")[0] ?? "")) continue;
+    if (!rel || rel.startsWith("..") || ig.ignores(rel)) continue;
     const fileName = rel.split("/").pop() ?? rel;
     const score = scoreMatch(fileName, rel, lower);
     if (score <= 0) continue;
@@ -253,11 +268,13 @@ async function listTopLevel(
   start: number,
 ): Promise<{ hits: WorkspaceSearchHit[]; duration_ms: number; source: "walk" }> {
   const hits: WorkspaceSearchHit[] = [];
+  const ig = createWorkspaceIgnoreFilter(cwd);
   try {
     const entries = (await readdir(cwd, { withFileTypes: true })) as unknown as ReadonlyArray<{ name: string; isDirectory(): boolean; isFile(): boolean }>;
     for (const entry of entries) {
-      if (DEFAULT_IGNORED.has(entry.name)) continue;
       if (entry.name.startsWith(".")) continue;
+      const probe = entry.isDirectory() ? `${entry.name}/` : entry.name;
+      if (ig.ignores(probe)) continue;
       const abs = join(cwd, entry.name);
       hits.push({
         kind: entry.isDirectory() ? "folder" : "file",
@@ -282,6 +299,7 @@ async function walkAndFilter(
   kinds?: ReadonlyArray<WorkspaceSearchHit["kind"]>,
 ): Promise<WorkspaceSearchHit[]> {
   const out: WorkspaceSearchHit[] = [];
+  const ig = createWorkspaceIgnoreFilter(cwd);
   const deadline = Date.now() + timeoutMs;
   const lower = q.toLowerCase();
   const stack: string[] = [cwd];
@@ -296,9 +314,9 @@ async function walkAndFilter(
     }
     for (const entry of entries) {
       if (out.length >= limit) break;
-      if (DEFAULT_IGNORED.has(entry.name)) continue;
       const abs = join(dir, entry.name);
       const rel = relative(cwd, abs).replace(/\\/g, "/");
+      if (!rel || ig.ignores(entry.isDirectory() ? `${rel}/` : rel)) continue;
       if (entry.isDirectory()) {
         stack.push(abs);
         if (rel.toLowerCase().includes(lower) && (!kinds || kinds.includes("folder"))) {

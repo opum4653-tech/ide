@@ -6,12 +6,13 @@
  *  Copyright (c) 2025 ByteDance Ltd. and/or its affiliates — MIT License.
  *--------------------------------------------------------------------------------------------*/
 
+import { LRUCache } from "lru-cache";
 import type { BrainProcessor, ProcessOutputStepArgs } from "./processorTypes";
 
 const MAX_TRACKED_THREADS = 256;
 
 export function createFinishRecoveryProcessor(): BrainProcessor {
-  const lengthRetriesByThread = new Map<string, number>();
+  const lengthRetriesByThread = new LRUCache<string, number>({ max: MAX_TRACKED_THREADS });
   return {
     id: "brain-finish-recovery",
     name: "Finish Reason Length & Safety Recovery",
@@ -26,10 +27,6 @@ export function createFinishRecoveryProcessor(): BrainProcessor {
       if (stopReason === "length" || stopReason === "max_tokens") {
         const prev = lengthRetriesByThread.get(threadKey) ?? 0;
         if (prev < 2) {
-          if (lengthRetriesByThread.size >= MAX_TRACKED_THREADS && !lengthRetriesByThread.has(threadKey)) {
-            const oldest = lengthRetriesByThread.keys().next().value;
-            if (oldest !== undefined) lengthRetriesByThread.delete(oldest);
-          }
           const next = prev + 1;
           lengthRetriesByThread.set(threadKey, next);
           args.abort(

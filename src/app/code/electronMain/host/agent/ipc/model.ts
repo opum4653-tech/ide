@@ -5,12 +5,18 @@
 
 import { ipcMain } from "electron";
 
+import { slotManager } from "../../../agentSlot/slotManager";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
+
+function isSlotDisabled(): boolean {
+  return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
+}
 
 export function registerModelIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
 
   ipcMain.handle("agent:current-model", async () => {
+    if (isSlotDisabled()) return null;
     await ensureAgentHost();
     const model = agentHost.getModel();
 
@@ -20,6 +26,7 @@ export function registerModelIpc(deps: AgentHostIpcDeps): void {
     return placeholder ? null : model;
   });
   ipcMain.handle("agent:thinking-levels", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.getAvailableThinkingLevels();
   });

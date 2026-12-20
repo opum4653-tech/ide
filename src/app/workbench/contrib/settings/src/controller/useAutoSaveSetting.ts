@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import debounce from "lodash/debounce";
 
 export type AutoSaveStatus = "idle" | "saving" | "saved";
 
@@ -37,7 +38,6 @@ export function useAutoSaveSetting<T>({
   const [status, setStatus] = useState<AutoSaveStatus>("idle");
   const dirtyRef = useRef(false);
   const draftRef = useRef<T>(externalValue);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSaveRef = useRef(onSave);
   const shouldSaveRef = useRef(shouldSave);
   onSaveRef.current = onSave;
@@ -50,15 +50,7 @@ export function useAutoSaveSetting<T>({
     }
   }, [externalValue]);
 
-  const clearPendingTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
   const flush = useCallback(async () => {
-    clearPendingTimer();
     if (!dirtyRef.current) return;
     const candidate = draftRef.current;
     dirtyRef.current = false;
@@ -72,37 +64,40 @@ export function useAutoSaveSetting<T>({
     } catch {
       setStatus("idle");
     }
-  }, [clearPendingTimer]);
+  }, []);
+
+  const debouncedFlush = useMemo(() => debounce(() => { void flush(); }, delayMs), [flush, delayMs]);
+
+  useEffect(() => () => debouncedFlush.cancel(), [debouncedFlush]);
 
   const onChange = useCallback(
     (next: T) => {
       setDraft(next);
       draftRef.current = next;
       dirtyRef.current = true;
-      clearPendingTimer();
-      timerRef.current = setTimeout(() => {
-        void flush();
-      }, delayMs);
+      debouncedFlush();
     },
-    [clearPendingTimer, delayMs, flush],
+    [debouncedFlush],
   );
 
   const onBlur = useCallback(() => {
+    debouncedFlush.cancel();
     void flush();
-  }, [flush]);
+  }, [debouncedFlush, flush]);
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
       if (event.key === "Enter" && !event.shiftKey) {
+        debouncedFlush.cancel();
         void flush();
       }
     },
-    [flush],
+    [debouncedFlush, flush],
   );
 
   useEffect(() => {
     return () => {
-      clearPendingTimer();
+      debouncedFlush.cancel();
       if (dirtyRef.current) {
         const candidate = draftRef.current;
         dirtyRef.current = false;
@@ -111,7 +106,7 @@ export function useAutoSaveSetting<T>({
         }
       }
     };
-  }, [clearPendingTimer]);
+  }, [debouncedFlush]);
 
   return { value: draft, status, onChange, onBlur, onKeyDown };
 }

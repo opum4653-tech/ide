@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSessionStore } from "@app/ui-state/session-store";
 
 import { invoke } from "@app/platform/electron-api";
 import { useLocale } from "@app/ui-locale/client";
@@ -44,6 +45,7 @@ export function ArtifactHistory({ sessionId, path, onToast, onRestored }: Artifa
   const [diff, setDiff] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const artifactVersion = useSessionStore((s) => s.artifactVersion);
 
   const load = useCallback(async () => {
     if (!sessionId || !path) {
@@ -65,7 +67,7 @@ export function ArtifactHistory({ sessionId, path, onToast, onRestored }: Artifa
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, artifactVersion]);
 
   const previewDiff = useCallback(
     async (version: ArtifactVersion) => {

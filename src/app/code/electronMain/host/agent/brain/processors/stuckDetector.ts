@@ -145,7 +145,7 @@ export function analyzeStuckSteps(
       mode: "repeating_error",
       reason: "The agent hit the exact same tool/execution error 3 times across recent steps.",
       guidance:
-        "The same error has repeated 3 times. Inspect the root cause in source/config (`astTypecheck`, `read` full context, or `taskCheck`) instead of retrying the failing command verbatim.",
+        "The same error has repeated 3 times. Inspect the root cause in source/config (`astTypecheck`, `read` full context, or `taskManage(action=\"check\")`) instead of retrying the failing command verbatim.",
     };
   }
 
@@ -160,7 +160,7 @@ export function analyzeStuckSteps(
         mode: "alternation_oscillation",
         reason: `Agent is oscillating in an A <-> B loop (${a.split(":")[0]} <-> ${b.split(":")[0]}).`,
         guidance:
-          "Alternation loop detected between two repeating actions. Re-evaluate the objective via `taskCheck` and choose a direct fix rather than toggling back and forth.",
+          "Alternation loop detected between two repeating actions. Re-evaluate the objective via `taskManage(action=\"check\")` and choose a direct fix rather than toggling back and forth.",
       };
     }
   }
@@ -241,10 +241,10 @@ export function createStuckDetectorProcessor(deps: StuckDetectorDependencies = {
               : typeof m.content === "string"
                 ? m.content
                 : "";
-            if (CONTEXT_OVERFLOW_RE.test(rawText)) {
-              lastStep.overflowError = true;
-            }
             if (m.isError) {
+              if (CONTEXT_OVERFLOW_RE.test(rawText)) {
+                lastStep.overflowError = true;
+              }
               const errSig = normalizeErrorSignature(rawText);
               if (errSig) lastStep.errorSignatures.push(errSig);
             }
@@ -259,7 +259,7 @@ export function createStuckDetectorProcessor(deps: StuckDetectorDependencies = {
       const errMsg = typeof assistantRec?.errorMessage === "string" ? assistantRec.errorMessage : "";
       const assistantText = extractAssistantText(args.assistantMessage);
       const actionSignatures = extractToolActionSignatures(args.assistantMessage);
-      const overflowError = CONTEXT_OVERFLOW_RE.test(errMsg) || CONTEXT_OVERFLOW_RE.test(assistantText);
+      const overflowError = Boolean(errMsg) && CONTEXT_OVERFLOW_RE.test(errMsg);
       const errorSignatures = errMsg ? [normalizeErrorSignature(errMsg)].filter(Boolean) : [];
 
       history.steps.push({

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { LinkifyIt } from "linkify-it";
+import { SKIP, visitParents } from "unist-util-visit-parents";
 import type { Root, Parents, PhrasingContent } from "mdast";
 
 type LinkifyInstance = LinkifyIt;
@@ -84,30 +85,23 @@ export function remarkLinkifyIt(options: Options = {}) {
     return index + replacement.length;
   };
 
-  const visitChildren = (parent: Parents, ancestors: Parents[]) => {
-    for (let index = 0; index < parent.children.length; index++) {
-      const child = parent.children[index] as {
-        type: string;
-        value?: string;
-        children?: unknown[];
-      };
-      if (
-        (child.type === "text" || child.type === "inlineCode") &&
-        !hasLinkAncestor(ancestors)
-      ) {
-        const nextIndex = processNode(child, index, parent);
-        if (nextIndex !== undefined) {
-          index = nextIndex - 1;
-          continue;
-        }
+  const visitChildren = (tree: Root) => {
+    visitParents(tree, ["text", "inlineCode"], (node, ancestors) => {
+      if (hasLinkAncestor(ancestors as Parents[])) return SKIP;
+      const parent = ancestors[ancestors.length - 1] as Parents | undefined;
+      if (!parent || !("children" in parent)) return undefined;
+      const children = parent.children as unknown[];
+      const index = children.indexOf(node);
+      if (index === -1) return undefined;
+      const nextIndex = processNode(node as { type: string; value?: string }, index, parent);
+      if (nextIndex !== undefined) {
+        return [SKIP, nextIndex];
       }
-      if ("children" in child && Array.isArray(child.children)) {
-        visitChildren(child as unknown as Parents, [...ancestors, child as unknown as Parents]);
-      }
-    }
+      return undefined;
+    });
   };
 
   return (tree: Root) => {
-    visitChildren(tree, []);
+    visitChildren(tree);
   };
 }

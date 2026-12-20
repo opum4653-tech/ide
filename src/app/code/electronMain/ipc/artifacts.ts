@@ -5,12 +5,12 @@
 
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
+import { createPatch } from "diff";
 
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString } from "./validation";
-import { listFileSnapshots, restoreFileSnapshots, type FileSnapshot } from "../host/agent/sessions/rewindSnapshot";
-
-import { state as agentHostState } from "../host/agent/mainAgent/agentHost";
+import { listFileSnapshots, type FileSnapshot } from "../host/agent/sessions/rewindSnapshot";
+import { agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 
 export interface ArtifactIndexEntry {
   path: string;
@@ -82,6 +82,21 @@ export function registerArtifactsIpc(): void {
     const input = recordValue(args, "artifacts:restore payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
     const promptId = requiredString(input.promptId, "promptId");
+    await ensureAgentHostLoaded();
+    const hostWithRestore = agentHost as typeof agentHost & {
+      restorePromptSnapshots?: (sid: string, pid: string) => Promise<{ ok: boolean; restored?: number }>;
+    };
+    if (typeof hostWithRestore.restorePromptSnapshots === "function") {
+      const result = await hostWithRestore.restorePromptSnapshots(sessionId, promptId);
+      return { ...result };
+    }
+    const { state: agentHostState, restoreFileSnapshots } = await (async () => {
+      const [{ state }, { restoreFileSnapshots: restoreFn }] = await Promise.all([
+        import("../host/agent/mainAgent/agentHost"),
+        import("../host/agent/sessions/rewindSnapshot"),
+      ]);
+      return { state, restoreFileSnapshots: restoreFn };
+    })();
     const result = await restoreFileSnapshots(agentHostState, sessionId, promptId);
     return { ...result };
   });
@@ -92,8 +107,40 @@ export function registerArtifactsIpc(): void {
     const snapshotContent = typeof input.content === "string" ? input.content : null;
     const before = snapshotContent ?? "";
     const after = await readCurrent(path);
-    const patch = buildUnified(path, before, after);
+    const patch = createPatch(path, before, after, `a/${path}`, `b/${path}`);
     return { path, patch };
+  });
+
+  wrapIpcHandler("artifacts:brain-list", async (_e, args: unknown) => {
+    const input = recordValue(args, "artifacts:brain-list payload");
+    const sessionId = requiredString(input.sessionId, "sessionId");
+    const { listBrainArtifacts } = await import("./brainArtifacts");
+    return listBrainArtifacts(sessionId);
+  });
+
+  wrapIpcHandler("artifacts:brain-read", async (_e, args: unknown) => {
+    const input = recordValue(args, "artifacts:brain-read payload");
+    const path = requiredString(input.path, "path");
+    const sessionId = typeof input.sessionId === "string" ? input.sessionId : undefined;
+    const { readBrainArtifact } = await import("./brainArtifacts");
+    return readBrainArtifact(path, sessionId);
+  });
+
+  wrapIpcHandler("artifacts:brain-save", async (_e, args: unknown) => {
+    const input = recordValue(args, "artifacts:brain-save payload");
+    const path = requiredString(input.path, "path");
+    const content = typeof input.content === "string" ? input.content : "";
+    const sessionId = typeof input.sessionId === "string" ? input.sessionId : undefined;
+    const { saveBrainArtifact } = await import("./brainArtifacts");
+    return saveBrainArtifact(path, content, sessionId);
+  });
+
+  wrapIpcHandler("secrets:submit", async (_e, args: unknown) => {
+    const input = recordValue(args, "secrets:submit payload");
+    const key = requiredString(input.key, "key");
+    const value = requiredString(input.value, "value");
+    const { saveVaultSecret } = await import("./sessionSecrets");
+    return saveVaultSecret(key, value);
   });
 }
 
@@ -107,36 +154,4 @@ async function readCurrent(path: string, cwd?: string): Promise<string> {
   } catch {
     return "";
   }
-}
-
-function buildUnified(path: string, before: string, after: string): string {
-  const beforeLines = before.split("\n");
-  const afterLines = after.split("\n");
-  const beforeSet = new Map<string, number>();
-  beforeLines.forEach((line, index) => {
-    const count = beforeSet.get(line) ?? 0;
-    beforeSet.set(line, count + 1);
-  });
-  const removed = beforeLines.filter((line) => {
-    const count = beforeSet.get(line) ?? 0;
-    if (count > 0) {
-      beforeSet.set(line, count - 1);
-      return false;
-    }
-    return true;
-  });
-  const afterSet = new Map<string, number>();
-  afterLines.forEach((line) => afterSet.set(line, (afterSet.get(line) ?? 0) + 1));
-  const added = afterLines.filter((line) => {
-    const count = afterSet.get(line) ?? 0;
-    if (count > 0) {
-      afterSet.set(line, count - 1);
-      return false;
-    }
-    return true;
-  });
-  const lines = [`--- a/${path}`, `+++ b/${path}`, `@@ -1,${beforeLines.length} +1,${afterLines.length} @@`];
-  for (const line of removed) lines.push(`-${line}`);
-  for (const line of added) lines.push(`+${line}`);
-  return `${lines.join("\n")}\n`;
 }

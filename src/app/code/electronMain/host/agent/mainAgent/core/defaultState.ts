@@ -53,8 +53,6 @@ export function createDefaultAgentHostState(): AgentHostState {
     activePluginTransactions: new Map(),
     rendererPluginManifestCache: null,
     userExtensionResult: null,
-    dshCoreExtensionResult: null,
-    dshCoreExtensionPathsOverride: [],
     profileOptions: null,
     profileBundle: null,
     activePluginProfile: null,

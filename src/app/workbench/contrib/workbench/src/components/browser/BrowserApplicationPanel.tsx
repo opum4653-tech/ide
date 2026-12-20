@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Clock, Cookie, Database, Eraser, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Tooltip } from "@app/ui-primitives";
 import { browserRpc, type BrowserApplicationData } from "../../controller/browserController";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 interface BrowserApplicationPanelProps {
   tabId: string;
@@ -17,6 +18,7 @@ export function BrowserApplicationPanel({ tabId }: BrowserApplicationPanelProps)
   const [data, setData] = useState<BrowserApplicationData | null>(null);
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
+  const browserAppVersion = useLiveStatusStore((s) => s.browserAppVersion);
 
   const refresh = useCallback(() => {
     if (!tabId) return;
@@ -25,7 +27,7 @@ export function BrowserApplicationPanel({ tabId }: BrowserApplicationPanelProps)
 
   useEffect(() => {
     refresh();
-  }, [refresh]);
+  }, [refresh, browserAppVersion]);
 
   const handleSetStorage = async () => {
     const key = newKey.trim();

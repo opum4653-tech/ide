@@ -8,6 +8,21 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
 import { casdoorResources } from "../../../casdoor/casdoorResources";
+import {
+  createWorkerCasdoorAuthAdapter,
+  createWorkerCasdoorResourcesAdapter,
+  getWorkerMainBridge,
+} from "../../../agentSlot/workerBridge";
+
+function resolveCatalogAuth() {
+  const bridge = getWorkerMainBridge();
+  return bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth;
+}
+
+function resolveCatalogResources(): typeof casdoorResources {
+  const bridge = getWorkerMainBridge();
+  return bridge ? (createWorkerCasdoorResourcesAdapter(bridge) as unknown as typeof casdoorResources) : casdoorResources;
+}
 import type { AgentHostState } from "../mainAgent/core/stateShape";
 import { inferModelCompatHints, inferModelReasoningCapability } from "../context/modelReasoning";
 import { SERVER_PROVIDER_ID, invalidateProviderCatalogCache } from "./modelPolicy";
@@ -80,7 +95,7 @@ export function installServerCatalog(deps: { state: AgentHostState; piHome: () =
   if (deps.state) hostState = deps.state;
   if (deps.piHome) hostPiHome = deps.piHome;
   detachAuthListener?.();
-  detachAuthListener = casdoorAuth.onStatusChange((kind) => {
+  detachAuthListener = resolveCatalogAuth().onStatusChange((kind) => {
     const runtime = hostState?.modelRuntime ?? null;
     if (kind === "logout" || kind === "session-invalidated" || kind === "member-revoked") {
       if (!serverCatalogEndpoint()) {
@@ -113,7 +128,7 @@ function serverCatalogEndpoint(): string | undefined {
 
 export function isServerCatalogConfigured(): boolean {
   if (serverCatalogEndpoint()) return true;
-  const authStatus = casdoorAuth.status();
+  const authStatus = resolveCatalogAuth().status();
   return Boolean(authStatus.config.configured && process.env.APP_CASDOOR_RESOURCE_API_URL?.trim());
 }
 
@@ -203,7 +218,7 @@ export function registerServerCatalogOnRuntime(
 ): void {
   if (!runtime || !snapshot || snapshot.models.length === 0 || !snapshot.baseUrl) return;
   invalidateProviderCatalogCache();
-  const accessToken = casdoorAuth.getAccessToken();
+  const accessToken = resolveCatalogAuth().getAccessToken();
   runtime.registerProvider(SERVER_PROVIDER_ID, {
     baseUrl: snapshot.baseUrl,
     apiKey: accessToken || "app-session",
@@ -263,7 +278,7 @@ export async function syncServerModelsCatalog(
 
   if (!endpoint) {
     try {
-      const commercial = await casdoorResources.getCommercialModelCatalog();
+      const commercial = await resolveCatalogResources().getCommercialModelCatalog();
       if ("configured" in commercial) {
         const cached = await hydrateCachedServerCatalog(runtime);
         if (cached) {
@@ -328,7 +343,7 @@ export async function syncServerModelsCatalog(
   }
 
   try {
-    const token = casdoorAuth.getAccessToken();
+    const token = resolveCatalogAuth().getAccessToken();
     const headers: Record<string, string> = {
       Accept: "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

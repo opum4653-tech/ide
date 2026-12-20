@@ -6,6 +6,7 @@
 import {
   ArrowLeft,
   CheckSquare,
+  ChevronRight,
   Code2,
   FileDiff,
   FolderTree,
@@ -174,18 +175,30 @@ export function RightSidebar({
 
             {activeTool === null ? (
               <div className="app__right-sidebar-tools">
-                <div className="app__activitybar-actions" role="toolbar" aria-label="Workspace tools">
+                <div className="app__activitybar-actions" role="list" aria-label="Workspace tools">
                   {RIGHT_TOOL_LIST.map(({ id, label, title }) => (
                     <button
                       key={id}
                       type="button"
+                      role="listitem"
                       className="app__activitybar-action"
                       aria-label={label}
                       title={title}
                       onClick={() => handleSelectTool(id)}
                     >
-                      {TOOL_ICONS[id]}
-                      <span className="app__activitybar-label">{label}</span>
+                      <span className="app__activitybar-icon" aria-hidden="true">
+                        {TOOL_ICONS[id]}
+                      </span>
+                      <span className="app__activitybar-text">
+                        <span className="app__activitybar-label">{label}</span>
+                        <span className="app__activitybar-desc">{title}</span>
+                      </span>
+                      <ChevronRight
+                        size={14}
+                        strokeWidth={1.75}
+                        className="app__activitybar-chevron"
+                        aria-hidden="true"
+                      />
                     </button>
                   ))}
                 </div>

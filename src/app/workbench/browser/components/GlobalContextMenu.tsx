@@ -4,15 +4,46 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
-
+import * as RadixDropdownMenu from "@radix-ui/react-dropdown-menu";
 import { invoke } from "@app/platform/electron-api";
+
+type CapturedTarget =
+  | {
+      kind: "input";
+      el: HTMLInputElement | HTMLTextAreaElement;
+      start: number;
+      end: number;
+    }
+  | {
+      kind: "contenteditable";
+      el: HTMLElement;
+      range: Range | null;
+      selectedText: string;
+    }
+  | {
+      kind: "readonly";
+      containerEl: HTMLElement | null;
+      selectedText: string;
+      messageText: string;
+    };
 
 type ContextMenuState = {
   x: number;
   y: number;
-  editable: boolean;
+  mode: "editable" | "readonly";
   hasSelection: boolean;
+  canSelectAll: boolean;
+  hasMessageBlock: boolean;
 };
+
+const MOD_KEY =
+  typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/i.test(navigator.platform)
+    ? "⌘"
+    : "Ctrl+";
+
+function shortcutLabel(key: string): string {
+  return MOD_KEY === "⌘" ? `⌘${key}` : `Ctrl+${key}`;
+}
 
 function findEditableTarget(
   element: Element | null,
@@ -46,28 +77,38 @@ function findEditableTarget(
   return null;
 }
 
-function selectedText(): string {
-  const selection = window.getSelection();
-  return selection?.toString() ?? "";
+function findReadableMessageContainer(target: Element | null): HTMLElement | null {
+  if (!target) return null;
+  const match = target.closest(
+    "[data-msg-id], .msg, .turn-error-card, .chat-card__prose, .markdown-body",
+  );
+  return match instanceof HTMLElement ? match : null;
 }
 
-function selectionContainsTarget(target: Element | null): boolean {
-  if (!target) return false;
-  const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0 || selection.toString().length === 0) {
-    return false;
+function writeClipboard(text: string): void {
+  if (!text) return;
+  void invoke("clipboard:write-text", text).catch(() => {
+    void navigator.clipboard?.writeText?.(text).catch(() => undefined);
+  });
+}
+
+async function readClipboard(): Promise<string> {
+  try {
+    const viaIpc = await invoke<string>("clipboard:read-text");
+    if (typeof viaIpc === "string") return viaIpc;
+  } catch {
+    // Fallback to browser clipboard API when IPC bridge is mocked or unavailable
   }
-  return selection.containsNode(target, true);
-}
-
-function getActiveEditable(): HTMLInputElement | HTMLTextAreaElement | HTMLElement | null {
-  const active = document.activeElement;
-  return findEditableTarget(active);
+  try {
+    return (await navigator.clipboard?.readText?.()) ?? "";
+  } catch {
+    return "";
+  }
 }
 
 export function GlobalContextMenu() {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const capturedRef = useRef<CapturedTarget | null>(null);
 
   useEffect(() => {
     const openMenu = (event: MouseEvent) => {
@@ -76,129 +117,341 @@ export function GlobalContextMenu() {
       if (target?.closest("[data-app-native-context-menu], .monaco-editor")) return;
 
       const editableTarget = findEditableTarget(target);
-      const editable = Boolean(editableTarget);
-      const hasSelection = selectionContainsTarget(target);
+      const selection = window.getSelection();
+      const domSelected = selection?.toString() ?? "";
+
+      if (editableTarget instanceof HTMLInputElement || editableTarget instanceof HTMLTextAreaElement) {
+        const start = editableTarget.selectionStart ?? editableTarget.value.length;
+        const end = editableTarget.selectionEnd ?? start;
+        capturedRef.current = { kind: "input", el: editableTarget, start, end };
+        event.preventDefault();
+        setMenu({
+          x: event.clientX,
+          y: event.clientY,
+          mode: "editable",
+          hasSelection: end > start,
+          canSelectAll: editableTarget.value.length > 0,
+          hasMessageBlock: false,
+        });
+        return;
+      }
+
+      if (editableTarget) {
+        const range =
+          selection && selection.rangeCount > 0 && selection.containsNode(editableTarget, true)
+            ? selection.getRangeAt(0).cloneRange()
+            : null;
+        capturedRef.current = {
+          kind: "contenteditable",
+          el: editableTarget,
+          range,
+          selectedText: domSelected,
+        };
+        event.preventDefault();
+        setMenu({
+          x: event.clientX,
+          y: event.clientY,
+          mode: "editable",
+          hasSelection: domSelected.length > 0,
+          canSelectAll: (editableTarget.textContent ?? "").length > 0,
+          hasMessageBlock: false,
+        });
+        return;
+      }
+
+      const messageContainer = findReadableMessageContainer(target);
+      const hasDomSelection = domSelected.trim().length > 0;
+      const messageText = messageContainer?.innerText?.trim() ?? "";
 
       event.preventDefault();
-      if (!editable && !hasSelection) {
+      if (!hasDomSelection && !messageText) {
+        capturedRef.current = null;
         setMenu(null);
         return;
       }
 
+      capturedRef.current = {
+        kind: "readonly",
+        containerEl: messageContainer,
+        selectedText: domSelected,
+        messageText,
+      };
       setMenu({
-        x: Math.min(event.clientX, window.innerWidth - 220),
-        y: Math.min(event.clientY, window.innerHeight - 220),
-        editable,
-        hasSelection: selectedText().length > 0,
+        x: event.clientX,
+        y: event.clientY,
+        mode: "readonly",
+        hasSelection: hasDomSelection,
+        canSelectAll: Boolean(messageText || document.body.innerText.trim()),
+        hasMessageBlock: messageText.length > 0,
       });
     };
 
-    const closeMenu = (event: MouseEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) return;
-      setMenu(null);
-    };
-    const closeOnKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(null);
-    };
-
     document.addEventListener("contextmenu", openMenu);
-    document.addEventListener("pointerdown", closeMenu, true);
-    document.addEventListener("keydown", closeOnKey, true);
     return () => {
       document.removeEventListener("contextmenu", openMenu);
-      document.removeEventListener("pointerdown", closeMenu, true);
-      document.removeEventListener("keydown", closeOnKey, true);
     };
   }, []);
 
-  useEffect(() => {
-    if (!menu) return;
-    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-  }, [menu]);
-
   if (!menu) return null;
 
-  const runEdit = (command: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll") => {
-    setMenu(null);
-    const target = getActiveEditable();
-    if (command === "paste") {
-      void invoke<string>("clipboard:read-text")
-        .then((text) => {
-          if (!target) return;
-          if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-            const start = target.selectionStart ?? target.value.length;
-            const end = target.selectionEnd ?? start;
-            target.focus();
-            target.setRangeText(text, start, end, "end");
-            target.dispatchEvent(new Event("input", { bubbles: true }));
-          } else {
-            target.focus();
-            document.execCommand("insertText", false, text);
-          }
-        })
-        .catch(() => undefined);
-      return;
-    }
-    if (command === "copy") {
-      const text = selectedText();
-      if (text) {
-        void invoke("clipboard:write-text", text).catch(() => undefined);
+  const restoreCapturedFocus = (): CapturedTarget | null => {
+    const captured = capturedRef.current;
+    if (!captured) return null;
+    if (captured.kind === "input") {
+      captured.el.focus({ preventScroll: true });
+      try {
+        captured.el.setSelectionRange(captured.start, captured.end);
+      } catch {
+        // Some input types may reject setSelectionRange; ignore safely.
+      }
+    } else if (captured.kind === "contenteditable") {
+      captured.el.focus({ preventScroll: true });
+      if (captured.range) {
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(captured.range);
       }
     }
-    target?.focus();
-    try {
-      document.execCommand(command);
-    } catch {
-      // The browser owns unavailable edit commands; keep the menu action non-destructive.
-    }
+    return captured;
   };
 
-  const selectAll = () => {
+  const replaceInputSelection = (
+    el: HTMLInputElement | HTMLTextAreaElement,
+    start: number,
+    end: number,
+    text: string,
+  ) => {
+    el.focus({ preventScroll: true });
+    el.setRangeText(text, start, end, "end");
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: text.length > 0 ? "insertFromPaste" : "deleteContentBackward", data: text || null }));
+  };
+
+  const runEditableCommand = (command: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll") => {
     setMenu(null);
-    const target = getActiveEditable();
-    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-      target.focus();
-      target.select();
-    } else if (target?.isContentEditable) {
-      target.focus();
+    const captured = restoreCapturedFocus();
+    if (!captured) return;
+
+    if (command === "paste") {
+      void readClipboard().then((text) => {
+        if (typeof text !== "string" || text.length === 0) return;
+        if (captured.kind === "input") {
+          replaceInputSelection(captured.el, captured.start, captured.end, text);
+        } else if (captured.kind === "contenteditable") {
+          captured.el.focus({ preventScroll: true });
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {
+            const range = sel.getRangeAt(0);
+            range.deleteContents();
+            const textNode = document.createTextNode(text);
+            range.insertNode(textNode);
+            range.setStartAfter(textNode);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+            captured.el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }));
+          }
+        }
+      });
+      return;
+    }
+
+    if (command === "copy") {
+      if (captured.kind === "input") {
+        writeClipboard(captured.el.value.slice(captured.start, captured.end));
+      } else if (captured.kind === "contenteditable") {
+        writeClipboard(captured.selectedText);
+      }
+      return;
+    }
+
+    if (command === "cut") {
+      if (captured.kind === "input" && captured.end > captured.start) {
+        writeClipboard(captured.el.value.slice(captured.start, captured.end));
+        replaceInputSelection(captured.el, captured.start, captured.end, "");
+      } else if (captured.kind === "contenteditable" && captured.selectedText) {
+        writeClipboard(captured.selectedText);
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+          const range = sel.getRangeAt(0);
+          const container = range.commonAncestorContainer;
+          range.deleteContents();
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          const targetEl = container instanceof HTMLElement ? container : container.parentElement;
+          targetEl?.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteByCut" }));
+        }
+      }
+      return;
+    }
+
+    if (command === "selectAll") {
+      if (captured.kind === "input") {
+        captured.el.focus({ preventScroll: true });
+        captured.el.select();
+      } else if (captured.kind === "contenteditable") {
+        captured.el.focus({ preventScroll: true });
+        const range = document.createRange();
+        range.selectNodeContents(captured.el);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+      return;
+    }
+
+    void invoke("window:edit", command).catch(() => undefined);
+  };
+
+  const runReadOnlyCommand = (command: "copy" | "copyMessage" | "selectAll") => {
+    const captured = capturedRef.current;
+    setMenu(null);
+    if (!captured || captured.kind !== "readonly") return;
+    if (command === "copy") {
+      writeClipboard(captured.selectedText);
+      return;
+    }
+    if (command === "copyMessage") {
+      writeClipboard(captured.messageText);
+      return;
+    }
+    const selection = window.getSelection();
+    if (!selection) return;
+    if (captured.containerEl) {
       const range = document.createRange();
-      range.selectNodeContents(target);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      range.selectNodeContents(captured.containerEl);
+      selection.removeAllRanges();
+      selection.addRange(range);
     } else {
-      document.execCommand("selectAll");
+      window.getSelection()?.selectAllChildren(document.body);
     }
   };
 
   return (
-    <div
-      ref={menuRef}
-      className="global-context-menu"
-      role="menu"
-      aria-label="Text actions"
-      style={{ left: menu.x, top: menu.y }}
+    <RadixDropdownMenu.Root
+      open={Boolean(menu)}
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) {
+          setMenu(null);
+        }
+      }}
     >
-      <button type="button" role="menuitem" onClick={() => runEdit("undo")} disabled={!menu.editable}>
-        <span>Undo</span><kbd>Ctrl+Z</kbd>
-      </button>
-      <button type="button" role="menuitem" onClick={() => runEdit("redo")} disabled={!menu.editable}>
-        <span>Redo</span><kbd>Ctrl+Y</kbd>
-      </button>
-      <div className="global-context-menu__separator" />
-      <button type="button" role="menuitem" onClick={() => runEdit("cut")} disabled={!menu.editable || !menu.hasSelection}>
-        <span>Cut</span><kbd>Ctrl+X</kbd>
-      </button>
-      <button type="button" role="menuitem" onClick={() => runEdit("copy")} disabled={!menu.hasSelection}>
-        <span>Copy</span><kbd>Ctrl+C</kbd>
-      </button>
-      <button type="button" role="menuitem" onClick={() => runEdit("paste")} disabled={!menu.editable}>
-        <span>Paste</span><kbd>Ctrl+V</kbd>
-      </button>
-      <div className="global-context-menu__separator" />
-      <button type="button" role="menuitem" onClick={selectAll}>
-        <span>Select All</span><kbd>Ctrl+A</kbd>
-      </button>
-    </div>
+      <RadixDropdownMenu.Trigger asChild>
+        <span
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: menu.x,
+            top: menu.y,
+            width: 0,
+            height: 0,
+            pointerEvents: "none",
+          }}
+        />
+      </RadixDropdownMenu.Trigger>
+      <RadixDropdownMenu.Portal>
+        <RadixDropdownMenu.Content
+          className="global-context-menu"
+          align="start"
+          side="bottom"
+          sideOffset={0}
+          collisionPadding={8}
+          aria-label={menu.mode === "editable" ? "Editor actions" : "Context actions"}
+          aria-labelledby={undefined}
+          onMouseDown={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            restoreCapturedFocus();
+          }}
+        >
+          {menu.mode === "editable" ? (
+            <>
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                onSelect={() => runEditableCommand("undo")}
+              >
+                <span>Undo</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("Z")}</kbd>
+              </RadixDropdownMenu.Item>
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                onSelect={() => runEditableCommand("redo")}
+              >
+                <span>Redo</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("Y")}</kbd>
+              </RadixDropdownMenu.Item>
+              <RadixDropdownMenu.Separator className="global-context-menu__separator" />
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                disabled={!menu.hasSelection}
+                onSelect={() => runEditableCommand("cut")}
+              >
+                <span>Cut</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("X")}</kbd>
+              </RadixDropdownMenu.Item>
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                disabled={!menu.hasSelection}
+                onSelect={() => runEditableCommand("copy")}
+              >
+                <span>Copy</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("C")}</kbd>
+              </RadixDropdownMenu.Item>
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                onSelect={() => runEditableCommand("paste")}
+              >
+                <span>Paste</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("V")}</kbd>
+              </RadixDropdownMenu.Item>
+              <RadixDropdownMenu.Separator className="global-context-menu__separator" />
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                disabled={!menu.canSelectAll}
+                onSelect={() => runEditableCommand("selectAll")}
+              >
+                <span>Select All</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("A")}</kbd>
+              </RadixDropdownMenu.Item>
+            </>
+          ) : (
+            <>
+              {menu.hasSelection && (
+                <RadixDropdownMenu.Item
+                  className="global-context-menu__item"
+                  onSelect={() => runReadOnlyCommand("copy")}
+                >
+                  <span>Copy</span>
+                  <kbd className="global-context-menu__shortcut">{shortcutLabel("C")}</kbd>
+                </RadixDropdownMenu.Item>
+              )}
+              {menu.hasMessageBlock && (
+                <RadixDropdownMenu.Item
+                  className="global-context-menu__item"
+                  onSelect={() => runReadOnlyCommand("copyMessage")}
+                >
+                  <span>{menu.hasSelection ? "Copy All" : "Copy"}</span>
+                  {!menu.hasSelection && (
+                    <kbd className="global-context-menu__shortcut">{shortcutLabel("C")}</kbd>
+                  )}
+                </RadixDropdownMenu.Item>
+              )}
+              {(menu.hasSelection || menu.hasMessageBlock) && (
+                <RadixDropdownMenu.Separator className="global-context-menu__separator" />
+              )}
+              <RadixDropdownMenu.Item
+                className="global-context-menu__item"
+                disabled={!menu.canSelectAll}
+                onSelect={() => runReadOnlyCommand("selectAll")}
+              >
+                <span>Select All</span>
+                <kbd className="global-context-menu__shortcut">{shortcutLabel("A")}</kbd>
+              </RadixDropdownMenu.Item>
+            </>
+          )}
+        </RadixDropdownMenu.Content>
+      </RadixDropdownMenu.Portal>
+    </RadixDropdownMenu.Root>
   );
 }

@@ -16,16 +16,18 @@ import { registerMultiEditTool } from "../tools/fs/multiEditTool";
 import { registerExecutionSubagent } from "../subagents/execution";
 import { registerSearchSubagent } from "../subagents/search";
 import { registerTestFailureTool } from "../tools/toolchain/testFailureTool";
-import { registerTodoListTool } from "../tools/workflow/todoTool";
 
 export interface ContextEngineConfig {
   cwd?: string;
+  skipPromptHook?: boolean;
 }
 
 export default function appContextEngine(config: ContextEngineConfig = {}): ExtensionFactory {
   const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
-    registerPromptBuilder(pi, baseCwd);
+    if (!config.skipPromptHook) {
+      registerPromptBuilder(pi, baseCwd);
+    }
     registerPromptCacheControl(pi);
     registerSmartCompaction(pi, baseCwd);
     registerCompactionTrigger(pi, baseCwd);
@@ -35,6 +37,5 @@ export default function appContextEngine(config: ContextEngineConfig = {}): Exte
     registerMultiEditTool(pi, baseCwd);
     registerSearchSubagent(pi, baseCwd);
     registerExecutionSubagent(pi, baseCwd);
-    registerTodoListTool(pi, baseCwd);
   };
 }

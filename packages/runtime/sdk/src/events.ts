@@ -5,6 +5,7 @@
  *  Canonical SDK event model & Harness SSE mapper adapted from OpenHands SDK (MIT License).
  *--------------------------------------------------------------------------------------------*/
 
+import { createParser } from "eventsource-parser";
 import type { SdkSecurityRisk } from "./security";
 
 export type SdkExecutionStatus =
@@ -104,37 +105,26 @@ export type SdkEvent =
   | SdkFocusUpdateEvent;
 
 /**
- * Incremental Server-Sent Events (SSE) parser for `/api/events.host` and `/api/events.mux`.
+ * Incremental Server-Sent Events (SSE) parser backed by official `eventsource-parser`.
  */
 export class SseFrameBuffer {
-  private buffer = "";
+  private readonly pending: unknown[] = [];
+  private readonly parser = createParser({
+    onEvent: (event) => {
+      const data = event.data.trim();
+      if (!data || data === "[DONE]") return;
+      try {
+        this.pending.push(JSON.parse(data));
+      } catch {
+        // Ignore malformed SSE comment/partial keepalive lines.
+      }
+    },
+  });
 
   push(chunk: string): unknown[] {
-    this.buffer += chunk.replace(/\r\n/g, "\n");
-    const parsed: unknown[] = [];
-    let separatorIndex = this.buffer.indexOf("\n\n");
-    while (separatorIndex !== -1) {
-      const rawBlock = this.buffer.slice(0, separatorIndex);
-      this.buffer = this.buffer.slice(separatorIndex + 2);
-      const dataLines: string[] = [];
-      for (const line of rawBlock.split("\n")) {
-        if (line.startsWith("data:")) {
-          dataLines.push(line.slice(5).trimStart());
-        }
-      }
-      if (dataLines.length > 0) {
-        const joined = dataLines.join("\n").trim();
-        if (joined && joined !== "[DONE]") {
-          try {
-            parsed.push(JSON.parse(joined));
-          } catch {
-            // Ignore malformed SSE comment/partial keepalive lines.
-          }
-        }
-      }
-      separatorIndex = this.buffer.indexOf("\n\n");
-    }
-    return parsed;
+    this.parser.feed(chunk);
+    if (this.pending.length === 0) return [];
+    return this.pending.splice(0, this.pending.length);
   }
 }
 
@@ -306,4 +296,105 @@ export function mapHarnessFrameToSdkEvent(raw: unknown): SdkEvent | null {
   }
 
   return null;
+}
+
+/**
+ * Maps a framework-agnostic `NormalizedAgentEvent` emitted by `@app/agent` (or any swapped
+ * `IAgentRuntimeProvider`) into an SDK `SdkEvent` so external SDK consumers work uniformly
+ * regardless of whether the backing agent is Harness/Pi, PortableAgentEngine, or a mock.
+ */
+export function mapNormalizedAgentEventToSdkEvent(raw: {
+  type?: string;
+  sessionId?: string;
+  timestamp?: number;
+  status?: "running" | "idle" | "finished" | "error";
+  focus?: string;
+  delta?: string;
+  role?: "assistant" | "user" | "system";
+  text?: string;
+  toolCallId?: string;
+  toolName?: string;
+  args?: Readonly<Record<string, unknown>>;
+  isError?: boolean;
+  output?: string;
+  requestId?: string;
+  reason?: string;
+  risk?: "low" | "medium" | "high";
+  message?: string;
+}): SdkEvent | null {
+  const sessionId = typeof raw.sessionId === "string" && raw.sessionId ? raw.sessionId : "default";
+  const timestamp = typeof raw.timestamp === "number" ? raw.timestamp : Date.now();
+  switch (raw.type) {
+    case "status":
+      return {
+        kind: "statusUpdate",
+        sessionId,
+        timestamp,
+        status: raw.status === "running" ? "running" : raw.status === "finished" ? "finished" : "idle",
+      };
+    case "focus":
+      return {
+        kind: "focusUpdate",
+        sessionId,
+        timestamp,
+        focus: raw.focus ?? "",
+      };
+    case "textDelta":
+      return {
+        kind: "message",
+        sessionId,
+        timestamp,
+        role: "assistant",
+        text: raw.delta ?? "",
+        complete: false,
+      };
+    case "messageEnd":
+      return {
+        kind: "message",
+        sessionId,
+        timestamp,
+        role: raw.role ?? "assistant",
+        text: raw.text ?? "",
+        complete: true,
+      };
+    case "toolStart":
+      return {
+        kind: "action",
+        sessionId,
+        timestamp,
+        toolCallId: raw.toolCallId ?? "",
+        toolName: raw.toolName ?? "tool",
+        args: (raw.args as Record<string, unknown>) ?? {},
+        securityRisk: normalizeRisk((raw as { securityRisk?: unknown }).securityRisk),
+      };
+    case "toolEnd":
+      return {
+        kind: "observation",
+        sessionId,
+        timestamp,
+        toolCallId: raw.toolCallId ?? "",
+        toolName: raw.toolName ?? "tool",
+        output: raw.output ?? "",
+        isError: Boolean(raw.isError),
+      };
+    case "approvalRequested":
+      return {
+        kind: "securityAnalysis",
+        sessionId,
+        timestamp,
+        toolCallId: raw.requestId ?? "approval",
+        toolName: raw.toolName ?? "tool",
+        risk: normalizeRisk(raw.risk),
+        reason: raw.reason ?? "Action requires confirmation",
+      };
+    case "error":
+      return {
+        kind: "error",
+        sessionId,
+        timestamp,
+        message: raw.message ?? "Agent error",
+      };
+    default:
+      return null;
+  }
 }

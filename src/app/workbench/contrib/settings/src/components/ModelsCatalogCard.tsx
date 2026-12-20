@@ -5,6 +5,7 @@
 
 import { useMemo, useState } from "react";
 import { Gauge, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Switch } from "@app/ui-primitives";
 import {
   providersBenchmark,
   providersToggleModel,
@@ -182,17 +183,12 @@ export function ModelsCatalogCard({
                       <Trash2 size={12} />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={checked}
+                  <Switch
+                    checked={checked}
                     aria-label={`Toggle ${model.name || model.modelId}`}
                     disabled={togglingKey === key}
-                    className={"settings-switch" + (checked ? " settings-switch--on" : "")}
-                    onClick={() => void handleToggle(model)}
-                  >
-                    <span className="settings-switch__thumb" />
-                  </button>
+                    onCheckedChange={() => void handleToggle(model)}
+                  />
                 </div>
               </div>
             );

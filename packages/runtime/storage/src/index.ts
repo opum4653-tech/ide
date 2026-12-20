@@ -27,6 +27,7 @@ export {
   isPiAgentDirPinnedByUs,
   isProtectedDataPath,
   pinPiAgentDirEnv,
+  brainDir,
   plansDir,
   pluginsDir,
   projectDir,

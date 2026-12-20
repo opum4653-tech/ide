@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import YAML from "yaml";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { runToolchainCommand } from "./exec";
 
@@ -31,8 +31,8 @@ export function registerPackageTools(pi: ExtensionAPI, baseCwd: string): void {
         directory: { type: "string", description: "Target directory (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params) => {
-      const dir = resolveToolPath(baseCwd, params.directory);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const dir = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.directory);
       const summary: Record<string, unknown> = { directory: dir };
       const pkgPath = join(dir, "package.json");
       if (existsSync(pkgPath)) {
@@ -69,8 +69,8 @@ export function registerPackageTools(pi: ExtensionAPI, baseCwd: string): void {
         cwd: { type: "string", description: "Target directory (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const cmd = detectPkgBin(cwd);
       const res = await runToolchainCommand(cmd, ["outdated"], cwd, 45_000, signal);
       return {
@@ -96,8 +96,8 @@ export function registerPackageTools(pi: ExtensionAPI, baseCwd: string): void {
       },
       required: ["action", "packageName"],
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const action = params.action === "remove" ? "remove" : "add";
       const pkgName = String(params.packageName).trim();
       if (!pkgName) throw new Error("packageName is required.");
@@ -128,8 +128,8 @@ export function registerPackageTools(pi: ExtensionAPI, baseCwd: string): void {
         cwd: { type: "string", description: "Target directory (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const cmd = detectPkgBin(cwd);
       const res = await runToolchainCommand(cmd, ["audit"], cwd, 45_000, signal);
       return {
@@ -150,8 +150,8 @@ export function registerPackageTools(pi: ExtensionAPI, baseCwd: string): void {
         cwd: { type: "string", description: "Workspace root (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const patterns: string[] = [];
       const pnpmWs = join(cwd, "pnpm-workspace.yaml");
       if (existsSync(pnpmWs)) {

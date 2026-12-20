@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Spinner } from "./Spinner";
 import styles from "../styles/Button.module.css";
 
@@ -21,23 +21,26 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-export function Button({
-  variant = "primary",
-  size = "md",
-  tone,
-  leadingIcon,
-  trailingIcon,
-  loading,
-  children,
-  className,
-  disabled,
-  ...rest
-}: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    size = "md",
+    tone,
+    leadingIcon,
+    trailingIcon,
+    loading,
+    children,
+    className,
+    disabled,
+    ...rest
+  },
+  ref,
+) {
   const classes = [styles.btn, styles[`v_${variant}`], styles[`s_${size}`], className].filter(Boolean).join(" ");
   return (
     <button
       {...rest}
-
+      ref={ref}
       type={rest.type ?? "button"}
       disabled={disabled || loading}
       data-tone={variant === "pill" ? tone ?? "neutral" : undefined}
@@ -49,4 +52,4 @@ export function Button({
       {loading ? <Spinner size={12} /> : null}
     </button>
   );
-}
+});

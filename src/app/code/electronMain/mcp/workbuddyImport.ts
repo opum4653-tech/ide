@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import matter from "gray-matter";
 import { agentHome } from "@app/storage";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -126,15 +127,18 @@ function redact(value: unknown): unknown {
 }
 
 function parseFrontmatter(raw: string): Record<string, string> {
-	if (!raw.startsWith("---")) return {};
-	const end = raw.indexOf("\n---", 3);
-	if (end < 0) return {};
-	const result: Record<string, string> = {};
-	for (const line of raw.slice(3, end).split("\n")) {
-		const match = line.match(/^([A-Za-z][A-Za-z0-9_-]*):\s*["']?(.+?)["']?\s*$/);
-		if (match && ALLOWED_AGENT_KEYS.has(match[1])) result[match[1]] = match[2];
+	try {
+		const parsed = matter(raw);
+		const result: Record<string, string> = {};
+		for (const [key, value] of Object.entries(parsed.data ?? {})) {
+			if (ALLOWED_AGENT_KEYS.has(key) && value !== undefined && value !== null) {
+				result[key] = String(value).trim();
+			}
+		}
+		return result;
+	} catch {
+		return {};
 	}
-	return result;
 }
 
 function versionRank(value: string): number[] {

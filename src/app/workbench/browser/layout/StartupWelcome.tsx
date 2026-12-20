@@ -56,7 +56,7 @@ export function StartupWelcome({ onContinue }: { onContinue(): void }) {
             </Button>
             <Button
               size="md"
-              variant="primary"
+              variant="secondary"
               loading={openingAccountPage === "signup"}
               disabled={openingAccountPage !== null}
               onClick={() => void openAccountPage("signup")}
@@ -65,7 +65,7 @@ export function StartupWelcome({ onContinue }: { onContinue(): void }) {
             </Button>
             <Button
               size="md"
-              variant="primary"
+              variant="secondary"
               disabled={openingAccountPage !== null}
               onClick={onContinue}
             >

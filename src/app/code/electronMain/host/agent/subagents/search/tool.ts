@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { resolveActiveCwd } from "../../tools/fs/paths";
 import { registerGuardedTool } from "../../tools/toolSafety";
 import { runSearchSubagentQuery } from "./query";
 
@@ -29,14 +30,15 @@ export function registerSearchSubagent(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["query"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const query = String(params.query ?? "").trim();
       if (!query) throw new Error("'query' is required.");
       const pattern = typeof params.pattern === "string" ? params.pattern : undefined;
       const maxHits = Math.max(1, Math.min(60, Number(params.maxHits ?? 25)));
       const paths = Array.isArray(params.paths) ? params.paths.map((p) => String(p)) : undefined;
       const queries = Array.isArray(params.queries) ? params.queries.map((q) => String(q)) : undefined;
-      const res = await runSearchSubagentQuery(baseCwd, query, pattern, maxHits, paths, queries);
+      const res = await runSearchSubagentQuery(activeCwd, query, pattern, maxHits, paths, queries);
       return {
         content: [
           {

@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { resolveActiveCwd } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { getWorkingMemorySnapshot } from "../../context/sessionTracker";
 import { getLiveTerminalStateSummary } from "../terminal/terminalState";
@@ -55,7 +56,8 @@ export function registerTestFailureTool(pi: ExtensionAPI, baseCwd: string): void
         logText: { type: "string", description: "Optional raw test output to parse directly" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       if (typeof params.logText === "string" && params.logText.trim()) {
         const parsed = parseTestFailuresFromLog(params.logText);
         return {
@@ -64,9 +66,9 @@ export function registerTestFailureTool(pi: ExtensionAPI, baseCwd: string): void
         };
       }
 
-      const mem = getWorkingMemorySnapshot(baseCwd);
+      const mem = getWorkingMemorySnapshot(activeCwd);
       const terms = getLiveTerminalStateSummary();
-      const workflowLog = join(baseCwd, ".app", "workflow", "lastTestOutput.log");
+      const workflowLog = join(activeCwd, ".app", "workflow", "lastTestOutput.log");
       const fileLog = existsSync(workflowLog) ? await readFile(workflowLog, "utf8").catch(() => "") : "";
 
       const combined = [

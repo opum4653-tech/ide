@@ -566,7 +566,7 @@ export function SplitPaneContainer({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (runtime.placeholderView || runtime.settingsOpen || runtime.searchOpen || runtime.shortcutsOpen) {
+      if (runtime.placeholderView || runtime.settingsOpen || runtime.searchOpen) {
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
@@ -595,7 +595,6 @@ export function SplitPaneContainer({
     runtime.placeholderView,
     runtime.searchOpen,
     runtime.settingsOpen,
-    runtime.shortcutsOpen,
   ]);
 
   const maximizedLeaf = useMemo(

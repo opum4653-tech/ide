@@ -19,7 +19,7 @@ import { AlertTriangle, Check, ChevronDown, Shield, X } from "lucide-react";
 import type { NormalizedTerminalInvocation } from "../controller/toolInvocation";
 import { AnsiText } from "./AnsiText";
 
-export const OUTPUT_COLLAPSE_LINE_LIMIT = 14;
+export const OUTPUT_COLLAPSE_LINE_LIMIT = 6;
 
 export function InlineHeaderApproval({
   allowAlways,

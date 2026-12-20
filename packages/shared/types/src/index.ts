@@ -219,6 +219,7 @@ export interface PromptComplete {
   turnId?: number;
   stopReason: StopReason;
   cancelTrigger?: string;
+  durationMs?: number;
   usage?: {
     promptTokens?: number;
     completionTokens?: number;
@@ -430,14 +431,7 @@ export interface RunningTask {
   sessionId?: string;
 }
 
-export interface SessionTask {
-  id: string;
-  content: string;
-  status: string;
-  createdAt: string;
-  updatedAt: string;
-  order: number;
-}
+export * from "./tasks";
 
 export interface SubagentLiveEvent {
    

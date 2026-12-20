@@ -129,7 +129,7 @@ export function FilePreview({
           <span className="file-preview__kind">{previewKindLabel(kind)}</span>
         </div>
         <div className="file-preview__body">
-          <Markdown complete>{decodedMarkdown}</Markdown>
+          <Markdown complete documentMode>{decodedMarkdown}</Markdown>
         </div>
       </div>
     );

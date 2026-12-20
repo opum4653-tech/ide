@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { HardDrive, RefreshCw, Shield } from "lucide-react";
 import { localize } from "@app/nls";
 import { Button, Skeleton } from "@app/ui-primitives";
@@ -59,6 +60,10 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
   const [microkernel, setMicrokernel] = useState<MicrokernelSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedSlots, setExpandedSlots] = useState(false);
+  const mcpVersion = useLiveStatusStore((s) => s.mcpVersion);
+  const pluginsVersion = useLiveStatusStore((s) => s.pluginsVersion);
+  const commandsVersion = useLiveStatusStore((s) => s.commandsVersion);
+  const agentsVersion = useLiveStatusStore((s) => s.agentsVersion);
 
   const pluginsSlot = useSlotComponents("placeholder.plugins")[0] as ComponentType<unknown> | undefined;
   const appPluginSlot = useSlotComponents("placeholder.app-plugin")[0] as ComponentType<unknown> | undefined;
@@ -94,7 +99,7 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, mcpVersion, pluginsVersion, commandsVersion, agentsVersion]);
 
   if (activeTab === "plugins") {
     return (

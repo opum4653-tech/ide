@@ -24,7 +24,7 @@ import { createPortal } from "react-dom";
 import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
 
 import type { PermissionMode } from "@app/ui-contract/pi-client";
-import { positionPickerMenu, type PickerMenuPosition } from "../../controller/pickerMenuLayout";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 const MODE_IDS: readonly PermissionMode[] = [
   "agent",
@@ -55,7 +55,6 @@ export function PermissionPicker({
   const [busy, setBusy] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [typeahead, setTypeahead] = useState("");
-  const [menuPosition, setMenuPosition] = useState<PickerMenuPosition | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const typeaheadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,12 +76,21 @@ export function PermissionPicker({
   const defaultActive = Math.max(0, visibleModes.indexOf(mode));
   const ActiveModeIcon = MODE_ICONS[mode];
 
+  const livePermissionMode = useLiveStatusStore((s) => s.permissionMode);
+
+  useEffect(() => {
+    if (livePermissionMode && (MODE_IDS as readonly string[]).includes(livePermissionMode)) {
+      setMode(livePermissionMode as PermissionMode);
+    }
+  }, [livePermissionMode]);
+
   useEffect(() => {
     let mounted = true;
     permissionModeGet()
       .then((nextMode) => {
         if (!mounted) return;
         setMode(nextMode);
+        useLiveStatusStore.getState().setPermissionMode(nextMode);
       })
       .catch((error) => {
         if (mounted) {
@@ -103,71 +111,11 @@ export function PermissionPicker({
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      const target = event.target;
-      if (target instanceof Node && menuRef.current?.contains(target)) return;
-      if (target instanceof Node && triggerRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  const positionMenu = useCallback(() => {
-    const trigger = triggerRef.current;
-    const menu = menuRef.current;
-    if (!trigger || !menu) return;
-
-    const nextPosition = positionPickerMenu(trigger, menu, MENU_MAX_HEIGHT);
-    setMenuPosition((previous) =>
-      previous &&
-      previous.left === nextPosition.left &&
-      previous.top === nextPosition.top &&
-      previous.width === nextPosition.width &&
-      previous.maxHeight === nextPosition.maxHeight &&
-      previous.anchorPosition === nextPosition.anchorPosition &&
-      previous.anchorAlignment === nextPosition.anchorAlignment
-        ? previous
-        : nextPosition,
-    );
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setMenuPosition(null);
-      return;
-    }
-
-    setMenuPosition(null);
     const frame = window.requestAnimationFrame(() => {
-      positionMenu();
       menuRef.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, positionMenu, mode]);
-
-  useEffect(() => {
-    if (!open) return;
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-
-    const reposition = () => positionMenu();
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
-
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reposition);
-    if (observer) {
-      observer.observe(trigger);
-      if (menuRef.current) observer.observe(menuRef.current);
-    }
-
-    return () => {
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
-      observer?.disconnect();
-    };
-  }, [open, positionMenu]);
+  }, [open, mode]);
 
   useEffect(
     () => () => {

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { localize } from "@app/nls";
 import type { ConfirmTone } from "./ConfirmDialog";
 import { ModalShell } from "./ModalShell";
@@ -51,24 +52,6 @@ export function PromptDialog({
     }
   }, [open, defaultValue]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const handler = (event: KeyboardEvent) => {
-      if (busy) return;
-      if (event.key === "Enter" && !event.isComposing) {
-        const el = event.target as HTMLElement | null;
-        if (el?.closest("button, a, [role='button']")) return;
-        if (multiline && !(event.metaKey || event.ctrlKey)) return;
-        event.preventDefault();
-        const reason = validate?.(value) ?? null;
-        if (reason) { setError(reason); return; }
-        onConfirm(value);
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [open, busy, multiline, value, validate, onCancel, onConfirm]);
-
   if (!open) return null;
 
   const submit = () => {
@@ -88,7 +71,18 @@ export function PromptDialog({
       busy={busy}
       onClose={onCancel}
     >
-      <div className="monaco-dialog-box" data-testid="prompt-dialog">
+      <div
+        className="monaco-dialog-box"
+        data-testid="prompt-dialog"
+        onKeyDown={(event) => {
+          if (busy || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          const el = event.target as HTMLElement | null;
+          if (el?.closest("button, a, [role='button']")) return;
+          if (multiline && !(event.metaKey || event.ctrlKey)) return;
+          event.preventDefault();
+          submit();
+        }}
+      >
         <div className="dialog-toolbar-row">
           <button
             type="button"
@@ -97,10 +91,7 @@ export function PromptDialog({
             disabled={busy}
             aria-label={localize("common.close", "Close")}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6 L18 18" />
-              <path d="M18 6 L6 18" />
-            </svg>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

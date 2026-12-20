@@ -11,9 +11,14 @@ import {
   recordValue,
   requiredString,
 } from "../../../ipc/validation";
+import { slotManager } from "../../../agentSlot/slotManager";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { ensureAgentHostLoaded } from "./agentHostProxy";
 import { getSharedTaskService, resetSharedTaskServiceForTests, type TaskService } from "../mainAgent/core/taskService";
+
+function isSlotDisabled(): boolean {
+  return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
+}
 
 export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   const { agentHost } = deps;
@@ -26,10 +31,12 @@ export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   const tasksReady = () => ensureAgentHostLoaded();
 
   ipcMain.handle("tasks_list", async () => {
+    if (isSlotDisabled()) return [];
     await tasksReady();
     return agentHost.listRunningTasks();
   });
   ipcMain.handle("task_kill", async (_e, args: { taskId: string }) => {
+    if (isSlotDisabled()) return { ok: false, error: "Agent disabled" };
     await tasksReady();
     return agentHost.killTask(requiredString(recordValue(args, "task kill payload").taskId, "task id"));
   });

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { shell } from "electron";
+import { openExternalUrlViaBridge } from "../../../agentSlot/workerBridge";
 
 import { authorizeMcpServer } from "../../../mcp/mcpAuthorization";
 import { projectMcpCapabilityGovernance } from "../../../mcp/mcpCapabilityGovernance";
@@ -31,7 +31,7 @@ export async function runMcpAuthorization(
   }
   const waitForAuth = getAgentRuntimeConfig().waitForMcpAuth;
   const result = await authorizeMcpServer(server, {
-    openExternal: (url) => shell.openExternal(url),
+    openExternal: (url) => openExternalUrlViaBridge(url),
     ...(waitForAuth ? {} : { timeoutMs: 30_000 }),
     signal,
   });

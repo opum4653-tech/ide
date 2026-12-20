@@ -6,6 +6,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, promises as fs } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { LRUCache } from "lru-cache";
 
 import { beginDiagnosticSpan, endDiagnosticSpan } from "../diagnostics/flightRecorder";
 import { scanProjectInWorker, type ComputeLanguageCount } from "../worker/computeWorkerHost";
@@ -37,7 +38,9 @@ export interface WorkspaceAnalysisSnapshot {
 const ANALYSIS_CACHE_TTL_MS = 60_000;
 const MAX_CACHED_WORKSPACES = 24;
 
-const analysisCache = new Map<string, { at: number; snapshot: WorkspaceAnalysisSnapshot }>();
+const analysisCache = new LRUCache<string, { at: number; snapshot: WorkspaceAnalysisSnapshot }>({
+  max: MAX_CACHED_WORKSPACES,
+});
 const inFlightScans = new Map<string, Promise<WorkspaceAnalysisSnapshot>>();
 
 function normalizeWorkspaceKey(cwd: string): string {
@@ -87,10 +90,6 @@ function emitWorkspaceAnalysisUpdate(
 
 function storeCachedAnalysis(key: string, snapshot: WorkspaceAnalysisSnapshot): void {
   analysisCache.set(key, { at: Date.now(), snapshot });
-  if (analysisCache.size > MAX_CACHED_WORKSPACES) {
-    const oldest = analysisCache.keys().next().value;
-    if (oldest) analysisCache.delete(oldest);
-  }
 }
 
 export function getWorkspaceAnalysisStatus(rawCwd: string): WorkspaceAnalysisSnapshot {

@@ -8,6 +8,7 @@ import { relative, resolve } from "node:path";
 import { peekBrainStorage } from "../../brain/runtimeStore";
 import { resolveCanonicalRootIdentity } from "../../search/rootIdentity";
 import { registerGuardedTool } from "../toolSafety";
+import { resolveActiveCwd } from "../fs/paths";
 import { createWorkspaceTsContext, offsetToLineCol } from "./program";
 
 export interface WorkspaceSymbolMatch {
@@ -95,11 +96,12 @@ export function registerAstWorkspaceSymbolTools(pi: ExtensionAPI, baseCwd: strin
       },
       required: ["symbolName"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const symbolName = String(params.symbolName ?? "").trim();
       if (!symbolName) throw new Error("'symbolName' is required.");
       const maxResults = typeof params.maxResults === "number" ? params.maxResults : 25;
-      const matches = searchWorkspaceTsSymbols(baseCwd, symbolName, maxResults);
+      const matches = searchWorkspaceTsSymbols(activeCwd, symbolName, maxResults);
       const text = matches.length === 0
         ? `No workspace symbols found matching "${symbolName}".`
         : matches

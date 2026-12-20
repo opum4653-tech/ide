@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Eraser, ExternalLink, FolderOpen, RotateCw, Trash2, X } from "lucide-react";
-import { Select, Tooltip } from "@app/ui-primitives";
+import { Select, Tabs, TabsList, TabsTrigger, Tooltip } from "@app/ui-primitives";
 import type {
   BrowserBookmarkEntry,
   BrowserDownloadItem,
@@ -113,34 +113,33 @@ export function BrowserDrawer({
   return (
     <section className="browser-drawer" aria-label="Browser developer and manager drawer">
       <header className="browser-drawer__head">
-        <div className="browser-drawer__tabs" role="tablist">
-          {DRAWER_TABS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={tab === k}
-              className={`browser-drawer__tab${tab === k ? " browser-drawer__tab--active" : ""}`}
-              onClick={() => onSelectTab(k)}
-            >
-              {k === "tabs"
-                ? `Tabs (${tabs.length})`
-                : k === "console"
-                  ? `Console (${telemetry.console.length})`
-                  : k === "network"
-                    ? `Network (${telemetry.network.length})`
-                    : k === "errors"
-                      ? `Errors (${telemetry.errors.length})`
-                      : k === "application"
-                        ? "App"
-                        : k === "audit"
-                          ? auditReport
-                            ? `Audit (${auditReport.summary.score})`
-                            : "Audit"
-                          : k.charAt(0).toUpperCase() + k.slice(1)}
-            </button>
-          ))}
-        </div>
+        <Tabs value={tab} onValueChange={(v) => onSelectTab(v as Exclude<BrowserDrawerTab, null>)}>
+          <TabsList className="browser-drawer__tabs">
+            {DRAWER_TABS.map((k) => (
+              <TabsTrigger
+                key={k}
+                value={k}
+                className={`browser-drawer__tab${tab === k ? " browser-drawer__tab--active" : ""}`}
+              >
+                {k === "tabs"
+                  ? `Tabs (${tabs.length})`
+                  : k === "console"
+                    ? `Console (${telemetry.console.length})`
+                    : k === "network"
+                      ? `Network (${telemetry.network.length})`
+                      : k === "errors"
+                        ? `Errors (${telemetry.errors.length})`
+                        : k === "application"
+                          ? "App"
+                          : k === "audit"
+                            ? auditReport
+                              ? `Audit (${auditReport.summary.score})`
+                              : "Audit"
+                            : k.charAt(0).toUpperCase() + k.slice(1)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <div className="browser-drawer__actions">
           {(tab === "console" || tab === "network" || tab === "errors") && (
             <Tooltip content="Clear captured logs" side="top">

@@ -8,6 +8,7 @@ import { localize } from "@app/nls";
 import type { FileTreeContextMenuItem } from "./FileTree";
 import { FileTree } from "./FileTree";
 import type { TreeNode } from "../lib/treeUtils";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 export interface LazyFileTreeEntry {
    
@@ -187,6 +188,19 @@ export function LazyFileTree({
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root]);
+
+  const fsVersion = useLiveStatusStore((s) => s.fsVersion);
+  useEffect(() => {
+    if (!root || fsVersion === 0) return;
+    const dirsToRefresh = new Set<string>([root]);
+    for (const id of expanded) {
+      dirsToRefresh.add(id);
+    }
+    for (const dirPath of dirsToRefresh) {
+      void load(dirPath);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fsVersion]);
 
   const handleExpandedChange = useCallback(
     (next: Set<string>) => {

@@ -11,11 +11,7 @@ import {
   sessionFork,
 } from "@app/ui-contract/pi-client";
 import type { RewindPoint } from "@app/shared-types";
-import {
-  ClockIcon,
-  ChevronDownIcon,
-  GitBranchIcon,
-} from "@app/ui-primitives/icons";
+import { ChevronDown, Clock, GitBranch } from "lucide-react";
 import { confirm } from "@app/platform/electron-api";
 
 type RewindMode = "conversation" | "files" | "all";
@@ -144,8 +140,8 @@ export function RewindBar({
         aria-expanded={open}
         aria-controls={dropdownId}
       >
-        <ClockIcon size="sm" /> Rewind
-        <ChevronDownIcon size="sm" />
+        <Clock size={14} aria-hidden="true" /> Rewind
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
       <button
         className="rewind-bar__btn"
@@ -153,7 +149,7 @@ export function RewindBar({
         disabled={busy}
         title="Fork this conversation"
       >
-        <GitBranchIcon size="sm" /> Fork
+        <GitBranch size={14} aria-hidden="true" /> Fork
       </button>
 
       {open && (

@@ -7,7 +7,7 @@ import { createMainLogger } from "@app/logging-main";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { recordMainCrash } from "../runtime/crashpad";
-import { isRecoverableMainError } from "../host/agent/composition/sessionCrashGuard";
+import { isRecoverableMainError } from "./recoverableError";
 
 export interface ProcessGuardsOptions {
   crashpadDir?: string;

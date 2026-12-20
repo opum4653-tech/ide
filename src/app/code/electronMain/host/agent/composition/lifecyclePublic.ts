@@ -5,6 +5,7 @@
 
 import { boundEventPayload } from "@app/plugin-host";
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
+import { createWorkerCasdoorAuthAdapter, getWorkerMainBridge } from "../../../agentSlot/workerBridge";
 import { disposeInternal } from "../mainAgent/core/disposeInternal";
 import { init as initImpl } from "../mainAgent/core/initOrchestration";
 import { rebindSession as rebindSessionImpl } from "../sessions/sessionRebind";
@@ -26,6 +27,7 @@ import type { AgentHostState } from "../mainAgent/core/stateShape";
 
 let rendererEventEmitter: ((channel: string, payload: unknown) => void) | null = null;
 let lifecycleState: AgentHostState | null = null;
+const rendererSessionSequences = new Map<string, number>();
 
 const REPLAYABLE_RENDERER_CHANNELS = new Set([
   "pi://update",
@@ -57,9 +59,9 @@ export function emitRendererEvent(channel: string, payload: unknown): void {
   const sessionId = sessionIdFromPayload(bounded);
   const sequence = ++lifecycleState.eventSequence;
   const sessionSequence = sessionId
-    ? (lifecycleState.sessionSequences.get(sessionId) ?? 0) + 1
+    ? (rendererSessionSequences.get(sessionId) ?? 0) + 1
     : undefined;
-  if (sessionId) lifecycleState.sessionSequences.set(sessionId, sessionSequence!);
+  if (sessionId) rendererSessionSequences.set(sessionId, sessionSequence!);
   const timestamp = new Date().toISOString();
   const enriched = isRecord(bounded)
     ? {
@@ -88,7 +90,10 @@ export function emitRendererEvent(channel: string, payload: unknown): void {
 }
 
 __registerDefaultRendererEventEmitter(emitRendererEvent);
-__registerDefaultCasdoorStatus(() => casdoorAuth.status());
+__registerDefaultCasdoorStatus(() => {
+  const bridge = getWorkerMainBridge();
+  return (bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth).status() as never;
+});
 
 export function registerLifecycleDefaultState(state: AgentHostState): void {
   lifecycleState = state;

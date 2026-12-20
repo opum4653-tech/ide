@@ -53,7 +53,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["memoryResolveUri", "readonly"],
   ["knowledgeManage", "write"],
   ["toolSearch", "readonly"],
-  ["todoList", "write"],
+  ["taskManage", "write"],
   ["askQuestions", "readonly"],
   ["setFocus", "readonly"],
   ["switchAgent", "write"],
@@ -80,16 +80,13 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["httpProbe", "network"],
   ["monoGraph", "readonly"],
   ["dbgAttach", "exec"],
-  ["debugSetup", "write"],
-  ["debugCleanup", "write"],
-  ["worktreeRace", "exec"],
-  ["diffReview", "readonly"],
   ["mcpListResources", "readonly"],
   ["mcpReadResource", "readonly"],
   ["mcpListPrompts", "readonly"],
   ["mcpGetPrompt", "readonly"],
 
   // Phase 1: Filesystem, Archives & Documents
+  ["readBatch", "readonly"],
   ["fsStat", "readonly"],
   ["fsTree", "readonly"],
   ["fsCopy", "write"],
@@ -168,10 +165,6 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
 
   // Phase 6: Live Debugger & Crash Forensics
   ["dbgAttach", "exec"],
-  ["debugSetup", "write"],
-  ["debugCleanup", "write"],
-  ["worktreeRace", "exec"],
-  ["diffReview", "readonly"],
   ["dbgBreak", "write"],
   ["dbgStep", "exec"],
   ["dbgStack", "readonly"],
@@ -256,11 +249,6 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["ckptLoad", "destructive"],
   ["artWrite", "write"],
   ["artRead", "readonly"],
-  ["taskSet", "write"],
-  ["taskWrite", "write"],
-  ["taskUpdate", "write"],
-  ["taskComplete", "write"],
-  ["taskCheck", "readonly"],
   ["sessExport", "write"],
   ["sessFork", "write"],
   ["ctxPin", "write"],
@@ -298,9 +286,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["projectMemoryRead", "readonly"],
   ["projectMemoryEdit", "write"],
   ["projectMemoryDelete", "write"],
-  ["inspectContextBreakdown", "readonly"],
   ["sessionSearch", "readonly"],
-  ["kanbanManage", "write"],
   ["multiPerspectiveReview", "readonly"],
 ]);
 
@@ -330,6 +316,8 @@ export interface GuardedToolSpec {
   executionMode?: "parallel" | "sequential";
   timeoutMs?: number;
   parameters: Record<string, unknown>;
+  constrainedSampling?: { type: "json_schema"; strict?: "prefer" | "require" };
+  prepareArguments?: (input: unknown) => unknown;
   execute: (
     toolCallId: string,
     params: Record<string, unknown>,
@@ -381,6 +369,8 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
     promptSnippet: spec.promptSnippet ?? spec.description,
     executionMode: resolvedExecutionMode,
     parameters: withOptionalSummarySchema(baseSchema) as ToolDefinition["parameters"],
+    ...(spec.constrainedSampling ? { constrainedSampling: spec.constrainedSampling } : {}),
+    ...(spec.prepareArguments ? { prepareArguments: spec.prepareArguments } : {}),
     execute: async (
       toolCallId: string,
       params: unknown,
@@ -503,6 +493,7 @@ export function registerGuardedTool(pi: ExtensionAPI, spec: GuardedToolSpec): vo
         }).catch((error: unknown) => console.warn("[tool-safety] audit record failed", error));
         return {
           content: [{ type: "text" as const, text: `${spec.name} error: ${message}` }],
+          isError: true,
           details: {
             ok: false,
             error: message,

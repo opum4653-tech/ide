@@ -5,6 +5,9 @@
 
 import type * as AgentHostModule from "../mainAgent/agentHost";
 
+import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "../../../agentSlot/workerClient";
+import { createWorkerAgentHostProxy } from "../../../agentSlot/workerAgentProxy";
+
 let _agentHostBinding: typeof AgentHostModule.agentHost | null = null;
 let _agentHostLoadPromise: Promise<typeof AgentHostModule.agentHost> | null = null;
 
@@ -22,6 +25,26 @@ export function bindRendererEventEmitterFn(fn: typeof AgentHostModule.bindRender
 
 export function ensureAgentHostLoaded(): Promise<typeof AgentHostModule.agentHost> {
   if (_agentHostBinding) return Promise.resolve(_agentHostBinding);
+  if (process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1") {
+    return Promise.reject(new Error("Agent runtime is disabled (standalone software mode)"));
+  }
+  if (shouldUseAgentWorkerProcess()) {
+    const client = getAgentWorkerClient();
+    const workerProxy = createWorkerAgentHostProxy(client);
+    _agentHostBinding = workerProxy as unknown as typeof AgentHostModule.agentHost;
+    _bindRendererEventEmitter = ((cb: (channel: string, payload: unknown) => void) =>
+      client.setRendererEmitter(cb)) as unknown as typeof AgentHostModule.bindRendererEventEmitter;
+    if (!_agentHostLoadPromise) {
+      const start = client
+        .ensureStarted()
+        .then(() => workerProxy as unknown as typeof AgentHostModule.agentHost);
+      start.catch(() => {
+        if (_agentHostLoadPromise === start) _agentHostLoadPromise = null;
+      });
+      _agentHostLoadPromise = start;
+    }
+    return Promise.resolve(_agentHostBinding);
+  }
   if (_agentHostLoadPromise) return _agentHostLoadPromise;
   _agentHostLoadPromise = (async () => {
     const mod = await import("../mainAgent/agentHost");

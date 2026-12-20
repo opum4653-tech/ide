@@ -3,52 +3,17 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Select } from "@app/ui-primitives";
+import { Select, Switch } from "@app/ui-primitives";
 import type {
   AgentRuntimeConfig,
   AgentRuntimeConfigPatch,
   CompactionThreshold,
 } from "@app/ui-contract/pi-client";
+import { SettingsToggleRow as ToggleRow } from "./SettingsToggleRow";
 
 interface AgentsEditingAdvancedCardProps {
   config: AgentRuntimeConfig;
   onUpdateConfig: (patch: AgentRuntimeConfigPatch) => void;
-}
-
-function ToggleRow({
-  title,
-  desc,
-  checked,
-  onToggle,
-  testId,
-}: {
-  title: string;
-  desc: string;
-  checked: boolean;
-  onToggle: () => void;
-  testId: string;
-}) {
-  return (
-    <div className="settings-group__row">
-      <div className="settings-group__info">
-        <div className="settings-group__title">{title}</div>
-        <div className="settings-group__desc">{desc}</div>
-      </div>
-      <div className="settings-group__control">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-label={title}
-          data-testid={testId}
-          className={"settings-switch" + (checked ? " settings-switch--on" : "")}
-          onClick={onToggle}
-        >
-          <span className="settings-switch__thumb" />
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export function AgentsEditingAdvancedCard({
@@ -138,17 +103,12 @@ export function AgentsEditingAdvancedCard({
               <option value="5">5 repeats</option>
               <option value="8">8 repeats</option>
             </Select>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.loopBreakerEnabled}
+            <Switch
+              checked={config.loopBreakerEnabled}
               aria-label="Loop-Breaker Guard"
               data-testid="agent-loop-breaker"
-              className={"settings-switch" + (config.loopBreakerEnabled ? " settings-switch--on" : "")}
-              onClick={() => onUpdateConfig({ loopBreakerEnabled: !config.loopBreakerEnabled })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => onUpdateConfig({ loopBreakerEnabled: checked })}
+            />
           </div>
         </div>
 
@@ -166,6 +126,14 @@ export function AgentsEditingAdvancedCard({
           checked={config.localOnlyMode}
           onToggle={() => onUpdateConfig({ localOnlyMode: !config.localOnlyMode })}
           testId="agent-local-only-mode"
+        />
+
+        <ToggleRow
+          title="Auto-Retry on Model / Stream Failure"
+          desc="Automatically retry transient model unavailability, rate limits, and mid-stream drops before failing a turn"
+          checked={config.autoRetryOnFailure}
+          onToggle={() => onUpdateConfig({ autoRetryOnFailure: !config.autoRetryOnFailure })}
+          testId="agent-auto-retry-on-failure"
         />
 
         <ToggleRow

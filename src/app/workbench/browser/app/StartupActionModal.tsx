@@ -4,7 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
+import { Command } from "cmdk";
 import { ModalShell } from "@app/ui-dialogs";
+import { parseSshTarget } from "@app/platform/security/command-risk";
 import {
   cloneRepository,
   connectViaSsh,
@@ -17,38 +19,6 @@ export interface StartupActionModalProps {
   mode: StartupActionModalMode;
   onClose: () => void;
   onOpenWorkspace: (workspacePath: string) => void;
-}
-
-function parseSshTarget(raw: string): { host: string; user?: string; port: number } | null {
-  let text = raw.trim();
-  if (!text) return null;
-  if (/^ssh\s+/i.test(text)) {
-    text = text.replace(/^ssh\s+/i, "").trim();
-  }
-  let port = 22;
-  const portFlagMatch = text.match(/(?:^|\s)-p\s+(\d+)(?:\s|$)/i);
-  if (portFlagMatch) {
-    port = Number.parseInt(portFlagMatch[1], 10);
-    text = text.replace(portFlagMatch[0], " ").trim();
-  }
-  const token = text.split(/\s+/)[0] ?? "";
-  if (!token) return null;
-  let user: string | undefined;
-  let hostPart = token;
-  const atIdx = token.lastIndexOf("@");
-  if (atIdx > 0) {
-    user = token.slice(0, atIdx).trim() || undefined;
-    hostPart = token.slice(atIdx + 1).trim();
-  }
-  const colonIdx = hostPart.lastIndexOf(":");
-  if (colonIdx > 0 && /^\d+$/.test(hostPart.slice(colonIdx + 1))) {
-    port = Number.parseInt(hostPart.slice(colonIdx + 1), 10);
-    hostPart = hostPart.slice(0, colonIdx).trim();
-  }
-  if (!hostPart || !Number.isFinite(port) || port < 1 || port > 65535) {
-    return null;
-  }
-  return { host: hostPart, user, port };
 }
 
 export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupActionModalProps) {
@@ -163,18 +133,17 @@ export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupAc
       ariaLabel={mode === "clone" ? "Clone repository" : "Connect via SSH"}
       className="wb-quick-input"
     >
-      <div data-testid="startup-quick-input">
+      <Command data-testid="startup-quick-input" shouldFilter={false}>
         <div className="wb-quick-input__header">
-          <input
+          <Command.Input
             ref={inputRef}
-            type="text"
             className="wb-quick-input__box"
             placeholder={placeholder}
             value={inputValue}
             disabled={busy}
             autoFocus
-            onChange={(event) => {
-              setInputValue(event.target.value);
+            onValueChange={(val) => {
+              setInputValue(val);
               if (errorText) setErrorText(null);
             }}
             onKeyDown={(event) => {
@@ -191,21 +160,21 @@ export function StartupActionModal({ mode, onClose, onOpenWorkspace }: StartupAc
         </div>
 
         {trimmed ? (
-          <div className="wb-quick-input__list">
-            <button
-              type="button"
+          <Command.List className="wb-quick-input__list" label={mode === "clone" ? "Clone action" : "SSH action"}>
+            <Command.Item
               className="wb-quick-input__row"
               disabled={busy}
-              onClick={handleConfirm}
+              value={trimmed}
+              onSelect={handleConfirm}
             >
               <span>
                 {mode === "clone" ? `Clone from URL: ${trimmed}` : `Connect to SSH host: ${trimmed}`}
               </span>
               <span className="wb-quick-input__row-detail">Enter</span>
-            </button>
-          </div>
+            </Command.Item>
+          </Command.List>
         ) : null}
-      </div>
+      </Command>
     </ModalShell>
   );
 }

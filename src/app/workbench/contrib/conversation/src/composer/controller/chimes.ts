@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { marked, type Token, type Tokens } from "marked";
 import type { AgentRuntimeConfig } from "@app/ui-contract/pi-client";
 
 export type ChimeEventKind = "taskSent" | "resultArrives" | "needsDecision" | "error";
@@ -82,17 +83,67 @@ export function playStatusChime(
   return true;
 }
 
-export function stripMarkdownForSpeech(raw: string, skipCodeBlocks = true): string {
-  let cleaned = raw;
-  if (skipCodeBlocks) {
-    cleaned = cleaned.replace(/```[\s\S]*?```/gu, " code block omitted. ");
+function extractTokenText(token: Token, skipCodeBlocks: boolean, parts: string[]): void {
+  switch (token.type) {
+    case "code":
+      parts.push(skipCodeBlocks ? " code block omitted. " : ` ${token.text} `);
+      return;
+    case "codespan":
+      parts.push(token.text);
+      return;
+    case "html":
+    case "hr":
+    case "space":
+      parts.push(" ");
+      return;
+    case "br":
+      parts.push(" ");
+      return;
+    case "table": {
+      const table = token as Tokens.Table;
+      for (const cell of table.header) {
+        for (const child of cell.tokens) extractTokenText(child, skipCodeBlocks, parts);
+        parts.push(" ");
+      }
+      for (const row of table.rows) {
+        for (const cell of row) {
+          for (const child of cell.tokens) extractTokenText(child, skipCodeBlocks, parts);
+          parts.push(" ");
+        }
+      }
+      return;
+    }
+    case "list": {
+      const list = token as Tokens.List;
+      for (const item of list.items) {
+        for (const child of item.tokens) extractTokenText(child, skipCodeBlocks, parts);
+        parts.push(" ");
+      }
+      return;
+    }
+    default: {
+      const withTokens = token as { tokens?: Token[]; text?: string };
+      if (Array.isArray(withTokens.tokens) && withTokens.tokens.length > 0) {
+        for (const child of withTokens.tokens) extractTokenText(child, skipCodeBlocks, parts);
+        if (token.type === "paragraph" || token.type === "heading" || token.type === "blockquote") {
+          parts.push(" ");
+        }
+        return;
+      }
+      if (typeof withTokens.text === "string") {
+        parts.push(withTokens.text);
+      }
+    }
   }
-  return cleaned
-    .replace(/`([^`]+)`/gu, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/gu, "$1")
-    .replace(/[*_~>#]+/gu, " ")
-    .replace(/\s+/gu, " ")
-    .trim();
+}
+
+export function stripMarkdownForSpeech(raw: string, skipCodeBlocks = true): string {
+  const tokens = marked.lexer(raw);
+  const parts: string[] = [];
+  for (const token of tokens) {
+    extractTokenText(token, skipCodeBlocks, parts);
+  }
+  return parts.join("").replace(/\s+/gu, " ").trim();
 }
 
 export function speakAssistantReply(

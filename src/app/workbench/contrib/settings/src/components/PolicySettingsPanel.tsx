@@ -25,6 +25,7 @@ import {
 import { Select } from "@app/ui-primitives";
 import { CheckIcon, XCloseIcon } from "@app/ui-primitives/icons";
 import { invoke } from "@app/platform/electron-api";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 const POLICY_KEY = "app.policy";
 
@@ -51,6 +52,7 @@ export function PolicySettingsPanel({ onToast: _onToast }: { onToast?: (msg: str
   const [policy, setPolicy] = useState<PolicySet>({ rules: [] });
   const [modelInput, setModelInput] = useState("");
   const [featureInput, setFeatureInput] = useState("");
+  const policyVersion = useLiveStatusStore((s) => s.policyVersion);
 
   useEffect(() => {
     setPolicy(loadPolicy());
@@ -61,7 +63,7 @@ export function PolicySettingsPanel({ onToast: _onToast }: { onToast?: (msg: str
         savePolicy(next);
       })
       .catch(() => undefined);
-  }, []);
+  }, [policyVersion]);
 
   const update = (rules: PolicyRule[]) => {
     const merged = mergeRules(rules);

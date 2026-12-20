@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { ModalShell } from "@app/ui-dialogs";
 import { MonacoDiffView } from "@app/ui-workbench";
 import { getEditorDiffData, sessionUndoFile, type EditorDiffData } from "@app/ui-contract/pi-client";
@@ -165,10 +166,7 @@ export function FileChangesPanel({ messages, sessionId, cwd }: FileChangesPanelP
               onClick={() => setDiffOpenPath(null)}
               aria-label="Close"
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 6 L18 18" />
-                <path d="M18 6 L6 18" />
-              </svg>
+              <X size={14} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <div className="dialog-message-row">

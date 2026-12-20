@@ -122,6 +122,7 @@ describe("Phase 6: Security AST Guard, Sandbox, Privacy Lock & MCP Caching", () 
       currentModel: { provider: "anthropic", id: "claude-sonnet-4" },
       fallbackSpecs: ["openai/gpt-4o"],
       enforcePolicy: async () => undefined,
+      allowUnconfiguredAutoFallback: true,
     });
     expect(selected?.qualifiedId).toBe("ollama/qwen2.5-coder");
 

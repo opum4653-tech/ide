@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import {
   getManagedTerminal,
@@ -46,12 +46,13 @@ export function registerPtyTools(pi: ExtensionAPI, baseCwd: string): void {
         title: { type: "string", description: "Optional label for this session" },
       },
     },
-    execute: async (_id, params) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const cwd = resolveToolPath(activeCwd, params.cwd);
       const usePty = !getAgentRuntimeConfig().legacyTerminalTool;
       const entry = spawnManagedTerminal({
         cwd,
-        workspaceRoot: baseCwd,
+        workspaceRoot: activeCwd,
         shell: typeof params.shell === "string" ? params.shell : undefined,
         title: typeof params.title === "string" ? params.title : undefined,
         usePty,

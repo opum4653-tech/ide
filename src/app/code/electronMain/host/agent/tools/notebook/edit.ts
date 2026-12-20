@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { withFileWriteLock } from "../fs/fileWriteQueue";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { parseNotebookFile, resolveCellId, type RawNotebookCell, type RawNotebookDoc } from "./inspect";
 
@@ -44,8 +44,8 @@ export function registerNotebookEditTools(pi: ExtensionAPI, baseCwd: string): vo
       },
       required: ["filePath"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.filePath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.filePath);
       const language = typeof params.language === "string" && params.language.trim() ? params.language.trim() : "python";
       const rawCells = Array.isArray(params.cells) ? params.cells : [];
       const cells: RawNotebookCell[] = rawCells.map((item) => {
@@ -101,8 +101,8 @@ export function registerNotebookEditTools(pi: ExtensionAPI, baseCwd: string): vo
       },
       required: ["filePath", "cellId", "editType"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.filePath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.filePath);
       const cellId = String(params.cellId ?? "").trim();
       const editType = String(params.editType ?? "edit");
       return withFileWriteLock(absPath, async () => {

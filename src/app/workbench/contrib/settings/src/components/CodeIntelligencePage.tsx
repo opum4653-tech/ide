@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, Modal, Select } from "@app/ui-primitives";
+import { Button, Modal, Select, Switch } from "@app/ui-primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -20,6 +20,7 @@ import {
   type ModelOptionRow,
 } from "@app/ui-contract/pi-client";
 import { setToast } from "@app/ui-state/toast-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 export function CodeIntelligencePage() {
   const config = useAgentRuntimeConfig();
@@ -32,12 +33,13 @@ export function CodeIntelligencePage() {
   const [testPathInput, setTestPathInput] = useState(".env.local");
   const [testResult, setTestResult] = useState<string | null>(null);
   const [newPattern, setNewPattern] = useState("");
+  const providersVersion = useLiveStatusStore((s) => s.providersVersion);
 
   useEffect(() => {
     void providersList()
       .then((list) => setModels(flattenModels(list)))
       .catch(() => undefined);
-  }, []);
+  }, [providersVersion]);
 
   const update = (patch: AgentRuntimeConfigPatch) => {
     void agentRuntimeConfigUpdate(patch).catch((err) => {
@@ -109,16 +111,11 @@ export function CodeIntelligencePage() {
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.tabEnabled}
+            <Switch
+              checked={config.tabEnabled}
               aria-label={`${product.nameShort} Tab Autocomplete`}
-              className={"settings-switch" + (config.tabEnabled ? " settings-switch--on" : "")}
-              onClick={() => update({ tabEnabled: !config.tabEnabled })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ tabEnabled: checked })}
+            />
           </div>
         </div>
 
@@ -177,16 +174,11 @@ export function CodeIntelligencePage() {
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.indexForInstantGrep}
+            <Switch
+              checked={config.indexForInstantGrep}
               aria-label="Index Repositories for Instant Grep"
-              className={"settings-switch" + (config.indexForInstantGrep ? " settings-switch--on" : "")}
-              onClick={() => update({ indexForInstantGrep: !config.indexForInstantGrep })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ indexForInstantGrep: checked })}
+            />
           </div>
         </div>
 
@@ -222,16 +214,11 @@ export function CodeIntelligencePage() {
             <div className="settings-group__desc">Merge .gitignore, .cursorignore, and .appignore across the workspace</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.hierarchicalIgnore}
+            <Switch
+              checked={config.hierarchicalIgnore}
               aria-label="Hierarchical Ignore"
-              className={"settings-switch" + (config.hierarchicalIgnore ? " settings-switch--on" : "")}
-              onClick={() => update({ hierarchicalIgnore: !config.hierarchicalIgnore })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ hierarchicalIgnore: checked })}
+            />
           </div>
         </div>
 
@@ -241,16 +228,11 @@ export function CodeIntelligencePage() {
             <div className="settings-group__desc">Do not traverse symbolic links during workspace search and file indexing</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.ignoreSymlinks}
+            <Switch
+              checked={config.ignoreSymlinks}
               aria-label="Ignore Symlinks in Search"
-              className={"settings-switch" + (config.ignoreSymlinks ? " settings-switch--on" : "")}
-              onClick={() => update({ ignoreSymlinks: !config.ignoreSymlinks })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ ignoreSymlinks: checked })}
+            />
           </div>
         </div>
 
@@ -282,16 +264,11 @@ export function CodeIntelligencePage() {
             <div className="settings-group__desc">Automatically block .env, *.pem, *.key, and SSH keys from indexing</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.autoShieldSensitiveFiles}
+            <Switch
+              checked={config.autoShieldSensitiveFiles}
               aria-label="Auto-Shield Sensitive Credential Files"
-              className={"settings-switch" + (config.autoShieldSensitiveFiles ? " settings-switch--on" : "")}
-              onClick={() => update({ autoShieldSensitiveFiles: !config.autoShieldSensitiveFiles })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ autoShieldSensitiveFiles: checked })}
+            />
           </div>
         </div>
 

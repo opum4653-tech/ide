@@ -133,9 +133,7 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
       "ctxPin",
       "historyRead",
       "historySearch",
-      "inspectContextBreakdown",
       "inspectRunStatus",
-      "kanbanManage",
       "listUploadedFiles",
       "multiPerspectiveReview",
       "newWorkspace",
@@ -156,7 +154,6 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
       "setFocus",
       "switchAgent",
       "taskNote",
-      "taskSet",
       "vscodeApiDocs",
     ]);
 
@@ -167,7 +164,6 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
     const plan = await tools.get("planGet")!.execute("2", {});
     expect(plan.content[0]!.text).toContain("# Step 1");
 
-    await tools.get("taskSet")!.execute("3", { action: "upsert", tasks: [{ id: "t1", title: "Wire", status: "done" }] });
     await tools.get("artWrite")!.execute("4", { name: "notes.md", content: "verified notes" });
     const art = await tools.get("artRead")!.execute("5", { name: "notes.md" });
     expect(art.content[0]!.text).toBe("verified notes");

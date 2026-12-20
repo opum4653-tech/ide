@@ -9,8 +9,10 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
+import matter from "gray-matter";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { resolveToolPath } from "../fs/paths";
+import { countTextTokens } from "../../context/tokenCount";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 const RISKY_SKILL_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
@@ -28,15 +30,24 @@ export function analyzeSkillMarkdownStatic(content: string): {
   estimatedTokens: number;
   findings: string[];
 } {
-  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const hasFrontmatter = Boolean(fmMatch);
-  const nameMatch = fmMatch?.[1]?.match(/^name:\s*(.+)$/m);
-  const descMatch = fmMatch?.[1]?.match(/^description:\s*(.+)$/m);
+  let hasFrontmatter = false;
+  let data: Record<string, unknown> = {};
+  try {
+    const parsed = matter(content);
+    hasFrontmatter = Object.keys(parsed.data ?? {}).length > 0 || /^---\r?\n/.test(content);
+    if (parsed.data && typeof parsed.data === "object") {
+      data = parsed.data as Record<string, unknown>;
+    }
+  } catch {
+    hasFrontmatter = false;
+  }
+  const name = typeof data.name === "string" ? data.name.trim() : "";
+  const description = typeof data.description === "string" ? data.description.trim() : "";
   const findings: string[] = [];
 
   if (!hasFrontmatter) findings.push("Missing YAML frontmatter (--- ... ---)");
-  if (!nameMatch?.[1]?.trim()) findings.push("Missing frontmatter 'name' field");
-  if (!descMatch?.[1]?.trim()) findings.push("Missing frontmatter 'description' field");
+  if (!name) findings.push("Missing frontmatter 'name' field");
+  if (!description) findings.push("Missing frontmatter 'description' field");
 
   for (const pat of RISKY_SKILL_PATTERNS) {
     if (pat.re.test(content)) {
@@ -46,10 +57,10 @@ export function analyzeSkillMarkdownStatic(content: string): {
 
   return {
     hasFrontmatter,
-    ...(nameMatch?.[1] ? { name: nameMatch[1].trim() } : {}),
-    ...(descMatch?.[1] ? { description: descMatch[1].trim() } : {}),
+    ...(name ? { name } : {}),
+    ...(description ? { description } : {}),
     charCount: content.length,
-    estimatedTokens: Math.ceil(content.length / 4),
+    estimatedTokens: countTextTokens(content),
     findings,
   };
 }
@@ -69,7 +80,8 @@ export function registerSkillReviewTool(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["target"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const target = String(params.target ?? "").trim();
       if (target === "inline://SKILL.md" || typeof params.inlineContent === "string") {
         const raw = String(params.inlineContent ?? "");
@@ -80,7 +92,7 @@ export function registerSkillReviewTool(pi: ExtensionAPI, baseCwd: string): void
         };
       }
 
-      const abs = resolveToolPath(baseCwd, target);
+      const abs = resolveToolPath(activeCwd, target);
       if (!existsSync(abs)) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: `Target not found: ${target}` }) }],
@@ -113,7 +125,7 @@ export function registerSkillReviewTool(pi: ExtensionAPI, baseCwd: string): void
             type: "text",
             text: JSON.stringify({
               untrustedReviewData: true,
-              target: relative(baseCwd, abs).replace(/\\/g, "/"),
+              target: relative(activeCwd, abs).replace(/\\/g, "/"),
               files: extraFiles,
               ...report,
             }),

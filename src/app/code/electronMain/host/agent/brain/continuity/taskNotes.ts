@@ -7,6 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { LRUCache } from "lru-cache";
 import type { ThreadStateStore } from "@app/storage";
 import { scrubSecretsFromText } from "../../tools/guard/secretScrubber";
 import type { BrainProcessor, ProcessInputStepArgs } from "../processors/processorTypes";
@@ -41,8 +42,13 @@ interface PersistedTaskNotesDoc {
 }
 
 export class TaskNotesStore {
-  private readonly threads = new Map<string, Map<string, TaskNoteEntry>>();
   private readonly threadScopes = new Map<string, TaskNotesScope>();
+  private readonly threads = new LRUCache<string, Map<string, TaskNoteEntry>>({
+    max: MAX_CACHED_THREADS,
+    dispose: (_val, threadId) => {
+      this.threadScopes.delete(threadId);
+    },
+  });
   private readonly pendingWrites = new Map<string, Promise<void>>();
 
   constructor(private readonly threadState?: ThreadStateStore) {}
@@ -93,19 +99,9 @@ export class TaskNotesStore {
         if (map.size >= MAX_TASK_NOTES) break;
       }
       this.threads.set(threadId, map);
-      this.evictIfNeeded();
       return map;
     } catch {
       return null;
-    }
-  }
-
-  private evictIfNeeded(): void {
-    while (this.threads.size > MAX_CACHED_THREADS) {
-      const oldest = this.threads.keys().next().value;
-      if (!oldest) break;
-      this.threads.delete(oldest);
-      this.threadScopes.delete(oldest);
     }
   }
 
@@ -178,7 +174,6 @@ export class TaskNotesStore {
     const trimmed = scrubSecretsFromText(content).text.trim();
     const map = this.threads.get(threadId) ?? new Map<string, TaskNoteEntry>();
     this.threads.set(threadId, map);
-    this.evictIfNeeded();
 
     if (!trimmed) {
       map.delete(key);

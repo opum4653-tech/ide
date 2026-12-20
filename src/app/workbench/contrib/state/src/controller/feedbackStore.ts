@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
+import debounce from "lodash/debounce";
 
 export type FeedbackRating = "up" | "down";
 
@@ -42,14 +43,14 @@ function load(): FeedbackMap {
   }
 }
 
-function save(map: FeedbackMap) {
+const save = debounce((map: FeedbackMap) => {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch {
      
   }
-}
+}, 250);
 
 interface FeedbackState {
    

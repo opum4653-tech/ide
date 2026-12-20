@@ -21,6 +21,7 @@ export interface XlsxModule {
   read(data: unknown, opts?: Record<string, unknown>): XlsxWorkbook;
   utils: {
     sheet_to_html(worksheet: unknown, options?: Record<string, unknown>): string;
+    sheet_to_json<T = unknown[]>(worksheet: unknown, options?: Record<string, unknown>): T[];
   };
 }
 

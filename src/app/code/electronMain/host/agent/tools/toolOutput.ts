@@ -12,9 +12,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const MAX_TOOL_OUTPUT_LINES = 2_000;
-export const MAX_TOOL_OUTPUT_CHARS = 48_000;
-export const MAX_BULKY_TOOL_OUTPUT_LINES = 400;
-export const MAX_BULKY_TOOL_OUTPUT_CHARS = 16_000;
+export const MAX_TOOL_OUTPUT_CHARS = 32_000;
+export const MAX_BULKY_TOOL_OUTPUT_LINES = 250;
+export const MAX_BULKY_TOOL_OUTPUT_CHARS = 12_000;
 export const TOOL_OUTPUT_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
 const TOOL_OUTPUT_DIR_NAME = "agent-tool-output";
 

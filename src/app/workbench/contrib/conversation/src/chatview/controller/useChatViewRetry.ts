@@ -23,6 +23,8 @@ export type UseChatViewRetryResult = {
   retrying: boolean;
    
   handleRetry: () => Promise<void>;
+
+  handleContinueError: () => void;
    
   handleRetryLast: () => void;
    
@@ -105,5 +107,13 @@ export function useChatViewRetry({
     onSend(userText);
   }, [sessionId, streaming, onSend, onToast]);
 
-  return { retrying, handleRetry, handleRetryLast, handleRetryRef, messagesRef };
+  const handleContinueError = useCallback(() => {
+    if (!sessionId || streaming || readOnlySubagent) return;
+    const store = useSessionStore.getState();
+    store.setSessionError(sessionId, null);
+    store.setError(null);
+    onSend("Continue");
+  }, [sessionId, streaming, readOnlySubagent, onSend]);
+
+  return { retrying, handleRetry, handleContinueError, handleRetryLast, handleRetryRef, messagesRef };
 }

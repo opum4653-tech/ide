@@ -19,6 +19,8 @@ import {
 } from "../host/agent/ipc/agentHostProxy";
 import { registerAgentPathsIpc } from "../host/agent/ipc/agentPaths";
 import { registerAgentsIpc } from "../host/agent/ipc/agents";
+import { slotManager } from "../agentSlot/slotManager";
+import { registerAgentSlotIpc } from "./agentSlot";
 import { registerArtifactsIpc } from "./artifacts";
 import { registerAuditIpc } from "./audit";
 import { registerCasdoorIpc } from "./casdoor";
@@ -74,7 +76,7 @@ const STALE_HANDLERS: readonly string[] = [
 	"plugins_list", "plugins_action", "marketplace_list", "marketplace_action",
 	"dialog:open", "dialog:save", "dialog:ask", "dialog:confirm", "dialog:message",
 	"clipboard:read-text", "clipboard:write-text",
-	"window:minimize", "window:toggle-maximize", "window:close", "window:is-maximized", "window:set-titlebar-overlay",
+	"window:minimize", "window:toggle-maximize", "window:close", "window:is-maximized", "window:set-titlebar-overlay", "window:edit",
 	"voice:start", "voice:stop",
 	"debug:toggle-devtools", "debug:reload", "debug:force-reload", "debug:info",
 	"shellfs:read-file-base64",
@@ -87,8 +89,12 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 
 	ipcMain.handle("collaboration:snapshot", async () => {
 		const { collaborationRuntime } = await import("../collaboration/collaborationRuntime");
-		await ensureAgentHostLoaded();
-		const resources = await agentHost.resourceInventory();
+		const resources = slotManager.hasBuiltinActive()
+			? await (async () => {
+				await ensureAgentHostLoaded();
+				return agentHost.resourceInventory();
+			})()
+			: { skills: [], extensions: [], prompts: [] };
 		collaborationRuntime.setCapabilityCards([
 			...resources.skills.map((entry: any) => ({
 				id: `pi-skill:${entry.name}`,
@@ -139,7 +145,9 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		} catch { /* ignore unavailable email capability */ }
 		return {
 			...data,
-			mcpCapabilities: agentHost.mcpCapabilityGovernance(),
+			mcpCapabilities: slotManager.hasBuiltinActive()
+				? agentHost.mcpCapabilityGovernance()
+				: { mode: "none", allowed: [], denied: [] },
 			inbox: [...data.inbox, ...emailInboxItems].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
 			capabilities: {
 				local: resources.skills.length,
@@ -155,10 +163,13 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	registerEmailIpc(getWindow);
 	registerCollaborationIpc(getWindow);
 	registerHarnessIpc(getWindow);
+	registerAgentSlotIpc(getWindow);
 	registerAgentIpc(getWindow);
 	registerAgentsIpc();
 	registerConnectorsIpc(getWindow);
 	registerMemoryIpc();
+	const getActiveRoot = () => slotManager.getActiveCwd() ?? null;
+	const getActiveCwdString = () => slotManager.getActiveCwd() ?? "";
 	const resolveTrusted = async (cwd: string) => {
 		const mod = await import("@app/folder-trust");
 		if (!mod.getFolderTrustStore()) {
@@ -166,14 +177,14 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		}
 		return mod.folderTrustHandlers.isTrusted(cwd);
 	};
-	registerTerminalPanelIpc({ getWindow, getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
+	registerTerminalPanelIpc({ getWindow, getTrustedRoot: getActiveRoot, isTrustedCwd: resolveTrusted });
 	registerArtifactsIpc();
-	registerGitPanelIpc({ getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
-	registerWorktreesIpc({ getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
-	registerIgnoreIpc({ getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
+	registerGitPanelIpc({ getTrustedRoot: getActiveRoot, isTrustedCwd: resolveTrusted });
+	registerWorktreesIpc({ getTrustedRoot: getActiveRoot, isTrustedCwd: resolveTrusted });
+	registerIgnoreIpc({ getTrustedRoot: getActiveRoot, isTrustedCwd: resolveTrusted });
 	registerNetworkIpc();
-	registerRepoMapIpc({ getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
-	registerCheckpointsIpc({ getTrustedRoot: () => agentHost.getCwd() ?? null, isTrustedCwd: resolveTrusted });
+	registerRepoMapIpc({ getTrustedRoot: getActiveRoot, isTrustedCwd: resolveTrusted });
+	registerCheckpointsIpc({ getTrustedRoot: getActiveRoot, isTrustedCwd: resolveTrusted });
 	registerCustomCommandsIpc();
 	registerMiscIpc(getWindow);
 	registerAuditIpc(getWindow);
@@ -186,13 +197,13 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		import("./voice").then(({ registerVoiceIpc }) => registerVoiceIpc(getWindow)),
 		import("./voiceLive").then(({ registerVoiceLiveIpc }) => registerVoiceLiveIpc(getWindow)),
 		import("../lsp/serverManager").then(({ registerLspIpcChannel }) => {
-			registerLspIpcChannel(() => agentHost.getCwd());
+			registerLspIpcChannel(getActiveCwdString);
 		}),
 		import("./mentionProviders").then(({ registerMentionIpcChannel }) => {
-			registerMentionIpcChannel(() => agentHost.getCwd());
+			registerMentionIpcChannel(getActiveCwdString);
 		}),
 		import("./handoff").then(({ registerHandoffIpcChannel }) => {
-			registerHandoffIpcChannel(() => agentHost.getCwd());
+			registerHandoffIpcChannel(getActiveCwdString);
 		}),
 		Promise.all([
 			import("./editorAi"),
@@ -200,14 +211,48 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 			import("../host/agent/brain/observability/sessionMetrics"),
 		]).then(([{ registerEditorAiIpcChannel }, { createPiModelInvoker }, { recordSessionUsageSample }]) => {
 			const scopedInvoker = createPiModelInvoker({
-				getModelRuntime: () => agentHost.getModelRuntime(),
+				getModelRuntime: () => (slotManager.hasBuiltinActive() ? agentHost.getModelRuntime() : null),
 			});
 			registerEditorAiIpcChannel(
-				() => agentHost.getCwd(),
-				() => agentHost.getSession()?.sessionId,
-				(sessionId, filePath, options) => agentHost.restoreSingleFile(sessionId, filePath, options),
+				getActiveCwdString,
+				() => (slotManager.hasBuiltinActive() ? agentHost.getSession()?.sessionId : undefined),
+				(sessionId, filePath, options) => {
+					if (!slotManager.hasBuiltinActive()) {
+						return Promise.resolve({ ok: false, restored: false, deleted: false });
+					}
+					return agentHost.restoreSingleFile(sessionId, filePath, options);
+				},
 				async (req) => {
+					if (!slotManager.hasBuiltinActive()) {
+						const slotPromptRes = await slotManager.sendSlotPrompt({
+							prompt: req.userPrompt,
+							cwd: slotManager.getActiveCwd(),
+							signal: req.signal,
+						});
+						if (!slotPromptRes.ok) {
+							throw new Error(slotPromptRes.error ?? "No active agent provider for editor AI");
+						}
+						return slotPromptRes.text ?? "";
+					}
 					const started = Date.now();
+					const hostWithScoped = agentHost as typeof agentHost & {
+						completeScoped?: (r: {
+							role?: string;
+							systemPrompt: string;
+							userPrompt: string;
+							maxTokens?: number;
+							temperature?: number;
+							feature?: string;
+						}) => Promise<string>;
+					};
+					if (typeof hostWithScoped.completeScoped === "function") {
+						return hostWithScoped.completeScoped({
+							systemPrompt: req.systemPrompt,
+							userPrompt: req.userPrompt,
+							role: "fast",
+							feature: "editor-ai",
+						});
+					}
 					const out = await scopedInvoker({
 						systemPrompt: req.systemPrompt,
 						userPrompt: req.userPrompt,

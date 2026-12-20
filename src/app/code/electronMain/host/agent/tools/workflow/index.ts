@@ -10,7 +10,6 @@ import { registerCheckpointAndSessionTools } from "./checkpoints";
 import { registerBatchTaskTool } from "./batchTaskTool";
 import { registerContinuityTools } from "./continuityTools";
 import { registerWorkflowFlowTools } from "./flow";
-import { registerHermesParityTools } from "./hermesTools";
 import { registerPlanAndArtifactTools } from "./planTasks";
 import { registerPresentFilesTool } from "./presentFilesTool";
 import { registerProjectMemoryAndOnboardingTools } from "./projectMemories";
@@ -37,6 +36,5 @@ export default function appFlowTools(config: FlowToolsConfig = {}): ExtensionFac
     registerSkillReviewTool(pi, baseCwd);
     registerBatchTaskTool(pi, baseCwd);
     registerProjectMemoryAndOnboardingTools(pi, baseCwd);
-    registerHermesParityTools(pi, baseCwd);
   };
 }

@@ -179,7 +179,6 @@ export function StartupLayout({
           onNewSession={() => onEnterWorkspace()}
           onSelectWorkspace={launchWorkspace}
           onOpenSettings={() => openStartupSettings("general")}
-          onOpenShortcuts={() => runtime.setShortcutsOpen(true)}
           onOpenSearch={() => {}}
           canNavigateBack={startupView === "settings" || onboardingStage === "setup"}
           canNavigateForward={false}

@@ -119,7 +119,35 @@ describe("UnifiedChatCard browserAgent & clean streaming rendering", () => {
 
     const btn = screen.getByRole("button", { name: "Inspect element" });
     expect(btn.getAttribute("title")).toBeNull();
-    fireEvent.mouseEnter(btn);
+    fireEvent.focus(btn);
     expect(screen.getByRole("tooltip").textContent).toBe("Inspect element");
+  });
+
+  it("renders clickable file name with #Lstart-end range and dispatches app:open-file with line and endLine", () => {
+    const events: Array<{ path?: string; line?: number; endLine?: number }> = [];
+    const listener = (ev: Event) => {
+      events.push((ev as CustomEvent<{ path?: string; line?: number; endLine?: number }>).detail);
+    };
+    window.addEventListener("app:open-file", listener);
+    try {
+      const readTc: ToolCallView = {
+        toolCallId: "tc-read-range-1",
+        title: "read",
+        kind: "read",
+        status: "completed",
+        rawInput: { path: "src/app/state/sessionStore.ts", offset: 415, limit: 76, startLine: 415, endLine: 490 },
+        content: [{ type: "text", text: "ok" }],
+      };
+      render(<ToolCallCard tc={readTc} expandMode="compact" nested />);
+      const linkBtn = screen.getByTestId("chat-card-file-link");
+      expect(linkBtn.textContent).toContain("sessionStore.ts");
+      expect(linkBtn.textContent).toContain("#L415-490");
+      fireEvent.click(linkBtn);
+      expect(events).toEqual([
+        { path: "src/app/state/sessionStore.ts", line: 415, endLine: 490 },
+      ]);
+    } finally {
+      window.removeEventListener("app:open-file", listener);
+    }
   });
 });

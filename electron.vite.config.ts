@@ -16,8 +16,9 @@ export default defineConfig({
       outDir: "dist/main",
       emptyOutDir: true,
       lib: {
-        entry: resolve(repoRoot, "src/main.ts"),
-        fileName: "index",
+        entry: {
+          index: resolve(repoRoot, "src/main.ts"),
+        },
         formats: ["es"],
       },
       rollupOptions: {
@@ -25,6 +26,10 @@ export default defineConfig({
           "electron",
           "node-pty",
           "@vscode/ripgrep",
+          "fflate",
+          "playwright",
+          "playwright-core",
+          /^@playwright\//,
           /^node:/,
           /^@earendil-works\/pi-/,
           "pino",
@@ -32,8 +37,8 @@ export default defineConfig({
           "pino-pretty",
         ],
         output: {
-          entryFileNames: "index.js",
-          inlineDynamicImports: true,
+          entryFileNames: "[name].js",
+          chunkFileNames: "chunks/[name]-[hash].js",
         },
       },
     },

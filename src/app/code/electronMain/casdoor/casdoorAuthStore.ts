@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app } from "electron";
+import { resolveUserDataDir } from "../agentSlot/workerBridge";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { openStorageSync, SettingsDocumentStore } from "@app/storage";
@@ -50,8 +50,14 @@ export const LOGIN_CAPABILITIES_TTL_MS = 60_000;
 
 let authSettingsStore: SettingsDocumentStore | null = null;
 
+function requireUserDataDir(): string {
+  const dir = resolveUserDataDir();
+  if (!dir) throw new Error("userData directory unavailable");
+  return dir;
+}
+
 function authStoragePath(): string {
-  return join(app.getPath("userData"), "app.sqlite");
+  return join(requireUserDataDir(), "app.sqlite");
 }
 
 function openAuthSettingsStore(): SettingsDocumentStore {
@@ -161,11 +167,11 @@ function safeJsonParse<T>(value: string | undefined): T | null {
 }
 
 function legacyConfigPath(): string {
-  return join(app.getPath("userData"), LEGACY_CONFIG_FILE);
+  return join(requireUserDataDir(), LEGACY_CONFIG_FILE);
 }
 
 function legacySessionPath(): string {
-  return join(app.getPath("userData"), LEGACY_SESSION_FILE);
+  return join(requireUserDataDir(), LEGACY_SESSION_FILE);
 }
 
 async function readLegacySetting<T>(

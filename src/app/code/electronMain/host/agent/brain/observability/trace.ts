@@ -31,6 +31,7 @@
  *     only identifiers, labels and durations.
  */
 
+import { LRUCache } from "lru-cache";
 import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../../../../diagnostics/flightRecorder";
 
 export type BrainTracingMode = "off" | "basic" | "verbose";
@@ -106,7 +107,7 @@ interface ActiveTrace {
   droppedSpans: number;
 }
 
-const activeTraces = new Map<string, ActiveTrace>();
+let activeTraces = new LRUCache<string, ActiveTrace>({ max: DEFAULT_CONFIG.maxActiveTraces });
 
 /** Deterministic FNV-1a hash so sampling decisions are stable per traceId. */
 function hashTraceId(traceId: string): number {
@@ -130,6 +131,7 @@ export function getBrainTraceConfig(): BrainTraceConfig {
 
 /** Programmatic override for dev/profiling/production. Returns the effective config. */
 export function configureBrainTracing(patch: Partial<BrainTraceConfig>): BrainTraceConfig {
+  const prevMax = config.maxActiveTraces;
   config = {
     ...config,
     ...(patch.mode !== undefined ? { mode: patch.mode } : {}),
@@ -137,6 +139,11 @@ export function configureBrainTracing(patch: Partial<BrainTraceConfig>): BrainTr
     ...(patch.maxActiveTraces !== undefined ? { maxActiveTraces: Math.max(1, patch.maxActiveTraces) } : {}),
     ...(patch.maxSpansPerTrace !== undefined ? { maxSpansPerTrace: Math.max(1, patch.maxSpansPerTrace) } : {}),
   };
+  if (config.maxActiveTraces !== prevMax) {
+    const entries = [...activeTraces.entries()];
+    activeTraces = new LRUCache<string, ActiveTrace>({ max: config.maxActiveTraces });
+    for (const [k, v] of entries) activeTraces.set(k, v);
+  }
   return getBrainTraceConfig();
 }
 
@@ -162,10 +169,6 @@ export function beginTrace(sessionId: string, traceId?: string): ActiveTrace {
     droppedSpans: 0,
   };
   activeTraces.set(sessionId, entry);
-  if (activeTraces.size > config.maxActiveTraces) {
-    const oldest = activeTraces.keys().next().value;
-    if (oldest !== undefined && oldest !== sessionId) activeTraces.delete(oldest);
-  }
   return entry;
 }
 

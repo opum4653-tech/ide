@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { execFile, spawn } from "node:child_process";
+import { readdir, stat } from "node:fs/promises";
+import { isAbsolute, resolve } from "node:path";
 import { promisify } from "node:util";
 import {
   createCodingTools,
@@ -450,6 +452,35 @@ export function buildSessionBaseToolsOverride(sessionId: string, localCwd: strin
       execute: async (toolCallId, params, signal, onUpdate) => {
         const target = getSessionExecutionTarget(sessionId);
         if (target.kind !== "ssh") {
+          if (localTool.name === "read") {
+            const rawPath = typeof (params as { path?: unknown } | undefined)?.path === "string"
+              ? (params as { path: string }).path.trim()
+              : "";
+            if (rawPath) {
+              const abs = isAbsolute(rawPath) ? resolve(rawPath) : resolve(localCwd, rawPath);
+              const st = await stat(abs).catch(() => null);
+              if (st?.isDirectory()) {
+                const entries = await readdir(abs, { withFileTypes: true }).catch(() => []);
+                entries.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
+                const maxItems = 250;
+                const listed = entries
+                  .slice(0, maxItems)
+                  .map((e) => (e.isDirectory() ? `${e.name}/` : e.name));
+                if (entries.length > maxItems) {
+                  listed.push(`... [${entries.length - maxItems} more entries; use 'find' or 'ls']`);
+                }
+                return {
+                  content: [
+                    {
+                      type: "text",
+                      text: `Directory listing for ${abs} (use 'ls' or 'find' for directories):\n${listed.join("\n") || "(empty directory)"}`,
+                    },
+                  ],
+                  details: { ok: true, kind: "directory", path: abs, count: entries.length },
+                } as unknown as ReturnType<AgentTool<any>["execute"]>;
+              }
+            }
+          }
           return localTool.execute(toolCallId, params, signal, onUpdate);
         }
         return executeSshBaseTool(

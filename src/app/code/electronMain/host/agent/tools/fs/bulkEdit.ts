@@ -12,7 +12,7 @@ import vm from "node:vm";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerGuardedTool } from "../toolSafety";
 import { withMultiFileWriteLocks } from "./fileWriteQueue";
-import { isWithinRoot, loadWorkspaceIgnore, resolveToolPath } from "./paths";
+import { isWithinRoot, loadWorkspaceIgnore, resolveActiveCwd, resolveToolPath } from "./paths";
 
 const SKIP_DIRS = new Set(["node_modules", ".git", ".dev", "dist", "release", "out", "__pycache__"]);
 
@@ -192,7 +192,8 @@ export function registerBulkFsEditTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["pattern", "replacement"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const pattern = String(params.pattern ?? "");
       if (!pattern) throw new Error("pattern must not be empty");
       if (pattern.length > MAX_PATTERN_LENGTH) {
@@ -204,8 +205,8 @@ export function registerBulkFsEditTools(pi: ExtensionAPI, baseCwd: string): void
       }
       const useRegex = Boolean(params.regex);
       const dryRun = Boolean(params.dryRun);
-      const scopeDir = resolveToolPath(baseCwd, typeof params.directory === "string" ? params.directory : ".");
-      if (!isWithinRoot(baseCwd, scopeDir)) {
+      const scopeDir = resolveToolPath(activeCwd, typeof params.directory === "string" ? params.directory : ".");
+      if (!isWithinRoot(activeCwd, scopeDir)) {
         throw new Error("Scope directory escapes workspace root.");
       }
 
@@ -214,9 +215,9 @@ export function registerBulkFsEditTools(pi: ExtensionAPI, baseCwd: string): void
         runBoundedRegexReplace(pattern, "", replacement);
       }
 
-      const ignore = loadWorkspaceIgnore(baseCwd);
+      const ignore = loadWorkspaceIgnore(activeCwd);
       const files: string[] = [];
-      await collectFiles(baseCwd, scopeDir, ignore, files, { totalBytes: 0 });
+      await collectFiles(activeCwd, scopeDir, ignore, files, { totalBytes: 0 });
 
       const matches: Array<{ file: string; count: number; nextContent: string }> = [];
       for (const file of files) {
@@ -243,11 +244,11 @@ export function registerBulkFsEditTools(pi: ExtensionAPI, baseCwd: string): void
       }
 
       if (!dryRun && matches.length > 0) {
-        await commitStagedReplacements(baseCwd, matches);
+        await commitStagedReplacements(activeCwd, matches);
       }
 
       const summary = matches.map((m) => ({
-        file: relative(baseCwd, m.file).replace(/\\/g, "/"),
+        file: relative(activeCwd, m.file).replace(/\\/g, "/"),
         replacements: m.count,
       }));
       return {

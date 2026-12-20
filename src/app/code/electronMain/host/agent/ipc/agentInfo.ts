@@ -5,25 +5,34 @@
 
 import { ipcMain } from "electron";
 
+import { slotManager } from "../../../agentSlot/slotManager";
 import { recordValue } from "../../../ipc/validation";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
+
+function isSlotDisabled(): boolean {
+  return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
+}
 
 export function registerAgentInfoIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
 
   ipcMain.handle("agent:auth-status", async () => {
+    if (isSlotDisabled()) return { ready: false, hasAuthFile: false, providers: [], reason: "Agent disabled" };
     await ensureAgentHost();
     return agentHost.authStatus();
   });
   ipcMain.handle("agent:commands-list", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.listCommands();
   });
   ipcMain.handle("agent:providers-list", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.providerCatalog();
   });
   ipcMain.handle("agent:resource-inventory", async () => {
+    if (isSlotDisabled()) return { skills: [], extensions: [], prompts: [] };
     await ensureAgentHost();
     return agentHost.resourceInventory();
   });

@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import debounce from "lodash/debounce";
 import { useSessionsStore } from "./sessionsStore";
 
 const STORAGE_KEY = "app.drafts.v1";
@@ -52,19 +53,20 @@ function writeStored(drafts: Record<string, string>): void {
   }
 }
 
-let writeTimer: ReturnType<typeof setTimeout> | null = null;
+let lastDraftsSnapshot: Record<string, string> | null = null;
 let lastSerialized: string | null = null;
 
-function scheduleWrite(drafts: Record<string, string>): void {
-  if (typeof localStorage === "undefined") return;
+const flushWriteDebounced = debounce((drafts: Record<string, string>) => {
   const serialized = JSON.stringify(drafts);
   if (serialized === lastSerialized) return;
   lastSerialized = serialized;
-  if (writeTimer) clearTimeout(writeTimer);
-  writeTimer = setTimeout(() => {
-    writeTimer = null;
-    writeStored(drafts);
-  }, WRITE_DEBOUNCE_MS);
+  writeStored(drafts);
+}, WRITE_DEBOUNCE_MS);
+
+function scheduleWrite(drafts: Record<string, string>): void {
+  if (typeof localStorage === "undefined") return;
+  lastDraftsSnapshot = drafts;
+  flushWriteDebounced(drafts);
 }
 
 let unsubscribe: (() => void) | null = null;
@@ -98,16 +100,16 @@ export function bootDraftsPersistence(): () => void {
 
   if (typeof window !== "undefined") {
     unloadFlush = () => {
-      if (writeTimer) {
-        clearTimeout(writeTimer);
-        writeTimer = null;
-        writeStored(useSessionsStore.getState().drafts);
+      flushWriteDebounced.flush();
+      if (lastDraftsSnapshot) {
+        writeStored(lastDraftsSnapshot);
       }
     };
     window.addEventListener("beforeunload", unloadFlush);
     window.addEventListener("pagehide", unloadFlush);
   }
   return () => {
+    flushWriteDebounced.cancel();
     unsubscribe?.();
     unsubscribe = null;
     if (typeof window !== "undefined" && unloadFlush) {
@@ -120,13 +122,11 @@ export function bootDraftsPersistence(): () => void {
 }
 
 export function __resetDraftsPersistenceForTests(): void {
+  flushWriteDebounced.cancel();
   if (typeof localStorage !== "undefined") {
     localStorage.removeItem(STORAGE_KEY);
   }
-  if (writeTimer) {
-    clearTimeout(writeTimer);
-    writeTimer = null;
-  }
+  lastDraftsSnapshot = null;
   lastSerialized = null;
   if (unsubscribe) {
     try { unsubscribe(); } catch {}

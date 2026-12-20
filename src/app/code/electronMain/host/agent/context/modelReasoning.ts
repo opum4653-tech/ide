@@ -36,10 +36,48 @@ export function inferModelReasoningCapability(
   if (NON_REASONING_MODEL_RE.test(modelId)) {
     return Boolean(explicitReasoning);
   }
-  if (REASONING_MODEL_ID_RE.test(probe) || api === "anthropic-messages") {
+  if (REASONING_MODEL_ID_RE.test(probe)) {
+    return true;
+  }
+  if (api === "anthropic-messages" && providerId?.toLowerCase() === "anthropic") {
     return true;
   }
   return Boolean(explicitReasoning);
+}
+
+const OPENAI_COMPAT_ONLY_KEYS = [
+  "supportsReasoningEffort",
+  "requiresReasoningContentOnAssistantMessages",
+  "thinkingFormat",
+  "supportsStore",
+  "supportsDeveloperRole",
+  "maxTokensField",
+] as const;
+
+const ANTHROPIC_COMPAT_ONLY_KEYS = [
+  "supportsEagerToolInputStreaming",
+  "allowEmptySignature",
+  "supportsCacheControlOnTools",
+  "forceAdaptiveThinking",
+  "supportsMessageThreads",
+] as const;
+
+export function stripCrossApiCompatHints(
+  existingCompat: Record<string, unknown> | undefined,
+  targetApi?: string,
+): Record<string, unknown> | undefined {
+  if (!existingCompat) return undefined;
+  const cleaned: Record<string, unknown> = { ...existingCompat };
+  const apiLower = (targetApi ?? "").toLowerCase();
+  if (apiLower === "anthropic-messages") {
+    for (const key of OPENAI_COMPAT_ONLY_KEYS) delete cleaned[key];
+  } else if (apiLower === "openai-responses" || apiLower === "azure-openai-responses") {
+    for (const key of OPENAI_COMPAT_ONLY_KEYS) delete cleaned[key];
+    for (const key of ANTHROPIC_COMPAT_ONLY_KEYS) delete cleaned[key];
+  } else if (apiLower === "openai-completions") {
+    for (const key of ANTHROPIC_COMPAT_ONLY_KEYS) delete cleaned[key];
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
 }
 
 export function inferModelCompatHints(
@@ -48,15 +86,47 @@ export function inferModelCompatHints(
   baseUrl?: string,
   existingCompat?: Record<string, unknown>,
   reasoningEnabled?: boolean,
+  api?: string,
 ): Record<string, unknown> | undefined {
   const base = existingCompat ? { ...existingCompat } : {};
   const url = (baseUrl ?? "").toLowerCase();
   const idLower = (modelId ?? "").toLowerCase();
   const provLower = (providerId ?? "").toLowerCase();
+  const resolvedApi = (api ?? (provLower === "anthropic" || provLower === "custom_anthropic" ? "anthropic-messages" : "openai-completions")).toLowerCase();
 
-  const isReasoning = reasoningEnabled ?? inferModelReasoningCapability(modelId, providerId);
+  if (resolvedApi === "anthropic-messages") {
+    const isOfficialAnthropicHost = !url || url.includes("api.anthropic.com");
+    if (!isOfficialAnthropicHost || provLower === "custom" || provLower === "custom_anthropic" || provLower === "minimax") {
+      if (base.supportsEagerToolInputStreaming === undefined) {
+        base.supportsEagerToolInputStreaming = false;
+      }
+      if (base.allowEmptySignature === undefined) {
+        base.allowEmptySignature = true;
+      }
+      if (base.supportsMessageThreads === undefined) {
+        base.supportsMessageThreads = false;
+      }
+    }
+    return Object.keys(base).length > 0 ? base : undefined;
+  }
+
+  if (resolvedApi === "openai-responses" || resolvedApi === "azure-openai-responses") {
+    return Object.keys(base).length > 0 ? base : undefined;
+  }
+
+  const isReasoning = reasoningEnabled ?? inferModelReasoningCapability(modelId, providerId, resolvedApi);
   if (isReasoning && base.supportsReasoningEffort === undefined) {
     base.supportsReasoningEffort = true;
+  }
+
+  // Generic custom/third-party OpenAI-compatible gateways frequently reject OpenAI-only `store: false` or `developer` role.
+  if (url && !url.includes("api.openai.com")) {
+    if (base.supportsStore === undefined && (provLower === "custom" || (!url.includes("openrouter.ai") && !url.includes("api.x.ai")))) {
+      base.supportsStore = false;
+    }
+    if (base.supportsDeveloperRole === undefined && provLower === "custom") {
+      base.supportsDeveloperRole = false;
+    }
   }
 
   // DeepSeek models served directly or behind OpenAI-compatible gateways need reasoning_content preserved on assistant turns
@@ -96,6 +166,7 @@ export function normalizeRuntimeModelReasoning(model: ModelLikeForReasoning | nu
     model.baseUrl,
     model.compat,
     inferred,
+    model.api,
   );
   if (nextCompat) {
     model.compat = nextCompat;

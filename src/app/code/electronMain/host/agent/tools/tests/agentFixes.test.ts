@@ -25,6 +25,11 @@ import { createSubagentResourceLoader, installPresetHelpers, __resetPresetHelper
 import { getToolAccessLevel } from "../toolSafety";
 import { workspaceKey } from "../../../../memory/memoryStore";
 import { getBackgroundSummarizer } from "../../context/compaction";
+import { configurePiExtensions, installPiExtensionConfigure, __resetPiExtensionConfigureForTest } from "../../plugins/piExtensionConfigure";
+import { resetAgentRuntimeConfigCacheForTest, updateAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../../mainAgent/core/agentRuntimePolicy";
+import { installHookPermission, requestHookPermission } from "../../permissions/hookPermission";
+import { resetExecutionScopeCacheForTest, setSessionExecutionScope } from "../../../core/executionScope";
 
 const tempDirs: string[] = [];
 
@@ -62,10 +67,18 @@ describe("Agent audit fixes", () => {
     expect(tools.get("web_fetch")?.executionMode).toBe("parallel");
   });
 
-  it("keeps core static toolset minimal (~48% reduction) with hybrid search and routes specialized packs via toolSearch", () => {
+  it("keeps core static toolset focused with batch reading, repo map, taskManage, artifacts, and hybrid search while routing extra packs via toolSearch", () => {
     const agentTools = coreToolsForMode("agent");
-    expect(agentTools.length).toBeLessThanOrEqual(13);
+    expect(agentTools.length).toBeLessThanOrEqual(20);
+    expect(agentTools).toContain("readBatch");
     expect(agentTools).toContain("codebaseSearch");
+    expect(agentTools).toContain("workspace_repomap");
+    expect(agentTools).toContain("searchSubagent");
+    expect(agentTools).toContain("impactAnalysis");
+    expect(agentTools).toContain("astOutline");
+    expect(agentTools).toContain("taskManage");
+    expect(agentTools).toContain("artWrite");
+    expect(agentTools).toContain("artRead");
     expect(agentTools).toContain("toolSearch");
     expect(agentTools).not.toContain("web_search");
     expect(agentTools).not.toContain("web_fetch");
@@ -189,8 +202,8 @@ describe("Agent audit fixes", () => {
     }
   });
 
-  it("enforces searchSubagent confinement/regex guard, todoList safety, session compaction isolation, and neutral memory workspace", async () => {
-    expect(getToolAccessLevel("todoList")).toBe("write");
+  it("enforces searchSubagent confinement/regex guard, taskManage safety, session compaction isolation, and neutral memory workspace", async () => {
+    expect(getToolAccessLevel("taskManage")).toBe("write");
     expect(getToolAccessLevel("codebaseSearch")).toBe("readonly");
     expect(getToolAccessLevel("searchSubagent")).toBe("readonly");
     expect(workspaceKey(undefined)).not.toBe(process.cwd());
@@ -219,5 +232,102 @@ describe("Agent audit fixes", () => {
     expect(loader).toBeDefined();
     expect(loader!.getExtensions().extensions.length).toBeGreaterThan(0);
     __resetPresetHelpersForTest();
+  });
+
+  it("recreates CWD-bound built-in extension factories (readBatch, repomap, grep) when workspace CWD switches after startup", async () => {
+    const repoA = mkdtempSync(join(tmpdir(), "app-cfg-a-"));
+    const repoB = mkdtempSync(join(tmpdir(), "app-cfg-b-"));
+    tempDirs.push(repoA, repoB);
+    writeFileSync(join(repoB, "target.txt"), "hello from repoB", "utf8");
+
+    const state = createDefaultAgentHostState();
+    state.cwd = repoA;
+    __resetPiExtensionConfigureForTest();
+    installPiExtensionConfigure({
+      state,
+      emitPluginEvent: () => undefined,
+      resolveProfileDirectory: () => tmpdir(),
+    });
+    configurePiExtensions([]);
+    const fsFactoryA = state.piExtensionFactories.find((e) => e.name === "appFsTools")?.factory;
+    const repoMapA = state.piExtensionFactories.find((e) => e.name === "app-repomap-tools")?.factory;
+    expect(fsFactoryA).toBeDefined();
+    expect(repoMapA).toBeDefined();
+
+    // Switch workspace root to repoB and reconfigure
+    state.cwd = repoB;
+    configurePiExtensions([]);
+    const fsFactoryB = state.piExtensionFactories.find((e) => e.name === "appFsTools")?.factory;
+    const repoMapB = state.piExtensionFactories.find((e) => e.name === "app-repomap-tools")?.factory;
+    expect(fsFactoryB).toBeDefined();
+    expect(fsFactoryB).not.toBe(fsFactoryA);
+    expect(repoMapB).not.toBe(repoMapA);
+
+    let readBatchExec: ((id: string, p: Record<string, unknown>) => Promise<{ content: Array<{ type: string; text: string }> }>) | undefined;
+    fsFactoryB!({
+      registerTool(def: { name: string; execute: typeof readBatchExec }) {
+        if (def.name === "readBatch") readBatchExec = def.execute;
+      },
+      on() {},
+    } as unknown as ExtensionAPI);
+    const res = await readBatchExec!("tc-b", { items: [{ path: join(repoB, "target.txt") }] });
+    expect(res.content[0]?.text).toContain("hello from repoB");
+    __resetPiExtensionConfigureForTest();
+  });
+
+  it("allows workspace readBatch without prompting, catches external items, and honors allow_session in ask runMode", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "app-perm-cfg-"));
+    const repo = join(dir, "repo");
+    const outside = join(dir, "outside.txt");
+    mkdirSync(repo, { recursive: true });
+    writeFileSync(join(repo, "inside.ts"), "export const ok = true;\n", "utf8");
+    writeFileSync(outside, "external\n", "utf8");
+    tempDirs.push(dir);
+
+    resetAgentRuntimeConfigCacheForTest(join(dir, "runtime.sqlite"));
+    resetExecutionScopeCacheForTest(join(dir, "scope.sqlite"));
+    const cfg = updateAgentRuntimeConfig({ runMode: "ask", readAccess: "prompt" });
+
+    expect(
+      evaluateRuntimeToolPolicy("readBatch", { items: [{ path: "inside.ts" }] }, cfg, [repo]).action,
+    ).toBe("allow");
+    expect(
+      evaluateRuntimeToolPolicy("readBatch", { items: [{ path: outside }] }, cfg, [repo]).action,
+    ).toBe("ask");
+
+    const state = createDefaultAgentHostState();
+    state.cwd = repo;
+    installHookPermission({
+      state,
+      emitPluginEvent: () => {},
+      emitRendererEvent: () => {},
+    });
+    installUiRequestResolver({
+      state,
+      emitPluginEvent: () => {},
+      emitRendererEvent: () => {},
+      permissionReadRules: async () => [],
+      permissionWriteRules: async () => {},
+    });
+    setSessionExecutionScope("sess-allow", "ask");
+    state.pendingUiRequests.set("req-sess", {
+      kind: "permission",
+      sessionId: "sess-allow",
+      permission: { toolName: "bash", pattern: "echo ok" },
+      resolve: () => {},
+    });
+    expect(resolveUiRequest("req-sess", { decision: "allow_session" } as never)).toBe(true);
+    await expect(
+      requestHookPermission("Shell", "Run echo ok", {
+        sessionId: "sess-allow",
+        cwd: repo,
+        toolName: "bash",
+        pattern: "echo ok",
+      }),
+    ).resolves.toBe("allow");
+
+    resetAgentRuntimeConfigCacheForTest(null);
+    resetExecutionScopeCacheForTest(null);
+    __resetUiRequestResolverForTest();
   });
 });

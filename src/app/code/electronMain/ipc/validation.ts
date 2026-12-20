@@ -5,6 +5,7 @@
 
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
+import { z } from "zod";
 import { readPolicyConfig } from "../host/pi/piResources";
 import {
 	WorkspaceInvalidPathError,
@@ -100,12 +101,17 @@ export function requiredBoolean(value: unknown, label: string): boolean {
 	return value;
 }
 
+function zodParse<T>(schema: z.ZodType<T>, value: unknown, errorMessage: string): T {
+	const parsed = schema.safeParse(value);
+	if (!parsed.success) throw new Error(errorMessage);
+	return parsed.data;
+}
+
+const nonEmptyTrimmedString = z.string().refine((text) => text.trim().length > 0).transform((text) => text.trim());
+
 export function optionalFiniteInteger(value: unknown, label: string, fallback: number, min: number, max: number): number {
 	if (value === undefined || value === null) return fallback;
-	if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-		throw new Error(`${label} must be an integer between ${min} and ${max}`);
-	}
-	return value;
+	return zodParse(z.number().int().min(min).max(max), value, `${label} must be an integer between ${min} and ${max}`);
 }
 
 export function emailRuleSchedule(value: unknown): { intervalMinutes: number; nextRunAt?: string } {
@@ -113,43 +119,35 @@ export function emailRuleSchedule(value: unknown): { intervalMinutes: number; ne
 	const intervalMinutes = optionalFiniteInteger(input.intervalMinutes, "email rule schedule intervalMinutes", 60, 15, 7 * 24 * 60);
 	if (input.nextRunAt === undefined || input.nextRunAt === null) return { intervalMinutes };
 	const nextRunAt = requiredString(input.nextRunAt, "email rule schedule nextRunAt");
-	if (!Number.isFinite(Date.parse(nextRunAt))) throw new Error("email rule schedule nextRunAt must be a valid date");
+	zodParse(z.string().refine((text) => Number.isFinite(Date.parse(text))), nextRunAt, "email rule schedule nextRunAt must be a valid date");
 	return { intervalMinutes, nextRunAt };
 }
 
 export function optionalNonNegativeIntegerArray(value: unknown, label: string): number[] | undefined {
 	if (value === undefined || value === null) return undefined;
-	if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
-	return value.map((entry, index) => optionalFiniteInteger(entry, `${label}[${index}]`, 0, 0, Number.MAX_SAFE_INTEGER));
+	return zodParse(z.array(z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)), value, `${label} must be an array of non-negative integers`);
 }
 
 export function optionalFiniteNumber(value: unknown, label: string, fallback: number, min: number, max: number): number {
 	if (value === undefined || value === null) return fallback;
-	if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
-		throw new Error(`${label} must be a number between ${min} and ${max}`);
-	}
-	return value;
+	return zodParse(z.number().finite().min(min).max(max), value, `${label} must be a number between ${min} and ${max}`);
 }
 
 export function absolutePath(value: unknown, label: string): string {
 	const result = requiredString(value, label);
-	if (!isAbsolute(result)) throw new Error(`${label} must be an absolute path`);
-	return result;
+	return zodParse(z.string().refine((text) => isAbsolute(text)), result, `${label} must be an absolute path`);
 }
 
 export function dialogDefaultPath(value: unknown, label: string): string | undefined {
 	if (value === undefined || value === null) return undefined;
-
-	if (typeof value !== "string") throw new Error(`${label} must be a string`);
-	const raw = value.trim();
+	const raw = zodParse(z.string(), value, `${label} must be a string`).trim();
 	if (!raw) return undefined;
 	const expanded = raw === "~" ? homedir() : raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw;
 	return isAbsolute(expanded) ? expanded : undefined;
 }
 
 export function enumValue<T extends string>(value: unknown, label: string, values: readonly T[]): T {
-	if (typeof value !== "string" || !values.includes(value as T)) throw new Error(`${label} is invalid`);
-	return value as T;
+	return zodParse(z.enum(values as [T, ...T[]]), value, `${label} is invalid`);
 }
 
 function optionalEnumValue<T extends string>(value: unknown, label: string, values: readonly T[]): T | undefined {
@@ -164,25 +162,32 @@ function optionalAbsolutePath(value: unknown, label: string, fallback?: string):
 
 export function optionalStringArray(value: unknown, label: string): string[] | undefined {
 	if (value === undefined || value === null) return undefined;
-	if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
-	return value.map((entry, index) => requiredString(entry, `${label}[${index}]`));
+	return zodParse(z.array(nonEmptyTrimmedString), value, `${label} must be an array of non-empty strings`);
 }
 
 export function requiredStringArray(value: unknown, label: string): string[] {
-	const result = optionalStringArray(value, label);
-	if (!result || result.length === 0) throw new Error(`${label} must contain at least one value`);
-	return result;
+	return zodParse(z.array(nonEmptyTrimmedString).min(1), value, `${label} must contain at least one value`);
 }
 
 function optionalProperty<K extends string, V>(key: K, value: V | undefined): Record<K, V> | Record<string, never> {
 	return value === undefined ? {} : { [key]: value } as Record<K, V>;
 }
 
+const emailAddressSchema = z.object({
+	address: z.email(),
+	name: nonEmptyTrimmedString.optional(),
+});
+
 function emailAddressValue(value: unknown, label: string): { address: string; name?: string } {
 	const input = recordValue(value, label);
-	const address = requiredString(input.address ?? input.email, `${label}.address`);
-	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error(`${label}.address must be a valid email address`);
-	return { address, ...(input.name === undefined ? {} : { name: requiredString(input.name, `${label}.name`) }) };
+	return zodParse(
+		emailAddressSchema,
+		{
+			address: requiredString(input.address ?? input.email, `${label}.address`),
+			...(input.name === undefined ? {} : { name: requiredString(input.name, `${label}.name`) }),
+		},
+		`${label}.address must be a valid email address`,
+	);
 }
 
 function emailAddressArray(value: unknown, label: string, required = false): Array<{ address: string; name?: string }> {
@@ -194,57 +199,65 @@ function emailAddressArray(value: unknown, label: string, required = false): Arr
 	return value.map((entry, index) => emailAddressValue(entry, `${label}[${index}]`));
 }
 
+const emailSearchSchema = z.object({
+	accountId: nonEmptyTrimmedString.optional(),
+	query: z.string().optional(),
+	folder: z.enum(["inbox", "sent", "drafts", "archive", "trash", "spam", "starred", "important", "snoozed", "custom"]).optional(),
+	labelId: nonEmptyTrimmedString.optional(),
+	tags: z.array(nonEmptyTrimmedString).min(1).optional(),
+	tagMatch: z.enum(["any", "all"]).optional(),
+	from: nonEmptyTrimmedString.optional(),
+	to: nonEmptyTrimmedString.optional(),
+	unread: z.boolean().optional(),
+	hasAttachment: z.boolean().optional(),
+	since: nonEmptyTrimmedString.optional(),
+	until: nonEmptyTrimmedString.optional(),
+	limit: z.number().int().min(1).max(200).optional(),
+	cursor: nonEmptyTrimmedString.optional(),
+});
+
 export function emailSearchPayload(value: unknown): Record<string, unknown> {
 	const input = recordValue(value, "email threads payload");
-	const result: Record<string, unknown> = {};
-	if (input.accountId !== undefined) result.accountId = requiredString(input.accountId, "accountId");
-	if (input.query !== undefined) result.query = stringValue(input.query, "query");
-	if (input.folder !== undefined) result.folder = enumValue(input.folder, "folder", ["inbox", "sent", "drafts", "archive", "trash", "spam", "starred", "important", "snoozed", "custom"] as const);
-	if (input.labelId !== undefined) result.labelId = requiredString(input.labelId, "labelId");
-	if (input.tags !== undefined) result.tags = requiredStringArray(input.tags, "tags");
-	if (input.tagMatch !== undefined) result.tagMatch = enumValue(input.tagMatch, "tagMatch", ["any", "all"] as const);
-	if (input.from !== undefined) result.from = requiredString(input.from, "from");
-	if (input.to !== undefined) result.to = requiredString(input.to, "to");
-	if (input.unread !== undefined) result.unread = requiredBoolean(input.unread, "unread");
-	if (input.hasAttachment !== undefined) result.hasAttachment = requiredBoolean(input.hasAttachment, "hasAttachment");
-	if (input.since !== undefined) result.since = requiredString(input.since, "since");
-	if (input.until !== undefined) result.until = requiredString(input.until, "until");
-	if (input.limit !== undefined) result.limit = optionalFiniteInteger(input.limit, "limit", 50, 1, 200);
-	if (input.cursor !== undefined) result.cursor = requiredString(input.cursor, "cursor");
-	return result;
+	return zodParse(emailSearchSchema, input, "email threads payload is invalid");
 }
+
+const emailTagMutationSchema = z.object({
+	accountId: nonEmptyTrimmedString,
+	threadId: nonEmptyTrimmedString,
+	tagNames: z.array(nonEmptyTrimmedString).min(1),
+	mode: z.enum(["add", "remove", "replace"]).optional(),
+});
 
 export function emailTagMutationPayload(value: unknown): Record<string, unknown> {
 	const input = recordValue(value, "email workspace-tags payload");
-	return {
-		accountId: requiredString(input.accountId, "accountId"),
-		threadId: requiredString(input.threadId, "threadId"),
-		tagNames: requiredStringArray(input.tagNames, "tagNames"),
-		...(input.mode === undefined ? {} : { mode: enumValue(input.mode, "mode", ["add", "remove", "replace"] as const) }),
-	};
+	return zodParse(emailTagMutationSchema, input, "email workspace-tags payload is invalid");
 }
+
+const emailMutationSchema = z.object({
+	accountId: nonEmptyTrimmedString,
+	threadId: nonEmptyTrimmedString,
+	kind: z.enum(["mark-read", "mark-unread", "archive", "restore", "label", "star", "trash", "spam", "snooze"]),
+	labelId: nonEmptyTrimmedString.optional(),
+	threadIds: z.array(nonEmptyTrimmedString).min(1).optional(),
+	value: z.boolean().optional(),
+	dryRun: z.boolean().optional(),
+	sampleLimit: z.number().int().min(1).max(20).optional(),
+	confirmed: z.boolean().optional(),
+	snoozeUntil: nonEmptyTrimmedString.optional(),
+});
 
 export function emailMutationPayload(value: unknown): Record<string, unknown> {
 	const input = recordValue(value, "email update payload");
-	return {
-		accountId: requiredString(input.accountId, "accountId"),
-		threadId: requiredString(input.threadId, "threadId"),
-		kind: enumValue(input.kind, "kind", ["mark-read", "mark-unread", "archive", "restore", "label", "star", "trash", "spam", "snooze"] as const),
-		...(input.labelId === undefined ? {} : { labelId: requiredString(input.labelId, "labelId") }),
-		...(input.threadIds === undefined ? {} : { threadIds: requiredStringArray(input.threadIds, "threadIds") }),
-		...(input.value === undefined ? {} : { value: requiredBoolean(input.value, "value") }),
-		...(input.dryRun === undefined ? {} : { dryRun: requiredBoolean(input.dryRun, "dryRun") }),
-		...(input.sampleLimit === undefined ? {} : { sampleLimit: optionalFiniteInteger(input.sampleLimit, "sampleLimit", 5, 1, 20) }),
-		...(input.confirmed === undefined ? {} : { confirmed: requiredBoolean(input.confirmed, "confirmed") }),
-		...(input.snoozeUntil === undefined ? {} : { snoozeUntil: requiredString(input.snoozeUntil, "snoozeUntil") }),
-	};
+	return zodParse(emailMutationSchema, input, "email update payload is invalid");
 }
 
 export function emailComposePayload(value: unknown): Record<string, unknown> {
 	const input = recordValue(value, "email draft payload");
-	const attachments = optionalStringArray(input.attachments, "attachments") ?? [];
-	if (attachments.length > 20) throw new Error("attachments must contain at most 20 paths");
-	for (const attachment of attachments) absolutePath(attachment, "attachments[]");
+	const attachments = zodParse(
+		z.array(nonEmptyTrimmedString.refine((p) => isAbsolute(p))).max(20).optional().default([]),
+		input.attachments,
+		"attachments must be at most 20 absolute paths",
+	);
 	return {
 		accountId: requiredString(input.accountId, "accountId"),
 		...(input.draftId === undefined ? {} : { draftId: requiredString(input.draftId, "draftId") }),
@@ -284,35 +297,38 @@ export function writeAllowedRoot(root: string): string {
 	return resolved;
 }
 
+const providerIdSchema = z.string().trim().regex(/^[a-zA-Z0-9._-]{1,64}$/);
+const modelIdSchema = z.string().trim().min(1).max(256).refine((id) => !/[\u0000\r\n]/.test(id));
+const httpUrlSchema = z.url().refine((text) => {
+	const protocol = new URL(text).protocol;
+	return protocol === "http:" || protocol === "https:";
+});
+
 export function providerId(value: unknown, label = "provider id"): string {
-	const id = requiredString(value, label);
-	if (!/^[a-zA-Z0-9._-]{1,64}$/.test(id)) throw new Error(`${label} must be 1-64 chars of [a-zA-Z0-9._-]`);
-	return id;
+	return zodParse(providerIdSchema, value, `${label} must be 1-64 chars of [a-zA-Z0-9._-]`);
 }
 
 export function modelId(value: unknown, label = "model id"): string {
-	const id = requiredString(value, label);
-	if (id.length > 256 || /[\u0000\r\n]/.test(id)) throw new Error(`${label} must be at most 256 characters`);
-	return id;
+	return zodParse(modelIdSchema, value, `${label} must be at most 256 characters`);
 }
 
 export function httpUrl(value: unknown, label: string): string {
 	const text = requiredString(value, label);
-	let parsed: URL;
-	try { parsed = new URL(text); } catch { throw new Error(`${label} must be a valid http(s) URL`); }
-	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`${label} must be a valid http(s) URL`);
-	return text;
+	return zodParse(httpUrlSchema, text, `${label} must be a valid http(s) URL`);
 }
+
+const dialogFilterSchema = z.object({
+	name: nonEmptyTrimmedString,
+	extensions: z.array(nonEmptyTrimmedString).min(1),
+});
 
 function dialogFilters(value: unknown): Electron.FileFilter[] | undefined {
 	if (value === undefined || value === null) return undefined;
-	if (!Array.isArray(value)) throw new Error("filters must be an array");
-	return value.map((entry, index) => {
-		const filter = recordValue(entry, `filters[${index}]`);
-		const name = requiredString(filter.name, `filters[${index}].name`);
-		if (!Array.isArray(filter.extensions) || filter.extensions.length === 0) throw new Error(`filters[${index}].extensions must be a non-empty array`);
-		return { name, extensions: filter.extensions.map((extension, extensionIndex) => requiredString(extension, `filters[${index}].extensions[${extensionIndex}]`).replace(/^\.+/, "")) };
-	});
+	const filters = zodParse(z.array(dialogFilterSchema), value, "filters must be an array of valid filters");
+	return filters.map((entry) => ({
+		name: entry.name,
+		extensions: entry.extensions.map((ext) => ext.replace(/^\.+/, "")),
+	}));
 }
 
 export function openDialogOptions(value: unknown): Electron.OpenDialogOptions {
@@ -384,16 +400,14 @@ export function memoryScope(value: unknown): "global" | "workspace" {
 		return enumValue(value, "scope", ["global", "workspace"] as const);
 }
 
+const permissionRuleSchema = z.object({
+	action: z.enum(["allow", "deny", "ask"]),
+	tool: nonEmptyTrimmedString,
+	pattern: z.string().optional(),
+});
+
 export function permissionRules(value: unknown): Array<{ action: "allow" | "deny" | "ask"; tool: string; pattern?: string }> {
-	if (!Array.isArray(value)) throw new Error("permission rules must be an array");
-	return value.map((rule, index) => {
-		const input = recordValue(rule, `rules[${index}]`);
-		return {
-			action: enumValue(input.action, `rules[${index}].action`, ["allow", "deny", "ask"] as const),
-			tool: requiredString(input.tool, `rules[${index}].tool`),
-			...(input.pattern === undefined ? {} : { pattern: stringValue(input.pattern, `rules[${index}].pattern`) }),
-		};
-	});
+	return zodParse(z.array(permissionRuleSchema), value, "permission rules must be a valid rule array");
 }
 
 export const APP_MAX_IMAGE_BYTES = 16 * 1024 * 1024;
@@ -402,49 +416,34 @@ export const APP_MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 const SUPPORTED_FILE_MIME = /^(application\/pdf|text\/(plain|markdown|csv|html|xml)|application\/(json|xml|yaml)|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))$/i;
 
+const promptImageSchema = z.object({
+	type: z.literal("image").optional(),
+	mediaType: z.string().trim().min(1).regex(/^image\/(png|jpe?g|webp|gif)$/i),
+	data: nonEmptyTrimmedString.refine((d) => Math.floor((d.length * 3) / 4) <= APP_MAX_IMAGE_BYTES),
+	name: nonEmptyTrimmedString.optional(),
+});
+
+const promptFileSchema = z.object({
+	type: z.literal("file").optional(),
+	mediaType: z.string().trim().min(1).regex(SUPPORTED_FILE_MIME),
+	data: nonEmptyTrimmedString.refine((d) => Math.floor((d.length * 3) / 4) <= APP_MAX_FILE_BYTES),
+	name: nonEmptyTrimmedString.optional(),
+});
+
 export function promptImagePart(
 	input: RecordValue,
 	label: string,
 ): { type: "image"; mediaType: string; data: string; name?: string } {
-	const mediaType = requiredString(input.mediaType, `${label}.mediaType`);
-	if (!/^image\/(png|jpe?g|webp|gif)$/i.test(mediaType)) {
-		throw new Error(`${label}.mediaType must be image/png|jpeg|webp|gif`);
-	}
-	const data = requiredString(input.data, `${label}.data`);
-	 
-	const approxBytes = Math.floor((data.length * 3) / 4);
-	if (approxBytes > APP_MAX_IMAGE_BYTES) {
-		throw new Error(`${label}.data exceeds ${APP_MAX_IMAGE_BYTES} bytes after decoding`);
-	}
-	return {
-		type: "image",
-		mediaType,
-		data,
-		...(input.name === undefined ? {} : { name: requiredString(input.name, `${label}.name`) }),
-	};
+	const parsed = zodParse(promptImageSchema, input, `${label} must be a valid image attachment <= ${APP_MAX_IMAGE_BYTES} bytes`);
+	return { type: "image", mediaType: parsed.mediaType, data: parsed.data, ...(parsed.name ? { name: parsed.name } : {}) };
 }
 
 export function promptFilePart(
 	input: RecordValue,
 	label: string,
 ): { type: "file"; mediaType: string; data: string; name?: string } {
-	const mediaType = requiredString(input.mediaType, `${label}.mediaType`);
-	if (!SUPPORTED_FILE_MIME.test(mediaType)) {
-		throw new Error(
-			`${label}.mediaType must be application/pdf, text/{plain,markdown,csv,html,xml}, application/{json,xml,yaml}, or docx/xlsx/pptx`,
-		);
-	}
-	const data = requiredString(input.data, `${label}.data`);
-	const approxBytes = Math.floor((data.length * 3) / 4);
-	if (approxBytes > APP_MAX_FILE_BYTES) {
-		throw new Error(`${label}.data exceeds ${APP_MAX_FILE_BYTES} bytes after decoding`);
-	}
-	return {
-		type: "file",
-		mediaType,
-		data,
-		...(input.name === undefined ? {} : { name: requiredString(input.name, `${label}.name`) }),
-	};
+	const parsed = zodParse(promptFileSchema, input, `${label} must be a supported file attachment <= ${APP_MAX_FILE_BYTES} bytes`);
+	return { type: "file", mediaType: parsed.mediaType, data: parsed.data, ...(parsed.name ? { name: parsed.name } : {}) };
 }
 
 export function promptContentPart(

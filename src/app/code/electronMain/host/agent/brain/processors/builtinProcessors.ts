@@ -39,19 +39,6 @@ export function createSignalDrainProcessor(): BrainProcessor {
   };
 }
 
-export function createWorkingMemorySignalProcessor(): BrainProcessor {
-  return {
-    id: "brain-working-memory-signal",
-    name: "Working Memory State Signal",
-    async processInputStep(_args: ProcessInputStepArgs) {
-      // Turn-level working memory is injected cleanly via `app-turn-context` in `promptBuilder.ts`;
-      // injecting extra `role: "user"` signal messages inside active tool-call loops mutates
-      // message history on every edit and breaks provider KV prompt caching.
-      return undefined;
-    },
-  };
-}
-
 export function createTrailingAssistantGuardProcessor(): BrainProcessor {
   return {
     id: "brain-trailing-assistant-guard",

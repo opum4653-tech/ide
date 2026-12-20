@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
+import debounce from "lodash/debounce";
 import type * as Monaco from "monaco-editor";
 import { configureMonacoWorkers } from "./monacoWorkers";
 import { product } from "@app/product";
@@ -15,6 +16,8 @@ export interface MonacoCodePreviewProps {
   className?: string;
   readOnly?: boolean;
   initialLine?: number;
+  initialEndLine?: number;
+  selectionNonce?: number;
   onChange?: (value: string) => void;
   onSave?: () => void;
   onSelectionAskAi?: (selectionText: string, startLine: number, endLine: number) => void;
@@ -30,6 +33,29 @@ export interface MonacoCodePreviewProps {
   }) => Promise<string | null>;
 }
 
+function applyLineRangeSelection(
+  monaco: typeof Monaco,
+  editor: Monaco.editor.IStandaloneCodeEditor,
+  startLine?: number,
+  endLine?: number,
+): void {
+  if (!startLine || !Number.isFinite(startLine) || startLine < 1) return;
+  const model = editor.getModel();
+  if (!model) return;
+  const lineCount = Math.max(1, model.getLineCount());
+  const start = Math.max(1, Math.min(Math.floor(startLine), lineCount));
+  if (endLine !== undefined && Number.isFinite(endLine) && endLine >= start) {
+    const end = Math.max(start, Math.min(Math.floor(endLine), lineCount));
+    const range = new monaco.Range(start, 1, end, model.getLineMaxColumn(end));
+    editor.revealRangeInCenter(range, monaco.editor.ScrollType.Smooth);
+    editor.setSelection(range);
+  } else {
+    editor.revealLineInCenter(start, monaco.editor.ScrollType.Smooth);
+    editor.setPosition({ lineNumber: start, column: 1 });
+  }
+  editor.focus();
+}
+
 export function MonacoCodePreview({
   value,
   language,
@@ -37,6 +63,8 @@ export function MonacoCodePreview({
   className,
   readOnly = true,
   initialLine,
+  initialEndLine,
+  selectionNonce,
   onChange,
   onSave,
   onSelectionAskAi,
@@ -46,6 +74,11 @@ export function MonacoCodePreview({
 }: MonacoCodePreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  const monacoRef = useRef<typeof Monaco | null>(null);
+  const initialLineRef = useRef(initialLine);
+  const initialEndLineRef = useRef(initialEndLine);
+  initialLineRef.current = initialLine;
+  initialEndLineRef.current = initialEndLine;
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
   const onAskAiRef = useRef(onSelectionAskAi);
@@ -102,11 +135,9 @@ export function MonacoCodePreview({
         theme: isDark ? "vs-dark" : "vs",
       });
       editorRef.current = editor;
+      monacoRef.current = monaco;
 
-      if (initialLine && initialLine > 0) {
-        editor.revealLineInCenter(initialLine);
-        editor.setPosition({ lineNumber: initialLine, column: 1 });
-      }
+      applyLineRangeSelection(monaco, editor, initialLineRef.current, initialEndLineRef.current);
 
       editor.onDidChangeModelContent(() => {
         if (!readOnly) {
@@ -131,20 +162,19 @@ export function MonacoCodePreview({
         });
       });
 
-      let cursorTimer: ReturnType<typeof setTimeout> | undefined;
+      const emitCursor = debounce(() => {
+        const sel = editor.getSelection();
+        const model = editor.getModel();
+        if (!sel || !model) return;
+        const preview = model.getValueInRange(sel).trim().slice(0, 240) || undefined;
+        onCursorRef.current?.({
+          cursorLine: sel.positionLineNumber,
+          selectionPreview: preview,
+        });
+      }, 120);
       editor.onDidChangeCursorSelection(() => {
         if (!onCursorRef.current) return;
-        if (cursorTimer) clearTimeout(cursorTimer);
-        cursorTimer = setTimeout(() => {
-          const sel = editor.getSelection();
-          const model = editor.getModel();
-          if (!sel || !model) return;
-          const preview = model.getValueInRange(sel).trim().slice(0, 240) || undefined;
-          onCursorRef.current?.({
-            cursorLine: sel.positionLineNumber,
-            selectionPreview: preview,
-          });
-        }, 120);
+        emitCursor();
       });
 
       if (onAskAiRef.current) {
@@ -240,6 +270,7 @@ export function MonacoCodePreview({
       themeObserver?.disconnect();
       editorRef.current?.dispose();
       editorRef.current = null;
+      monacoRef.current = null;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filename, language, readOnly]);
@@ -250,14 +281,17 @@ export function MonacoCodePreview({
     if (editor.getValue() !== value) {
       editor.setValue(value);
     }
+    if (monacoRef.current && initialLineRef.current && initialLineRef.current > 0) {
+      applyLineRangeSelection(monacoRef.current, editor, initialLineRef.current, initialEndLineRef.current);
+    }
   }, [value]);
 
   useEffect(() => {
     const editor = editorRef.current;
-    if (!editor || !initialLine || initialLine <= 0) return;
-    editor.revealLineInCenter(initialLine);
-    editor.setPosition({ lineNumber: initialLine, column: 1 });
-  }, [initialLine]);
+    const monaco = monacoRef.current;
+    if (!editor || !monaco || !initialLine || initialLine <= 0) return;
+    applyLineRangeSelection(monaco, editor, initialLine, initialEndLine);
+  }, [initialLine, initialEndLine, selectionNonce]);
 
   const submitInline = () => {
     if (!inlinePrompt || !inlineInput.trim()) return;

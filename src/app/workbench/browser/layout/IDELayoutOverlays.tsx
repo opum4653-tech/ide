@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { lazy, Suspense, type MutableRefObject, type RefObject } from "react";
-import { ChatShortcutOverlay } from "@app/ui-conversation";
 import { useSlotComponent } from "../app/slotBridge";
 import { CustomCommandModal } from "../app/CustomCommandModal";
 import type { AppShellRuntime } from "../app/types";
@@ -48,12 +47,10 @@ export function IDELayoutOverlays({
   onCloseCustomCmd: () => void;
 }) {
   const {
-    shortcutsOpen,
     trustRequest,
     signInOpen,
     setSignInOpen,
     setCasdoorSession,
-    setShortcutsOpen,
     setTrustRequest,
     openSettings,
     showToast,
@@ -89,12 +86,6 @@ export function IDELayoutOverlays({
           onToast={showToast}
         />
       </Suspense>
-      <ChatShortcutOverlay
-        open={shortcutsOpen}
-        onOpenChange={(next) => {
-          if (!next) setShortcutsOpen(false);
-        }}
-      />
       <CustomCommandModal
         open={customCmdModal.open}
         cwd={selectedWorkspaceCwd ?? undefined}

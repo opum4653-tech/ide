@@ -3,7 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, dialog, BrowserWindow } from "electron";
+import type { BrowserWindow } from "electron";
+import {
+  getMainPlatformHandlers,
+  getMainWindowViaBridge,
+  registerBeforeQuitViaBridge,
+} from "../../../../agentSlot/workerBridge";
 import {
   classifyQuitTasks,
   formatQuitDialogBody,
@@ -41,9 +46,12 @@ let rearmPending = false;
  */
 export function installQuitGate(deps: QuitGateDeps): void {
   const { listActiveTasks, killTask, dispose, getMainWindow: getMainWindow_ } = deps;
-  const getMainWindow = getMainWindow_ ?? (() => BrowserWindow.getAllWindows()[0] ?? null);
+  const getMainWindow = getMainWindow_ ?? (() => (getMainWindowViaBridge() as BrowserWindow | null) ?? null);
 
-  app.on("before-quit", async (event) => {
+  const platform = getMainPlatformHandlers();
+  if (!platform.onBeforeQuit) return;
+
+  platform.onBeforeQuit(async (event) => {
      
     if (rearmPending) {
       rearmPending = false;
@@ -51,7 +59,7 @@ export function installQuitGate(deps: QuitGateDeps): void {
 
     if (quitInFlight) {
 
-      event.preventDefault();
+      event?.preventDefault?.();
       return;
     }
 
@@ -63,17 +71,17 @@ export function installQuitGate(deps: QuitGateDeps): void {
 
       if (policy.kind === "proceed") {
 
-        event.preventDefault();
+        event?.preventDefault?.();
         try {
           await dispose();
         } catch (err) {
           console.error("[quit-gate] dispose failed:", err);
         }
-        app.exit(0);
+        platform.exit?.(0);
         return;
       }
 
-      event.preventDefault();  
+      event?.preventDefault?.();  
       const result = await showQuitDialog(policy.activeTasks);
 
       if (result.dismissed) {
@@ -113,7 +121,7 @@ export function installQuitGate(deps: QuitGateDeps): void {
       } catch (err) {
         console.error("[quit-gate] dispose failed:", err);
       }
-      app.exit(0);
+      platform.exit?.(0);
     } finally {
       quitInFlight = false;
     }
@@ -145,6 +153,10 @@ async function showQuitDialog(
    
   const CANCEL_INDEX = 2;
 
+  const platform = getMainPlatformHandlers();
+  if (!platform.showMessageBox) {
+    return { decision: QUIT_DECISION_OPTIONS.FORCE, dismissed: false };
+  }
   const choice = await Promise.race<
     | { kind: "timeout" }
     | { kind: "result"; buttonIndex: number }
@@ -154,7 +166,7 @@ async function showQuitDialog(
       setTimeout(() => resolve({ kind: "timeout" }), DIALOG_TIMEOUT_MS),
     ),
 
-    dialog.showMessageBox({
+    platform.showMessageBox({
       type: "warning",
       title: "Tasks Running",
       message: body,
@@ -201,11 +213,11 @@ function monitorTasksForBackgroundDrain(
       clearInterval(interval);
       quitGateState.backgroundDraining = false;
       console.log("[quit-gate] background tasks drained, initiating final quit");
-      void dispose().then(() => app.exit(0));
+      void dispose().then(() => getMainPlatformHandlers().exit?.(0));
     }
   }, INTERVAL_MS);
 
-  app.once("before-quit", () => {
+  registerBeforeQuitViaBridge(() => {
     clearInterval(interval);
     quitGateState.backgroundDraining = false;
   });

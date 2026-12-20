@@ -6,6 +6,7 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useSessionStore } from "@app/ui-state/session-store";
 import type { ActivityGroupCluster } from "@/lib/ui/timelineUtils";
 import { ToolGroupCard } from "../UnifiedChatCard";
 
@@ -20,6 +21,7 @@ vi.mock("../conversationSlots", () => ({
 
 afterEach(() => {
   cleanup();
+  useSessionStore.getState().reset();
 });
 
 describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
@@ -68,6 +70,7 @@ describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
     expect(toggle1.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle1);
     expect(toggle1.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("group-nested-thought").textContent).toContain("Thought · Checking config first");
     expect(screen.getByTestId("group-nested-thought").textContent).toContain("Checking config first");
 
     view1.unmount();
@@ -117,7 +120,7 @@ describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
     expect(toggle2.getAttribute("aria-label")).toContain("Running pnpm test");
   });
 
-  it("shows live thought excerpt in collapsed header without 'N steps done' or N/N when paused between tools", () => {
+  it("shows cumulative inner tool summary in collapsed header instead of stale historical thinking or 'N steps done' when paused between tools", () => {
     const pausedCluster: ActivityGroupCluster = {
       kind: "parallel",
       groupKey: "phase-thought-1",
@@ -159,15 +162,111 @@ describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
         isLive
         isStreaming
         complete={false}
+        activeFocus="Thinking (5) FLASH: stale initial focus"
       />,
     );
 
     const card = screen.getByTestId("tool-group-summary");
-    expect(card.textContent).toContain("Comparing harness endpoints against SDK client");
+    expect(card.textContent).toContain("Read");
+    expect(card.textContent).toContain("src/harness.ts #L1-80");
     expect(card.textContent).toContain("3s");
+    expect(card.textContent).not.toContain("stale initial focus");
     expect(card.textContent).not.toContain("steps done");
     expect(card.textContent).not.toContain("1/1");
-    expect(card.textContent).not.toContain("read 1 file");
+  });
+
+  it("updates collapsed header dynamically to running tool and auto-retry countdown without freezing on stale Thinking focus", () => {
+    useSessionStore.getState().applyPhaseEvent({
+      type: "tool_start",
+      toolCallId: "t2",
+      toolName: "grep",
+    });
+
+    const runningCluster: ActivityGroupCluster = {
+      kind: "parallel",
+      groupKey: "phase-running-sync-1",
+      toolCallIds: ["t1", "t2"],
+      parts: [
+        { kind: "thought", text: "Old historical thought", complete: true },
+        {
+          kind: "tool_call",
+          toolCall: {
+            toolCallId: "t1",
+            title: "read",
+            kind: "read",
+            status: "completed",
+            rawInput: { path: "popup.js" },
+            content: [],
+          },
+        },
+        {
+          kind: "tool_call",
+          toolCall: {
+            toolCallId: "t2",
+            title: "grep",
+            kind: "grep",
+            status: "in_progress",
+            rawInput: { pattern: "FETCH_TEXT_RESOURCE" },
+            content: [],
+          },
+        },
+      ],
+      toolCalls: [
+        {
+          toolCallId: "t1",
+          title: "read",
+          kind: "read",
+          status: "completed",
+          rawInput: { path: "popup.js" },
+          content: [],
+        },
+        {
+          toolCallId: "t2",
+          title: "grep",
+          kind: "grep",
+          status: "in_progress",
+          rawInput: { pattern: "FETCH_TEXT_RESOURCE" },
+          content: [],
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <ToolGroupCard
+        cluster={runningCluster}
+        persistenceKey="msg-2b:phase-running-sync-1"
+        isLive
+        isStreaming
+        complete={false}
+        activeFocus="Thinking (5) FLASH: FETCH_TEXT_RESOURCE"
+      />,
+    );
+
+    const card = screen.getByTestId("tool-group-summary");
+    expect(card.textContent).toContain("Searching");
+    expect(card.textContent).toContain("FETCH_TEXT_RESOURCE");
+    expect(card.textContent).not.toContain("FLASH");
+
+    useSessionStore.getState().applyPhaseEvent({
+      type: "retry_start",
+      attempt: 1,
+      maxAttempts: 6,
+      delayMs: 3000,
+      reason: "Model currently unavailable",
+    });
+    rerender(
+      <ToolGroupCard
+        cluster={runningCluster}
+        persistenceKey="msg-2b:phase-running-sync-1"
+        isLive
+        isStreaming
+        complete={false}
+        activeFocus="Thinking (5) FLASH: FETCH_TEXT_RESOURCE"
+      />,
+    );
+
+    expect(card.textContent).toContain("Model unavailable, retrying in");
+    expect(card.textContent).toContain("(attempt 1/6)");
   });
 
   it("displays real activeFocus cleanly inside the live collapsed group header", () => {
@@ -219,6 +318,54 @@ describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
     expect(card.textContent).toContain("Auditing workspace git CWD behavior");
     expect(card.textContent).toContain("2s");
     expect(card.querySelector(".ob-shining-text")?.textContent).toContain("Auditing workspace git CWD behavior");
+    expect(card.querySelector("[data-testid='wb-dot-spinner']")).toBeTruthy();
+    expect(card.querySelector("[data-testid='wb-reading-indicator']")).toBeNull();
+  });
+
+  it("shows the open-book ReadingIndicator ONLY during memory/history recall tool calls", () => {
+    const memoryCluster: ActivityGroupCluster = {
+      kind: "parallel",
+      groupKey: "phase-memory-0",
+      toolCallIds: ["tm1"],
+      parts: [
+        {
+          kind: "tool_call",
+          toolCall: {
+            toolCallId: "tm1",
+            title: "memory_recall",
+            kind: "memory_recall",
+            status: "in_progress",
+            startedAt: Date.now() - 1000,
+            rawInput: { query: "previous refactor" },
+            content: [],
+          },
+        },
+      ],
+      toolCalls: [
+        {
+          toolCallId: "tm1",
+          title: "memory_recall",
+          kind: "memory_recall",
+          status: "in_progress",
+          startedAt: Date.now() - 1000,
+          rawInput: { query: "previous refactor" },
+          content: [],
+        },
+      ],
+    };
+
+    render(
+      <ToolGroupCard
+        cluster={memoryCluster}
+        persistenceKey="msg-mem:phase-memory-0"
+        isLive
+        isStreaming
+        complete={false}
+      />,
+    );
+
+    const card = screen.getByTestId("tool-group-summary");
+    expect(card.querySelector("[data-testid='wb-reading-indicator']")).toBeTruthy();
   });
 
   it("collapses settled multi-tool groups to unique context-specific summaries with inline duration", () => {
@@ -296,11 +443,90 @@ describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
     expect(button.textContent).not.toContain("Worked for");
     expect(button.getAttribute("aria-label")).toContain("Read 1 file, ran 1 command");
     expect(card.querySelector(".ob-shining-text")).toBeNull();
+    expect(card.querySelector("[data-testid='wb-reading-indicator']")).toBeNull();
 
     // Clicking anywhere on the full-width header bar (not just text) toggles the dropdown.
     const header = card.querySelector(".chat-card__header")!;
     expect(button.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(header);
     expect(button.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("shows an inline Working indicator inside an expanded live ToolGroupCard between tools", () => {
+    const liveIdleCluster: ActivityGroupCluster = {
+      kind: "parallel",
+      groupKey: "phase-live-idle-0",
+      toolCallIds: ["t1"],
+      parts: [
+        {
+          kind: "tool_call",
+          toolCall: {
+            toolCallId: "t1",
+            title: "find",
+            kind: "find",
+            status: "completed",
+            startedAt: Date.now() - 4000,
+            completedAt: Date.now() - 1000,
+            rawInput: { pattern: "*" },
+            content: [],
+          },
+        },
+      ],
+      toolCalls: [
+        {
+          toolCallId: "t1",
+          title: "find",
+          kind: "find",
+          status: "completed",
+          startedAt: Date.now() - 4000,
+          completedAt: Date.now() - 1000,
+          rawInput: { pattern: "*" },
+          content: [],
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <ToolGroupCard
+        cluster={liveIdleCluster}
+        persistenceKey="msg-5:phase-live-idle-0"
+        isLive
+        isStreaming
+        complete={false}
+        activeFocus="Auditing popup bundle"
+      />,
+    );
+
+    const button = screen.getByTestId("tool-group-summary").querySelector("button")!;
+    fireEvent.click(button);
+
+    const nestedWorking = screen.getByTestId("group-nested-working");
+    expect(nestedWorking.textContent).toContain("Thinking · Auditing popup bundle");
+    expect(nestedWorking.querySelector("[data-testid='wb-dot-spinner']")).toBeTruthy();
+    expect(nestedWorking.querySelector("[data-testid='wb-reading-indicator']")).toBeNull();
+
+    rerender(
+      <ToolGroupCard
+        cluster={liveIdleCluster}
+        persistenceKey="msg-5:phase-live-idle-0"
+        isLive
+        isStreaming
+        complete={false}
+      />,
+    );
+    expect(screen.getByTestId("group-nested-working").textContent).toContain("Thinking");
+    expect(screen.getByTestId("group-nested-working").textContent).not.toContain("Working");
+
+    rerender(
+      <ToolGroupCard
+        cluster={liveIdleCluster}
+        persistenceKey="msg-5:phase-live-idle-0"
+        isLive={false}
+        isStreaming={false}
+        complete
+      />,
+    );
+
+    expect(screen.queryByTestId("group-nested-working")).toBeNull();
   });
 });

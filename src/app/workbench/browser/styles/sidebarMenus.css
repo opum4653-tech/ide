@@ -698,7 +698,7 @@
 
 .wb-composer-wrap {
   width: 100%;
-  max-width: var(--wb-composer-max-width, 640px);
+  max-width: var(--wb-composer-max-width, 768px);
   min-width: 0;
   margin-inline: auto;
   box-sizing: border-box;
@@ -719,8 +719,8 @@
   container-type: inline-size;
   container-name: wb-composer;
   background: var(--wb-card-bg);
-  border-radius: var(--wb-composer-radius, 14px);
-  padding: 6px 8px;
+  border-radius: var(--wb-composer-radius, 22px);
+  padding: 10px 12px 8px;
   display: flex;
   flex-direction: column;
 }
@@ -769,26 +769,26 @@
   outline: none;
   resize: none;
   font-family: inherit;
-  font-size: var(--wb-composer-font-size, 14px);
+  font-size: var(--wb-composer-font-size, 15px);
   font-weight: 400;
-  line-height: var(--wb-composer-line-height, 22px);
+  line-height: var(--wb-composer-line-height, 1.5);
   letter-spacing: normal;
   background: transparent;
   color: var(--wb-text-strong);
-  padding: 2px 4px;
+  padding: 4px 6px;
   margin: 0;
-  min-height: var(--wb-composer-input-min-height, 44px);
-  max-height: var(--wb-composer-input-max-height, 180px);
+  min-height: var(--wb-composer-input-min-height, 28px);
+  max-height: var(--wb-composer-input-max-height, 160px);
   overflow-y: hidden;
   scroll-behavior: auto;
   box-sizing: border-box;
 }
 .wb-composer__input::placeholder {
   font-family: inherit;
-  font-size: var(--wb-composer-font-size, 14px);
+  font-size: var(--wb-composer-font-size, 15px);
   font-weight: 400;
-  line-height: var(--wb-composer-line-height, 22px);
-  color: var(--wb-text-tertiary, rgba(0, 0, 0, 0.45));
+  line-height: var(--wb-composer-line-height, 1.5);
+  color: var(--wb-text-tertiary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2072,7 +2072,7 @@
   align-items: stretch;
   gap: 4px;
   width: 100%;
-  max-width: var(--wb-composer-max-width, 640px);
+  max-width: var(--wb-composer-max-width, 768px);
   margin: 28px auto 0;
 }
 .home__suggestion-btn {

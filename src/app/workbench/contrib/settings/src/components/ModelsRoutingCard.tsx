@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Select } from "@app/ui-primitives";
+import { Select, Switch } from "@app/ui-primitives";
 import { product } from "@app/product";
 import {
   agentsDefaultsGet,
@@ -212,16 +212,11 @@ export function ModelsRoutingCard({ enabledModels, onDefaultsUpdated }: ModelsRo
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(defaults.autoModeEnabled)}
+            <Switch
+              checked={Boolean(defaults.autoModeEnabled)}
               aria-label="Smart Auto Model Routing"
-              className={"settings-switch" + (defaults.autoModeEnabled ? " settings-switch--on" : "")}
-              onClick={() => savePatch({ autoModeEnabled: !defaults.autoModeEnabled })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => savePatch({ autoModeEnabled: checked })}
+            />
           </div>
         </div>
 

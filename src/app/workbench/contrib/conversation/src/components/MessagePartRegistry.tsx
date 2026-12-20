@@ -12,7 +12,7 @@ import {
   type MessagePartKind,
   type MessagePartRenderProps,
 } from "../parts/registryDefaults";
-import { ToolGroupSummary } from "../parts/ToolGroupSummary";
+import { ToolGroupCard } from "./UnifiedChatCard";
 import { buildPartRenderables } from "@/lib/ui/messagePartRenderables";
 
 export function MessagePartRegistry({
@@ -46,7 +46,7 @@ export function MessagePartRegistry({
         if (item.type === "cluster") {
           const isLiveGroup = Boolean(isStreaming && !complete && i === partRenderables.length - 1);
           return (
-            <ToolGroupSummary
+            <ToolGroupCard
               key={`${messageId}-${item.cluster.groupKey}`}
               cluster={item.cluster}
               persistenceKey={`${messageId}:${item.cluster.groupKey}`}

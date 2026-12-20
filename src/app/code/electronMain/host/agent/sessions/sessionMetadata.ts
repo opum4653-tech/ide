@@ -294,17 +294,19 @@ async function loadSessionsImpl(cwd: string) {
     .map((entry: any) => {
     const expert = metadata.experts[entry.id];
     const explicitName = entry.name && entry.name !== "App" ? entry.name : undefined;
-    const isInitialUntitlingTurn = entry.name === "App" && entry.messageCount <= 2;
     const stripInlineThink = (raw: string): string =>
       raw
         .replace(/<think>[\s\S]*?<\/think>/gi, "")
         .replace(/<think>[\s\S]*/gi, "")
+        .replace(/\s+/g, " ")
         .trim();
     const cleanedFirst = stripInlineThink(entry.firstMessage || "");
     const usableFirst = cleanedFirst && cleanedFirst !== "(no messages)" ? cleanedFirst : "";
+    const provisionalTitle =
+      usableFirst.length <= 64 ? usableFirst : `${usableFirst.slice(0, 61).trimEnd()}...`;
     return {
       sessionId: entry.id,
-      title: explicitName ?? (isInitialUntitlingTurn ? "New Chat" : (usableFirst || "New Chat").slice(0, 80)),
+      title: explicitName ?? (usableFirst ? provisionalTitle : "New Chat"),
       updatedAt: entry.modified.toISOString(),
       cwd: entry.cwd || cwd,
       pinned: pinned.has(entry.id),

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ExternalLink } from "lucide-react";
-import { Button, Select } from "@app/ui-primitives";
+import { Button, Select, Switch } from "@app/ui-primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -106,16 +106,11 @@ export function SourceControlPage() {
             <div className="settings-group__desc">Automatically review your changes for issues after each commit</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.autoReviewOnCommit}
+            <Switch
+              checked={config.autoReviewOnCommit}
               aria-label="Start Agent Review on Commit"
-              className={"settings-switch" + (config.autoReviewOnCommit ? " settings-switch--on" : "")}
-              onClick={() => update({ autoReviewOnCommit: !config.autoReviewOnCommit })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ autoReviewOnCommit: checked })}
+            />
           </div>
         </div>
 
@@ -127,16 +122,11 @@ export function SourceControlPage() {
                 <div className="settings-group__desc">Include changes from Git submodules in the review</div>
               </div>
               <div className="settings-group__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={config.reviewIncludeSubmodules}
+                <Switch
+                  checked={config.reviewIncludeSubmodules}
                   aria-label="Include Submodules in Agent Review"
-                  className={"settings-switch" + (config.reviewIncludeSubmodules ? " settings-switch--on" : "")}
-                  onClick={() => update({ reviewIncludeSubmodules: !config.reviewIncludeSubmodules })}
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                  onCheckedChange={(checked) => update({ reviewIncludeSubmodules: checked })}
+                />
               </div>
             </div>
 
@@ -146,16 +136,11 @@ export function SourceControlPage() {
                 <div className="settings-group__desc">Include untracked files (new files not yet added to Git) in the review</div>
               </div>
               <div className="settings-group__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={config.reviewIncludeUntracked}
+                <Switch
+                  checked={config.reviewIncludeUntracked}
                   aria-label="Include Untracked Files in Agent Review"
-                  className={"settings-switch" + (config.reviewIncludeUntracked ? " settings-switch--on" : "")}
-                  onClick={() => update({ reviewIncludeUntracked: !config.reviewIncludeUntracked })}
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                  onCheckedChange={(checked) => update({ reviewIncludeUntracked: checked })}
+                />
               </div>
             </div>
 
@@ -188,16 +173,11 @@ export function SourceControlPage() {
             <div className="settings-group__desc">{`Mark Agent commits as co-authored by ${product.nameShort}`}</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.commitAttribution}
+            <Switch
+              checked={config.commitAttribution}
               aria-label="Commit Attribution"
-              className={"settings-switch" + (config.commitAttribution ? " settings-switch--on" : "")}
-              onClick={() => update({ commitAttribution: !config.commitAttribution })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ commitAttribution: checked })}
+            />
           </div>
         </div>
 
@@ -207,16 +187,11 @@ export function SourceControlPage() {
             <div className="settings-group__desc">{`Mark pull requests as created with ${product.nameShort}`}</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.prAttribution}
+            <Switch
+              checked={config.prAttribution}
               aria-label="PR Attribution"
-              className={"settings-switch" + (config.prAttribution ? " settings-switch--on" : "")}
-              onClick={() => update({ prAttribution: !config.prAttribution })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ prAttribution: checked })}
+            />
           </div>
         </div>
       </div>
@@ -246,16 +221,11 @@ export function SourceControlPage() {
             <div className="settings-group__desc">Block accidental branch deletion on main/master</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.protectMainBranch}
+            <Switch
+              checked={config.protectMainBranch}
               aria-label="Protect Main & Master Branches"
-              className={"settings-switch" + (config.protectMainBranch ? " settings-switch--on" : "")}
-              onClick={() => update({ protectMainBranch: !config.protectMainBranch })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ protectMainBranch: checked })}
+            />
           </div>
         </div>
 
@@ -265,16 +235,11 @@ export function SourceControlPage() {
             <div className="settings-group__desc">Prevent destructive force pushes from automated agent workflows</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.blockForcePush}
+            <Switch
+              checked={config.blockForcePush}
               aria-label="Block Force Push"
-              className={"settings-switch" + (config.blockForcePush ? " settings-switch--on" : "")}
-              onClick={() => update({ blockForcePush: !config.blockForcePush })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ blockForcePush: checked })}
+            />
           </div>
         </div>
       </div>

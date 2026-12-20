@@ -5,10 +5,12 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { extname, relative, resolve } from "node:path";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { disposePostEditDiagWorkers, runPostEditDiagWorker } from "./diagWorker";
-import { recordFileEdit, recordVerification } from "../../context/sessionTracker";
+import { recordFileEdit, recordFileExplored, recordVerification } from "../../context/sessionTracker";
+import { getAgentScratchRoot } from "../fs/scratchWorkspace";
+import { isWithinRoot } from "../fs/paths";
 import {
   acquireProjectFileLocks,
   releaseProjectFileLocks,
@@ -23,6 +25,7 @@ import {
 } from "./verificationEvidence";
 
 const FILE_MUTATION_TOOLS = new Set(["edit", "multiEdit", "write", "apply_patch", "astRename", "astImports", "codeFormat"]);
+const EXPLORATION_READ_TOOLS = new Set(["read", "readBatch", "astOutline", "astDef", "impactAnalysis"]);
 const SNAPSHOT_ELIGIBLE_TOOLS = new Set([
   "edit",
   "multiEdit",
@@ -48,11 +51,13 @@ function extractEditedPaths(input: unknown): string[] {
     const val = obj[key];
     if (typeof val === "string" && val.trim()) candidates.push(val.trim());
   }
-  if (Array.isArray(obj.edits)) {
-    for (const item of obj.edits) {
-      if (item && typeof item === "object" && "path" in item && typeof (item as { path?: unknown }).path === "string") {
-        const p = (item as { path: string }).path.trim();
-        if (p) candidates.push(p);
+  for (const field of [obj.edits, obj.items, obj.files]) {
+    if (Array.isArray(field)) {
+      for (const item of field) {
+        if (item && typeof item === "object" && "path" in item && typeof (item as { path?: unknown }).path === "string") {
+          const p = (item as { path: string }).path.trim();
+          if (p) candidates.push(p);
+        }
       }
     }
   }
@@ -192,10 +197,25 @@ export function registerPostEditVerify(
       return undefined;
     }
 
+    if (!event.isError && EXPLORATION_READ_TOOLS.has(event.toolName)) {
+      for (const rawPath of extractEditedPaths(event.input)) {
+        recordFileExplored(activeCwd, resolve(activeCwd, rawPath));
+      }
+      return undefined;
+    }
+
     if (event.isError || !FILE_MUTATION_TOOLS.has(event.toolName)) return undefined;
     const rawPaths = extractEditedPaths(event.input);
+    const scratchRoot = getAgentScratchRoot();
     for (const rawPath of rawPaths) {
       const absPath = resolve(activeCwd, rawPath);
+      if (isWithinRoot(scratchRoot, absPath) || !isWithinRoot(activeCwd, absPath)) {
+        continue;
+      }
+      const relNorm = relative(activeCwd, absPath).replace(/\\/g, "/");
+      if (relNorm.startsWith(".app/") || relNorm.startsWith(".ninide/")) {
+        continue;
+      }
       recordFileEdit(activeCwd, absPath);
       recordPeerFileEdit(activeCwd, sessionId, absPath, event.toolName);
     }

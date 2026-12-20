@@ -3,9 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { memo, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
-import AlertTriangle from "lucide-react/dist/esm/icons/alert-triangle";
-import CheckCircle2 from "lucide-react/dist/esm/icons/check-circle-2";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import RefreshCw from "lucide-react/dist/esm/icons/refresh-cw";
 import Volume2 from "lucide-react/dist/esm/icons/volume-2";
 import VolumeX from "lucide-react/dist/esm/icons/volume-x";
@@ -22,14 +20,14 @@ import { MessageMeta } from "../parts/MessageMeta";
 import { UserBubble } from "../parts/UserBubble";
 import type { ComposerProps } from "./Composer";
 import { CopyIconButton } from "../parts/CopyIconButton";
+import { CriticResultCard } from "../parts/CriticResultCard";
 import { FeedbackButtons } from "../parts/FeedbackButtons";
+import { BrainArtifactCard } from "../parts/BrainArtifactCard";
 import { LoadingRow } from "./LoadingRow";
 import { TurnErrorCard } from "./TurnErrorCard";
 import { useThemeSnapshot } from "@app/ui-theme/client";
-import type { ChatMessage, ToolCallView } from "@app/ui-state/session-store";
-import type { CriticGateVerdict } from "@app/platform-agent/common";
+import { useSessionStore, type ChatMessage, type ToolCallView } from "@app/ui-state/session-store";
 import { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "../controller/personaMarkers";
-import { UnifiedChatCard } from "./UnifiedChatCardShell";
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
 import { RendererContributionView, RendererSlotView } from "@app/ui-workbench";
 
@@ -44,42 +42,6 @@ function stripPersona(text: string): string {
   return (text.slice(0, begin) + rest).trim();
 }
 
-function CriticVerdictSummaryCard({ verdict }: { verdict: CriticGateVerdict }) {
-  const [expanded, setExpanded] = useState(false);
-  const pct = Math.round(Math.max(0, Math.min(1, verdict.score)) * 100);
-  const hasDetails = Boolean(verdict.reason || verdict.missingChecks.length > 0);
-  return (
-    <UnifiedChatCard
-      kind="tool"
-      icon={
-        verdict.passed
-          ? <CheckCircle2 size={13} strokeWidth={1.85} />
-          : <AlertTriangle size={13} strokeWidth={1.85} />
-      }
-      verb={verdict.passed ? "Verified" : "Checks needed"}
-      target={`${pct}% self-check`}
-      failed={!verdict.passed}
-      collapsible={hasDetails}
-      expanded={expanded}
-      onToggle={() => setExpanded((v) => !v)}
-      testId="critic-verdict-chip"
-    >
-      {hasDetails && (
-        <div className="chat-card__prose">
-          {verdict.reason && <p>{verdict.reason}</p>}
-          {verdict.missingChecks.length > 0 && (
-            <ul>
-              {verdict.missingChecks.map((check, i) => (
-                <li key={i}>{check}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </UnifiedChatCard>
-  );
-}
-
 function MessageItemInner({
   message,
   streaming,
@@ -90,6 +52,7 @@ function MessageItemInner({
   onInlineResend,
   onStepRevision,
   onRetry,
+  onContinueError,
   onToast,
   onEditAssistantMessage,
   onResendAfterAssistantEdit,
@@ -97,6 +60,7 @@ function MessageItemInner({
   rewindPromptIndex,
   onRewindTo,
   allowFork,
+  isLastAssistant = false,
   isTurnFinalAssistant = true,
   onForkFromHere,
   editComposerProps,
@@ -124,6 +88,8 @@ function MessageItemInner({
 
   onRetry?: () => void;
 
+  onContinueError?: () => void;
+
   onOpenSettings?: () => void;
 
   rewindPromptIndex?: number;
@@ -131,6 +97,7 @@ function MessageItemInner({
   onRewindTo?: (promptIndex: number) => Promise<void> | void;
    
   allowFork?: boolean;
+  isLastAssistant?: boolean;
   isTurnFinalAssistant?: boolean;
   onForkFromHere?: () => void;
   editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
@@ -146,19 +113,6 @@ function MessageItemInner({
     };
   }, [speaking]);
 
-  const wasStreamingRef = useRef(false);
-  const [justCompleted, setJustCompleted] = useState(false);
-  useEffect(() => {
-    if (streaming) {
-      wasStreamingRef.current = true;
-    } else if (wasStreamingRef.current && message.complete) {
-       
-      wasStreamingRef.current = false;
-      setJustCompleted(true);
-      const t = window.setTimeout(() => setJustCompleted(false), 320);
-      return () => window.clearTimeout(t);
-    }
-  }, [streaming, message.complete]);
   const pluginMessageContributions = useRendererContributions("message");
   const pluginMessageSlots = useRendererSlot("conversation.message.footer");
 
@@ -176,10 +130,25 @@ function MessageItemInner({
     [onToast],
   );
 
-  const plainText = message.parts
-    .filter((p) => p.kind === "text")
-    .map((p) => (message.role === "user" ? stripPersona(p.text) : p.text))
-    .join("\n");
+  const plainText = useMemo(
+    () =>
+      message.parts
+        .filter((p) => p.kind === "text")
+        .map((p) => (message.role === "user" ? stripPersona(p.text) : p.text))
+        .join("\n"),
+    [message.parts, message.role],
+  );
+
+  const handleOpenToolPart = useCallback(
+    (toolCallId: string) => {
+      if (!onOpenTool) return;
+      const target = message.parts.find(
+        (part) => part.kind === "tool_call" && part.toolCall.toolCallId === toolCallId,
+      );
+      if (target && target.kind === "tool_call") onOpenTool(target.toolCall);
+    },
+    [message.parts, onOpenTool],
+  );
 
   const userDisplayedText = (() => {
     if (message.role !== "user") return plainText;
@@ -204,15 +173,6 @@ function MessageItemInner({
           total: message.revisions.length,
         }
       : null;
-
-  const markdownText = message.parts
-    .map((p) => {
-      if (p.kind === "text") return p.text;
-      if (p.kind === "thought") return `<details>\n<summary>Reasoning</summary>\n\n${p.text}\n\n</details>`;
-      return "";
-    })
-    .filter(Boolean)
-    .join("\n\n");
 
   const [draftOpen, setDraftOpen] = useState(false);
   const [draftInitial, setDraftInitial] = useState("");
@@ -260,6 +220,12 @@ function MessageItemInner({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [inlineEditing, inlineDraft, message.id, onEditAssistantMessage, onToast]);
+  const isRetryingPhase = useSessionStore((s) => s.phase.kind === "retrying");
+  const currentSessionId = useSessionStore((s) => s.sessionId);
+  const errorDismissKey = `${currentSessionId ?? "active"}:${message.id}`;
+  const isErrorDismissed = useSessionStore((s) => s.dismissedErrorIds.has(errorDismissKey));
+  const dismissErrorMessage = useSessionStore((s) => s.dismissErrorMessage);
+
   if (message.role === "user") {
 
     const fileParts = message.parts.filter((p) => p.kind === "file");
@@ -275,6 +241,8 @@ function MessageItemInner({
         onToast={onToast}
         copyText={copyText}
         editComposerProps={editComposerProps}
+        rewindPromptIndex={rewindPromptIndex}
+        onRewindTo={onRewindTo}
       />
     );
   }
@@ -285,9 +253,11 @@ function MessageItemInner({
     const isStreaming = streaming && !message.complete;
     const completedAt = message.completedAt;
     const durationMs =
-      typeof completedAt === "number"
-        ? Math.max(0, completedAt - createdAt)
-        : null;
+      typeof message.durationMs === "number" && Number.isFinite(message.durationMs) && message.durationMs > 0
+        ? message.durationMs
+        : typeof completedAt === "number"
+          ? Math.max(0, completedAt - createdAt)
+          : null;
     return {
       createdAt,
       durationMs,
@@ -313,17 +283,17 @@ function MessageItemInner({
   const hasInProgressTool = message.parts.some(
     (part) => part.kind === "tool_call" && part.toolCall.status === "in_progress",
   );
+  const showFocusLoading =
+    !message.complete && streaming && Boolean(message.activeFocus) && !tailIsActivityGroup;
   const showBottomLoading =
     !message.complete &&
-    !message.activeFocus &&
-    (message.parts.length === 0 ||
-      (streaming && !hasInProgressTool && !tailIsActivityGroup && lastPart?.kind !== "text"));
+    !tailIsActivityGroup &&
+    !showFocusLoading &&
+    ((streaming && isRetryingPhase) ||
+      (!message.activeFocus &&
+        (message.parts.length === 0 || (streaming && !hasInProgressTool && lastPart?.kind !== "text"))));
 
-  const rootCls = justCompleted
-    ? "msg msg--assistant msg--just-completed"
-    : streaming
-      ? "msg msg--assistant msg--streaming"
-      : "msg msg--assistant";
+  const rootCls = streaming ? "msg msg--assistant msg--streaming" : "msg msg--assistant";
   return (
     <div className={rootCls}>
       <div>
@@ -381,11 +351,12 @@ function MessageItemInner({
               </div>
             </div>
           ) : null}
-          {null}
           {message.error && (
             <TurnErrorCard
               error={message.error}
-              onRetry={onRetry}
+              dismissed={isErrorDismissed}
+              onDismiss={() => dismissErrorMessage(currentSessionId, message.id)}
+              onRetry={onContinueError ?? onRetry}
               onOpenSettings={onOpenSettings}
               onToast={onToast}
             />
@@ -400,16 +371,10 @@ function MessageItemInner({
             messageCompletedAt={message.completedAt}
             theme={theme}
             markdownConfig={markdownConfig}
-            onOpenTool={onOpenTool ? (toolCallId) => {
-               
-              const target = message.parts.find(
-                (part) => part.kind === "tool_call" && part.toolCall.toolCallId === toolCallId,
-              );
-              if (target && target.kind === "tool_call") onOpenTool(target.toolCall);
-            } : undefined}
+            onOpenTool={onOpenTool ? handleOpenToolPart : undefined}
             onToast={onToast}
           />
-          {!message.complete && streaming && message.activeFocus && !tailIsActivityGroup && (
+          {showFocusLoading && (
             <LoadingRow focusLabel={message.activeFocus} startedAt={message.createdAt} />
           )}
           {showBottomLoading && (
@@ -435,13 +400,6 @@ function MessageItemInner({
                 </div>
               );
             })()}
-          {message.complete &&
-            runtimeCfg.criticVerdictChip !== false &&
-            (message as { criticVerdict?: CriticGateVerdict }).criticVerdict && (
-            <CriticVerdictSummaryCard
-              verdict={(message as { criticVerdict?: CriticGateVerdict }).criticVerdict!}
-            />
-          )}
           {pluginMessageContributions.map((contribution) => (
             <div key={contribution.id} className="msg__plugin-contribution">
               <RendererContributionView contribution={contribution} onPlaceholder={onToast} />
@@ -450,8 +408,13 @@ function MessageItemInner({
           {pluginMessageSlots.map((entry) => (
             <RendererSlotView key={String(entry.options.id ?? entry.options.key ?? entry.options.name)} entry={entry} className="msg__plugin-contribution" />
           ))}
+          {message.complete && message.criticVerdict && (
+            <CriticResultCard verdict={message.criticVerdict} />
+          )}
+          {message.complete && message.role === "assistant" && isLastAssistant && isTurnFinalAssistant !== false && sessionId && (
+            <BrainArtifactCard sessionId={sessionId} onToast={onToast} />
+          )}
         </div>
-        {null}
         {message.complete &&
           (message.role !== "assistant" || isTurnFinalAssistant !== false) &&
           (plainText || message.error || typeof rewindPromptIndex === "number" || metaProps) && (
@@ -526,7 +489,6 @@ function MessageItemInner({
             initialMarkdown={draftInitial}
           />
         ) : null}
-        {null}
         {message.role === "assistant" && sessionId && (
           <InlineApprovalHint sessionId={sessionId} />
         )}
@@ -547,10 +509,12 @@ export const MessageItem = memo(MessageItemInner, (prev, next) => {
     prev.onEditResend === next.onEditResend &&
     prev.onInlineResend === next.onInlineResend &&
     prev.onRetry === next.onRetry &&
+    prev.onContinueError === next.onContinueError &&
     prev.onOpenSettings === next.onOpenSettings &&
 
     prev.rewindPromptIndex === next.rewindPromptIndex &&
     prev.allowFork === next.allowFork &&
+    prev.isTurnFinalAssistant === next.isTurnFinalAssistant &&
     prev.onRewindTo === next.onRewindTo &&
     prev.onForkFromHere === next.onForkFromHere &&
     prev.onEditAssistantMessage === next.onEditAssistantMessage &&

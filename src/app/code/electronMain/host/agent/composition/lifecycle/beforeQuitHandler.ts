@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app } from "electron";
+import { getMainPlatformHandlers, registerBeforeQuitViaBridge } from "../../../../agentSlot/workerBridge";
 
 let installed = false;
 let disposeImpl: () => Promise<void> = async () => undefined;
@@ -14,17 +14,19 @@ export function installBeforeQuitHandler(deps: { dispose: () => Promise<void> })
   if (installed) return;
   installed = true;
   if (deps.dispose) disposeImpl = deps.dispose;
-  app.on("before-quit", (event) => {
+  const platform = getMainPlatformHandlers();
+  if (!platform.onBeforeQuit) return;
+  platform.onBeforeQuit((event?: { preventDefault?: () => void }) => {
     if (disposedForQuit) return;
     if (quitting) {
-      event.preventDefault();
+      event?.preventDefault?.();
       return;
     }
     quitting = true;
-    event.preventDefault();
+    event?.preventDefault?.();
     void disposeImpl().finally(() => {
       disposedForQuit = true;
-      app.exit(0);
+      (platform as { exit?: (code?: number) => void }).exit?.(0);
     });
   });
 }

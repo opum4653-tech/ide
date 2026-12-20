@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { LRUCache } from "lru-cache";
+import { approxBpeTokens } from "./tokenCount";
 import type { SqliteDriver } from "./driver";
 import {
   buildRankedRepoMapSql,
@@ -173,7 +175,7 @@ function buildFtsMatchQuery(raw: string): string {
 const PARSED_CHUNK_VECTOR_CACHE_MAX = 8192;
 
 export class CodebaseIndexStore {
-  private readonly parsedVectorCache = new Map<string, number[]>();
+  private readonly parsedVectorCache = new LRUCache<string, number[]>({ max: PARSED_CHUNK_VECTOR_CACHE_MAX });
   private symbolsTablePresent: boolean | null = null;
 
   constructor(
@@ -195,15 +197,7 @@ export class CodebaseIndexStore {
   }
 
   private cacheParsedVector(chunkId: string, vec: number[]): void {
-    if (this.parsedVectorCache.has(chunkId)) {
-      this.parsedVectorCache.delete(chunkId);
-    }
     this.parsedVectorCache.set(chunkId, vec);
-    while (this.parsedVectorCache.size > PARSED_CHUNK_VECTOR_CACHE_MAX) {
-      const oldest = this.parsedVectorCache.keys().next().value;
-      if (oldest === undefined) break;
-      this.parsedVectorCache.delete(oldest);
-    }
   }
 
   getFileCount(rootKey: string): number {
@@ -367,7 +361,7 @@ export class CodebaseIndexStore {
             chunk.symbolName ?? "",
             chunk.chunkKind ?? "block",
             chunk.content,
-            chunk.tokensApprox ?? Math.ceil(chunk.content.length / 4),
+            chunk.tokensApprox ?? approxBpeTokens(chunk.content),
             chunk.vector ? JSON.stringify(chunk.vector) : null,
             updatedAt,
             chunk.contentSha256 ?? input.sha256,
@@ -388,7 +382,7 @@ export class CodebaseIndexStore {
             chunk.symbolName ?? "",
             chunk.chunkKind ?? "block",
             chunk.content,
-            chunk.tokensApprox ?? Math.ceil(chunk.content.length / 4),
+            chunk.tokensApprox ?? approxBpeTokens(chunk.content),
             chunk.vector ? JSON.stringify(chunk.vector) : null,
             updatedAt,
           );

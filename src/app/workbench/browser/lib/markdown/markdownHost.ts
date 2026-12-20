@@ -5,10 +5,14 @@
 
 import { localize } from "@app/nls";
 import { invoke, save } from "@app/platform/electron-api";
+import { isBrainArtifactPath, readBrainArtifact } from "@app/ui-contract/pi-client";
+import { detectPath } from "@app/ui-markdown/components";
 import type { MarkdownConfig, PathType } from "@app/ui-markdown/components/types";
 
 export type MarkdownHostOptions = {
   cwd?: string;
+  /** Path of the currently previewed Markdown file, used to resolve relative `./` or `../` links. */
+  currentFilePath?: string;
   sessionId?: string | null;
   onToast?: (msg: string) => void;
 };
@@ -19,6 +23,46 @@ type PathStat = {
   kind: string;
   absolute: string;
 };
+
+function dirnameOfPath(filePath: string): string {
+  const idx = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
+  if (idx <= 0) return "";
+  return filePath.slice(0, idx);
+}
+
+function normalizePosixOrWinSegments(baseDir: string, relative: string): string {
+  const sep = baseDir.includes("\\") && !baseDir.includes("/") ? "\\" : "/";
+  const driveMatch = /^([a-zA-Z]:)[\\/](.*)$/.exec(baseDir);
+  const rootPrefix = driveMatch ? `${driveMatch[1]}${sep}` : baseDir.startsWith("/") ? "/" : "";
+  const baseBody = driveMatch ? driveMatch[2]! : baseDir.replace(/^[\\/]+/, "");
+  const parts = [...baseBody.split(/[\\/]+/).filter(Boolean), ...relative.split(/[\\/]+/).filter(Boolean)];
+  const stack: string[] = [];
+  for (const part of parts) {
+    if (part === ".") continue;
+    if (part === "..") {
+      if (stack.length > 0 && stack[stack.length - 1] !== "..") {
+        stack.pop();
+      } else if (!rootPrefix) {
+        stack.push("..");
+      }
+      continue;
+    }
+    stack.push(part);
+  }
+  return `${rootPrefix}${stack.join(sep)}`;
+}
+
+function resolveDocumentPath(rawPath: string, currentFilePath?: string): string {
+  if (/^(?:[a-zA-Z]:[\\/]|[\\/])/.test(rawPath)) return rawPath;
+  if (!currentFilePath) return rawPath;
+  const isExplicitDocRel = /^\.\.?[\\/]/.test(rawPath);
+  const isRepoRootPrefix = /^(?:src|packages|crates|scripts|extensions|apps|services|docs|build)[\\/]/.test(rawPath);
+  if (!isExplicitDocRel && isRepoRootPrefix) {
+    return rawPath;
+  }
+  const docDir = dirnameOfPath(currentFilePath);
+  return docDir ? normalizePosixOrWinSegments(docDir, rawPath) : rawPath;
+}
 
 function joinPath(cwd: string, relative: string): string {
   const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
@@ -52,22 +96,70 @@ export async function openLocalPath(
   }
 }
 
+function openFileInWorkbenchEditor(path: string, start?: number, end?: number): boolean {
+  if (typeof window === "undefined") return false;
+  window.dispatchEvent(
+    new CustomEvent("app:open-file", {
+      detail: {
+        path,
+        ...(start !== undefined && Number.isFinite(start) && start >= 1 ? { line: Math.floor(start) } : {}),
+        ...(end !== undefined && Number.isFinite(end) && end >= (start ?? 1) ? { endLine: Math.floor(end) } : {}),
+      },
+    }),
+  );
+  return true;
+}
+
+function parseHrefFileTarget(rawHref: string): { path: string; line?: number; endLine?: number } | null {
+  let decoded = rawHref.trim();
+  if (!decoded || decoded.startsWith("#")) return null;
+  if (/^file:\/\//i.test(decoded)) {
+    try {
+      const u = new URL(decoded);
+      const hash = u.hash || "";
+      let fsPath = decodeURIComponent(u.pathname || "");
+      if (/^\/[a-zA-Z]:/.test(fsPath)) fsPath = fsPath.slice(1);
+      decoded = `${fsPath}${hash}`;
+    } catch {
+      return null;
+    }
+  }
+  const detected = detectPath(decoded);
+  if (detected.isPath && detected.purePath && (detected.type === "file" || detected.range?.start)) {
+    return {
+      path: detected.purePath,
+      line: detected.range?.start,
+      endLine: detected.range?.end,
+    };
+  }
+  const colonMatch = /^(.+?):(\d+)(?::\d+)?$/.exec(decoded);
+  if (colonMatch) {
+    const colonDetected = detectPath(colonMatch[1]!);
+    if (colonDetected.isPath && colonDetected.purePath) {
+      return {
+        path: colonDetected.purePath,
+        line: parseInt(colonMatch[2]!, 10),
+      };
+    }
+  }
+  return null;
+}
+
 export function createMarkdownHostConfig(
   opts: MarkdownHostOptions,
 ): MarkdownConfig {
-  const { cwd, sessionId, onToast } = opts;
+  const { cwd, currentFilePath, sessionId, onToast } = opts;
   const toast = (msg: string) => onToast?.(msg);
+
+  const resolveLinkTarget = (rawPath: string) => resolveDocumentPath(rawPath, currentFilePath);
 
   const pathClickHandler: MarkdownConfig["pathClickHandler"] = {
     onPathClick: (path, type, range) => {
-      void (async () => {
-        await openLocalPath(path, { cwd, type, onToast: toast });
-        if (range?.start) {
-          toast(
-            localize("markdownHost.openedAtLine", "Opened {0} (L{1}{2})", path, range.start, range.end ? `–${range.end}` : ""),
-          );
-        }
-      })();
+      const target = resolveLinkTarget(path);
+      if (type !== "directory" && openFileInWorkbenchEditor(target, range?.start, range?.end)) {
+        return;
+      }
+      void openLocalPath(target, { cwd, type, onToast: toast });
     },
   };
 
@@ -75,14 +167,15 @@ export function createMarkdownHostConfig(
     _requestId,
     code,
   ) => {
-    const pure = code.replace(/#L\d+(?:-L\d+)?$/, "");
+    const detected = detectPath(code);
+    const pure = detected.purePath || code.replace(/#L\d+(?:-L?\d+)?$/, "");
      
     if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(pure)) {
       return "symbol";
     }
     try {
       const stat = await invoke<PathStat>("shellfs:stat", {
-        path: pure,
+        path: resolveLinkTarget(pure),
         cwd: cwd?.trim() ? cwd : null,
       });
       if (!stat.exists) return "unknown";
@@ -99,7 +192,9 @@ export function createMarkdownHostConfig(
     code,
     type,
   ) => {
-    pathClickHandler?.onPathClick(code.replace(/#L\d+(?:-L\d+)?$/, ""), type);
+    const detected = detectPath(code);
+    const purePath = detected.purePath || code.replace(/#L\d+(?:-L?\d+)?$/, "");
+    pathClickHandler?.onPathClick(purePath, type, detected.range);
   };
 
   const onLinkClick: MarkdownConfig["onLinkClick"] = ({ href, event }) => {
@@ -110,6 +205,15 @@ export function createMarkdownHostConfig(
       void invoke("open_url", { url: href }).catch((e) =>
         toast(String(e).replace(/^Error:\s*/, "")),
       );
+      return false;
+    }
+
+    const parsedFile = parseHrefFileTarget(href);
+    if (
+      parsedFile &&
+      openFileInWorkbenchEditor(resolveLinkTarget(parsedFile.path), parsedFile.line, parsedFile.endLine)
+    ) {
+      event.preventDefault();
       return false;
     }
     return;
@@ -139,6 +243,29 @@ export function createMarkdownHostConfig(
     })();
   };
 
+  const resolveArtifactHtml: MarkdownConfig["resolveArtifactHtml"] = async (rawSrc) => {
+    let candidate = rawSrc.trim();
+    if (!candidate) return null;
+    if (/^file:\/\//i.test(candidate)) {
+      try {
+        const parsed = new URL(candidate);
+        candidate = decodeURIComponent(parsed.pathname || "");
+        if (/^\/[a-zA-Z]:/.test(candidate)) candidate = candidate.slice(1);
+      } catch {
+        return null;
+      }
+    }
+    if (isBrainArtifactPath(candidate)) {
+      const doc = await readBrainArtifact(candidate, sessionId ?? undefined);
+      return doc.content;
+    }
+    if (sessionId && !/[\\/]/.test(candidate) && /\.(html?|svg)$/i.test(candidate)) {
+      const doc = await readBrainArtifact(candidate, sessionId);
+      return doc.content;
+    }
+    return null;
+  };
+
   return {
     cwd,
     requestId: sessionId ?? undefined,
@@ -147,6 +274,7 @@ export function createMarkdownHostConfig(
     openCodeLink,
     onLinkClick,
     onDownloadMermaid,
+    resolveArtifactHtml,
   };
 }
 

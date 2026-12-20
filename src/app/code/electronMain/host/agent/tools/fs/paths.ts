@@ -25,6 +25,11 @@ export function isUnsafePathSyntax(rawPath: string): boolean {
   return false;
 }
 
+export function resolveActiveCwd(baseCwd: string, ctx?: unknown): string {
+  const ctxCwd = (ctx as { cwd?: unknown } | undefined)?.cwd;
+  return typeof ctxCwd === "string" && ctxCwd.trim() ? resolve(ctxCwd.trim()) : resolve(baseCwd);
+}
+
 export function resolveToolPath(
   baseCwd: string,
   targetPath?: unknown,

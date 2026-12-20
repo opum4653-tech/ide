@@ -102,12 +102,12 @@ async function requestHookPermission(title: string, message: string, request?: a
     decision === "allow" ? modeGate(currentMode, request.toolName, "allow") : decision;
   const sessionDecision = applyMode(resolvePermissionAction(state.hookPermissionSessionRules.get(sessionId) ?? [], request.toolName, request.pattern));
   if (sessionDecision === "deny") return "deny";
-  if (sessionDecision === "allow" && runtimePolicy.action !== "ask") return "allow";
+  if (sessionDecision === "allow" && !request.forceConfirm) return "allow";
   const persistentDecision = sessionDecision === "ask"
     ? undefined
     : applyMode(resolvePermissionAction(await agentPermissionBridge.readRules(), request.toolName, request.pattern));
   if (persistentDecision === "deny") return "deny";
-  if (persistentDecision === "allow" && runtimePolicy.action !== "ask") return "allow";
+  if (persistentDecision === "allow" && !request.forceConfirm) return "allow";
   const explicitAsk = sessionDecision === "ask" || persistentDecision === "ask";
    
   const gated = modeGate(currentMode, request.toolName, undefined);

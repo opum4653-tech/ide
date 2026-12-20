@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, relative } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -45,7 +45,8 @@ export function registerPresentFilesTool(pi: ExtensionAPI, baseCwd: string): voi
       },
       required: ["filepaths"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const rawPaths = Array.isArray(params.filepaths) ? params.filepaths.map(String) : [];
       if (rawPaths.length === 0) {
         return {
@@ -65,7 +66,7 @@ export function registerPresentFilesTool(pi: ExtensionAPI, baseCwd: string): voi
 
       for (const raw of rawPaths.slice(0, 20)) {
         try {
-          const abs = resolveToolPath(baseCwd, raw);
+          const abs = resolveToolPath(activeCwd, raw);
           const info = await stat(abs);
           if (!info.isFile()) {
             errors.push({ path: raw, error: "Not a regular file" });
@@ -76,7 +77,7 @@ export function registerPresentFilesTool(pi: ExtensionAPI, baseCwd: string): voi
           const ext = extname(abs).toLowerCase();
           presented.push({
             path: abs,
-            relativePath: relative(baseCwd, abs).replace(/\\/g, "/"),
+            relativePath: relative(activeCwd, abs).replace(/\\/g, "/"),
             sizeBytes: info.size,
             mimeType: MIME_BY_EXT[ext] ?? "application/octet-stream",
             sha256,

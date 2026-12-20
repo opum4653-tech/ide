@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { buildWorkspaceRepoMap } from "../../../ipc/repomap";
+import { buildWorkspaceRepoMap } from "./repoMap";
 import { getWorkspaceAnalysisStatus } from "../../../workspace/projectAnalyzer";
 import { getAgentScratchRoot } from "../tools/fs/scratchWorkspace";
 import { formatLiveTerminalStateBlock } from "../tools/terminal/terminalState";

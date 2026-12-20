@@ -10,6 +10,7 @@ import { invoke } from "@app/platform/electron-api";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { TasksPanel } from "@/components/shared/TasksPanel";
 import { useSessionStore } from "@app/ui-state/session-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { useSubagentStore } from "@app/ui-state/subagent-store";
 
 interface TaskItem {
@@ -34,6 +35,7 @@ export function RightTasksPanel({
 }) {
   const sessionId = useSessionsStore((s) => s.currentSessionId);
   const taskVersion = useSessionStore((s) => s.taskVersion);
+  const gitVersion = useLiveStatusStore((s) => s.gitVersion);
   const bySession = useSubagentStore((s) => s.bySession);
   const clearFinished = useSubagentStore((s) => s.clearFinished);
 
@@ -77,7 +79,7 @@ export function RightTasksPanel({
 
   useEffect(() => {
     void loadWorktrees();
-  }, [loadWorktrees]);
+  }, [loadWorktrees, gitVersion]);
 
   const handleAddTask = async () => {
     if (!sessionId || !newTask.trim()) return;

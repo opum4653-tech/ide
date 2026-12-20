@@ -48,11 +48,11 @@ interface AppPluginPanelProps {
 }
 
 const STATUS_COLORS: Record<AppPluginStatus["state"], string> = {
-  pending: "#9ca3af",
-  loaded: "#22c55e",
-  disabled: "#9ca3af",
-  failed: "#ef4444",
-  unloaded: "#9ca3af",
+  pending: "var(--wb-text-weak)",
+  loaded: "var(--wb-status-success)",
+  disabled: "var(--wb-text-weak)",
+  failed: "var(--wb-status-error)",
+  unloaded: "var(--wb-text-weak)",
 };
 
 function formatTimestamp(value: string): string {

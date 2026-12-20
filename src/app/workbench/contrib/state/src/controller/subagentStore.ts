@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
+import { LRUCache } from "lru-cache";
 import type { SubagentLiveEvent } from "@app/shared-types";
 
 export interface SubagentRuntime {
@@ -50,10 +51,10 @@ interface SubagentState {
   clearSession: (sessionId: string) => void;
 }
 
-const subagentListCache = new Map<
+const subagentListCache = new LRUCache<
   string,
   { map: Record<string, SubagentRuntime>; list: SubagentRuntime[] }
->();
+>({ max: 64 });
 const EMPTY_SUBAGENT_LIST: SubagentRuntime[] = [];
 
 export const useSubagentStore = create<SubagentState>((set, get) => ({

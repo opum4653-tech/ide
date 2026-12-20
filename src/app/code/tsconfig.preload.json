@@ -1,0 +1,11 @@
+{
+  "extends": "../../../build/tsconfigPackageBase.json",
+  "files": [],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"],
+    "types": ["node", "electron"]
+  },
+  "include": [
+    "electronPreload/**/*.ts"
+  ]
+}

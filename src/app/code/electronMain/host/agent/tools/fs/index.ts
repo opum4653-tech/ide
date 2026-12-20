@@ -10,6 +10,7 @@ import { registerFsArchiveDocTools } from "./archive";
 import { registerBulkFsEditTools } from "./bulkEdit";
 import { registerFsInspectTools } from "./inspect";
 import { registerFsMutationTools } from "./mutate";
+import { registerBoundedReadTool, registerReadBatchTool } from "./readBatch";
 import { registerFsVisionTools } from "./vision";
 
 export interface FsToolsConfig {
@@ -20,6 +21,8 @@ export default function appFsTools(config: FsToolsConfig = {}): ExtensionFactory
   const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (pi: ExtensionAPI) => {
     registerFsInspectTools(pi, baseCwd);
+    registerBoundedReadTool(pi, baseCwd);
+    registerReadBatchTool(pi, baseCwd);
     registerFsMutationTools(pi, baseCwd);
     registerBulkFsEditTools(pi, baseCwd);
     registerFsArchiveDocTools(pi, baseCwd);

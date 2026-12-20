@@ -3,8 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createPortal } from "react-dom";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as Popover from "@radix-ui/react-popover";
+import path from "path-browserify";
+import { Command } from "cmdk";
 import { Skeleton } from "@app/ui-primitives";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
@@ -18,12 +20,10 @@ type MentionEntry = (AppWorkspaceHit | ContextMentionHit) & { detail?: string };
 
 export interface MentionPickerProps {
   open: boolean;
-   
   query: string;
-   
   cwd: string;
-   
   anchorRect?: DOMRect | null;
+  keyDownHandlerRef?: React.MutableRefObject<((e: KeyboardEvent) => void) | null>;
   onSelect: (hit: AppWorkspaceHit) => void;
   onDismiss: () => void;
 }
@@ -33,6 +33,7 @@ export const MentionPicker = memo(function MentionPicker({
   query,
   cwd,
   anchorRect,
+  keyDownHandlerRef,
   onSelect,
   onDismiss,
 }: MentionPickerProps) {
@@ -111,12 +112,12 @@ export const MentionPicker = memo(function MentionPicker({
   );
 
   useEffect(() => {
-    if (!open) return;
-    (window as Window & { __appMentionKeyDown?: (e: KeyboardEvent) => void }).__appMentionKeyDown = (e) => handleKeyDown(e as unknown as React.KeyboardEvent);
+    if (!open || !keyDownHandlerRef) return;
+    keyDownHandlerRef.current = (e: KeyboardEvent) => handleKeyDown(e as unknown as React.KeyboardEvent);
     return () => {
-      delete (window as Window & { __appMentionKeyDown?: (e: KeyboardEvent) => void }).__appMentionKeyDown;
+      keyDownHandlerRef.current = null;
     };
-  }, [open, handleKeyDown]);
+  }, [open, keyDownHandlerRef, handleKeyDown]);
 
   useEffect(() => {
     if (!listRef.current) return;
@@ -124,65 +125,78 @@ export const MentionPicker = memo(function MentionPicker({
     if (item) item.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
 
-  const style = useMemo<React.CSSProperties>(() => {
-    if (!anchorRect) return { display: "none" };
-    return {
-      position: "fixed",
-      bottom: Math.max(8, window.innerHeight - anchorRect.top + 8),
-      top: "auto",
-      left: anchorRect.left,
-      width: anchorRect.width,
-      maxHeight: Math.min(320, Math.max(120, anchorRect.top - 16)),
-      zIndex: 1100,
-    };
-  }, [anchorRect]);
+  const virtualAnchorRef = useMemo(
+    () => ({
+      current: {
+        getBoundingClientRect: () => anchorRect ?? new DOMRect(),
+      },
+    }),
+    [anchorRect],
+  );
 
-  if (!open) return null;
+  if (!open || !anchorRect) return null;
 
-  return createPortal(
-    <div
-      className="composer-suggestion-menu"
-      style={style}
-      role="listbox"
-      aria-label="Workspace search"
-    >
-      <div className="composer-suggestion-menu__list" ref={listRef}>
-        {loading && hits.length === 0 && (
-          <div className="composer-suggestion-menu__empty" role="status" aria-busy="true">
-            <Skeleton count={4} height={24} />
-          </div>
-        )}
-        {hits.length === 0 && !loading && (
-          <div className="composer-suggestion-menu__empty">No matches found</div>
-        )}
-        {hits.map((hit, i) => {
-          const name = hit.path.replace(/\\/g, "/").split("/").pop() || hit.path;
-          return (
-            <button
-              key={hit.absPath}
-              type="button"
-              data-idx={i}
-              role="option"
-              aria-selected={i === activeIndex}
-              className={
-                "composer-suggestion-menu__item" +
-                (i === activeIndex ? " composer-suggestion-menu__item--active" : "")
-              }
-              onMouseEnter={() => setActiveIndex(i)}
-              onClick={() => onSelect(hit as AppWorkspaceHit)}
-            >
-              <FileIcon
-                fileName={hit.kind === "file" || hit.kind === "folder" ? name : `${hit.kind}.ts`}
-                kind={hit.kind === "folder" ? "directory" : "file"}
-              />
-              <span className="composer-suggestion-menu__primary">{name}</span>
-              <span className="composer-suggestion-menu__secondary">{hit.detail ?? hit.path}</span>
-              <span className="composer-suggestion-menu__meta">{hit.kind}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <Popover.Root open={open} onOpenChange={(next) => { if (!next) onDismiss(); }}>
+      <Popover.Anchor virtualRef={virtualAnchorRef} />
+      <Popover.Portal>
+        <Popover.Content
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={8}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          style={{ width: anchorRect.width, zIndex: 1100, outline: "none" }}
+        >
+          <Command
+            className="composer-suggestion-menu"
+            style={{ maxHeight: "var(--radix-popover-content-available-height, 320px)" }}
+            shouldFilter={false}
+            value={hits[activeIndex]?.absPath ?? ""}
+            onValueChange={(val) => {
+              const idx = hits.findIndex((h) => h.absPath === val);
+              if (idx >= 0) setActiveIndex(idx);
+            }}
+            label="Workspace search"
+          >
+            <Command.List className="composer-suggestion-menu__list" ref={listRef} label="Workspace search">
+              {loading && hits.length === 0 && (
+                <div className="composer-suggestion-menu__empty" role="status" aria-busy="true">
+                  <Skeleton count={4} height={24} />
+                </div>
+              )}
+              {hits.length === 0 && !loading && (
+                <Command.Empty className="composer-suggestion-menu__empty">No matches found</Command.Empty>
+              )}
+              {hits.map((hit, i) => {
+                const name = path.basename(hit.path.replace(/\\/g, "/")) || hit.path;
+                return (
+                  <Command.Item
+                    key={hit.absPath}
+                    value={hit.absPath}
+                    data-idx={i}
+                    className={
+                      "composer-suggestion-menu__item" +
+                      (i === activeIndex ? " composer-suggestion-menu__item--active" : "")
+                    }
+                    onMouseEnter={() => setActiveIndex(i)}
+                    onSelect={() => onSelect(hit as AppWorkspaceHit)}
+                  >
+                    <FileIcon
+                      fileName={hit.kind === "file" || hit.kind === "folder" ? name : `${hit.kind}.ts`}
+                      kind={hit.kind === "folder" ? "directory" : "file"}
+                    />
+                    <span className="composer-suggestion-menu__primary">{name}</span>
+                    <span className="composer-suggestion-menu__secondary">{hit.detail ?? hit.path}</span>
+                    <span className="composer-suggestion-menu__meta">{hit.kind}</span>
+                  </Command.Item>
+                );
+              })}
+            </Command.List>
+          </Command>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 });

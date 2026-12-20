@@ -5,7 +5,7 @@
 
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { app } from "electron";
+import { resolveUserDataDir } from "../agentSlot/workerBridge";
 
 let sessionId: string | null = null;
 let filePath: string | null = null;
@@ -14,9 +14,8 @@ let lastMarkMs: number | null = null;
 function resolveFilePath(): string | null {
   if (filePath !== null) return filePath;
   try {
-    if (typeof app?.isReady !== "function" || !app.isReady()) return null;
-    if (typeof app?.getPath !== "function") return null;
-    const userData = app.getPath("userData");
+    const userData = resolveUserDataDir();
+    if (!userData) return null;
     const dir = join(userData, "perf-trace");
     mkdirSync(dir, { recursive: true });
     if (sessionId === null) sessionId = `${Date.now().toString(36)}-${process.hrtime.bigint().toString(36).slice(-6)}`;

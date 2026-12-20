@@ -6,6 +6,7 @@
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { PresetSessionRuntime } from "../../presets/presetSessionRuntime";
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
+import { createWorkerCasdoorAuthAdapter, getWorkerMainBridge } from "../../../agentSlot/workerBridge";
 import { agentPermissionBridge } from "../../bridges/agentPermissionBridge";
 import * as piResources from "../../pi/piResources";
 import { refreshPiHookConfigs } from "../plugins/profile/resourcePaths";
@@ -170,7 +171,10 @@ export function buildInstallHostModuleDeps(
     disposeProfileTypertRegistrations: closures.disposeProfileTypertRegistrations as any,
     disposeActiveHookProcesses: closures.disposeActiveHookProcesses,
     drainActiveHookProcesses: closures.drainActiveHookProcesses,
-    casdoorStatus: () => casdoorAuth.status(),
+    casdoorStatus: () => {
+      const bridge = getWorkerMainBridge();
+      return (bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth).status();
+    },
     permissionReadRules: () => closures.permissionBridge.readRules(),
     permissionWriteRules: (rules: any) => closures.permissionBridge.writeRules(rules),
     capturePiProfileSnapshot: closures.capturePiProfileSnapshot as any,

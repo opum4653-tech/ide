@@ -7,11 +7,20 @@ import { useCallback, useEffect, useState } from "react";
 import { DropdownMenu } from "@app/ui-primitives";
 import { invoke } from "@app/platform/electron-api";
 import { piSessionInfo, piSessionUsage, agentOnPluginEvent } from "@app/ui-contract/pi-client";
+import { useSessionStore } from "@app/ui-state/session-store";
 import type { ContextInfo, SessionUsage } from "@app/shared-types";
 
 interface Snapshot {
   ctx: ContextInfo;
   usage?: SessionUsage;
+}
+
+function useMemoModelId(messages: readonly { modelId?: string }[]): string | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const id = messages[i]?.modelId;
+    if (typeof id === "string" && id.trim()) return id.trim();
+  }
+  return undefined;
 }
 
 function fmtToken(t: number, useMillions: boolean): string {
@@ -59,8 +68,16 @@ export function ContextUsagePill({ sessionId, onRefreshSignal }: { sessionId: st
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [open, setOpen] = useState(false);
   const [compacting, setCompacting] = useState(false);
+  const messages = useSessionStore((s) => s.messages);
+  const reclaimedTokens = messages.reduce((sum, m) => {
+    const cn = m.compactionNotice;
+    if (!cn || typeof cn.tokensBefore !== "number" || typeof cn.tokensAfter !== "number") return sum;
+    return sum + Math.max(0, cn.tokensBefore - cn.tokensAfter);
+  }, 0);
+  const activeModelId = useMemoModelId(messages);
 
   const refresh = useCallback(async () => {
+    if (!sessionId || sessionId.startsWith("__pending_")) return;
     try {
       const info = await piSessionInfo(sessionId);
       if (info?.context?.total) {
@@ -203,7 +220,12 @@ export function ContextUsagePill({ sessionId, onRefreshSignal }: { sessionId: st
           ))}
         </ul>
         <div className="context-usage__footer">
-          <span>Cache hit: {cacheHit}{sessionTotalLabel}</span>
+          <span>
+            Cache hit: {cacheHit}
+            {sessionTotalLabel}
+            {activeModelId ? ` · Model: ${activeModelId}` : ""}
+            {reclaimedTokens > 0 ? ` · Reclaimed: ${fmtToken(reclaimedTokens, false)}` : ""}
+          </span>
           <button
             type="button"
             className="context-usage__compact-btn"

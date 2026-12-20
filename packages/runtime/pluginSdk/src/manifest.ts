@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { z } from "zod";
+import semver from "semver";
 import {
   APP_PLUGIN_PROTOCOL,
   APP_PLUGIN_SCHEMA,
@@ -59,7 +60,7 @@ export const manifestCoreSchema = z
     version: z
       .string()
       .min(1)
-      .regex(/^\d+\.\d+\.\d+(?:[-+].+)?$/, {
+      .refine((v) => semver.valid(v) !== null, {
         message: "version must be a semver string (e.g. 1.0.0 or 1.0.0-rc.1)",
       }),
     engines: z

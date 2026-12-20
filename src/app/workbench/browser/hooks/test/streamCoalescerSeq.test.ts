@@ -211,4 +211,85 @@ describe("applyStreamBatch stale sessionSequence guard & cross-session isolation
     expect(st.runningSessionIds.has("sess-cancel")).toBe(false);
     clearSessionTurnCancelled("sess-cancel");
   });
+
+  it("applies retry_status phase transitions and reconciles thinking_end content across active and background sessions", () => {
+    useSessionStore.getState().setSession("sess-active");
+    useSessionStore.getState().pushOptimisticUser("Analyze");
+    const ctx = {
+      streamDebug: false,
+      textShapeRef: { current: null },
+      thoughtShapeRef: { current: null },
+      resetStreamingWatchdog: vi.fn(),
+    };
+
+    applyStreamBatch(
+      [
+        {
+          __sessionId: "sess-active",
+          sessionId: "sess-active",
+          type: "agent_thought_chunk",
+          content: [{ type: "thinking_start" }, { type: "thinking_end", content: "Reconciled thought body" }],
+        } as never,
+        {
+          __sessionId: "sess-active",
+          sessionId: "sess-active",
+          type: "retry_status",
+          active: true,
+          attempt: 1,
+          maxAttempts: 6,
+          delayMs: 2500,
+          reason: "failed mid stream",
+        } as never,
+      ],
+      ctx,
+    );
+
+    const activeState = useSessionStore.getState();
+    const lastAssistant = activeState.messages.find((m) => m.role === "assistant");
+    expect(lastAssistant?.parts.some((p) => p.kind === "thought" && p.text === "Reconciled thought body")).toBe(true);
+    expect(activeState.phase.kind).toBe("retrying");
+
+    applyStreamBatch(
+      [
+        {
+          __sessionId: "sess-active",
+          sessionId: "sess-active",
+          type: "retry_status",
+          active: false,
+        } as never,
+      ],
+      ctx,
+    );
+    expect(useSessionStore.getState().phase.kind).toBe("working");
+  });
+
+  it("does not duplicate thought or text parts when thinking_end arrives after text_delta", () => {
+    useSessionStore.getState().setSession("sess-order");
+    useSessionStore.getState().pushOptimisticUser("hi");
+    useSessionStore.getState().setStreaming(true);
+
+    const ctx = {
+      streamDebug: false,
+      textShapeRef: { current: null },
+      thoughtShapeRef: { current: null },
+      resetStreamingWatchdog: vi.fn(),
+    };
+
+    applyStreamBatch(
+      [
+        { __sessionId: "sess-order", sessionId: "sess-order", type: "agent_thought_chunk", content: [{ type: "thinking_start" }, { type: "thinking_delta", text: "Quick think" }] } as never,
+        { __sessionId: "sess-order", sessionId: "sess-order", type: "agent_message_chunk", content: [{ type: "text_start" }, { type: "text_delta", text: "Hello!" }] } as never,
+        { __sessionId: "sess-order", sessionId: "sess-order", type: "agent_thought_chunk", content: [{ type: "thinking_end", content: "Quick think" }] } as never,
+        { __sessionId: "sess-order", sessionId: "sess-order", type: "agent_message_chunk", content: [{ type: "text_end", content: "Hello!" }] } as never,
+        { __sessionId: "sess-order", sessionId: "sess-order", type: "agent_message_chunk", content: [{ type: "message_end", content: "Hello!" }] } as never,
+      ],
+      ctx,
+    );
+
+    const assistant = useSessionStore.getState().messages.find((m) => m.role === "assistant");
+    expect(assistant?.parts).toEqual([
+      { kind: "thought", text: "Quick think", complete: true },
+      { kind: "text", text: "Hello!" },
+    ]);
+  });
 });

@@ -4,11 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
-import Pencil from "lucide-react/dist/esm/icons/pencil";
 import Copy from "lucide-react/dist/esm/icons/copy";
 import Check from "lucide-react/dist/esm/icons/check";
 import Clock3 from "lucide-react/dist/esm/icons/clock-3";
-import { TooltipButton } from "../components/TooltipButton";
+import Undo2 from "lucide-react/dist/esm/icons/undo-2";
 import { Composer, type ComposerProps } from "../components/Composer";
 import { FilePreview } from "@app/ui-workbench";
 import type { ChatMessage } from "@app/ui-state/session-store";
@@ -35,6 +34,8 @@ export function UserBubble({
   onToast,
   copyText,
   editComposerProps,
+  rewindPromptIndex,
+  onRewindTo,
 }: {
   message: ChatMessage;
   userDisplayedText: string;
@@ -46,6 +47,8 @@ export function UserBubble({
   onToast?: (msg: string) => void;
   copyText: (text: string, label: string) => void;
   editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
+  rewindPromptIndex?: number;
+  onRewindTo?: (promptIndex: number) => Promise<void> | void;
 }) {
   const [editing, setEditing] = useState(false);
   const [editNonce, setEditNonce] = useState(0);
@@ -62,14 +65,36 @@ export function UserBubble({
       }
       setEditing(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setEditing(false);
+      }
+    };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [editing]);
 
+  const canEdit = Boolean(onInlineResend || onEditResend);
+
   const startEdit = () => {
-    if (!onInlineResend) return;
-    setEditNonce((n) => n + 1);
-    setEditing(true);
+    if (onInlineResend) {
+      setEditNonce((n) => n + 1);
+      setEditing(true);
+    } else if (onEditResend) {
+      onEditResend(userDisplayedText);
+    }
+  };
+
+  const handleBubbleClick = () => {
+    if (!canEdit) return;
+    const selected = window.getSelection()?.toString() ?? "";
+    if (selected.length > 0) return;
+    startEdit();
   };
 
   const cancelEdit = () => {
@@ -92,12 +117,6 @@ export function UserBubble({
             ref={editContainerRef}
             className="msg__edit-composer"
             data-testid="user-bubble-edit"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                cancelEdit();
-              }
-            }}
           >
             <Composer
               {...editComposerProps}
@@ -122,15 +141,48 @@ export function UserBubble({
             />
           </div>
         ) : (
-          <div
-            className="msg__bubble msg__bubble--editable"
-            onDoubleClick={startEdit}
-            title={onInlineResend ? "Double-click to edit" : undefined}
-            data-testid="user-bubble-display"
-          >
-            <span className="msg__bubble-text" key={`r-${revisionPager?.current ?? 0}`}>
-              {userDisplayedText}
-            </span>
+          <div className="msg__user-card" data-testid="user-bubble-card">
+            {canEdit ? (
+              <div
+                role="button"
+                tabIndex={0}
+                className="msg__bubble msg__bubble--editable"
+                onClick={handleBubbleClick}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    startEdit();
+                  }
+                }}
+                title="Click to edit message"
+                data-testid="user-bubble-display"
+              >
+                <span className="msg__bubble-text" key={`r-${revisionPager?.current ?? 0}`}>
+                  {userDisplayedText}
+                </span>
+              </div>
+            ) : (
+              <div
+                className="msg__bubble"
+                data-testid="user-bubble-display"
+              >
+                <span className="msg__bubble-text" key={`r-${revisionPager?.current ?? 0}`}>
+                  {userDisplayedText}
+                </span>
+              </div>
+            )}
+            {typeof rewindPromptIndex === "number" && onRewindTo && (
+              <button
+                type="button"
+                className="msg__user-rewind"
+                onClick={() => void onRewindTo(rewindPromptIndex)}
+                title="Undo and rewind to this message"
+                aria-label="Undo and rewind to this message"
+                data-testid="user-bubble-rewind-btn"
+              >
+                <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
         {null}
@@ -183,27 +235,6 @@ export function UserBubble({
               idleIcon={<Copy size={12} strokeWidth={1.75} />}
               copiedIcon={<Check size={12} strokeWidth={2} />}
             />
-            {onInlineResend && (
-              <TooltipButton
-                className="msg__action-btn"
-                tooltip="Edit (or double-click the message)"
-                onClick={startEdit}
-                data-testid="user-bubble-edit-btn"
-                aria-label="Edit message"
-              >
-                <Pencil size={12} strokeWidth={1.75} />
-              </TooltipButton>
-            )}
-            {onEditResend && !onInlineResend && (
-              <TooltipButton
-                className="msg__action-btn"
-                tooltip="Edit and resend"
-                onClick={() => onEditResend(userDisplayedText)}
-                aria-label="Edit and resend"
-              >
-                <Pencil size={12} strokeWidth={1.75} />
-              </TooltipButton>
-            )}
           </div>
         )}
       </div>

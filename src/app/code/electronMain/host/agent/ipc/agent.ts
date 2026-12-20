@@ -5,6 +5,7 @@
 
 import { ipcMain, type BrowserWindow } from "electron";
 
+import { slotManager } from "../../../agentSlot/slotManager";
 import { agentHost, ensureAgentHostLoaded } from "./agentHostProxy";
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
 
@@ -30,6 +31,9 @@ import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerAgentIpc(getWindow: () => BrowserWindow | null): void {
   const ensureAgentHost = async () => {
+    if (process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled") {
+      throw new Error("No AI agent attached (standalone workspace mode). Enable an agent in Settings -> Agents.");
+    }
     await ensureAgentHostLoaded();
     await agentHost.waitUntilReady();
   };

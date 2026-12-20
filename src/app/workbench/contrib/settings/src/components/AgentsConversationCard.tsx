@@ -12,6 +12,7 @@ import type {
   NewMessageBehavior,
   QueuedManualBehavior,
 } from "@app/ui-contract/pi-client";
+import { SettingsToggleRow as ToggleRow } from "./SettingsToggleRow";
 
 interface AgentsConversationCardProps {
   config: AgentRuntimeConfig;
@@ -19,42 +20,6 @@ interface AgentsConversationCardProps {
   availableModels: Array<{ id: string; label: string }>;
   onUpdateConfig: (patch: AgentRuntimeConfigPatch) => void;
   onDefaultModelChange: (modelId: string) => void;
-}
-
-function ToggleRow({
-  title,
-  desc,
-  checked,
-  onToggle,
-  testId,
-}: {
-  title: string;
-  desc: string;
-  checked: boolean;
-  onToggle: () => void;
-  testId: string;
-}) {
-  return (
-    <div className="settings-group__row">
-      <div className="settings-group__info">
-        <div className="settings-group__title">{title}</div>
-        <div className="settings-group__desc">{desc}</div>
-      </div>
-      <div className="settings-group__control">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-label={title}
-          data-testid={testId}
-          className={"settings-switch" + (checked ? " settings-switch--on" : "")}
-          onClick={onToggle}
-        >
-          <span className="settings-switch__thumb" />
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export function AgentsConversationCard({

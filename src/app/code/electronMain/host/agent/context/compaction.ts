@@ -7,9 +7,11 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { brainDir } from "@app/storage";
 import { product } from "@app/product";
 import { BackgroundSummarizer, buildStructuredCompactionPrompt } from "./backgroundSummarizer";
 import { formatWorkingMemoryBlock } from "./sessionTracker";
+import { readCanonicalWorkspacePins } from "../brain/memory/contextPin";
 import { runBoundedCompaction, shouldSkipRedundantCompaction } from "../brain/memory/compactionWatchdog";
 
 const summarizers = new Map<string, BackgroundSummarizer>();
@@ -38,7 +40,8 @@ export function registerSmartCompaction(pi: ExtensionAPI, baseCwd: string): void
     }
     const summarizer = getBackgroundSummarizer(activeCwd, sessionId);
     const ev = event as { preparation?: { customInstructions?: string } };
-    const workflowDir = join(activeCwd, product.dataFolderName, "workflow");
+    const sessionBrain = sessionId ? brainDir(sessionId) : null;
+    const legacyWorkflowDir = join(activeCwd, product.dataFolderName, "workflow");
     const fragments: string[] = [];
 
     if (summarizer.state === "InProgress") {
@@ -56,11 +59,18 @@ export function registerSmartCompaction(pi: ExtensionAPI, baseCwd: string): void
     if (memoryBlock) {
       fragments.push(memoryBlock);
     }
-    for (const file of ["planMeta.json", "tasks.json", "pins.json"]) {
-      const p = join(workflowDir, file);
-      if (!existsSync(p)) continue;
+    for (const file of ["implementation_plan.md", "planMeta.json", "task.md", "walkthrough.md"]) {
+      const p = sessionBrain ? join(sessionBrain, file) : "";
+      if (!p || !existsSync(p)) continue;
       const body = await readFile(p, "utf8").catch(() => "");
-      if (body.trim()) fragments.push(`[${file}]\n${body.slice(0, 1500)}`);
+      if (body.trim()) fragments.push(`[brain/${file}]\n${body.slice(0, 1500)}`);
+    }
+    const pins = readCanonicalWorkspacePins(activeCwd);
+    if (pins.length > 0) {
+      fragments.push(`[pins]\n${JSON.stringify(pins).slice(0, 1500)}`);
+    } else if (existsSync(join(legacyWorkflowDir, "pins.json"))) {
+      const body = await readFile(join(legacyWorkflowDir, "pins.json"), "utf8").catch(() => "");
+      if (body.trim()) fragments.push(`[pins.json]\n${body.slice(0, 1500)}`);
     }
     const structuredInstructions = buildStructuredCompactionPrompt(fragments);
     if (ev.preparation) {

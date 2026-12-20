@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
+import { slotManager } from "../../../agentSlot/slotManager";
 
 import { assertMainFrameSender } from "../../../ipc/senderValidation";
 import {
@@ -22,6 +23,9 @@ export function registerWorkspaceIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost, getWindow } = deps;
 
   ipcMain.handle("workspace:list", async () => {
+    if (!slotManager.hasActiveProvider() && slotManager.getSnapshot().status === "disabled") {
+      return { items: [], archivedSessionIds: [] };
+    }
     await ensureAgentHost();
     return {
       items: await agentHost.listWorkspaces(),

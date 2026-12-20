@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { LRUCache } from "lru-cache";
 import { useSessionStore, type ToolCallView } from "@app/ui-state/session-store";
 import { usePermissionStore, selectPermissionForSession } from "@app/ui-state/permission-store";
 import { piResolvePermission } from "@app/ui-contract/pi-client";
@@ -11,6 +12,9 @@ import { checkCommandRisk } from "@app/platform/security/command-risk";
 import { precheckCommand } from "@app/platform/security/sandbox-guard";
 import { extractInlineDiffEntries, isEditDiffToolKind } from "../controller/streamingDiff";
 import { InlineDiffCard } from "./InlineDiffCard";
+import { isMemoryRecallToolName } from "@app/agent-rpc/stream/agent-phase";
+import { ReadingIndicator, Spinner } from "@app/ui-primitives";
+import { LoadingRow } from "./LoadingRow";
 import { useThemeSnapshot } from "@app/ui-theme/client";
 import type { ActivityGroupCluster } from "@/lib/ui/timelineUtils";
 import { ConversationMarkdown } from "./conversationSlots";
@@ -29,6 +33,7 @@ import {
 } from "lucide-react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
+  classifyToolCategory,
   formatActivityGroupPresentation,
   formatCompactElapsed,
   formatToolCardPresentation,
@@ -274,12 +279,12 @@ function ToolCallCardInner({
   );
 
   const inlineDiffEntries = useMemo(() => {
-    if (nested || tc.status === "failed") return [];
+    if (tc.status === "failed") return [];
     if (!isEditDiffToolKind(tc.kind) && !tc.content.some((c) => c.type === "diff")) {
       return [];
     }
     return extractInlineDiffEntries(tc);
-  }, [nested, tc]);
+  }, [tc]);
 
   if (inlineDiffEntries.length > 0) {
     return (
@@ -294,12 +299,39 @@ function ToolCallCardInner({
     );
   }
 
+  const dispatchOpenTargetFile = presentation.targetPath
+    ? (path = presentation.targetPath!) =>
+        window.dispatchEvent(
+          new CustomEvent("app:open-file", {
+            detail: {
+              path,
+              ...(path === presentation.targetPath && presentation.startLine !== undefined
+                ? { line: presentation.startLine }
+                : {}),
+              ...(path === presentation.targetPath && presentation.endLine !== undefined
+                ? { endLine: presentation.endLine }
+                : {}),
+            },
+          }),
+        )
+    : undefined;
+
   return (
     <UnifiedChatCard
       kind={isTerminal ? "terminal" : "tool"}
       icon={resolveCardIcon(presentation)}
       verb={presentation.verb}
       target={presentation.target}
+      fileLink={
+        presentation.targetPath && dispatchOpenTargetFile
+          ? {
+              name: presentation.displayFileName || presentation.targetPath,
+              rangeSuffix: presentation.lineRangeSuffix,
+              fullTarget: presentation.target || presentation.targetPath,
+              onClick: () => dispatchOpenTargetFile(presentation.targetPath!),
+            }
+          : undefined
+      }
       trailingMeta={durationText}
       exitCode={isTerminal && !termInfo?.isRunning ? termInfo?.exitCode : undefined}
       active={presentation.isActive}
@@ -326,9 +358,13 @@ function ToolCallCardInner({
       ) : (
         <ToolCallDetailBody
           tc={tc}
-          onOpenPath={(p) =>
-            window.dispatchEvent(new CustomEvent("app:open-file", { detail: { path: p } }))
-          }
+          onOpenPath={(p) => {
+            if (dispatchOpenTargetFile) {
+              dispatchOpenTargetFile(p);
+            } else {
+              window.dispatchEvent(new CustomEvent("app:open-file", { detail: { path: p } }));
+            }
+          }}
         />
       )}
     </UnifiedChatCard>
@@ -357,8 +393,8 @@ export const TerminalToolCard = memo(function TerminalToolCardCompat({
   );
 });
 
-const groupExpansionMemory = new Map<string, boolean>();
 const MAX_GROUP_EXPANSION_ENTRIES = 500;
+const groupExpansionMemory = new LRUCache<string, boolean>({ max: MAX_GROUP_EXPANSION_ENTRIES });
 
 function readRememberedGroupExpanded(key: string | undefined, fallback: boolean): boolean {
   if (!key) return fallback;
@@ -367,13 +403,7 @@ function readRememberedGroupExpanded(key: string | undefined, fallback: boolean)
 
 function writeRememberedGroupExpanded(key: string | undefined, expanded: boolean): void {
   if (!key) return;
-  if (groupExpansionMemory.has(key)) groupExpansionMemory.delete(key);
   groupExpansionMemory.set(key, expanded);
-  while (groupExpansionMemory.size > MAX_GROUP_EXPANSION_ENTRIES) {
-    const oldest = groupExpansionMemory.keys().next().value;
-    if (!oldest) break;
-    groupExpansionMemory.delete(oldest);
-  }
 }
 
 export type ToolGroupSummaryProps = {
@@ -422,7 +452,10 @@ export function ToolGroupCard({
     });
   };
 
-  const hasRunningTool = isLive || cluster.toolCalls.some((tc) => tc.status === "in_progress");
+  const livePhase = useSessionStore((s) => s.phase);
+  const hasRunningChildTool = cluster.toolCalls.some((tc) => tc.status === "in_progress");
+  const isRetryingPhase = isLive && livePhase.kind === "retrying";
+  const hasRunningTool = isLive || hasRunningChildTool;
   const liveFallbackStartRef = useRef<number | undefined>(undefined);
   if (hasRunningTool && liveFallbackStartRef.current === undefined && turnTiming?.startedAt === undefined) {
     liveFallbackStartRef.current = Date.now();
@@ -443,8 +476,17 @@ export function ToolGroupCard({
         : undefined;
 
   const summary = useMemo(
-    () => formatActivityGroupPresentation(cluster.toolCalls, isLive, cluster.parts, nowTick, activeFocus, effectiveTiming),
-    [cluster.toolCalls, cluster.parts, isLive, nowTick, activeFocus, effectiveTiming],
+    () =>
+      formatActivityGroupPresentation(
+        cluster.toolCalls,
+        isLive,
+        cluster.parts,
+        nowTick,
+        activeFocus,
+        effectiveTiming,
+        isLive ? livePhase : undefined,
+      ),
+    [cluster.toolCalls, cluster.parts, isLive, nowTick, activeFocus, effectiveTiming, livePhase],
   );
 
   const nestedParts = useMemo(
@@ -454,6 +496,13 @@ export function ToolGroupCard({
         : cluster.toolCalls.map((tc) => ({ kind: "tool_call" as const, toolCall: tc })),
     [cluster.parts, cluster.toolCalls],
   );
+
+  const lastNestedPart = nestedParts.length > 0 ? nestedParts[nestedParts.length - 1] : undefined;
+  const hasTrailingStreamingThought =
+    isStreaming &&
+    isLive &&
+    lastNestedPart?.kind === "thought" &&
+    !(lastNestedPart as { complete?: boolean }).complete;
 
   const elapsedLabel = formatCompactElapsed(summary.elapsedMs);
   const trailingLabel = summary.showProgressRatio
@@ -467,10 +516,39 @@ export function ToolGroupCard({
     .filter(Boolean)
     .join(" · ");
 
+  let activeGroupIcon: React.ReactNode = null;
+  if (summary.isActive && !isRetryingPhase) {
+    let runningChild: ToolCallView | undefined;
+    for (let i = cluster.toolCalls.length - 1; i >= 0; i--) {
+      if (cluster.toolCalls[i]?.status === "in_progress") {
+        runningChild = cluster.toolCalls[i];
+        break;
+      }
+    }
+    const runningCategory = runningChild ? classifyToolCategory(runningChild.kind) : undefined;
+    const isMemoryRecall =
+      runningChild !== undefined &&
+      (isMemoryRecallToolName(runningChild.title) || isMemoryRecallToolName(runningChild.kind));
+    if (isMemoryRecall) {
+      activeGroupIcon = <ReadingIndicator size={14} label={summary.verb} />;
+    } else if (runningCategory === "terminal" || runningCategory === "edit") {
+      activeGroupIcon = categoryIcon(runningCategory);
+    } else if (
+      summary.isExplore ||
+      summary.isAnalyze ||
+      !runningChild ||
+      livePhase?.kind === "thinking" ||
+      livePhase?.kind === "waiting_model" ||
+      hasTrailingStreamingThought
+    ) {
+      activeGroupIcon = <Spinner size={12} label={summary.verb} />;
+    }
+  }
+
   return (
     <UnifiedChatCard
       kind="group"
-      icon={null}
+      icon={activeGroupIcon}
       verb={summary.verb}
       target={summary.target}
       trailingMeta={trailingLabel}
@@ -490,20 +568,46 @@ export function ToolGroupCard({
         {nestedParts.map((part, idx) => {
           if (part.kind === "thought") {
             if (!part.text.trim()) return null;
+            const thoughtDone = complete || Boolean(part.complete) || idx < nestedParts.length - 1;
+            const thoughtStreaming = isStreaming && isLive && !thoughtDone;
+            const thoughtHeadline =
+              part.text
+                .split(/\r?\n/)
+                .map((line) => line.replace(/^[#>*\-\s`]+/, "").replace(/[`*_]+/g, "").trim())
+                .find(Boolean) ?? "";
+            const shortHeadline =
+              thoughtHeadline.length > 52 ? `${thoughtHeadline.slice(0, 49).trimEnd()}...` : thoughtHeadline;
             return (
               <div
                 key={`thought-${idx}`}
-                className="chat-card__prose"
+                className="chat-card__nested-thought"
                 data-testid="group-nested-thought"
+                data-thinking-streaming={thoughtStreaming ? "true" : "false"}
               >
-                <ConversationMarkdown
-                  text={part.text}
-                  streaming={isStreaming && isLive && idx === nestedParts.length - 1}
-                  complete={complete}
-                  markdownTheme="reasoning"
-                  theme={resolvedTheme}
-                  config={markdownConfig as never}
-                />
+                <div className="chat-card__nested-thought-header">
+                  {thoughtStreaming && (
+                    <span className="chat-card__icon" aria-hidden="true">
+                      <Spinner size={12} label="Thinking" />
+                    </span>
+                  )}
+                  <span className={`chat-card__verb${thoughtStreaming ? " ob-shining-text" : ""}`}>
+                    {thoughtStreaming
+                      ? "Thinking"
+                      : shortHeadline
+                        ? `Thought · ${shortHeadline}`
+                        : "Thought"}
+                  </span>
+                </div>
+                <div className="chat-card__prose">
+                  <ConversationMarkdown
+                    text={part.text}
+                    streaming={thoughtStreaming}
+                    complete={thoughtDone}
+                    markdownTheme="reasoning"
+                    theme={resolvedTheme}
+                    config={markdownConfig as never}
+                  />
+                </div>
               </div>
             );
           }
@@ -518,6 +622,9 @@ export function ToolGroupCard({
             />
           );
         })}
+        {isLive && (isRetryingPhase || (!hasRunningChildTool && !hasTrailingStreamingThought)) && (
+          <LoadingRow inline focusLabel={activeFocus} startedAt={effectiveTiming?.startedAt} />
+        )}
       </div>
     </UnifiedChatCard>
   );

@@ -23,7 +23,6 @@ import { readOverridePatches } from "../plugins/profile/overridePatches";
 import { composeHostRunnerEntries } from "../providers/deepseek/hostRunnerEntries";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
 import { ensureTypertReady } from "../permissions/workbenchScope";
-import { resolveDshCoreExtensionPaths } from "./dshCoreExtensionPaths";
 
 export interface InitDeepSeekDeps {
   state: AgentHostState;
@@ -76,11 +75,6 @@ export function profileEntriesFromManifests(
 
 export async function initDeepSeek(deps: InitDeepSeekDeps): Promise<void> {
   const { state, loader, profileBundle, emitPluginEvent } = deps;
-
-  const dshCorePaths = resolveDshCoreExtensionPaths(state);
-  if (state.dshCoreExtensionPathsOverride.length === 0 && dshCorePaths.length > 0) {
-    state.dshCoreExtensionPathsOverride = [...dshCorePaths];
-  }
 
   state.piExtensionOverrides = state.piExtensionOverrides ?? {};
   let storedLayers: PluginPatch[][] = [];

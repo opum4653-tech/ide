@@ -91,12 +91,19 @@ the current implementation before changing or describing behavior.
   Never replace a floating overlay scrollbar with a gutter-reserving native
   scrollbar.
 - Strict VS Code Modular File-Per-Process Rule (MANDATORY):
-  - **One Process / Responsibility Per File:** Never write monolithic files.
-    Whenever any page, workbench feature, service, or subsystem requires large
-    logic (anything approaching ~250-300+ lines), you MUST split it into
-    dedicated, single-purpose modular files — **one focused process/module per
-    file** — mirroring VS Code's exact architecture (`common/`, `browser/`,
-    `electron-main/`, `node/`).
+  - **One Process / Responsibility Per File (`<= 800` LOC Hard Gate):** Never write monolithic `800–2000+` line files.
+    Whenever any page, workbench feature, service, or subsystem handles multiple processes
+    (anything approaching ~250-350+ lines), you MUST organize it into a process subfolder
+    containing small single-purpose modular files wired cleanly via ES/TS imports —
+    **one focused process/module per file** — mirroring VS Code's architecture (`common/`, `browser/`,
+    `electronMain/`, `node/`). Never exceed `800` LOC in `src/` or `packages/` (`scripts/checkArchitecture.ts`).
+  - **Official-First, Avoid Custom Code (MANDATORY):** Always think and implement
+    using official installed packages and SDK/platform APIs (`@earendil-works/pi-coding-agent`,
+    `@earendil-works/pi-ai`, `monaco-editor`, `@radix-ui/*`, `lru-cache`, `fflate`, `jsonc-parser`,
+    `jsonrepair`, `proper-lockfile`, `lodash`, Node/Electron/React/TypeScript official APIs).
+    Write custom project logic ONLY when no official library/API covers the need.
+  - **Mandatory Post-Test Cleanup (MANDATORY):** Delete every temporary verification file,
+    probe script, or throwaway test fixture immediately after tests finish so the project stays clean.
   - **Electron & TypeScript First:** Core workbench controllers, state machines,
     service layers, IPC channels, and window/tab orchestration MUST live in
     clean `.ts` modules under the corresponding VS Code layer (`src/app/base/`,

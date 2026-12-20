@@ -10,7 +10,7 @@ import os from "node:os";
 import { resolve } from "node:path";
 import { Session as InspectorSession } from "node:inspector/promises";
 import v8 from "node:v8";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 export function registerForensicsTools(pi: ExtensionAPI, baseCwd: string): void {
@@ -28,8 +28,8 @@ export function registerForensicsTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["path"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.path);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.path);
       const raw = await readFile(absPath, "utf8");
       const all = raw.split(/\r?\n/);
       const re = typeof params.pattern === "string" && params.pattern ? new RegExp(params.pattern, "i") : null;
@@ -55,7 +55,8 @@ export function registerForensicsTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["stacktrace"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const text = String(params.stacktrace ?? "");
       const re = /(?:at\s+[^\s(]+\s*\(?|File\s+"|-->\s*)?(?:file:\/\/\/)?([A-Za-z]:\\[^:)\r\n"]+|\/[^:)\r\n"]+|[A-Za-z0-9._/-]+\.[a-zA-Z0-9]+):(\d+)(?::(\d+))?/g;
       const frames: Array<{ file: string; line: number; column?: number; existsInWorkspace: boolean; sourceLine?: string }> = [];
@@ -65,7 +66,7 @@ export function registerForensicsTools(pi: ExtensionAPI, baseCwd: string): void 
         const rawPath = m[1]!;
         const line = Number(m[2]);
         const col = m[3] ? Number(m[3]) : undefined;
-        const abs = resolve(baseCwd, rawPath.replace(/^\/([A-Za-z]:)/, "$1"));
+        const abs = resolve(activeCwd, rawPath.replace(/^\/([A-Za-z]:)/, "$1"));
         const key = `${abs}:${line}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -189,29 +190,23 @@ export function registerForensicsTools(pi: ExtensionAPI, baseCwd: string): void 
       const url = String(params.url ?? "").trim();
       const method = params.method === "HEAD" || params.method === "OPTIONS" ? params.method : "GET";
       const timeoutMs = Math.max(500, Math.min(30_000, Number(params.timeoutMs ?? 8_000)));
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
       const t0 = performance.now();
-      try {
-        const res = await fetch(url, { method, signal: controller.signal });
-        const body = method === "HEAD" ? "" : (await res.text()).slice(0, 1000);
-        const latencyMs = Number((performance.now() - t0).toFixed(1));
-        const info = {
-          url,
-          method,
-          status: res.status,
-          statusText: res.statusText,
-          latencyMs,
-          contentType: res.headers.get("content-type"),
-          preview: body,
-        };
-        return {
-          content: [{ type: "text", text: JSON.stringify(info, null, 2) }],
-          details: { ok: res.ok, ...info },
-        };
-      } finally {
-        clearTimeout(timer);
-      }
+      const res = await fetch(url, { method, signal: AbortSignal.timeout(timeoutMs) });
+      const body = method === "HEAD" ? "" : (await res.text()).slice(0, 1000);
+      const latencyMs = Number((performance.now() - t0).toFixed(1));
+      const info = {
+        url,
+        method,
+        status: res.status,
+        statusText: res.statusText,
+        latencyMs,
+        contentType: res.headers.get("content-type"),
+        preview: body,
+      };
+      return {
+        content: [{ type: "text", text: JSON.stringify(info, null, 2) }],
+        details: { ok: res.ok, ...info },
+      };
     },
   });
 

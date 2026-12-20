@@ -19,18 +19,18 @@ export function normalizeEscapedSnippet(raw: string): string {
   return raw;
 }
 
-export function parseRetryAfterHeaderMs(headerValue: string | null | undefined, maxCapMs = 60_000): number | null {
+export function parseRetryAfterHeaderMs(headerValue: string | null | undefined, maxCapMs = 60_000, nowMs = Date.now()): number | null {
   if (!headerValue) return null;
   const trimmed = headerValue.trim();
   if (!trimmed) return null;
   const seconds = Number(trimmed);
   if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(Math.round(seconds * 1000), maxCapMs);
+    return Math.min(Math.ceil(seconds * 1000), maxCapMs);
   }
   const dateMs = Date.parse(trimmed);
   if (Number.isFinite(dateMs)) {
-    const delta = dateMs - Date.now();
-    return delta > 0 ? Math.min(delta, maxCapMs) : 0;
+    const delta = dateMs - nowMs;
+    return delta > 0 ? Math.min(Math.ceil(delta), maxCapMs) : 0;
   }
   return null;
 }

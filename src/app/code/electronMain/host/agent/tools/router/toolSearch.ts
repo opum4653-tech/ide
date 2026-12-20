@@ -13,6 +13,7 @@ import {
   normalizeAgentMode,
   type AgentExecutionMode,
 } from "./catalog";
+import { classifyTurnIntent, pruneToolsForTurnIntent, type TurnIntent } from "./intent";
 
 const SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   image: ["viewimage", "screenshot", "png", "jpeg", "vision", "chart"],
@@ -23,7 +24,7 @@ const SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   notebook: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput", "ipynb"],
   ipynb: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput"],
   jupyter: ["notebooksummary", "notebookedit", "notebookcreate", "notebookruncell", "notebookcelloutput"],
-  task: ["tasklist", "taskcreate", "taskrun", "taskoutput", "taskset"],
+  task: ["tasklist", "taskcreate", "taskrun", "taskoutput", "taskmanage"],
   watch: ["watchstart", "watchstatus", "watchstop", "bglogs"],
   monitor: ["watchstart", "watchstatus", "watchstop", "httpprobe", "bglogs"],
   pipeline: ["watchstart", "watchstatus", "watchstop", "gitremote", "githubrepo"],
@@ -90,14 +91,16 @@ export function createRouterController(pi: ExtensionAPI) {
     return typeof pi.getAllTools === "function" ? pi.getAllTools() : [];
   }
 
-  function applyModeToolset(mode: AgentExecutionMode): string[] {
+  function applyModeToolset(mode: AgentExecutionMode, intent: TurnIntent = "implement"): string[] {
     if (mode !== state.lastMode) {
       state.lastMode = mode;
     }
     const available = new Set(safeAllTools().map((t) => t.name));
-    const core = filterToolsForMode(coreToolsForMode(mode), mode);
+    const core = pruneToolsForTurnIntent(filterToolsForMode(coreToolsForMode(mode), mode), mode, intent);
     const coreSet = new Set(core);
     // Keep core prefix stable and sort activated tail deterministically so KV caches stay warm.
+    // Explicitly activated tools (via toolSearch or Pi transcript restore) are NEVER pruned by
+    // turn-intent heuristics — only mode security filtering applies.
     const activatedTail = filterToolsForMode(
       [...state.activatedTools.keys()].filter((name) => !coreSet.has(name)).sort(),
       mode,
@@ -124,7 +127,7 @@ export function createRouterController(pi: ExtensionAPI) {
     return removed;
   }
 
-  async function readModeAndSync(): Promise<AgentExecutionMode> {
+  async function readModeAndSync(promptText?: string): Promise<AgentExecutionMode> {
     let rawMode: unknown;
     try {
       rawMode = await agentPermissionBridge.readMode();
@@ -132,7 +135,8 @@ export function createRouterController(pi: ExtensionAPI) {
       rawMode = "agent";
     }
     const mode = normalizeAgentMode(rawMode);
-    applyModeToolset(mode);
+    const intent = classifyTurnIntent(promptText, mode);
+    applyModeToolset(mode, intent);
     return mode;
   }
 
@@ -160,7 +164,7 @@ export function createRouterController(pi: ExtensionAPI) {
       const shouldActivate = params.activate === undefined ? true : Boolean(params.activate);
 
       const all = safeAllTools();
-      const packSet = pack && DOMAIN_PACKS[pack] ? new Set(DOMAIN_PACKS[pack]) : null;
+      const packSet = pack && pack !== "mcp" && DOMAIN_PACKS[pack] ? new Set(DOMAIN_PACKS[pack]) : null;
       const scored = all
         .filter((tool) => {
           if (pack === "mcp" && !isMcpTool(tool)) return false;
@@ -199,6 +203,9 @@ export function createRouterController(pi: ExtensionAPI) {
                 availablePacks: Object.keys(DOMAIN_PACKS),
                 matchedCount: matches.length,
                 activated: shouldActivate ? allowedForMode : [],
+                note: shouldActivate && allowedForMode.length > 0
+                  ? "Activated tools are callable starting on the next assistant turn."
+                  : undefined,
                 tools: (!query && !pack ? [] : matches).map((t) => ({
                   name: t.name,
                   description: (t.description ?? "").slice(0, 140),
@@ -224,6 +231,17 @@ export function createRouterController(pi: ExtensionAPI) {
   pi.on("session_start", async () => {
     state.activatedTools.clear();
     state.lastAppliedKey = "";
+    // Preserve non-core tools restored by Pi's own transcript loader (`_restoreToolsFromTranscript`)
+    // so resumed sessions never forget previously activated tools like `artWrite` or `git_diff`.
+    const available = new Set(safeAllTools().map((t) => t.name));
+    const core = new Set(coreToolsForMode(state.lastMode));
+    const restored =
+      typeof pi.getActiveTools === "function" ? pi.getActiveTools() : [];
+    for (const name of restored) {
+      if (!core.has(name) && (available.size === 0 || available.has(name))) {
+        state.activatedTools.set(name, state.turnCount);
+      }
+    }
     await readModeAndSync();
   });
 
@@ -232,9 +250,13 @@ export function createRouterController(pi: ExtensionAPI) {
     pruneStaleActivatedTools(false);
   });
 
-  pi.on("before_agent_start", async () => {
+  pi.on("before_agent_start", async (event) => {
     state.turnCount += 1;
-    await readModeAndSync();
+    const promptText =
+      event && typeof event === "object" && "prompt" in event && typeof (event as { prompt?: unknown }).prompt === "string"
+        ? (event as { prompt: string }).prompt
+        : undefined;
+    await readModeAndSync(promptText);
     return undefined;
   });
 

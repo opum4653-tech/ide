@@ -7,7 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { loadWorkspaceIgnore, resolveToolPath } from "../fs/paths";
+import { loadWorkspaceIgnore, resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { runToolchainCommand } from "./exec";
 
@@ -33,10 +33,11 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
         limit: { type: "number", description: "Max test files to list (default 200)" },
       },
     },
-    execute: async (_id, params) => {
-      const rootDir = resolveToolPath(baseCwd, params.directory);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const rootDir = resolveToolPath(activeCwd, params.directory);
       const limit = Math.max(1, Math.min(500, Number(params.limit ?? 200)));
-      const ig = loadWorkspaceIgnore(baseCwd);
+      const ig = loadWorkspaceIgnore(activeCwd);
       const found: string[] = [];
 
       async function walk(dir: string): Promise<void> {
@@ -45,7 +46,7 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
         for (const entry of entries) {
           if (found.length >= limit) break;
           const abs = join(dir, entry.name);
-          const rel = relative(baseCwd, abs).replace(/\\/g, "/");
+          const rel = relative(activeCwd, abs).replace(/\\/g, "/");
           if (rel && !rel.startsWith("..") && ig.ignores(entry.isDirectory() ? `${rel}/` : rel)) continue;
           if (entry.isDirectory()) await walk(abs);
           else if (TEST_FILE_RE.test(entry.name)) found.push(rel || abs);
@@ -54,7 +55,7 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
 
       await walk(rootDir);
       let scripts: Record<string, string> = {};
-      const pkgPath = join(baseCwd, "package.json");
+      const pkgPath = join(activeCwd, "package.json");
       if (existsSync(pkgPath)) {
         try {
           const pkg = JSON.parse(readFileSyncNoThrow(pkgPath)) as { scripts?: Record<string, string> };
@@ -91,8 +92,8 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
         cwd: { type: "string", description: "Working directory (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const runner = String(params.runner ?? "auto");
       const target = typeof params.target === "string" && params.target.trim() ? params.target.trim() : undefined;
       let cmd = "";
@@ -139,10 +140,11 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
         thresholdPct: { type: "number", description: "Highlight files below this percentage (default 80)" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const reportPath = params.reportPath
-        ? resolveToolPath(baseCwd, params.reportPath)
-        : join(baseCwd, "coverage", "coverage-summary.json");
+        ? resolveToolPath(activeCwd, params.reportPath)
+        : join(activeCwd, "coverage", "coverage-summary.json");
       if (!existsSync(reportPath)) {
         return {
           content: [{ type: "text", text: `Coverage report not found at ${reportPath}. Run tests with --coverage first.` }],
@@ -185,8 +187,8 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
         cwd: { type: "string", description: "Working directory (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const script = typeof params.script === "string" && params.script.trim() ? params.script.trim() : "build";
       let cmd: string;
       let args: string[];
@@ -220,8 +222,8 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
         cwd: { type: "string", description: "Working directory (defaults to workspace root)" },
       },
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const target = typeof params.target === "string" && params.target.trim() ? params.target.trim() : undefined;
       let cmd = "npx";
       let args: string[] = ["eslint", ...(target ? [target] : ["."])];
@@ -253,14 +255,15 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
       },
       required: ["target"],
     },
-    execute: async (_id, params, signal) => {
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const target = String(params.target).trim();
-      const cmd = existsSync(join(baseCwd, "node_modules/eslint/bin/eslint.js")) ? "node" : "npx";
+      const cmd = existsSync(join(activeCwd, "node_modules/eslint/bin/eslint.js")) ? "node" : "npx";
       const args =
         cmd === "node"
-          ? [join(baseCwd, "node_modules/eslint/bin/eslint.js"), "--fix", target]
+          ? [join(activeCwd, "node_modules/eslint/bin/eslint.js"), "--fix", target]
           : ["eslint", "--fix", target];
-      const res = await runToolchainCommand(cmd, args, baseCwd, 120_000, signal);
+      const res = await runToolchainCommand(cmd, args, activeCwd, 120_000, signal);
       return {
         content: [{ type: "text", text: `Lint fix exit ${res.exitCode}:\n${[res.stdout, res.stderr].filter(Boolean).join("\n") || "Clean after auto-fix."}` }],
         details: { ok: res.exitCode === 0, exitCode: res.exitCode, target },

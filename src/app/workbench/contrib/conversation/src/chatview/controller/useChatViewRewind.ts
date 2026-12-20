@@ -73,20 +73,28 @@ export function useChatViewRewind({
     }
   }, [sessionId]);
 
+  const userMessageCount = messages.reduce((acc, m) => (m.role === "user" ? acc + 1 : acc), 0);
   useEffect(() => {
-    void loadPoints();
-  }, [loadPoints]);
-
-  const prevStreaming = useRef(streaming);
-  useEffect(() => {
-    if (prevStreaming.current && !streaming) void loadPoints();
-    prevStreaming.current = streaming;
-  }, [streaming, loadPoints]);
+    if (!streaming) void loadPoints();
+  }, [loadPoints, streaming, userMessageCount]);
 
   const handleRewindTo = useCallback(
     async (promptIndex: number) => {
       if (!sessionId || streaming || rewinding || readOnlySubagent) return;
-       
+      const ok = await confirm(
+        localize("conversation.rewind.confirmTitle", "Undo and resend this message?"),
+        {
+          tone: "warning",
+          description: localize(
+            "conversation.rewind.confirmDesc",
+            "Rewinding to this message will revert subsequent conversation turns and restore any file changes made after it, then resend your prompt.",
+          ),
+          confirmLabel: localize("conversation.rewind.confirmAction", "Undo & Resend"),
+          cancelLabel: localize("common.cancel", "Cancel"),
+        },
+      );
+      if (!ok) return;
+
       const userText = userTextForPromptIndex(messagesRef.current, promptIndex);
       setRewinding(true);
       try {

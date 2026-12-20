@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { LRUCache } from "lru-cache";
 import type * as TS from "typescript";
 import { beginDiagnosticSpan, endDiagnosticSpan } from "../../../../diagnostics/flightRecorder";
 
@@ -43,23 +44,35 @@ export interface WorkspaceTsContext {
 const DEFAULT_MAX_TS_PROGRAMS = 2;
 const MAX_MONOLITHIC_TS_FILES = 15_000;
 let maxCachedPrograms = DEFAULT_MAX_TS_PROGRAMS;
-const cachedContexts = new Map<string, WorkspaceTsContext>();
 let evictedProgramCount = 0;
+
+function createProgramCache(limit: number): LRUCache<string, WorkspaceTsContext> {
+  return new LRUCache<string, WorkspaceTsContext>({
+    max: limit,
+    dispose(ctx, _key, reason) {
+      if (reason === "evict") evictedProgramCount += 1;
+      try {
+        ctx.service.dispose();
+      } catch {
+        // Ignore disposal errors
+      }
+    },
+  });
+}
+
+let cachedContexts = createProgramCache(DEFAULT_MAX_TS_PROGRAMS);
 
 export function setMaxTsProgramsForTest(limit: number): void {
   maxCachedPrograms = Math.max(1, Math.floor(limit));
+  const entries = [...cachedContexts.entries()];
+  cachedContexts = createProgramCache(maxCachedPrograms);
+  for (const [k, v] of entries) cachedContexts.set(k, v);
 }
 
 export function resetTsProgramsCache(): void {
-  for (const ctx of cachedContexts.values()) {
-    try {
-      ctx.service.dispose();
-    } catch {
-      // Ignore disposal errors
-    }
-  }
   cachedContexts.clear();
   maxCachedPrograms = DEFAULT_MAX_TS_PROGRAMS;
+  cachedContexts = createProgramCache(DEFAULT_MAX_TS_PROGRAMS);
   evictedProgramCount = 0;
 }
 
@@ -125,9 +138,6 @@ export function createWorkspaceTsContext(baseCwd: string, entryFile?: string): W
 
   const existing = cachedContexts.get(cacheKey);
   if (existing && (!absEntry || existing.program.getSourceFile(absEntry))) {
-    // Refresh MRU order cleanly
-    cachedContexts.delete(cacheKey);
-    cachedContexts.set(cacheKey, existing);
     const refreshed = existing.service.getProgram();
     if (refreshed) existing.program = refreshed;
     return existing;
@@ -210,28 +220,7 @@ export function createWorkspaceTsContext(baseCwd: string, entryFile?: string): W
       scopeLimited,
     };
 
-    if (cachedContexts.has(cacheKey)) {
-      const prev = cachedContexts.get(cacheKey);
-      cachedContexts.delete(cacheKey);
-      try {
-        prev?.service.dispose();
-      } catch {
-        // Ignore disposal errors
-      }
-    }
     cachedContexts.set(cacheKey, ctx);
-    while (cachedContexts.size > maxCachedPrograms) {
-      const oldestKey = cachedContexts.keys().next().value;
-      if (oldestKey === undefined) break;
-      const oldest = cachedContexts.get(oldestKey);
-      cachedContexts.delete(oldestKey);
-      evictedProgramCount += 1;
-      try {
-        oldest?.service.dispose();
-      } catch {
-        // Ignore disposal errors
-      }
-    }
 
     endDiagnosticSpan(spanId, { warnThresholdMs: 1_500, category: "freeze" });
     return ctx;

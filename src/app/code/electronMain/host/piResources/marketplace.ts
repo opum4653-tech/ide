@@ -165,6 +165,31 @@ function mapRemoteEntries(entries: readonly RemoteCatalogEntry[], installed: rea
   });
 }
 
+const backgroundRemoteRefreshes = new Map<string, Promise<unknown>>();
+const NON_FORCED_REMOTE_WAIT_MS = 1_200;
+
+function startBackgroundRemoteRefresh(
+  sourceUrl: string,
+  options: { maxPages?: number; fetchImpl?: typeof fetch },
+): Promise<{
+  entries: RemoteCatalogEntry[];
+  refreshedAt: string;
+  totalPackages?: number;
+  totalPages?: number;
+}> {
+  const existing = backgroundRemoteRefreshes.get(sourceUrl);
+  if (existing) return existing as ReturnType<typeof startBackgroundRemoteRefresh>;
+  const pending = marketplaceScanRemote(sourceUrl, {
+    force: false,
+    ...(options.maxPages !== undefined ? { maxPages: options.maxPages } : {}),
+    ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
+  }).finally(() => {
+    backgroundRemoteRefreshes.delete(sourceUrl);
+  });
+  backgroundRemoteRefreshes.set(sourceUrl, pending);
+  return pending;
+}
+
 export async function marketplaceScan(
   options: { force?: boolean; maxPages?: number; fetchImpl?: typeof fetch } = {},
 ): Promise<{ sources: Array<Record<string, unknown>> }> {
@@ -206,7 +231,14 @@ export async function marketplaceScan(
 
     if (!options.force) {
       const cached = await readRemoteCache(source.url);
-      if (cached && cached.entries.length > 0 && Date.now() - Date.parse(cached.fetchedAt) < REMOTE_CACHE_TTL_MS) {
+      if (cached && cached.entries.length > 0) {
+        const isStale = Date.now() - Date.parse(cached.fetchedAt) >= REMOTE_CACHE_TTL_MS;
+        if (isStale) {
+          void startBackgroundRemoteRefresh(source.url, {
+            ...(options.maxPages !== undefined ? { maxPages: options.maxPages } : {}),
+            ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
+          }).catch(() => undefined);
+        }
         sources.push({
           sourceName: source.name,
           sourceKind: "remote",
@@ -219,6 +251,51 @@ export async function marketplaceScan(
           plugins: mapRemoteEntries(cached.entries, installed),
         });
         continue;
+      }
+      if (!options.fetchImpl) {
+        try {
+          const refreshPromise = startBackgroundRemoteRefresh(source.url, {
+            ...(options.maxPages !== undefined ? { maxPages: options.maxPages } : {}),
+          });
+          const remote = await Promise.race([
+            refreshPromise,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), NON_FORCED_REMOTE_WAIT_MS)),
+          ]);
+          if (remote) {
+            sources.push({
+              sourceName: source.name,
+              sourceKind: source.kind,
+              sourceKindValue: "remote" as const,
+              sourceUrlOrPath: source.url,
+              builtIn: source.builtIn === true,
+              refreshedAt: remote.refreshedAt,
+              ...(remote.totalPackages !== undefined ? { totalPackages: remote.totalPackages } : {}),
+              ...(remote.totalPages !== undefined ? { totalPages: remote.totalPages } : {}),
+              plugins: mapRemoteEntries(remote.entries, installed),
+            });
+          } else {
+            sources.push({
+              sourceName: source.name,
+              sourceKind: source.kind,
+              sourceKindValue: "remote" as const,
+              sourceUrlOrPath: source.url,
+              builtIn: source.builtIn === true,
+              plugins: [],
+            });
+          }
+          continue;
+        } catch (error) {
+          sources.push({
+            sourceName: source.name,
+            sourceKind: source.kind,
+            sourceKindValue: "remote" as const,
+            sourceUrlOrPath: source.url,
+            builtIn: source.builtIn === true,
+            plugins: [],
+            error: error instanceof Error ? error.message : String(error),
+          });
+          continue;
+        }
       }
     }
 

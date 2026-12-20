@@ -104,7 +104,7 @@ const PARALLEL_SAFE_TOOLS = new Set([
   "write",
   "multiEdit",
   "apply_patch",
-  "todoList",
+  "taskManage",
   // Filesystem inspection & document reads
   "fsStat",
   "fsTree",

@@ -4,7 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
-import { getEditorDiffData, getGitFileDiffContent } from "@app/ui-contract/pi-client";
+import {
+  brainArtifactDisplayTitle,
+  getEditorDiffData,
+  getGitFileDiffContent,
+  isBrainArtifactPath,
+  readBrainArtifact,
+  saveBrainArtifact,
+} from "@app/ui-contract/pi-client";
 import { invoke } from "@app/platform/electron-api";
 import { codeLanguage } from "@app/platform/files/file-kind";
 
@@ -16,12 +23,15 @@ export interface WorkspaceEditorTab {
   path: string;
   title: string;
   language: string;
+  isBrainArtifact?: boolean;
   content: string;
   savedContent: string;
   originalContent?: string;
   patch?: string;
   staged?: boolean;
   line?: number;
+  endLine?: number;
+  selectionNonce?: number;
   loading: boolean;
   saving: boolean;
   error?: string;
@@ -30,7 +40,7 @@ export interface WorkspaceEditorTab {
 interface WorkspaceTabsState {
   tabs: WorkspaceEditorTab[];
   activeTabId: string | null;
-  openFile: (path: string, cwd?: string, line?: number) => Promise<void>;
+  openFile: (path: string, cwd?: string, line?: number, endLine?: number) => Promise<void>;
   openDiff: (path: string, cwd: string, staged?: boolean) => Promise<void>;
   openSessionDiff: (path: string, sessionId?: string, cwd?: string, line?: number) => Promise<void>;
   refreshOpenFiles: (paths?: readonly string[], cwd?: string) => Promise<void>;
@@ -59,6 +69,22 @@ function normalizeComparePath(raw: string): string {
   return raw.replace(/\\/g, "/").replace(/\/+/g, "/").toLowerCase();
 }
 
+let nextSelectionNonce = 1;
+
+function normalizeLineRange(line?: number, endLine?: number): { line?: number; endLine?: number; selectionNonce?: number } {
+  if (typeof line !== "number" || !Number.isFinite(line) || line < 1) return {};
+  const start = Math.floor(line);
+  const end =
+    typeof endLine === "number" && Number.isFinite(endLine) && endLine >= start
+      ? Math.floor(endLine)
+      : undefined;
+  return {
+    line: start,
+    ...(end !== undefined ? { endLine: end } : {}),
+    selectionNonce: nextSelectionNonce++,
+  };
+}
+
 export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
   tabs: [],
   activeTabId: null,
@@ -80,16 +106,28 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       tabs: state.tabs.map((t) => (t.id === id ? { ...t, content } : t)),
     })),
 
-  openFile: async (rawPath, cwd, line) => {
+  openFile: async (rawPath, cwd, line, endLine) => {
     const absPath = resolveFullPath(rawPath, cwd);
     const id = `file:${absPath}`;
+    const rangePatch = normalizeLineRange(line, endLine);
+    const brainArtifact = isBrainArtifactPath(absPath);
     const existing = get().tabs.find((t) => t.id === id);
     if (existing) {
       set((state) => ({
         activeTabId: id,
-        tabs: line
-          ? state.tabs.map((t) => (t.id === id ? { ...t, line } : t))
-          : state.tabs,
+        tabs:
+          rangePatch.line !== undefined
+            ? state.tabs.map((t) =>
+                t.id === id
+                  ? {
+                      ...t,
+                      line: rangePatch.line,
+                      endLine: rangePatch.endLine,
+                      selectionNonce: rangePatch.selectionNonce,
+                    }
+                  : t,
+              )
+            : state.tabs,
       }));
       return;
     }
@@ -98,11 +136,12 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       id,
       kind: "file",
       path: absPath,
-      title: fileBasename(absPath),
+      title: brainArtifact ? brainArtifactDisplayTitle(absPath) : fileBasename(absPath),
       language: codeLanguage(absPath),
+      ...(brainArtifact ? { isBrainArtifact: true } : {}),
       content: "",
       savedContent: "",
-      line,
+      ...rangePatch,
       loading: true,
       saving: false,
     };
@@ -113,15 +152,32 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
     }));
 
     try {
-      const text = await invoke<string>("shellfs:read-text", {
-        path: absPath,
-        cwd: cwd ?? null,
-        maxBytes: 512 * 1024,
-      });
-      const content = typeof text === "string" ? text : "";
+      let content = "";
+      let resolvedTitle: string | undefined;
+      if (brainArtifact) {
+        const doc = await readBrainArtifact(absPath);
+        content = doc.content;
+        resolvedTitle = brainArtifactDisplayTitle(absPath, doc.title);
+      } else {
+        const text = await invoke<string>("shellfs:read-text", {
+          path: absPath,
+          cwd: cwd ?? null,
+          maxBytes: 512 * 1024,
+        });
+        content = typeof text === "string" ? text : "";
+      }
       set((state) => ({
         tabs: state.tabs.map((t) =>
-          t.id === id ? { ...t, content, savedContent: content, loading: false, error: undefined } : t,
+          t.id === id
+            ? {
+                ...t,
+                ...(resolvedTitle ? { title: resolvedTitle } : {}),
+                content,
+                savedContent: content,
+                loading: false,
+                error: undefined,
+              }
+            : t,
         ),
       }));
     } catch (error) {
@@ -288,12 +344,18 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
     for (const tab of currentTabs) {
       if (tab.kind === "file") {
         try {
-          const text = await invoke<string>("shellfs:read-text", {
-            path: tab.path,
-            cwd: cwd ?? null,
-            maxBytes: 512 * 1024,
-          });
-          const nextContent = typeof text === "string" ? text : "";
+          let nextContent = "";
+          if (isBrainArtifactPath(tab.path)) {
+            const doc = await readBrainArtifact(tab.path);
+            nextContent = doc.content;
+          } else {
+            const text = await invoke<string>("shellfs:read-text", {
+              path: tab.path,
+              cwd: cwd ?? null,
+              maxBytes: 512 * 1024,
+            });
+            nextContent = typeof text === "string" ? text : "";
+          }
           set((state) => ({
             tabs: state.tabs.map((t) =>
               t.id === tab.id ? { ...t, content: nextContent, savedContent: nextContent, error: undefined } : t,
@@ -316,12 +378,16 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       tabs: state.tabs.map((t) => (t.id === id ? { ...t, saving: true } : t)),
     }));
     try {
-      await invoke("shellfs:write-text", {
-        path: tab.path,
-        content: tab.content,
-        workspaceRoot: cwd ?? null,
-        cwd: cwd ?? null,
-      });
+      if (isBrainArtifactPath(tab.path)) {
+        await saveBrainArtifact(tab.path, tab.content);
+      } else {
+        await invoke("shellfs:write-text", {
+          path: tab.path,
+          content: tab.content,
+          workspaceRoot: cwd ?? null,
+          cwd: cwd ?? null,
+        });
+      }
       set((state) => ({
         tabs: state.tabs.map((t) =>
           t.id === id ? { ...t, savedContent: t.content, saving: false, error: undefined } : t,

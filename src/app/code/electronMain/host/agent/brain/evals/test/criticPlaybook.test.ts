@@ -93,6 +93,23 @@ describe("Phase 5 CriticGate, StrategyPlaybook & Visual Eval Parity", () => {
       });
       expect(passVerdict.evaluated).toBe(true);
       expect(passVerdict.passed).toBe(true);
+
+      // 4. Read-only / scratch-script session (no edited workspace files) skips critic even with tool errors
+      resetWorkingMemory(ws);
+      const roSkipped = await critic.evaluate({
+        sessionId: "s1",
+        threadId: "t1",
+        runId: "r4",
+        cwd: ws,
+        lastAssistantText: "Diagnostic report finished.",
+        messages: [
+          { role: "user", content: "Investigate logs", timestamp: 4 },
+          { role: "toolResult", toolName: "write", content: [], isError: false, timestamp: 5 } as never,
+          { role: "toolResult", toolName: "powershell", content: [], isError: false, timestamp: 6 } as never,
+        ],
+      });
+      expect(roSkipped.evaluated).toBe(false);
+      expect(roSkipped.skippedReason).toBe("read_only_turn");
     } finally {
       resetWorkingMemory(ws);
       await closeStorage(opened);

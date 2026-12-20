@@ -40,6 +40,9 @@ This cycle must use Ninsor's canonical Brain, Tool Registry, Memory, Workflow, P
 10. **Test Before Integration:** No unverified capability may be treated as integrated.
 11. **No False Completion:** Explicitly distinguish `IMPLEMENTED`, `TESTED`, `RUNTIME VERIFIED`, `NOT TESTED`, and `PLANNED`.
 12. **Documentation Matches Reality:** Never document a planned capability as implemented.
+13. **Official-First Zero Custom Code:** Always search for and use official installed packages and SDK/platform APIs (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `monaco-editor`, `lru-cache`, `fflate`, `jsonc-parser`, `jsonrepair`, `proper-lockfile`, Node/Electron/React official APIs); write custom code only where no official solution exists.
+14. **Strict Modularity (`<= 800` LOC Gate):** Never create `800–2000+` line monolithic files. Group processes into clean folders of small, single-responsibility TypeScript modules wired through ES/TS imports (`scripts/checkArchitecture.ts` enforces `<= 800` LOC across `src/` and `packages/`).
+15. **Clean Post-Test Workspace:** Delete every temporary file, test script, or fixture created during testing immediately after verification passes; permanent tests belong exclusively inside dedicated `test/` subfolders.
 
 ### 0.4 Strategic Development Priorities & 10-Question Decision Framework
 Priority order (direction, not permission to implement everything at once):
@@ -879,3 +882,19 @@ Measured via `searchBenchmark.test.ts` on this host:
 - `searchBenchmark.test.ts` — 2/2 passed across `NinIDE (2,078)`, `10K`, and `100K` (`NINSOR_SEARCH_BENCH_LARGE=100000`).
 - `agentBrain.test.ts`, `agentFixes.test.ts`, `workspaceSearch.test.ts`, `codebaseIndexer.test.ts`, `brainStore.test.ts` — all passed.
 - Remaining limitations: (1) External LSP servers (`gopls`, `pyright`, `rust-analyzer`) require user host installation; (2) Files > `512 KB` skip trigram shard indexing and are checked via `@vscode/ripgrep` live scan when unindexed; (3) Packaged `.exe` NSIS installer launch not run manually in GUI after final Search Brain edits.
+
+---
+
+## 25. Zero-Waste Brain Governance & Two-Layer Portable Extraction (`IMPLEMENTED` — Static, TypeScript & Unit Suites Verified; GUI Manual Launch Pending)
+
+1. **Zero-Waste Telemetry & Hook Unification (`BrainAgentController`, `piHookBridge.ts`, `turnTelemetry.ts`, `memoryProcessor.ts`, `intent.ts`):**
+   - Deduplicated duplicate `before_agent_start`, `context`, and `tool_execution_end` hook listeners into one canonical path (`1 / 1 / 1`).
+   - Removed automatic per-step synthetic `{ role: "user" }` memory/signal injections and misleading `"avoid re-reading unchanged files"` contradictions so KV-cache prefixes stay stable across turns.
+   - Added deterministic `0ms` turn-intent pruning (`classifyTurnIntent` + `pruneToolsForTurnIntent`) to drop unused mutating schemas on casual/readonly turns while **keeping user `thinkingLevel` strictly untouched (`preserveFullThinkingLevel`)**.
+   - Consolidated overlapping `todoList` / `taskSet` / `dshCore` task plumbing onto `taskManage` (`taskGraph.ts` + `@app/agent` `TaskLedger`) with isolated non-workspace temp/StoragePort state instead of forced `.app/` workspace directories.
+   - Decoupled inverted workbench config dependency (`mainAgent/core/agentRuntimeConfig.ts` -> `@app/platform-agent/common/runtimeConfig`).
+2. **Portable `@app/agent` Engine (`packages/agent/`) & Swappable Main Software Slot (`AgentSlotRegistry` / `slotManager.ts`):**
+   - Extracted portable runtime primitives (`ports.ts`, `protocol.ts`, `intent.ts`, `telemetry.ts`, `taskLedger.ts`, `promptComposer.ts`, `engine.ts`, `index.ts`) into `@app/agent` with zero `electron`, `react`, `@app/product`, `docs/uiRules.md`, or `browserAgent` coupling, bridged via `@app/sdk` (`mapNormalizedAgentEventToSdkEvent`).
+   - Separated Electron Main boot/lifecycle (`bootstrap/appLifecycle.ts`, `bootstrap/recoverableError.ts`, `agentSlot/slotManager.ts`, `ipc/agentSlot.ts`, `electronMain/index.ts`, `electronMain/ipc/index.ts`) and Workbench shell/settings (`IDELayoutContent.tsx`, `useAppShellRuntime.ts`, `AgentsSettingsPage.tsx`) through `IAgentRuntimeProvider` + `AgentSlotRegistry` so standalone Zero-Agent mode (`APP_AGENT_DISABLED=1` or detached slot) and provider swapping work cleanly without modifying UI code.
+   - Enforced boundary isolation and plain naming invariants (`scripts/checkAgentBoundary.ts`).
+   - **Status Distinction:** Static boundary/architecture/IPC checks, TypeScript checks, portable/slot/brain Vitest proofs (`portableAgent.test.ts`, `agentSlot.test.ts`, `turnEfficiencyBenchmark.test.ts`), and `pnpm build` verify build and unit integration; live Electron GUI launch, multi-turn streaming against external LLM providers, and interactive provider toggle in the packaged desktop window remain `NOT RUNTIME VERIFIED` pending Master dj verification.

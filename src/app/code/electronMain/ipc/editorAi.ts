@@ -9,6 +9,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import { setActiveEditorContext } from "../host/agent/context/envSnapshot";
+import { getAgentWorkerClient } from "../agentSlot/workerClient";
 import { listFileSnapshots, sameSnapshotPath } from "../host/agent/sessions/rewindSnapshot";
 import {
   generateInlineCompletion,
@@ -70,7 +71,7 @@ export function registerEditorAiIpcChannel(
                 ...(typeof t.isDirty === "boolean" ? { isDirty: t.isDirty } : {}),
               }))
           : undefined;
-        setActiveEditorContext({
+        const ctxPatch = {
           ...(arg?.activeFile !== undefined ? { activeFile: typeof arg.activeFile === "string" ? arg.activeFile : undefined } : {}),
           ...(arg?.cursorLine !== undefined ? { cursorLine: typeof arg.cursorLine === "number" ? arg.cursorLine : undefined } : {}),
           ...(arg?.selectionPreview !== undefined ? { selectionPreview: typeof arg.selectionPreview === "string" ? arg.selectionPreview : undefined } : {}),
@@ -78,7 +79,12 @@ export function registerEditorAiIpcChannel(
           ...(arg?.terminalSelection !== undefined ? { terminalSelection: typeof arg.terminalSelection === "string" ? arg.terminalSelection : undefined } : {}),
           ...(arg?.terminalLastCommand !== undefined ? { terminalLastCommand: typeof arg.terminalLastCommand === "string" ? arg.terminalLastCommand : undefined } : {}),
           ...(arg?.searchResultsSummary !== undefined ? { searchResultsSummary: typeof arg.searchResultsSummary === "string" ? arg.searchResultsSummary : undefined } : {}),
-        });
+        };
+        setActiveEditorContext(ctxPatch);
+        const worker = getAgentWorkerClient();
+        if (worker.isRunning()) {
+          worker.sendEditorContext(ctxPatch);
+        }
         return { ok: true };
       },
 
@@ -179,6 +185,22 @@ export function registerEditorAiIpcChannel(
           },
           completeScoped,
         ).catch(() => ({ completion: "" }));
+      },
+
+      async sideQuestion(arg?: { question?: string; sessionId?: string }) {
+        const question = typeof arg?.question === "string" ? arg.question.trim() : "";
+        if (!question) {
+          throw new Error("Question text is required.");
+        }
+        if (!completeScoped) {
+          throw new Error("Scoped model invoker is not ready yet.");
+        }
+        const answer = await completeScoped({
+          systemPrompt:
+            "Answer the developer's quick side question (/btw) concisely without modifying files or mutating workflow state. Respond clearly in plain Markdown.",
+          userPrompt: question,
+        });
+        return { answer: String(answer ?? "").trim() };
       },
     }),
   );

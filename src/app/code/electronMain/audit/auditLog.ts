@@ -3,10 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app } from "electron";
 import { appendFile, readFile, rename, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
+import { resolveUserDataDir } from "../agentSlot/workerBridge";
 
 export type AuditOutcome = "allow" | "deny" | "success" | "failure" | "info";
 
@@ -52,12 +52,8 @@ function resolveMax(): number {
 function auditPath(): string | null {
   const customDir = process.env.APP_AUDIT_DIR?.trim();
   if (customDir) return join(customDir, FILE_NAME);
-  if (typeof app?.getPath !== "function") return null;
-  try {
-    return join(app.getPath("userData"), FILE_NAME);
-  } catch {
-    return null;
-  }
+  const userDataDir = resolveUserDataDir();
+  return userDataDir ? join(userDataDir, FILE_NAME) : null;
 }
 
 class AuditTrail {

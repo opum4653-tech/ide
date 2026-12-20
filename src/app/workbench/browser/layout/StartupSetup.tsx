@@ -5,7 +5,13 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button } from "@app/ui-primitives";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Button,
+} from "@app/ui-primitives";
 import { LanguagePicker } from "@app/ui-locale/client";
 import { ThemePicker } from "@app/ui-theme/client";
 import { localize } from "@app/nls";
@@ -211,102 +217,106 @@ export function StartupSetup({
             )}
           </h3>
           <div className="settings-group">
-            <div className={`settings-group__row ${styles.importToggleRow}`}>
-              <div className="settings-group__info">
-                <div className="settings-group__title">
-                  {localize("startup.onboarding.conversationPasteTitle", "Paste conversation text")}
-                </div>
-                <div className={`settings-group__desc ${styles.transcriptDescription}`}>
-                  {localize(
-                    "startup.onboarding.conversationOptionalDescription",
-                    "Optional. Paste a transcript to start a new session with earlier context.",
-                  )}
-                </div>
-              </div>
-              <div className="settings-group__control">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-expanded={conversationOpen}
-                  aria-controls="startup-conversation-import"
-                  onClick={() => setConversationOpen((open) => !open)}
-                  trailingIcon={
-                    <ChevronDown
-                      size={14}
-                      className={conversationOpen ? styles.chevronOpen : undefined}
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  {conversationOpen
-                    ? localize("startup.onboarding.hideConversationImport", "Hide")
-                    : transcript.trim()
-                      ? localize("startup.onboarding.editConversation", "Edit transcript")
-                      : localize("startup.onboarding.addConversation", "Add transcript")}
-                </Button>
-              </div>
-            </div>
-            <div
-              id="startup-conversation-import"
-              className={styles.conversationContent}
-              hidden={!conversationOpen}
+            <Accordion
+              type="single"
+              collapsible
+              value={conversationOpen ? "transcript" : ""}
+              onValueChange={(value) => setConversationOpen(value === "transcript")}
             >
-              <div className={`settings-group__row ${styles.transcriptRow}`}>
-                <div className="settings-group__info">
-                  <label className="settings-group__title" htmlFor="startup-conversation-input">
-                    {localize("startup.onboarding.conversationInputLabel", "Conversation text")}
-                  </label>
-                  <div
-                    id="startup-conversation-description"
-                    className={`settings-group__desc ${styles.transcriptDescription}`}
-                  >
-                    {localize(
-                      "startup.onboarding.conversationImportBehavior",
-                      "Import starts a new session with the transcript as one context message. Original turns are not reconstructed, and the pasted text is held in memory until you start.",
-                    )}
+              <AccordionItem value="transcript">
+                <div className={`settings-group__row ${styles.importToggleRow}`}>
+                  <div className="settings-group__info">
+                    <div className="settings-group__title">
+                      {localize("startup.onboarding.conversationPasteTitle", "Paste conversation text")}
+                    </div>
+                    <div className={`settings-group__desc ${styles.transcriptDescription}`}>
+                      {localize(
+                        "startup.onboarding.conversationOptionalDescription",
+                        "Optional. Paste a transcript to start a new session with earlier context.",
+                      )}
+                    </div>
+                  </div>
+                  <div className="settings-group__control">
+                    <AccordionTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        trailingIcon={
+                          <ChevronDown
+                            size={14}
+                            className={conversationOpen ? styles.chevronOpen : undefined}
+                            aria-hidden="true"
+                          />
+                        }
+                      >
+                        {conversationOpen
+                          ? localize("startup.onboarding.hideConversationImport", "Hide")
+                          : transcript.trim()
+                            ? localize("startup.onboarding.editConversation", "Edit transcript")
+                            : localize("startup.onboarding.addConversation", "Add transcript")}
+                      </Button>
+                    </AccordionTrigger>
                   </div>
                 </div>
-                <div className={`settings-group__control ${styles.transcriptControl}`}>
-                  <textarea
-                    id="startup-conversation-input"
-                    className={`settings-input ${styles.transcriptInput}`}
-                    aria-describedby="startup-conversation-description"
-                    value={transcript}
-                    onChange={(event) => onTranscriptChange(event.currentTarget.value)}
-                    placeholder={localize(
-                      "startup.onboarding.conversationPlaceholder",
-                      "Paste a conversation transcript here",
-                    )}
-                    spellCheck={false}
-                  />
-                </div>
-              </div>
-              <div className={`settings-group__row ${styles.importActionRow}`}>
-                <div className="settings-group__info">
-                  <div className="settings-group__title">
-                    {localize("startup.onboarding.importActionTitle", "Start from this context")}
+                <AccordionContent id="startup-conversation-import" className={styles.conversationContent}>
+                  <div className={`settings-group__row ${styles.transcriptRow}`}>
+                    <div className="settings-group__info">
+                      <label className="settings-group__title" htmlFor="startup-conversation-input">
+                        {localize("startup.onboarding.conversationInputLabel", "Conversation text")}
+                      </label>
+                      <div
+                        id="startup-conversation-description"
+                        className={`settings-group__desc ${styles.transcriptDescription}`}
+                      >
+                        {localize(
+                          "startup.onboarding.conversationImportBehavior",
+                          "Import starts a new session with the transcript as one context message. Original turns are not reconstructed, and the pasted text is held in memory until you start.",
+                        )}
+                      </div>
+                    </div>
+                    <div className={`settings-group__control ${styles.transcriptControl}`}>
+                      <textarea
+                        id="startup-conversation-input"
+                        className={`settings-input ${styles.transcriptInput}`}
+                        aria-describedby="startup-conversation-description"
+                        value={transcript}
+                        onChange={(event) => onTranscriptChange(event.currentTarget.value)}
+                        placeholder={localize(
+                          "startup.onboarding.conversationPlaceholder",
+                          "Paste a conversation transcript here",
+                        )}
+                        spellCheck={false}
+                      />
+                    </div>
                   </div>
-                  <div className={`settings-group__desc ${styles.importActionDescription}`}>
-                    {localize(
-                      "startup.onboarding.importActionDescription",
-                      "Choose a project folder to create a real Ninsor session from the reviewed transcript.",
-                    )}
+                  <div className={`settings-group__row ${styles.importActionRow}`}>
+                    <div className="settings-group__info">
+                      <div className="settings-group__title">
+                        {localize("startup.onboarding.importActionTitle", "Start from this context")}
+                      </div>
+                      <div className={`settings-group__desc ${styles.importActionDescription}`}>
+                        {localize(
+                          "startup.onboarding.importActionDescription",
+                          "Choose a project folder to create a real Ninsor session from the reviewed transcript.",
+                        )}
+                      </div>
+                    </div>
+                    <div className="settings-group__control">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={!transcript.trim() || importing}
+                        onClick={onImportConversation}
+                      >
+                        {importing
+                          ? localize("startup.onboarding.importing", "Opening project...")
+                          : localize("startup.onboarding.importAction", "Choose Project and Start")}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-                <div className="settings-group__control">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={!transcript.trim() || importing}
-                    onClick={onImportConversation}
-                  >
-                    {importing
-                      ? localize("startup.onboarding.importing", "Opening project...")
-                      : localize("startup.onboarding.importAction", "Choose Project and Start")}
-                  </Button>
-                </div>
-              </div>
-            </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </div>
         </section>
 

@@ -15,6 +15,7 @@ import {
   type ChannelKind,
 } from "@/lib/notify/notifyChannels";
 import { invoke } from "@app/platform/electron-api";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 const KIND_LABELS: Record<ChannelKind, string> = {
   "slack-webhook": "Slack",
@@ -30,6 +31,7 @@ export function NotifyChannelsPanel({ onToast }: { onToast?: (msg: string) => vo
   const [newKind, setNewKind] = useState<ChannelKind>("slack-webhook");
   const [newLabel, setNewLabel] = useState("");
   const [newEndpoint, setNewEndpoint] = useState("");
+  const notifyChannelsVersion = useLiveStatusStore((s) => s.notifyChannelsVersion);
 
   useEffect(() => {
     setChannels(listAllNotifyChannels());
@@ -37,7 +39,7 @@ export function NotifyChannelsPanel({ onToast }: { onToast?: (msg: string) => vo
       stored.forEach((channel) => registerNotifyChannel(channel));
       setChannels(listAllNotifyChannels());
     }).catch(() => undefined);
-  }, [refreshKey]);
+  }, [refreshKey, notifyChannelsVersion]);
 
   const persist = (next: NotifyChannel[]) => {
     void invoke("notify-channels:save", { channels: next }).catch(() => onToast?.(localize("notify.persistFailed", "Notification channels updated, but Electron persistence failed")));

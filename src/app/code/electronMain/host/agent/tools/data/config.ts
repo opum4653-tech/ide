@@ -10,7 +10,7 @@ import { extname } from "node:path";
 import JSON5 from "json5";
 import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
 import YAML from "yaml";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 function parseStructuredConfig(ext: string, text: string): unknown {
@@ -77,8 +77,8 @@ export function registerConfigDataTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.file);
       const raw = await readFile(absPath, "utf8");
       const parsed = parseStructuredConfig(extname(absPath).toLowerCase(), raw);
       const keyPath = typeof params.keyPath === "string" ? params.keyPath.trim() : "";
@@ -104,8 +104,8 @@ export function registerConfigDataTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["file", "keyPath"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.file);
       const ext = extname(absPath).toLowerCase();
       const raw = existsSync(absPath) ? await readFile(absPath, "utf8") : "{}";
       const parsed = parseStructuredConfig(ext, raw);
@@ -136,9 +136,10 @@ export function registerConfigDataTools(pi: ExtensionAPI, baseCwd: string): void
         requiredKeys: { type: "array", items: { type: "string" }, description: "Optional explicit list of required env var names" },
       },
     },
-    execute: async (_id, params) => {
-      const envFile = resolveToolPath(baseCwd, params.envPath ?? ".env");
-      const exampleFile = resolveToolPath(baseCwd, params.examplePath ?? ".env.example");
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const envFile = resolveToolPath(activeCwd, params.envPath ?? ".env");
+      const exampleFile = resolveToolPath(activeCwd, params.examplePath ?? ".env.example");
       const actualKeys = new Set(existsSync(envFile) ? parseEnvKeys(await readFile(envFile, "utf8")) : []);
       const expectedKeys = new Set<string>(
         Array.isArray(params.requiredKeys) && params.requiredKeys.length > 0

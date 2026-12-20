@@ -292,11 +292,11 @@ async function computeProviderCatalog(
       ?? (isExtensionRegistered ? "pi-extension" : (configuredIds.includes(id) ? "user-config" : "builtin"));
 
     const resolvedApi = resolvedApiByProvider.get(id) ?? config?.api;
-    const apiBackend = resolvedApi ? mapPiApiToBackend(resolvedApi) : (presetMeta?.apiBackend ?? "chat_completions");
+    const apiBackend = resolvedApi ? mapPiApiToBackend(resolvedApi) : (meta?.apiBackend ?? presetMeta?.apiBackend ?? "chat_completions");
     const requiresCredForToggle = id === "openai" || id === "anthropic" || id === "google";
     const enabled = requiresCredForToggle
-      ? (meta?.enabled ?? true) && (authConfigured || hasStoredSecret || configuredIds.includes(id))
-      : (meta?.enabled ?? (authConfigured || hasStoredSecret || configuredIds.includes(id) || isServerProviderId(id)));
+      ? meta?.enabled === true || (meta?.enabled === undefined && (authConfigured || hasStoredSecret))
+      : meta?.enabled === true || (meta?.enabled === undefined && isServerProviderId(id));
 
     return {
       id,
@@ -317,7 +317,9 @@ async function computeProviderCatalog(
           (typeof storedEntry.baseUrl === "string" && storedEntry.baseUrl.trim().length > 0),
       ),
       apiBackend,
-      authScheme: config?.authHeader ? "bearer" : (presetMeta?.authScheme ?? "x_api_key"),
+      authScheme:
+        meta?.authScheme ??
+        (config?.authHeader ? "bearer" : (presetMeta?.authScheme ?? (apiBackend === "messages" ? "x_api_key" : "bearer"))),
       deploymentName: meta?.deploymentName,
       apiVersion: meta?.apiVersion,
       region: meta?.region,
@@ -332,6 +334,7 @@ async function computeProviderCatalog(
     };
   });
 
+  const enabledByProvider = new Map(providers.map((p) => [p.id, p.enabled]));
   const models = runtimeModels.flatMap((model) => {
     const value = model as Model<any>;
     if (!value.id || !value.provider) return [];
@@ -340,7 +343,9 @@ async function computeProviderCatalog(
     if (!visibleProviderSet.has(providerId)) return [];
 
     const meta = metaMap[providerId];
-    const storedProvider = storedConfig.providers[providerId] as { models?: Array<{ id?: string; name?: string }> } | undefined;
+    const storedProvider = storedConfig.providers[providerId] as
+      | { models?: Array<{ id?: string; name?: string; reasoning?: boolean; reasoningExplicit?: boolean }> }
+      | undefined;
     const configuredModel = Array.isArray(storedProvider?.models)
       ? storedProvider.models.find((entry) => entry && entry.id === modelId)
       : undefined;
@@ -348,10 +353,19 @@ async function computeProviderCatalog(
     if (!serverManaged && !configuredModel) return [];
 
     const disabledSet = new Set(meta?.disabledModels ?? []);
-    const providerEnabled = meta?.enabled ?? true;
+    const providerEnabled = enabledByProvider.get(providerId) ?? serverManaged;
     const modelEnabled = providerEnabled && !disabledSet.has(modelId);
 
-    const reasoning = inferModelReasoningCapability(modelId, providerId, value.api, value.reasoning);
+    const reasoningExplicit = Boolean(
+      configuredModel?.reasoningExplicit ?? (typeof configuredModel?.reasoning === "boolean"),
+    );
+    const reasoning = inferModelReasoningCapability(
+      modelId,
+      providerId,
+      value.api,
+      typeof configuredModel?.reasoning === "boolean" ? configuredModel.reasoning : value.reasoning,
+      reasoningExplicit,
+    );
     return [{
       modelId,
       providerId,

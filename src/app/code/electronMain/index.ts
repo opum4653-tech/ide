@@ -13,13 +13,17 @@ import { EventEmitter } from "node:events";
 EventEmitter.defaultMaxListeners = 64;
 process.setMaxListeners(64);
 
-import { app, BrowserWindow, Menu, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, safeStorage, shell } from "electron";
+import { installMainPlatformHandlers } from "./agentSlot/workerBridge";
+import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "./agentSlot/workerClient";
+import { createWorkerAgentHostProxy } from "./agentSlot/workerAgentProxy";
 
 // Prevent Chromium Windows AppContainer/sandbox STATUS_BREAKPOINT (-2147483645)
 // crashes on unsigned per-user Windows 10/11 installs and AMD/Intel GPU drivers.
 if (process.platform === "win32") {
   app.commandLine.appendSwitch("no-sandbox");
   app.commandLine.appendSwitch("disable-gpu-sandbox");
+  app.commandLine.appendSwitch("disable-direct-composition-video-overlays");
 }
 import { createMainLogger } from "@app/logging-main";
 import { generateTraceId } from "@app/logging-shared";
@@ -44,8 +48,9 @@ import { createMainWindow as buildMainWindow } from "./window/mainWindow";
 import { installAppMenu } from "./window/appMenu";
 import { installAutoUpdater, type AutoUpdaterHandle } from "./window/autoUpdater";
 import { agentHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs } from "@app/storage";
+import { slotManager } from "./agentSlot/slotManager";
 
-let agentHost!: typeof import("./host/agent/mainAgent/agentHost").agentHost;
+let agentHost: typeof import("./host/agent/mainAgent/agentHost").agentHost | null = null;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
@@ -101,7 +106,42 @@ if (process.env.PI_APP_DATA_DIR) {
   app.setPath("userData", process.env.PI_APP_DATA_DIR);
 }
 
+if (process.env.APP_LOGS_DIR) {
+  app.setAppLogsPath(process.env.APP_LOGS_DIR);
+} else if (process.env.PI_APP_DATA_DIR || developmentUserData || !app.isPackaged) {
+  app.setAppLogsPath(join(app.getPath("userData"), "logs"));
+}
+
 refreshDefaultLogFile();
+
+installMainPlatformHandlers({
+  getUserDataDir: () => app.getPath("userData"),
+  getLogsDir: () => process.env.APP_LOGS_DIR?.trim() || app.getPath("logs"),
+  openExternal: (url) => shell.openExternal(url),
+  relaunch: () => app.relaunch(),
+  exit: (code = 0) => app.exit(code),
+  onBeforeQuit: (listener) => {
+    app.on("before-quit", listener as never);
+  },
+  onceBeforeQuit: (listener) => {
+    app.once("before-quit", listener as never);
+  },
+  getMainWindow: () => BrowserWindow.getAllWindows()[0] ?? null,
+  getAllWindows: () => BrowserWindow.getAllWindows(),
+  showMessageBox: (winOrOptions, options) =>
+    options === undefined
+      ? dialog.showMessageBox(winOrOptions as never)
+      : dialog.showMessageBox(winOrOptions as BrowserWindow, options as never),
+  setAsDefaultProtocolClient: (protocol, execPath, args) =>
+    execPath
+      ? app.setAsDefaultProtocolClient(protocol, execPath, args)
+      : app.setAsDefaultProtocolClient(protocol),
+  safeStorage: {
+    isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+    encryptString: (text) => safeStorage.encryptString(text),
+    decryptString: (buf) => safeStorage.decryptString(buf),
+  },
+});
 
 const bootRecovery = sanitizeRuntimeStateOnBoot(app.getPath("userData"), agentHome());
 if (bootRecovery.eventsCompacted || bootRecovery.walsCheckpointed > 0) {
@@ -129,10 +169,22 @@ if (!gotSingleInstanceLock) {
   process.exit(0);
 }
 
-const rendererIndex = join(mainDirname, "../../dist/renderer/workbench.html");
+const appRootPath = app.getAppPath();
+const rendererCandidates = [
+  join(appRootPath, "dist/renderer/workbench.html"),
+  join(mainDirname, "../../dist/renderer/workbench.html"),
+  join(mainDirname, "../../../dist/renderer/workbench.html"),
+  join(mainDirname, "../renderer/workbench.html"),
+  join(mainDirname, "../../renderer/workbench.html"),
+];
+const rendererIndex = rendererCandidates.find((path) => existsSync(path)) ?? rendererCandidates[0];
 const preloadCandidates = [
+  join(appRootPath, "dist/preload/index.cjs"),
+  join(appRootPath, "dist/preload/index.js"),
   join(mainDirname, "../preload/index.cjs"),
+  join(mainDirname, "../../preload/index.cjs"),
   join(mainDirname, "../preload/index.js"),
+  join(mainDirname, "../../preload/index.js"),
 ];
 const preloadPath = preloadCandidates.find((path) => existsSync(path)) ?? preloadCandidates[0];
 
@@ -146,12 +198,10 @@ let casdoorController: CasdoorSecurityController | null = null;
 casdoorController = initCasdoorSecurity({
   getMainWindow: () => mainWindow,
   syncWorkbenchScope: async (force) => {
-    if (!agentHost) return;
-    await agentHost.syncWorkbenchScope(force);
+    await slotManager.syncWorkspaceScopeIfSupported(force);
   },
   bindCurrentSessionToTenant: () => {
-    if (!agentHost) return;
-    (agentHost as any).bindCurrentSessionToTenant();
+    void slotManager.bindTenantIfSupported();
   },
 });
 
@@ -173,6 +223,7 @@ installAppLifecycle({
   createMainWindow,
   installAppMenu: () => installAppMenu({ getMainWindow: () => mainWindow }),
   registerIpc: () => registerIpc(() => mainWindow),
+  isBackgroundDraining: () => slotManager.isBusy(),
   onSecondInstance: (commandLine) => {
     for (const argument of commandLine) casdoorController!.handleCasdoorProtocol(argument);
   },
@@ -225,12 +276,29 @@ installAppLifecycle({
 async function bootBackgroundServices(): Promise<void> {
   perfTraceMark("background-services-spawn");
 
-  if (!agentHost) {
-    const mod = await import("./host/agent/mainAgent/agentHost");
-    agentHost = mod.agentHost;
-    bindAgentHost(agentHost);
-    bindRendererEventEmitterFn(mod.bindRendererEventEmitter);
+  const agentDisabled = process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1";
+
+  if (!agentDisabled && !agentHost) {
+    if (shouldUseAgentWorkerProcess()) {
+      const workerClient = getAgentWorkerClient();
+      const workerProxy = createWorkerAgentHostProxy(workerClient);
+      agentHost = workerProxy as unknown as typeof import("./host/agent/mainAgent/agentHost").agentHost;
+      bindAgentHost(agentHost);
+      bindRendererEventEmitterFn(((cb: (channel: string, payload: unknown) => void) =>
+        workerClient.setRendererEmitter(cb)) as unknown as typeof import("./host/agent/mainAgent/agentHost").bindRendererEventEmitter);
+      void workerClient.ensureStarted().catch((err) => {
+        console.error("[app] failed to start agent worker process:", err);
+      });
+    } else {
+      const mod = await import("./host/agent/mainAgent/agentHost");
+      agentHost = mod.agentHost;
+      bindAgentHost(agentHost);
+      bindRendererEventEmitterFn(mod.bindRendererEventEmitter);
+    }
   }
+
+  const slotSnapshot = await slotManager.bootDefault({ agentDisabled });
+  void slotSnapshot;
 
   perfTraceMark("renderer-build-fastpath", { exists: existsSync(rendererIndex), packaged: app.isPackaged });
 
@@ -246,15 +314,17 @@ async function bootBackgroundServices(): Promise<void> {
    
   for (const argument of process.argv) casdoorController!.handleCasdoorProtocol(argument);
 
-  harnessServer = await bootHarnessServer({
-    agent: agentHost,
-    dispatchRpc: dispatchHarnessRpc as any,
-  });
+  if (!agentDisabled && agentHost && slotManager.hasBuiltinActive()) {
+    harnessServer = await bootHarnessServer({
+      agent: agentHost,
+      dispatchRpc: dispatchHarnessRpc as any,
+    });
+  }
 
   try {
-    await agentHost.init();
+    await slotManager.initActive();
   } catch (err) {
-    console.error("[app-pi] agent host init failed:", err);
+    console.error("[app-pi] agent slot init failed:", err);
   }
 
 }

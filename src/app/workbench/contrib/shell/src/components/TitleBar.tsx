@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { ArrowLeft, ArrowRight, Menu } from "lucide-react";
 import logoMarkUrl from "@/assets/appLogo.svg";
 import { getCurrentWindow, invoke, openOne } from "@app/platform/electron-api";
 import { piCreateWorkspace, piListWorkspaces } from "@app/ui-contract/pi-client";
@@ -28,7 +29,6 @@ interface MenuItem {
     | "addFolder"
     | "closeFolder"
     | "openSettings"
-    | "openShortcuts"
     | "toggleDevTools"
     | "exit";
   edit?: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll" | "find";
@@ -42,7 +42,6 @@ const MENUS: Record<"File" | "Edit" | "Window" | "Help", MenuItem[]> = {
     { id: "addFolder", label: "Add Folder to Workspace...", fileAction: "addFolder" },
     { id: "sep-file-2", type: "separator" },
     { id: "settings", label: "Settings", shortcut: "Ctrl+,", fileAction: "openSettings" },
-    { id: "shortcuts", label: "Keyboard Shortcuts", fileAction: "openShortcuts" },
     { id: "sep-file-3", type: "separator" },
     { id: "closeWindow", label: "Close Window", shortcut: "Alt+F4", action: "close" },
     { id: "exit", label: "Exit", fileAction: "exit" },
@@ -65,7 +64,6 @@ const MENUS: Record<"File" | "Edit" | "Window" | "Help", MenuItem[]> = {
     { id: "close", label: "Close", action: "close" },
   ],
   Help: [
-    { id: "shortcuts-help", label: "Keyboard Shortcuts", fileAction: "openShortcuts" },
     { id: "devtools", label: "Toggle Developer Tools", fileAction: "toggleDevTools" },
   ],
 };
@@ -89,24 +87,26 @@ function isEditableElement(element: Element | null): element is HTMLTextAreaElem
 function insertTextAtFocus(text: string, preferredElement?: HTMLTextAreaElement | HTMLInputElement | null) {
   const el = preferredElement ?? (isEditableElement(document.activeElement) ? document.activeElement : null);
   if (!el || (el.tagName !== "TEXTAREA" && el.tagName !== "INPUT")) {
-     
-    try {
-      document.execCommand("insertText", false, text);
-    } catch {
-       
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const textNode = document.createTextNode(text);
+      range.insertNode(textNode);
+      range.setStartAfter(textNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.activeElement?.dispatchEvent(
+        new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }),
+      );
     }
     return;
   }
   const start = el.selectionStart ?? el.value.length;
   const end = el.selectionEnd ?? el.value.length;
-  const next = el.value.slice(0, start) + text + el.value.slice(end);
-  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
-  if (setter) setter.call(el, next);
-  else el.value = next;
   el.focus();
-  const caret = start + text.length;
-  el.selectionStart = el.selectionEnd = caret;
-   
+  el.setRangeText(text, start, end, "end");
   el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: text }));
 }
 
@@ -118,7 +118,6 @@ export function TitleBar({
   onCloseFolder,
   hasOpenFolder = false,
   onOpenSettings,
-  onOpenShortcuts,
   onOpenSearch,
   canNavigateBack,
   canNavigateForward,
@@ -134,7 +133,6 @@ export function TitleBar({
   onCloseFolder?: () => void;
   hasOpenFolder?: boolean;
   onOpenSettings?: () => void;
-  onOpenShortcuts?: () => void;
   onOpenSearch?: () => void;
   canNavigateBack?: boolean;
   canNavigateForward?: boolean;
@@ -335,9 +333,6 @@ export function TitleBar({
         case "openSettings":
           onOpenSettings?.();
           return;
-        case "openShortcuts":
-          onOpenShortcuts?.();
-          return;
         case "toggleDevTools":
           void invoke("debug:toggle-devtools").catch(() => {});
           return;
@@ -361,13 +356,49 @@ export function TitleBar({
           .catch(() => {
             console.error("Unable to read clipboard for Edit → Paste");
           });
+      } else if (item.edit === "copy") {
+        const selected = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+          ? target.value.slice(target.selectionStart ?? 0, target.selectionEnd ?? 0)
+          : window.getSelection()?.toString() ?? "";
+        if (selected) {
+          void (navigator.clipboard?.writeText(selected).catch(() => invoke("clipboard:write-text", selected)));
+        }
+      } else if (item.edit === "cut") {
+        target?.focus();
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+          const start = target.selectionStart ?? 0;
+          const end = target.selectionEnd ?? 0;
+          if (end > start) {
+            const selected = target.value.slice(start, end);
+            void (navigator.clipboard?.writeText(selected).catch(() => invoke("clipboard:write-text", selected)));
+            target.setRangeText("", start, end, "end");
+            target.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+        } else {
+          const sel = window.getSelection();
+          const selected = sel?.toString() ?? "";
+          if (sel && sel.rangeCount > 0 && selected) {
+            void (navigator.clipboard?.writeText(selected).catch(() => invoke("clipboard:write-text", selected)));
+            const range = sel.getRangeAt(0);
+            const container = range.commonAncestorContainer;
+            range.deleteContents();
+            range.collapse(true);
+            const targetEl = container instanceof HTMLElement ? container : container.parentElement;
+            targetEl?.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteByCut" }));
+          }
+        }
+      } else if (item.edit === "selectAll") {
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+          target.focus();
+          target.select();
+        } else {
+          window.getSelection()?.selectAllChildren(document.body);
+        }
       } else {
         target?.focus();
-        try {
-          document.execCommand(item.edit);
-        } catch (error) {
+        void invoke("window:edit", item.edit).catch((error) => {
           console.error(`Unable to run Edit → ${item.label ?? item.id}`, error);
-        }
+        });
       }
       return;
     }
@@ -450,11 +481,7 @@ export function TitleBar({
               aria-haspopup="menu"
               aria-expanded={compactOpen}
             >
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                <line x1="2.5" y1="4" x2="13.5" y2="4" />
-                <line x1="2.5" y1="8" x2="13.5" y2="8" />
-                <line x1="2.5" y1="12" x2="13.5" y2="12" />
-              </svg>
+              <Menu size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
             {compactOpen && (
               <div
@@ -611,9 +638,7 @@ export function TitleBar({
             disabled={!canNavigateBack}
             onClick={onNavigateBack}
           >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M18 10H4m7 7-7-7 7-7" />
-            </svg>
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -623,9 +648,7 @@ export function TitleBar({
             disabled={!canNavigateForward}
             onClick={onNavigateForward}
           >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M2 10h14m-7-7 7 7-7 7" />
-            </svg>
+            <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
       )}

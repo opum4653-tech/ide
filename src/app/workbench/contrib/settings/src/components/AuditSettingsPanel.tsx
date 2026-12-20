@@ -13,6 +13,7 @@ import { auditClear, auditExport, auditList } from "@/lib/audit/auditClient";
 import { confirm, save } from "@app/platform/electron-api";
 
 import { setToast } from "@app/ui-state/toast-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 type SettingsAuditEvent = import("@/lib/audit/auditClient").AuditEvent;
 
@@ -25,6 +26,7 @@ export function AuditSettingsPanel() {
   const [events, setEvents] = useState<CenterEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const auditVersion = useLiveStatusStore((s) => s.auditVersion);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -42,7 +44,7 @@ export function AuditSettingsPanel() {
 
   useEffect(() => {
     reload();
-  }, [reload]);
+  }, [reload, auditVersion]);
 
   const handleExport = useCallback(async (format: "jsonl" | "json") => {
     const stamp = new Date().toISOString().slice(0, 10);

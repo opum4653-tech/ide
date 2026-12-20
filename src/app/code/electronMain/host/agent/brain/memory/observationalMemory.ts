@@ -58,8 +58,8 @@ export class ObservationalMemoryEngine {
     private readonly store: ObservationalMemoryStore,
     options: ObservationalMemoryOptions = {},
   ) {
-    this.bufferTokens = options.bufferTokens ?? 8_000;
-    this.messageTokens = options.messageTokens ?? 24_000;
+    this.bufferTokens = options.bufferTokens ?? 20_000;
+    this.messageTokens = options.messageTokens ?? 56_000;
     this.observationTokens = options.observationTokens ?? 16_000;
     this.retentionTailMessages = Math.max(1, options.retentionTailMessages ?? 4);
     this.modelInvoker = options.modelInvoker;
@@ -122,17 +122,25 @@ export class ObservationalMemoryEngine {
         systemPrompt,
         userPrompt: `Conversation window to observe:\n\n${formatMessagesForObserver(messages)}`,
         role: "fast",
+        reasoningEffort: "low",
       });
       const parsed = parseObserverOutput(raw);
       if (parsed.observations) return parsed.observations;
     }
-    // Deterministic extractive fallback when ModelRuntime is unavailable (never loses facts)
+    // Deterministic extractive fallback when ModelRuntime is unavailable: retain file references, tool calls, decisions, and outcomes.
     return messages
       .map((m, i) => {
         const ts = new Date(getAgentMessageTimestamp(m, Date.now() + i)).toISOString().slice(11, 16);
         const role = String((m as { role?: unknown }).role ?? "msg");
-        const formatted = formatMessagesForObserver([m]).split("\n")[0] ?? "";
-        return `* (${ts}) [${role}] ${formatted.slice(0, 220)}`;
+        const formatted = formatMessagesForObserver([m]);
+        const lines = formatted
+          .split(/\r?\n/u)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const firstLine = (lines[0] ?? "").slice(0, 220);
+        const fileHits = [...new Set(formatted.match(/[\w./\\-]+\.(?:ts|tsx|js|jsx|json|md|py|php|css|html|yaml|yml)\b/g) ?? [])].slice(0, 8);
+        const fileNote = fileHits.length > 0 ? ` [files: ${fileHits.join(", ")}]` : "";
+        return `* (${ts}) [${role}] ${firstLine}${fileNote}`;
       })
       .join("\n");
   }
@@ -143,6 +151,7 @@ export class ObservationalMemoryEngine {
         systemPrompt: REFLECTOR_SYSTEM_PROMPT,
         userPrompt: `Consolidate these observations without dropping concrete facts:\n\n<observations>\n${activeObservations}\n</observations>`,
         role: "fast",
+        reasoningEffort: "low",
       });
       const parsed = parseObserverOutput(raw);
       if (parsed.observations) return parsed.observations;
@@ -297,7 +306,7 @@ export class ObservationalMemoryEngine {
     const unobserved = this.computeUnobservedSlices(head, messages);
     const memoryMessage: AgentMessage = {
       role: "user",
-      content: `<observationalMemory generation="${head.generationCount}" updatedAt="${head.updatedAt}">\n${head.activeObservations}\n</observationalMemory>`,
+      content: `<observationalMemory generation="${head.generationCount}">\n${head.activeObservations}\n</observationalMemory>`,
       timestamp: Date.now(),
     };
     return [memoryMessage, ...unobserved.map((s) => s.message)];

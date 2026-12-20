@@ -5,7 +5,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { ChevronDownIcon } from "@app/ui-primitives/icons";
 import { openPaths } from "@app/platform/electron-api";
 import {
   SearchIcon,
@@ -17,7 +16,7 @@ import {
 } from "@app/ui-primitives/icons";
 import { FileText, FileSpreadsheet, FileImage, FileCode, Film, Music, Globe, File, FolderOpen } from "lucide-react";
 import { formatFileSize, inferFileTypeFromExt, relativeTime, type FileType, type LocalFileItem } from "@app/platform/files/file-utils";
-import { Skeleton } from "@app/ui-primitives";
+import { Select, Skeleton, Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
 
 function FileTypeIcon({ type, size = 16 }: { type: FileType; size?: number }) {
   switch (type) {
@@ -53,7 +52,6 @@ export function MyFilesPanel({ cwd, onToast }: MyFilesPanelProps) {
   const [tab, setTab] = useState<"artifacts" | "local">("artifacts");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
-  const [filterOpen, setFilterOpen] = useState(false);
 
   return (
     <div className="myfiles-panel">
@@ -64,42 +62,35 @@ export function MyFilesPanel({ cwd, onToast }: MyFilesPanelProps) {
         </p>
       </div>
 
-      <div className="myfiles-tabs">
-        <button
-          className={`myfiles-tab ${tab === "artifacts" ? "myfiles-tab--active" : ""}`}
-          onClick={() => setTab("artifacts")}
-        >
-          <BookIcon size="sm" /> {localize("files.myFiles.artifactsTab", "Task Artifacts")}
-        </button>
-        <button
-          className={`myfiles-tab ${tab === "local" ? "myfiles-tab--active" : ""}`}
-          onClick={() => setTab("local")}
-        >
-          <FolderOpenIcon size="sm" /> {localize("files.myFiles.localTab", "Local Files")}
-        </button>
-      </div>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as "artifacts" | "local")}>
+        <TabsList className="myfiles-tabs">
+          <TabsTrigger
+            value="artifacts"
+            className={`myfiles-tab ${tab === "artifacts" ? "myfiles-tab--active" : ""}`}
+          >
+            <BookIcon size="sm" /> {localize("files.myFiles.artifactsTab", "Task Artifacts")}
+          </TabsTrigger>
+          <TabsTrigger
+            value="local"
+            className={`myfiles-tab ${tab === "local" ? "myfiles-tab--active" : ""}`}
+          >
+            <FolderOpenIcon size="sm" /> {localize("files.myFiles.localTab", "Local Files")}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       <div className="myfiles-toolbar">
         <div className="myfiles-filter-wrap">
-          <button
+          <Select
+            aria-label={localize("files.myFiles.allTypes", "All Types")}
             className="myfiles-filter-btn"
-            onClick={() => setFilterOpen(!filterOpen)}
+            value={typeFilter}
+            onValueChange={setTypeFilter}
           >
-            {localize("files.myFiles.allTypes", "All Types")} <ChevronDownIcon size="sm" style={{ verticalAlign: "text-bottom" }} />
-          </button>
-          {filterOpen && (
-            <div className="myfiles-filter-dropdown">
-              {FILE_TYPE_FILTERS.map((f) => (
-                <button
-                  key={f.value}
-                  className={`myfiles-filter-option ${typeFilter === f.value ? "myfiles-filter-option--active" : ""}`}
-                  onClick={() => { setTypeFilter(f.value); setFilterOpen(false); }}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          )}
+            {FILE_TYPE_FILTERS.map((f) => (
+              <option key={f.value} value={f.value}>{f.label}</option>
+            ))}
+          </Select>
         </div>
         <div className="myfiles-search">
           <SearchIcon size="sm" />

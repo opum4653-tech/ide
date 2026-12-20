@@ -6,6 +6,7 @@
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, optionalString, requiredString, optionalStringArray } from "./validation";
 import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryScope } from "../memory/memoryStore";
+import { emitDomainChanged } from "./domainEvents";
 
 function memoryScope(value: unknown): MemoryScope | undefined {
   if (value === undefined || value === null) return undefined;
@@ -27,13 +28,15 @@ export function registerMemoryIpc(): void {
   wrapIpcHandler("memory:add", async (_e, args: unknown) => {
     const input = recordValue(args, "memory:add payload");
     const scope = memoryScope(input.scope);
-    return addMemory({
+    const created = await addMemory({
       ...(scope === undefined ? {} : { scope }),
       ...(input.cwd === undefined ? {} : { cwd: requiredString(input.cwd, "cwd") }),
       title: requiredString(input.title, "title"),
       body: requiredString(input.body, "body"),
       ...(input.tags === undefined ? {} : { tags: optionalStringArray(input.tags, "tags") }),
     });
+    emitDomainChanged("memory");
+    return created;
   });
 
   wrapIpcHandler("memory:update", async (_e, args: unknown) => {
@@ -44,11 +47,14 @@ export function registerMemoryIpc(): void {
       ...(input.tags === undefined ? {} : { tags: optionalStringArray(input.tags, "tags") }),
     });
     if (!updated) throw new Error(`memory not found: ${String(input.id)}`);
+    emitDomainChanged("memory");
     return updated;
   });
 
   wrapIpcHandler("memory:delete", async (_e, args: unknown) => {
     const input = recordValue(args, "memory delete payload");
-    return { deleted: await deleteMemory(requiredString(input.id, "id")) };
+    const deleted = await deleteMemory(requiredString(input.id, "id"));
+    if (deleted) emitDomainChanged("memory");
+    return { deleted };
   });
 }

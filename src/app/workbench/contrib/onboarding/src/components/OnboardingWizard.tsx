@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { localize } from "@app/nls";
 import { product } from "@app/product";
 import { Modal } from "@app/ui-primitives";
@@ -280,7 +281,7 @@ export function OnboardingWizard({
                 aria-label={localize("onboarding.wizard.closeAria", "Close onboarding")}
                 data-testid="onboarding-close"
               >
-                ×
+                <X size={15} aria-hidden="true" />
               </button>
             )}
           </div>

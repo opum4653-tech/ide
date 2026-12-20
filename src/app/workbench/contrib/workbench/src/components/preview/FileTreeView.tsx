@@ -34,8 +34,8 @@ export function FileTreeView({
   onReveal,
 }: FileTreeViewProps) {
   const boundLoadDir = useCallback(
-    (dirPath: string) => listDir(dirPath),
-    [],
+    (dirPath: string) => listDir(dirPath, rootPath),
+    [rootPath],
   );
   const boundReveal = useCallback(
     (path: string) => {

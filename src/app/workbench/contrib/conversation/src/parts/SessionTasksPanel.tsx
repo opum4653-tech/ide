@@ -4,14 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
+import { Check, Clock, ListTodo, Loader2, Trash2 } from "lucide-react";
 import { Skeleton } from "@app/ui-primitives";
-import {
-  CheckIcon,
-  ClockIcon,
-  DeleteIcon,
-  LoaderIcon,
-  TaskListIcon,
-} from "@app/ui-primitives/icons";
 import type { SessionTask } from "@app/shared-types";
 import {
   tasksAddForSession,
@@ -33,9 +27,9 @@ const STATUS_KEY: Record<TaskStatus, string> = {
 };
 
 const STATUS_ICON: Record<TaskStatus, React.ReactNode> = {
-  pending: <ClockIcon size="sm" />,
-  in_progress: <LoaderIcon size="sm" />,
-  completed: <CheckIcon size="sm" />,
+  pending: <Clock size={14} aria-hidden="true" />,
+  in_progress: <Loader2 size={14} aria-hidden="true" />,
+  completed: <Check size={14} aria-hidden="true" />,
 };
 
 function nextStatus(status: string): TaskStatus {
@@ -135,7 +129,7 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
   if (!sessionId) {
     return (
       <div className="session-tasks session-tasks--empty">
-        <TaskListIcon size="xl" color="var(--wb-text-tertiary)" />
+        <ListTodo size={28} color="var(--wb-text-tertiary)" aria-hidden="true" />
         <p>{locale.t("tasks.noSession")}</p>
         <p className="session-tasks__hint">{locale.t("tasks.noSessionHint")}</p>
       </div>
@@ -146,7 +140,7 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
     <div className="session-tasks">
       <div className="session-tasks__header">
         <h3 className="session-tasks__title">
-          <TaskListIcon size="sm" /> {locale.t("tasks.title")}
+          <ListTodo size={14} aria-hidden="true" /> {locale.t("tasks.title")}
         </h3>
         <div className="session-tasks__header-actions">
           <span className="session-tasks__progress-text">
@@ -194,6 +188,11 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
                 </button>
                 <span className="session-tasks__content" title={task.content}>
                   {task.content}
+                  {Array.isArray(task.blockedBy) && task.blockedBy.length > 0 && (
+                    <span className="session-tasks__blocked-by" data-testid={`task-blocked-by-${task.id}`}>
+                      Blocked by: {task.blockedBy.join(", ")}
+                    </span>
+                  )}
                 </span>
                 <button
                   type="button"
@@ -202,7 +201,7 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
                   title={locale.t("tasks.delete")}
                   aria-label={locale.t("tasks.delete", { content: task.content })}
                 >
-                  <DeleteIcon size="sm" />
+                  <Trash2 size={14} aria-hidden="true" />
                 </button>
               </li>
             );

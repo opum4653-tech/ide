@@ -9,9 +9,11 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import debounce from "lodash/debounce";
+import { format } from "date-fns";
 import { Search, X, Clock, FileText, CalendarDays, ListTodo, FolderKanban, Inbox, Terminal } from "lucide-react";
+import { Command } from "cmdk";
 import { Modal, Skeleton } from "@app/ui-primitives";
 import { useLocale } from "@app/ui-locale/client";
 import { useSessionsStore } from "@/stores/sessionsStore";
@@ -38,7 +40,6 @@ const SEARCH_SCOPES = [
 ] as const;
 
 type SearchScope = (typeof SEARCH_SCOPES)[number]["id"];
-type SearchResultAction = { id: string; select: () => void };
 
 export function SearchOverlay({
   open,
@@ -59,10 +60,8 @@ export function SearchOverlay({
   onSelectKnowledge?: (entryId: string, url?: string) => void;
   currentSessionId?: string | null;
   onSelectCalendar?: () => void;
-
   pluginCommands?: readonly PluginCommandPayload[];
 }) {
-
   const locale = useLocale();
   const t = useCallback((key: string, params?: Record<string, unknown>) => locale.t(key, params), [locale]);
   const independent = useSessionsStore((s) => s.independent);
@@ -81,43 +80,38 @@ export function SearchOverlay({
   const [inboxHits, setInboxHits] = useState<CollaborationSnapshot["inbox"]>([]);
   const [knowledgeHits, setKnowledgeHits] = useState<KbEntry[]>([]);
   const [searching, setSearching] = useState(false);
-  const [activeResultIndex, setActiveResultIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestGenerationRef = useRef(0);
 
+  const clearRemoteResults = useCallback(() => {
+    setRemoteHits([]);
+    setTaskHits([]);
+    setCalendarHits([]);
+    setProjectHits([]);
+    setInboxHits([]);
+    setKnowledgeHits([]);
+  }, []);
+
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setScope("all");
-      setActiveResultIndex(0);
-      setRemoteHits([]);
-      setTaskHits([]);
-      setCalendarHits([]);
-      setProjectHits([]);
-      setInboxHits([]);
-      setKnowledgeHits([]);
-      setSearching(false);
+    if (!open) return;
+    setQuery("");
+    setScope("all");
+    clearRemoteResults();
+    setSearching(false);
+    requestGenerationRef.current += 1;
+    const timer = setTimeout(() => inputRef.current?.focus(), 0);
+    return () => {
+      clearTimeout(timer);
       requestGenerationRef.current += 1;
-      const t = setTimeout(() => inputRef.current?.focus(), 0);
-      return () => {
-        clearTimeout(t);
-        requestGenerationRef.current += 1;
-      };
-    }
-  }, [open]);
+    };
+  }, [open, clearRemoteResults]);
 
   const runRemoteSearch = useCallback(async (q: string) => {
     const generation = requestGenerationRef.current + 1;
     requestGenerationRef.current = generation;
 
     if (q.trim().length < 2) {
-      setRemoteHits([]);
-      setTaskHits([]);
-      setCalendarHits([]);
-      setProjectHits([]);
-      setInboxHits([]);
-      setKnowledgeHits([]);
+      clearRemoteResults();
       setSearching(false);
       return;
     }
@@ -126,7 +120,6 @@ export function SearchOverlay({
       const shouldSearch = (candidate: SearchScope) => scope === "all" || scope === candidate;
       const [sessionResult, taskResult, calendarResult, collaborationResult, knowledgeResult] = await Promise.allSettled([
         shouldSearch("sessions") ? sessionSearch(q.trim(), undefined, 30) : Promise.resolve<SearchHit[]>([]),
-         
         shouldSearch("tasks") && currentSessionId ? tasksListForSession(currentSessionId) : Promise.resolve<SessionTask[]>([]),
         shouldSearch("calendar") ? calendarList() : Promise.resolve<CalendarEvent[]>([]),
         scope === "all" ? collaborationSnapshot() : Promise.resolve<Pick<CollaborationSnapshot, "inbox">>({ inbox: [] }),
@@ -150,56 +143,45 @@ export function SearchOverlay({
       setKnowledgeHits(knowledgeResult.status === "fulfilled" ? knowledgeResult.value.slice(0, 20) : []);
     } catch {
       if (requestGenerationRef.current !== generation) return;
-       
-      setRemoteHits([]);
-      setTaskHits([]);
-      setCalendarHits([]);
-      setProjectHits([]);
-      setInboxHits([]);
-      setKnowledgeHits([]);
+      clearRemoteResults();
     } finally {
       if (requestGenerationRef.current === generation) setSearching(false);
     }
-  }, [currentSessionId, projects, scope]);
+  }, [clearRemoteResults, currentSessionId, projects, scope]);
+
+  const debouncedSearch = useMemo(
+    () => debounce((q: string) => void runRemoteSearch(q), 250),
+    [runRemoteSearch],
+  );
 
   useEffect(() => {
     if (!open) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runRemoteSearch(query), 250);
+    debouncedSearch(query);
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debouncedSearch.cancel();
     };
-  }, [query, open, runRemoteSearch]);
-
-  useEffect(() => {
-    setActiveResultIndex(0);
-  }, [query, scope]);
+  }, [query, open, debouncedSearch]);
 
   useEffect(() => {
     if (!open) return;
-    setRemoteHits([]);
-    setTaskHits([]);
-    setCalendarHits([]);
-    setProjectHits([]);
-    setInboxHits([]);
-    setKnowledgeHits([]);
-  }, [scope, open]);
+    clearRemoteResults();
+  }, [scope, open, clearRemoteResults]);
 
-  const localMatches: SessionSummary[] = (() => {
+  const localMatches: SessionSummary[] = useMemo(() => {
     if (scope !== "all" && scope !== "sessions") return [];
     const q = query.trim().toLowerCase();
     if (!q) return sessions;
     return sessions.filter((s) => s.title.toLowerCase().includes(q));
-  })();
+  }, [scope, query, sessions]);
 
-  const localIds = new Set(localMatches.map((s) => s.sessionId));
-  const remoteOnly = remoteHits.filter((h) => !localIds.has(h.sessionId));
+  const localIds = useMemo(() => new Set(localMatches.map((s) => s.sessionId)), [localMatches]);
+  const remoteOnly = useMemo(() => remoteHits.filter((h) => !localIds.has(h.sessionId)), [remoteHits, localIds]);
 
   const visibleCommands = useMemo(
     () => filterPluginCommands(pluginCommands ?? [], query),
     [pluginCommands, query],
   );
-   
+
   const slashArgs = parseSlashQuery(query)?.args ?? "";
   const executeCommand = useCallback(
     (command: PluginCommandPayload) => {
@@ -209,76 +191,15 @@ export function SearchOverlay({
     [slashArgs, onClose],
   );
 
-  const searchResultId = (kind: string, id: string) =>
-    `conversation-search-result-${kind}-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
-
-  const searchResults: SearchResultAction[] = [
-     
-    ...visibleCommands.map((command) => ({
-      id: searchResultId("command", command.id),
-      select: () => executeCommand(command),
-    })),
-    ...localMatches.slice(0, 30).map((session) => ({
-      id: searchResultId("local", session.sessionId),
-      select: () => onSelect(session.sessionId, session.cwd),
-    })),
-    ...remoteOnly.map((hit) => ({
-      id: searchResultId("remote", hit.sessionId),
-      select: () => onSelect(hit.sessionId, hit.cwd),
-    })),
-    ...taskHits.map((task) => ({
-      id: searchResultId("task", task.id),
-      select: () => {
-        if (currentSessionId) onSelect(currentSessionId);
-      },
-    })),
-    ...calendarHits.map((event) => ({
-      id: searchResultId("calendar", event.id),
-      select: () => onSelectCalendar?.(),
-    })),
-    ...projectHits.map((project) => ({
-      id: searchResultId("project", project.id),
-      select: () => onSelectProject?.(project.id),
-    })),
-    ...inboxHits.map((item) => ({
-      id: searchResultId("inbox", item.id),
-      select: () => {
-        onSelectAssistant?.();
-      },
-    })),
-    ...knowledgeHits.map((entry) => ({
-      id: searchResultId("knowledge", entry.id),
-      select: () => onSelectKnowledge?.(entry.id, entry.url),
-    })),
-  ];
-
-  const activeResult = searchResults[activeResultIndex];
-  const isResultActive = (id: string) => activeResult?.id === id;
-  const resultButtonClassName = (id: string) =>
-    "conversation-search-modal__item conversation-search-modal__item--remote" +
-    (isResultActive(id) ? " conversation-search-modal__item--active" : "");
-
-  const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
-
-    let nextIndex = activeResultIndex;
-    if (event.key === "ArrowDown") nextIndex = Math.min(activeResultIndex + 1, searchResults.length - 1);
-    else if (event.key === "ArrowUp") nextIndex = Math.max(activeResultIndex - 1, 0);
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = searchResults.length - 1;
-    else if (event.key === "Enter") {
-      if (!activeResult) return;
-      event.preventDefault();
-      activeResult.select();
-      onClose();
-      return;
-    } else return;
-
-    if (searchResults.length === 0) return;
-    event.preventDefault();
-    setActiveResultIndex(nextIndex);
-    document.getElementById(searchResults[nextIndex]?.id ?? "")?.scrollIntoView({ block: "nearest" });
-  };
+  const hasAnyResults =
+    visibleCommands.length > 0 ||
+    localMatches.length > 0 ||
+    remoteOnly.length > 0 ||
+    taskHits.length > 0 ||
+    calendarHits.length > 0 ||
+    projectHits.length > 0 ||
+    inboxHits.length > 0 ||
+    knowledgeHits.length > 0;
 
   if (!open) return null;
 
@@ -291,9 +212,10 @@ export function SearchOverlay({
       className="conversation-search-modal"
       unstyledBody
     >
+      <Command shouldFilter={false} loop label="Global Search">
         <div className="conversation-search-modal__input-wrapper">
           <Search size={16} strokeWidth={1.75} className="conversation-search-modal__icon" />
-          <input
+          <Command.Input
             ref={inputRef}
             className="conversation-search-modal__input"
             placeholder={
@@ -302,14 +224,8 @@ export function SearchOverlay({
                 : "Search conversation title or content…"
             }
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            role="combobox"
+            onValueChange={setQuery}
             aria-label="Global Search"
-            aria-expanded={searchResults.length > 0}
-            aria-controls="conversation-search-results"
-            aria-activedescendant={activeResult?.id}
-            aria-autocomplete="list"
-            onKeyDown={handleInputKeyDown}
           />
           {searching && (
             <span className="conversation-search-modal__spinner" role="status" aria-label="Searching">
@@ -343,309 +259,210 @@ export function SearchOverlay({
           ))}
         </div>
 
-        <div id="conversation-search-results" className="conversation-search-modal__body">
-          {visibleCommands.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">Plugin Commands ({visibleCommands.length})</div>
-              <ul className="conversation-search-modal__list">
-                {visibleCommands.map((command) => {
-                  const id = searchResultId("command", command.id);
-                  return (
-                    <li key={command.id}>
-                      <button
-                        type="button"
-                        className={resultButtonClassName(id)}
-                        id={id}
-                        onClick={() => executeCommand(command)}
-                        title={pluginCommandLabel(command)}
-                      >
-                        <Terminal size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                        <span className="conversation-search-modal__item-title">
-                          {pluginCommandLabel(command)}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-
-          {localMatches.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">
-                Local Conversations ({localMatches.length})
-              </div>
-              <ul className="conversation-search-modal__list">
-                {localMatches.slice(0, 30).map((s) => (
-                  <li key={s.sessionId}>
-                    <button
-                      type="button"
-                      className={
-                        "conversation-search-modal__item" +
-                        (isResultActive(searchResultId("local", s.sessionId))
-                          ? " conversation-search-modal__item--active"
-                          : "")
-                      }
-                      id={searchResultId("local", s.sessionId)}
-                      onClick={() => {
-                        onSelect(s.sessionId, s.cwd);
-                        onClose();
-                      }}
-                      title={s.title}
-                    >
-                      <Clock
-                        size={14}
-                        strokeWidth={1.75}
-                        className="conversation-search-modal__item-icon"
-                      />
-                      <span className="conversation-search-modal__item-title">
-                        {s.title}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {remoteOnly.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">
-                {t("searchOverlay.remoteResults", { count: remoteOnly.length })}
-              </div>
-              <ul className="conversation-search-modal__list">
-                {remoteOnly.map((h) => (
-                  <li key={h.sessionId}>
-                    <button
-                      type="button"
-                      className={resultButtonClassName(searchResultId("remote", h.sessionId))}
-                      id={searchResultId("remote", h.sessionId)}
-                      onClick={() => {
-                        onSelect(h.sessionId, h.cwd);
-                        onClose();
-                      }}
-                      title={h.cwd ?? h.sessionId}
-                    >
-                      <FileText
-                        size={14}
-                        strokeWidth={1.75}
-                        className="conversation-search-modal__item-icon"
-                      />
-                      <div className="conversation-search-modal__item-body">
-                        <div className="conversation-search-modal__item-title">
-                          {h.title || h.sessionId.slice(0, 8)}
-                        </div>
-                        {h.snippet && (
-                          <div
-                            className="conversation-search-modal__item-snippet"
-                             
-                            dangerouslySetInnerHTML={{ __html: escapeHtml(h.snippet) }}
-                          />
-                        )}
-                        {h.cwd && (
-                          <div className="conversation-search-modal__item-cwd">
-                            {h.cwd}
-                          </div>
-                        )}
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {taskHits.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">Current Session Tasks ({taskHits.length})</div>
-              <ul className="conversation-search-modal__list">
-                {taskHits.map((task) => (
-                  <li key={task.id}>
-                    <button
-                      type="button"
-                      className={resultButtonClassName(searchResultId("task", task.id))}
-                      id={searchResultId("task", task.id)}
-                      onClick={() => {
-                        if (currentSessionId) onSelect(currentSessionId);
-                        onClose();
-                      }}
-                      title={task.content}
-                    >
-                      <ListTodo size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                      <div className="conversation-search-modal__item-body">
-                        <div className="conversation-search-modal__item-title">{task.content}</div>
-                        <div className="conversation-search-modal__item-cwd">Task · {task.status}</div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {calendarHits.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">Calendar ({calendarHits.length})</div>
-              <ul className="conversation-search-modal__list">
-                {calendarHits.map((event) => (
-                  <li key={event.id}>
-                    <button
-                      type="button"
-                      className={resultButtonClassName(searchResultId("calendar", event.id))}
-                      id={searchResultId("calendar", event.id)}
-                      onClick={() => {
-                        onSelectCalendar?.();
-                        onClose();
-                      }}
-                      title={event.title}
-                    >
-                      <CalendarDays size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                      <div className="conversation-search-modal__item-body">
-                        <div className="conversation-search-modal__item-title">{event.title}</div>
-                        <div className="conversation-search-modal__item-snippet">{formatEventDate(event.start)} · {event.location || event.roomId}</div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {projectHits.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">{t("searchOverlay.projectsAndAssets", { count: projectHits.length })}</div>
-              <ul className="conversation-search-modal__list">
-                {projectHits.map((project) => (
-                  <li key={project.id}>
-                    <button
-                      type="button"
-                      className={resultButtonClassName(searchResultId("project", project.id))}
-                      id={searchResultId("project", project.id)}
-                      onClick={() => {
-                        onSelectProject?.(project.id);
-                        onClose();
-                      }}
-                      title={project.name}
-                    >
-                      <FolderKanban size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                      <div className="conversation-search-modal__item-body">
-                        <div className="conversation-search-modal__item-title">{project.name}</div>
-                        <div className="conversation-search-modal__item-snippet">
-                          Project · {project.assets.length} assets · {project.tasks.length} tasks{project.tags?.length ? ` · Tags: ${project.tags.join(", ")}` : ""}
-                        </div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {inboxHits.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">Assistant Inbox ({inboxHits.length})</div>
-              <ul className="conversation-search-modal__list">
-                {inboxHits.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={resultButtonClassName(searchResultId("inbox", item.id))}
-                      id={searchResultId("inbox", item.id)}
-                      onClick={() => {
-                        onClose();
-                      }}
-                      title={item.title}
-                    >
-                      <Inbox size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                      <div className="conversation-search-modal__item-body">
-                        <div className="conversation-search-modal__item-title">{item.title}</div>
-                        <div className="conversation-search-modal__item-snippet">{item.summary}</div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {knowledgeHits.length > 0 && (
-            <>
-              <div className="conversation-search-modal__count">Knowledge Base Documents ({knowledgeHits.length})</div>
-              <ul className="conversation-search-modal__list">
-                {knowledgeHits.map((entry) => (
-                  <li key={`${entry.source ?? "kb"}:${entry.id}`}>
-                    <button
-                      type="button"
-                      className={resultButtonClassName(searchResultId("knowledge", entry.id))}
-                      id={searchResultId("knowledge", entry.id)}
-                      onClick={() => {
-                        onSelectKnowledge?.(entry.id, entry.url);
-                        onClose();
-                      }}
-                      title={entry.url ?? entry.title}
-                    >
-                      <FileText size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                      <div className="conversation-search-modal__item-body">
-                        <div className="conversation-search-modal__item-title">{entry.title}</div>
-                        <div className="conversation-search-modal__item-snippet">{entry.snippet || entry.source || "Knowledge Base"}</div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {!searching &&
-            localMatches.length === 0 &&
-            remoteOnly.length === 0 &&
-            taskHits.length === 0 &&
-            calendarHits.length === 0 &&
-            projectHits.length === 0 &&
-            inboxHits.length === 0 &&
-            knowledgeHits.length === 0 &&
-            query.trim().length > 0 && (
-              <div className="conversation-search-modal__empty">
-                No matching workspace content found
-              </div>
-            )}
-          {!searching &&
-            localMatches.length === 0 &&
-            remoteOnly.length === 0 &&
-            taskHits.length === 0 &&
-            calendarHits.length === 0 &&
-            projectHits.length === 0 &&
-            inboxHits.length === 0 &&
-            knowledgeHits.length === 0 &&
-            query.trim().length === 0 && (
-              <div className="conversation-search-modal__count">
-                Type keywords to search conversations, tasks, calendar, projects, and knowledge base
-              </div>
-            )}
-          {searching &&
-            localMatches.length === 0 &&
-            remoteOnly.length === 0 &&
-            taskHits.length === 0 &&
-            calendarHits.length === 0 &&
-            projectHits.length === 0 &&
-            inboxHits.length === 0 &&
-            knowledgeHits.length === 0 && (
+        <Command.List id="conversation-search-results" className="conversation-search-modal__body" label="Search results">
+          {searching && !hasAnyResults && (
+            <Command.Loading>
               <div style={{ padding: "8px 16px" }} role="status" aria-busy="true" aria-label="Searching">
                 <Skeleton count={5} height={36} borderRadius={8} />
               </div>
-            )}
-        </div>
+            </Command.Loading>
+          )}
+
+          {visibleCommands.length > 0 && (
+            <Command.Group heading={`Plugin Commands (${visibleCommands.length})`} className="conversation-search-modal__group">
+              {visibleCommands.map((command) => (
+                <Command.Item
+                  key={command.id}
+                  value={`command:${command.id}:${pluginCommandLabel(command)}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => executeCommand(command)}
+                >
+                  <Terminal size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <span className="conversation-search-modal__item-title">
+                    {pluginCommandLabel(command)}
+                  </span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {localMatches.length > 0 && (
+            <Command.Group heading={`Local Conversations (${localMatches.length})`} className="conversation-search-modal__group">
+              {localMatches.slice(0, 30).map((s) => (
+                <Command.Item
+                  key={s.sessionId}
+                  value={`local:${s.sessionId}:${s.title}`}
+                  className="conversation-search-modal__item"
+                  onSelect={() => {
+                    onSelect(s.sessionId, s.cwd);
+                    onClose();
+                  }}
+                >
+                  <Clock size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <span className="conversation-search-modal__item-title">{s.title}</span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {remoteOnly.length > 0 && (
+            <Command.Group heading={t("searchOverlay.remoteResults", { count: remoteOnly.length })} className="conversation-search-modal__group">
+              {remoteOnly.map((h) => (
+                <Command.Item
+                  key={h.sessionId}
+                  value={`remote:${h.sessionId}:${h.title}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => {
+                    onSelect(h.sessionId, h.cwd);
+                    onClose();
+                  }}
+                >
+                  <FileText size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <div className="conversation-search-modal__item-body">
+                    <div className="conversation-search-modal__item-title">
+                      {h.title || h.sessionId.slice(0, 8)}
+                    </div>
+                    {h.snippet && (
+                      <div className="conversation-search-modal__item-snippet">{h.snippet}</div>
+                    )}
+                    {h.cwd && (
+                      <div className="conversation-search-modal__item-cwd">{h.cwd}</div>
+                    )}
+                  </div>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {taskHits.length > 0 && (
+            <Command.Group heading={`Current Session Tasks (${taskHits.length})`} className="conversation-search-modal__group">
+              {taskHits.map((task) => (
+                <Command.Item
+                  key={task.id}
+                  value={`task:${task.id}:${task.content}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => {
+                    if (currentSessionId) onSelect(currentSessionId);
+                    onClose();
+                  }}
+                >
+                  <ListTodo size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <div className="conversation-search-modal__item-body">
+                    <div className="conversation-search-modal__item-title">{task.content}</div>
+                    <div className="conversation-search-modal__item-cwd">Task · {task.status}</div>
+                  </div>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {calendarHits.length > 0 && (
+            <Command.Group heading={`Calendar (${calendarHits.length})`} className="conversation-search-modal__group">
+              {calendarHits.map((event) => (
+                <Command.Item
+                  key={event.id}
+                  value={`calendar:${event.id}:${event.title}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => {
+                    onSelectCalendar?.();
+                    onClose();
+                  }}
+                >
+                  <CalendarDays size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <div className="conversation-search-modal__item-body">
+                    <div className="conversation-search-modal__item-title">{event.title}</div>
+                    <div className="conversation-search-modal__item-snippet">
+                      {formatEventDate(event.start)} · {event.location || event.roomId}
+                    </div>
+                  </div>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {projectHits.length > 0 && (
+            <Command.Group heading={t("searchOverlay.projectsAndAssets", { count: projectHits.length })} className="conversation-search-modal__group">
+              {projectHits.map((project) => (
+                <Command.Item
+                  key={project.id}
+                  value={`project:${project.id}:${project.name}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => {
+                    onSelectProject?.(project.id);
+                    onClose();
+                  }}
+                >
+                  <FolderKanban size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <div className="conversation-search-modal__item-body">
+                    <div className="conversation-search-modal__item-title">{project.name}</div>
+                    <div className="conversation-search-modal__item-snippet">
+                      Project · {project.assets.length} assets · {project.tasks.length} tasks
+                      {project.tags?.length ? ` · Tags: ${project.tags.join(", ")}` : ""}
+                    </div>
+                  </div>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {inboxHits.length > 0 && (
+            <Command.Group heading={`Assistant Inbox (${inboxHits.length})`} className="conversation-search-modal__group">
+              {inboxHits.map((item) => (
+                <Command.Item
+                  key={item.id}
+                  value={`inbox:${item.id}:${item.title}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => onClose()}
+                >
+                  <Inbox size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <div className="conversation-search-modal__item-body">
+                    <div className="conversation-search-modal__item-title">{item.title}</div>
+                    <div className="conversation-search-modal__item-snippet">{item.summary}</div>
+                  </div>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {knowledgeHits.length > 0 && (
+            <Command.Group heading={`Knowledge Base Documents (${knowledgeHits.length})`} className="conversation-search-modal__group">
+              {knowledgeHits.map((entry) => (
+                <Command.Item
+                  key={`${entry.source ?? "kb"}:${entry.id}`}
+                  value={`kb:${entry.id}:${entry.title}`}
+                  className="conversation-search-modal__item conversation-search-modal__item--remote"
+                  onSelect={() => {
+                    onSelectKnowledge?.(entry.id, entry.url);
+                    onClose();
+                  }}
+                >
+                  <FileText size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
+                  <div className="conversation-search-modal__item-body">
+                    <div className="conversation-search-modal__item-title">{entry.title}</div>
+                    <div className="conversation-search-modal__item-snippet">
+                      {entry.snippet || entry.source || "Knowledge Base"}
+                    </div>
+                  </div>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {!searching && !hasAnyResults && query.trim().length > 0 && (
+            <Command.Empty className="conversation-search-modal__empty">
+              No matching workspace content found
+            </Command.Empty>
+          )}
+
+          {!searching && !hasAnyResults && query.trim().length === 0 && (
+            <div className="conversation-search-modal__count">
+              Type keywords to search conversations, tasks, calendar, projects, and knowledge base
+            </div>
+          )}
+        </Command.List>
+      </Command>
     </Modal>
   );
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function searchable(value: string, query: string): boolean {
@@ -653,5 +470,7 @@ function searchable(value: string, query: string): boolean {
 }
 
 function formatEventDate(value: string): string {
-  return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return format(date, "MMM d, HH:mm");
 }

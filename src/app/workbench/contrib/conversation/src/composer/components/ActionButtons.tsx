@@ -4,10 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ArrowUp, Plus, Square } from "lucide-react";
+import { Spinner } from "@app/ui-primitives";
 
 export interface ActionButtonsProps {
    
   streaming: boolean;
+
+  sending?: boolean;
+
+  stopping?: boolean;
    
   apiReady: boolean;
    
@@ -33,6 +38,8 @@ export interface ActionButtonsProps {
 export function ActionButtons(props: ActionButtonsProps) {
   const {
     streaming,
+    sending = false,
+    stopping = false,
     apiReady,
     disabled,
     text,
@@ -68,17 +75,34 @@ export function ActionButtons(props: ActionButtonsProps) {
             e.stopPropagation();
             onCancel();
           }}
-
-          disabled={false}
-          aria-label="Stop generating"
-          title="Stop generating (interrupt if the assistant is unresponsive)"
+          disabled={stopping}
+          aria-label={stopping ? "Stopping generation" : "Stop generating"}
+          title={stopping ? "Stopping…" : "Stop generating (interrupt if the assistant is unresponsive)"}
+          data-testid="composer-stop-button"
         >
-          <Square size={12} strokeWidth={2.5} aria-hidden="true" />
+          {stopping ? (
+            <Spinner size={13} label="Stopping" />
+          ) : (
+            <Square size={12} strokeWidth={2.5} aria-hidden="true" />
+          )}
         </button>
       </>
     );
   }
   void listening;
+  if (sending) {
+    return (
+      <button
+        className="wb-composer__send"
+        disabled
+        aria-label="Sending"
+        title="Sending…"
+        data-testid="composer-sending-spinner"
+      >
+        <Spinner size={14} label="Sending" />
+      </button>
+    );
+  }
   const hasContent =
     text.trim() !== "" || attachmentCount > 0 || imageCount > 0 || hasSceneTag;
   if (!hasContent) {

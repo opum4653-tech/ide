@@ -24,6 +24,8 @@ export interface BrainCompletionRequest {
   userPrompt: string;
   role?: ModelRoutingRole;
   modelSpec?: string;
+  reasoningEffort?: "minimal" | "low" | "medium" | "high";
+  timeoutMs?: number;
   signal?: AbortSignal;
 }
 
@@ -47,9 +49,10 @@ export function createPiModelInvoker(deps: {
       throw new Error("Brain model completion unavailable: ModelRuntime is not initialized.");
     }
     const fallback = deps.getFallbackModel?.();
+    const effectiveRole = request.role ?? "fast";
     const model = request.modelSpec
       ? await resolveConfiguredModel(runtime, request.modelSpec, "balanced", fallback)
-      : await resolveRoleModel(runtime, request.role ?? "fast", fallback);
+      : await resolveRoleModel(runtime, effectiveRole, fallback);
 
     if (!model) {
       throw new Error("Brain model completion unavailable: no configured model resolved.");
@@ -73,9 +76,16 @@ export function createPiModelInvoker(deps: {
       beforeTokens,
     });
 
+    const timeoutMs = request.timeoutMs ?? (effectiveRole === "fast" ? 45_000 : 120_000);
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const effectiveSignal = request.signal
+      ? AbortSignal.any([request.signal, timeoutSignal])
+      : timeoutSignal;
+
     let succeeded = false;
     let afterTokens: SessionTokenTotals = beforeTokens;
     try {
+      const reasoningOpt = request.reasoningEffort ?? (effectiveRole === "fast" ? "minimal" : undefined);
       const response = await runtime.completeSimple(
         model,
         {
@@ -88,7 +98,10 @@ export function createPiModelInvoker(deps: {
             },
           ],
         },
-        { signal: request.signal },
+        {
+          signal: effectiveSignal,
+          ...(reasoningOpt ? { reasoning: reasoningOpt } : {}),
+        },
       );
 
       const u = (response as { usage?: { input?: number; output?: number; totalTokens?: number } }).usage;

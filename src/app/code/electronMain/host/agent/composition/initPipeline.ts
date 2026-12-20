@@ -10,7 +10,7 @@ import type { AgentHostState } from "../mainAgent/core/stateShape";
 import { initBrainHost, isPlaceholderTitleName } from "../brain";
 import { getSessionRunCoordinator } from "../brain/controller/doorbellCoordinator";
 import { invalidateSessionsCache } from "../mainAgent/core/cache";
-import { bindBrainGoalSync } from "./wireDshServices";
+import { clearPendingBrainContinuation } from "./pendingContinuation";
 import type { InstallHostModuleDeps, InstallHostModuleDepsWithDomains, InstallHostModuleDomainInput } from "./installHostModules";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
 import type { PluginStateStore } from "@app/plugin-host";
@@ -38,7 +38,6 @@ export interface InitPipelineDeps {
   refreshPiExtensions: () => void;
   createJobsRegistry: (deps: { state: AgentHostState; emitPluginEvent: (type: string, payload: unknown) => void }) => unknown;
   wireContextServices: (deps: unknown) => void;
-  wireDshServices: (deps: unknown) => void;
   wireForwardedEvents: (deps: { state: AgentHostState; context: Context; emitRendererEvent: (channel: string, payload: unknown) => void; emitPluginEvent: (type: string, payload: unknown) => void }) => void;
   setupProfileOptions: (deps: { env: NodeJS.ProcessEnv }) => Promise<{ resolvedProfile: unknown; profileOptions: unknown }>;
   ensureDefaultPiPackages?: (deps: { profileDir: string }) => Promise<Array<{ status: string; spec?: string; error?: string }>>;
@@ -47,12 +46,6 @@ export interface InitPipelineDeps {
   initDeepSeek: (deps: unknown) => Promise<void>;
 
   initPiUserExtensions: (deps: unknown) => Promise<{
-    loaded: number;
-    failed: number;
-    failedIds: string[];
-  }>;
-
-  initPiDshCoreExtensions: (deps: unknown) => Promise<{
     loaded: number;
     failed: number;
     failedIds: string[];
@@ -170,14 +163,6 @@ export async function runInitPipeline(deps: InitPipelineDeps): Promise<Context> 
     appCorePlugin: deps.appCorePlugin,
     listSubagentChildren: deps.listSubagentChildren,
   });
-  deps.wireDshServices({
-    context, state: deps.state,
-    transitionDshGoal: deps.transitionDshGoal as unknown as ((
-      goal: unknown,
-      ref: { id?: string; revision?: number } | undefined,
-      phase: "active" | "paused" | "blocked" | "complete",
-    ) => unknown),
-  });
   deps.state.context = context;
   deps.wireForwardedEvents({ state: deps.state, context, emitRendererEvent: deps.emitRendererEvent, emitPluginEvent: deps.emitPluginEvent });
   const brainController = await initBrainHost({
@@ -186,12 +171,14 @@ export async function runInitPipeline(deps: InitPipelineDeps): Promise<Context> 
     dispatchFollowUp: async (sessionId, text) => {
       const coordinator = getSessionRunCoordinator();
       if (coordinator.isRunning(sessionId)) {
-        await deps.followUp(text, { sessionId });
+        // Prompt already executes inside SessionRunCoordinator; enqueue continuation
+        // without blocking inside agent_settled and without nested coordinator locks.
+        void Promise.resolve(deps.prompt(text, { sessionId })).catch(() => {
+          clearPendingBrainContinuation(sessionId);
+        });
         return;
       }
-      await coordinator.wake(sessionId, async (runSignal) => {
-        await deps.followUp(text, { sessionId, signal: runSignal });
-      });
+      await deps.prompt(text, { sessionId });
     },
     emitRendererEvent: deps.emitRendererEvent,
     shouldAutoTitleSession: (sessionId) => {
@@ -212,7 +199,6 @@ export async function runInitPipeline(deps: InitPipelineDeps): Promise<Context> 
     },
   });
   context.provide("brain", brainController);
-  bindBrainGoalSync(brainController);
   await context.start();
   console.log("[app-diag] init-pipeline stage=4 DONE");
 
@@ -267,14 +253,6 @@ export async function runInitPipeline(deps: InitPipelineDeps): Promise<Context> 
     emitPluginEvent: deps.emitPluginEvent,
   });
   console.log("[app-diag] init-pipeline stage=6.6 DONE");
-
-  console.log("[app-diag] init-pipeline stage=6.7 ENTER (initPiDshCoreExtensions)");
-  deps.state.dshCoreExtensionResult = await deps.initPiDshCoreExtensions({
-    state: deps.state, cwd: deps.cwd(),
-    emitPluginEvent: deps.emitPluginEvent,
-    dshCorePaths: [...deps.state.dshCoreExtensionPathsOverride],
-  });
-  console.log("[app-diag] init-pipeline stage=6.7 DONE");
 
   console.log("[app-diag] init-pipeline stage=7 ENTER (computeActiveAdapterIds + initSession)");
   const activeAdapterIds = deps.computeActiveAdapterIds({ state: deps.state });

@@ -4,13 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import {
   clampCanvasWidth,
   useCanvasStore,
   type CanvasTab,
 } from "@app/ui-state/canvas-store";
 import { useT } from "@app/ui-locale/client";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton, Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
 
 const CanvasSandboxFrame = lazy(() =>
   import("./CanvasSandboxFrame").then((m) => ({ default: m.CanvasSandboxFrame })),
@@ -140,36 +141,35 @@ export function CanvasPanel() {
           event.preventDefault();
         }}
       />
-      <header className="canvas-panel__tabs" role="tablist">
-        {tabs.map((tab) => (
-          <div key={tab.canvasId} className="canvas-panel__tab-wrap">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab.canvasId === active?.canvasId}
-              className={
-                "canvas-panel__tab" + (tab.canvasId === active?.canvasId ? " canvas-panel__tab--active" : "")
-              }
-              data-testid={`canvas-tab-${tab.canvasId}`}
-              title={tab.title}
-              onClick={() => setActive(tab.canvasId)}
-            >
-              <KindLabel kind={tab.kind} />
-              <span className="canvas-panel__tab-title">{tab.title || untitledLabel}</span>
-            </button>
-            <TabCloseButton tab={tab} onClose={closeTab} fallbackTitle={untitledLabel} />
-          </div>
-        ))}
-        <button
-          type="button"
-          className="canvas-panel__close"
-          aria-label={closeLabel}
-          data-testid="canvas-panel-close"
-          onClick={close}
-        >
-          ×
-        </button>
-      </header>
+      <Tabs value={active?.canvasId ?? ""} onValueChange={setActive}>
+        <TabsList className="canvas-panel__tabs">
+          {tabs.map((tab) => (
+            <div key={tab.canvasId} className="canvas-panel__tab-wrap">
+              <TabsTrigger
+                value={tab.canvasId}
+                className={
+                  "canvas-panel__tab" + (tab.canvasId === active?.canvasId ? " canvas-panel__tab--active" : "")
+                }
+                data-testid={`canvas-tab-${tab.canvasId}`}
+                title={tab.title}
+              >
+                <KindLabel kind={tab.kind} />
+                <span className="canvas-panel__tab-title">{tab.title || untitledLabel}</span>
+              </TabsTrigger>
+              <TabCloseButton tab={tab} onClose={closeTab} fallbackTitle={untitledLabel} />
+            </div>
+          ))}
+          <button
+            type="button"
+            className="canvas-panel__close"
+            aria-label={closeLabel}
+            data-testid="canvas-panel-close"
+            onClick={close}
+          >
+            <X size={14} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </TabsList>
+      </Tabs>
       <div className="canvas-panel__body">
         {active ? (
           <Suspense fallback={          <div className="canvas-panel__loading" role="status" aria-busy="true" aria-label={loadingLabel}>

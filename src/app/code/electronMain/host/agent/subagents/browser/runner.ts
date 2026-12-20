@@ -11,10 +11,16 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { randomUUID } from "node:crypto";
-import { dispatchBrowserToolAction } from "../../../../browser/ipc";
+import {
+  beginBrowserRunViaBridge,
+  collectBrowserRunTelemetryViaBridge,
+  dispatchBrowserActionViaBridge,
+  finishBrowserRunViaBridge,
+  validateBrowserUrlViaBridge,
+} from "../../../../agentSlot/workerBridge";
 import { redactText, redactUrl } from "../../../../browser/redaction";
 import { validateNavigationUrl } from "../../../../browser/security";
-import { getBrowserService, type BrowserService } from "../../../../browser/service";
+import type { BrowserService } from "../../../../browser/service";
 import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import {
@@ -159,28 +165,43 @@ export async function runBrowserSubagentTask(
     throw new Error("Browser automation is blocked by Browser Protection settings (Settings -> Browser & Network).");
   }
 
-  const service = (deps.getBrowserService ?? getBrowserService)();
-  if (!service) {
-    throw new Error("App BrowserService is not initialized in Main process");
+  const explicitService = deps.getBrowserService?.() ?? null;
+  let searchEngine = explicitService?.getSettings().searchEngine ?? "duckduckgo";
+  let runLock: { tabId: string; signal: AbortSignal } | null = null;
+  let initialUrl: string | undefined;
+
+  if (explicitService) {
+    if (request.url?.trim()) {
+      const valid = validateNavigationUrl(request.url.trim(), searchEngine);
+      if (!valid.ok) throw new Error(valid.error);
+      initialUrl = valid.url;
+    }
+    runLock = await explicitService.beginSubagentRun(`Running: ${goal.slice(0, 60)}`, initialUrl);
+  } else {
+    if (request.url?.trim()) {
+      const valid = await validateBrowserUrlViaBridge(request.url.trim());
+      if (!valid.ok) throw new Error(valid.error);
+      initialUrl = valid.url;
+    }
+    const remoteLock = await beginBrowserRunViaBridge(`Running: ${goal.slice(0, 60)}`, initialUrl);
+    searchEngine = remoteLock.searchEngine as typeof searchEngine;
+    runLock = { tabId: remoteLock.tabId, signal: new AbortController().signal };
   }
 
   const host = (deps.getHostRuntime ?? getSubagentHostRuntime)();
   const runtime = host.state.modelRuntime;
   const model = await resolveRoleModel(runtime, "browser", host.state.model);
   if (!runtime || !model) {
+    if (explicitService) {
+      explicitService.finishSubagentRun(false);
+    } else {
+      await finishBrowserRunViaBridge(false).catch(() => {});
+    }
     throw new Error("Browser Sub-Agent requires an active AI model configured in the Main Agent.");
   }
 
-  let initialUrl: string | undefined;
-  if (request.url?.trim()) {
-    const valid = validateNavigationUrl(request.url.trim(), service.getSettings().searchEngine);
-    if (!valid.ok) throw new Error(valid.error);
-    initialUrl = valid.url;
-  }
-
-  const runLock = await service.beginSubagentRun(`Running: ${goal.slice(0, 60)}`, initialUrl);
   const combined = combineSubagentAbortSignals(signal, runLock.signal);
-  const dispatcher = deps.dispatcher ?? dispatchBrowserToolAction;
+  const dispatcher = deps.dispatcher ?? dispatchBrowserActionViaBridge;
   const cwd = host.state.cwd ?? defaultAgentWorkspaceDir();
   const parentSessionId = host.state.session?.sessionId ?? "";
   const parentThinking = (host.state.session as unknown as { thinkingLevel?: unknown } | undefined)?.thinkingLevel;
@@ -318,21 +339,29 @@ export async function runBrowserSubagentTask(
       }
     }
 
-    const tab = service.getTab(runLock.tabId);
-    const consoleErrors = service.cdp
-      .getConsole(runLock.tabId)
-      .filter((c) => c.level === "error")
-      .slice(-15)
-      .map((c) => ({ text: c.text, source: c.source, line: c.line }));
-    const pageErrors = service.cdp
-      .getPageErrors(runLock.tabId)
-      .slice(-15)
-      .map((p) => ({ message: p.message, url: p.url, line: p.line }));
-    const failedRequests = service.cdp
-      .getNetwork(runLock.tabId)
-      .filter((n) => Boolean(n.failedReason) || (typeof n.status === "number" && n.status >= 400))
-      .slice(-15)
-      .map((n) => ({ method: n.method, url: n.url, status: n.status, failedReason: n.failedReason }));
+    const telemetry = explicitService
+      ? (() => {
+          const tab = explicitService.getTab(runLock.tabId);
+          return {
+            url: redactUrl(tab?.view.webContents.getURL() || tab?.state.url || "about:blank"),
+            title: tab?.state.title || "",
+            consoleErrors: explicitService.cdp
+              .getConsole(runLock.tabId)
+              .filter((c) => c.level === "error")
+              .slice(-15)
+              .map((c) => ({ text: c.text, source: c.source, line: c.line })),
+            pageErrors: explicitService.cdp
+              .getPageErrors(runLock.tabId)
+              .slice(-15)
+              .map((p) => ({ message: p.message, url: p.url, line: p.line })),
+            failedRequests: explicitService.cdp
+              .getNetwork(runLock.tabId)
+              .filter((n) => Boolean(n.failedReason) || (typeof n.status === "number" && n.status >= 400))
+              .slice(-15)
+              .map((n) => ({ method: n.method, url: n.url, status: n.status, failedReason: n.failedReason })),
+          };
+        })()
+      : await collectBrowserRunTelemetryViaBridge(runLock.tabId);
 
     const answer = streamedAnswer.trim() || assistantTextFromSession(childSession).trim();
     const aborted = combined.signal.aborted;
@@ -342,21 +371,27 @@ export async function runBrowserSubagentTask(
       ok,
       goal,
       tabId: runLock.tabId,
-      url: redactUrl(tab?.view.webContents.getURL() || tab?.state.url || "about:blank"),
-      title: tab?.state.title || "",
+      url: telemetry.url,
+      title: telemetry.title,
       summary: redactText(answer || (aborted ? "Browser Sub-Agent stopped by user." : "Browser task finished."), 4_000),
       ...(thinkingBuffer.trim() ? { reasoningExcerpt: redactText(thinkingBuffer.trim(), 1_200) } : {}),
       steps: steps.slice(-25),
-      consoleErrors,
-      pageErrors,
-      failedRequests,
+      consoleErrors: telemetry.consoleErrors,
+      pageErrors: telemetry.pageErrors,
+      failedRequests: telemetry.failedRequests,
       ...(auditSummary ? { auditSummary } : {}),
       ...(screenshotPath ? { screenshotPath } : {}),
       ...(aborted ? { aborted: true } : {}),
     };
   } finally {
     combined.dispose();
-    await finalizeChildAgentSession(childSession, () => service.finishSubagentRun(ok));
+    await finalizeChildAgentSession(childSession, () => {
+      if (explicitService) {
+        explicitService.finishSubagentRun(ok);
+      } else {
+        void finishBrowserRunViaBridge(ok).catch(() => {});
+      }
+    });
     emitSubagentLifecycle(host.emitRendererEvent, {
       sessionId: parentSessionId,
       phase: "finished",

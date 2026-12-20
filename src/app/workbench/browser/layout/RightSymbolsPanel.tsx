@@ -3,10 +3,14 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import debounce from "lodash/debounce";
+import path from "path-browserify";
 import { RefreshCw, Search } from "lucide-react";
 import { invoke } from "@app/platform/electron-api";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useSessionStore } from "@app/ui-state/session-store";
 
 interface SymbolEntry {
   file: string;
@@ -22,6 +26,8 @@ export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
   const [symbols, setSymbols] = useState<SymbolEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const openFile = useWorkspaceTabsStore((s) => s.openFile);
+  const fsVersion = useLiveStatusStore((s) => s.fsVersion);
+  const artifactVersion = useSessionStore((s) => s.artifactVersion);
 
   const loadSymbols = useCallback(async () => {
     if (!cwd) {
@@ -32,7 +38,7 @@ export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
     try {
       const res = await invoke<{ symbols?: SymbolEntry[] }>("repomap:symbols", {
         cwd,
-        query,
+        query: query.trim() || undefined,
         limit: 120,
       });
       setSymbols(res?.symbols ?? []);
@@ -43,10 +49,12 @@ export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
     }
   }, [cwd, query]);
 
+  const debouncedLoad = useMemo(() => debounce(() => { void loadSymbols(); }, 180), [loadSymbols]);
+
   useEffect(() => {
-    const id = window.setTimeout(() => void loadSymbols(), 180);
-    return () => window.clearTimeout(id);
-  }, [loadSymbols]);
+    debouncedLoad();
+    return () => debouncedLoad.cancel();
+  }, [debouncedLoad, fsVersion, artifactVersion]);
 
   if (!cwd) {
     return (
@@ -97,7 +105,7 @@ export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
                 <span className="right-symbol-kind">{sym.kind}</span>
                 <span className="right-symbol-name">{sym.name}</span>
                 <span className="right-symbol-loc">
-                  {sym.file.split(/[\\/]/).pop()}:{sym.line}
+                  {path.basename(sym.file.replace(/\\/g, "/"))}:{sym.line}
                 </span>
               </button>
             </li>

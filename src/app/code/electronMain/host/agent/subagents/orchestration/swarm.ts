@@ -11,7 +11,7 @@ import { product } from "@app/product";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { runGitCommand } from "../../tools/git/exec";
 import { pruneWorktreesByPolicy } from "../../tools/git/worktrees";
-import { isWithinRoot } from "../../tools/fs/paths";
+import { isWithinRoot, resolveActiveCwd } from "../../tools/fs/paths";
 import { runToolchainCommand } from "../../tools/toolchain/exec";
 import { registerGuardedTool } from "../../tools/toolSafety";
 
@@ -315,11 +315,12 @@ export function registerWorktreeSwarmTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["workers"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const rawWorkers = Array.isArray(params.workers) ? (params.workers as WorktreeWorkerTask[]) : [];
       if (rawWorkers.length === 0) throw new Error("At least one worker entry is required.");
       const cleanup = Boolean(params.cleanup);
-      const results = await runIsolatedWorktreeWorkers(baseCwd, rawWorkers, cleanup);
+      const results = await runIsolatedWorktreeWorkers(activeCwd, rawWorkers, cleanup);
       const allOk = results.every((r) => r.ok);
       return {
         content: [{ type: "text", text: JSON.stringify({ ok: allOk, workers: results }, null, 2) }],
@@ -344,9 +345,10 @@ export function registerWorktreeSwarmTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["branches"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const branches = Array.isArray(params.branches) ? params.branches.map(String) : [];
-      const result = await verifyAndMergeWorktreeBranches(baseCwd, branches, {
+      const result = await verifyAndMergeWorktreeBranches(activeCwd, branches, {
         dryRun: Boolean(params.dryRun),
         verifyCmd: typeof params.verifyCmd === "string" ? params.verifyCmd : undefined,
         deleteBranchesOnMerge: Boolean(params.deleteBranchesOnMerge),

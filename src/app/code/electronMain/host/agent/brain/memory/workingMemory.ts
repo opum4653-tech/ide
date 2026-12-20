@@ -13,6 +13,16 @@ import { getWindowCoherenceBus, runWithRevisionCasRetry } from "./windowCoherenc
 
 const WORKING_MEMORY_SLOT = "workingMemory";
 const MAX_NOTES = 20;
+const MAX_EXPLORED = 60;
+const MAX_CONTINUITY = 12;
+
+function mergeUniqueBounded(
+  base: readonly string[] | undefined,
+  incoming: readonly string[] | undefined,
+  maxLen: number,
+): string[] {
+  return [...new Set([...(base ?? []), ...(incoming ?? [])])].slice(-maxLen);
+}
 
 function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
@@ -25,6 +35,10 @@ function sameRecords(a: unknown, b: unknown): boolean {
 export function emptyWorkingMemory(): BrainWorkingMemory {
   return {
     editedFiles: [],
+    exploredFiles: [],
+    discoveries: [],
+    decisions: [],
+    completedWork: [],
     recentVerifications: [],
     recentFailures: [],
     notes: [],
@@ -61,6 +75,10 @@ export class WorkingMemoryManager {
       const mergedFiles = patch.editedFiles
         ? [...new Set([...current.editedFiles, ...patch.editedFiles])].slice(-30)
         : current.editedFiles;
+      const mergedExplored = mergeUniqueBounded(current.exploredFiles, patch.exploredFiles, MAX_EXPLORED);
+      const mergedDiscoveries = mergeUniqueBounded(current.discoveries, patch.discoveries, MAX_CONTINUITY);
+      const mergedDecisions = mergeUniqueBounded(current.decisions, patch.decisions, MAX_CONTINUITY);
+      const mergedCompleted = mergeUniqueBounded(current.completedWork, patch.completedWork, MAX_CONTINUITY);
 
       const next: BrainWorkingMemory = {
         ...(patch.projectOverview !== undefined
@@ -74,6 +92,10 @@ export class WorkingMemoryManager {
             ? { activeFocus: current.activeFocus }
             : {}),
         editedFiles: mergedFiles,
+        ...(mergedExplored.length > 0 ? { exploredFiles: mergedExplored } : {}),
+        ...(mergedDiscoveries.length > 0 ? { discoveries: mergedDiscoveries } : {}),
+        ...(mergedDecisions.length > 0 ? { decisions: mergedDecisions } : {}),
+        ...(mergedCompleted.length > 0 ? { completedWork: mergedCompleted } : {}),
         recentVerifications: patch.recentVerifications ?? current.recentVerifications,
         recentFailures: patch.recentFailures ?? current.recentFailures,
         notes: patch.notes ?? notes,
@@ -88,15 +110,21 @@ export class WorkingMemoryManager {
     const live = getWorkingMemorySnapshot(cwd);
     const current = this.get(threadId);
     const mergedFiles = [...new Set([...current.editedFiles, ...live.editedFiles])].slice(-30);
+    const mergedExplored = mergeUniqueBounded(current.exploredFiles, live.exploredFiles, MAX_EXPLORED);
+    const mergedDiscoveries = mergeUniqueBounded(current.discoveries, live.discoveries, MAX_CONTINUITY);
+    const mergedDecisions = mergeUniqueBounded(current.decisions, live.decisions, MAX_CONTINUITY);
+    const mergedCompleted = mergeUniqueBounded(current.completedWork, live.completedWork, MAX_CONTINUITY);
     const nextVerifications = live.verifications.length > 0 ? live.verifications : current.recentVerifications;
     const nextFailures = live.recentFailures.length > 0 ? live.recentFailures : current.recentFailures;
+    const nextFocus = live.activeFocus ?? current.activeFocus;
 
-    // `update` opens a synchronous write transaction (and publishes a coherence
-    // event) on every call. When the workspace tracker produced no new information,
-    // the merge below is an identity, so persisting it would be redundant work on
-    // the main process. Detect that no-op and skip the write entirely.
     if (
       sameStringArray(current.editedFiles, mergedFiles) &&
+      sameStringArray(current.exploredFiles ?? [], mergedExplored) &&
+      sameStringArray(current.discoveries ?? [], mergedDiscoveries) &&
+      sameStringArray(current.decisions ?? [], mergedDecisions) &&
+      sameStringArray(current.completedWork ?? [], mergedCompleted) &&
+      current.activeFocus === nextFocus &&
       sameRecords(current.recentVerifications, nextVerifications) &&
       sameRecords(current.recentFailures, nextFailures)
     ) {
@@ -104,7 +132,12 @@ export class WorkingMemoryManager {
     }
 
     return this.update(threadId, {
+      ...(nextFocus !== undefined ? { activeFocus: nextFocus } : {}),
       editedFiles: mergedFiles,
+      exploredFiles: mergedExplored,
+      discoveries: mergedDiscoveries,
+      decisions: mergedDecisions,
+      completedWork: mergedCompleted,
       recentVerifications: nextVerifications,
       recentFailures: nextFailures,
     });
@@ -118,9 +151,25 @@ export class WorkingMemoryManager {
     if (mem.editedFiles.length > 0) {
       lines.push(`editedFiles: ${mem.editedFiles.slice(-15).join(", ")}`);
     }
+    if (mem.exploredFiles && mem.exploredFiles.length > 0) {
+      lines.push(`exploredFiles (avoid re-reading unchanged): ${mem.exploredFiles.slice(-25).join(", ")}`);
+    }
+    if (mem.discoveries && mem.discoveries.length > 0) {
+      lines.push(`discoveries: ${mem.discoveries.slice(-8).join(" | ")}`);
+    }
+    if (mem.decisions && mem.decisions.length > 0) {
+      lines.push(`decisions: ${mem.decisions.slice(-6).join(" | ")}`);
+    }
+    if (mem.completedWork && mem.completedWork.length > 0) {
+      lines.push(`completedWork: ${mem.completedWork.slice(-8).join(" | ")}`);
+    }
     if (mem.recentVerifications.length > 0) {
       const last = mem.recentVerifications[mem.recentVerifications.length - 1]!;
       lines.push(`lastVerification: ${last.tool} -> ${last.ok ? "PASS" : "FAIL"}`);
+    }
+    if (mem.recentFailures.length > 0) {
+      const lastErr = mem.recentFailures[mem.recentFailures.length - 1]!;
+      lines.push(`recentFailure: ${lastErr.tool}: ${lastErr.summary}`);
     }
     if (mem.notes.length > 0) {
       lines.push("notes:");

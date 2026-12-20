@@ -69,6 +69,7 @@ export type MarkdownConfig = {
   }) => boolean | void;
   onDownloadMermaid?: (svg: string, code: string) => void;
   onPreviewMermaid?: (svg: string, code: string) => void;
+  resolveArtifactHtml?: (src: string) => Promise<string | null>;
   expandThreshold?: number;
 };
 
@@ -76,6 +77,8 @@ export type MarkdownProps = {
   children: string;
    
   complete?: boolean;
+  /** Render as a standalone GitHub-style Markdown document (enables raw sanitized HTML, heading slugs, and GFM line-wrapping). */
+  documentMode?: boolean;
   markdownTheme?: MarkdownTheme;
   config?: MarkdownConfig;
    

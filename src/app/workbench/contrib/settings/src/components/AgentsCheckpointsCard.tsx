@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Select } from "@app/ui-primitives";
+import { Select, Switch } from "@app/ui-primitives";
 import type { AgentRuntimeConfig, AgentRuntimeConfigPatch } from "@app/ui-contract/pi-client";
 
 interface AgentsCheckpointsCardProps {
@@ -55,16 +55,11 @@ export function AgentsCheckpointsCard({ config, onUpdateConfig }: AgentsCheckpoi
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.autoVerifyTypes}
+            <Switch
+              checked={config.autoVerifyTypes}
               aria-label="Verify TypeScript Diagnostics Automatically"
-              className={"settings-switch" + (config.autoVerifyTypes ? " settings-switch--on" : "")}
-              onClick={() => onUpdateConfig({ autoVerifyTypes: !config.autoVerifyTypes })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => onUpdateConfig({ autoVerifyTypes: checked })}
+            />
           </div>
         </div>
 
@@ -76,16 +71,11 @@ export function AgentsCheckpointsCard({ config, onUpdateConfig }: AgentsCheckpoi
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.autoVerifyTests}
+            <Switch
+              checked={config.autoVerifyTests}
               aria-label="Run Targeted Unit Tests on Edit"
-              className={"settings-switch" + (config.autoVerifyTests ? " settings-switch--on" : "")}
-              onClick={() => onUpdateConfig({ autoVerifyTests: !config.autoVerifyTests })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => onUpdateConfig({ autoVerifyTests: checked })}
+            />
           </div>
         </div>
 
@@ -97,16 +87,11 @@ export function AgentsCheckpointsCard({ config, onUpdateConfig }: AgentsCheckpoi
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.autoVerifyLint}
+            <Switch
+              checked={config.autoVerifyLint}
               aria-label="Run Lint Gate on Modified Files"
-              className={"settings-switch" + (config.autoVerifyLint ? " settings-switch--on" : "")}
-              onClick={() => onUpdateConfig({ autoVerifyLint: !config.autoVerifyLint })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => onUpdateConfig({ autoVerifyLint: checked })}
+            />
           </div>
         </div>
 

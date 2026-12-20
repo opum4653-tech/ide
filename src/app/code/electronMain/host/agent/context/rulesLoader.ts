@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import matter from "gray-matter";
 import { minimatch } from "minimatch";
 import { parseFrontmatter, stripFrontmatter } from "@earendil-works/pi-coding-agent";
 import { product } from "@app/product";
@@ -55,23 +56,17 @@ function parseRuleFrontmatter(raw: string): { globs: string[]; keywords: string[
     const keywords = normalizeGlobsField(parsed.frontmatter.keywords ?? parsed.frontmatter.triggers);
     return { globs, keywords, body: parsed.body.trim() };
   } catch {
-    const fmMatch = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/.exec(raw);
-    if (!fmMatch) {
+    try {
+      const fallback = matter(raw);
+      const data = fallback.data as Record<string, unknown>;
+      return {
+        globs: normalizeGlobsField(data.globs ?? data.glob ?? data.paths),
+        keywords: normalizeGlobsField(data.keywords ?? data.triggers),
+        body: fallback.content.trim(),
+      };
+    } catch {
       return { globs: [], keywords: [], body: stripFrontmatter(raw).trim() || raw.trim() };
     }
-    const globs: string[] = [];
-    const keywords: string[] = [];
-    for (const line of (fmMatch[1] ?? "").split(/\r?\n/)) {
-      const gMatch = /^\s*(?:globs?|paths?)\s*:\s*(.+)$/.exec(line);
-      if (gMatch) {
-        globs.push(...normalizeGlobTokens(gMatch[1]!));
-      }
-      const kMatch = /^\s*(?:keywords?|triggers?)\s*:\s*(.+)$/.exec(line);
-      if (kMatch) {
-        keywords.push(...normalizeGlobTokens(kMatch[1]!));
-      }
-    }
-    return { globs, keywords, body: stripFrontmatter(raw).trim() };
   }
 }
 

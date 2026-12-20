@@ -12,6 +12,7 @@ import {
   feedbackSessionCount,
   listFeedbackEntries,
   putFeedbackEntry,
+  registerDshCommand,
   searchFeedbackEntries,
   sessionKey,
   sessionSummary,
@@ -45,33 +46,25 @@ export default function createDshMessageFeedbackExtension(api?: ExtensionAPI): E
 }
 
 function registerFeedbackCommands(api: ExtensionAPI, carrier: unknown, fallback: string): void {
-  const commands = api as unknown as {
-    registerCommand?: (spec: {
-      name: string;
-      description: string;
-      handler: (args: unknown) => Promise<unknown> | unknown;
-    }) => void;
-  };
+  const reg = (
+    name: string,
+    description: string,
+    handler: (args: unknown) => Promise<unknown> | unknown,
+  ): void => registerDshCommand(api, name, description, handler);
 
-  commands.registerCommand?.({
-    name: "feedback.list",
-    description: "List message-feedback entries for the active session.",
-    handler: async (args) => listFeedbackEntries((args ?? {}) as { sessionId?: string }, fallback),
-  });
+  reg("feedback.list", "List message-feedback entries for the active session.", async (args) =>
+    listFeedbackEntries((args ?? {}) as { sessionId?: string }, fallback),
+  );
 
-  commands.registerCommand?.({
-    name: "feedback.stats",
-    description: "Return message-feedback surface stats: { sessions, entries } across every session.",
-    handler: async () => ({
-      sessions: feedbackSessionCount(),
-      entries: feedbackEntryCount(),
-    }),
-  });
+  reg("feedback.stats", "Return message-feedback surface stats: { sessions, entries } across every session.", async () => ({
+    sessions: feedbackSessionCount(),
+    entries: feedbackEntryCount(),
+  }));
 
-  commands.registerCommand?.({
-    name: "feedback.search",
-    description: "Search feedback entries by case-insensitive substring of rating or note (Phase C.3).",
-    handler: async (args) => {
+  reg(
+    "feedback.search",
+    "Search feedback entries by case-insensitive substring of rating or note (Phase C.3).",
+    async (args) => {
       const typed = (args ?? {}) as { query?: string; sessionId?: string };
       const query = typeof typed.query === "string" ? typed.query : "";
       return searchFeedbackEntries(
@@ -79,42 +72,38 @@ function registerFeedbackCommands(api: ExtensionAPI, carrier: unknown, fallback:
         typed.sessionId ? { sessionId: typed.sessionId } : undefined,
       );
     },
-  });
+  );
 
-  commands.registerCommand?.({
-    name: "feedback.session-summary",
-    description: "Return the goal (if any) + feedback entries for the active session in a single call (Phase C.3).",
-    handler: async () => sessionSummary(carrier, fallback),
-  });
+  reg(
+    "feedback.session-summary",
+    "Return the goal (if any) + feedback entries for the active session in a single call (Phase C.3).",
+    async () => sessionSummary(carrier, fallback),
+  );
 
-  commands.registerCommand?.({
-    name: "feedback.bulk-put",
-    description: "Atomically put multiple feedback entries for the active session in one transaction (Phase C.3 follow-up).",
-    handler: async (args) => {
+  reg(
+    "feedback.bulk-put",
+    "Atomically put multiple feedback entries for the active session in one transaction (Phase C.3 follow-up).",
+    async (args) => {
       const typed = (args ?? {}) as { entries?: Array<{ messageId: string; rating: string; note?: string; ifVersion?: number | null }> };
       return bulkPutFeedbackEntries(typed.entries ?? [], fallback);
     },
-  });
+  );
 
-  commands.registerCommand?.({
-    name: "feedback.put",
-    description: "Submit a message-feedback entry.",
-    handler: async (args) => putFeedbackEntry((args ?? {}) as {
+  reg("feedback.put", "Submit a message-feedback entry.", async (args) =>
+    putFeedbackEntry((args ?? {}) as {
       sessionId?: string;
       messageId: string;
       rating: string;
       note?: string;
       ifVersion?: number | null;
     }, fallback),
-  });
+  );
 
-  commands.registerCommand?.({
-    name: "feedback.delete",
-    description: "Delete a message-feedback entry.",
-    handler: async (args) => deleteFeedbackEntry((args ?? {}) as {
+  reg("feedback.delete", "Delete a message-feedback entry.", async (args) =>
+    deleteFeedbackEntry((args ?? {}) as {
       sessionId?: string;
       messageId: string;
       ifVersion?: number | null;
     }, fallback),
-  });
+  );
 }

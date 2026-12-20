@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { MutableRefObject } from "react";
+import { LRUCache } from "lru-cache";
 import { localize } from "@app/nls";
 import type { PermissionRequest, SessionUpdate, SubagentLiveEvent } from "@app/shared-types";
 import {
@@ -20,6 +21,7 @@ import { friendlyError, formatPiError } from "@app/platform/error-format";
 import { loadQuotaConfig, loadUsage, recordUsage } from "@app/platform/billing/usage-quota";
 import { withTrace } from "@app/logging-renderer";
 import { clearSessionTurnCancelled, useSessionStore } from "@app/ui-state/session-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { usePermissionStore } from "@app/ui-state/permission-store";
 import { useQuestionStore, type QuestionRequest } from "@app/ui-state/question-store";
@@ -35,29 +37,31 @@ import type { ExtensionUiBySessionValue } from "./useAgentSession";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySetter = (value: any) => void;
 
-const MAX_COMPLETED_TURN_TRACKED = 512;
-
 function recordCompletedTurnSeq(
-  map: Map<string, number> | undefined,
+  map: Pick<Map<string, number>, "get" | "set" | "delete"> | undefined,
   sessionId: string | undefined,
   sessionSequence: number | undefined,
 ): void {
   if (!map || !sessionId || typeof sessionSequence !== "number") return;
   const prev = map.get(sessionId) ?? 0;
   if (sessionSequence > prev) {
-    map.delete(sessionId);
+    if (map instanceof Map) map.delete(sessionId);
     map.set(sessionId, sessionSequence);
-  } else if (map.has(sessionId)) {
+  } else if (map instanceof Map && map.has(sessionId)) {
     const cur = map.get(sessionId)!;
     map.delete(sessionId);
     map.set(sessionId, cur);
   }
-  while (map.size > MAX_COMPLETED_TURN_TRACKED) {
-    const oldestKey = map.keys().next().value;
-    if (oldestKey === undefined) break;
-    map.delete(oldestKey);
+  if (map instanceof Map) {
+    while (map.size > 512) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey === undefined) break;
+      map.delete(oldestKey);
+    }
   }
 }
+
+export type CompletedTurnSeqTracker = Pick<Map<string, number>, "get" | "set"> | LRUCache<string, number>;
 
 export interface BuildPiEventHandlersDeps {
   streamDebug: boolean;
@@ -72,7 +76,7 @@ export interface BuildPiEventHandlersDeps {
   refreshModelsRef: MutableRefObject<() => Promise<void>>;
   handleAgentDiedRef: MutableRefObject<(payload: { reason: string }) => void>;
   extensionTextBySessionRef: MutableRefObject<Record<string, string>>;
-  completedTurnSeqBySessionRef?: MutableRefObject<Map<string, number>>;
+  completedTurnSeqBySessionRef?: MutableRefObject<Pick<Map<string, number>, "get" | "set" | "delete">>;
   setToastRef: MutableRefObject<(msg: string, opts?: unknown) => void>;
   setTrustRequest: AnySetter;
   setTaskRefreshSignal: AnySetter;
@@ -126,7 +130,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         "warn",
       );
     },
-    onComplete: (p: { sessionId: string; stopReason?: string; errorMessage?: string; sessionSequence?: number; usage?: { promptTokens?: number; completionTokens?: number } }) => {
+    onComplete: (p: { sessionId: string; stopReason?: string; errorMessage?: string; durationMs?: number; sessionSequence?: number; usage?: { promptTokens?: number; completionTokens?: number } }) => {
       updateCoalescerRef.current?.flush();
       recordCompletedTurnSeq(completedTurnSeqBySessionRef?.current, p.sessionId, p.sessionSequence);
       clearSessionTurnCancelled(p.sessionId);
@@ -142,15 +146,17 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         if (!currentSessionId || !p.sessionId || p.sessionId === currentSessionId) {
           clearStreamingWatchdog();
           abortedRef.current = true;
-          const hasConversationTurn = useSessionStore.getState().messages.length > 0;
-          if (hasConversationTurn) {
-            useSessionStore.getState().abandonStreamingMessage(
+          const state = useSessionStore.getState();
+          const hasConversationTurn = state.messages.length > 0;
+          const hadStreaming = Boolean(state.streamingMessageId);
+          if (hasConversationTurn || hadStreaming) {
+            state.abandonStreamingMessage(
               rawDetail || "Turn failed",
               { message: rawDetail || "Turn failed", ...(code ? { code } : {}) },
             );
-            useSessionStore.getState().setError(null);
+            state.setError(null);
           } else {
-            useSessionStore.getState().setError(bannerMsg);
+            state.setError(bannerMsg);
           }
           useSessionStore.getState().setStreaming(false);
           textShapeRef.current = null;
@@ -180,6 +186,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
           modelId: currentModelIdRef.current,
           outputTokens: p.usage?.completionTokens,
           inputTokens: p.usage?.promptTokens,
+          durationMs: p.durationMs,
         });
         useSessionStore.getState().bumpArtifacts();
         useSessionStore.getState().bumpTasks();
@@ -200,6 +207,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
           modelId: currentModelIdRef.current,
           outputTokens: p.usage?.completionTokens,
           inputTokens: p.usage?.promptTokens,
+          durationMs: p.durationMs,
         });
         useSessionStore.getState().setStreaming(false);
         textShapeRef.current = null;
@@ -292,9 +300,14 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
       );
     },
     onFolderTrust: (p: unknown) => {
-      const req = (p ?? {}) as { cwd?: string; reason?: string };
+      const req = (p ?? {}) as { cwd?: string; reason?: string; trusted?: boolean };
       if (typeof req.cwd !== "string" || req.cwd.length === 0) return;
-      setTrustRequest({ cwd: req.cwd, reason: req.reason });
+      if (typeof req.trusted === "boolean") {
+        useLiveStatusStore.getState().setFolderTrust(req.cwd, req.trusted);
+      } else {
+        useLiveStatusStore.getState().bumpFolderTrust();
+        setTrustRequest({ cwd: req.cwd, reason: req.reason });
+      }
       void notificationAppend(
         "folder_trust",
         localize("agent.folderTrustRequest", "Folder trust requested: {0}", req.cwd ?? "(unknown)"),
@@ -302,6 +315,15 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         undefined,
         "warn",
       );
+    },
+    onPermissionMode: (p: unknown) => {
+      const mode =
+        typeof p === "string"
+          ? p
+          : p && typeof p === "object" && typeof (p as { mode?: unknown }).mode === "string"
+            ? (p as { mode: string }).mode
+            : null;
+      if (mode) useLiveStatusStore.getState().setPermissionMode(mode);
     },
     onPlanMode: (p: unknown) => {
       const payload = (p ?? {}) as { enabled?: boolean };
@@ -317,6 +339,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
       }
     },
     onMcpStatus: (p: unknown) => {
+      useLiveStatusStore.getState().setMcpStatus(p);
       void notificationAppend(
         "mcp_status",
         localize("agent.mcpStatusChanged", "MCP connector status changed"),
@@ -326,6 +349,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
       );
     },
     onModelsUpdate: () => {
+      useLiveStatusStore.getState().bumpProviders();
       void refreshModelsRef.current();
       void notificationAppend("models_update", localize("agent.modelsUpdated", "Model list updated"), undefined, undefined, "info");
     },
@@ -346,6 +370,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
     },
     onTurnError: (e: { traceId?: string; sessionId: string; kind: string; detail?: string; sessionSequence?: number }) => {
       recordCompletedTurnSeq(completedTurnSeqBySessionRef?.current, e.sessionId, e.sessionSequence);
+      clearSessionTurnCancelled(e.sessionId);
       const log = e.traceId ? withTrace(appLogger, e.traceId) : appLogger;
       log.warn("pi://turn-error", { msg: "pi.turn-error.received", traceId: e.traceId, sessionId: e.sessionId, kind: e.kind });
       const currentSessionId = useSessionStore.getState().sessionId;

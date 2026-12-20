@@ -79,12 +79,10 @@ export interface AppShellRuntime {
   toastQueue: readonly import("@app/ui-state/toast-store").ToastEntry[];
   dismissToast(id: string): void;
 
-  setShortcutsOpen: Dispatch<SetStateAction<boolean>>;
   setSettingsSection: Dispatch<SetStateAction<SettingsSection>>;
   settingsSection: SettingsSection;
 
   settingsOpen: boolean;
-  shortcutsOpen: boolean;
   searchOpen: boolean;
   trustRequest: { cwd?: string; reason?: string } | null;
   placeholderView: string | null;

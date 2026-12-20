@@ -5,7 +5,11 @@
 
 import { describe, expect, it } from "vitest";
 import { handleSessionEvent, type HandleSessionEventDeps } from "../handleSessionEvent";
-import { clearPendingBrainContinuation, markPendingBrainContinuation } from "../pendingContinuation";
+import {
+  clearPendingBrainContinuation,
+  finalizeTurnCompletionIfNeeded,
+  markPendingBrainContinuation,
+} from "../pendingContinuation";
 
 function createTestDeps() {
   const rendererEvents: Array<{ channel: string; payload: unknown }> = [];
@@ -184,5 +188,139 @@ describe("handleSessionEvent (Phase A streaming & completion)", () => {
     const completes = rendererEvents.filter((e) => e.channel === "pi://complete");
     expect(completes).toHaveLength(1);
     expect((completes[0]!.payload as { stopReason: string }).stopReason).toBe("stop");
+  });
+
+  it("finalizeTurnCompletionIfNeeded forces pi://complete when Brain continuation never started a new turn", () => {
+    const { deps, rendererEvents } = createTestDeps();
+    const emitted: Array<{ channel: string; payload: unknown }> = [];
+    const session = { sessionId: "sess-orphan-followup" } as unknown as Parameters<typeof handleSessionEvent>[1];
+
+    handleSessionEvent(deps, session, { type: "agent_start" });
+    handleSessionEvent(deps, session, { type: "turn_end", message: { stopReason: "stop" } });
+    handleSessionEvent(deps, session, { type: "agent_end", message: { stopReason: "stop" } });
+
+    markPendingBrainContinuation("sess-orphan-followup");
+    handleSessionEvent(deps, session, { type: "agent_settled" });
+    expect(rendererEvents.filter((e) => e.channel === "pi://complete")).toHaveLength(0);
+
+    const first = finalizeTurnCompletionIfNeeded(session, (channel, payload) => {
+      emitted.push({ channel, payload });
+    });
+    expect(first).toBe(true);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]!.channel).toBe("pi://complete");
+    expect(finalizeTurnCompletionIfNeeded(session, (c, p) => emitted.push({ channel: c, payload: p }))).toBe(false);
+  });
+
+  it("forwards retry_status start and clear events cleanly for transient failures", () => {
+    const { deps, rendererEvents } = createTestDeps();
+    const session = { sessionId: "sess-retry-ui" } as unknown as Parameters<typeof handleSessionEvent>[1];
+
+    handleSessionEvent(deps, session, {
+      type: "auto_retry_start",
+      attempt: 2,
+      maxAttempts: 6,
+      delayMs: 3000,
+      errorMessage: "Model currently unavailable",
+    } as unknown as Parameters<typeof handleSessionEvent>[2]);
+
+    const starts = rendererEvents.filter(
+      (e) => e.channel === "pi://update" && (e.payload as { type?: string }).type === "retry_status",
+    );
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!.payload).toMatchObject({
+      sessionId: "sess-retry-ui",
+      type: "retry_status",
+      active: true,
+      attempt: 2,
+      maxAttempts: 6,
+      delayMs: 3000,
+      reason: "Model currently unavailable",
+    });
+
+    handleSessionEvent(deps, session, { type: "turn_start" });
+    const cleared = rendererEvents.filter(
+      (e) => e.channel === "pi://update" && (e.payload as { type?: string }).type === "retry_status",
+    );
+    expect(cleared).toHaveLength(2);
+    expect(cleared[1]!.payload).toMatchObject({
+      sessionId: "sess-retry-ui",
+      type: "retry_status",
+      active: false,
+    });
+  });
+
+  it("suppresses redundant message_end content after text_end and forwards server durationMs on pi://complete", () => {
+    const { deps, rendererEvents } = createTestDeps();
+    const session = { sessionId: "sess-dedupe" } as unknown as Parameters<typeof handleSessionEvent>[1];
+
+    handleSessionEvent(deps, session, { type: "agent_start" });
+    handleSessionEvent(deps, session, {
+      type: "message_update",
+      assistantMessageEvent: { type: "text_end", content: "Hi!", contentIndex: 0 },
+    } as unknown as Parameters<typeof handleSessionEvent>[2]);
+    handleSessionEvent(deps, session, {
+      type: "message_end",
+      message: {
+        role: "assistant",
+        durationMs: 64369,
+        content: [{ type: "text", text: "Hi!" }],
+      },
+    } as unknown as Parameters<typeof handleSessionEvent>[2]);
+    handleSessionEvent(deps, session, { type: "agent_end", messages: [] });
+    handleSessionEvent(deps, session, { type: "agent_settled", messages: [] });
+
+    const messageEndChunk = rendererEvents.find(
+      (e) =>
+        e.channel === "pi://update" &&
+        (e.payload as { type?: string; content?: Array<{ type?: string }> }).type === "agent_message_chunk" &&
+        (e.payload as { content?: Array<{ type?: string }> }).content?.[0]?.type === "message_end",
+    );
+    expect((messageEndChunk?.payload as { content?: Array<{ content?: string }> }).content?.[0]?.content).toBeUndefined();
+
+    const completed = rendererEvents.find((e) => e.channel === "pi://complete");
+    expect(completed?.payload).toMatchObject({
+      sessionId: "sess-dedupe",
+      durationMs: 64369,
+    });
+  });
+
+  it("keeps taskManage tool updates strictly on Tasks and does not overwrite Plan state", () => {
+    const { deps, rendererEvents } = createTestDeps();
+    const session = { sessionId: "sess-todo-only" } as unknown as Parameters<typeof handleSessionEvent>[1];
+
+    handleSessionEvent(deps, session, {
+      type: "tool_execution_end",
+      toolCallId: "tc-todo",
+      toolName: "taskManage",
+      isError: false,
+      result: {
+        details: {
+          tasks: [{ id: "1", content: "Inspect manifest.json", status: "in_progress" }],
+        },
+      },
+    } as unknown as Parameters<typeof handleSessionEvent>[2]);
+
+    const planEvents = rendererEvents.filter(
+      (e) => e.channel === "pi://update" && (e.payload as { type?: string }).type === "plan",
+    );
+    expect(planEvents).toHaveLength(0);
+
+    handleSessionEvent(deps, session, {
+      type: "tool_execution_end",
+      toolCallId: "tc-plan",
+      toolName: "planSet",
+      isError: false,
+      result: {
+        details: {
+          markdown: "# Implementation Plan\n- [ ] Step one\n",
+        },
+      },
+    } as unknown as Parameters<typeof handleSessionEvent>[2]);
+
+    const afterPlanSet = rendererEvents.filter(
+      (e) => e.channel === "pi://update" && (e.payload as { type?: string }).type === "plan",
+    );
+    expect(afterPlanSet).toHaveLength(1);
   });
 });

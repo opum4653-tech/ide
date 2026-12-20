@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import matter from "gray-matter";
 import { promises as fs } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { product } from "@app/product";
@@ -27,31 +28,22 @@ function parseCommandMarkdown(
   raw: string,
   fallbackName: string,
 ): { description: string; argumentHint?: string; template: string } {
-  const normalized = raw.replace(/\r\n/g, "\n");
-  if (!normalized.startsWith("---\n")) {
+  try {
+    const parsed = matter(raw);
+    const data = parsed.data as Record<string, unknown>;
+    const desc = typeof data.description === "string" ? data.description.trim() : "";
+    const hint = typeof data["argument-hint"] === "string" ? data["argument-hint"].trim() : undefined;
+    return {
+      description: desc || `Custom workflow /${fallbackName}`,
+      ...(hint ? { argumentHint: hint } : {}),
+      template: parsed.content.trim(),
+    };
+  } catch {
     return {
       description: `Custom workflow /${fallbackName}`,
-      template: normalized.trim(),
+      template: raw.trim(),
     };
   }
-  const endIdx = normalized.indexOf("\n---\n", 4);
-  if (endIdx < 0) {
-    return {
-      description: `Custom workflow /${fallbackName}`,
-      template: normalized.trim(),
-    };
-  }
-  const frontmatter = normalized.slice(4, endIdx);
-  const body = normalized.slice(endIdx + 5).trim();
-  const descMatch = /^description:\s*(.+)$/m.exec(frontmatter);
-  const argumentHintMatch = /^argument-hint:\s*(.+)$/m.exec(frontmatter);
-  return {
-    description: descMatch
-      ? descMatch[1].trim().replace(/^['"]|['"]$/g, "")
-      : `Custom workflow /${fallbackName}`,
-    argumentHint: argumentHintMatch?.[1].trim().replace(/^['"]|['"]$/g, ""),
-    template: body,
-  };
 }
 
 export async function readCommandsFromDir(

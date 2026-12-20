@@ -9,7 +9,7 @@
   "compilerOptions": {
     // Target: ES2022 top-level await, class fields, and Error.cause
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
 
     // Module resolution: ESNext + Bundler for Vite / electron-vite
     "module": "ESNext",

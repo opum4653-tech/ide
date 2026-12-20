@@ -5,6 +5,7 @@
 
 import { invalidateSessionsCache } from "../mainAgent/core/cache";
 import { type AgentHostState } from "../mainAgent/core/stateShape";
+import { warmWorkspaceIndexes } from "../search/warmup";
 import { buildSessionBaseToolsOverride } from "../../workspace/remoteExecution";
 
 let state: AgentHostState | null = null;
@@ -120,6 +121,7 @@ export async function rebindSession(sessionPath: string, cwd: string): Promise<v
 
   context.emit("pi/ready", { sessionId: session.sessionId, cwd });
   emitPluginEventImpl("session/created", { sessionId: session.sessionId, cwd });
+  warmWorkspaceIndexes(cwd);
 
   invalidateSessionsCache();
 

@@ -12,18 +12,8 @@ import {
   addPlanEntry,
   cycleEntryStatus,
 } from "@app/ui-contract/plan-utils";
+import { ArrowUp, Check, ChevronDown, Clock, ListTodo, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useLocale } from "@app/ui-locale/client";
-import {
-  CheckIcon,
-  ClockIcon,
-  LoaderIcon,
-  TaskListIcon,
-  DeleteIcon,
-  ArrowUpIcon,
-  ChevronDownIcon,
-  AddIcon,
-  XCloseIcon,
-} from "@app/ui-primitives/icons";
 
 const STATUS_LABEL: Record<PlanEntryStatus, string> = {
   pending: "Pending",
@@ -208,7 +198,7 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
   if (planMode && (!plan || plan.entries.length === 0)) {
     return (
       <div className="plan-panel plan-panel--empty">
-        <TaskListIcon size="xl" color="var(--wb-text-tertiary)" />
+        <ListTodo size={28} color="var(--wb-text-tertiary)" aria-hidden="true" />
         <p>{localize("automation.plan.enabledTitle", "Plan Mode Enabled")}</p>
         <p className="plan-panel__hint">
           {localize("automation.plan.enabledHint", "Send a task and the agent will draft a plan before executing.")}
@@ -223,7 +213,7 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
   if (!plan || plan.entries.length === 0) {
     return (
       <div className="plan-panel plan-panel--empty">
-        <TaskListIcon size="xl" color="var(--wb-text-tertiary)" />
+        <ListTodo size={28} color="var(--wb-text-tertiary)" aria-hidden="true" />
         <p>{localize("automation.plan.emptyTitle", "No Task Plan")}</p>
         <p className="plan-panel__hint">
           {localize("automation.plan.emptyHint", "A plan is created automatically when working on complex tasks.")}
@@ -244,7 +234,7 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
     <div className="plan-panel">
       <div className="plan-panel__header">
         <h3 className="plan-panel__title">
-          <TaskListIcon size="sm" /> {localize("automation.plan.title", "Execution Plan")}
+          <ListTodo size={14} aria-hidden="true" /> {localize("automation.plan.title", "Execution Plan")}
         </h3>
         <div className="plan-panel__header-actions">
           {localDirty && (
@@ -281,7 +271,7 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
       {null}
       {inProgress > 0 && (
         <div className="plan-panel__active-hint">
-          <LoaderIcon size="sm" /> {localize("automation.plan.inProgressCount", "{0} in progress", inProgress)}
+          <Loader2 size={14} aria-hidden="true" /> {localize("automation.plan.inProgressCount", "{0} in progress", inProgress)}
         </div>
       )}
 
@@ -289,10 +279,10 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
       {awaitingApproval && (
         <div className="plan-panel__approval">
           <button className="plan-panel__approve-btn" onClick={handleApprove}>
-            <CheckIcon size="sm" /> {localize("automation.plan.approve", "Approve & Execute")}
+            <Check size={14} aria-hidden="true" /> {localize("automation.plan.approve", "Approve & Execute")}
           </button>
           <button className="plan-panel__reject-btn" onClick={handleReject}>
-            <XCloseIcon size="sm" /> {localize("automation.plan.replan", "Revise Plan")}
+            <X size={14} aria-hidden="true" /> {localize("automation.plan.replan", "Revise Plan")}
           </button>
         </div>
       )}
@@ -300,7 +290,7 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
       {null}
       {allDone && (
         <div className="plan-panel__done-banner">
-          <CheckIcon size="sm" /> {localize("automation.plan.allDone", "All tasks completed")}
+          <Check size={14} aria-hidden="true" /> {localize("automation.plan.allDone", "All tasks completed")}
         </div>
       )}
 
@@ -350,7 +340,7 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
           disabled={!newStep.trim()}
           title={localize("automation.plan.addStep", "Add step")}
         >
-          <AddIcon size="sm" /> {localize("automation.common.add", "Add")}
+          <Plus size={14} aria-hidden="true" /> {localize("automation.common.add", "Add")}
         </button>
       </div>
     </div>
@@ -406,11 +396,11 @@ function PlanRow({
     >
       <div className="plan-panel__row-icon">
         {entry.status === "completed" ? (
-          <CheckIcon size="sm" />
+          <Check size={14} aria-hidden="true" />
         ) : entry.status === "in_progress" ? (
-          <LoaderIcon size="sm" />
+          <Loader2 size={14} aria-hidden="true" />
         ) : (
-          <ClockIcon size="sm" />
+          <Clock size={14} aria-hidden="true" />
         )}
       </div>
       <div className="plan-panel__row-body">
@@ -458,7 +448,7 @@ function PlanRow({
           </button>
           {elapsed !== undefined && (
             <span className="plan-panel__row-elapsed">
-              <ClockIcon size="sm" /> {formatElapsed(elapsed)}
+              <Clock size={14} aria-hidden="true" /> {formatElapsed(elapsed)}
             </span>
           )}
           <span className="plan-panel__row-index">#{index + 1}</span>
@@ -473,7 +463,7 @@ function PlanRow({
           title={localize("automation.common.moveUp", "Move up")}
           aria-label={localize("automation.common.moveUp", "Move up")}
         >
-          <ArrowUpIcon size="sm" />
+          <ArrowUp size={14} aria-hidden="true" />
         </button>
         <button
           className="plan-panel__row-action"
@@ -482,7 +472,7 @@ function PlanRow({
           title={localize("automation.common.moveDown", "Move down")}
           aria-label={localize("automation.common.moveDown", "Move down")}
         >
-          <ChevronDownIcon size="sm" />
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
         {entry.status === "pending" && (
           <button
@@ -498,7 +488,7 @@ function PlanRow({
           onClick={onDelete}
           title={localize("automation.plan.deleteTask", "Delete this task")}
         >
-          <DeleteIcon size="sm" />
+          <Trash2 size={14} aria-hidden="true" />
         </button>
       </div>
     </li>

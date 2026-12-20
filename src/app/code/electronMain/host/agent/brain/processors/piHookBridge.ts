@@ -12,7 +12,6 @@ import { beginTrace, beginTraceSpan, endTrace, getActiveTrace, resolveTraceConte
 import {
   createSignalDrainProcessor,
   createTrailingAssistantGuardProcessor,
-  createWorkingMemorySignalProcessor,
 } from "./builtinProcessors";
 import { ProcessorRunner } from "./processorRunner";
 import type { BrainProcessor, ProcessorContext } from "./processorTypes";
@@ -21,6 +20,14 @@ import { runDeclarativeHooks, type DeclarativeHookOutcome } from "../../permissi
 import { clearPendingBrainContinuation, markPendingBrainContinuation } from "../../composition/pendingContinuation";
 
 export interface BrainRuntimeHooks {
+  onBuildPrompt?: (ctx: {
+    sessionId: string;
+    cwd: string;
+    prompt: string;
+    systemPrompt: string;
+    rawEvent: unknown;
+    rawCtx: unknown;
+  }) => Promise<{ systemPrompt?: string; message?: { customType: string; content: string; display: boolean } } | void> | { systemPrompt?: string; message?: { customType: string; content: string; display: boolean } } | void;
   onBeforeAgentStart?: (ctx: {
     sessionId: string;
     threadId: string;
@@ -28,6 +35,21 @@ export interface BrainRuntimeHooks {
     prompt: string;
     systemPrompt: string;
   }) => Promise<{ systemPrompt?: string } | void> | { systemPrompt?: string } | void;
+  onContextMessages?: (ctx: { sessionId: string; messages: readonly AgentMessage[] }) => void;
+  onToolExecutionEnd?: (ctx: {
+    sessionId: string;
+    toolName: string;
+    args: unknown;
+    result: unknown;
+    isError: boolean;
+  }) => void;
+  onHookExecuted?: (ctx: {
+    sessionId: string;
+    eventType: string;
+    toolName?: string;
+    allowed: boolean;
+    reason?: string;
+  }) => void;
   onAgentSettled?: (ctx: {
     sessionId: string;
     threadId: string;
@@ -89,7 +111,6 @@ export function createBrainPipeline(options?: {
   dispatchFollowUp?: (sessionId: string, text: string) => Promise<void>;
 }): BrainPipelineHandle {
   const runner = new ProcessorRunner([
-    createWorkingMemorySignalProcessor(),
     createSignalDrainProcessor(),
     createTrailingAssistantGuardProcessor(),
   ]);
@@ -213,6 +234,15 @@ function attachBrainPipelineToPi(
       typeof event.prompt === "string"
         ? event.prompt
         : "";
+    const builtPrompt = await deps.getHooks().onBuildPrompt?.({
+      sessionId,
+      cwd,
+      prompt: promptText,
+      systemPrompt: event.systemPrompt,
+      rawEvent: event,
+      rawCtx: ctx,
+    });
+    const assembledSystemPrompt = builtPrompt?.systemPrompt ?? event.systemPrompt;
     const baseCtx = await buildCtx(sessionId, cwd, s.state, s.runId);
     const declPromptHook = await runDeclarativeHooks({
       eventType: "UserPromptSubmit",
@@ -220,21 +250,31 @@ function attachBrainPipelineToPi(
       cwd,
       message: promptText,
     }).catch((): DeclarativeHookOutcome => ({ allowed: true, outputs: [] }));
+    if (!declPromptHook.allowed || declPromptHook.outputs.length > 0) {
+      deps.getHooks().onHookExecuted?.({
+        sessionId,
+        eventType: "UserPromptSubmit",
+        allowed: declPromptHook.allowed,
+        reason: declPromptHook.blockedReason ?? declPromptHook.outputs.filter(Boolean).join(" ").slice(0, 140),
+      });
+    }
     if (!declPromptHook.allowed) {
       return {
-        systemPrompt: `${event.systemPrompt}\n\n[Hook Notice]: ${declPromptHook.blockedReason ?? "Prompt blocked by declarative hook."}`,
+        systemPrompt: `${assembledSystemPrompt}\n\n[Hook Notice]: ${declPromptHook.blockedReason ?? "Prompt blocked by declarative hook."}`,
+        ...(builtPrompt?.message ? { message: builtPrompt.message } : {}),
       };
     }
     const span = beginTraceSpan("brain.pipeline.input", resolveTraceContext(sessionId, { runId: s.runId }));
     const outcome = await deps.runner.runProcessInput(baseCtx, {
-      systemPrompt: event.systemPrompt,
+      systemPrompt: assembledSystemPrompt,
       prompt: promptText,
       messages: s.messages,
     });
     span.end(outcome.aborted ? { aborted: true } : undefined);
     if (outcome.aborted) {
       return {
-        systemPrompt: `${event.systemPrompt}\n\n[Brain Guard Notice]: ${outcome.reason}`,
+        systemPrompt: `${assembledSystemPrompt}\n\n[Brain Guard Notice]: ${outcome.reason}`,
+        ...(builtPrompt?.message ? { message: builtPrompt.message } : {}),
       };
     }
     let nextSystemPrompt = outcome.value.systemPrompt;
@@ -247,6 +287,9 @@ function attachBrainPipelineToPi(
     });
     if (hookRes?.systemPrompt) {
       nextSystemPrompt = hookRes.systemPrompt;
+    }
+    if (builtPrompt?.message) {
+      return { systemPrompt: nextSystemPrompt, message: builtPrompt.message };
     }
     return nextSystemPrompt !== event.systemPrompt ? { systemPrompt: nextSystemPrompt } : undefined;
   });
@@ -263,6 +306,15 @@ function attachBrainPipelineToPi(
       toolName,
       toolInput: rawInput,
     }).catch((): DeclarativeHookOutcome => ({ allowed: true, outputs: [] }));
+    if (!res.allowed || res.outputs.length > 0) {
+      deps.getHooks().onHookExecuted?.({
+        sessionId,
+        eventType: "PreToolUse",
+        toolName,
+        allowed: res.allowed,
+        reason: res.blockedReason ?? res.outputs.filter(Boolean).join(" ").slice(0, 140),
+      });
+    }
     if (!res.allowed) {
       return { block: true, reason: res.blockedReason ?? `Blocked by PreToolUse hook (${toolName})` };
     }
@@ -272,7 +324,15 @@ function attachBrainPipelineToPi(
   pi.on("tool_execution_end", async (event, ctx) => {
     const sessionId = resolveSessionId(ctx);
     const cwd = resolveCwd(ctx, baseCwd);
-    const toolName = String((event as { toolName?: unknown }).toolName ?? "");
+    const ev = event as { toolName?: unknown; args?: unknown; result?: unknown; isError?: unknown };
+    const toolName = String(ev.toolName ?? "");
+    deps.getHooks().onToolExecutionEnd?.({
+      sessionId,
+      toolName,
+      args: ev.args,
+      result: ev.result,
+      isError: Boolean(ev.isError),
+    });
     await runDeclarativeHooks({
       eventType: "PostToolUse",
       sessionId,
@@ -286,8 +346,19 @@ function attachBrainPipelineToPi(
     const cwd = resolveCwd(ctx, baseCwd);
     const s = deps.ensureSessionState(sessionId);
     s.messages = event.messages;
+    deps.getHooks().onContextMessages?.({ sessionId, messages: event.messages });
     const stepRunId = `${s.runId}:${s.stepIndex}`;
     const baseCtx = await buildCtx(sessionId, cwd, s.state, stepRunId);
+    const recoveryHint = inferUnknownToolRecoveryHint(event.messages);
+    if (recoveryHint && baseCtx.signalLane) {
+      await baseCtx.signalLane.sendSignal({
+        threadId: sessionId,
+        category: "reactive",
+        transient: true,
+        tagName: "toolNameRecovery",
+        contents: recoveryHint,
+      }).catch(() => undefined);
+    }
     const span = beginTraceSpan("brain.pipeline.inputStep", resolveTraceContext(sessionId, { runId: s.runId, stepRunId }));
     const outcome = await deps.runner.runProcessInputStep(baseCtx, {
       messages: event.messages,
@@ -426,4 +497,70 @@ function attachBrainPipelineToPi(
     // Cancellation/cleanup: never leak an active trace past session teardown.
     endTrace(sessionId);
   });
+}
+
+function suggestToolFromCallArgs(args: Record<string, unknown> | undefined): string {
+  if (!args) return "read, readBatch, grep, find, ls";
+  if (Array.isArray(args.items)) return "readBatch";
+  if (typeof args.path === "string" && (args.offset !== undefined || args.limit !== undefined)) return "read";
+  if (typeof args.pattern === "string") return args.path !== undefined || args.glob !== undefined ? "grep or find" : "find or grep";
+  if (typeof args.oldText === "string" && typeof args.newText === "string") return "edit";
+  if (typeof args.command === "string") return "powershell or bash";
+  if (typeof args.path === "string") return "read or ls";
+  return "read, readBatch, grep, find, ls";
+}
+
+function inferUnknownToolRecoveryHint(messages: readonly AgentMessage[]): string | undefined {
+  const unknownNames: string[] = [];
+  const toolCallIds = new Set<string>();
+  let assistantIdx = -1;
+
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i] as {
+      role?: unknown;
+      isError?: unknown;
+      toolCallId?: unknown;
+      toolName?: unknown;
+      content?: unknown;
+    };
+    if (msg?.role !== "toolResult") {
+      assistantIdx = i;
+      break;
+    }
+    if (!msg.isError) continue;
+    const text = Array.isArray(msg.content)
+      ? msg.content
+          .map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : ""))
+          .join(" ")
+      : typeof msg.content === "string"
+        ? msg.content
+        : "";
+    const match = /^Tool\s+(\S+)\s+not found/i.exec(text.trim());
+    if (match?.[1]) {
+      unknownNames.push(match[1]);
+      if (typeof msg.toolCallId === "string") toolCallIds.add(msg.toolCallId);
+    }
+  }
+
+  if (unknownNames.length === 0) return undefined;
+
+  const suggestions = new Set<string>();
+  if (assistantIdx >= 0) {
+    const assistant = messages[assistantIdx] as { role?: unknown; content?: unknown };
+    if (assistant?.role === "assistant" && Array.isArray(assistant.content)) {
+      for (const part of assistant.content) {
+        if (!part || typeof part !== "object") continue;
+        const tc = part as { id?: unknown; name?: unknown; arguments?: unknown; input?: unknown };
+        const name = typeof tc.name === "string" ? tc.name : "";
+        const id = typeof tc.id === "string" ? tc.id : "";
+        if ((name && unknownNames.includes(name)) || (id && toolCallIds.has(id))) {
+          const rawArgs = (tc.arguments ?? tc.input) as Record<string, unknown> | undefined;
+          suggestions.add(suggestToolFromCallArgs(rawArgs));
+        }
+      }
+    }
+  }
+
+  const candidateList = suggestions.size > 0 ? [...suggestions].join("; ") : "read, readBatch, grep, find, ls";
+  return `Malformed or unregistered tool name(s) [${[...new Set(unknownNames)].join(", ")}] failed. Re-issue the call using the exact registered tool name (${candidateList}).`;
 }

@@ -112,15 +112,13 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--wb-palette-black-100, #000) 52%, transparent);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
-  animation: wb-request-overlay-in var(--wb-motion-duration-md, 180ms) var(--wb-motion-easing-emphasized, cubic-bezier(.22, 1, .36, 1)) both;
+  background: color-mix(in srgb, var(--wb-palette-black-100, #000) 48%, transparent);
+  animation: wb-request-overlay-in var(--wb-motion-duration-fast, 120ms) cubic-bezier(0, 0, 0, 1) both;
 }
-@keyframes wb-request-overlay-in { from { opacity: 0; backdrop-filter: blur(0); } to { opacity: 1; backdrop-filter: blur(16px); } }
+@keyframes wb-request-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wb-request-modal-in {
-  from { opacity: 0; transform: translateY(14px) scale(.96); filter: blur(2px); }
-  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .request-modal {
   width: min(520px, calc(100vw - 32px));
@@ -133,7 +131,7 @@
   border: 1px solid var(--wb-border-default);
   border-radius: 6px;
   box-shadow: 0 8px 28px color-mix(in srgb, var(--wb-palette-black-100) 22%, transparent);
-  animation: wb-request-modal-in var(--wb-motion-duration-md, 180ms) var(--wb-motion-easing-emphasized, cubic-bezier(.22, 1, .36, 1)) both;
+  animation: wb-request-modal-in var(--wb-motion-duration-fast, 120ms) cubic-bezier(0, 0, 0, 1) both;
 }
 .request-modal__head {
   display: flex;
@@ -552,108 +550,6 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 .btn--danger {
   color: var(--wb-status-error, #e5484d);
   border-color: var(--wb-border-default);
-}
-
-.kbd-shortcuts-panel.request-modal,
-.kbd-shortcuts-panel {
-  width: min(560px, calc(100vw - 32px));
-  max-height: min(640px, calc(100vh - 48px));
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px 20px;
-  overflow: hidden;
-  color: var(--wb-text-strong);
-  background: var(--wb-bg-primary);
-  border: 1px solid var(--wb-border-default);
-  border-radius: 18px;
-  animation: wb-request-modal-in var(--wb-motion-duration-large, 240ms) var(--wb-motion-easing-emphasized, cubic-bezier(.22, 1, .36, 1)) both;
-}
-.kbd-shortcuts-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.kbd-shortcuts-title {
-  margin: 0;
-  font-size: var(--wb-font-size-lg);
-  font-weight: 600;
-}
-.kbd-shortcuts-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--wb-text-medium);
-  font-size: var(--wb-font-size-base);
-  cursor: pointer;
-  transition: background-color 140ms, color 140ms;
-}
-.kbd-shortcuts-close:hover {
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
-}
-.kbd-shortcuts-search {
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--wb-border-default);
-  border-radius: 10px;
-  background: var(--wb-bg-secondary);
-  color: var(--wb-text-strong);
-  font-size: var(--wb-font-size-base);
-  box-sizing: border-box;
-}
-.kbd-shortcuts-search::placeholder {
-  color: var(--wb-text-weak);
-}
-.kbd-shortcuts-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.kbd-shortcuts-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 10px;
-  border-radius: 8px;
-}
-.kbd-shortcuts-item:hover {
-  background: var(--wb-bg-hover);
-}
-.kbd-shortcuts-label {
-  font-size: var(--wb-font-size-base);
-  color: var(--wb-text-strong);
-}
-.kbd-shortcuts-keys {
-  flex: none;
-  padding: 3px 8px;
-  border: 1px solid var(--wb-border-default);
-  border-radius: 6px;
-  background: var(--wb-bg-secondary, #f4f5f8);
-  color: var(--wb-text-medium, #6e6e80);
-  font-family: var(--wb-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: var(--wb-font-size-xs);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.kbd-shortcuts-empty {
-  padding: 16px 10px;
-  text-align: center;
-  color: var(--wb-text-weak, #9aa0a6);
-  font-size: var(--wb-font-size-base);
 }
 
 .about-dialog__overlay {

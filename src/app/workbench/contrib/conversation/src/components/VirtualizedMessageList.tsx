@@ -44,7 +44,7 @@ export function estimateNodeSize(node: TimelineNode | undefined, fallback = 200)
         typeof p === "object" &&
         p !== null &&
         "kind" in p &&
-        ((p as { kind: string }).kind === "code" || (p as { kind: string }).kind === "tool-call"),
+        ((p as { kind: string }).kind === "code" || (p as { kind: string }).kind === "tool_call"),
     );
     const heavyAdj = hasHeavyPart ? 80 : 0;
     return base + parts * 64 + heavyAdj;
@@ -97,18 +97,6 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
     followingRef.current = value;
   }, []);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const update = () => {
-      const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
-      followingRef.current = distance <= FOLLOW_TOLERANCE_PX;
-    };
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    return () => el.removeEventListener("scroll", update);
-  }, [scrollRef]);
-
   const prefersReducedMotion = useRef(false);
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -159,58 +147,12 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
     [scrollRef, virtualizer, smooth],
   );
 
-  const isFollowing = useCallback(() => followingRef.current, []);
-
-  const rowObserverRef = useRef<ResizeObserver | null>(null);
-  const virtualizerRef = useRef(virtualizer);
-  virtualizerRef.current = virtualizer;
-  const mountedElementsRef = useRef(new Map<string, HTMLDivElement>());
-  const rowRefCallbacksRef = useRef(new Map<string, (el: HTMLDivElement | null) => void>());
-
-  useEffect(() => {
-    if (typeof ResizeObserver !== "function") return undefined;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target instanceof HTMLElement) {
-          virtualizerRef.current.measureElement(entry.target);
-        }
-      }
-    });
-    rowObserverRef.current = ro;
-    const mounted = mountedElementsRef.current;
-    const callbacks = rowRefCallbacksRef.current;
-    for (const el of mounted.values()) {
-      ro.observe(el);
-    }
-    return () => {
-      ro.disconnect();
-      rowObserverRef.current = null;
-      mounted.clear();
-      callbacks.clear();
-    };
-  }, []);
-
-  const getRowMeasureRef = useCallback((rowKey: string) => {
-    let cb = rowRefCallbacksRef.current.get(rowKey);
-    if (!cb) {
-      cb = (el: HTMLDivElement | null) => {
-        const prev = mountedElementsRef.current.get(rowKey);
-        if (prev && prev !== el) {
-          rowObserverRef.current?.unobserve(prev);
-          mountedElementsRef.current.delete(rowKey);
-        }
-        if (el) {
-          mountedElementsRef.current.set(rowKey, el);
-          virtualizerRef.current.measureElement(el);
-          rowObserverRef.current?.observe(el);
-        } else {
-          rowRefCallbacksRef.current.delete(rowKey);
-        }
-      };
-      rowRefCallbacksRef.current.set(rowKey, cb);
-    }
-    return cb;
-  }, []);
+  const isFollowing = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return followingRef.current;
+    const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
+    return distance <= FOLLOW_TOLERANCE_PX;
+  }, [scrollRef]);
 
   const handle: VirtualizedHandle = useMemo(
     () => ({ scrollToBottom, scrollToIndex, isFollowing, setFollowing }),
@@ -237,7 +179,7 @@ export const VirtualizedMessageList = memo(function VirtualizedMessageList({
           <div
             key={vi.key}
             data-index={vi.index}
-            ref={getRowMeasureRef(String(vi.key))}
+            ref={virtualizer.measureElement}
             data-following={followingRef.current ? "true" : "false"}
             style={{
               position: "absolute",

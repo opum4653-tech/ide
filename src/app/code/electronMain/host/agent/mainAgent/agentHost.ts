@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BrowserWindow } from "electron";
+import { getMainWindowViaBridge } from "../../../agentSlot/workerBridge";
 import { join } from "node:path";
 import type { AgentSession, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Model } from "@earendil-works/pi-ai";
@@ -329,7 +329,7 @@ installQuitGate({
   listActiveTasks: listRunningTasks as () => HarnessTaskSnapshot[],
   killTask,
   dispose: dispose(enqueueLifecycle),
-  getMainWindow: () => BrowserWindow.getAllWindows()[0] ?? null,
+  getMainWindow: () => (getMainWindowViaBridge() as never) ?? null,
 });
 
 export {

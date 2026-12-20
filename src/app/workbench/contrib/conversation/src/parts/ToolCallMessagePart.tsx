@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ToolCallCard } from "../components/ToolCallCard";
+import { ToolCallCard } from "../components/UnifiedChatCard";
 import type { MessagePartRenderProps } from "./registryDefaults";
 
 export function ToolCallMessagePart(props: MessagePartRenderProps) {

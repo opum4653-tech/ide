@@ -12,18 +12,68 @@ export function isJsExpr(value: unknown): value is JsExpr {
     && typeof (value as JsExpr).__jsExpr === "string";
 }
 
-const EVAL_ARGS: readonly string[] = ["ctx", "expr", "with (ctx) { return eval(expr) }"];
-let cachedEvaluate: ((ctx: Record<string, unknown>, expr: string) => unknown) | null = null;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-export function evaluate(ctx: Record<string, unknown>, expr: string): unknown {
-  if (!cachedEvaluate) {
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func
-    cachedEvaluate = Reflect.construct(Function, [...EVAL_ARGS]) as (
-      ctx: Record<string, unknown>,
-      expr: string,
-    ) => unknown;
+function readPath(ctx: Record<string, unknown>, pathExpr: string): unknown {
+  const parts = pathExpr.split(".").map((p) => p.trim()).filter(Boolean);
+  let cur: unknown = ctx;
+  for (const part of parts) {
+    if (FORBIDDEN_KEYS.has(part)) return undefined;
+    if (!cur || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[part];
   }
-  return cachedEvaluate(ctx, expr);
+  return cur;
+}
+
+function parseAtom(ctx: Record<string, unknown>, raw: string): unknown {
+  const expr = raw.trim();
+  if (!expr) return undefined;
+  if (expr === "true") return true;
+  if (expr === "false") return false;
+  if (expr === "null") return null;
+  if (expr === "undefined") return undefined;
+  if ((expr.startsWith("'") && expr.endsWith("'")) || (expr.startsWith("\"") && expr.endsWith("\""))) {
+    return expr.slice(1, -1);
+  }
+  if (/^-?\d+(?:\.\d+)?$/.test(expr)) return Number(expr);
+  if (expr.startsWith("!")) return !Boolean(parseAtom(ctx, expr.slice(1)));
+  return readPath(ctx, expr);
+}
+
+/**
+ * Safe non-eval expression evaluator for plugin YAML interpolation.
+ * Supports literals, property paths, unary `!`, `===`/`!==`, and `||`/`&&`.
+ */
+export function evaluate(ctx: Record<string, unknown>, expr: string): unknown {
+  const trimmed = expr.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.includes("||")) {
+    for (const part of trimmed.split("||")) {
+      const val = evaluate(ctx, part);
+      if (val) return val;
+    }
+    return false;
+  }
+  if (trimmed.includes("&&")) {
+    let last: unknown = true;
+    for (const part of trimmed.split("&&")) {
+      last = evaluate(ctx, part);
+      if (!last) return last;
+    }
+    return last;
+  }
+  for (const op of ["===", "!==", "==", "!="] as const) {
+    const idx = trimmed.indexOf(op);
+    if (idx > 0) {
+      const lhs = parseAtom(ctx, trimmed.slice(0, idx));
+      const rhs = parseAtom(ctx, trimmed.slice(idx + op.length));
+      if (op === "===") return lhs === rhs;
+      if (op === "!==") return lhs !== rhs;
+      if (op === "==") return lhs == rhs;
+      return lhs != rhs;
+    }
+  }
+  return parseAtom(ctx, trimmed);
 }
 
 export function interpolate(

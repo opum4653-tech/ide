@@ -3,9 +3,25 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { countTextTokens } from "../../context/tokenCount";
 import { casdoorAuth } from "../../../../casdoor/casdoorAuth";
 import { casdoorResources } from "../../../../casdoor/casdoorResources";
+import {
+  createWorkerCasdoorAuthAdapter,
+  createWorkerCasdoorResourcesAdapter,
+  getWorkerMainBridge,
+} from "../../../../agentSlot/workerBridge";
 import { getAgentRuntimeConfig } from "./agentRuntimeConfig";
+
+function resolveBillingAuth() {
+  const bridge = getWorkerMainBridge();
+  return bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth;
+}
+
+function resolveBillingResources(): typeof casdoorResources {
+  const bridge = getWorkerMainBridge();
+  return bridge ? (createWorkerCasdoorResourcesAdapter(bridge) as unknown as typeof casdoorResources) : casdoorResources;
+}
 
 export const LOCAL_ONLY_PROVIDERS = new Set(["ollama", "lmstudio", "vllm", "llama.cpp", "llamacpp", "local"]);
 
@@ -49,7 +65,7 @@ export function extractMcpServerName(toolName: string): string | null {
 }
 
 export function isEnterpriseSignedIn(): boolean {
-  const status = casdoorAuth.status();
+  const status = resolveBillingAuth().status();
   return Boolean(
     status.config.configured &&
       status.status === "signed_in" &&
@@ -115,18 +131,19 @@ export async function enforceEnterpriseModelPolicy(qualifiedModelId?: string): P
       );
     }
   }
-  await casdoorResources.assertRuntimePolicy("model", target);
-  await casdoorResources.assertAiModelCapability(target);
+  const resources = resolveBillingResources();
+  await resources.assertRuntimePolicy("model", target);
+  await resources.assertAiModelCapability(target);
 }
 
 export async function enforceEnterprisePromptPolicy(qualifiedModelId?: string): Promise<void> {
-  await casdoorResources.assertRuntimePolicy("prompt");
+  await resolveBillingResources().assertRuntimePolicy("prompt");
   await enforceEnterpriseModelPolicy(qualifiedModelId);
 }
 
 export async function enforceEnterpriseMcpPolicy(toolName: string): Promise<void> {
   const serverName = extractMcpServerName(toolName);
-  await casdoorResources.assertRuntimePolicy("mcp", serverName ?? toolName);
+  await resolveBillingResources().assertRuntimePolicy("mcp", serverName ?? toolName);
 }
 
 export async function beginEnterpriseTurn(input: {
@@ -142,8 +159,8 @@ export async function beginEnterpriseTurn(input: {
   const enterpriseSignedIn = isEnterpriseSignedIn();
   const shouldReserve = isEnterpriseCreditMeteringEnabled(input.providerId);
   if (shouldReserve) {
-    const estimatedPromptTokens = Math.max(1, Math.ceil(input.promptText.length / 4));
-    await casdoorResources.reserveCredits({
+    const estimatedPromptTokens = Math.max(1, countTextTokens(input.promptText));
+    await resolveBillingResources().reserveCredits({
       ...(input.modelId ? { model: input.modelId } : {}),
       promptTokens: estimatedPromptTokens,
       completionTokens: 0,
@@ -176,10 +193,11 @@ export async function finishEnterpriseTurn(
     Math.max(0, outcome.afterTokens.total - reservation.beforeTokens.total),
   );
 
+  const resources = resolveBillingResources();
   if (reservation.reserved) {
     if (outcome.succeeded || totalDelta > 0) {
       try {
-        await casdoorResources.settleCredits({
+        await resources.settleCredits({
           reservationKey: reservation.reservationKey,
           amount: Math.max(1, totalDelta),
           ...(reservation.modelId ? { model: reservation.modelId } : {}),
@@ -193,7 +211,7 @@ export async function finishEnterpriseTurn(
       }
     } else {
       try {
-        await casdoorResources.releaseCredits(reservation.reservationKey);
+        await resources.releaseCredits(reservation.reservationKey);
       } catch (err) {
         console.warn("[billing-policy] failed to release reserved enterprise credits", err);
       }
@@ -201,7 +219,7 @@ export async function finishEnterpriseTurn(
   }
 
   if (reservation.enterpriseSignedIn && totalDelta > 0) {
-    await casdoorResources.recordRuntimeUsage(totalDelta).catch((err: unknown) => {
+    await resources.recordRuntimeUsage(totalDelta).catch((err: unknown) => {
       console.warn("[billing-policy] failed to record enterprise runtime token usage", err);
     });
   }

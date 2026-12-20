@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { visit } from "unist-util-visit";
+import { common as lowlightCommon } from "lowlight";
 import type { Root, Code } from "mdast";
 import { LanguageUtil } from "../utils/languageUtil";
 
@@ -26,110 +27,8 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   golang: "go",
 };
 
-const KNOWN_LANGUAGES = new Set([
-  "javascript",
-  "js",
-  "typescript",
-  "ts",
-  "jsx",
-  "tsx",
-  "html",
-  "css",
-  "scss",
-  "sass",
-  "less",
-  "vue",
-  "svelte",
-  "python",
-  "py",
-  "java",
-  "go",
-  "golang",
-  "rust",
-  "rs",
-  "c",
-  "cpp",
-  "cxx",
-  "cc",
-  "csharp",
-  "cs",
-  "php",
-  "ruby",
-  "rb",
-  "perl",
-  "pl",
-  "lua",
-  "swift",
-  "kotlin",
-  "kt",
-  "scala",
-  "groovy",
-  "r",
-  "matlab",
-  "julia",
-  "bash",
-  "sh",
-  "zsh",
-  "powershell",
-  "ps1",
-  "cmd",
-  "bat",
-  "json",
-  "yaml",
-  "yml",
-  "xml",
-  "toml",
-  "ini",
-  "csv",
-  "sql",
-  "mysql",
-  "postgresql",
-  "pgsql",
-  "plsql",
-  "mongodb",
-  "markdown",
-  "md",
-  "rst",
-  "asciidoc",
-  "tex",
-  "latex",
-  "dockerfile",
-  "makefile",
-  "cmake",
-  "nginx",
-  "apache",
-  "graphql",
-  "protobuf",
-  "proto",
-  "thrift",
-  "diff",
-  "patch",
-  "git",
-  "gitignore",
-  "vim",
-  "regex",
-  "asm",
-  "assembly",
-  "objectivec",
-  "objc",
-  "objective-c",
-  "elixir",
-  "erlang",
-  "haskell",
-  "clojure",
-  "lisp",
-  "scheme",
-  "dart",
-  "flutter",
-  "wasm",
-  "webassembly",
-  "properties",
-  "env",
-  "dotenv",
-  "text",
-  "plaintext",
-  "txt",
-  "mermaid",
+const EXTRA_KNOWN_LANGUAGES = new Set([
+  "html", "vue", "svelte", "toml", "jsx", "tsx", "mermaid", "dotenv", "env", "flutter", "objC", "text", "plaintext", "txt", "asm", "assembly",
 ]);
 
 function getHighlightLanguage(lang: string): string {
@@ -138,7 +37,8 @@ function getHighlightLanguage(lang: string): string {
 }
 
 function isKnownLanguage(str: string): boolean {
-  return KNOWN_LANGUAGES.has(str.toLowerCase());
+  const key = str.toLowerCase();
+  return key in lowlightCommon || key in LANGUAGE_ALIASES || EXTRA_KNOWN_LANGUAGES.has(key);
 }
 
 export function remarkCodeLanguage() {

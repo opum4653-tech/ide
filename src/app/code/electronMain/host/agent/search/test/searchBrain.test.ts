@@ -106,9 +106,19 @@ function seedBehavioralFixtureRepo(root: string): void {
   );
 }
 
-afterEach(() => {
+let activeOpenedStorage: Awaited<ReturnType<typeof openStorage>> | null = null;
+
+afterEach(async () => {
   setBrainStorageForTests(null);
   resetUnifiedSearchEngineForTests();
+  if (activeOpenedStorage) {
+    try {
+      await closeStorage(activeOpenedStorage);
+    } catch {
+      // already closed
+    }
+    activeOpenedStorage = null;
+  }
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true });
   }
@@ -130,6 +140,7 @@ describe("Section 12 — Search Brain Behavioral Intelligence Tests", () => {
     seedBehavioralFixtureRepo(root);
 
     const opened = await openStorage({ filePath: join(dbDir, "brain.sqlite"), appVersion: "test" });
+    activeOpenedStorage = opened;
     try {
       const bundle = createBrainStorageFromDriver(opened.driver);
       setBrainStorageForTests(bundle);
@@ -212,6 +223,29 @@ describe("Section 12 — Search Brain Behavioral Intelligence Tests", () => {
       const findRes = await registered.get("find")!.execute("f1", { pattern: "**/*.ts" });
       expect(Number(findRes.details.count)).toBeGreaterThanOrEqual(7);
 
+      const findAbsRoot = await registered.get("find")!.execute("f-abs-root", { pattern: "*", path: root });
+      expect(Number(findAbsRoot.details.count)).toBeGreaterThanOrEqual(7);
+
+      const findAbsSub = await registered.get("find")!.execute("f-abs-sub", {
+        pattern: "**/*.ts",
+        path: join(root, "src"),
+      });
+      expect(Number(findAbsSub.details.count)).toBeGreaterThanOrEqual(7);
+
+      const grepAbsRoot = await registered.get("grep")!.execute("g-abs-root", {
+        pattern: "reserveCredits",
+        path: root,
+        literal: true,
+      });
+      expect(Number(grepAbsRoot.details.matchCount)).toBeGreaterThanOrEqual(2);
+
+      const grepAbsSub = await registered.get("grep")!.execute("g-abs-sub", {
+        pattern: "reserveCredits",
+        path: join(root, "src"),
+        literal: true,
+      });
+      expect(Number(grepAbsSub.details.matchCount)).toBeGreaterThanOrEqual(2);
+
       // Root confinement check on grep path (registerGuardedTool returns normalized error payload)
       const confined = (await registered.get("grep")!.execute("g2", { pattern: "x", path: "../outside" })) as unknown as {
         details?: { ok?: boolean; error?: string };
@@ -221,6 +255,77 @@ describe("Section 12 — Search Brain Behavioral Intelligence Tests", () => {
       expect(confined.content[0]?.text).toMatch(/escapes/i);
     } finally {
       await closeStorage(opened);
+      if (activeOpenedStorage === opened) {
+        activeOpenedStorage = null;
+      }
     }
-  });
+  }, 15_000);
+
+  it("greps >512KB live-only JS bundles via absolute path and root after background indexing", async () => {
+    const largeRoot = makeTempDir("app-sbrain-large-");
+    writeFileSync(join(largeRoot, "manifest.json"), '{"name":"seo-large-test","version":"1.0.0"}\n', "utf8");
+    const padding = "// large bundle filler line for indexed grep verification\n".repeat(10_500);
+    writeFileSync(
+      join(largeRoot, "popup.js"),
+      `${padding}const sentinel = "tabUrlSentinelMarker";\n`,
+      "utf8",
+    );
+
+    const engine = getUnifiedSearchEngine();
+    await engine.startBackgroundIndexing(largeRoot);
+
+    const largeRegistered = new Map<string, any>();
+    const largePi = {
+      registerTool: (def: any) => largeRegistered.set(def.name, def),
+    } as unknown as ExtensionAPI;
+    registerFastSearchTools(largePi, largeRoot);
+
+    const grepLargeFile = await largeRegistered.get("grep")!.execute("g-large-file", {
+      pattern: "tabUrlSentinelMarker",
+      path: join(largeRoot, "popup.js"),
+      literal: true,
+    });
+    expect(Number(grepLargeFile.details.matchCount)).toBeGreaterThanOrEqual(1);
+
+    const grepLargeRoot = await largeRegistered.get("grep")!.execute("g-large-root", {
+      pattern: "tabUrlSentinelMarker",
+      path: largeRoot,
+      literal: true,
+    });
+    expect(Number(grepLargeRoot.details.matchCount)).toBeGreaterThanOrEqual(1);
+  }, 15_000);
+
+  it("centers grep snippets around matches inside single-line minified JS bundles and skips .ninide artifacts", async () => {
+    const miniRoot = makeTempDir("app-sbrain-minified-");
+    mkdirSync(join(miniRoot, ".ninide", "workflow"), { recursive: true });
+    writeFileSync(join(miniRoot, ".ninide", "workflow", "tasks.json"), '{"tasks":[]}\n', "utf8");
+    const filler = "var a=1,b=2,c=3;".repeat(4000);
+    writeFileSync(
+      join(miniRoot, "bundle.min.js"),
+      `/*col0_header*/${filler}chrome.permissions.contains({origins:GS_TARGET_TOKEN});${filler}`,
+      "utf8",
+    );
+
+    const engine = getUnifiedSearchEngine();
+    await engine.startBackgroundIndexing(miniRoot);
+
+    const reg = new Map<string, any>();
+    const pi = { registerTool: (def: any) => reg.set(def.name, def) } as unknown as ExtensionAPI;
+    registerFastSearchTools(pi, miniRoot);
+
+    const grepRes = await reg.get("grep")!.execute("g-mini", {
+      pattern: "GS_TARGET_TOKEN",
+      path: miniRoot,
+      literal: true,
+    });
+    const outText = String(grepRes.content?.[0]?.text ?? "");
+    expect(outText).toContain("GS_TARGET_TOKEN");
+    expect(outText).toContain("[col ");
+    expect(outText).not.toContain("col0_header");
+
+    const findRes = await reg.get("find")!.execute("f-mini", { pattern: "**/*" });
+    const findText = String(findRes.content?.[0]?.text ?? "");
+    expect(findText).toContain("bundle.min.js");
+    expect(findText).not.toContain(".ninide");
+  }, 15_000);
 });

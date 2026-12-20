@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { z } from "zod"
 import type { ArtifactDescriptor, ArtifactKind } from "@app/collaboration-evidence"
 
 export type ArtifactViewStatus = "ready" | "loading" | "failed" | "unavailable"
@@ -25,23 +26,20 @@ export interface ArtifactViewModel {
   summary?: string
 }
 
-const validKinds = new Set<ArtifactKind>(["document", "spreadsheet", "slides", "pdf", "image", "code", "html", "data", "evidence"])
-const validStatuses = new Set<ArtifactViewStatus>(["ready", "loading", "failed", "unavailable"])
-
-function isDescriptor(value: unknown): value is ArtifactDescriptor {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false
-  const item = value as Partial<ArtifactDescriptor>
-  return typeof item.artifactId === "string" && item.artifactId.length > 0
-    && typeof item.name === "string" && item.name.length > 0
-    && typeof item.mediaType === "string" && item.mediaType.length > 0
-    && typeof item.kind === "string" && validKinds.has(item.kind as ArtifactKind)
-    && typeof item.revision === "number" && Number.isInteger(item.revision) && item.revision >= 1
-    && Array.isArray(item.capabilities)
-    && item.security !== undefined && typeof item.security === "object" && item.security !== null
-}
+const artifactKindSchema = z.enum(["document", "spreadsheet", "slides", "pdf", "image", "code", "html", "data", "evidence"])
+const artifactStatusSchema = z.enum(["ready", "loading", "failed", "unavailable"])
+const artifactDescriptorSchema = z.object({
+  artifactId: z.string().min(1),
+  name: z.string().min(1),
+  mediaType: z.string().min(1),
+  kind: artifactKindSchema,
+  revision: z.number().int().min(1),
+  capabilities: z.array(z.unknown()),
+  security: z.record(z.string(), z.unknown()),
+}).passthrough()
 
 export function projectArtifact(input: ArtifactDescriptor, status: ArtifactViewStatus = "ready"): ArtifactViewModel {
-  if (!isDescriptor(input) || !validStatuses.has(status)) {
+  if (!artifactDescriptorSchema.safeParse(input).success || !artifactStatusSchema.safeParse(status).success) {
     const artifactId = input && typeof input === "object" && typeof (input as { artifactId?: unknown }).artifactId === "string"
       ? (input as { artifactId: string }).artifactId : "unknown"
     return { artifactId, capabilities: [], status: "unavailable", canPreview: false, canDownload: false, sensitive: false, redacted: false }

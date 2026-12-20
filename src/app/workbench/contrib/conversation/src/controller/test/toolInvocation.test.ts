@@ -325,26 +325,63 @@ describe("toolInvocation", () => {
       total: 2,
     });
 
-    const thinkingBetweenWithThought = formatActivityGroupPresentation(
+    const thinkingBetweenWithHistoricalThought = formatActivityGroupPresentation(
       [readDone],
       true,
       [
-        { kind: "thought", text: "Tracing OpenHands event grouping across tool calls" },
+        { kind: "thought", text: "Tracing OpenHands event grouping across tool calls", complete: true },
         { kind: "tool_call" },
       ],
+      Date.now(),
+      undefined,
+      undefined,
+      { kind: "thinking" },
     );
-    expect(thinkingBetweenWithThought).toMatchObject({
+    expect(thinkingBetweenWithHistoricalThought).toMatchObject({
       isActive: true,
-      verb: "Thinking",
-      target: "Tracing OpenHands event grouping across tool calls",
+      verb: "Read",
+      target: "Thinking",
       showProgressRatio: false,
     });
+
+    const trailingStreamingThoughtAfterTool = formatActivityGroupPresentation(
+      [readDone],
+      true,
+      [
+        { kind: "tool_call" },
+        { kind: "thought", text: "Auditing remaining background worker rules", complete: false },
+      ],
+    );
+    expect(trailingStreamingThoughtAfterTool).toMatchObject({
+      isActive: true,
+      verb: "Read",
+      target: "Thinking · Auditing remaining background worker rules",
+      showProgressRatio: false,
+    });
+
+    const retryingPresentation = formatActivityGroupPresentation(
+      [readDone],
+      true,
+      undefined,
+      10_000,
+      "Thinking (5) FLASH: frozen focus",
+      undefined,
+      {
+        kind: "retrying",
+        attempt: 2,
+        maxAttempts: 6,
+        delayMs: 4000,
+        startedAt: 8_000,
+        reason: "Model unavailable",
+      },
+    );
+    expect(retryingPresentation.verb).toBe("Model unavailable, retrying in 2s (attempt 2/6)");
 
     const pausedWithoutThought = formatActivityGroupPresentation([readDone], true);
     expect(pausedWithoutThought).toMatchObject({
       isActive: true,
       verb: "Read",
-      target: "1 file",
+      target: "src/app.ts",
       showProgressRatio: false,
     });
     expect(pausedWithoutThought.target).not.toContain("steps done");
@@ -455,5 +492,22 @@ describe("toolInvocation", () => {
       },
     ], true, undefined, 13_400);
     expect(live.elapsedMs).toBe(3400);
+  });
+
+  it("extracts exact clamped lineRange and displayFileName for clickable #Lstart-end file cards", () => {
+    const clampedRead = formatToolCardPresentation({
+      toolCallId: "read-clamped",
+      title: "read",
+      kind: "read",
+      status: "completed",
+      rawInput: { path: "src/app/state/sessionStore.ts", offset: 415, limit: 200, startLine: 415, endLine: 490 },
+      content: [],
+    });
+    expect(clampedRead.displayFileName).toBe("sessionStore.ts");
+    expect(clampedRead.lineRangeSuffix).toBe("#L415-490");
+    expect(clampedRead.startLine).toBe(415);
+    expect(clampedRead.endLine).toBe(490);
+    expect(clampedRead.target).toBe("src/app/state/sessionStore.ts #L415-490");
+    expect(clampedRead.targetPath).toBe("src/app/state/sessionStore.ts");
   });
 });

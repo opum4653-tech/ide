@@ -23,14 +23,14 @@ html, body, #root {
 }
 
 /* Official VS Code workbench platform font rules (src/vs/workbench/browser/media/style.css) */
-.monaco-workbench.mac { font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-.monaco-workbench.windows { font-family: "Segoe WPC", "Segoe UI", sans-serif; }
-.monaco-workbench.linux { font-family: system-ui, "Ubuntu", "Droid Sans", sans-serif; }
+.monaco-workbench.mac { font-family: -apple-system, BlinkMacSystemFont, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
+.monaco-workbench.windows { font-family: "Segoe WPC", "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
+.monaco-workbench.linux { font-family: system-ui, "Ubuntu", "Droid Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
 
 body {
   font-family: inherit;
   font-size: var(--wb-font-size-base);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
   color: var(--vscode-foreground, var(--wb-text-strong));
   background: var(--vscode-editor-background, var(--wb-bg-primary));
@@ -43,10 +43,19 @@ body {
 input,
 textarea,
 [contenteditable="true"],
+[contenteditable=""],
+[contenteditable="plaintext-only"],
 .msg__bubble,
 .msg__bubble *,
 .markdown-body,
 .markdown-body *,
+.turn-error-card,
+.turn-error-card *,
+.chat-card__prose,
+.chat-card__prose *,
+.chat-card__output,
+.chat-card__output *,
+.tool-detail__error-msg,
 .monaco-editor,
 .monaco-editor *,
 .xterm,

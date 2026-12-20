@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect } from "react";
+import { X } from "lucide-react";
 import { localize } from "@app/nls";
 import { ModalShell, type ModalTone } from "./ModalShell";
 
@@ -32,21 +32,6 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const handler = (event: KeyboardEvent) => {
-      if (busy) return;
-      if (event.key !== "Enter" || event.isComposing) return;
-
-      const el = event.target as HTMLElement | null;
-      if (el?.closest("button, a, [role='button'], input, select, textarea")) return;
-      event.preventDefault();
-      onConfirm();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [open, busy, onConfirm]);
-
   const confirmClass =
     "btn " + (tone === "danger" ? "btn--danger" : "btn--primary");
 
@@ -60,7 +45,17 @@ export function ConfirmDialog({
       busy={busy}
       onClose={onCancel}
     >
-      <div className="monaco-dialog-box" data-testid="confirm-dialog">
+      <div
+        className="monaco-dialog-box"
+        data-testid="confirm-dialog"
+        onKeyDown={(event) => {
+          if (busy || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          const el = event.target as HTMLElement | null;
+          if (el?.closest("button, a, [role='button'], input, select, textarea")) return;
+          event.preventDefault();
+          onConfirm();
+        }}
+      >
         <div className="dialog-toolbar-row">
           <button
             type="button"
@@ -69,10 +64,7 @@ export function ConfirmDialog({
             disabled={busy}
             aria-label={localize("common.close", "Close")}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6 L18 18" />
-              <path d="M18 6 L6 18" />
-            </svg>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

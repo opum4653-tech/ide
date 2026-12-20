@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { format, formatDistanceToNowStrict } from "date-fns";
+
 export function formatDurationMs(ms: number): string {
   const totalSec = Math.max(0, Math.round(ms / 1000));
   if (totalSec < 60) return `${totalSec}s`;
@@ -26,17 +28,9 @@ export function formatTokenCount(n: number): string {
 
 export function formatRelativeTime(deltaMs: number): string {
   const ms = Math.max(0, deltaMs);
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return "Just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  if (day === 1) return "Yesterday";
-  if (day < 7) return `${day}d ago`;
+  if (ms < 60_000) return "Just now";
   const date = new Date(Date.now() - ms);
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return `${mm}-${dd}`;
+  const days = Math.floor(ms / 86_400_000);
+  if (days >= 7) return format(date, "MM-dd");
+  return formatDistanceToNowStrict(date, { addSuffix: true });
 }

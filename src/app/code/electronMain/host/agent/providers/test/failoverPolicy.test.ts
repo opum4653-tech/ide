@@ -8,12 +8,14 @@ import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   classifyPromptFailure,
+  isTransientProviderErrorMessage,
   parseRetryAfterMs,
   ProviderCircuitBreaker,
   resetProviderCircuitBreakerForTests,
   runWithSelfHealing,
   selectFailoverModel,
 } from "../failoverPolicy";
+import { recordModelStreamActivity, runWithStreamIdleWatchdog } from "../../composition/streamWatchdog";
 
 afterEach(() => {
   resetProviderCircuitBreakerForTests();
@@ -161,5 +163,135 @@ describe("P2.6 Provider Failover Circuit Breaker & Overflow Self-Healing", () =>
     expect(parseRetryAfterMs(new Error("Rate limit reached, try again in 3.5 seconds"))).toBe(3_500);
     expect(parseRetryAfterMs({ headers: { "Retry-After": "999" } }, 0, 60_000)).toBe(60_000);
     expect(parseRetryAfterMs(new Error("unrelated error"))).toBe(0);
+    expect(isTransientProviderErrorMessage("Model currently unavailable")).toBe(true);
+    expect(isTransientProviderErrorMessage("Connection failed mid stream")).toBe(true);
+    expect(isTransientProviderErrorMessage("Stream timed out waiting for model chunk (120s idle)")).toBe(true);
+    expect(isTransientProviderErrorMessage("SyntaxError: unexpected token")).toBe(false);
+  });
+
+  it("aborts silently hung model streams and retries while pausing watchdog during active tool runs", async () => {
+    let aborts = 0;
+    let attempt = 0;
+    const models = [
+      { provider: "custom", id: "slow-relay-model", reasoning: false, contextWindow: 128_000 },
+    ] as unknown as Model<any>[];
+    const runtime = {
+      getModels: () => models,
+      getAvailable: async () => models,
+      getModel: (p: string, id: string) => models.find((m) => m.provider === p && m.id === id),
+    } as unknown as ModelRuntime;
+
+    const result = await runWithSelfHealing({
+      session: { model: models[0] },
+      runtime,
+      fallbackSpecs: [],
+      metaMap: {},
+      retryBaseDelayMs: 0,
+      maxSameModelRetries: 2,
+      execute: () =>
+        runWithStreamIdleWatchdog({
+          sessionId: "sess-watchdog-1",
+          enabled: true,
+          idleTimeoutMs: 40,
+          pollIntervalMs: 10,
+          abortSession: () => {
+            aborts += 1;
+          },
+          execute: async () => {
+            attempt += 1;
+            if (attempt === 1) {
+              return new Promise<string>(() => undefined); // hung SSE socket
+            }
+            recordModelStreamActivity("sess-watchdog-1", "tool_execution_start", "t-build");
+            await new Promise((r) => setTimeout(r, 60)); // tool runs longer than 40ms idle window without triggering timeout
+            recordModelStreamActivity("sess-watchdog-1", "tool_execution_end", "t-build");
+            return "recovered-after-hang";
+          },
+        }),
+    });
+
+    expect(result).toBe("recovered-after-hang");
+    expect(aborts).toBe(1);
+    expect(attempt).toBe(2);
+    recordModelStreamActivity("sess-watchdog-1", "agent_settled");
+  });
+
+  it("never jumps to unconfigured random providers (e.g. azure/gpt-6-luna) when fallbackSpecs is empty and restores initialModel if failover fails", async () => {
+    const customModel = {
+      provider: "custom",
+      id: "glm-5.3-flash-uncensored",
+      baseUrl: "https://api.malibu.tech/v1",
+      reasoning: true,
+      contextWindow: 128_000,
+    } as unknown as Model<any>;
+    const unconfiguredAzure = {
+      provider: "azure",
+      id: "gpt-6-luna",
+      api: "azure-openai-responses",
+      reasoning: true,
+      contextWindow: 400_000,
+    } as unknown as Model<any>;
+
+    const runtime = {
+      getModels: () => [customModel, unconfiguredAzure],
+      getAvailable: async () => [customModel, unconfiguredAzure],
+      getModel: (p: string, id: string) =>
+        [customModel, unconfiguredAzure].find((m) => m.provider === p && m.id === id),
+    } as unknown as ModelRuntime;
+
+    const pickedEmpty = await selectFailoverModel({
+      runtime,
+      currentModel: customModel,
+      fallbackSpecs: [],
+      metaMap: {},
+    });
+    expect(pickedEmpty).toBeNull();
+
+    const pickedAzureWithoutBaseUrl = await selectFailoverModel({
+      runtime,
+      currentModel: customModel,
+      fallbackSpecs: ["azure/gpt-6-luna"],
+      metaMap: {},
+      enforcePolicy: async () => undefined,
+    });
+    expect(pickedAzureWithoutBaseUrl).toBeNull();
+
+    const backupModel = {
+      provider: "anthropic",
+      id: "claude-sonnet-4-6",
+      reasoning: true,
+      contextWindow: 200_000,
+    } as unknown as Model<any>;
+    const failoverRuntime = {
+      getModels: () => [customModel, backupModel],
+      getAvailable: async () => [customModel, backupModel],
+      getModel: (p: string, id: string) =>
+        [customModel, backupModel].find((m) => m.provider === p && m.id === id),
+    } as unknown as ModelRuntime;
+    const session = {
+      model: customModel,
+      setModel: vi.fn(async (m: Model<any>) => {
+        session.model = m;
+      }),
+    };
+
+    let tries = 0;
+    await expect(
+      runWithSelfHealing({
+        session,
+        runtime: failoverRuntime,
+        fallbackSpecs: ["anthropic/claude-sonnet-4-6"],
+        metaMap: {},
+        enforcePolicy: async () => undefined,
+        retryBaseDelayMs: 0,
+        maxSameModelRetries: 0,
+        execute: async () => {
+          tries += 1;
+          if (tries === 1) throw new Error("Stream timed out waiting for model chunk (120s idle)");
+          throw new Error("401 Invalid API key on backup");
+        },
+      }),
+    ).rejects.toThrow("401 Invalid API key on backup");
+    expect(session.model).toBe(customModel);
   });
 });

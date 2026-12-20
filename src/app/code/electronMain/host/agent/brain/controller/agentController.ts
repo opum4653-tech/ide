@@ -65,11 +65,27 @@ export interface BrainControllerOptions {
   onOmProgress?: (progress: BrainOmProgress) => void;
   onPlanSubmitted?: (pending: PendingPlanRecord) => void;
   onCriticVerdict?: (event: { sessionId: string; verdict: CriticGateVerdict }) => void;
+  onHookExecuted?: (event: {
+    sessionId: string;
+    eventType: string;
+    toolName?: string;
+    allowed: boolean;
+    reason?: string;
+  }) => void;
   shouldAutoTitleSession?: (sessionId: string) => boolean;
   onSessionTitle?: (event: { sessionId: string; title: string }) => void;
   bufferTokens?: number;
   messageTokens?: number;
   observationTokens?: number;
+  buildPrompt?: (opts: {
+    baseSystemPrompt: string;
+    baseCwd: string;
+    promptText?: string;
+    sessionId?: string;
+    activeTools?: readonly string[];
+    thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+    model?: { id?: string; provider?: string; reasoning?: boolean };
+  }) => Promise<{ systemPrompt: string; turnContext?: string }>;
 }
 
 function extractLastUserText(messages: readonly AgentMessage[]): string | undefined {
@@ -115,6 +131,7 @@ export class BrainAgentController {
   readonly multiReviewer: MultiPerspectiveReviewer;
   readonly pipeline: BrainPipelineHandle;
 
+  private activeExtensionApi: ExtensionAPI | null = null;
   private readonly threadModes = new Map<string, BrainAgentMode>();
   private readonly titledSessions = new Set<string>();
   private readonly titlingInFlight = new Set<string>();
@@ -186,8 +203,57 @@ export class BrainAgentController {
     this.pipeline.registerProcessor(createFinishRecoveryProcessor());
 
     this.pipeline.setHooks({
+      onBuildPrompt: async (ctx) => {
+        if (!this.options.buildPrompt) return undefined;
+        const api = this.activeExtensionApi as {
+          getActiveTools?: () => string[];
+          getThinkingLevel?: () => "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+        } | undefined;
+        const ctxTyped = ctx.rawCtx as {
+          model?: { id?: string; provider?: string; reasoning?: boolean };
+          getThinkingLevel?: () => "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+        } | undefined;
+        const built = await this.options.buildPrompt({
+          baseSystemPrompt: ctx.systemPrompt,
+          baseCwd: ctx.cwd,
+          promptText: ctx.prompt || undefined,
+          sessionId: ctx.sessionId,
+          activeTools: api?.getActiveTools?.(),
+          thinkingLevel: ctxTyped?.getThinkingLevel?.() ?? api?.getThinkingLevel?.(),
+          model: ctxTyped?.model,
+        });
+        return {
+          systemPrompt: built.systemPrompt,
+          ...(built.turnContext
+            ? { message: { customType: "app-turn-context", content: built.turnContext, display: false } }
+            : {}),
+        };
+      },
       onBeforeAgentStart: async (ctx) => {
         this.goalActivity.begin(ctx.threadId);
+      },
+      onHookExecuted: (ev) => {
+        this.options.onHookExecuted?.(ev);
+      },
+      onContextMessages: ({ sessionId, messages }) => {
+        if (messages.length > 0) {
+          this.historyArchive.recordMessages(sessionId, messages);
+        }
+      },
+      onToolExecutionEnd: ({ sessionId, toolName, args, result, isError }) => {
+        const argsObj = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+        const paths: string[] = [];
+        for (const key of ["path", "filePath", "file", "source", "destination", "dirPath"]) {
+          if (typeof argsObj[key] === "string") paths.push(argsObj[key] as string);
+        }
+        this.toolReceipts.record({
+          sessionId,
+          toolName: toolName || "unknown",
+          args,
+          outputText: typeof result === "string" ? result : JSON.stringify(result ?? ""),
+          isError,
+          targetPaths: paths,
+        });
       },
       onAgentSettled: async (ctx) => {
         await this.handleAgentSettled(ctx);
@@ -270,7 +336,7 @@ export class BrainAgentController {
         lastAssistantText: ctx.lastAssistantText,
         messages: ctx.messages,
       });
-      if (criticVerdict.evaluated) {
+      if (criticVerdict.evaluated && goal?.status === "active") {
         this.options.onCriticVerdict?.({
           sessionId: ctx.sessionId,
           verdict: {
@@ -295,7 +361,7 @@ export class BrainAgentController {
       const hasFreshPassingVerif = Boolean(lastVerif?.ok && !isVerificationStale(wmSnap, lastVerif));
 
       if (criticVerdict.evaluated && !criticVerdict.passed && criticVerdict.missingChecks.length > 0) {
-        await this.playbooks.recordOutcome({
+        void this.playbooks.recordOutcome({
           sessionId: ctx.sessionId,
           threadId: ctx.threadId,
           runId: `pb-fail-${Date.now().toString(36)}`,
@@ -305,15 +371,19 @@ export class BrainAgentController {
           passed: false,
           failureLesson: criticVerdict.missingChecks.join("; "),
         }).catch(() => undefined);
-        await ctx.triggerFollowUp(
-          `Self-critic check flagged missing verification before completion:\n- ${criticVerdict.missingChecks.join("\n- ")}`,
-        );
-        return;
+        // Only auto-retrigger followUp loops inside explicit autonomous /goal runs;
+        // normal interactive sessions settle cleanly without unexpected self-restarts.
+        if (goal?.status === "active") {
+          await ctx.triggerFollowUp(
+            `Self-critic check flagged missing verification before completion:\n- ${criticVerdict.missingChecks.join("\n- ")}`,
+          );
+          return;
+        }
       }
 
       if (usedTools.length > 0 && (criticVerdict.passed || hasFreshPassingVerif)) {
         this.criticGate.resetRetryBudget(ctx.threadId);
-        await this.playbooks.recordOutcome({
+        void this.playbooks.recordOutcome({
           sessionId: ctx.sessionId,
           threadId: ctx.threadId,
           runId: `pb-win-${Date.now().toString(36)}`,
@@ -369,43 +439,11 @@ export class BrainAgentController {
   }
 
   registerExtension(pi: ExtensionAPI, baseCwd: string): void {
+    this.activeExtensionApi = pi;
     (this.pipeline as unknown as { attach: (p: ExtensionAPI, cwd: string) => void }).attach(pi, baseCwd);
     registerTaskGraphTools(pi, this.taskGraph);
     registerPlanWorkflowTools(pi, this.planWorkflow, baseCwd, this.options.onPlanSubmitted);
     registerCodeModeTools(pi, baseCwd);
-
-    pi.on("context", (event, ctx) => {
-      const sid = (ctx as { sessionId?: string; sessionManager?: { getSessionId?: () => string } } | undefined)
-        ?.sessionManager?.getSessionId?.() ?? (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
-      if (Array.isArray(event.messages) && event.messages.length > 0) {
-        this.historyArchive.recordMessages(sid, event.messages);
-      }
-      return undefined;
-    });
-
-    pi.on("tool_execution_end", (event, ctx) => {
-      const ev = event as {
-        toolName?: unknown;
-        args?: unknown;
-        result?: unknown;
-        isError?: unknown;
-      };
-      const sid = (ctx as { sessionId?: string; sessionManager?: { getSessionId?: () => string } } | undefined)
-        ?.sessionManager?.getSessionId?.() ?? (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
-      const argsObj = ev.args && typeof ev.args === "object" ? (ev.args as Record<string, unknown>) : {};
-      const paths: string[] = [];
-      for (const key of ["path", "filePath", "file", "source", "destination", "dirPath"]) {
-        if (typeof argsObj[key] === "string") paths.push(argsObj[key] as string);
-      }
-      this.toolReceipts.record({
-        sessionId: sid,
-        toolName: String(ev.toolName ?? "unknown"),
-        args: ev.args,
-        outputText: typeof ev.result === "string" ? ev.result : JSON.stringify(ev.result ?? ""),
-        isError: Boolean(ev.isError),
-        targetPaths: paths,
-      });
-    });
 
     registerGuardedTool(pi, {
       name: "goalManage",

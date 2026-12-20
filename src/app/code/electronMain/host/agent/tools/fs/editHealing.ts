@@ -236,7 +236,7 @@ export function applyHealedReplace(
     if (indentResult) return indentResult;
   }
 
-  // 4. LLM over-escape healing fallback (e.g., double-escaped newlines/quotes)
+  // 5. LLM over-escape healing fallback (e.g., double-escaped newlines/quotes)
   const unescapedOld = unescapeOverEscapedString(oldString);
   if (unescapedOld !== oldString) {
     const normUnescapedOld = normalizeEol(unescapedOld, "\n");

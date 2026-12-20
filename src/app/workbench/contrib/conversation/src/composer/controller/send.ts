@@ -14,6 +14,9 @@ import {
   runPluginCommand,
   type PluginCommandPayload,
 } from "@app/ui-workbench";
+import { askSideQuestion, piSetPermissionMode } from "@app/ui-contract/pi-client";
+import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionSignalStore } from "../../controller/sessionSignalStore";
 
 import type { ImageAttachment } from "./types";
 
@@ -79,9 +82,60 @@ function buildContentParts(textPart: string, inlineAttachments: readonly ImageAt
   return content;
 }
 
-export function send(deps: SendDeps): void {
+export async function send(deps: SendDeps): Promise<void> {
   const t = deps.text.trim();
-  if (deps.streaming || deps.disabled || !deps.apiReady) return;
+  if (deps.disabled || !deps.apiReady) return;
+
+  if (t === "/btw" || t.startsWith("/btw ")) {
+    const question = t.slice(4).trim();
+    if (!question) {
+      deps.onToast?.("Enter a question after /btw");
+      return;
+    }
+    const sid = useSessionStore.getState().sessionId || "__global";
+    useSessionSignalStore.getState().setBtw(sid, { question, answer: "", loading: true });
+    deps.updateText("");
+    deps.setCursorPos(0);
+    await askSideQuestion(question, sid === "__global" ? undefined : sid)
+      .then((res) => {
+        useSessionSignalStore.getState().setBtw(sid, {
+          question,
+          answer: res?.answer || "No answer returned.",
+          loading: false,
+        });
+      })
+      .catch((err) => {
+        useSessionSignalStore.getState().setBtw(sid, {
+          question,
+          answer: "",
+          loading: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    return;
+  }
+
+  if (deps.streaming) return;
+
+  if (t === "/code" || t.startsWith("/code ")) {
+    const task = t.slice(5).trim();
+    const sid = useSessionStore.getState().sessionId;
+    useSessionStore.getState().setPlanMode(false);
+    if (sid) {
+      void piSetPermissionMode(sid, "agent").catch(() => undefined);
+    }
+    deps.updateText("");
+    deps.setCursorPos(0);
+    deps.setAttachments([]);
+    deps.setImages([]);
+    deps.onClearSceneTag?.();
+    if (task) {
+      await Promise.resolve(deps.onSend(task));
+    } else {
+      deps.onToast?.("Switched to Code execution mode");
+    }
+    return;
+  }
 
   if (deps.attachments.length === 0 && deps.images.length === 0 && t.startsWith("/")) {
     const hit = matchPluginSlashCommand(
@@ -103,16 +157,20 @@ export function send(deps: SendDeps): void {
 
   const body = composeMessageBody(t, deps.attachments, deps.sceneTag);
   const inlineAttachments = deps.images;
-  if (inlineAttachments.length > 0 && deps.onSendContent) {
-    const textPart = body || localize("composer.send.reviewAttachments", "Please review the following attachments");
-    const content = buildContentParts(textPart, inlineAttachments);
-    void Promise.resolve(deps.onSendContent(content)).catch((e) => {
-      console.error("onSendContent failed", e);
-      deps.onToast?.(localize("composer.send.failed", "Send failed: {0}", e instanceof Error ? e.message : String(e)));
-    });
-  } else {
-    deps.onSend(body || localize("composer.send.defaultGreeting", "Hi"));
-  }
+  const dispatchPromise =
+    inlineAttachments.length > 0 && deps.onSendContent
+      ? Promise.resolve(
+          deps.onSendContent(
+            buildContentParts(
+              body || localize("composer.send.reviewAttachments", "Please review the following attachments"),
+              inlineAttachments,
+            ),
+          ),
+        ).catch((e) => {
+          console.error("onSendContent failed", e);
+          deps.onToast?.(localize("composer.send.failed", "Send failed: {0}", e instanceof Error ? e.message : String(e)));
+        })
+      : Promise.resolve(deps.onSend(body || localize("composer.send.defaultGreeting", "Hi")));
 
   if (body && body.trim()) {
     deps.histRef.current = pushHistory(deps.histRef.current, body);
@@ -123,6 +181,7 @@ export function send(deps: SendDeps): void {
   deps.setAttachments([]);
   deps.setImages([]);
   deps.onClearSceneTag?.();
+  await dispatchPromise;
 }
 
 export function enqueue(deps: SendDeps): void {

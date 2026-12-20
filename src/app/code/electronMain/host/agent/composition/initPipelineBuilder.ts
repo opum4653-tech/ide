@@ -10,14 +10,12 @@ import { bootstrapSessionEventLog } from "./sessionEventLog";
 import { bootstrapModelRuntime } from "./modelRuntime";
 import { createJobsRegistry } from "./jobsRegistry";
 import { wireContextServices } from "./wireContextServices";
-import { wireDshServices } from "./wireDshServices";
 import { wireForwardedEvents } from "./wireForwardedEvents";
 import { setupProfileOptions } from "./profileOptionsSetup";
 import { initProfile } from "./initProfile";
 import { initPluginLoader } from "./initPluginLoader";
 import { initDeepSeek } from "./initDeepseek";
 import { initPiUserExtensions, type PiUserExtensionLoadResult } from "./initPiUserExtensions";
-import { initPiDshCoreExtensions, type PiDshCoreExtensionLoadResult } from "./initPiDshCoreExtensions";
 import { computeActiveAdapterIds } from "./computeActiveAdapterIds";
 import { injectSystemPromptSections } from "./injectSystemPromptSections";
 import { initSession } from "./initSession";
@@ -134,7 +132,6 @@ export function buildInitPipelineDeps(
     refreshPiExtensions: refreshPiExtensionsImpl,
     createJobsRegistry,
     wireContextServices,
-    wireDshServices,
     wireForwardedEvents,
     setupProfileOptions,
     ensureDefaultPiPackages,
@@ -145,9 +142,6 @@ export function buildInitPipelineDeps(
 
     initPiUserExtensions: (deps: { state: AgentHostState; cwd: string; emitPluginEvent: (type: string, payload: unknown) => void }): Promise<PiUserExtensionLoadResult> =>
       initPiUserExtensions(deps),
-
-    initPiDshCoreExtensions: (deps: { state: AgentHostState; cwd: string; emitPluginEvent: (type: string, payload: unknown) => void; dshCorePaths: readonly string[] }): Promise<PiDshCoreExtensionLoadResult> =>
-      initPiDshCoreExtensions(deps),
     computeActiveAdapterIds,
     injectSystemPromptSections,
     initSession,

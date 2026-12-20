@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, RefreshCw, Volume2, X } from "lucide-react";
-import { Button, Select } from "@app/ui-primitives";
+import { Button, Select, Switch } from "@app/ui-primitives";
 import { product } from "@app/product";
 import {
   playStatusChime,
@@ -119,16 +119,11 @@ export function VoiceSettingsPage() {
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.voiceChatEnabled}
+            <Switch
+              checked={config.voiceChatEnabled}
               aria-label="Voice chat"
-              className={"settings-switch" + (config.voiceChatEnabled ? " settings-switch--on" : "")}
-              onClick={() => update({ voiceChatEnabled: !config.voiceChatEnabled })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ voiceChatEnabled: checked })}
+            />
           </div>
         </div>
 
@@ -138,16 +133,11 @@ export function VoiceSettingsPage() {
             <div className="settings-group__desc">Enable bidirectional real-time voice conversation with agent task execution</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.liveVoiceEnabled}
+            <Switch
+              checked={config.liveVoiceEnabled}
               aria-label="Live Voice Mode"
-              className={"settings-switch" + (config.liveVoiceEnabled ? " settings-switch--on" : "")}
-              onClick={() => update({ liveVoiceEnabled: !config.liveVoiceEnabled })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ liveVoiceEnabled: checked })}
+            />
           </div>
         </div>
 
@@ -315,16 +305,11 @@ export function VoiceSettingsPage() {
             <div className="settings-group__desc">Show the speaker icon on assistant replies to read responses aloud on click</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.voiceChatEnabled}
+            <Switch
+              checked={config.voiceChatEnabled}
               aria-label="Show Read-Aloud Speaker Button"
-              className={"settings-switch" + (config.voiceChatEnabled ? " settings-switch--on" : "")}
-              onClick={() => update({ voiceChatEnabled: !config.voiceChatEnabled })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ voiceChatEnabled: checked })}
+            />
           </div>
         </div>
 
@@ -334,16 +319,11 @@ export function VoiceSettingsPage() {
             <div className="settings-group__desc">Omit fenced source code blocks during speech synthesis</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.voiceSkipCodeBlocks}
+            <Switch
+              checked={config.voiceSkipCodeBlocks}
               aria-label="Skip Code Blocks When Reading"
-              className={"settings-switch" + (config.voiceSkipCodeBlocks ? " settings-switch--on" : "")}
-              onClick={() => update({ voiceSkipCodeBlocks: !config.voiceSkipCodeBlocks })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ voiceSkipCodeBlocks: checked })}
+            />
           </div>
         </div>
       </div>
@@ -356,16 +336,11 @@ export function VoiceSettingsPage() {
             <div className="settings-group__desc">Silence all synthesized status chimes globally</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.chimeMuted}
+            <Switch
+              checked={config.chimeMuted}
               aria-label="Mute All Chimes"
-              className={"settings-switch" + (config.chimeMuted ? " settings-switch--on" : "")}
-              onClick={() => update({ chimeMuted: !config.chimeMuted })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ chimeMuted: checked })}
+            />
           </div>
         </div>
 
@@ -385,16 +360,11 @@ export function VoiceSettingsPage() {
               >
                 <Volume2 size={13} />
               </button>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={config[row.key]}
+              <Switch
+                checked={Boolean(config[row.key])}
                 aria-label={row.title}
-                className={"settings-switch" + (config[row.key] ? " settings-switch--on" : "")}
-                onClick={() => update({ [row.key]: !config[row.key] } as AgentRuntimeConfigPatch)}
-              >
-                <span className="settings-switch__thumb" />
-              </button>
+                onCheckedChange={(checked) => update({ [row.key]: checked } as AgentRuntimeConfigPatch)}
+              />
             </div>
           </div>
         ))}

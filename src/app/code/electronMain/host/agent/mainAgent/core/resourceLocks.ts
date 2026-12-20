@@ -23,7 +23,6 @@ const FILE_MUTATION_TOOLS = new Set([
   "mkdir",
   "sed",
   "astRename",
-  "todoList",
 ]);
 
 const TERMINAL_LOCK_TOOLS = new Set([

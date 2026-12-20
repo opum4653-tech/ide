@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { buildTimeline, type TimelineNode } from "@/lib/ui/timelineUtils";
 import type { ChatMessage } from "@app/ui-state/session-store";
 import { MessageItem } from "../../components/MessageItem";
@@ -34,6 +34,7 @@ export type UseChatViewTimelineParams = {
   handleResendAfterAssistantEdit: (messageId: string) => void;
    
   handleRetry: () => Promise<void>;
+  handleContinueError?: () => void;
   onOpenSettings?: () => void;
 
   turnStartRef: React.MutableRefObject<number | null>;
@@ -74,6 +75,7 @@ export function useChatViewTimeline({
   handleEditAssistantMessage,
   handleResendAfterAssistantEdit,
   handleRetry,
+  handleContinueError,
   onOpenSettings,
   turnStartRef,
   findOpen,
@@ -87,6 +89,32 @@ export function useChatViewTimeline({
 }: UseChatViewTimelineParams): UseChatViewTimelineResult {
   const timeline = useMemo(() => buildTimeline(messages), [messages]);
   const messagesLength = messages.length;
+  const editResendHandlersRef = useRef<{
+    setOrigin: typeof setEditResendOriginId;
+    resend: typeof handleEditResend;
+    map: Map<string, (text: string) => void>;
+  }>({ setOrigin: setEditResendOriginId, resend: handleEditResend, map: new Map() });
+  if (
+    editResendHandlersRef.current.setOrigin !== setEditResendOriginId ||
+    editResendHandlersRef.current.resend !== handleEditResend
+  ) {
+    editResendHandlersRef.current = {
+      setOrigin: setEditResendOriginId,
+      resend: handleEditResend,
+      map: new Map(),
+    };
+  }
+  const getEditResendHandler = useCallback((messageId: string) => {
+    let fn = editResendHandlersRef.current.map.get(messageId);
+    if (!fn) {
+      fn = (text: string) => {
+        editResendHandlersRef.current.setOrigin(messageId);
+        editResendHandlersRef.current.resend(text);
+      };
+      editResendHandlersRef.current.map.set(messageId, fn);
+    }
+    return fn;
+  }, []);
 
   const renderTimelineNode = useCallback(
     ({ node }: { node: TimelineNode; index: number }) => {
@@ -125,13 +153,11 @@ export function useChatViewTimeline({
             sessionId={sessionId ?? undefined}
             onToast={onToast}
             onOpenTool={handleOpenTool}
-            onEditResend={(text) => {
-              setEditResendOriginId(m.id);
-              handleEditResend(text);
-            }}
+            onEditResend={getEditResendHandler(m.id)}
             onStepRevision={handleStepRevision}
             onInlineResend={m.role === "user" ? handleInlineResend : undefined}
             onRetry={isLastAssistant && !streaming && m.complete ? handleRetry : undefined}
+            onContinueError={isLastAssistant && !streaming && m.complete ? handleContinueError : undefined}
             onOpenSettings={onOpenSettings}
             onEditAssistantMessage={
               m.role === "assistant" && m.complete ? handleEditAssistantMessage : undefined
@@ -142,11 +168,10 @@ export function useChatViewTimeline({
                 : undefined
             }
 
-            rewindPromptIndex={
-              m.role === "assistant" ? promptIndexByMessageId?.get(m.id) : undefined
-            }
-            onRewindTo={m.role === "assistant" ? onRewindTo : undefined}
+            rewindPromptIndex={promptIndexByMessageId?.get(m.id)}
+            onRewindTo={onRewindTo}
             allowFork={allowFork}
+            isLastAssistant={isLastAssistant}
             isTurnFinalAssistant={isTurnFinalAssistant}
             onForkFromHere={m.role === "assistant" ? onForkFromHere : undefined}
             editComposerProps={m.role === "user" ? editComposerProps : undefined}
@@ -171,6 +196,7 @@ export function useChatViewTimeline({
       handleEditAssistantMessage,
       handleResendAfterAssistantEdit,
       handleRetry,
+      handleContinueError,
       onOpenSettings,
       turnStartRef,
       findOpen,

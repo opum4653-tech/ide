@@ -3,11 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
+import { brainDir, closeStorage, openStorage, TaskCatalog, type OpenStorageResult } from "@app/storage";
+import { TaskService } from "../../../mainAgent/core/taskService";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { product } from "@app/product";
 import { filterToolsForMode } from "../../../tools/router/catalog";
@@ -20,6 +21,7 @@ import { SignalLane } from "../../signals/signalLane";
 import { PlanApprovalManager } from "../planWorkflow";
 
 const tempDirs: string[] = [];
+const originalAgentDir = process.env.APP_AGENT_DIR;
 
 function makeTempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -32,6 +34,11 @@ async function openTempBrainDb(dbFile: string): Promise<OpenStorageResult> {
 }
 
 afterEach(() => {
+  if (originalAgentDir === undefined) {
+    delete process.env.APP_AGENT_DIR;
+  } else {
+    process.env.APP_AGENT_DIR = originalAgentDir;
+  }
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true });
   }
@@ -40,6 +47,7 @@ afterEach(() => {
 describe("P2.3 PlanApprovalWorkflow (submitPlan) & Clarifier/Impact Gate", () => {
   it("suspends submitPlan durably, survives SQLite reopen/restart, and resumes approval into GoalStore", async () => {
     const dir = makeTempDir("app-plan-wf-");
+    process.env.APP_AGENT_DIR = join(dir, "runtime");
     const dbFile = join(dir, "brain.sqlite");
     const repo = join(dir, "repo");
     mkdirSync(repo, { recursive: true });
@@ -62,7 +70,8 @@ describe("P2.3 PlanApprovalWorkflow (submitPlan) & Clarifier/Impact Gate", () =>
       expect(submitted.status).toBe("suspended");
       expect(submitted.pending.title).toBe("Auth Rollout");
       expect(submitted.pending.markdown).toContain("Add JWT guard");
-      expect(readFileSync(join(repo, product.dataFolderName, "workflow", "plan.md"), "utf8")).toContain("Auth Rollout");
+      expect(readFileSync(join(brainDir("thread-wf-1"), "implementation_plan.md"), "utf8")).toContain("Auth Rollout");
+      expect(existsSync(join(repo, product.dataFolderName, "workflow", "plan.md"))).toBe(false);
       runId = submitted.runId;
     } finally {
       closeStorage(opened1);
@@ -84,6 +93,8 @@ describe("P2.3 PlanApprovalWorkflow (submitPlan) & Clarifier/Impact Gate", () =>
       expect(resumed?.goalId).toBeTruthy();
       expect(mgr2.getPendingPlan("thread-wf-1")).toBeNull();
       expect(goals2.getObjective("thread-wf-1")?.status).toBe("active");
+      const meta = JSON.parse(readFileSync(join(brainDir("thread-wf-1"), "planMeta.json"), "utf8")) as { approved?: boolean };
+      expect(meta.approved).toBe(true);
 
       const pendingSignals = await lane2.drainPendingForRun("thread-wf-1", "verify-approve");
       expect(pendingSignals.some((s) => (s.payload as { tagName?: string }).tagName === "planApproved")).toBe(true);
@@ -242,6 +253,26 @@ describe("P2.3 PlanApprovalWorkflow (submitPlan) & Clarifier/Impact Gate", () =>
       expect(tags).toContain("impactAnalysisRequired");
     } finally {
       closeStorage(opened);
+    }
+  });
+
+  it("syncs brain/<sessionId>/task.md whenever TaskService adds or updates tasks", async () => {
+    const dir = makeTempDir("app-task-sync-");
+    process.env.APP_AGENT_DIR = join(dir, "runtime");
+    const dbFile = join(dir, "app.sqlite");
+    const catalog = new TaskCatalog({ databasePath: dbFile });
+    try {
+      const svc = new TaskService(catalog);
+
+      const added = await svc.add("thread-task-sync", "Audit security boundary");
+      const taskMd1 = readFileSync(join(brainDir("thread-task-sync"), "task.md"), "utf8");
+      expect(taskMd1).toContain("[ ] Audit security boundary");
+
+      await svc.update("thread-task-sync", added.id, { status: "completed" });
+      const taskMd2 = readFileSync(join(brainDir("thread-task-sync"), "task.md"), "utf8");
+      expect(taskMd2).toContain("[x] Audit security boundary");
+    } finally {
+      await catalog.close();
     }
   });
 });

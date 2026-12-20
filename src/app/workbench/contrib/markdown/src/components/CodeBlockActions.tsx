@@ -44,24 +44,29 @@ export const CodeBlockActions = memo(function CodeBlockActions({
       setCopied(true);
       onAction?.("copy", code, language, requestId);
     };
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(code).then(done).catch(() => {
-         
+    const write = async () => {
+      if (navigator.clipboard?.writeText) {
         try {
-          const ta = document.createElement("textarea");
-          ta.value = code;
-          ta.style.position = "fixed";
-          ta.style.left = "-9999px";
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          document.body.removeChild(ta);
+          await navigator.clipboard.writeText(code);
+          done();
+          return;
+        } catch {
+          // Fall back to Electron clipboard IPC bridge when DOM clipboard requires user gesture focus
+        }
+      }
+      const api = (window as Window & {
+        api?: { invoke?: (channel: string, payload?: unknown) => Promise<unknown> };
+      }).api;
+      if (typeof api?.invoke === "function") {
+        try {
+          await api.invoke("clipboard:write-text", code);
           done();
         } catch {
-           
+          // Ignore clipboard write errors cleanly
         }
-      });
-    }
+      }
+    };
+    void write();
   }, [code, language, onAction, requestId]);
 
   const visibleActions = actions.filter((action) => {

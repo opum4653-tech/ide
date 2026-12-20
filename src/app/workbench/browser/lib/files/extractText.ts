@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import escapeRegExp from "lodash/escapeRegExp";
 import type { ChatMessage, ToolCallView } from "@app/ui-state/session-store";
 
 export function extractPlainText(message: ChatMessage): string {
@@ -44,7 +45,7 @@ export interface HighlightSegment {
 export function highlightSegments(text: string, query: string): HighlightSegment[] {
   if (!query) return [{ text, hit: false }];
    
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escaped = escapeRegExp(query);
   const re = new RegExp(escaped, "gi");
   const segs: HighlightSegment[] = [];
   let last = 0;

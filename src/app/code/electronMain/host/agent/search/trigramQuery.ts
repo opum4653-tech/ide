@@ -12,7 +12,7 @@ import { minimatch } from "minimatch";
 import { peekBrainStorage } from "../brain/runtimeStore";
 import { BinaryBloomFilter } from "./bloomFilter";
 import { searchMemoryCoordinator, type MemoryPressureSnapshot } from "./memoryBudget";
-import { isSensitiveOrBinaryRelPath } from "./ripgrepAdapter";
+import { extractMatchCenteredSnippet, isSensitiveOrBinaryRelPath } from "./ripgrepAdapter";
 import {
   extractUniqueLowerTrigramsFromBuffer,
   shardFilesForId,
@@ -21,7 +21,8 @@ import {
 } from "./trigramCodec";
 import type { GrepMatchLine } from "./types";
 
-const MAX_INDEXABLE_FILE_BYTES = 512_000;
+export const MAX_INDEXABLE_FILE_BYTES = 512_000;
+export const MAX_LIVE_GREP_BYTES = 4 * 1024 * 1024;
 
 export interface ShardCatalogDescriptor {
   shardId: number;
@@ -78,16 +79,28 @@ export function buildPathAllowedFilter(subPath?: string, glob?: string): (relPat
   };
 }
 
-export function buildExactLineMatcher(pattern: string, literal: boolean, ignoreCase: boolean): (line: string) => boolean {
+export interface LineMatchSpan {
+  start: number;
+  end: number;
+}
+
+export function findExactLineMatchSpan(
+  line: string,
+  pattern: string,
+  literal: boolean,
+  ignoreCase: boolean,
+): LineMatchSpan | null {
   if (literal) {
-    if (ignoreCase) {
-      const needle = pattern.toLowerCase();
-      return (line) => line.toLowerCase().includes(needle);
-    }
-    return (line) => line.includes(pattern);
+    const idx = ignoreCase ? line.toLowerCase().indexOf(pattern.toLowerCase()) : line.indexOf(pattern);
+    return idx >= 0 ? { start: idx, end: idx + pattern.length } : null;
   }
   const re = new RegExp(pattern, ignoreCase ? "i" : "");
-  return (line) => re.test(line);
+  const m = re.exec(line);
+  return m ? { start: m.index, end: m.index + m[0].length } : null;
+}
+
+export function buildExactLineMatcher(pattern: string, literal: boolean, ignoreCase: boolean): (line: string) => boolean {
+  return (line) => findExactLineMatchSpan(line, pattern, literal, ignoreCase) !== null;
 }
 
 export async function verifyCandidatesOnDisk(options: {
@@ -106,7 +119,6 @@ export async function verifyCandidatesOnDisk(options: {
     return { matches, truncated };
   }
 
-  const matcher = buildExactLineMatcher(options.pattern, options.literal, options.ignoreCase);
   const VERIFY_BATCH = 32;
 
   for (let i = 0; i < options.candidates.length; i += VERIFY_BATCH) {
@@ -126,7 +138,8 @@ export async function verifyCandidatesOnDisk(options: {
       let lastEmittedLine = 0;
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
         const lineText = lines[lineIdx] ?? "";
-        if (!matcher(lineText)) continue;
+        const span = findExactLineMatchSpan(lineText, options.pattern, options.literal, options.ignoreCase);
+        if (!span) continue;
 
         const currentMatchCount = matches.filter((m) => !m.isContext).length;
         if (currentMatchCount >= options.maxMatches) {
@@ -138,17 +151,34 @@ export async function verifyCandidatesOnDisk(options: {
         if (options.contextLines > 0) {
           const cStart = Math.max(lastEmittedLine + 1, lineNum - options.contextLines);
           for (let c = cStart; c < lineNum; c += 1) {
-            matches.push({ file: item.rel, line: c, text: (lines[c - 1] ?? "").slice(0, 500), isContext: true });
+            const ctxLine = lines[c - 1] ?? "";
+            matches.push({
+              file: item.rel,
+              line: c,
+              text: ctxLine.length > 500 ? `${ctxLine.slice(0, 200)}... [truncated long line]` : ctxLine,
+              isContext: true,
+            });
             lastEmittedLine = c;
           }
         }
-        matches.push({ file: item.rel, line: lineNum, text: lineText.slice(0, 500), isContext: false });
+        matches.push({
+          file: item.rel,
+          line: lineNum,
+          text: extractMatchCenteredSnippet(lineText, span.start, span.end, 500, false),
+          isContext: false,
+        });
         lastEmittedLine = lineNum;
         if (options.contextLines > 0) {
           const cEnd = Math.min(lines.length, lineNum + options.contextLines);
           for (let c = lineNum + 1; c <= cEnd; c += 1) {
-            if (matcher(lines[c - 1] ?? "")) break;
-            matches.push({ file: item.rel, line: c, text: (lines[c - 1] ?? "").slice(0, 500), isContext: true });
+            if (findExactLineMatchSpan(lines[c - 1] ?? "", options.pattern, options.literal, options.ignoreCase)) break;
+            const ctxLine = lines[c - 1] ?? "";
+            matches.push({
+              file: item.rel,
+              line: c,
+              text: ctxLine.length > 500 ? `${ctxLine.slice(0, 200)}... [truncated long line]` : ctxLine,
+              isContext: true,
+            });
             lastEmittedLine = c;
           }
         }
@@ -174,11 +204,13 @@ export async function buildTrigramShardBatch(input: {
   descriptor: ShardCatalogDescriptor | null;
   indexedCount: number;
   skippedCount: number;
+  liveOnlyRelPaths: string[];
   lastPressure: MemoryPressureSnapshot | null;
 }> {
   const docs: ShardDocMeta[] = [];
   const postings = new Map<number, number[]>();
   const discoveryStore = peekBrainStorage()?.discovery;
+  const liveOnlyRelPaths: string[] = [];
   let indexedCount = 0;
   let skippedCount = 0;
   let lastPressure: MemoryPressureSnapshot | null = null;
@@ -222,6 +254,9 @@ export async function buildTrigramShardBatch(input: {
       }
       if (item.status === "live_only") {
         skippedCount += 1;
+        if (item.sizeBytes > MAX_INDEXABLE_FILE_BYTES && item.sizeBytes <= MAX_LIVE_GREP_BYTES) {
+          liveOnlyRelPaths.push(item.rel);
+        }
         nonOkUpdates.push({ relPath: item.rel, searchState: "live_only" });
         continue;
       }
@@ -265,7 +300,7 @@ export async function buildTrigramShardBatch(input: {
   }
 
   if (docs.length === 0) {
-    return { descriptor: null, indexedCount, skippedCount, lastPressure };
+    return { descriptor: null, indexedCount, skippedCount, liveOnlyRelPaths, lastPressure };
   }
 
   const { shardPath, metaPath, bloomPath } = shardFilesForId(input.nextGenDir, input.shardId);
@@ -282,6 +317,7 @@ export async function buildTrigramShardBatch(input: {
     },
     indexedCount,
     skippedCount,
+    liveOnlyRelPaths,
     lastPressure,
   };
 }

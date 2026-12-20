@@ -60,4 +60,21 @@ describe("agentPhase dynamic state machine", () => {
     phase = phaseReducer(phase, { type: "tool_start", toolCallId: "a3", toolName: "astTypecheck" });
     expect(phaseLabel(phase)).toBe("Analyzing 3 items");
   });
+
+  it("tracks retry_start countdown labels and clears cleanly on retry_end", () => {
+    const startMs = Date.now();
+    let phase = phaseReducer(IDLE_PHASE, {
+      type: "retry_start",
+      attempt: 1,
+      maxAttempts: 6,
+      delayMs: 3000,
+      reason: "Model currently unavailable",
+    });
+    expect(phase.kind).toBe("retrying");
+    expect(phaseLabel(phase, startMs + 1000)).toMatch(/^Model unavailable, retrying in \ds \(attempt 1\/6\)$/);
+
+    phase = phaseReducer(phase, { type: "retry_end" });
+    expect(phase.kind).toBe("working");
+    expect(phaseLabel(phase)).toBe("Working");
+  });
 });

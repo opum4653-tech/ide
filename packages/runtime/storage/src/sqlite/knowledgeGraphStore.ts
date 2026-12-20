@@ -7,6 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { randomUUID } from "node:crypto";
+import { LRUCache } from "lru-cache";
 import type { SqliteDriver } from "./driver";
 
 /**
@@ -114,7 +115,7 @@ export class KnowledgeGraphStore {
    * Never stores raw text, secrets, or tenant-identifying data — only the
    * numeric embedding array, which is already persisted in SQLite.
    */
-  private readonly parsedVectorCache = new Map<string, number[]>();
+  private readonly parsedVectorCache = new LRUCache<string, number[]>({ max: PARSED_VECTOR_CACHE_MAX });
   private hasFtsTableCache: boolean | null = null;
   private lastRecallStats: KnowledgeRecallStats = {
     vectorRowsScanned: 0,
@@ -149,12 +150,7 @@ export class KnowledgeGraphStore {
 
   private getParsedVector(vectorId: string, vectorJson: string): number[] {
     const cached = this.parsedVectorCache.get(vectorId);
-    if (cached) {
-      // Move to end (most-recently-used) for LRU semantics.
-      this.parsedVectorCache.delete(vectorId);
-      this.parsedVectorCache.set(vectorId, cached);
-      return cached;
-    }
+    if (cached) return cached;
     const parsed = JSON.parse(vectorJson || "[]") as number[];
     this.putParsedVector(vectorId, parsed);
     return parsed;
@@ -162,11 +158,6 @@ export class KnowledgeGraphStore {
 
   private putParsedVector(vectorId: string, vector: number[]): void {
     this.parsedVectorCache.set(vectorId, vector);
-    while (this.parsedVectorCache.size > PARSED_VECTOR_CACHE_MAX) {
-      const oldest = this.parsedVectorCache.keys().next().value;
-      if (oldest === undefined) break;
-      this.parsedVectorCache.delete(oldest);
-    }
   }
 
   private invalidateParsedVector(vectorId: string): void {

@@ -7,8 +7,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ToolCallView } from "@app/ui-state/session-store";
 import { useSessionStore } from "@app/ui-state/session-store";
 import { useFileReviewStore } from "@app/ui-state/file-review-store";
@@ -17,44 +17,68 @@ import { InlineDiffCard } from "../InlineDiffCard";
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 const ROOT = resolve(HERE, "../../../../../../..");
 
-describe("InlineDiffCard UX & overlay scrollbars", () => {
-  it("renders icon-only expand footer without verbose 'Show N more lines' text and toggles all lines", () => {
-    const manyLines = Array.from({ length: 24 }, (_, idx) => `const row${idx + 1} = ${idx + 1};`).join("\n");
-    const tc: ToolCallView = {
-      toolCallId: "tc-inline-1",
-      title: "write",
-      kind: "write",
-      status: "completed",
-      content: [
-        {
-          type: "diff",
-          diff: {
-            path: "src/demo.ts",
-            old: "",
-            new: manyLines,
-          },
-        },
-      ],
-    };
-
-    render(<InlineDiffCard tc={tc} />);
-
-    expect(screen.queryByText(/more lines/i)).toBeNull();
-    const toggleBtn = screen.getByRole("button", { name: "Show 10 more lines" });
-    expect(toggleBtn.textContent).toBe("");
-    expect(toggleBtn.getAttribute("aria-expanded")).toBe("false");
-
-    fireEvent.click(toggleBtn);
-    expect(screen.getByRole("button", { name: "Show fewer lines" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("const row24 = 24;")).toBeTruthy();
+describe("InlineDiffCard compact 1-line edit rows", () => {
+  afterEach(() => {
+    cleanup();
   });
 
-  it("enforces hover-only expand footer and global 6px slider scrollbars without native arrow buttons", () => {
+  it("renders Created/Edited 1-line row without code diff body and dispatches app:open-file and app:open-diff", () => {
+    const openFileEvents: Array<{ path?: string; line?: number }> = [];
+    const openDiffEvents: Array<{ path?: string; line?: number }> = [];
+    const onOpenFile = (ev: Event) => openFileEvents.push((ev as CustomEvent<{ path?: string; line?: number }>).detail);
+    const onOpenDiff = (ev: Event) => openDiffEvents.push((ev as CustomEvent<{ path?: string; line?: number }>).detail);
+    window.addEventListener("app:open-file", onOpenFile);
+    window.addEventListener("app:open-diff", onOpenDiff);
+
+    try {
+      const manyLines = Array.from({ length: 24 }, (_, idx) => `const row${idx + 1} = ${idx + 1};`).join("\n");
+      const tc: ToolCallView = {
+        toolCallId: "tc-inline-1",
+        title: "write",
+        kind: "write",
+        status: "completed",
+        content: [
+          {
+            type: "diff",
+            diff: {
+              path: "src/demo.ts",
+              old: "",
+              new: manyLines,
+              isNew: true,
+            },
+          },
+        ],
+      };
+
+      const { container } = render(<InlineDiffCard tc={tc} />);
+
+      expect(container.querySelector(".inline-diff-card__body")).toBeNull();
+      expect(container.querySelector(".inline-diff-card__code-scroll")).toBeNull();
+      expect(container.querySelector(".inline-diff-card__expand-footer")).toBeNull();
+      expect(screen.queryByText("const row1 = 1;")).toBeNull();
+
+      expect(screen.getByText("Created")).toBeTruthy();
+      expect(screen.getByText("+24")).toBeTruthy();
+      expect(screen.getByText("-0")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Open demo.ts" }));
+      expect(openFileEvents).toEqual([{ path: "src/demo.ts", line: 1 }]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Review diff for demo.ts" }));
+      expect(openDiffEvents).toEqual([{ path: "src/demo.ts", line: 1 }]);
+    } finally {
+      window.removeEventListener("app:open-file", onOpenFile);
+      window.removeEventListener("app:open-diff", onOpenDiff);
+    }
+  });
+
+  it("removes custom inline diff code box CSS while enforcing 6px overlay scrollbars", () => {
     const toolCallCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/toolCall.css"), "utf8");
     const scrollbarsCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/scrollbars.css"), "utf8");
     const dropdownCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/dropdown.css"), "utf8");
 
-    expect(toolCallCss).toContain(".inline-diff-card:hover .inline-diff-card__expand-footer");
+    expect(toolCallCss).not.toContain(".inline-diff-card__body");
+    expect(toolCallCss).not.toContain(".inline-diff-card__expand-footer");
     expect(scrollbarsCss).toContain("*::-webkit-scrollbar-button");
     expect(scrollbarsCss).not.toContain("scrollbar-width: thin");
     expect(dropdownCss).not.toContain("scrollbar-width: thin");
@@ -90,6 +114,7 @@ describe("InlineDiffCard UX & overlay scrollbars", () => {
     };
 
     render(<InlineDiffCard tc={tc} />);
+    expect(screen.getByText("Edited")).toBeTruthy();
     expect(screen.getByText("Reverted")).toBeTruthy();
   });
 });

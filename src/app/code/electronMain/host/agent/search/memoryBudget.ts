@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { getHeapStatistics } from "node:v8";
+import { LRUCache } from "lru-cache";
 
 export const MIB = 1024 * 1024;
 
@@ -56,10 +57,10 @@ export interface ManagedByteCache {
 }
 
 /**
- * Byte-bounded LRU cache enforcing per-entry and total byte budgets plus coordinator eviction.
+ * Byte-bounded LRU cache backed by official `lru-cache` enforcing per-entry and total byte budgets plus coordinator eviction.
  */
-export class ByteBoundedLru<K, V> implements ManagedByteCache {
-  private readonly map = new Map<K, { value: V; bytes: number }>();
+export class ByteBoundedLru<K extends {}, V> implements ManagedByteCache {
+  private readonly lru: LRUCache<K, { value: V; bytes: number }>;
   private currentBytes = 0;
 
   constructor(
@@ -69,6 +70,14 @@ export class ByteBoundedLru<K, V> implements ManagedByteCache {
     private readonly maxEntryBytes = maxBytes,
     private readonly onEvict?: (key: K, value: V) => void,
   ) {
+    this.lru = new LRUCache<K, { value: V; bytes: number }>({
+      maxSize: Math.max(1, maxBytes * 2),
+      sizeCalculation: (entry) => Math.max(1, entry.bytes),
+      dispose: (entry, key) => {
+        this.currentBytes = Math.max(0, this.currentBytes - entry.bytes);
+        this.onEvict?.(key, entry.value);
+      },
+    });
     coordinator.register(this);
   }
 
@@ -81,20 +90,15 @@ export class ByteBoundedLru<K, V> implements ManagedByteCache {
   }
 
   getEntryCount(): number {
-    return this.map.size;
+    return this.lru.size;
   }
 
   get(key: K): V | undefined {
-    const entry = this.map.get(key);
-    if (!entry) return undefined;
-    // Refresh MRU position
-    this.map.delete(key);
-    this.map.set(key, entry);
-    return entry.value;
+    return this.lru.get(key)?.value;
   }
 
   has(key: K): boolean {
-    return this.map.has(key);
+    return this.lru.has(key);
   }
 
   set(key: K, value: V, rawBytes: number): boolean {
@@ -103,17 +107,11 @@ export class ByteBoundedLru<K, V> implements ManagedByteCache {
       return false;
     }
 
-    const existing = this.map.get(key);
-    if (existing) {
-      this.currentBytes -= existing.bytes;
-      this.map.delete(key);
-    }
-
-    this.map.set(key, { value, bytes });
+    this.lru.set(key, { value, bytes });
     this.currentBytes += bytes;
 
-    while (this.currentBytes > this.maxBytes && this.map.size > 0) {
-      this.evictOldest();
+    while (this.currentBytes > this.maxBytes && this.lru.size > 0) {
+      if (!this.lru.pop()) break;
     }
 
     coordinator.enforceGlobalCeiling();
@@ -121,46 +119,26 @@ export class ByteBoundedLru<K, V> implements ManagedByteCache {
   }
 
   delete(key: K): boolean {
-    const existing = this.map.get(key);
-    if (!existing) return false;
-    this.currentBytes -= existing.bytes;
-    this.map.delete(key);
-    this.onEvict?.(key, existing.value);
-    return true;
+    return this.lru.delete(key);
   }
 
   evictDownTo(targetBytes: number): number {
-    let freed = 0;
+    const before = this.currentBytes;
     const goal = Math.max(0, targetBytes);
-    while (this.currentBytes > goal && this.map.size > 0) {
-      freed += this.evictOldest();
+    while (this.currentBytes > goal && this.lru.size > 0) {
+      if (!this.lru.pop()) break;
     }
-    return freed;
+    return Math.max(0, before - this.currentBytes);
   }
 
   clear(): void {
-    if (this.onEvict) {
-      for (const [k, v] of this.map) {
-        this.onEvict(k, v.value);
-      }
-    }
-    this.map.clear();
+    this.lru.clear();
     this.currentBytes = 0;
   }
 
   dispose(): void {
     this.clear();
     coordinator.unregister(this);
-  }
-
-  private evictOldest(): number {
-    const oldest = this.map.entries().next().value as [K, { value: V; bytes: number }] | undefined;
-    if (!oldest) return 0;
-    const [k, v] = oldest;
-    this.map.delete(k);
-    this.currentBytes -= v.bytes;
-    this.onEvict?.(k, v.value);
-    return v.bytes;
   }
 }
 

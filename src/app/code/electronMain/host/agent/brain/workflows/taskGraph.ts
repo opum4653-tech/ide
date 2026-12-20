@@ -6,10 +6,12 @@
  *  Copyright (c) 2025 Kepler Software, Inc. — Licensed under the Apache License 2.0.
  *--------------------------------------------------------------------------------------------*/
 
+import { TaskLedger, type PortableTaskItem, type StoragePort } from "@app/agent";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { ThreadStateStore } from "@app/storage";
 import type { BrainTaskNode, BrainTaskStatus } from "../../../../../../platform/agent/common/brainTypes";
 import { registerGuardedTool } from "../../tools/toolSafety";
+import { syncBrainTaskMarkdown } from "./brainFiles";
 
 export const TASK_GRAPH_SLOT_KEY = "taskGraph";
 
@@ -222,11 +224,56 @@ function formatTaskListSummary(tasks: readonly BrainTaskNode[]): string {
   return out;
 }
 
+function toPortableTaskItem(node: BrainTaskNode, now: number): PortableTaskItem {
+  return {
+    id: node.id,
+    subject: node.content,
+    ...(node.activeForm && node.activeForm !== node.content ? { description: node.activeForm } : {}),
+    status: node.status,
+    ...(node.blockedBy.length > 0 ? { dependsOn: [...node.blockedBy] } : {}),
+    updatedAt: now,
+  };
+}
+
+function fromPortableTaskItem(item: PortableTaskItem): BrainTaskNode {
+  return {
+    id: item.id,
+    content: item.subject,
+    activeForm: item.description?.trim() || item.subject,
+    status: item.status === "blocked" ? "pending" : item.status,
+    blockedBy: Array.isArray(item.dependsOn) ? [...item.dependsOn] : [],
+  };
+}
+
+class ThreadStateLedgerStorage implements StoragePort {
+  constructor(private readonly threadStore: ThreadStateStore) {}
+
+  async load<T = unknown>(_scope: string, key: string): Promise<T | undefined> {
+    const entry = this.threadStore.getState<BrainTaskNode[]>(key, TASK_GRAPH_SLOT_KEY);
+    if (!Array.isArray(entry?.value)) return undefined;
+    const now = Date.now();
+    return entry.value.map((node) => toPortableTaskItem(node, now)) as unknown as T;
+  }
+
+  async save<T = unknown>(_scope: string, key: string, value: T): Promise<void> {
+    const items = Array.isArray(value) ? (value as PortableTaskItem[]) : [];
+    const nodes = items.map(fromPortableTaskItem);
+    await this.threadStore.setState(key, TASK_GRAPH_SLOT_KEY, nodes);
+  }
+
+  async delete(_scope: string, key: string): Promise<void> {
+    await this.threadStore.setState(key, TASK_GRAPH_SLOT_KEY, []);
+  }
+}
+
 export class TaskGraphStore {
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly inTurnCache = new Map<string, BrainTaskNode[]>();
+  private readonly ledger: TaskLedger;
 
-  constructor(private readonly threadStore: ThreadStateStore) {}
+  constructor(private readonly threadStore: ThreadStateStore) {
+    this.ledger = new TaskLedger(new ThreadStateLedgerStorage(threadStore));
+  }
 
   getTasks(threadId: string): BrainTaskNode[] {
     const cached = this.inTurnCache.get(threadId);
@@ -275,8 +322,7 @@ export class TaskGraphStore {
           }
         }
       }
-      await this.threadStore.setState(threadId, TASK_GRAPH_SLOT_KEY, normalized);
-      this.inTurnCache.set(threadId, normalized);
+      await this.persistGraph(threadId, normalized);
       return { content: formatTaskListSummary(normalized), tasks: normalized, isError: false };
     });
   }
@@ -322,14 +368,33 @@ export class TaskGraphStore {
       }
 
       const updated = target.status === "in_progress" ? demoteExtraInProgress(candidate, idx) : candidate;
-      await this.threadStore.setState(threadId, TASK_GRAPH_SLOT_KEY, updated);
-      this.inTurnCache.set(threadId, updated);
+      await this.persistGraph(threadId, updated);
       return { content: formatTaskListSummary(updated), tasks: updated, isError: false };
     });
   }
 
   async completeTask(threadId: string, id: string): Promise<TaskMutationResult> {
     return this.updateTask(threadId, { id, status: "completed" });
+  }
+
+  private async persistGraph(threadId: string, nodes: BrainTaskNode[]): Promise<void> {
+    const now = Date.now();
+    await this.ledger.manage(
+      {
+        sessionId: threadId,
+        action: nodes.length === 0 ? "clear" : "set",
+        items: nodes.map((n) => ({
+          id: n.id,
+          subject: n.content,
+          ...(n.activeForm && n.activeForm !== n.content ? { description: n.activeForm } : {}),
+          status: n.status,
+          ...(n.blockedBy.length > 0 ? { dependsOn: [...n.blockedBy] } : {}),
+        })),
+      },
+      now,
+    );
+    this.inTurnCache.set(threadId, nodes);
+    syncBrainTaskMarkdown(threadId, nodes);
   }
 
   checkTasks(threadId: string): ReturnType<typeof summarizeTaskGraph> & { tasks: BrainTaskNode[] } {
@@ -345,15 +410,22 @@ function resolveThreadId(ctx: unknown): string {
 
 export function registerTaskGraphTools(pi: ExtensionAPI, taskStore: TaskGraphStore): void {
   registerGuardedTool(pi, {
-    name: "taskWrite",
-    label: "Write Task Graph",
-    description: "Create or replace the structured DAG task list (supporting blockedBy dependency edges).",
+    name: "taskManage",
+    label: "Manage Task Ledger",
+    description:
+      "Manage the structured thread task ledger (write/replace list, update node, complete node, check status, or clear). Use only for multi-step implementation work.",
     access: "write",
     parameters: {
       type: "object",
       properties: {
+        action: {
+          type: "string",
+          enum: ["write", "update", "complete", "check", "clear"],
+          description: "Task ledger operation (default 'check' if omitted)",
+        },
         tasks: {
           type: "array",
+          description: "Complete ordered task list for action='write'",
           items: {
             type: "object",
             properties: {
@@ -363,92 +435,80 @@ export function registerTaskGraphTools(pi: ExtensionAPI, taskStore: TaskGraphSto
               status: { type: "string", enum: ["pending", "in_progress", "completed"] },
               blockedBy: { type: "array", items: { type: "string" } },
             },
-            required: ["content", "activeForm", "status"],
+            required: ["content", "status"],
           },
         },
-      },
-      required: ["tasks"],
-    },
-    execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const tid = resolveThreadId(ctx);
-      const inputs = Array.isArray(params.tasks) ? (params.tasks as TaskNodeInput[]) : [];
-      const res = await taskStore.writeTasks(tid, inputs);
-      return {
-        content: [{ type: "text", text: res.content }],
-        details: { ok: !res.isError, tasks: res.tasks, isError: res.isError },
-      };
-    },
-  });
-
-  registerGuardedTool(pi, {
-    name: "taskUpdate",
-    label: "Update Task Node",
-    description: "Update status, content, activeForm, or blockedBy dependencies for one task node by ID.",
-    access: "write",
-    parameters: {
-      type: "object",
-      properties: {
-        id: { type: "string" },
+        id: { type: "string", description: "Target task ID for action='update' or 'complete'" },
         content: { type: "string" },
         activeForm: { type: "string" },
         status: { type: "string", enum: ["pending", "in_progress", "completed"] },
         blockedBy: { type: "array", items: { type: "string" } },
       },
-      required: ["id"],
+      required: ["action"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const tid = resolveThreadId(ctx);
-      const res = await taskStore.updateTask(tid, {
-        id: String(params.id),
-        ...(typeof params.content === "string" ? { content: params.content } : {}),
-        ...(typeof params.activeForm === "string" ? { activeForm: params.activeForm } : {}),
-        ...(typeof params.status === "string" ? { status: params.status as BrainTaskStatus } : {}),
-        ...(Array.isArray(params.blockedBy) ? { blockedBy: params.blockedBy.map(String) } : {}),
-      });
-      return {
-        content: [{ type: "text", text: res.content }],
-        details: { ok: !res.isError, tasks: res.tasks, isError: res.isError },
-      };
-    },
-  });
+      const action = String(params.action ?? "check");
 
-  registerGuardedTool(pi, {
-    name: "taskComplete",
-    label: "Complete Task Node",
-    description: "Mark one task node completed once all blockedBy dependencies are completed.",
-    access: "write",
-    parameters: {
-      type: "object",
-      properties: {
-        id: { type: "string" },
-      },
-      required: ["id"],
-    },
-    execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const tid = resolveThreadId(ctx);
-      const res = await taskStore.completeTask(tid, String(params.id));
-      return {
-        content: [{ type: "text", text: res.content }],
-        details: { ok: !res.isError, tasks: res.tasks, isError: res.isError },
-      };
-    },
-  });
+      if (action === "write") {
+        const rawList = Array.isArray(params.tasks) ? (params.tasks as Array<Record<string, unknown>>) : [];
+        const inputs: TaskNodeInput[] = rawList.map((raw) => {
+          const content = String(raw.content ?? raw.title ?? "");
+          return {
+            ...(typeof raw.id === "string" ? { id: raw.id } : {}),
+            content,
+            activeForm: typeof raw.activeForm === "string" && raw.activeForm.trim() ? raw.activeForm : content,
+            status: (raw.status === "inProgress"
+              ? "in_progress"
+              : raw.status === "done"
+                ? "completed"
+                : raw.status === "todo"
+                  ? "pending"
+                  : raw.status ?? "pending") as BrainTaskStatus,
+            ...(Array.isArray(raw.blockedBy) ? { blockedBy: raw.blockedBy.map(String) } : {}),
+          };
+        });
+        const res = await taskStore.writeTasks(tid, inputs);
+        return {
+          content: [{ type: "text", text: res.content }],
+          details: { ok: !res.isError, tasks: res.tasks, isError: res.isError },
+        };
+      }
 
-  registerGuardedTool(pi, {
-    name: "taskCheck",
-    label: "Check Task Graph Status",
-    description: "Inspect task graph progress, ready unblocked tasks, blocked tasks, and completion status.",
-    access: "readonly",
-    parameters: {
-      type: "object",
-      properties: {},
-    },
-    execute: async (_id, _params, _signal, _onUpdate, ctx) => {
-      const tid = resolveThreadId(ctx);
+      if (action === "update") {
+        const res = await taskStore.updateTask(tid, {
+          id: String(params.id ?? ""),
+          ...(typeof params.content === "string" ? { content: params.content } : {}),
+          ...(typeof params.activeForm === "string" ? { activeForm: params.activeForm } : {}),
+          ...(typeof params.status === "string" ? { status: params.status as BrainTaskStatus } : {}),
+          ...(Array.isArray(params.blockedBy) ? { blockedBy: params.blockedBy.map(String) } : {}),
+        });
+        return {
+          content: [{ type: "text", text: res.content }],
+          details: { ok: !res.isError, tasks: res.tasks, isError: res.isError },
+        };
+      }
+
+      if (action === "complete") {
+        const res = await taskStore.completeTask(tid, String(params.id ?? ""));
+        return {
+          content: [{ type: "text", text: res.content }],
+          details: { ok: !res.isError, tasks: res.tasks, isError: res.isError },
+        };
+      }
+
+      if (action === "clear") {
+        const res = await taskStore.writeTasks(tid, []);
+        return {
+          content: [{ type: "text", text: "Task ledger cleared." }],
+          details: { ok: true, tasks: res.tasks, isError: false },
+        };
+      }
+
       const status = taskStore.checkTasks(tid);
       const { summary, readyTasks, blockedTasks, incompleteTasks, tasks } = status;
       const lines = !summary.hasTasks
-        ? ["No tasks tracked yet. Use taskWrite to plan complex multi-step work."]
+        ? ["No tasks tracked yet. Use taskManage(action='write') only when coordinating complex multi-step edits."]
         : [
             `Task Status: [${summary.completed}/${summary.total} completed, ${summary.ready} ready, ${summary.blocked} blocked]`,
             `All completed: ${summary.allCompleted ? "YES" : "NO"}`,

@@ -11,7 +11,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { product } from "@app/product";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 export function registerUploadedFilesTool(pi: ExtensionAPI, baseCwd: string): void {
@@ -30,9 +30,10 @@ export function registerUploadedFilesTool(pi: ExtensionAPI, baseCwd: string): vo
         },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const relDir = typeof params.directory === "string" && params.directory.trim() ? params.directory.trim() : `${product.dataFolderName}/uploads`;
-      const targetDir = resolveToolPath(baseCwd, relDir);
+      const targetDir = resolveToolPath(activeCwd, relDir);
       if (!existsSync(targetDir)) {
         return {
           content: [{ type: "text", text: JSON.stringify({ directory: relDir, files: [] }) }],
@@ -48,7 +49,7 @@ export function registerUploadedFilesTool(pi: ExtensionAPI, baseCwd: string): vo
         const info = await stat(full);
         files.push({
           name: entry.name,
-          relativePath: relative(baseCwd, full).replace(/\\/g, "/"),
+          relativePath: relative(activeCwd, full).replace(/\\/g, "/"),
           sizeBytes: info.size,
           modifiedAt: info.mtime.toISOString(),
         });

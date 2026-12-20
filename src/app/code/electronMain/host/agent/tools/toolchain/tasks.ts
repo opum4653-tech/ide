@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { parse as parseJsonc } from "jsonc-parser";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,11 +21,13 @@ export interface WorkspaceTaskSpec {
   cwd?: string;
 }
 
-function stripJsonCommentsAndTrailingCommas(raw: string): string {
-  return raw
-    .replace(/^\s*\/\/.*$/gm, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/,\s*([}\]])/g, "$1");
+function parseJsoncDocument<T>(raw: string): T | undefined {
+  const errors: Array<{ error: number; offset: number; length: number }> = [];
+  const parsed = parseJsonc(raw, errors, { allowTrailingComma: true }) as T | undefined;
+  if (errors.length > 0 || parsed === undefined) {
+    throw new Error("Invalid JSONC syntax in tasks.json");
+  }
+  return parsed;
 }
 
 export async function discoverWorkspaceTasks(baseCwd: string): Promise<WorkspaceTaskSpec[]> {
@@ -34,7 +37,7 @@ export async function discoverWorkspaceTasks(baseCwd: string): Promise<Workspace
   if (existsSync(vscodeTasksPath)) {
     try {
       const raw = await readFile(vscodeTasksPath, "utf8");
-      const parsed = JSON.parse(stripJsonCommentsAndTrailingCommas(raw)) as {
+      const parsed = parseJsoncDocument<{
         tasks?: Array<{
           label?: unknown;
           command?: unknown;
@@ -44,7 +47,7 @@ export async function discoverWorkspaceTasks(baseCwd: string): Promise<Workspace
           isBackground?: unknown;
           options?: { cwd?: unknown };
         }>;
-      };
+      }>(raw) ?? {};
       for (const item of parsed.tasks ?? []) {
         if (!item || typeof item.label !== "string" || typeof item.command !== "string") continue;
         const args = Array.isArray(item.args) ? item.args.map(String).join(" ") : "";
@@ -135,10 +138,10 @@ export function registerWorkspaceTaskTools(pi: ExtensionAPI, baseCwd: string): v
       let doc: { version: string; tasks: Array<Record<string, unknown>> } = { version: "2.0.0", tasks: [] };
       if (existsSync(tasksPath)) {
         try {
-          const parsed = JSON.parse(stripJsonCommentsAndTrailingCommas(await readFile(tasksPath, "utf8"))) as {
+          const parsed = parseJsoncDocument<{
             version?: string;
             tasks?: Array<Record<string, unknown>>;
-          };
+          }>(await readFile(tasksPath, "utf8")) ?? {};
           doc = { version: parsed.version || "2.0.0", tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [] };
         } catch {}
       }

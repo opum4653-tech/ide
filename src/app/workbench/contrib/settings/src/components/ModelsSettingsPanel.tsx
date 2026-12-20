@@ -23,6 +23,7 @@ import {
 import { ModelsApiKeysCard } from "./ModelsApiKeysCard";
 import { ModelsCatalogCard } from "./ModelsCatalogCard";
 import { ModelsRoutingCard } from "./ModelsRoutingCard";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 export function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () => void }) {
   const [providers, setProviders] = useState<ModelProviderEntry[]>([]);
@@ -31,6 +32,7 @@ export function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () 
   const [loading, setLoading] = useState(true);
   const [syncingServer, setSyncingServer] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const providersVersion = useLiveStatusStore((s) => s.providersVersion);
 
   const reload = async () => {
     try {
@@ -50,7 +52,7 @@ export function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () 
 
   useEffect(() => {
     void reload();
-  }, []);
+  }, [providersVersion]);
 
   const enabledModels = useMemo(() => flattenModels({ providers, models }), [providers, models]);
   const refreshCatalog = () => internalReload("models").catch(() => undefined);

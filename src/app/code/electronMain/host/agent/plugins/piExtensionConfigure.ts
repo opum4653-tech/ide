@@ -5,6 +5,7 @@
 
 import { type AgentHostState } from "../mainAgent/core/stateShape";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { discoveredPiPackagePaths } from "../../pi/piExtensionDiscovery";
 import {
   applyPiExtensionOverrides,
@@ -26,6 +27,7 @@ import { defaultAgentWorkspaceDir } from "../mainAgent/core/hostPaths";
 import { createBrainExtensionFactory } from "../brain";
 
 let state: AgentHostState | null = null;
+const factoryBoundCwd = new WeakMap<ExtensionFactory, string>();
 
 function readProfileDependencyNames(profilePackageJson: string | undefined): string[] {
   if (!profilePackageJson) return [];
@@ -163,7 +165,6 @@ export function configurePiExtensions(
   const mergedExtensionPaths = [...new Set([
     ...state.profilePiResourcePaths.extensions,
     ...state.piMarketplaceResourcePaths.extensions,
-    ...state.dshCoreExtensionPathsOverride,
     ...resolution.paths,
     ...discoveredPiPackagePaths(),
   ])];
@@ -202,143 +203,33 @@ export function configurePiExtensions(
       hidden: true as const,
     };
 
-  const applyPatchExtension =
-    state.piExtensionFactories.find((extension) => extension.name === "app-apply-patch") ??
-    (() => {
-      const applyPatchFactory = builtinPiExtensionFactories["app-apply-patch"];
-      if (!applyPatchFactory) return null;
-      const t = telemetrySinkImpl();
-      const sandboxRuntime = state!.context?.get("sandbox") as
-        | { confine(argv: readonly string[], policy?: { mode?: string; workspaceRoot?: string }): { argv: readonly string[]; enforcement: string } }
-        | undefined;
-      return {
-        name: "app-apply-patch",
-        factory: applyPatchFactory(
-          emitPluginEventImpl,
-          { trustedCwd: state!.cwd ?? defaultAgentWorkspaceDir(), ...(sandboxRuntime ? { sandbox: sandboxRuntime } : {}) },
-          {
-            profileDir: resolveProfileDirectoryImpl(),
-            resolveSource: (source) => {
-              if (!state!.profilePackageJson) {
-                throw new Error("Pi extension profile is not initialized");
-              }
-              return createRequireImpl(state!.profilePackageJson).resolve(source);
-            },
-            emit: emitPluginEventImpl,
-            resolveService: (owner) => state!.context?.get(owner),
-            ...(t ? { telemetrySink: t as any } : {}),
-          } satisfies PiExtensionResolutionOptions,
-        ),
-        hidden: true as const,
-      };
-    })();
-
-  const memoryExtension =
-    state.piExtensionFactories.find((extension) => extension.name === "app-memory") ??
-    (() => {
-      const memoryFactory = builtinPiExtensionFactories["app-memory"];
-      if (!memoryFactory) return null;
-      return {
-        name: "app-memory",
-        factory: memoryFactory(emitPluginEventImpl, { cwd: state!.cwd ?? defaultAgentWorkspaceDir() }, {
-          profileDir: resolveProfileDirectoryImpl(),
-          resolveSource: (source) => {
-            if (!state!.profilePackageJson) throw new Error("Pi extension profile is not initialized");
-            return createRequireImpl(state!.profilePackageJson).resolve(source);
-          },
-          emit: emitPluginEventImpl,
-          resolveService: (owner) => state!.context?.get(owner),
-        } satisfies PiExtensionResolutionOptions),
-        hidden: true as const,
-      };
-    })();
-
-  const webToolsExtension =
-    state.piExtensionFactories.find((extension) => extension.name === "app-web-tools") ??
-    (() => {
-      const webFactory = builtinPiExtensionFactories["app-web-tools"];
-      if (!webFactory) return null;
-      return {
-        name: "app-web-tools",
-        factory: webFactory(emitPluginEventImpl, {}, {
-          profileDir: resolveProfileDirectoryImpl(),
-          resolveSource: (source) => {
-            if (!state!.profilePackageJson) throw new Error("Pi extension profile is not initialized");
-            return createRequireImpl(state!.profilePackageJson).resolve(source);
-          },
-          emit: emitPluginEventImpl,
-          resolveService: (owner) => state!.context?.get(owner),
-        } satisfies PiExtensionResolutionOptions),
-        hidden: true as const,
-      };
-    })();
-
-  const gitToolsExtension =
-    state.piExtensionFactories.find((extension) => extension.name === "app-git-tools") ??
-    (() => {
-      const gitFactory = builtinPiExtensionFactories["app-git-tools"];
-      if (!gitFactory) return null;
-      return {
-        name: "app-git-tools",
-        factory: gitFactory(emitPluginEventImpl, { cwd: state!.cwd ?? defaultAgentWorkspaceDir() }, {
-          profileDir: resolveProfileDirectoryImpl(),
-          resolveSource: (source) => {
-            if (!state!.profilePackageJson) throw new Error("Pi extension profile is not initialized");
-            return createRequireImpl(state!.profilePackageJson).resolve(source);
-          },
-          emit: emitPluginEventImpl,
-          resolveService: (owner) => state!.context?.get(owner),
-        } satisfies PiExtensionResolutionOptions),
-        hidden: true as const,
-      };
-    })();
-
-  const diagnosticsToolsExtension =
-    state.piExtensionFactories.find((extension) => extension.name === "app-diagnostics-tools") ??
-    (() => {
-      const diagFactory = builtinPiExtensionFactories["app-diagnostics-tools"];
-      if (!diagFactory) return null;
-      return {
-        name: "app-diagnostics-tools",
-        factory: diagFactory(emitPluginEventImpl, { cwd: state!.cwd ?? defaultAgentWorkspaceDir() }, {
-          profileDir: resolveProfileDirectoryImpl(),
-          resolveSource: (source) => {
-            if (!state!.profilePackageJson) throw new Error("Pi extension profile is not initialized");
-            return createRequireImpl(state!.profilePackageJson).resolve(source);
-          },
-          emit: emitPluginEventImpl,
-          resolveService: (owner) => state!.context?.get(owner),
-        } satisfies PiExtensionResolutionOptions),
-        hidden: true as const,
-      };
-    })();
-
-  const repoMapToolsExtension =
-    state.piExtensionFactories.find((extension) => extension.name === "app-repomap-tools") ??
-    (() => {
-      const repoMapFactory = builtinPiExtensionFactories["app-repomap-tools"];
-      if (!repoMapFactory) return null;
-      return {
-        name: "app-repomap-tools",
-        factory: repoMapFactory(emitPluginEventImpl, { cwd: state!.cwd ?? defaultAgentWorkspaceDir() }, {
-          profileDir: resolveProfileDirectoryImpl(),
-          resolveSource: (source) => {
-            if (!state!.profilePackageJson) throw new Error("Pi extension profile is not initialized");
-            return createRequireImpl(state!.profilePackageJson).resolve(source);
-          },
-          emit: emitPluginEventImpl,
-          resolveService: (owner) => state!.context?.get(owner),
-        } satisfies PiExtensionResolutionOptions),
-        hidden: true as const,
-      };
-    })();
-
-  const mountBuiltin = (name: string, config: Record<string, unknown>) => {
+  const targetCwd = resolve(state.cwd ?? defaultAgentWorkspaceDir());
+  const findCwdBoundBuiltin = (name: string) => {
     const existing = state!.piExtensionFactories.find((extension) => extension.name === name);
+    if (!existing) return undefined;
+    const bound = factoryBoundCwd.get(existing.factory);
+    if (bound !== undefined && bound !== targetCwd) return undefined;
+    return existing;
+  };
+  const tagCwdBuiltin = <T extends { name: string; factory: ExtensionFactory; hidden: true } | null>(entry: T): T => {
+    if (entry) factoryBoundCwd.set(entry.factory, targetCwd);
+    return entry;
+  };
+
+  const mountBuiltin = (
+    name: string,
+    config: Record<string, unknown>,
+    cwdScoped = true,
+    includeTelemetry = false,
+  ) => {
+    const existing = cwdScoped
+      ? findCwdBoundBuiltin(name)
+      : state!.piExtensionFactories.find((extension) => extension.name === name);
     if (existing) return existing;
     const factory = builtinPiExtensionFactories[name];
     if (!factory) return null;
-    return {
+    const t = includeTelemetry ? telemetrySinkImpl() : undefined;
+    const built = {
       name,
       factory: factory(emitPluginEventImpl, config, {
         profileDir: resolveProfileDirectoryImpl(),
@@ -348,12 +239,29 @@ export function configurePiExtensions(
         },
         emit: emitPluginEventImpl,
         resolveService: (owner: string) => state!.context?.get(owner),
+        ...(t ? { telemetrySink: t as any } : {}),
       } satisfies PiExtensionResolutionOptions),
       hidden: true as const,
     };
+    return cwdScoped ? tagCwdBuiltin(built) : built;
   };
 
-  const fallbackCwd = state!.cwd ?? defaultAgentWorkspaceDir();
+  const sandboxRuntime = state!.context?.get("sandbox") as
+    | { confine(argv: readonly string[], policy?: { mode?: string; workspaceRoot?: string }): { argv: readonly string[]; enforcement: string } }
+    | undefined;
+  const applyPatchExtension = mountBuiltin(
+    "app-apply-patch",
+    { trustedCwd: targetCwd, ...(sandboxRuntime ? { sandbox: sandboxRuntime } : {}) },
+    true,
+    true,
+  );
+  const memoryExtension = mountBuiltin("app-memory", { cwd: targetCwd });
+  const webToolsExtension = mountBuiltin("app-web-tools", {}, false);
+  const gitToolsExtension = mountBuiltin("app-git-tools", { cwd: targetCwd });
+  const diagnosticsToolsExtension = mountBuiltin("app-diagnostics-tools", { cwd: targetCwd });
+  const repoMapToolsExtension = mountBuiltin("app-repomap-tools", { cwd: targetCwd });
+
+  const fallbackCwd = targetCwd;
   const fsToolsExtension = mountBuiltin("appFsTools", { cwd: fallbackCwd });
   const astToolsExtension = mountBuiltin("appAstTools", { cwd: fallbackCwd });
   const gitExtToolsExtension = mountBuiltin("appGitExt", { cwd: fallbackCwd });
@@ -366,7 +274,7 @@ export function configurePiExtensions(
   const notebookToolsExtension = mountBuiltin("appNotebookTools", { cwd: fallbackCwd });
   const flowToolsExtension = mountBuiltin("appFlowTools", { cwd: fallbackCwd });
   const orchToolsExtension = mountBuiltin("appOrchTools", { cwd: fallbackCwd });
-  const contextEngineExtension = mountBuiltin("appContextEngine", { cwd: fallbackCwd });
+  const contextEngineExtension = mountBuiltin("appContextEngine", { cwd: fallbackCwd, skipPromptHook: true });
   const rewindService = state!.context?.get("rewind") as
     | { captureBeforeMutation?: (sessionId: string, toolCallId: string, toolName: string, args: unknown) => Promise<void> }
     | undefined;
@@ -374,7 +282,14 @@ export function configurePiExtensions(
     cwd: fallbackCwd,
     ...(rewindService?.captureBeforeMutation ? { onBeforeMutation: rewindService.captureBeforeMutation } : {}),
   });
-  const routerExtension = mountBuiltin("appRouter", {});
+  const routerExtension = mountBuiltin("appRouter", {}, false);
+  const brainExtension =
+    findCwdBoundBuiltin("appBrain") ??
+    tagCwdBuiltin({
+      name: "appBrain",
+      factory: createBrainExtensionFactory(fallbackCwd),
+      hidden: true as const,
+    });
 
   const builtIns: Array<{ name: string; factory: ExtensionFactory; hidden: true }> = [
     toolExtension,
@@ -402,11 +317,7 @@ export function configurePiExtensions(
   if (contextEngineExtension) builtIns.push(contextEngineExtension);
   if (guardExtension) builtIns.push(guardExtension);
   if (routerExtension) builtIns.push(routerExtension);
-  builtIns.push({
-    name: "appBrain",
-    factory: createBrainExtensionFactory(fallbackCwd),
-    hidden: true,
-  });
+  builtIns.push(brainExtension);
 
   state.piExtensionFactories.splice(
     0,

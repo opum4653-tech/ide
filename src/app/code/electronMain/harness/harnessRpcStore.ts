@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { agentHome } from "@app/storage";
-import { createHash, randomUUID } from "node:crypto";
-import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import lockfile from "proper-lockfile";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { RpcResult } from "@app/plugin-host";
@@ -54,14 +55,6 @@ export type HarnessRpcStoreOptions = {
 	lockTtlMs?: number;
 	lockRetryMs?: number;
 	lockWaitMs?: number;
-};
-
-type HarnessRpcLock = {
-	version: 1;
-	owner: string;
-	pid: number;
-	createdAt: number;
-	expiresAt: number;
 };
 
 export class HarnessRpcRevisionConflict extends Error {
@@ -154,94 +147,42 @@ export class HarnessRpcStore {
 	}
 
 	async writeState(entries: readonly PersistedHarnessRpcEntry[], intents: readonly PersistedHarnessRpcIntent[], expectedRevision?: number): Promise<number> {
-		await mkdir(dirname(this.path), { recursive: true });
-		const lockPath = `${this.path}.lock`;
-		let lock: Awaited<ReturnType<typeof open>> | undefined;
-		let lockOwner: string | undefined;
+		const dir = dirname(this.path);
+		await mkdir(dir, { recursive: true });
+		const retryMs = Math.max(1, this.options.lockRetryMs ?? DEFAULT_HARNESS_RPC_LOCK_RETRY_MS);
+		const waitMs = Math.max(retryMs, this.options.lockWaitMs ?? DEFAULT_HARNESS_RPC_LOCK_WAIT_MS);
+		const maxRetries = Math.max(1, Math.ceil(waitMs / retryMs));
+		const stale = Math.max(5_000, this.options.lockTtlMs ?? DEFAULT_HARNESS_RPC_LOCK_TTL_MS);
+		let release: (() => Promise<void>) | undefined;
 		try {
-			const retryMs = this.options.lockRetryMs ?? DEFAULT_HARNESS_RPC_LOCK_RETRY_MS;
-			const waitMs = this.options.lockWaitMs ?? DEFAULT_HARNESS_RPC_LOCK_WAIT_MS;
-			const deadline = Date.now() + waitMs;
-			for (;;) {
-				try {
-					lock = await open(lockPath, "wx", 0o600);
-					lockOwner = randomUUID();
-					const now = Date.now();
-					const lockMetadata: HarnessRpcLock = {
-						version: 1,
-						owner: lockOwner,
-						pid: process.pid,
-						createdAt: now,
-						expiresAt: now + (this.options.lockTtlMs ?? DEFAULT_HARNESS_RPC_LOCK_TTL_MS),
-					};
-					await lock.writeFile(`${JSON.stringify(lockMetadata)}\n`, "utf8");
-					break;
-				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-					await this.reclaimStaleLock(lockPath);
-					if (Date.now() >= deadline) throw new Error("timed out acquiring Harness RPC cache lock");
-					await new Promise((resolve) => setTimeout(resolve, retryMs));
-				}
-			}
-			if (!lock || !lockOwner) throw new Error("timed out acquiring Harness RPC cache lock");
+			release = await lockfile.lock(this.path, {
+				realpath: false,
+				stale,
+				retries: {
+					retries: maxRetries,
+					factor: 1,
+					minTimeout: retryMs,
+					maxTimeout: Math.max(retryMs, 50),
+				},
+			});
 			const current = await this.readState();
 			if (expectedRevision !== undefined && current.revision !== expectedRevision) throw new HarnessRpcRevisionConflict(expectedRevision, current.revision);
 			const revision = current.revision + 1;
-		const payload: PersistedHarnessRpcFile = {
-			version: 2,
-			identity: this.identity,
-			revision,
-			entries: entries.map((entry) => ({ ...entry })),
-			intents: intents.map((intent) => ({ ...intent })),
-		};
-		const body = `${JSON.stringify(payload)}\n`;
-		const temporary = `${this.path}.${process.pid}.${Date.now()}.tmp`;
-		await writeFile(temporary, body, { encoding: "utf8", mode: 0o600 });
-		await chmod(temporary, 0o600);
-		await rename(temporary, this.path);
-		return revision;
+			const payload: PersistedHarnessRpcFile = {
+				version: 2,
+				identity: this.identity,
+				revision,
+				entries: entries.map((entry) => ({ ...entry })),
+				intents: intents.map((intent) => ({ ...intent })),
+			};
+			const body = `${JSON.stringify(payload)}\n`;
+			const temporary = `${this.path}.${process.pid}.${Date.now()}.tmp`;
+			await writeFile(temporary, body, { encoding: "utf8", mode: 0o600 });
+			await chmod(temporary, 0o600);
+			await rename(temporary, this.path);
+			return revision;
 		} finally {
-			await lock?.close().catch(() => undefined);
-			await this.releaseLock(lockPath, lockOwner).catch(() => undefined);
-		}
-	}
-
-	private async reclaimStaleLock(lockPath: string): Promise<void> {
-		let lock: Partial<HarnessRpcLock> | undefined;
-		try {
-			lock = JSON.parse(await readFile(lockPath, "utf8")) as Partial<HarnessRpcLock>;
-		} catch {
-			try {
-				const metadata = await stat(lockPath);
-				const ttl = this.options.lockTtlMs ?? DEFAULT_HARNESS_RPC_LOCK_TTL_MS;
-				if (Date.now() - metadata.mtimeMs <= ttl) return;
-			} catch {
-				return;
-			}
-			await rm(lockPath, { force: true });
-			return;
-		}
-
-		if (lock.version !== 1 || typeof lock.owner !== "string" || typeof lock.pid !== "number") {
-			return;
-		}
-		if (lock.pid === process.pid) return;
-		let alive = true;
-		try {
-			process.kill(lock.pid, 0);
-		} catch (error) {
-			alive = (error as NodeJS.ErrnoException).code === "EPERM";
-		}
-		if (!alive) await rm(lockPath, { force: true });
-	}
-
-	private async releaseLock(lockPath: string, owner?: string): Promise<void> {
-		if (!owner) return;
-		try {
-			const lock = JSON.parse(await readFile(lockPath, "utf8")) as Partial<HarnessRpcLock>;
-			if (lock.owner === owner) await rm(lockPath, { force: true });
-		} catch {
-			 
+			await release?.().catch(() => undefined);
 		}
 	}
 }

@@ -6,6 +6,7 @@
 import { ipcMain } from "electron";
 
 import { generateTraceId } from "@app/logging-shared";
+import { slotManager } from "../../../agentSlot/slotManager";
 
 import {
   hostDispatched,
@@ -21,6 +22,7 @@ import {
   requiredString,
   resolvedCwd,
 } from "../../../ipc/validation";
+import { emitDomainChanged } from "../../../ipc/domainEvents";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
@@ -31,11 +33,21 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     if (typeof cwd !== "string" || !cwd.trim()) {
       return [];
     }
+    const activeProvider = slotManager.getActiveProvider();
+    if (!activeProvider && slotManager.getSnapshot().status === "disabled") {
+      return [];
+    }
+    if (activeProvider && !slotManager.hasBuiltinActive()) {
+      return activeProvider.listSessions(absolutePath(cwd, "cwd"));
+    }
     await ensureAgentHost();
     return agentHost.listSessions(absolutePath(cwd, "cwd"));
   });
   ipcMain.handle("sessions:list-workspaces", async () => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
+    if (!slotManager.hasActiveProvider() && slotManager.getSnapshot().status === "disabled") {
+      return [];
+    }
     await ensureAgentHost();
     return agentHost.listWorkspaces();
   });
@@ -48,32 +60,41 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
       requiredString(input.title, "title"),
       resolvedCwd(input, () => agentHost.getCwd()),
     );
+    emitDomainChanged("sessions");
     return { ok: true };
   });
   ipcMain.handle("sessions:delete", async (_e, args: unknown) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session delete payload");
-    return agentHost.deleteSession(requiredString(input.sessionId, "sessionId"), resolvedCwd(input, () => agentHost.getCwd()));
+    const result = await agentHost.deleteSession(requiredString(input.sessionId, "sessionId"), resolvedCwd(input, () => agentHost.getCwd()));
+    emitDomainChanged("sessions");
+    return result;
   });
   ipcMain.handle("sessions:set-pinned", async (_e, args: { id: string; pinned: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session pin payload");
-    return agentHost.setSessionPinned(requiredString(input.id, "session id"), requiredBoolean(input.pinned, "pinned"));
+    const result = await agentHost.setSessionPinned(requiredString(input.id, "session id"), requiredBoolean(input.pinned, "pinned"));
+    emitDomainChanged("sessions");
+    return result;
   });
   ipcMain.handle("sessions:set-archived", async (_e, args: { id: string; archived: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session archive payload");
-    return agentHost.setSessionArchived(requiredString(input.id, "session id"), requiredBoolean(input.archived, "archived"));
+    const result = await agentHost.setSessionArchived(requiredString(input.id, "session id"), requiredBoolean(input.archived, "archived"));
+    emitDomainChanged("sessions");
+    return result;
   });
    
   ipcMain.handle("sessions:set-all-archived", async (_e, args: { archived: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "bulk archive payload");
-    return agentHost.setAllArchived(requiredBoolean(input.archived, "archived"));
+    const result = await agentHost.setAllArchived(requiredBoolean(input.archived, "archived"));
+    emitDomainChanged("sessions");
+    return result;
   });
   ipcMain.handle("sessions:set-expert", async (_e, args: { id: string; expertId?: string; expertName?: string; avatarLocal?: string }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
@@ -87,7 +108,9 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
           avatarLocal: optionalString(input.avatarLocal, "avatarLocal"),
         }
       : null;
-    return agentHost.setSessionExpert(id, binding);
+    const result = await agentHost.setSessionExpert(id, binding);
+    emitDomainChanged("sessions");
+    return result;
   });
 
   ipcMain.handle("agent:workspace-search", async (_e, input: { query: string; cwd: string; limit?: number; kinds?: Array<"file" | "folder" | "symbol">; traceId?: string }) => {

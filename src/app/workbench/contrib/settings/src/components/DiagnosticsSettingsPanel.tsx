@@ -13,6 +13,7 @@ import {
   type DiagnosticsSummaryResponse,
 } from "@app/platform/electron-api";
 import { setToast } from "@app/ui-state/toast-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { RefreshCw, Copy, Download, FolderOpen, Trash2 } from "lucide-react";
 
 export function DiagnosticsSettingsPanel() {
@@ -20,6 +21,7 @@ export function DiagnosticsSettingsPanel() {
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<"all" | "error" | "freeze">("all");
   const [copied, setCopied] = useState(false);
+  const diagnosticsVersion = useLiveStatusStore((s) => s.diagnosticsVersion);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -35,7 +37,7 @@ export function DiagnosticsSettingsPanel() {
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, diagnosticsVersion]);
 
   const handleCopyReport = useCallback(async () => {
     try {

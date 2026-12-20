@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash } from "node:crypto";
+import { LRUCache } from "lru-cache";
 import type { EmbeddingCompatibilityProfile } from "@app/storage";
 
 export const EMBEDDING_DIMS = 384;
@@ -14,7 +15,7 @@ const DEFAULT_EMBEDDING_MODEL = "local-fnv1a";
 const EMBEDDING_CACHE_VERSION = 1;
 const EMBEDDING_CACHE_MAX_ENTRIES = 2000;
 
-const embeddingCache = new Map<string, number[]>();
+const embeddingCache = new LRUCache<string, number[]>({ max: EMBEDDING_CACHE_MAX_ENTRIES });
 let embeddingCacheHits = 0;
 let embeddingCacheMisses = 0;
 let embeddingComputeCalls = 0;
@@ -46,14 +47,6 @@ function embeddingCacheKey(text: string, modelId?: string): string {
   const normalized = normalizeEmbeddingInput(text);
   const digest = createHash("sha256").update(normalized).digest("hex");
   return `${resolveEmbeddingModelId(modelId)}:v${EMBEDDING_CACHE_VERSION}:${EMBEDDING_DIMS}:${digest}`;
-}
-
-function evictEmbeddingCacheIfNeeded(): void {
-  while (embeddingCache.size > EMBEDDING_CACHE_MAX_ENTRIES) {
-    const oldestKey = embeddingCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    embeddingCache.delete(oldestKey);
-  }
 }
 
 export function clearEmbeddingCache(): void {
@@ -125,8 +118,6 @@ export function computeTextEmbedding(text: string, opts?: { modelId?: string }):
     const cached = embeddingCache.get(cacheKey);
     if (cached) {
       embeddingCacheHits += 1;
-      embeddingCache.delete(cacheKey);
-      embeddingCache.set(cacheKey, cached);
       return cached;
     }
     embeddingCacheMisses += 1;
@@ -139,7 +130,6 @@ export function computeTextEmbedding(text: string, opts?: { modelId?: string }):
     const empty = Array.from(vec);
     if (!cacheDisabled) {
       embeddingCache.set(cacheKey, empty);
-      evictEmbeddingCacheIfNeeded();
     }
     return empty;
   }
@@ -175,7 +165,6 @@ export function computeTextEmbedding(text: string, opts?: { modelId?: string }):
 
   if (!cacheDisabled) {
     embeddingCache.set(cacheKey, out);
-    evictEmbeddingCacheIfNeeded();
   }
   return out;
 }

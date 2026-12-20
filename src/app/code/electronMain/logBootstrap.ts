@@ -11,7 +11,8 @@ import { configureFlightRecorderLogsDir } from "./diagnostics/flightRecorder";
 
 export function refreshDefaultLogFile(): void {
   try {
-    const logsDir = app.getPath("logs");
+    const customLogs = process.env.APP_LOGS_DIR?.trim();
+    const logsDir = customLogs || app.getPath("logs");
     setDefaultLogFile(join(logsDir, "app.log"));
     configureFlightRecorderLogsDir(logsDir);
   } catch (error) {
@@ -20,5 +21,3 @@ export function refreshDefaultLogFile(): void {
     console.error("[log-bootstrap] failed to resolve logs dir:", error);
   }
 }
-
-refreshDefaultLogFile();

@@ -18,7 +18,7 @@ vi.mock("@app/ui-contract/pi-client", () => ({
 describe("QuestionInlineCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useQuestionStore.setState({ queues: {} });
+    useQuestionStore.setState({ queues: {}, lastResolution: {} });
   });
 
   afterEach(() => {
@@ -62,5 +62,28 @@ describe("QuestionInlineCard", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Option 1/ }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(mockResolve).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("question-resolution-pill").textContent).toContain("Answered");
+  });
+
+  it("displays Recommended badge when option is marked recommended", () => {
+    useQuestionStore.getState().request({
+      requestId: "q-rec-1",
+      sessionId: "sess-rec",
+      toolCallId: "tc-rec-1",
+      title: "Architecture choice",
+      questions: [
+        {
+          id: "q1",
+          question: "Choose store",
+          options: [
+            { label: "SQLite WAL", description: "Recommended storage", recommended: true },
+            { label: "JSON", description: "Flat file" },
+          ],
+        },
+      ],
+    });
+
+    render(<QuestionInlineCard sessionId="sess-rec" />);
+    expect(screen.getByTestId("question-option-recommended").textContent).toBe("Recommended");
   });
 });

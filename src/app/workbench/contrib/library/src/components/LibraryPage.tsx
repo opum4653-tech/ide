@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { localize } from "@app/nls";
+import { Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
 import { useSlotComponents } from "@app/ui-runtime/client";
 import {
   CloudToolIcon,
@@ -70,33 +71,35 @@ export function LibraryPage({
     sections.find((s) => s.librarySection.id === activeId) ?? sections[0];
 
   return (
-    <div className={styles.root} data-testid="library-page">
-      {null}
-      <div className={styles.rail} role="tablist" aria-label={localize("library.page.sectionsAria", "Library sections")}>
+    <Tabs
+      className={styles.root}
+      data-testid="library-page"
+      orientation="vertical"
+      value={ActiveSection?.librarySection.id ?? ""}
+      onValueChange={setActiveId}
+    >
+      <TabsList className={styles.rail} aria-label={localize("library.page.sectionsAria", "Library sections")}>
         <span className={styles.railTitle}>{localize("library.page.title", "Library")}</span>
         {sections.map((Section) => {
           const meta = Section.librarySection;
           const isActive = meta.id === ActiveSection?.librarySection.id;
           return (
-            <button
+            <TabsTrigger
               key={meta.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
+              value={meta.id}
               className={styles.railItem + (isActive ? " " + styles.railItemActive : "")}
               data-testid={`library-rail-${meta.id}`}
               data-active={isActive ? "true" : "false"}
               title={meta.hint ?? meta.label}
-              onClick={() => setActiveId(meta.id)}
             >
               <span className={styles.railIcon} aria-hidden="true">
                 <SectionIcon id={meta.icon} />
               </span>
               <span className={styles.railLabel}>{meta.label}</span>
-            </button>
+            </TabsTrigger>
           );
         })}
-      </div>
+      </TabsList>
       <div
         className={styles.content}
         role="tabpanel"
@@ -118,6 +121,6 @@ export function LibraryPage({
           <p className={styles.empty}>{localize("library.empty", "No library sections available.")}</p>
         )}
       </div>
-    </div>
+    </Tabs>
   );
 }

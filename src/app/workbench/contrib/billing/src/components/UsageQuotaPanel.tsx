@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { localize } from "@app/nls";
 import { Select } from "@app/ui-primitives";
 import {
@@ -26,6 +27,7 @@ export function UsageQuotaPanel() {
   const [period, setPeriod] = useState<"daily" | "monthly">("daily");
   const [account, setAccount] = useState<CasdoorCreditAccount | null>(null);
   const [accountScope, setAccountScope] = useState<string | null>(null);
+  const authVersion = useLiveStatusStore((s) => s.authVersion);
 
   useEffect(() => {
     setRecords(loadUsage());
@@ -46,7 +48,7 @@ export function UsageQuotaPanel() {
       }
     })();
     return () => { disposed = true; };
-  }, []);
+  }, [authVersion]);
 
   const key = period === "daily" ? todayKey() : monthKey();
   const filtered = records.filter((r) =>

@@ -44,13 +44,13 @@ export function buildIntentGuidanceSection(promptText: string): string {
       return [
         `<intentGuidance kind="review">`,
         "Perform an adversarial senior code review focusing on correctness, edge cases, race conditions, security/layer boundaries, and missing tests.",
-        "- Optionally activate `diffReview` via `toolSearch(pack=\"git\")` to scan current diffs and cite clickable `[file#Lline](path#Lline)` findings.",
+        "- Optionally activate `git_diff` / `scmChanges` via `toolSearch(pack=\"git\")` to scan current diffs and cite clickable `[file#Lline](path#Lline)` findings.",
         "</intentGuidance>",
       ].join("\n");
     case "bestofn":
       return [
         `<intentGuidance kind="best-of-n">`,
-        "Run parallel candidate solutions in isolated git worktrees: activate `worktreeRace` via `toolSearch(pack=\"git\")`, bootstrap worktree configs if present, compare diffs/tests objectively, and merge or apply the winning candidate cleanly.",
+        "Run parallel candidate solutions in isolated git worktrees: activate `gitWorktree` via `toolSearch(pack=\"git\")` and `subRun` via `toolSearch(pack=\"orchestration\")`, bootstrap worktree configs if present, compare diffs/tests objectively, and merge or apply the winning candidate cleanly.",
         "</intentGuidance>",
       ].join("\n");
     case "terminal":

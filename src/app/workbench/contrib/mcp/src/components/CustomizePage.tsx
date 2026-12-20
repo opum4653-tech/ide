@@ -16,6 +16,7 @@ import {
 import type { McpServerEntry } from "@app/shared-types";
 import { MarketplacePanel } from "./MarketplacePanel";
 import { PluginsPanel } from "./PluginsPanel";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import styles from "./CustomizePage.module.css";
 
 export type CustomizeTab = "marketplace" | "installed" | "mcp";
@@ -42,6 +43,7 @@ export function CustomizePage({ sessionId, initialTab = "marketplace", onToast }
   const [mcpServers, setMcpServers] = useState<McpServerEntry[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
   const [mcpBusy, setMcpBusy] = useState<string | null>(null);
+  const mcpVersion = useLiveStatusStore((s) => s.mcpVersion);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -73,7 +75,7 @@ export function CustomizePage({ sessionId, initialTab = "marketplace", onToast }
     if (tab === "mcp") {
       void loadMcp();
     }
-  }, [loadMcp, tab]);
+  }, [loadMcp, tab, mcpVersion]);
 
   const handleToggleMcp = async (srv: McpServerEntry) => {
     setMcpBusy(srv.name);

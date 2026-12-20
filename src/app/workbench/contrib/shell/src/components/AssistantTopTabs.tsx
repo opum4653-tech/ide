@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, FileCheck, GitBranch, Home, Inbox, ListTodo, MessageCircle, MoreHorizontal, ShieldCheck, Users } from "lucide-react";
+import { Menu, MenuContent, MenuItem, MenuPortal, MenuTrigger, Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
 import {
   ASSISTANT_TAB_LABEL_BY_SECTION,
   ASSISTANT_TAB_ROUTE_BY_SECTION,
@@ -150,13 +151,10 @@ export function AssistantTopTabs({ activeRoute, onNavigate, onGoHome, builtin, p
   };
 
   return (
-    <div
+    <Tabs
       className={"assistant-top-tabs" + (!onGoHome ? " assistant-top-tabs--standalone" : "")}
-      role="tablist"
-      aria-label="Assistant workspace menu"
-       
-      tabIndex={0}
-      onKeyDown={onKeyDown}
+      value={activeCanonicalRoute}
+      onValueChange={(route) => route === "Assistant" && onGoHome ? onGoHome() : onNavigate(route)}
     >
       {onGoHome && (
         <button
@@ -176,31 +174,33 @@ export function AssistantTopTabs({ activeRoute, onNavigate, onGoHome, builtin, p
       >
         <ChevronLeft size={14} />
       </button>
-      <div className="assistant-top-tabs__scroller" ref={scrollerRef} aria-label="Primary Assistant workspace tabs">
+      <TabsList
+        className="assistant-top-tabs__scroller"
+        ref={scrollerRef}
+        aria-label="Assistant workspace menu"
+        onKeyDown={onKeyDown}
+      >
         {primaryItems.map((item) => {
           const Icon = item.icon;
           const active = isActiveRoute(item.route);
           const badge = badgeByRoute?.[item.route] ?? item.badge;
           return (
             <span key={item.id} data-group={item.group}>
-              <button
+              <TabsTrigger
+                value={item.route}
                 data-route={item.route}
-                type="button"
-                role="tab"
-                aria-selected={active}
                 aria-current={active ? "page" : undefined}
                 title={item.hint ?? item.label}
                 className={"assistant-top-tabs__tab" + (active ? " assistant-top-tabs__tab--active" : "") + (item.plugin ? " assistant-top-tabs__tab--plugin" : "")}
-                onClick={() => item.route === "Assistant" && onGoHome ? onGoHome() : onNavigate(item.route)}
               >
                 {Icon && <Icon size={14} aria-hidden />}
                 <span>{item.label}</span>
                 {badge !== undefined && badge !== "" && <span className="assistant-top-tabs__badge">{badge}</span>}
-              </button>
+              </TabsTrigger>
             </span>
           );
         })}
-      </div>
+      </TabsList>
       {menuGroups.map((group) => (
         <AssistantTabMenu
           key={group.id}
@@ -237,7 +237,7 @@ export function AssistantTopTabs({ activeRoute, onNavigate, onGoHome, builtin, p
       >
         <ChevronRight size={14} />
       </button>
-    </div>
+    </Tabs>
   );
 }
 
@@ -257,76 +257,59 @@ function AssistantTabMenu({
   active: boolean;
   activeRoute: string;
   badgeByRoute?: Record<string, string | number>;
-   
   triggerBadge?: string | number;
   onNavigate: (route: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
 
   return (
-    <div className="assistant-top-tabs__menu" ref={menuRef}>
-      <button
-        type="button"
-        className={"assistant-top-tabs__menu-trigger" + (active ? " assistant-top-tabs__menu-trigger--active" : "")}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <Icon size={14} aria-hidden />
-        <span>{label}</span>
-        {triggerBadge !== undefined && triggerBadge !== "" && triggerBadge !== 0 && <span className="assistant-top-tabs__badge" aria-label={`${label}: ${triggerBadge} pending`}>{triggerBadge}</span>}
-        {active && <span className="assistant-top-tabs__menu-dot" aria-label="A page in this group is open" />}
-        <ChevronDown size={13} aria-hidden />
-      </button>
-      {open && (
-        <div
-          className="assistant-top-tabs__menu-popover app-dropdown"
-          role="menu"
-          aria-label={`${label} menu`}
-          data-placement="bottom"
-          data-ready="true"
-        >
-          {items.map((item) => {
-            const itemActive = activeRoute === item.route;
-            const badge = badgeByRoute?.[item.route] ?? item.badge;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitem"
-                data-route={item.route}
-                className={"assistant-top-tabs__menu-item" + (itemActive ? " assistant-top-tabs__menu-item--active" : "")}
-                title={item.hint ?? item.label}
-                onClick={() => {
-                  setOpen(false);
-                  onNavigate(item.route);
-                }}
-              >
-                {item.icon && <item.icon size={14} aria-hidden />}
-                <span>{item.label}</span>
-                {badge !== undefined && badge !== "" && <span className="assistant-top-tabs__badge">{badge}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+    <div className="assistant-top-tabs__menu">
+      <Menu open={open} onOpenChange={setOpen}>
+        <MenuTrigger asChild>
+          <button
+            type="button"
+            className={"assistant-top-tabs__menu-trigger" + (active ? " assistant-top-tabs__menu-trigger--active" : "")}
+          >
+            <Icon size={14} aria-hidden />
+            <span>{label}</span>
+            {triggerBadge !== undefined && triggerBadge !== "" && triggerBadge !== 0 && (
+              <span className="assistant-top-tabs__badge" aria-label={`${label}: ${triggerBadge} pending`}>
+                {triggerBadge}
+              </span>
+            )}
+            {active && <span className="assistant-top-tabs__menu-dot" aria-label="A page in this group is open" />}
+            <ChevronDown size={13} aria-hidden />
+          </button>
+        </MenuTrigger>
+        <MenuPortal>
+          <MenuContent
+            className="assistant-top-tabs__menu-popover app-dropdown dropdown-menu"
+            side="bottom"
+            align="start"
+            sideOffset={6}
+            collisionPadding={8}
+            aria-label={`${label} menu`}
+          >
+            {items.map((item) => {
+              const itemActive = activeRoute === item.route;
+              const badge = badgeByRoute?.[item.route] ?? item.badge;
+              return (
+                <MenuItem
+                  key={item.id}
+                  data-route={item.route}
+                  className={"assistant-top-tabs__menu-item" + (itemActive ? " assistant-top-tabs__menu-item--active" : "")}
+                  title={item.hint ?? item.label}
+                  onSelect={() => onNavigate(item.route)}
+                >
+                  {item.icon && <item.icon size={14} aria-hidden />}
+                  <span>{item.label}</span>
+                  {badge !== undefined && badge !== "" && <span className="assistant-top-tabs__badge">{badge}</span>}
+                </MenuItem>
+              );
+            })}
+          </MenuContent>
+        </MenuPortal>
+      </Menu>
     </div>
   );
 }

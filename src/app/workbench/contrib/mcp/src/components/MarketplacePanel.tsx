@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { localize } from "@app/nls";
 import { Button, Select, Spinner } from "@app/ui-primitives";
 import {
@@ -304,16 +305,19 @@ export function MarketplacePanel({
     [sources],
   );
 
-  const [visibleLimit, setVisibleLimit] = useState(60);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: filtered.length,
+    getScrollElement: () => scrollContainerRef.current,
+    estimateSize: () => 88,
+    overscan: 6,
+    initialRect: { width: 640, height: 600 },
+  });
 
   useEffect(() => {
-    setVisibleLimit(60);
-  }, [queryKey, selectedSource]);
-
-  const visibleItems = useMemo(
-    () => filtered.slice(0, visibleLimit),
-    [filtered, visibleLimit],
-  );
+    rowVirtualizer.scrollToOffset(0);
+  }, [queryKey, selectedSource, rowVirtualizer]);
 
   return (
     <div className={`marketplace-panel${embedded ? " marketplace-panel--embedded" : ""}`}>
@@ -453,33 +457,42 @@ export function MarketplacePanel({
 
       {filtered.length > 0 && (
         <div
+          ref={scrollContainerRef}
           className="marketplace-panel__virtual-scroll"
-          style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 4 }}
+          style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 4 }}
         >
-          {visibleItems.map(({ source, plugin }) => (
-            <MarketplacePluginCard
-              key={`${source.sourceUrlOrPath}/${plugin.relativePath}`}
-              plugin={plugin}
-              sourceName={source.sourceName}
-              busy={busy === `${source.sourceName}/${plugin.name}`}
-              onInstall={handleInstall}
-              onUninstall={handleUninstall}
-              onUpdate={handleUpdate}
-              sourceRef={source}
-            />
-          ))}
-          {filtered.length > visibleLimit && (
-            <div style={{ display: "flex", justifyContent: "center", padding: "8px 0 4px" }}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setVisibleLimit((prev) => prev + 60)}
-              >
-                Show more ({filtered.length - visibleLimit} remaining)
-              </Button>
-            </div>
-          )}
+          <div style={{ height: rowVirtualizer.getTotalSize(), position: "relative", width: "100%" }}>
+            {rowVirtualizer.getVirtualItems().map((vRow) => {
+              const entry = filtered[vRow.index];
+              if (!entry) return null;
+              const { source, plugin } = entry;
+              return (
+                <div
+                  key={`${source.sourceUrlOrPath}/${plugin.relativePath}`}
+                  ref={rowVirtualizer.measureElement}
+                  data-index={vRow.index}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${vRow.start}px)`,
+                    paddingBottom: 8,
+                  }}
+                >
+                  <MarketplacePluginCard
+                    plugin={plugin}
+                    sourceName={source.sourceName}
+                    busy={busy === `${source.sourceName}/${plugin.name}`}
+                    onInstall={handleInstall}
+                    onUninstall={handleUninstall}
+                    onUpdate={handleUpdate}
+                    sourceRef={source}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
       {filtered.length === 0 && !loading && sources.length > 0 && (

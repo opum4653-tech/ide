@@ -8,8 +8,6 @@ import { dirname, join, resolve } from "node:path";
 import { agentPath } from "@app/storage";
 
 export const CANONICAL_PI_PACKAGES: readonly string[] = [
-   
-  "pi-hermes-memory",
   "@remnic/plugin-pi",
   "@juicesharp/rpiv-todo",
   "@anthropic/pi-todo",

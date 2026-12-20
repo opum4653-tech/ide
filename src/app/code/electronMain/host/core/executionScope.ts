@@ -204,20 +204,19 @@ export function extractTargetPathsFromToolRequest(request: {
         push(normalizeCandidatePath(val, request.cwd));
       }
     }
-    if (Array.isArray(input.sources)) {
-      for (const s of input.sources) {
-        if (typeof s === "string") {
-          push(normalizeCandidatePath(s, request.cwd));
+    for (const arrayKey of ["sources", "paths", "files", "edits", "items"] as const) {
+      const entries = input[arrayKey];
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (typeof entry === "string") {
+          push(normalizeCandidatePath(entry, request.cwd));
+          continue;
         }
-      }
-    }
-    if (Array.isArray(input.edits)) {
-      for (const edit of input.edits) {
-        if (edit && typeof edit === "object") {
-          const e = edit as Record<string, unknown>;
-          for (const key of ["path", "filePath", "file"]) {
-            if (typeof e[key] === "string") {
-              push(normalizeCandidatePath(e[key] as string, request.cwd));
+        if (entry && typeof entry === "object") {
+          const rec = entry as Record<string, unknown>;
+          for (const key of ["path", "filePath", "file_path", "file"]) {
+            if (typeof rec[key] === "string") {
+              push(normalizeCandidatePath(rec[key] as string, request.cwd));
             }
           }
         }

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useAgentRuntimeConfig, type AppWorkspaceHit } from "@app/ui-contract/pi-client";
 
 type WorkspaceHit = AppWorkspaceHit;
@@ -27,7 +27,7 @@ export interface UsePopoversResult {
    
   mention: { start: number; query: string } | null;
   setMention: Dispatch<SetStateAction<{ start: number; query: string } | null>>;
-   
+  mentionKeyDownRef: MutableRefObject<((e: KeyboardEvent) => void) | null>;
   anchorRect: DOMRect | null;
    
   handleMentionSelect: (hit: WorkspaceHit) => void;
@@ -76,13 +76,12 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
     };
   }, [text, cursorPos, disabled]);
 
+  const mentionKeyDownRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!mentionRef.current) return;
-      const fn = (
-        window as Window & { __appMentionKeyDown?: (e: KeyboardEvent) => void }
-      ).__appMentionKeyDown;
-      if (fn) fn(e);
+      mentionKeyDownRef.current?.(e);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -154,6 +153,7 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
   return {
     mention,
     setMention,
+    mentionKeyDownRef,
     anchorRect,
     handleMentionSelect,
     handleSlashPick,

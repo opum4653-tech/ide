@@ -18,6 +18,7 @@ import {
   LOCAL_ONLY_PROVIDERS,
 } from "../mainAgent/core/billingPolicy";
 import { readProviderMetaMap, type ProviderMetaEntry } from "./index";
+import { parseRetryAfterHeaderMs } from "../brain/processors/escapeDrift";
 
 export type PromptFailureCategory = "abort" | "context_overflow" | "transient_provider" | "fatal";
 
@@ -35,13 +36,27 @@ const MALFORMED_HISTORY_RE =
   /(messages\s+with\s+role\s+['"]tool['"]\s+must\s+be\s+a\s+response|tool_use\s+ids\s+were\s+found\s+without|must\s+be\s+followed\s+by\s+tool\s+messages\s+responding\s+to\s+each)/i;
 
 const TRANSIENT_PROVIDER_EXTRA_RE =
-  /(bad\s+gateway|capacity\s+exceeded|service\s+(?:is\s+)?(?:currently\s+)?busy|try\s+again\s+in\s+a\s+moment|unable\s+to\s+get\s+json\s+response|upstream\s+connect\s+error|remote\s+protocol\s+error)/i;
+  /(bad\s+gateway|capacity\s+exceeded|service\s+(?:is\s+)?(?:currently\s+)?busy|model\s+(?:is\s+)?(?:currently\s+)?unavailable|temporarily\s+unavailable|try\s+again\s+in\s+a\s+moment|unable\s+to\s+get\s+json\s+response|upstream\s+connect\s+error|remote\s+protocol\s+error|failed\s+mid[- ]stream|stream\s+timed\s+out|timed\s+out\s+waiting\s+for\s+model\s+chunk|stream\s+(?:disconnected|interrupted|reset|ended\s+unexpectedly)|\boverloaded\b|connection\s+(?:reset|closed|dropped))/i;
 
 const ABORT_ERROR_RE = /\b(aborted|abortError|operation\s+aborted|user\s+aborted)\b/i;
 
 export const DEFAULT_FAILOVER_THRESHOLD = 2;
 export const DEFAULT_FAILOVER_COOLDOWN_MS = 60_000;
 export const MAX_RETRY_AFTER_WAIT_MS = 60_000;
+export const DEFAULT_MAX_SAME_MODEL_RETRIES = 6;
+
+export function isTransientProviderErrorMessage(message: string | undefined): boolean {
+  if (!message) return false;
+  if (TRANSIENT_PROVIDER_EXTRA_RE.test(message)) {
+    return true;
+  }
+  const syntheticAssistantError = {
+    role: "assistant",
+    stopReason: "error",
+    errorMessage: message,
+  } as AssistantMessage;
+  return isRetryableAssistantError(syntheticAssistantError);
+}
 
 function readHeaderValueCaseInsensitive(headers: unknown, name: string): string | undefined {
   if (!headers || typeof headers !== "object") return undefined;
@@ -84,15 +99,8 @@ export function parseRetryAfterMs(
     }
     const retryAfterRaw = readHeaderValueCaseInsensitive(container, "retry-after");
     if (retryAfterRaw) {
-      const seconds = Number(retryAfterRaw);
-      if (Number.isFinite(seconds) && seconds > 0) {
-        return Math.min(maxWaitMs, Math.ceil(seconds * 1000));
-      }
-      const dateMs = Date.parse(retryAfterRaw);
-      if (Number.isFinite(dateMs)) {
-        const delta = dateMs - nowMs;
-        if (delta > 0) return Math.min(maxWaitMs, Math.ceil(delta));
-      }
+      const parsedHeaderMs = parseRetryAfterHeaderMs(retryAfterRaw, maxWaitMs, nowMs);
+      if (parsedHeaderMs !== null && parsedHeaderMs > 0) return parsedHeaderMs;
     }
   }
 
@@ -124,12 +132,7 @@ export function classifyPromptFailure(error: unknown): PromptFailureCategory {
   ) {
     return "context_overflow";
   }
-  const syntheticAssistantError = {
-    role: "assistant",
-    stopReason: "error",
-    errorMessage: message,
-  } as AssistantMessage;
-  if (isRetryableAssistantError(syntheticAssistantError) || TRANSIENT_PROVIDER_EXTRA_RE.test(message)) {
+  if (isTransientProviderErrorMessage(message)) {
     return "transient_provider";
   }
   return "fatal";
@@ -216,6 +219,30 @@ function isCandidateEnabled(model: Model<any>, metaMap: Record<string, ProviderM
   return true;
 }
 
+function isCandidateEndpointReady(model: Model<any>, metaMap: Record<string, ProviderMetaEntry>): boolean {
+  const providerId = String(model.provider ?? "").trim().toLowerCase();
+  const api = String(model.api ?? "").trim().toLowerCase();
+  const meta = model.provider ? metaMap[model.provider] : undefined;
+  const hasBaseUrl =
+    (typeof model.baseUrl === "string" && model.baseUrl.trim().length > 0) ||
+    Boolean(meta?.customBaseUrl?.trim());
+  if (
+    providerId === "azure" ||
+    providerId === "azure-openai-responses" ||
+    api === "azure-openai-responses"
+  ) {
+    return (
+      hasBaseUrl ||
+      Boolean(process.env.AZURE_OPENAI_BASE_URL?.trim()) ||
+      Boolean(process.env.AZURE_OPENAI_RESOURCE_NAME?.trim())
+    );
+  }
+  if (providerId === "custom" || providerId === "openai-compatible") {
+    return hasBaseUrl;
+  }
+  return true;
+}
+
 function resolveModelSpec(runtime: ModelRuntime, spec: string): Model<any> | undefined {
   const trimmed = spec.trim();
   if (!trimmed) return undefined;
@@ -239,6 +266,11 @@ export interface SelectFailoverOptions {
   fallbackSpecs?: readonly string[];
   metaMap?: Record<string, ProviderMetaEntry>;
   enforcePolicy?: (qualifiedModelId: string) => Promise<void>;
+  /**
+   * Matches OpenHands FallbackStrategy: only walk explicit fallbackSpecs unless
+   * callers opt into scanning arbitrary runtime.getAvailable() providers.
+   */
+  allowUnconfiguredAutoFallback?: boolean;
 }
 
 export async function selectFailoverModel(opts: SelectFailoverOptions): Promise<{
@@ -264,7 +296,9 @@ export async function selectFailoverModel(opts: SelectFailoverOptions): Promise<
     const qid = formatQualifiedModelId(model.provider, model.id);
     if (!qid || seen.has(qid)) return;
     if (qid === currentQualified || opts.excludeIds?.has(qid)) return;
-    if (!isCandidateEnabled(model, metaMap) || breaker.isOpen(qid)) return;
+    if (!isCandidateEnabled(model, metaMap) || !isCandidateEndpointReady(model, metaMap) || breaker.isOpen(qid)) {
+      return;
+    }
     seen.add(qid);
     ordered.push(model);
   };
@@ -273,19 +307,21 @@ export async function selectFailoverModel(opts: SelectFailoverOptions): Promise<
     addCandidate(resolveModelSpec(opts.runtime, spec));
   }
 
-  const available = await opts.runtime.getAvailable().catch(() => opts.runtime?.getModels() ?? []);
-  const wantReasoning = Boolean(opts.currentModel?.reasoning);
-  const sortedAvailable = [...available].sort((a, b) => {
-    const aReason = wantReasoning && a.reasoning ? 1000 : 0;
-    const bReason = wantReasoning && b.reasoning ? 1000 : 0;
-    const aCtx = (a.contextWindow ?? 0) / 10_000;
-    const bCtx = (b.contextWindow ?? 0) / 10_000;
-    const aCost = (a.cost?.input ?? 1) + (a.cost?.output ?? 3);
-    const bCost = (b.cost?.input ?? 1) + (b.cost?.output ?? 3);
-    return bReason + bCtx - bCost * 0.1 - (aReason + aCtx - aCost * 0.1);
-  });
-  for (const candidate of sortedAvailable) {
-    addCandidate(candidate);
+  if (opts.allowUnconfiguredAutoFallback === true) {
+    const available = await opts.runtime.getAvailable().catch(() => opts.runtime?.getModels() ?? []);
+    const wantReasoning = Boolean(opts.currentModel?.reasoning);
+    const sortedAvailable = [...available].sort((a, b) => {
+      const aReason = wantReasoning && a.reasoning ? 1000 : 0;
+      const bReason = wantReasoning && b.reasoning ? 1000 : 0;
+      const aCtx = (a.contextWindow ?? 0) / 10_000;
+      const bCtx = (b.contextWindow ?? 0) / 10_000;
+      const aCost = (a.cost?.input ?? 1) + (a.cost?.output ?? 3);
+      const bCost = (b.cost?.input ?? 1) + (b.cost?.output ?? 3);
+      return bReason + bCtx - bCost * 0.1 - (aReason + aCtx - aCost * 0.1);
+    });
+    for (const candidate of sortedAvailable) {
+      addCandidate(candidate);
+    }
   }
 
   for (const candidate of ordered) {
@@ -353,14 +389,18 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
 export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>): Promise<T> {
   const breaker = opts.circuitBreaker ?? getProviderCircuitBreaker();
   const attemptedModels = new Set<string>();
+  const initialModel = (opts.session.model ?? opts.fallbackModel) as Model<any> | undefined;
   let compactedOnce = false;
   let failoverUsed = false;
   let sameModelRetries = 0;
-  const maxSameModelRetries = Math.max(0, opts.maxSameModelRetries ?? 2);
+  const maxSameModelRetries = Math.max(0, opts.maxSameModelRetries ?? DEFAULT_MAX_SAME_MODEL_RETRIES);
   const retryBaseDelayMs = Math.max(0, opts.retryBaseDelayMs ?? 1_500);
 
   for (;;) {
     if (opts.signal?.aborted) {
+      if (failoverUsed && initialModel && typeof opts.session.setModel === "function") {
+        await opts.session.setModel(initialModel).catch(() => undefined);
+      }
       throw Object.assign(new Error("Operation aborted"), { name: "AbortError" });
     }
     const activeModel = opts.session.model ?? opts.fallbackModel;
@@ -373,6 +413,9 @@ export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>):
       return result;
     } catch (error) {
       if (opts.signal?.aborted) {
+        if (failoverUsed && initialModel && typeof opts.session.setModel === "function") {
+          await opts.session.setModel(initialModel).catch(() => undefined);
+        }
         throw error;
       }
       const category = classifyPromptFailure(error);
@@ -417,9 +460,9 @@ export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>):
         if (sameModelRetries < maxSameModelRetries) {
           sameModelRetries += 1;
           const jitter = Math.floor(Math.random() * Math.min(400, Math.max(1, retryBaseDelayMs * 0.2)));
-          const backoffMs = retryBaseDelayMs * 2 ** (sameModelRetries - 1) + jitter;
+          const cappedBackoffMs = Math.min(20_000, retryBaseDelayMs * 2 ** (sameModelRetries - 1)) + jitter;
           const retryAfterMs = parseRetryAfterMs(error);
-          const delayMs = Math.max(backoffMs, retryAfterMs);
+          const delayMs = Math.max(cappedBackoffMs, retryAfterMs);
           const reason = error instanceof Error ? error.message : String(error);
           opts.onTransientRetry?.({
             modelId: activeId,
@@ -433,6 +476,9 @@ export async function runWithSelfHealing<T>(opts: RunWithSelfHealingOptions<T>):
         }
       }
 
+      if (failoverUsed && initialModel && typeof opts.session.setModel === "function") {
+        await opts.session.setModel(initialModel).catch(() => undefined);
+      }
       throw error;
     }
   }

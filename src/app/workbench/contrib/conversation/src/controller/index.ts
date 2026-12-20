@@ -28,8 +28,6 @@ export type { TerminalPanelProps } from "../chatview/components/TerminalPanel";
 export { GitSection, GitDiffView } from "../chatview/components/GitPanel";
 export type { GitSectionProps, GitDiffViewProps, GitLogEntry } from "../chatview/components/GitPanel";
 export { ContextUsagePill } from "../components/ContextUsagePill";
-export { ChatShortcutOverlay, CHAT_SHORTCUTS } from "../chatview/components/ChatShortcutOverlay";
-export type { ChatShortcutOverlayProps } from "../chatview/components/ChatShortcutOverlay";
 export { ChatRail } from "../components/ChatRail";
 export { ChatMinimap, minimapColor } from "../components/ChatMinimap";
 export type { ChatMinimapProps, ChatMinimapSegment, ChatMinimapSegmentKind } from "../components/ChatMinimap";
@@ -68,6 +66,7 @@ export {
 export type {
   UnifiedChatCardProps,
   ToolCallCardProps,
+  ToolGroupSummaryProps,
   TerminalToolCardProps,
 } from "../components/UnifiedChatCard";
 export {
@@ -137,8 +136,7 @@ export { MessageRewindMenu } from "../parts/MessageRewindMenu";
 export type { MessageRewindMenuProps } from "../parts/MessageRewindMenu";
 export { FileChangesComposerBar } from "../parts/FileChangesComposerBar";
 export type { FileChangesComposerBarProps } from "../parts/FileChangesComposerBar";
-export { ToolGroupSummary } from "../parts/ToolGroupSummary";
-export type { ToolGroupSummaryProps } from "../parts/ToolGroupSummary";
+export { ToolGroupCard as ToolGroupSummary } from "../components/UnifiedChatCard";
 export {
   clusterToolCalls,
   groupParallelToolCalls,

@@ -320,4 +320,64 @@ describe("P2.4 5-Mode StuckDetector & Architect/Editor Routing", () => {
       closeStorage(opened);
     }
   });
+
+  it("never false-positives context_overflow_thrash on non-error file reads or assistant prose mentioning 413/context limit", async () => {
+    const opened = await makeTempStorage();
+    try {
+      const bundle = createBrainStorageFromDriver(opened.driver);
+      const lane = new SignalLane(bundle.signals);
+      const processor = createStuckDetectorProcessor();
+      const abortFn = vi.fn();
+
+      await processor.processInput!({
+        sessionId: "s-no-false-overflow",
+        threadId: "t-no-false-overflow",
+        cwd: "C:/repo",
+        runId: "r-1",
+        retryCount: 0,
+        prompt: "Review SEO extension",
+        systemPrompt: "sys",
+        messages: [],
+        signalLane: lane,
+        abort: abortFn as never,
+        state: {},
+      });
+
+      for (let i = 0; i < 3; i += 1) {
+        await processor.processOutputStep!({
+          sessionId: "s-no-false-overflow",
+          threadId: "t-no-false-overflow",
+          cwd: "C:/repo",
+          runId: "r-1",
+          retryCount: 0,
+          stepIndex: i,
+          assistantMessage: assistantTextMsg("Checked HTTP 413 and context limit handling in popup.js."),
+          toolResultCount: 1,
+          signalLane: lane,
+          abort: abortFn as never,
+          state: {},
+        });
+        await processor.processInputStep!({
+          sessionId: "s-no-false-overflow",
+          threadId: "t-no-false-overflow",
+          cwd: "C:/repo",
+          runId: "r-1",
+          retryCount: 0,
+          stepIndex: i + 1,
+          signalLane: lane,
+          abort: abortFn as never,
+          state: {},
+          messages: Array.from({ length: i + 1 }, () => ({
+            role: "toolResult",
+            isError: false,
+            content: [{ type: "text", text: "status === 413 || context limit reached in mock response" }],
+          })) as unknown as AgentMessage[],
+        });
+      }
+
+      expect(abortFn).not.toHaveBeenCalled();
+    } finally {
+      closeStorage(opened);
+    }
+  });
 });

@@ -5,7 +5,7 @@
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import ts from "typescript";
 
@@ -45,12 +45,39 @@ const NODE_BUILTINS = new Set([
   "electron",
 ]);
 
+export function isFirstPartySrcImporter(
+  rootDir: string,
+  importer?: string,
+  cwd: string = rootDir,
+): boolean {
+  if (!importer || importer.startsWith("\0")) return false;
+  const resolvedRootSrc = resolve(rootDir, "src");
+  const resolvedImporter = isAbsolute(importer) ? resolve(importer) : resolve(cwd, importer);
+  const rel = relative(resolvedRootSrc, resolvedImporter).replace(/\\/g, "/");
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
+  return !rel.split("/").includes("node_modules");
+}
+
+function isForbiddenRendererSpecifier(specifier: string): boolean {
+  return (
+    specifier === "electron" ||
+    specifier.startsWith("electron/") ||
+    specifier.startsWith("node:") ||
+    NODE_BUILTINS.has(specifier)
+  );
+}
+
 function nodeExternalPlugin(): esbuild.Plugin {
   return {
     name: "app:node-external-stub",
     setup(build) {
       build.onResolve({ filter: /.*/ }, (args) => {
-        if (NODE_BUILTINS.has(args.path) || args.path.startsWith("node:")) {
+        if (isForbiddenRendererSpecifier(args.path)) {
+          if (isFirstPartySrcImporter(repoRoot, args.importer)) {
+            throw new Error(
+              `[buildRenderer] Forbidden "${args.path}" import in first-party renderer source: ${args.importer}`,
+            );
+          }
           return { path: args.path, namespace: "app-node-stub" };
         }
         return undefined;

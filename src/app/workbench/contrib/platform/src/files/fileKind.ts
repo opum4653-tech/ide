@@ -103,6 +103,7 @@ export function codeLanguage(filename: string): string {
     c: "c", h: "c", cpp: "cpp", hpp: "cpp", cs: "csharp", rb: "ruby", php: "php",
     swift: "swift", sh: "bash", bash: "bash", ps1: "powershell",
     html: "html", css: "css", scss: "scss", less: "less",
+    md: "markdown", markdown: "markdown", mdx: "markdown",
     sql: "sql", proto: "protobuf", yml: "yaml", yaml: "yaml", toml: "toml", xml: "xml",
   };
   return map[ext] ?? "text";

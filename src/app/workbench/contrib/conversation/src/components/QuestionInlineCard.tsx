@@ -18,12 +18,15 @@ export function normalizeQuestionOption(opt: string | QuestionOption): QuestionO
   return {
     label: typeof opt?.label === "string" ? opt.label : String(opt ?? ""),
     description: typeof opt?.description === "string" ? opt.description : undefined,
+    ...(typeof opt?.recommended === "boolean" ? { recommended: opt.recommended } : {}),
   };
 }
 
 function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
   const head = useQuestionStore(selectQuestionForSession(sessionId));
+  const lastResolution = useQuestionStore((s) => (sessionId ? s.lastResolution?.[sessionId] : undefined));
   const dismiss = useQuestionStore((s) => s.dismiss);
+  const clearResolution = useQuestionStore((s) => s.clearResolution);
   const [selections, setSelections] = useState<Record<string, string[]>>({});
   const [customInputs, setCustomInputs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -83,7 +86,16 @@ function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
       }
     }
     try {
-      dismiss(head.requestId, head.sessionId);
+      const summary = Object.values(answers)
+        .map((v) => (Array.isArray(v) ? v.join(", ") : v))
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(" · ");
+      dismiss(head.requestId, head.sessionId, {
+        title: head.title || "Assistant question",
+        outcome: "answered",
+        ...(summary ? { summary } : {}),
+      });
       await piResolveQuestion(head.requestId, {
         answers,
         annotations: Object.keys(annotations).length ? annotations : undefined,
@@ -101,7 +113,10 @@ function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
     if (!head || busy) return;
     setBusy(true);
     try {
-      dismiss(head.requestId, head.sessionId);
+      dismiss(head.requestId, head.sessionId, {
+        title: head.title || "Assistant question",
+        outcome: "dismissed",
+      });
       await piResolveQuestion(head.requestId, { cancelled: true });
     } catch (e) {
       console.error("cancel question failed", e);
@@ -126,12 +141,32 @@ function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [head?.requestId, busy]);
 
-  if (!head) return null;
+  if (!head) {
+    if (!lastResolution || !sessionId) return null;
+    return (
+      <div className="question-resolution-pill" data-testid="question-resolution-pill" role="status">
+        <span className="question-resolution-pill__badge">
+          {lastResolution.outcome === "answered" ? "Answered" : "Dismissed"}
+        </span>
+        <span className="question-resolution-pill__text">
+          {lastResolution.title}
+          {lastResolution.summary ? ` — ${lastResolution.summary}` : ""}
+        </span>
+        <button
+          type="button"
+          className="question-resolution-pill__close"
+          onClick={() => clearResolution(sessionId)}
+          aria-label="Clear question status"
+        >
+          ×
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section
       className="question-inline-card"
-      role="region"
       aria-labelledby="question-inline-title"
       data-testid="question-inline-card"
     >
@@ -194,7 +229,14 @@ function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
                           {isSelected && (q.multiSelect ? <Check size={11} strokeWidth={2.4} /> : <span className="question-inline-card__dot" />)}
                         </span>
                         <span className="question-inline-card__option-text">
-                          <span className="question-inline-card__option-label">{opt.label}</span>
+                          <span className="question-inline-card__option-label">
+                            {opt.label}
+                            {(opt.recommended || /\(Recommended\)\s*$/i.test(opt.label)) && (
+                              <span className="question-inline-card__recommended" data-testid="question-option-recommended">
+                                Recommended
+                              </span>
+                            )}
+                          </span>
                           {opt.description && (
                             <span className="question-inline-card__option-desc">{opt.description}</span>
                           )}

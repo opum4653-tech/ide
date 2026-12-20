@@ -39,6 +39,18 @@ export function plansDir(): string {
   return join(dataRoot(), "plans");
 }
 
+function sanitizeBrainSegment(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "");
+  const clipped = cleaned.slice(0, 96);
+  return clipped && clipped !== "." && clipped !== ".." ? clipped : "default";
+}
+
+export function brainDir(sessionId?: string): string {
+  const base = join(dataRoot(), "brain");
+  if (!sessionId || !sessionId.trim()) return base;
+  return join(base, sanitizeBrainSegment(sessionId.trim()));
+}
+
 export function pluginsDir(): string {
   return join(dataRoot(), "plugins");
 }

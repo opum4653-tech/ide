@@ -7,7 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { registerGuardedTool } from "../toolSafety";
-import { resolveToolPath } from "./paths";
+import { resolveActiveCwd, resolveToolPath } from "./paths";
 
 const MAX_IMAGE_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGE_EDGE_PX = 1568;
@@ -29,20 +29,22 @@ async function prepareImagePayload(
   raw: Buffer,
   mimeType: string,
 ): Promise<{ data: string; mimeType: string; width?: number; height?: number }> {
-  try {
-    const electronMod = (await import("electron")) as {
-      nativeImage?: {
-        createFromBuffer?: (buf: Buffer) => {
-          isEmpty: () => boolean;
-          getSize: () => { width: number; height: number };
-          resize: (opts: { width?: number; height?: number; quality?: "good" | "better" | "best" }) => {
-            toPNG: () => Buffer;
-            toJPEG: (q: number) => Buffer;
+  if (process.env.APP_AGENT_WORKER !== "1") {
+    try {
+      const electronPkg = "electron";
+      const electronMod = (await import(/* @vite-ignore */ electronPkg)) as {
+        nativeImage?: {
+          createFromBuffer?: (buf: Buffer) => {
+            isEmpty: () => boolean;
+            getSize: () => { width: number; height: number };
+            resize: (opts: { width?: number; height?: number; quality?: "good" | "better" | "best" }) => {
+              toPNG: () => Buffer;
+              toJPEG: (q: number) => Buffer;
+            };
           };
         };
       };
-    };
-    const img = electronMod.nativeImage?.createFromBuffer?.(raw);
+      const img = electronMod.nativeImage?.createFromBuffer?.(raw);
     if (img && !img.isEmpty()) {
       const size = img.getSize();
       if (size.width > MAX_IMAGE_EDGE_PX || size.height > MAX_IMAGE_EDGE_PX) {
@@ -63,6 +65,7 @@ async function prepareImagePayload(
   } catch {
     // Non-Electron test/worker environment fallback: return original base64 buffer
   }
+  }
   return { data: raw.toString("base64"), mimeType };
 }
 
@@ -81,8 +84,8 @@ export function registerFsVisionTools(pi: ExtensionAPI, baseCwd: string): void {
       },
       required: ["filePath"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.filePath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.filePath);
       const mimeType = resolveImageMime(absPath);
       if (!mimeType) {
         throw new Error(`Unsupported image extension for ${absPath}. Use read for text files.`);

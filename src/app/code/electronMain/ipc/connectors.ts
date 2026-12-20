@@ -7,6 +7,8 @@ import { type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { slotManager } from "../agentSlot/slotManager";
+import { defaultAgentWorkspaceDir } from "../host/agent/mainAgent/core/hostPaths";
 import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../mcp/connectors";
 import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/pi/piResources";
 import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../mcp/workbuddyImport";
@@ -52,9 +54,23 @@ import {
 export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): void {
 	const ensureAgentHost = async () => { await ensureAgentHostLoaded(); };
 
+	const resolvePassiveCwd = (): string => {
+		const slotCwd = slotManager.getActiveCwd();
+		if (typeof slotCwd === "string" && slotCwd.trim()) return slotCwd;
+		if (slotManager.hasBuiltinActive()) {
+			try {
+				const hostCwd = agentHost.getCwd();
+				if (typeof hostCwd === "string" && hostCwd.trim()) return hostCwd;
+			} catch {
+				// Fallback to default workspace dir when host is still starting
+			}
+		}
+		return defaultAgentWorkspaceDir();
+	};
+
 	const assertConnectorRoot = (candidate: unknown): string => {
 		const root = resolve(absolutePath(candidate, "root"));
-		const allowed = candidateRoots(agentHost.getCwd()).map((candidateRoot) => resolve(candidateRoot));
+		const allowed = candidateRoots(resolvePassiveCwd()).map((candidateRoot) => resolve(candidateRoot));
 		const contained = allowed.some((candidateRoot) => root === candidateRoot || root.startsWith(candidateRoot + sep));
 		if (!contained) throw new Error("connector root is outside allowed connector directories");
 		return root;
@@ -82,8 +98,10 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			return toggleSkill(requiredString(input.name, "skill name"), requiredBoolean(input.enabled, "enabled"));
 		});
 		wrapIpcHandler("mcp:list", async () => {
+			const cwd = resolvePassiveCwd();
+			const configured = await mcpList(cwd);
+			if (!slotManager.hasBuiltinActive()) return configured;
 			await ensureAgentHost();
-			const configured = await mcpList(agentHost.getCwd());
 			const live = new Map(agentHost.mcpStatus().map((entry) => [entry.serverName, entry]));
 			return configured.map((entry) => {
 				const current = live.get(String(entry.name));
@@ -91,39 +109,47 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			});
 		});
 		wrapIpcHandler("mcp:status", async () => {
+			if (!slotManager.hasBuiltinActive()) return [];
 			await ensureAgentHost();
 			return agentHost.mcpStatus();
 		});
 		wrapIpcHandler("mcp:upsert", async (_e, args: { server: { name?: string; [key: string]: unknown } }) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "MCP upsert payload");
 			const server = recordValue(input.server, "MCP server");
 			const name = typeof server.name === "string" && server.name.trim() ? server.name : "server";
 			if (!/^[a-zA-Z0-9._-]{1,64}$/.test(name)) throw new Error("MCP server name must be 1-64 chars of [a-zA-Z0-9._-]");
-			await mcpUpsert(name, server, agentHost.getCwd());
-			await agentHost.reloadMcp();
+			await mcpUpsert(name, server, resolvePassiveCwd());
+			if (slotManager.hasBuiltinActive()) {
+				await ensureAgentHost();
+				await agentHost.reloadMcp();
+			}
 		});
 		wrapIpcHandler("mcp:delete", async (_e, args: { name: string }) => {
-			await ensureAgentHost();
-			await mcpDelete(requiredString(recordValue(args, "MCP delete payload").name, "MCP server name"), agentHost.getCwd());
-			await agentHost.reloadMcp();
+			await mcpDelete(requiredString(recordValue(args, "MCP delete payload").name, "MCP server name"), resolvePassiveCwd());
+			if (slotManager.hasBuiltinActive()) {
+				await ensureAgentHost();
+				await agentHost.reloadMcp();
+			}
 		});
 		wrapIpcHandler("mcp:toggle", async (_e, args: { name: string; enabled: boolean }) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "MCP toggle payload");
-			await mcpToggle(requiredString(input.name, "MCP server name"), requiredBoolean(input.enabled, "enabled"), agentHost.getCwd());
-			await agentHost.reloadMcp();
+			await mcpToggle(requiredString(input.name, "MCP server name"), requiredBoolean(input.enabled, "enabled"), resolvePassiveCwd());
+			if (slotManager.hasBuiltinActive()) {
+				await ensureAgentHost();
+				await agentHost.reloadMcp();
+			}
 		});
 		wrapIpcHandler("mcp:config-path", async () => mcpConfigPath());
 		wrapIpcHandler("mcp:config-read", async () => {
-			await ensureAgentHost();
-			return { filePath: await mcpConfigPath(), content: JSON.stringify(await mcpConfigRead(agentHost.getCwd()), null, 2) };
+			return { filePath: await mcpConfigPath(), content: JSON.stringify(await mcpConfigRead(resolvePassiveCwd()), null, 2) };
 		});
 		wrapIpcHandler("mcp:config-save", async (_e, args: { content: string }) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "MCP config-save payload");
-			await mcpConfigSave(requiredString(input.content, "content"), agentHost.getCwd());
-			await agentHost.reloadMcp();
+			await mcpConfigSave(requiredString(input.content, "content"), resolvePassiveCwd());
+			if (slotManager.hasBuiltinActive()) {
+				await ensureAgentHost();
+				await agentHost.reloadMcp();
+			}
 		});
 		wrapIpcHandler("mcp_auth_trigger", async (_e, args: unknown) => {
 			await ensureAgentHost();
@@ -136,75 +162,66 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			return { cancelled: agentHost.cancelMcpAuthorization(requiredString(recordValue(args, "MCP auth cancel payload").serverName, "serverName")) };
 		});
 		wrapIpcHandler("mcp_auth_status", async () => {
-			await ensureAgentHost();
-			return mcpAuthStatus(agentHost.getCwd());
+			return mcpAuthStatus(resolvePassiveCwd());
 		});
 		wrapIpcHandler("skills_catalog_default_root", async () => {
-			await ensureAgentHost();
-			return join(agentHost.getCwd(), ".pi", "skills");
+			return join(resolvePassiveCwd(), ".pi", "skills");
 		});
 		wrapIpcHandler("skills_catalog_list_roots", async (_e, args: unknown) => {
 			const input = recordValue(args, "skills catalog roots payload");
 			return [absolutePath(input.root, "root")];
 		});
 		wrapIpcHandler("skills_catalog_load", async (_e, args?: unknown) => {
-			await ensureAgentHost();
 			const input = args === undefined || args === null ? {} : recordValue(args, "skills catalog load payload");
-			const root = input.root === undefined || input.root === null ? join(agentHost.getCwd(), ".pi", "skills") : absolutePath(input.root, "root");
+			const root = input.root === undefined || input.root === null ? join(resolvePassiveCwd(), ".pi", "skills") : absolutePath(input.root, "root");
 			const builtinRoot = input.builtinRoot === undefined || input.builtinRoot === null || input.builtinRoot === "" ? "" : absolutePath(input.builtinRoot, "builtinRoot");
 			return listSkillCatalog(root, builtinRoot);
 		});
 		wrapIpcHandler("skills_catalog_read_skill", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "skills catalog read payload");
 			const dir = absolutePath(input.dir, "dir");
-			const root = input.root === undefined || input.root === null ? join(agentHost.getCwd(), ".pi", "skills") : absolutePath(input.root, "root");
+			const cwd = resolvePassiveCwd();
+			const root = input.root === undefined || input.root === null ? join(cwd, ".pi", "skills") : absolutePath(input.root, "root");
 			const builtinRoot = input.builtinRoot === undefined || input.builtinRoot === null || input.builtinRoot === "" ? "" : absolutePath(input.builtinRoot, "builtinRoot");
-			const roots = [root, builtinRoot, join(agentHost.getCwd(), ".pi", "skills")].filter(Boolean);
+			const roots = [root, builtinRoot, join(cwd, ".pi", "skills")].filter(Boolean);
 			return readSkillCatalogSkill(dir, [...new Set(roots)]);
 		});
-	wrapIpcHandler("connectors_default_root", async () => { await ensureAgentHost(); return defaultRoot(agentHost.getCwd()); });
+	wrapIpcHandler("connectors_default_root", async () => defaultRoot(resolvePassiveCwd()));
 		wrapIpcHandler("connectors_list_roots", async (_e, args: unknown) => listRoots(absolutePath(recordValue(args, "connector roots payload").root, "root")));
 		wrapIpcHandler("connectors_load", async (_e, args?: unknown) => {
-			await ensureAgentHost();
 			const input = args === undefined || args === null ? {} : recordValue(args, "connector load payload");
-			return loadCatalog(agentHost.getCwd(), input.root === undefined || input.root === null ? undefined : absolutePath(input.root, "root"));
+			return loadCatalog(resolvePassiveCwd(), input.root === undefined || input.root === null ? undefined : absolutePath(input.root, "root"));
 		});
 		wrapIpcHandler("connectors_icon", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "connector icon payload");
-			const root = input.root === undefined || input.root === null ? await defaultRoot(agentHost.getCwd()) : absolutePath(input.root, "root");
+			const root = input.root === undefined || input.root === null ? await defaultRoot(resolvePassiveCwd()) : absolutePath(input.root, "root");
 			if (!root) throw new Error("connector asset root is unavailable");
 			return readConnectorImage(absolutePath(input.path, "path"), root);
 		});
 		wrapIpcHandler("connectors_read_mcp_config", async (_e, args: unknown) => { const input = recordValue(args, "connector mcp payload"); return readMcpConfig(absolutePath(input.root, "root"), requiredString(input.source, "source")); });
-		wrapIpcHandler("connectors_cli_status", async (_e, args: unknown) => { await ensureAgentHost(); const input = recordValue(args, "connector status payload"); return cliStatus(assertConnectorRoot(input.root), requiredString(input.source, "source")); });
-		wrapIpcHandler("connectors_cli_auth", async (_e, args: unknown) => { await ensureAgentHost(); const input = recordValue(args, "connector auth payload"); return cliAuth(assertConnectorRoot(input.root), requiredString(input.source, "source"), emitConnectorEvent); });
+		wrapIpcHandler("connectors_cli_status", async (_e, args: unknown) => { const input = recordValue(args, "connector status payload"); return cliStatus(assertConnectorRoot(input.root), requiredString(input.source, "source")); });
+		wrapIpcHandler("connectors_cli_auth", async (_e, args: unknown) => { const input = recordValue(args, "connector auth payload"); return cliAuth(assertConnectorRoot(input.root), requiredString(input.source, "source"), emitConnectorEvent); });
 		wrapIpcHandler("connectors_cli_auth_cancel", async (_e, args: unknown) => cliCancel(requiredString(recordValue(args, "connector auth cancel payload").source, "source")));
-		wrapIpcHandler("connectors_cli_unauth", async (_e, args: unknown) => { await ensureAgentHost(); const input = recordValue(args, "connector unauth payload"); return cliUnauth(assertConnectorRoot(input.root), requiredString(input.source, "source")); });
+		wrapIpcHandler("connectors_cli_unauth", async (_e, args: unknown) => { const input = recordValue(args, "connector unauth payload"); return cliUnauth(assertConnectorRoot(input.root), requiredString(input.source, "source")); });
 		wrapIpcHandler("connectors_cli_skills_dir", async (_e, args: unknown) => { const input = recordValue(args, "connector skills payload"); return cliSkillsDir(absolutePath(input.root, "root"), requiredString(input.source, "source")); });
 		wrapIpcHandler("experts_default_root", async () => {
-			await ensureAgentHost();
-			return expertDefaultRoot(agentHost.getCwd());
+			return expertDefaultRoot(resolvePassiveCwd());
 		});
 		wrapIpcHandler("experts_list_roots", async (_e, args: unknown) => expertListRoots(absolutePath(recordValue(args, "expert roots payload").root, "root")));
 		wrapIpcHandler("experts_load", async (_e, args?: unknown) => {
-			await ensureAgentHost();
 			const input = args === undefined || args === null ? {} : recordValue(args, "expert load payload");
-			const root = input.root === undefined || input.root === null || input.root === "" ? await expertDefaultRoot(agentHost.getCwd()) : absolutePath(input.root, "root");
+			const root = input.root === undefined || input.root === null || input.root === "" ? await expertDefaultRoot(resolvePassiveCwd()) : absolutePath(input.root, "root");
 			return listExpertCatalog(root);
 		});
 		wrapIpcHandler("experts_thumbnail", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "expert thumbnail payload");
-			const root = input.root === undefined || input.root === null ? await expertDefaultRoot(agentHost.getCwd()) : absolutePath(input.root, "root");
+			const root = input.root === undefined || input.root === null ? await expertDefaultRoot(resolvePassiveCwd()) : absolutePath(input.root, "root");
 			if (!root) throw new Error("expert asset root is unavailable");
 			return readPiResourceImage(absolutePath(input.path, "path"), [root]);
 		});
 		wrapIpcHandler("experts_image_bytes", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const input = recordValue(args, "expert image payload");
-			const root = input.root === undefined || input.root === null ? await expertDefaultRoot(agentHost.getCwd()) : absolutePath(input.root, "root");
+			const root = input.root === undefined || input.root === null ? await expertDefaultRoot(resolvePassiveCwd()) : absolutePath(input.root, "root");
 			if (!root) throw new Error("expert asset root is unavailable");
 			return readPiResourceImage(absolutePath(input.path, "path"), [root]);
 		});

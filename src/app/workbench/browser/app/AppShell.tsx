@@ -5,7 +5,7 @@
 
 import { memo, Suspense, useCallback, useEffect, useState } from "react";
 import { GlobalConfirmHost } from "@/components/GlobalConfirmHost";
-import { AnnouncementCard, Toast } from "@app/ui-primitives";
+import { AnnouncementCard, ToastNotifications } from "@app/ui-primitives";
 import {
   useAnnouncementStore,
   setServerAnnouncement,
@@ -141,7 +141,7 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
           onDismiss={dismissAnnouncement}
         />
       ) : null}
-      {toastNotificationsEnabled ? <Toast entries={toastQueue} onDismiss={dismissToast} /> : null}
+      <ToastNotifications entries={toastQueue} onDismiss={dismissToast} enabled={toastNotificationsEnabled} />
     </>
   );
 });

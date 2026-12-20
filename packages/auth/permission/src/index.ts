@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { minimatch } from "minimatch"
 import { agentPath } from "@app/storage";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
@@ -35,8 +36,7 @@ export function resolvePermissionAction(rules: readonly PermissionRule[], tool: 
 }
 
 function globMatches(glob: string, value: string): boolean {
-	const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")
-	return new RegExp(`^${escaped}$`, "i").test(value)
+	return minimatch(value, glob, { nocase: true, dot: true, noglobstar: true })
 }
 
 export type PermissionMode = "agent" | "plan" | "debug" | "ask";

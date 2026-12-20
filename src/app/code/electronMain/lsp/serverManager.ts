@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import which from "which";
 import { existsSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import type { LspMarker } from "../../../platform/lsp/common/lspTypes";
@@ -87,9 +88,7 @@ export function walkUpProjectRoot(
 }
 
 function isCommandAvailable(cmd: string): boolean {
-  const locator = process.platform === "win32" ? "where" : "which";
-  const res = spawnSync(locator, [cmd], { stdio: "ignore", windowsHide: true });
-  return res.status === 0;
+  return which.sync(cmd, { nothrow: true }) !== null;
 }
 
 export class LspServerRegistry {

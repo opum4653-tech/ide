@@ -4,12 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useState } from "react";
-import { Paperclip, Wand2, Plus, X } from "lucide-react";
+import { ClipboardList, Paperclip, Plug, Wand2, Plus, X } from "lucide-react";
 import { DropdownMenu } from "@app/ui-primitives";
-import {
-  ConnectorTabIcon,
-  PlanToolIcon,
-} from "@app/ui-primitives/icons";
 import { openPaths } from "@app/platform/electron-api";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import type { HomeModeId } from "@app/ui-shared";
@@ -97,7 +93,7 @@ export function ChatRail({
           onClick={closeAnd(() => onSelectMode?.("working"))}
           title="Switch mode"
         >
-          <PlanToolIcon size="md" />
+          <ClipboardList size={16} aria-hidden="true" />
           <span>Switch mode</span>
         </button>
         <button
@@ -119,7 +115,7 @@ export function ChatRail({
           onClick={closeAnd(() => onNavigateConnectors?.())}
           title="View connectors"
         >
-          <ConnectorTabIcon size="md" />
+          <Plug size={16} aria-hidden="true" />
           <span>Connectors</span>
         </button>
       </DropdownMenu>

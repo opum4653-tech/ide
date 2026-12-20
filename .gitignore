@@ -34,6 +34,10 @@ docs/*
 # future developers and agents can satisfy the pre-work reading requirement.
 !docs/README.md
 !docs/UNIFIED_BRAIN_A_TO_Z.md
+!docs/architecture.md
+!docs/NINIDE.md
+!docs/architecture/
+!docs/architecture/allowlist.json
 !docs/adr/
 !docs/storage-verification-report.md
 !docs/distributed-buddy-network-architecture.md

@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { createParser } from "eventsource-parser";
 import { isReplayableRpcMethod, rpcError, type RpcResult, type RpcMessage, parseRpcMessage, RpcId } from "@app/plugin-host/rpc-contract";
 
 export type HarnessTransportRequest = {
@@ -513,7 +514,15 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
       throw new Error(`Harness SSE failed: ${response.status}`);
     }
     let closed = false;
-    let buffer = "";
+    const decoder = new TextDecoder();
+    const parser = createParser({
+      onEvent: (event) => {
+        const data = event.data.trim();
+        if (data && data !== "[DONE]") {
+          consumeMessage(kind, JSON.parse(data), emit, () => !closed && isCurrent());
+        }
+      },
+    });
     const reader = response.body.getReader();
     const close = () => {
       if (closed) return;
@@ -526,14 +535,12 @@ export function createWebHarnessTransport(options: WebHarnessTransportOptions = 
       try {
         while (!controller.signal.aborted) {
           const chunk = await reader.read();
-          if (chunk.done) break;
-          buffer += new TextDecoder().decode(chunk.value, { stream: true });
-          const events = buffer.split("\n\n");
-          buffer = events.pop() ?? "";
-          for (const event of events) {
-            const data = event.split(/\r?\n/u).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
-            if (data) consumeMessage(kind, JSON.parse(data), emit, () => !closed && isCurrent());
+          if (chunk.done) {
+            const tail = decoder.decode();
+            if (tail) parser.feed(tail);
+            break;
           }
+          parser.feed(decoder.decode(chunk.value, { stream: true }));
         }
       } catch {
         if (!controller.signal.aborted && isCurrent()) onDisconnect();

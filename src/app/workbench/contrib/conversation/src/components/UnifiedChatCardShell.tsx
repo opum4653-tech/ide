@@ -12,11 +12,19 @@ import { ChevronRight, Folder } from "lucide-react";
 import { ConversationMarkdown } from "./conversationSlots";
 import type { MessagePartRenderProps } from "../parts/registryDefaults";
 
+export interface UnifiedChatCardFileLink {
+  name: string;
+  rangeSuffix?: string;
+  fullTarget?: string;
+  onClick: () => void;
+}
+
 export interface UnifiedChatCardProps {
   kind: "thinking" | "terminal" | "tool" | "group";
   icon: ReactNode;
   verb: string;
   target?: string;
+  fileLink?: UnifiedChatCardFileLink;
   secondaryMeta?: string;
   trailingMeta?: string;
   exitCode?: number | null;
@@ -38,6 +46,7 @@ export function UnifiedChatCard({
   icon,
   verb,
   target,
+  fileLink,
   secondaryMeta,
   trailingMeta,
   exitCode,
@@ -65,6 +74,12 @@ export function UnifiedChatCard({
 
   const isInlineSummaryGroup = kind === "group";
   const labelWrapCls = active ? "chat-card__label ob-shining-text" : "chat-card__label";
+  const toggleCls = [
+    isInlineSummaryGroup ? "chat-card__toggle chat-card__toggle--group" : "chat-card__toggle",
+    fileLink ? "chat-card__toggle--with-file-link" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <section
@@ -83,7 +98,7 @@ export function UnifiedChatCard({
       >
         <button
           type="button"
-          className={isInlineSummaryGroup ? "chat-card__toggle chat-card__toggle--group" : "chat-card__toggle"}
+          className={toggleCls}
           onClick={collapsible ? onToggle : undefined}
           disabled={!collapsible}
           aria-expanded={collapsible ? expanded : undefined}
@@ -105,13 +120,13 @@ export function UnifiedChatCard({
           )}
           <span className={labelWrapCls}>
             <span className="chat-card__verb">{verb}</span>
-            {target && (
+            {!fileLink && target && (
               <span className="chat-card__target" title={target}>
                 {isInlineSummaryGroup ? ` ${target}` : target}
               </span>
             )}
           </span>
-          {secondaryMeta && (
+          {!fileLink && secondaryMeta && (
             <span className="chat-card__chip" title={secondaryMeta}>
               {kind !== "group" && <Folder size={11} strokeWidth={1.75} aria-hidden="true" />}
               <span>{secondaryMeta}</span>
@@ -129,6 +144,25 @@ export function UnifiedChatCard({
             />
           )}
         </button>
+
+        {fileLink && (
+          <button
+            type="button"
+            className="chat-card__file-link"
+            data-testid="chat-card-file-link"
+            title={fileLink.fullTarget || fileLink.name}
+            aria-label={`Open ${fileLink.fullTarget || fileLink.name} in editor`}
+            onClick={(e) => {
+              e.stopPropagation();
+              fileLink.onClick();
+            }}
+          >
+            <span className="chat-card__file-name">{fileLink.name}</span>
+            {fileLink.rangeSuffix && (
+              <span className="chat-card__line-range">{fileLink.rangeSuffix}</span>
+            )}
+          </button>
+        )}
 
         {(!isInlineSummaryGroup || typeof exitCode === "number" || actions != null) && (
           <div className="chat-card__meta">
@@ -208,7 +242,7 @@ export function ThoughtCard(props: MessagePartRenderProps) {
   return (
     <UnifiedChatCard
       kind="thinking"
-      icon={null}
+      icon={streaming ? <Spinner size={12} label="Thinking" /> : null}
       verb={
         streaming
           ? "Thinking"

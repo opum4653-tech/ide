@@ -5,10 +5,10 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
-import { isWithinRoot, resolveToolPath } from "../../tools/fs/paths";
+import { isWithinRoot, resolveActiveCwd, resolveToolPath } from "../../tools/fs/paths";
 import { runToolchainCommand } from "../../tools/toolchain/exec";
 import { registerGuardedTool } from "../../tools/toolSafety";
-import { runBrowserSubagentTask } from "../browser/runner";
+import { runAutonomousAppVerification } from "./appVerify";
 
 const UI_FILE_RE = /\.(tsx|jsx|css|scss|html|vue|svelte)$/i;
 
@@ -88,12 +88,17 @@ export function registerVerificationTools(pi: ExtensionAPI, baseCwd: string): vo
         cwd: { type: "string", description: "Workspace directory relative to project root" },
         commands: { type: "array", items: { type: "string" }, description: "Optional explicit verification commands to run" },
         previewUrl: { type: "string", description: "Optional local UI preview URL to inspect with browserSubagent when UI files changed" },
+        electronEntry: { type: "string", description: "Optional relative Electron main entry (e.g. dist/main/index.js) for isolated Playwright UI and theme verification" },
+        checkThemes: { type: "boolean", description: "When verifying electronEntry, verify both Day (light) and Dark theme contrast" },
+        agentDisabled: { type: "boolean", description: "When verifying electronEntry, test standalone mode with APP_AGENT_DISABLED=1" },
+        verificationGoal: { type: "string", description: "Optional interactive verification goal for previewUrl" },
         requireChecks: { type: "boolean", description: "If true, fail when edited files lack a passing verification receipt" },
       },
     },
-    execute: async (_id, params, signal) => {
-      const targetCwd = resolveToolPath(baseCwd, params.cwd);
-      if (!isWithinRoot(baseCwd, targetCwd)) {
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const targetCwd = resolveToolPath(activeCwd, params.cwd);
+      if (!isWithinRoot(activeCwd, targetCwd)) {
         const msg = `verifyGate cwd escapes workspace root: ${targetCwd}`;
         return {
           content: [{ type: "text", text: msg }],
@@ -120,34 +125,29 @@ export function registerVerificationTools(pi: ExtensionAPI, baseCwd: string): vo
 
       const mem = getWorkingMemorySnapshot(targetCwd);
       const previewUrl = typeof params.previewUrl === "string" ? params.previewUrl.trim() : "";
+      const electronEntry = typeof params.electronEntry === "string" ? params.electronEntry.trim() : "";
+      const checkThemes = params.checkThemes === true;
+      const agentDisabled = params.agentDisabled === true;
+      const verificationGoal = typeof params.verificationGoal === "string" ? params.verificationGoal.trim() : undefined;
       const hasEditedUiFiles = mem.editedFiles.some((f) => UI_FILE_RE.test(f));
-      if (previewUrl && (hasEditedUiFiles || commands.length === 0)) {
-        try {
-          const visual = await runBrowserSubagentTask(
-            {
-              url: previewUrl,
-              goal: `Verify UI renders cleanly at ${previewUrl} with zero consoleErrors, zero pageErrors, and zero failedRequests.`,
-              runAudit: true,
-              captureFinalScreenshot: true,
-            },
-            signal,
-            undefined,
-          );
-          const errorCount =
-            visual.consoleErrors.length + visual.pageErrors.length + visual.failedRequests.length;
-          const visualPassed = visual.ok && errorCount === 0;
+      if ((previewUrl && (hasEditedUiFiles || commands.length === 0)) || electronEntry) {
+        const appReport = await runAutonomousAppVerification(
+          {
+            cwd: targetCwd,
+            ...(previewUrl ? { previewUrl } : {}),
+            ...(electronEntry ? { electronEntry } : {}),
+            ...(checkThemes ? { checkThemes: true } : {}),
+            ...(agentDisabled ? { agentDisabled: true } : {}),
+            ...(verificationGoal ? { goal: verificationGoal } : {}),
+          },
+          signal,
+        );
+        for (const item of appReport.checks) {
           checks.push({
-            command: `browserVerify:${previewUrl}`,
-            exitCode: visualPassed ? 0 : 1,
-            passed: visualPassed,
-            output: `consoleErrors=${visual.consoleErrors.length}, pageErrors=${visual.pageErrors.length}, failedRequests=${visual.failedRequests.length}; ${visual.summary}`.slice(0, 1000),
-          });
-        } catch (err) {
-          checks.push({
-            command: `browserVerify:${previewUrl}`,
-            exitCode: 1,
-            passed: false,
-            output: err instanceof Error ? err.message : String(err),
+            command: item.name,
+            exitCode: item.passed ? 0 : 1,
+            passed: item.passed,
+            output: item.detail.slice(0, 1000),
           });
         }
       }
@@ -160,6 +160,7 @@ export function registerVerificationTools(pi: ExtensionAPI, baseCwd: string): vo
         requireChecks &&
         commands.length === 0 &&
         !previewUrl &&
+        !electronEntry &&
         mem.editedFiles.length > 0 &&
         (!lastVerification?.ok || staleVerification);
 

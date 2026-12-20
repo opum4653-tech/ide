@@ -9,12 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ModelsApiKeysCard } from "../ModelsApiKeysCard";
 
 const mocks = vi.hoisted(() => ({
+  providersBenchmark: vi.fn(),
   providersSaveProvider: vi.fn(),
   providersSaveModel: vi.fn(),
   providersDeleteModel: vi.fn(),
 }));
 
 vi.mock("@app/ui-contract/pi-client", () => ({
+  providersBenchmark: mocks.providersBenchmark,
   providersSaveProvider: mocks.providersSaveProvider,
   providersSaveModel: mocks.providersSaveModel,
   providersDeleteModel: mocks.providersDeleteModel,
@@ -22,6 +24,13 @@ vi.mock("@app/ui-contract/pi-client", () => ({
 
 describe("ModelsApiKeysCard", () => {
   beforeEach(() => {
+    mocks.providersBenchmark.mockResolvedValue({
+      ok: true,
+      providerId: "custom",
+      ttftMs: 85,
+      totalMs: 92,
+      checkedAt: "2026-12-16T00:00:00Z",
+    });
     mocks.providersSaveProvider.mockResolvedValue(undefined);
     mocks.providersSaveModel.mockResolvedValue(undefined);
     mocks.providersDeleteModel.mockResolvedValue(undefined);
@@ -129,7 +138,6 @@ describe("ModelsApiKeysCard", () => {
       expect(mocks.providersSaveProvider).toHaveBeenCalledWith({
         id: "anthropic",
         providerKind: "anthropic",
-        overrideBaseUrl: false,
         baseUrl: "",
       });
     });
@@ -180,7 +188,6 @@ describe("ModelsApiKeysCard", () => {
       expect(mocks.providersSaveProvider).toHaveBeenCalledWith({
         id: "custom",
         providerKind: "custom",
-        overrideBaseUrl: true,
         baseUrl: "https://api.example.org/v1/chat/completions",
       });
     });
@@ -197,8 +204,47 @@ describe("ModelsApiKeysCard", () => {
         providerId: "custom",
         modelId: "free/claude-opus-4.6",
         name: "",
+        reasoning: false,
       });
     });
     expect(displayNameInput.value).toBe("");
+  });
+
+  it("exposes Auth Header selector and Test Endpoint probe on Custom Provider", async () => {
+    const onNotify = vi.fn();
+    render(
+      <ModelsApiKeysCard
+        providers={[
+          {
+            id: "custom",
+            providerKind: "custom_anthropic",
+            label: "Relay",
+            baseUrl: "https://relay.example.com/v1",
+            overrideBaseUrl: true,
+            apiBackend: "messages",
+            authScheme: "bearer",
+            enabled: true,
+          },
+        ]}
+        models={[
+          {
+            providerId: "custom",
+            modelId: "claude-sonnet-4-5",
+            name: "Claude Relay",
+          },
+        ]}
+        onRefresh={vi.fn()}
+        onNotify={onNotify}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "API Keys" }));
+    expect(screen.getByLabelText("Custom Auth Header")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("custom-test-endpoint"));
+    await waitFor(() => {
+      expect(mocks.providersBenchmark).toHaveBeenCalledWith("custom", "claude-sonnet-4-5");
+    });
+    expect(screen.getByTestId("custom-endpoint-status").textContent).toContain("Connected (85ms)");
   });
 });

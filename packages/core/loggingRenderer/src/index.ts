@@ -24,23 +24,31 @@ function clean(context: LogContext): LogContext {
   return Object.fromEntries(Object.entries(context).filter(([, value]) => value !== undefined));
 }
 
-function create(scope: string, context: LogContext, level: LogLevel, devMode: boolean): RendererLogger {
+function create(
+  scope: string,
+  context: LogContext,
+  level: LogLevel,
+  devMode: boolean,
+  sharedLogger?: Logger<LogContext>,
+): RendererLogger {
   const settings: ISettingsParam<LogContext> = { name: scope, type: devMode ? "pretty" : "json", minLevel: levelValues[level], hideLogPositionForProduction: !devMode };
-  const logger = new Logger<LogContext>(settings);
+  const logger = sharedLogger ?? new Logger<LogContext>(settings);
+  const cleanedContext = clean(context);
   const write = (method: LogLevel, message: string, fields?: LogContext) => {
-    const payload = clean({ ...context, ...fields, scope, msg: message });
+    if (levelValues[method] < levelValues[level]) return;
+    const payload = clean({ ...cleanedContext, ...fields, scope, msg: message });
     const fn = (logger as unknown as Record<string, (arg0: LogContext, arg1?: string) => void>)[method];
     if (fn) fn.call(logger, payload, message);
   };
   return {
     scope,
-    context: clean(context),
+    context: cleanedContext,
     debug: (message, fields) => write("debug", message, fields),
     info: (message, fields) => write("info", message, fields),
     warn: (message, fields) => write("warn", message, fields),
     error: (message, fields) => write("error", message, fields),
     fatal: (message, fields) => write("fatal", message, fields),
-    child: (fields) => create(scope, { ...context, ...fields }, level, devMode),
+    child: (fields) => create(scope, { ...cleanedContext, ...fields }, level, devMode, logger),
   };
 }
 

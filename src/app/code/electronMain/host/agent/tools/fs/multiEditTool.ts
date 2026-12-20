@@ -4,10 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import JSON5 from "json5";
+import { jsonrepair } from "jsonrepair";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { aiTrackingDir, getAiTrackingStore } from "@app/storage";
 import { product } from "@app/product";
 import { registerGuardedTool } from "../toolSafety";
@@ -15,7 +17,8 @@ import { recordFileEdit } from "../../context/sessionTracker";
 import { applyHealedReplace } from "./editHealing";
 import { getLearnedPreferredEditTool, recordModelEditOutcome } from "./editLearning";
 import { withMultiFileWriteLocks } from "./fileWriteQueue";
-import { resolveToolPath } from "./paths";
+import { getAgentScratchRoot } from "./scratchWorkspace";
+import { isWithinRoot, resolveActiveCwd, resolveToolPath } from "./paths";
 
 export interface EditHunk {
   path: string;
@@ -178,7 +181,15 @@ export async function applyAtomicMultiEdit(
     for (const [absPath, nextContent] of fileBuffers.entries()) {
       const oldContent = originalBuffers.get(absPath) ?? "";
       await writeFile(absPath, nextContent, "utf8");
-      recordFileEdit(baseCwd, absPath);
+      const relNorm = relative(baseCwd, absPath).replace(/\\/g, "/");
+      if (
+        isWithinRoot(baseCwd, absPath) &&
+        !isWithinRoot(getAgentScratchRoot(), absPath) &&
+        !relNorm.startsWith(".app/") &&
+        !relNorm.startsWith(".ninide/")
+      ) {
+        recordFileEdit(baseCwd, absPath);
+      }
       modifiedFiles.push(absPath);
       diffs.push({
         path: absPath,
@@ -191,6 +202,78 @@ export async function applyAtomicMultiEdit(
   });
 }
 
+function parseFlexibleJson(raw: string): unknown {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    try {
+      return JSON5.parse(trimmed);
+    } catch {
+      try {
+        return JSON.parse(jsonrepair(trimmed));
+      } catch {
+        return undefined;
+      }
+    }
+  }
+}
+
+function isSingleEditRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      ("oldText" in value || "newText" in value || "path" in value),
+  );
+}
+
+/**
+ * Normalizes LLM tool-call payloads BEFORE `@earendil-works/pi-schema` validation:
+ * recovers stringified/malformed JSON objects/arrays (`jsonrepair` + `json5`),
+ * single edit objects, and legacy top-level `{ path, oldText, newText }`.
+ */
+export function prepareMultiEditArguments(input: unknown): unknown {
+  let obj: Record<string, unknown> | undefined;
+  if (typeof input === "string") {
+    const parsed = parseFlexibleJson(input);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      obj = { ...(parsed as Record<string, unknown>) };
+    }
+  } else if (input && typeof input === "object" && !Array.isArray(input)) {
+    obj = { ...(input as Record<string, unknown>) };
+  }
+  if (!obj) return input;
+
+  if (typeof obj.edits === "string") {
+    const parsedEdits = parseFlexibleJson(obj.edits);
+    if (Array.isArray(parsedEdits)) {
+      obj.edits = parsedEdits;
+    } else if (isSingleEditRecord(parsedEdits)) {
+      obj.edits = [parsedEdits];
+    }
+  } else if (isSingleEditRecord(obj.edits)) {
+    obj.edits = [obj.edits];
+  }
+
+  if (Array.isArray(obj.edits)) {
+    obj.edits = obj.edits.map((item) => {
+      if (typeof item === "string") {
+        const parsedItem = parseFlexibleJson(item);
+        if (parsedItem && typeof parsedItem === "object" && !Array.isArray(parsedItem)) {
+          return parsedItem;
+        }
+      }
+      return item;
+    });
+  } else if (typeof obj.path === "string" && typeof obj.oldText === "string" && typeof obj.newText === "string") {
+    obj.edits = [{ path: obj.path, oldText: obj.oldText, newText: obj.newText }];
+  }
+
+  return obj;
+}
+
 export function registerMultiEditTool(pi: ExtensionAPI, baseCwd: string): void {
   registerGuardedTool(pi, {
     name: "multiEdit",
@@ -199,6 +282,8 @@ export function registerMultiEditTool(pi: ExtensionAPI, baseCwd: string): void {
       "Apply multiple non-overlapping string replacements across one or more files atomically with EOL/whitespace healing. All hunks validate before any write.",
     access: "write",
     executionMode: "parallel",
+    constrainedSampling: { type: "json_schema", strict: "prefer" },
+    prepareArguments: prepareMultiEditArguments,
     parameters: {
       type: "object",
       properties: {
@@ -221,9 +306,10 @@ export function registerMultiEditTool(pi: ExtensionAPI, baseCwd: string): void {
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const modelId = String((ctx as { model?: { id?: string } } | undefined)?.model?.id ?? "default");
-      const rawEdits = Array.isArray(params.edits) ? params.edits : [];
+      const prepared = prepareMultiEditArguments(params) as Record<string, unknown>;
+      const rawEdits = Array.isArray(prepared.edits) ? prepared.edits : [];
       const hunks: EditHunk[] = rawEdits.map((item) => {
-        const obj = (item ?? {}) as Record<string, unknown>;
+        const obj = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
         return {
           path: String(obj.path ?? ""),
           oldText: String(obj.oldText ?? ""),
@@ -232,7 +318,8 @@ export function registerMultiEditTool(pi: ExtensionAPI, baseCwd: string): void {
         };
       });
       try {
-        const result = await applyAtomicMultiEdit(baseCwd, hunks);
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
+        const result = await applyAtomicMultiEdit(activeCwd, hunks);
         recordModelEditOutcome(modelId, "multiEdit", true);
         return {
           content: [

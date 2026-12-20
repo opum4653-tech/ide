@@ -227,6 +227,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     });
   });
   win.webContents.on("render-process-gone", (_event, details) => {
+    if (details.reason === "killed" && details.exitCode === -1073741510) return;
     writeTerminalDiagnostic("app-crash", "Renderer process gone", {
       reason: details.reason,
       exitCode: details.exitCode,

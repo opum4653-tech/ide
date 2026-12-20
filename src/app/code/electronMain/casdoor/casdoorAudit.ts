@@ -6,7 +6,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
-import { app } from "electron";
+import { resolveUserDataDir } from "../agentSlot/workerBridge";
 import {
   closeStorage,
   openStorage,
@@ -39,12 +39,18 @@ export interface CasdoorAuditEvent {
   target?: string;
 }
 
+function requireUserDataDir(): string {
+  const dir = resolveUserDataDir();
+  if (!dir) throw new Error("userData directory unavailable");
+  return dir;
+}
+
 function auditPath(): string {
-  return join(app.getPath("userData"), AUDIT_FILE);
+  return join(requireUserDataDir(), AUDIT_FILE);
 }
 
 function storagePath(): string {
-  return join(app.getPath("userData"), "app.sqlite");
+  return join(requireUserDataDir(), "app.sqlite");
 }
 
 function retentionLimit(): number {

@@ -6,9 +6,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useComposerAttachments } from "../composer/controller/useComposerAttachments";
 import { MentionPicker } from "./MentionPicker";
-import { AudioLines, Mic, type LucideIcon } from "lucide-react";
+import { AudioLines, ChevronDown, Mic, type LucideIcon } from "lucide-react";
 import type { ElectronWindowApi } from "@app/platform/electron-api";
-import { ChevronDownIcon } from "@app/ui-primitives/icons";
+import { Spinner } from "@app/ui-primitives";
 import { product } from "@app/product";
 import {
   ModelSelector,
@@ -227,9 +227,37 @@ export function ComposerInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeExpertName, sceneTag, attachments]);
   const [listening, setListening] = useState(false);
+  const [voiceStarting, setVoiceStarting] = useState(false);
+  const [sendingBusy, setSendingBusy] = useState(false);
+  const [stoppingBusy, setStoppingBusy] = useState(false);
+  const sendSpinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopSpinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recognitionRef = useRef<VoiceRecognition | null>(null);
   const composerContainerRef = useRef<HTMLElement>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (streaming) {
+      if (sendSpinnerTimerRef.current) {
+        clearTimeout(sendSpinnerTimerRef.current);
+        sendSpinnerTimerRef.current = null;
+      }
+      setSendingBusy(false);
+    } else {
+      if (stopSpinnerTimerRef.current) {
+        clearTimeout(stopSpinnerTimerRef.current);
+        stopSpinnerTimerRef.current = null;
+      }
+      setStoppingBusy(false);
+    }
+  }, [streaming]);
+
+  useEffect(() => {
+    return () => {
+      if (sendSpinnerTimerRef.current) clearTimeout(sendSpinnerTimerRef.current);
+      if (stopSpinnerTimerRef.current) clearTimeout(stopSpinnerTimerRef.current);
+    };
+  }, []);
 
   const { isLayoutLatched } = useAdaptiveComposerLayout({
     text,
@@ -254,12 +282,35 @@ export function ComposerInner({
 
   const send = () => {
     playStatusChime("taskSent", runtimeCfg);
-    sendImpl({
+    if (sendSpinnerTimerRef.current) clearTimeout(sendSpinnerTimerRef.current);
+    sendSpinnerTimerRef.current = setTimeout(() => {
+      setSendingBusy(true);
+    }, 120);
+    void sendImpl({
       text, attachments, images, sceneTag, pluginCommands,
       streaming, disabled, apiReady,
       onSend, onSendContent, onEnqueue, onClearSceneTag, onToast,
       setAttachments, setImages, setCursorPos, updateText,
       histRef, histCursorRef, draftRef,
+    }).finally(() => {
+      if (sendSpinnerTimerRef.current) {
+        clearTimeout(sendSpinnerTimerRef.current);
+        sendSpinnerTimerRef.current = null;
+      }
+      setSendingBusy(false);
+    });
+  };
+  const cancelWithFeedback = () => {
+    if (stopSpinnerTimerRef.current) clearTimeout(stopSpinnerTimerRef.current);
+    stopSpinnerTimerRef.current = setTimeout(() => {
+      setStoppingBusy(true);
+    }, 120);
+    void Promise.resolve(onCancel()).finally(() => {
+      if (stopSpinnerTimerRef.current) {
+        clearTimeout(stopSpinnerTimerRef.current);
+        stopSpinnerTimerRef.current = null;
+      }
+      setStoppingBusy(false);
     });
   };
   const enqueue = () => {
@@ -279,6 +330,7 @@ export function ComposerInner({
     toggleVoiceImpl({
       listening,
       setListening,
+      setStarting: setVoiceStarting,
       recognitionRef,
       updateText,
       language: runtimeCfg.voiceLanguage,
@@ -321,6 +373,10 @@ export function ComposerInner({
       if (e.key === "Enter" && !e.defaultPrevented && text.trim()) {
 
         e.preventDefault();
+        if (text.trim().startsWith("/btw")) {
+          send();
+          return;
+        }
         if (streaming) {
           if (runtimeCfg.newMessageBehavior === "interrupt") {
             onCancel?.();
@@ -362,7 +418,7 @@ export function ComposerInner({
     electronApi: (window as unknown as { api?: ElectronWindowApi }).api,
   });
 
-  const { mention, setMention, anchorRect, handleMentionSelect, handleSlashPick, slashVisible } = usePopovers({
+  const { mention, setMention, mentionKeyDownRef, anchorRect, handleMentionSelect, handleSlashPick, slashVisible } = usePopovers({
     ref, text, cursorPos, apiReady, streaming, disabled, updateText, setCursorPos,
   });
 
@@ -371,6 +427,10 @@ export function ComposerInner({
     histRef, histCursorRef, draftRef,
 
     onSend: () => {
+      if (text.trim().startsWith("/btw")) {
+        send();
+        return;
+      }
       if (streaming) {
         if (runtimeCfg.newMessageBehavior === "interrupt") {
           onCancel?.();
@@ -486,6 +546,7 @@ export function ComposerInner({
             query={mention?.query ?? ""}
             cwd={cwd ?? ""}
             anchorRect={anchorRect}
+            keyDownHandlerRef={mentionKeyDownRef}
             onSelect={handleMentionSelect}
             onDismiss={() => setMention(null)}
           />
@@ -551,7 +612,7 @@ export function ComposerInner({
                 ph("Select a model");
               }}
             >
-              Auto <ChevronDownIcon size="sm" />
+              Auto <ChevronDown size={14} aria-hidden="true" />
             </button>
           )}
           {text.trim() && cost.newTokens >= 100 && (
@@ -576,11 +637,19 @@ export function ComposerInner({
                 e.stopPropagation();
                 toggleVoice();
               }}
-              aria-label="Voice input"
-              title={listening ? "Listening… click to stop" : "Voice input"}
+              aria-label={voiceStarting ? "Initializing microphone" : "Voice input"}
+              title={
+                voiceStarting
+                  ? "Starting voice input…"
+                  : listening
+                    ? "Listening… click to stop"
+                    : "Voice input"
+              }
               data-testid="composer-voice-button"
             >
-              {listening ? (
+              {voiceStarting ? (
+                <Spinner size={15} label="Starting voice input" />
+              ) : listening ? (
                 <span className="wb-voice-bars" aria-hidden="true">
                   <span className="wb-voice-bar" style={{ transform: `scaleY(${voiceLevels[0]})` }} />
                   <span className="wb-voice-bar" style={{ transform: `scaleY(${voiceLevels[1]})` }} />
@@ -601,15 +670,27 @@ export function ComposerInner({
                 e.stopPropagation();
                 void liveVoice.toggleLiveVoice();
               }}
-              aria-label="Live Voice Mode"
-              title={liveVoice.active ? "End Live Voice" : "Start Live Voice"}
+              aria-label={liveVoice.status === "connecting" ? "Connecting Live Voice" : "Live Voice Mode"}
+              title={
+                liveVoice.status === "connecting"
+                  ? "Connecting Live Voice…"
+                  : liveVoice.active
+                    ? "End Live Voice"
+                    : "Start Live Voice"
+              }
               data-testid="composer-live-voice-button"
             >
-              <AudioLines size={16} />
+              {liveVoice.status === "connecting" ? (
+                <Spinner size={15} label="Connecting Live Voice" />
+              ) : (
+                <AudioLines size={16} />
+              )}
             </button>
           )}
           <ActionButtons
             streaming={streaming}
+            sending={sendingBusy}
+            stopping={stoppingBusy}
             apiReady={apiReady}
             disabled={disabled}
             text={text}
@@ -619,7 +700,7 @@ export function ComposerInner({
             listening={listening}
             onEnqueue={onEnqueue ? () => enqueue() : undefined}
             onSend={send}
-            onCancel={onCancel}
+            onCancel={cancelWithFeedback}
           />
           </div>
         </div>

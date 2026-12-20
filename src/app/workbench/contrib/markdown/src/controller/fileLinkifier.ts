@@ -6,9 +6,9 @@
 const FENCE_RE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const LEADING_FILEPATH_COMMENT_RE = /^\s*(?:\/\/|#|\/\*|--)\s*filepath:\s*([^\r\n*]+?)(?:\s*\*\/)?\s*$/i;
 
-// Matches bare workspace-style paths like src/foo/bar.ts, packages/a/b.tsx#L12, ./utils.js:10:2
+// Matches bare workspace-style paths like src/foo/bar.ts, packages/a/b.tsx#L12-25, ./utils.js:10:2
 const BARE_PATH_RE =
-  /(^|[\s(])((?:\.\.?\/|(?:src|packages|crates|scripts|extensions|apps|services|docs|build)\/)[A-Za-z0-9_.\-\/]+\.[A-Za-z0-9]{1,8}(?::(\d+)(?::\d+)?)?(?:#L(\d+)(?:-L?\d+)?)?)/g;
+  /(^|[\s(])((?:\.\.?\/|(?:src|packages|crates|scripts|extensions|apps|services|docs|build)\/)[A-Za-z0-9_.\-\/]+\.[A-Za-z0-9]{1,8}(?::(\d+)(?::\d+)?)?(?:#L(\d+)(?:-L?(\d+))?)?)/g;
 
 /**
  * Strips redundant leading `// filepath: ...` / `# filepath: ...` comments inside fenced code blocks
@@ -59,11 +59,15 @@ function linkifyLineOutsideInlineCode(line: string): string {
     if (i % 2 === 1) continue; // skip inline code and existing markdown links
     segments[i] = segments[i]!.replace(
       BARE_PATH_RE,
-      (full, prefix: string, rawPath: string, colonLine?: string, hashLine?: string) => {
+      (full, prefix: string, rawPath: string, colonLine?: string, hashLine?: string, hashEndLine?: string) => {
         if (/^https?:\/\//i.test(rawPath)) return full;
         const cleanPath = rawPath.replace(/:\d+(?::\d+)?$/, "").replace(/#L\d+(?:-L?\d+)?$/, "");
         const lineNum = hashLine ?? colonLine;
-        const target = lineNum ? `${cleanPath}#L${lineNum}` : cleanPath;
+        const target = lineNum
+          ? hashEndLine
+            ? `${cleanPath}#L${lineNum}-${hashEndLine}`
+            : `${cleanPath}#L${lineNum}`
+          : cleanPath;
         const shortLabel = rawPath.split(/[\\/]/).pop() || rawPath;
         return `${prefix}[${shortLabel}](${target})`;
       },

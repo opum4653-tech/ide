@@ -44,3 +44,38 @@ declare module "lucide-react/dist/esm/icons/*" {
 
   export default Icon;
 }
+
+declare module "path-browserify" {
+  export function basename(p: string, ext?: string): string;
+  export function dirname(p: string): string;
+  export function extname(p: string): string;
+  export function join(...paths: string[]): string;
+  export function normalize(p: string): string;
+  export function resolve(...paths: string[]): string;
+  export function isAbsolute(p: string): boolean;
+  export function relative(from: string, to: string): string;
+  const pathBrowserify: {
+    basename: typeof basename;
+    dirname: typeof dirname;
+    extname: typeof extname;
+    join: typeof join;
+    normalize: typeof normalize;
+    resolve: typeof resolve;
+    isAbsolute: typeof isAbsolute;
+    relative: typeof relative;
+    sep: string;
+    delimiter: string;
+  };
+  export default pathBrowserify;
+}
+
+declare module "mime-db" {
+  export interface MimeEntry {
+    source?: string;
+    extensions?: readonly string[];
+    compressible?: boolean;
+    charset?: string;
+  }
+  const db: Record<string, MimeEntry>;
+  export default db;
+}

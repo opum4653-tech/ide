@@ -15,18 +15,18 @@ Your observations will be the ONLY durable long-term memory of older conversatio
 
 Rules:
 - Distinguish authoritative USER ASSERTIONS ("User stated: ...") from QUESTIONS ("User asked: ...").
-- Preserve exact file paths, symbol names, command outputs, exit codes, error strings, dates/times, and decisions.
+- Preserve exact file paths (including inspected/explored files so already-completed exploration is NOT repeated), symbol names, architectural discoveries, design decisions, task state, command outputs, exit codes, error strings, and dates/times.
 - Mark completed verified work with a checkmark bullet and state the concrete verified outcome.
-- Group repetitive read/search actions into concise parent bullets with key findings.
+- Group repetitive read/search actions into concise parent bullets listing inspected file paths and key findings.
 - When user requirements or decisions change, explicitly note the new state supersedes the previous one.
 - Output inside <observations>...</observations> XML tags using short factual bullet lines prefixed with (HH:MM).`;
 
 export const REFLECTOR_SYSTEM_PROMPT = `You are the observational memory reflector.
 Condense and reorganize accumulated observations into a tighter, coherent, lossless memory snapshot while preserving:
-- Every concrete file path, API/symbol name, version, decision, user preference, and verified outcome.
+- Every concrete explored/edited file path, API/symbol name, version, key discovery, architectural decision, user preference, task state, and verified completed work.
 - Chronological clarity (superseded decisions clearly marked as replaced).
 - Authoritative user assertions over questions.
-- Active unresolved bugs or next steps.
+- Active unresolved bugs or next steps so no completed exploration is repeated.
 Output the consolidated observations inside <observations>...</observations> XML tags.`;
 
 export interface ParsedObserverOutput {

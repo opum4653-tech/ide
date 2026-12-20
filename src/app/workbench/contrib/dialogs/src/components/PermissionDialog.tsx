@@ -3,12 +3,30 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useState } from "react";
-import { Check, ChevronDown, Shield, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import path from "path-browserify";
+import { AlertTriangle, Check, ChevronDown, Shield, X } from "lucide-react";
 import { localize } from "@app/nls";
 import { DropdownMenu } from "@app/ui-primitives";
+import { checkCommandRisk, type RiskLevel } from "@app/platform/security/command-risk";
 import { usePermissionStore, selectPermissionForSession } from "@app/ui-state/permission-store";
 import { piResolvePermission } from "@app/ui-contract/pi-client";
+
+export function assessPermissionRisk(title: string | undefined, rawInput: unknown): RiskLevel {
+  const hint = extractCommandHint(rawInput) ?? "";
+  const combined = `${title ?? ""} ${hint}`.trim();
+  const base = checkCommandRisk(hint || combined);
+  if (base.level === "high") return "high";
+  if (
+    base.reasons.some((r) => r.includes("rm -rf")) ||
+    /\b(rm\s+-[a-zA-Z]*[rR][a-zA-Z]*f|rm\s+-[a-zA-Z]*f[a-zA-Z]*[rR]|drop\s+table|format)\b/i.test(combined)
+  ) {
+    return "high";
+  }
+  if (base.level === "medium") return "medium";
+  if (/\b(chmod|chown|npm\s+publish|overwrite)\b/i.test(combined)) return "medium";
+  return "low";
+}
 
 function extractCommandHint(rawInput: unknown): string | undefined {
   if (!rawInput || typeof rawInput !== "object") return undefined;
@@ -30,7 +48,7 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
   const [busy, setBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const resolve = async (optionId?: string, cancelled = false) => {
+  const resolve = useCallback(async (optionId?: string, cancelled = false) => {
     if (!head || busy) return;
     setBusy(true);
     setMenuOpen(false);
@@ -43,11 +61,29 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
     } finally {
       setBusy(false);
     }
-  };
+  }, [head, busy, dismiss]);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [head?.requestId]);
+
+  useEffect(() => {
+    if (!head || busy) return;
+    const allowId = head.options.find((o) => o.kind === "allow")?.optionId ?? "allow";
+    const denyId = head.options.find((o) => o.kind === "deny")?.optionId ?? "deny";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        void resolve(allowId, false);
+      } else if (event.shiftKey && event.key === "Backspace") {
+        event.preventDefault();
+        void resolve(denyId, true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [head, busy, resolve]);
 
   if (!head) return null;
 
@@ -56,10 +92,11 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
   const allowAlwaysOpt = head.options.find((o) => o.kind === "allow_always");
   const denyOpt = head.options.find((o) => o.kind === "deny");
   const commandHint = extractCommandHint(head.rawInput);
+  const riskLevel = assessPermissionRisk(head.title, head.rawInput);
   const shortTarget = (() => {
     if (!commandHint) return undefined;
     if (/[\\/]/.test(commandHint) && !/\s/.test(commandHint)) {
-      const base = commandHint.split(/[\\/]/).filter(Boolean).pop();
+      const base = path.basename(commandHint.replace(/\\/g, "/"));
       if (base) return base;
     }
     return commandHint.length > 26 ? `${commandHint.slice(0, 23)}...` : commandHint;
@@ -71,6 +108,16 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
         <span className="chat-card__approval-label">
           {head.title || localize("dialogs.permission.defaultTitle", "Allow agent to run action?")}
         </span>
+        {riskLevel !== "low" && (
+          <span
+            className={`chat-card__risk-badge chat-card__risk-badge--${riskLevel}`}
+            data-testid={`risk-alert-${riskLevel}`}
+            role="status"
+          >
+            <AlertTriangle size={11} strokeWidth={2} aria-hidden="true" />
+            <span>{riskLevel === "high" ? "High Risk" : "Elevated Risk"}</span>
+          </span>
+        )}
         {commandHint && (
           <code className="chat-card__approval-preview" title={commandHint}>
             {commandHint}
@@ -84,6 +131,7 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
             type="button"
             className="chat-card__approval-btn chat-card__approval-btn--allow chat-card__approval-btn--split-main"
             disabled={busy}
+            title="Allow (Ctrl+Enter)"
             onClick={() => void resolve(allowOpt?.optionId ?? "allow", false)}
           >
             <Check size={11} strokeWidth={2.2} aria-hidden="true" />
@@ -143,6 +191,7 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
           type="button"
           className="chat-card__approval-btn chat-card__approval-btn--deny"
           disabled={busy}
+          title="Deny (Ctrl+Shift+Backspace)"
           onClick={() => void resolve(denyOpt?.optionId ?? "deny", true)}
         >
           <X size={11} strokeWidth={2} aria-hidden="true" />

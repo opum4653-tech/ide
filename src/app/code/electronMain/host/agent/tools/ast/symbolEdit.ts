@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type * as TS from "typescript";
 import { withFileWriteLock } from "../fs/fileWriteQueue";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 const _require = createRequire(import.meta.url);
@@ -84,8 +84,8 @@ export function registerAstSymbolEditTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file", "namePath", "newBody"],
     },
-    execute: async (_id, params) => {
-      const abs = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const abs = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.file);
       const namePath = String(params.namePath ?? "").trim();
       const newBody = String(params.newBody ?? "");
 
@@ -122,8 +122,8 @@ export function registerAstSymbolEditTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file", "namePath", "code"],
     },
-    execute: async (_id, params) => {
-      const abs = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const abs = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.file);
       const namePath = String(params.namePath ?? "").trim();
       const code = String(params.code ?? "");
 
@@ -159,8 +159,8 @@ export function registerAstSymbolEditTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file", "namePath", "code"],
     },
-    execute: async (_id, params) => {
-      const abs = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const abs = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.file);
       const namePath = String(params.namePath ?? "").trim();
       const code = String(params.code ?? "");
 

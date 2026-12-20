@@ -3,7 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, safeStorage, shell } from "electron";
+import {
+  getSafeStorageViaBridge,
+  openExternalUrlViaBridge,
+  setAsDefaultProtocolClientViaBridge,
+} from "../agentSlot/workerBridge";
 import {
   authorizeCasdoorTenant,
   buildCasdoorTenantContext,
@@ -107,9 +111,9 @@ export class CasdoorAuthService {
 
   private installProtocolRegistration(): void {
     if (process.defaultApp) {
-      app.setAsDefaultProtocolClient("casdoor", process.execPath, [process.argv[1]]);
+      setAsDefaultProtocolClientViaBridge("casdoor", process.execPath, [process.argv[1]]);
     } else {
-      app.setAsDefaultProtocolClient("casdoor");
+      setAsDefaultProtocolClientViaBridge("casdoor");
     }
   }
 
@@ -197,7 +201,7 @@ export class CasdoorAuthService {
       this.pending.set(state, { state, nonce, verifier, provider, expiresAt: Date.now() + FLOW_TIMEOUT_MS, endpoints, config });
       const url = buildAuthorizationUrl(config, pkce, state, nonce);
       this.lastError = undefined;
-      await shell.openExternal(url);
+      await openExternalUrlViaBridge(url);
       return { ok: true, url };
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
@@ -255,7 +259,8 @@ export class CasdoorAuthService {
   }
 
   private async persistSession(): Promise<void> {
-    if (!this.refreshToken || !safeStorage.isEncryptionAvailable()) {
+    const safeStorage = getSafeStorageViaBridge();
+    if (!this.refreshToken || !safeStorage?.isEncryptionAvailable()) {
       await clearPersistedSession();
       return;
     }
@@ -270,8 +275,9 @@ export class CasdoorAuthService {
 
   private async loadPersistedSession(): Promise<void> {
     try {
+      const safeStorage = getSafeStorageViaBridge();
       const data = await readPersistedSession();
-      if (!data || !safeStorage.isEncryptionAvailable()) return;
+      if (!data || !safeStorage?.isEncryptionAvailable()) return;
       this.refreshToken = safeStorage.decryptString(Buffer.from(data.refreshToken, "base64"));
       this.expiresAt = data.expiresAt;
       this.provider = data.provider;
@@ -357,7 +363,7 @@ export class CasdoorAuthService {
     if (endpoint) {
       const url = new URL(endpoint);
       url.searchParams.set("post_logout_redirect_uri", this.config.redirectUri);
-      await shell.openExternal(url.toString());
+      await openExternalUrlViaBridge(url.toString());
     }
     this.notifyStatusChange("logout");
     return { ok: true };

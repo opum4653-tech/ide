@@ -159,13 +159,6 @@ export interface AgentHostState {
     failedIds: string[];
   } | null;
 
-  dshCoreExtensionResult: {
-    loaded: number;
-    failed: number;
-    failedIds: string[];
-  } | null;
-
-  dshCoreExtensionPathsOverride: readonly string[];
   profilePackageJson: string | undefined;
   profilePackagePaths: string[];
   profilePiExtensions: readonly AppPiExtensionSpec[];

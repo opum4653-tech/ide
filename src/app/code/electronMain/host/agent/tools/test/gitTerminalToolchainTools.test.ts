@@ -193,6 +193,9 @@ describe("Wave B: Git, Terminal/PTY/Proc, and Toolchain extensions", () => {
       "taskRun",
       "testFind",
       "testRun",
+      "watchStart",
+      "watchStatus",
+      "watchStop",
     ]);
 
     const found = await tools.get("testFind")!.execute("1", {});

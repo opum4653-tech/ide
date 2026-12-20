@@ -178,7 +178,7 @@ describe("P2.2 TaskGraph DAG & TaskStateProcessor", () => {
     }
   });
 
-  it("registers taskWrite/taskUpdate/taskComplete/taskCheck via BrainAgentController and honors mode filters", async () => {
+  it("registers canonical taskManage via BrainAgentController and honors mode filters", async () => {
     const opened = await makeTempStorage();
     try {
       const bundle = createBrainStorageFromDriver(opened.driver);
@@ -188,9 +188,9 @@ describe("P2.2 TaskGraph DAG & TaskStateProcessor", () => {
         dispatchFollowUp: vi.fn(async () => undefined),
       });
 
-      const tools = new Map<string, { name: string }>();
+      const tools = new Map<string, { name: string; execute: (id: string, p: Record<string, unknown>, s: unknown, u: unknown, c: unknown) => Promise<{ details: Record<string, unknown> }> }>();
       const fakePi = {
-        registerTool(def: { name: string }) {
+        registerTool(def: { name: string; execute: (id: string, p: Record<string, unknown>, s: unknown, u: unknown, c: unknown) => Promise<{ details: Record<string, unknown> }> }) {
           tools.set(def.name, def);
         },
         on() {
@@ -199,16 +199,27 @@ describe("P2.2 TaskGraph DAG & TaskStateProcessor", () => {
       } as unknown as ExtensionAPI;
 
       controller.registerExtension(fakePi, process.cwd());
-      expect(tools.has("taskWrite")).toBe(true);
-      expect(tools.has("taskUpdate")).toBe(true);
-      expect(tools.has("taskComplete")).toBe(true);
-      expect(tools.has("taskCheck")).toBe(true);
+      expect(tools.has("taskManage")).toBe(true);
+      expect(tools.has("taskWrite")).toBe(false);
+      expect(tools.has("taskUpdate")).toBe(false);
 
-      const askAllowed = filterToolsForMode(["taskWrite", "taskUpdate", "taskComplete", "taskCheck"], "ask");
-      expect(askAllowed).toEqual(["taskCheck"]);
+      const writeRes = await tools.get("taskManage")!.execute("t-w", {
+        action: "write",
+        tasks: [{ id: "step-1", content: "Inspect runtime", status: "in_progress" }],
+      }, undefined, undefined, { sessionId: "sess-tm" });
+      expect(writeRes.details.ok).toBe(true);
 
-      const planAllowed = filterToolsForMode(["taskWrite", "taskUpdate", "taskComplete", "taskCheck"], "plan");
-      expect(planAllowed).toEqual(["taskWrite", "taskUpdate", "taskComplete", "taskCheck"]);
+      const completeRes = await tools.get("taskManage")!.execute("t-c", {
+        action: "complete",
+        id: "step-1",
+      }, undefined, undefined, { sessionId: "sess-tm" });
+      expect(completeRes.details.ok).toBe(true);
+
+      const askAllowed = filterToolsForMode(["taskManage", "read"], "ask");
+      expect(askAllowed).toEqual(["read"]);
+
+      const planAllowed = filterToolsForMode(["taskManage", "edit"], "plan");
+      expect(planAllowed).toEqual(["taskManage"]);
     } finally {
       closeStorage(opened);
     }

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { isAbsolute, resolve } from "node:path";
-import { formatPatch, structuredPatch, type StructuredPatchHunk } from "diff";
+import { formatPatch, parsePatch, structuredPatch, type StructuredPatchHunk } from "diff";
 
 export interface DiffHunkLine {
   kind: "add" | "del" | "context";
@@ -70,6 +70,40 @@ export function isFileMutationToolName(toolName: string): boolean {
   return EDIT_TOOL_NAMES.has(k);
 }
 
+function normalizePatchHunkCounts(patch: string): string {
+  const lines = patch.replace(/\r\n/g, "\n").split("\n");
+  const out: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    const header = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(line);
+    if (!header) {
+      out.push(line);
+      i += 1;
+      continue;
+    }
+    const body: string[] = [];
+    let oldCount = 0;
+    let newCount = 0;
+    let j = i + 1;
+    while (j < lines.length && !/^@@ |\n?^diff --git |^--- |^\+\+\+ /.test(lines[j]!)) {
+      const b = lines[j]!;
+      body.push(b);
+      if (b.startsWith("+")) newCount += 1;
+      else if (b.startsWith("-")) oldCount += 1;
+      else if (!b.startsWith("\\") && (b.length > 0 || j < lines.length - 1)) {
+        oldCount += 1;
+        newCount += 1;
+      }
+      j += 1;
+    }
+    out.push(`@@ -${header[1]},${oldCount} +${header[2]},${newCount} @@${header[3] ?? ""}`);
+    out.push(...body);
+    i = j;
+  }
+  return out.join("\n");
+}
+
 export function parseUnifiedPatchToHunks(patch: string): {
   hunks: DiffHunkEntry[];
   added: number;
@@ -77,58 +111,26 @@ export function parseUnifiedPatchToHunks(patch: string): {
   firstChangedLine?: number;
 } {
   if (!patch) return { hunks: [], added: 0, removed: 0 };
-  const rawLines = patch.replace(/\r\n/g, "\n").split("\n");
+  let parsedDiffs;
+  try {
+    parsedDiffs = parsePatch(patch);
+  } catch {
+    parsedDiffs = parsePatch(normalizePatchHunkCounts(patch));
+  }
   const hunks: DiffHunkEntry[] = [];
-  let current: DiffHunkEntry | null = null;
-  let oldLine = 0;
-  let newLine = 0;
   let added = 0;
   let removed = 0;
   let firstChangedLine: number | undefined;
 
-  for (const raw of rawLines) {
-    if (
-      raw.startsWith("===") ||
-      raw.startsWith("--- ") ||
-      raw.startsWith("+++ ") ||
-      raw.startsWith("diff --git") ||
-      raw.startsWith("index ")
-    ) {
-      continue;
-    }
-    const header = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (header) {
-      oldLine = Number.parseInt(header[1] ?? "1", 10);
-      newLine = Number.parseInt(header[2] ?? "1", 10);
-      current = {
-        old: { start: oldLine, lines: [] },
-        new: { start: newLine, lines: [] },
-        lines: [],
-      };
-      hunks.push(current);
-      continue;
-    }
-    if (!current) continue;
-    if (raw.startsWith("\\ No newline at end of file")) continue;
-    if (raw.startsWith("+")) {
-      const text = raw.slice(1);
-      if (firstChangedLine === undefined) firstChangedLine = newLine;
-      current.new.lines.push(text);
-      current.lines!.push({ kind: "add", newLine, text });
-      newLine += 1;
-      added += 1;
-    } else if (raw.startsWith("-")) {
-      const text = raw.slice(1);
-      if (firstChangedLine === undefined) firstChangedLine = newLine;
-      current.old.lines.push(text);
-      current.lines!.push({ kind: "del", oldLine, text });
-      oldLine += 1;
-      removed += 1;
-    } else if (raw.startsWith(" ") || raw === "") {
-      const text = raw.startsWith(" ") ? raw.slice(1) : raw;
-      current.lines!.push({ kind: "context", oldLine, newLine, text });
-      oldLine += 1;
-      newLine += 1;
+  for (const parsedDiff of parsedDiffs) {
+    for (const hunk of parsedDiff.hunks) {
+      const converted = structuredHunkToDiffEntry(hunk);
+      hunks.push(converted.entry);
+      added += converted.added;
+      removed += converted.removed;
+      if (firstChangedLine === undefined && converted.firstChangedLine !== undefined) {
+        firstChangedLine = converted.firstChangedLine;
+      }
     }
   }
 

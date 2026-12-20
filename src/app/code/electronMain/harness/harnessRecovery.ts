@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createRpcId, isReplayableRpcMethod, rpcError, rpcRequestFingerprint, rpcValue, type ClientRequest } from "@app/plugin-host";
+import { LRUCache } from "lru-cache";
+import pRetry, { AbortError } from "p-retry";
 import { hashLifecycleSecret, lifecycleEvent } from "@app/core-session/lifecycle";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 import { hashHarnessRecoveryClaim, issueHarnessRecoveryClaim, verifyHarnessRecoveryClaim, verifyHarnessRecoveryClaimWithKeys } from "./harnessRecoveryToken";
@@ -19,7 +21,7 @@ import { sessionIdOf } from "./harnessFrames";
 import { RPC_CACHE_LIMIT, RPC_CACHE_TTL_MS, type CachedRpc, type HarnessServerConfig } from "./harnessTypes";
 
 export class HarnessRpcLedger {
-  readonly rpcCache = new Map<string, CachedRpc>();
+  readonly rpcCache = new LRUCache<string, CachedRpc>({ max: RPC_CACHE_LIMIT });
   readonly rpcIntents = new Map<string, PersistedHarnessRpcIntent>();
   private readonly rpcInFlight = new Map<string, Promise<ReturnType<typeof rpcValue> | ReturnType<typeof rpcError>>>();
   private readonly rpcStore?: HarnessRpcStore;
@@ -345,11 +347,6 @@ export class HarnessRpcLedger {
       .then((value) => rpcValue(value), (error) => rpcError(error));
     const entry: CachedRpc = { fingerprint, expiresAt: now + RPC_CACHE_TTL_MS, result: rpcError(new Error("RPC request is pending"), "internal"), pending };
     this.rpcCache.set(message.rpcId, entry);
-    while (this.rpcCache.size > RPC_CACHE_LIMIT) {
-      const oldest = this.rpcCache.keys().next().value;
-      if (typeof oldest !== "string") break;
-      this.rpcCache.delete(oldest);
-    }
     const result = await pending;
     entry.result = result;
     entry.pending = undefined;
@@ -423,11 +420,6 @@ export class HarnessRpcLedger {
         this.rpcPersistedRevision = await this.rpcStore.writeState(restored.entries, uncertainIntents, restored.revision);
         await Promise.all(uncertainIntents.map((intent) => this.journalRpcLifecycle(intent, "uncertain", { authority: "loopback", caller: "recovery" }).catch((error) => this.config.logger?.("failed to journal uncertain RPC", error))));
       }
-      while (this.rpcCache.size > RPC_CACHE_LIMIT) {
-        const oldest = this.rpcCache.keys().next().value;
-        if (typeof oldest !== "string") break;
-        this.rpcCache.delete(oldest);
-      }
     } catch (error) {
       this.config.logger?.("failed to restore Harness RPC cache", error);
     }
@@ -454,23 +446,31 @@ export class HarnessRpcLedger {
   }
 
   private async persistRpcState(entries: readonly PersistedHarnessRpcEntry[], intents: readonly PersistedHarnessRpcIntent[]): Promise<void> {
-    const maxAttempts = 3;
     let localEntries = entries.map((entry) => ({ ...entry }));
     let localIntents = intents.map((intent) => ({ ...intent }));
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      try {
-        this.rpcPersistedRevision = await this.rpcStore!.writeState(localEntries, localIntents, this.rpcPersistedRevision);
-        return;
-      } catch (error) {
-        if (!(error instanceof HarnessRpcRevisionConflict) || attempt === maxAttempts - 1) throw error;
-        const external = await this.rpcStore!.readState();
-        const merged = this.mergePersistedRpcState(external, localEntries, localIntents);
-        this.absorbReconciledRpcState(external, localEntries, localIntents);
-        localEntries = merged.entries;
-        localIntents = merged.intents;
-        this.rpcPersistedRevision = external.revision;
-      }
-    }
+    await pRetry(
+      async () => {
+        try {
+          this.rpcPersistedRevision = await this.rpcStore!.writeState(localEntries, localIntents, this.rpcPersistedRevision);
+        } catch (error) {
+          if (!(error instanceof HarnessRpcRevisionConflict)) throw new AbortError(error instanceof Error ? error : String(error));
+          throw error;
+        }
+      },
+      {
+        retries: 2,
+        minTimeout: 0,
+        maxTimeout: 0,
+        onFailedAttempt: async () => {
+          const external = await this.rpcStore!.readState();
+          const merged = this.mergePersistedRpcState(external, localEntries, localIntents);
+          this.absorbReconciledRpcState(external, localEntries, localIntents);
+          localEntries = merged.entries;
+          localIntents = merged.intents;
+          this.rpcPersistedRevision = external.revision;
+        },
+      },
+    );
   }
 
   private mergePersistedRpcState(external: HarnessRpcState, localEntries: readonly PersistedHarnessRpcEntry[], localIntents: readonly PersistedHarnessRpcIntent[]): HarnessRpcState {

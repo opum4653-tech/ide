@@ -11,31 +11,31 @@
  *--------------------------------------------------------------------------------------------*/
 
 :root {
-  --wb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --wb-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --wb-duration-fast: 120ms;
-  --wb-duration-base: 200ms;
-  --wb-duration-slow: 320ms;
+  --wb-ease-spring: cubic-bezier(0, 0, 0, 1);
+  --wb-ease-out-expo: cubic-bezier(0, 0, 0, 1);
+  --wb-duration-fast: 100ms;
+  --wb-duration-base: 140ms;
+  --wb-duration-slow: 180ms;
 }
 
 .wb-press {
-  transition: transform var(--wb-duration-fast) var(--wb-ease-spring),
+  transition: background-color var(--wb-duration-fast) var(--wb-ease-out-expo),
               box-shadow var(--wb-duration-fast) var(--wb-ease-out-expo);
 }
 .wb-press:active {
-  transform: scale(0.97);
+  transform: none;
 }
 
 .wb-lift {
-  transition: transform var(--wb-duration-base) var(--wb-ease-out-expo),
-              box-shadow var(--wb-duration-base) var(--wb-ease-out-expo);
+  transition: border-color var(--wb-duration-fast) var(--wb-ease-out-expo),
+              box-shadow var(--wb-duration-fast) var(--wb-ease-out-expo);
 }
 .wb-lift:hover {
-  transform: translateY(-2px);
+  transform: none;
 }
 
 .wb-spring-in {
-  animation: ob-spring-in var(--wb-duration-slow) var(--wb-ease-spring) both;
+  animation: ob-spring-in var(--wb-duration-fast) var(--wb-ease-out-expo) both;
 }
 
 .wb-tooltip-pop {
@@ -64,8 +64,8 @@
 }
 
 @keyframes ob-spring-in {
-  0% { opacity: 0; transform: translateY(16px) scale(0.9); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 @keyframes ob-tooltip-pop {

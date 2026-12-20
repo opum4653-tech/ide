@@ -4,5 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 export * from "./agentBridge";
+export * from "./agentSlot";
 export * from "./brainTypes";
+export * from "./runtimeConfig";
 export * from "./validation";

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app } from "electron";
+import { resolveUserDataDir } from "../agentSlot/workerBridge";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { openStorageSync, SettingsDocumentStore } from "@app/storage";
@@ -45,12 +45,18 @@ interface PersistedWebhookSubscriptions {
   subscriptions: Record<string, string[]>;
 }
 
+function requireUserDataDir(): string {
+  const dir = resolveUserDataDir();
+  if (!dir) throw new Error("userData directory unavailable");
+  return dir;
+}
+
 function webhookSubscriptionFilePath(): string {
-  return join(app.getPath("userData"), WEBHOOK_SUBSCRIPTION_FILE);
+  return join(requireUserDataDir(), WEBHOOK_SUBSCRIPTION_FILE);
 }
 
 function casdoorWebhookStoragePath(): string {
-  return join(app.getPath("userData"), "app.sqlite");
+  return join(requireUserDataDir(), "app.sqlite");
 }
 
 export function openWebhookSubscriptionStore(): SettingsDocumentStore {

@@ -5,6 +5,7 @@
 
 import { readFile, rm, stat } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
+import { LRUCache } from "lru-cache";
 import { SessionManager, type SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { MemoryEntry, RewindPoint, SearchHit } from "@app/shared-types";
 import {
@@ -147,7 +148,7 @@ interface CachedRewindPointsEntry {
 }
 
 const REWIND_POINTS_CACHE_LIMIT = 24;
-const rewindPointsCache = new Map<string, CachedRewindPointsEntry>();
+const rewindPointsCache = new LRUCache<string, CachedRewindPointsEntry>({ max: REWIND_POINTS_CACHE_LIMIT });
 
 export async function rewindPoints(sessionFile: string): Promise<RewindPoint[]> {
   try {
@@ -205,10 +206,6 @@ export async function rewindPoints(sessionFile: string): Promise<RewindPoint[]> 
 
   try {
     const fileInfo = await stat(sessionFile);
-    if (rewindPointsCache.size >= REWIND_POINTS_CACHE_LIMIT) {
-      const oldest = rewindPointsCache.keys().next().value;
-      if (oldest !== undefined) rewindPointsCache.delete(oldest);
-    }
     rewindPointsCache.set(sessionFile, { mtimeMs: fileInfo.mtimeMs, size: fileInfo.size, points });
   } catch {
     // Cache is best-effort only

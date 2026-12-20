@@ -6,6 +6,7 @@
 import { ipcMain, type BrowserWindow } from "electron";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { agentHome } from "@app/storage";
+import { installMainPlatformHandlers } from "../agentSlot/workerBridge";
 import { assertMainFrameSender, assertPlainRecordOrUndefined } from "../ipc/senderValidation";
 import { browserCloseTab, browserGetTabs, browserGoBack, browserGoForward, browserNavigate, browserNewTab, browserReload, browserSwitchTab } from "./automation";
 import {
@@ -96,6 +97,10 @@ function sanitizeScreenshotSavePath(raw: unknown): string | undefined {
 
 export function registerBrowserIpc(getWindow: () => BrowserWindow | null): BrowserService {
   const service = initBrowserService(getWindow);
+  installMainPlatformHandlers({
+    dispatchBrowserToolAction,
+    getBrowserService,
+  });
   if (registered) return service;
   registered = true;
 

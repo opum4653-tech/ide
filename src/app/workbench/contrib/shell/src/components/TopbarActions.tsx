@@ -5,12 +5,11 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { save as saveDialog } from "@app/platform/electron-api";
-import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
+import { DropdownMenu } from "@app/ui-primitives";
 import {
   MoreDotsIcon,
   PinFilledIcon,
   ArchiveIcon,
-  KeyboardIcon,
   EditToolIcon,
   FileTextIcon,
 } from "@app/ui-primitives/icons";
@@ -35,8 +34,6 @@ interface TopbarActionsProps {
   onSessionsChanged?: (patch?: Record<string, unknown>) => void;
    
   statusChip?: ReactNode;
-   
-  onShowShortcuts?: () => void;
 }
 
 export function TopbarActions({
@@ -46,7 +43,6 @@ export function TopbarActions({
   onToast,
   onSessionsChanged,
   statusChip,
-  onShowShortcuts,
 }: TopbarActionsProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,11 +136,6 @@ export function TopbarActions({
     }
   }, [sessionId, isPending, onToast, onSessionsChanged]);
 
-  const handleShowShortcuts = useCallback(() => {
-    setOpen(false);
-    onShowShortcuts?.();
-  }, [onShowShortcuts]);
-
   return (
     <>
       {statusChip}
@@ -202,23 +193,6 @@ export function TopbarActions({
             <span className="topbar-actions__item-label">Archive session</span>
             <ShortcutHint chord={TOPBAR_ACTION_SHORTCUTS.archive} />
           </button>
-
-          {onShowShortcuts && (
-            <>
-              <DropdownMenuDivider />
-              <button
-                type="button"
-                role="menuitem"
-                className="app-dropdown__item topbar-actions__item"
-                onClick={handleShowShortcuts}
-                data-testid="topbar-actions-shortcuts"
-              >
-                <span className="topbar-actions__item-icon"><KeyboardIcon size="sm" /></span>
-                <span className="topbar-actions__item-label">Keyboard shortcuts</span>
-                <ShortcutHint chord={TOPBAR_ACTION_SHORTCUTS.shortcutsHelp} />
-              </button>
-            </>
-          )}
         </DropdownMenu>
       </div>
       {DraftImpl ? (

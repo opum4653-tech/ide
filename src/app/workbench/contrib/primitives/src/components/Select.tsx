@@ -3,22 +3,18 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import {
   Children,
   Fragment,
   isValidElement,
-  useEffect,
-  useId,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
-import { DropdownMenu, DropdownMenuDivider } from "./DropdownMenu";
 
 export interface SelectOption {
   value: string;
@@ -52,6 +48,16 @@ export interface SelectProps {
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "data-testid"?: string;
+}
+
+const EMPTY_VALUE_SENTINEL = "__app_select_empty__";
+
+function encodeValue(raw: string): string {
+  return raw === "" ? EMPTY_VALUE_SENTINEL : raw;
+}
+
+function decodeValue(encoded: string): string {
+  return encoded === EMPTY_VALUE_SENTINEL ? "" : encoded;
 }
 
 function extractText(node: ReactNode): string {
@@ -99,9 +105,26 @@ function parseOptionsFromChildren(children: ReactNode): SelectOption[] {
   return result;
 }
 
+interface GroupedOptions {
+  group: string | undefined;
+  items: SelectOption[];
+}
+
+function groupOptions(options: SelectOption[]): GroupedOptions[] {
+  const groups: GroupedOptions[] = [];
+  for (const opt of options) {
+    const last = groups[groups.length - 1];
+    if (last && last.group === opt.group) {
+      last.items.push(opt);
+    } else {
+      groups.push({ group: opt.group, items: [opt] });
+    }
+  }
+  return groups;
+}
+
 /**
- * Unified custom Select component backed by `DropdownMenu` and `dropdown.css`.
- * Matches the ModelSelector menu styling (rounded corners, subtle trigger gap, keyboard navigation).
+ * Unified Select component backed directly by `@radix-ui/react-select` and styled via `dropdown.css`.
  */
 export function Select({
   value,
@@ -123,14 +146,7 @@ export function Select({
   "aria-labelledby": ariaLabelledBy,
   "data-testid": dataTestId,
 }: SelectProps) {
-  const baseId = useId();
-  const listboxId = `${baseId}-listbox`;
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? "");
   const [open, setOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const typeaheadRef = useRef({ query: "", timer: null as ReturnType<typeof setTimeout> | null });
 
   const resolvedOptions = useMemo<SelectOption[]>(() => {
     if (options) {
@@ -142,109 +158,21 @@ export function Select({
     return parseOptionsFromChildren(children);
   }, [options, children]);
 
-  const currentValue = value !== undefined ? value : uncontrolledValue;
-  const selectedIndex = resolvedOptions.findIndex((opt) => opt.value === currentValue);
-  const selectedOption =
-    selectedIndex >= 0
-      ? resolvedOptions[selectedIndex]
-      : placeholder !== undefined
-        ? undefined
-        : resolvedOptions[0];
+  const grouped = useMemo(() => groupOptions(resolvedOptions), [resolvedOptions]);
 
-  useEffect(() => {
-    if (!open) return;
-    const initialIdx =
-      selectedIndex >= 0 && !resolvedOptions[selectedIndex]?.disabled
-        ? selectedIndex
-        : resolvedOptions.findIndex((opt) => !opt.disabled);
-    setHighlightedIndex(initialIdx);
-    const raf = requestAnimationFrame(() => {
-      menuRef.current?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [open, selectedIndex, resolvedOptions]);
+  const encodedValue = value !== undefined ? encodeValue(value) : undefined;
+  const encodedDefaultValue =
+    defaultValue !== undefined ? encodeValue(defaultValue) : undefined;
 
-  useEffect(() => {
-    const typeahead = typeaheadRef.current;
-    return () => {
-      if (typeahead.timer) clearTimeout(typeahead.timer);
-    };
-  }, []);
+  const currentValue = value !== undefined ? value : (defaultValue ?? "");
 
-  const commitValue = (nextValue: string) => {
-    if (value === undefined) {
-      setUncontrolledValue(nextValue);
-    }
+  const handleValueChange = (encodedNext: string) => {
+    const nextValue = decodeValue(encodedNext);
     onValueChange?.(nextValue);
     onChange?.({
       target: { value: nextValue },
       currentTarget: { value: nextValue },
     });
-    setOpen(false);
-    requestAnimationFrame(() => triggerRef.current?.focus());
-  };
-
-  const moveHighlight = (delta: 1 | -1) => {
-    if (resolvedOptions.length === 0) return;
-    let next = highlightedIndex;
-    for (let step = 0; step < resolvedOptions.length; step++) {
-      next = (next + delta + resolvedOptions.length) % resolvedOptions.length;
-      if (!resolvedOptions[next]?.disabled) {
-        setHighlightedIndex(next);
-        return;
-      }
-    }
-  };
-
-  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      moveHighlight(1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      moveHighlight(-1);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      const first = resolvedOptions.findIndex((opt) => !opt.disabled);
-      if (first >= 0) setHighlightedIndex(first);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      for (let i = resolvedOptions.length - 1; i >= 0; i--) {
-        if (!resolvedOptions[i].disabled) {
-          setHighlightedIndex(i);
-          break;
-        }
-      }
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      const target = resolvedOptions[highlightedIndex];
-      if (target && !target.disabled) {
-        commitValue(target.value);
-      }
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
-    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const state = typeaheadRef.current;
-      state.query += event.key.toLowerCase();
-      if (state.timer) clearTimeout(state.timer);
-      state.timer = setTimeout(() => {
-        state.query = "";
-      }, 450);
-      const match = resolvedOptions.findIndex(
-        (opt) => !opt.disabled && (opt.textLabel ?? "").toLowerCase().startsWith(state.query),
-      );
-      if (match >= 0) setHighlightedIndex(match);
-    }
-  };
-
-  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      setOpen(true);
-    }
   };
 
   const triggerClasses = [
@@ -256,96 +184,90 @@ export function Select({
     .join(" ");
 
   return (
-    <DropdownMenu
+    <SelectPrimitive.Root
       open={open && !disabled}
       onOpenChange={(nextOpen) => {
         if (!disabled) setOpen(nextOpen);
       }}
-      onClose={() => setOpen(false)}
-      align={align}
-      preferredPosition={preferredPosition}
-      maxHeight={maxHeight}
-      role="listbox"
-      id={listboxId}
-      ariaLabel={ariaLabel}
-      ariaLabelledBy={ariaLabelledBy}
-      ariaActiveDescendant={highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined}
-      tabIndex={-1}
-      menuRef={menuRef}
-      onKeyDown={handleMenuKeyDown}
-      className="app-select__menu"
-      trigger={
-        <button
-          ref={triggerRef}
-          id={id}
-          type="button"
-          role="combobox"
-          aria-haspopup="listbox"
-          aria-expanded={open && !disabled}
-          aria-controls={listboxId}
+      value={encodedValue}
+      defaultValue={encodedDefaultValue}
+      onValueChange={handleValueChange}
+      disabled={disabled}
+    >
+      <SelectPrimitive.Trigger
+        id={id}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        data-testid={dataTestId}
+        data-value={currentValue}
+        title={title}
+        style={style}
+        className={triggerClasses}
+      >
+        <span className="app-select__value">
+          <SelectPrimitive.Value placeholder={placeholder ?? ""} />
+        </span>
+        <SelectPrimitive.Icon asChild>
+          <ChevronDown size={12} strokeWidth={1.75} className="app-select__arrow" aria-hidden="true" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          side={preferredPosition === "above" ? "top" : "bottom"}
+          align={align === "right" ? "end" : "start"}
+          sideOffset={6}
+          collisionPadding={{ top: 8, right: 8, bottom: 38, left: 8 }}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
-          data-testid={dataTestId}
-          data-value={currentValue}
-          disabled={disabled}
-          title={title}
-          style={style}
-          className={triggerClasses}
-          onKeyDown={handleTriggerKeyDown}
+          className="app-dropdown dropdown-menu app-select__menu"
+          style={{
+            maxHeight: `min(var(--radix-select-content-available-height, ${maxHeight}px), ${maxHeight}px)`,
+          }}
         >
-          <span className="app-select__value">
-            {selectedOption?.label ?? placeholder ?? ""}
-          </span>
-          <ChevronDown size={12} strokeWidth={1.75} className="app-select__arrow" aria-hidden="true" />
-        </button>
-      }
-    >
-      {resolvedOptions.length === 0 ? (
-        <div className="app-dropdown__empty">No options available</div>
-      ) : (
-        resolvedOptions.map((opt, index) => {
-          const isSelected = opt.value === currentValue;
-          const isHighlighted = index === highlightedIndex;
-          const prevGroup = index > 0 ? resolvedOptions[index - 1].group : undefined;
-          const showGroupHeader = Boolean(opt.group && opt.group !== prevGroup);
+          <SelectPrimitive.Viewport>
+            {resolvedOptions.length === 0 ? (
+              <div className="app-dropdown__empty">No options available</div>
+            ) : (
+              grouped.map((section, groupIdx) => {
+                const items = section.items.map((opt, itemIdx) => (
+                  <SelectPrimitive.Item
+                    key={`${opt.value}:${groupIdx}:${itemIdx}`}
+                    value={encodeValue(opt.value)}
+                    disabled={opt.disabled}
+                    textValue={opt.textLabel}
+                    className="app-dropdown__item app-select__option"
+                  >
+                    <span className="app-dropdown__item-label">
+                      <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
+                    </span>
+                    <SelectPrimitive.ItemIndicator asChild>
+                      <Check size={12} strokeWidth={2} className="app-select__check" aria-hidden="true" />
+                    </SelectPrimitive.ItemIndicator>
+                  </SelectPrimitive.Item>
+                ));
 
-          return (
-            <Fragment key={`${opt.value}:${index}`}>
-              {showGroupHeader && (
-                <>
-                  {index > 0 && <DropdownMenuDivider />}
-                  <div className="app-select__group-label" role="presentation">
-                    {opt.group}
-                  </div>
-                </>
-              )}
-              <button
-                type="button"
-                id={`${listboxId}-opt-${index}`}
-                role="option"
-                aria-selected={isSelected}
-                disabled={opt.disabled}
-                className={
-                  "app-dropdown__item app-select__option" +
-                  (isHighlighted ? " app-dropdown__item--active" : "") +
-                  (isSelected ? " app-select__option--selected" : "")
+                if (section.group) {
+                  return (
+                    <SelectPrimitive.Group key={`group:${section.group}:${groupIdx}`}>
+                      {groupIdx > 0 && (
+                        <SelectPrimitive.Separator className="app-dropdown__divider" />
+                      )}
+                      <SelectPrimitive.Label className="app-select__group-label">
+                        {section.group}
+                      </SelectPrimitive.Label>
+                      {items}
+                    </SelectPrimitive.Group>
+                  );
                 }
-                onMouseEnter={() => {
-                  if (!opt.disabled) setHighlightedIndex(index);
-                }}
-                onClick={() => {
-                  if (!opt.disabled) commitValue(opt.value);
-                }}
-              >
-                <span className="app-dropdown__item-label">{opt.label}</span>
-                {isSelected && (
-                  <Check size={12} strokeWidth={2} className="app-select__check" aria-hidden="true" />
-                )}
-              </button>
-            </Fragment>
-          );
-        })
-      )}
-    </DropdownMenu>
+
+                return <Fragment key={`flat:${groupIdx}`}>{items}</Fragment>;
+              })
+            )}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }

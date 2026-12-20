@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 const MEMORY_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/;
@@ -36,10 +36,11 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
         force: { type: "boolean", description: "Regenerate even if projectOverview.md already exists" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const force = Boolean(params.force);
-      const memDir = resolveToolPath(baseCwd, ".app/memories");
-      const overviewPath = resolveMemoryFile(baseCwd, "projectOverview");
+      const memDir = resolveToolPath(activeCwd, ".app/memories");
+      const overviewPath = resolveMemoryFile(activeCwd, "projectOverview");
       if (!force && existsSync(overviewPath)) {
         const existing = await readFile(overviewPath, "utf8");
         return {
@@ -48,16 +49,16 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
         };
       }
 
-      const topEntries = await readdir(baseCwd, { withFileTypes: true }).catch(() => []);
+      const topEntries = await readdir(activeCwd, { withFileTypes: true }).catch(() => []);
       const dirs = topEntries.filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name);
       const manifests = ["package.json", "tsconfig.json", "pyproject.toml", "Cargo.toml", "go.mod"].filter((m) =>
-        existsSync(join(baseCwd, m)),
+        existsSync(join(activeCwd, m)),
       );
 
       let scriptsBlock = "";
       if (manifests.includes("package.json")) {
         try {
-          const pkg = JSON.parse(await readFile(join(baseCwd, "package.json"), "utf8")) as {
+          const pkg = JSON.parse(await readFile(join(activeCwd, "package.json"), "utf8")) as {
             name?: string;
             scripts?: Record<string, string>;
           };
@@ -74,7 +75,7 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
 
       const summary = [
         "# Project Onboarding Overview",
-        `- Workspace Root: \`${baseCwd}\``,
+        `- Workspace Root: \`${activeCwd}\``,
         `- Manifests Detected: ${manifests.length > 0 ? manifests.join(", ") : "none"}`,
         `- Top-Level Directories: ${dirs.slice(0, 25).join(", ") || "none"}`,
         scriptsBlock,
@@ -100,8 +101,8 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
         topic: { type: "string", description: "Optional substring filter" },
       },
     },
-    execute: async (_id, params) => {
-      const memDir = resolveToolPath(baseCwd, ".app/memories");
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const memDir = resolveToolPath(resolveActiveCwd(baseCwd, ctx), ".app/memories");
       if (!existsSync(memDir)) {
         return { content: [{ type: "text", text: JSON.stringify({ memories: [] }) }], details: { ok: true } };
       }
@@ -131,9 +132,10 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
       },
       required: ["name", "content"],
     },
-    execute: async (_id, params) => {
-      const memDir = resolveToolPath(baseCwd, ".app/memories");
-      const file = resolveMemoryFile(baseCwd, String(params.name ?? ""));
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const memDir = resolveToolPath(activeCwd, ".app/memories");
+      const file = resolveMemoryFile(activeCwd, String(params.name ?? ""));
       await mkdir(memDir, { recursive: true });
       await writeFile(file, String(params.content ?? ""), "utf8");
       return { content: [{ type: "text", text: `Saved project memory '${params.name}'` }], details: { ok: true } };
@@ -152,8 +154,8 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
       },
       required: ["name"],
     },
-    execute: async (_id, params) => {
-      const file = resolveMemoryFile(baseCwd, String(params.name ?? ""));
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const file = resolveMemoryFile(resolveActiveCwd(baseCwd, ctx), String(params.name ?? ""));
       if (!existsSync(file)) throw new Error(`Project memory '${params.name}' not found`);
       const text = await readFile(file, "utf8");
       return { content: [{ type: "text", text }], details: { ok: true } };
@@ -174,8 +176,8 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
       },
       required: ["name", "oldText", "newText"],
     },
-    execute: async (_id, params) => {
-      const file = resolveMemoryFile(baseCwd, String(params.name ?? ""));
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const file = resolveMemoryFile(resolveActiveCwd(baseCwd, ctx), String(params.name ?? ""));
       if (!existsSync(file)) throw new Error(`Project memory '${params.name}' not found`);
       const cur = await readFile(file, "utf8");
       const oldText = String(params.oldText ?? "");
@@ -197,8 +199,8 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
       },
       required: ["name"],
     },
-    execute: async (_id, params) => {
-      const file = resolveMemoryFile(baseCwd, String(params.name ?? ""));
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const file = resolveMemoryFile(resolveActiveCwd(baseCwd, ctx), String(params.name ?? ""));
       if (existsSync(file)) await unlink(file);
       return { content: [{ type: "text", text: `Deleted project memory '${params.name}'` }], details: { ok: true } };
     },

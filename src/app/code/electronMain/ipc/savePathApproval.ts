@@ -4,20 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { resolve } from "node:path";
+import { LRUCache } from "lru-cache";
 
-const MAX_APPROVED = 64;
-const approvedSavePaths = new Set<string>();
-const approvedOpenPaths = new Set<string>();
+const MAX_APPROVED = 512;
+const approvedSavePaths = new LRUCache<string, true>({ max: MAX_APPROVED });
+const approvedOpenPaths = new LRUCache<string, true>({ max: MAX_APPROVED });
 
 export function approveOpenPaths(candidates: readonly string[] | null | undefined): void {
   if (!candidates) return;
   for (const candidate of candidates) {
     if (!candidate) continue;
-    const resolved = resolve(candidate);
-    approvedOpenPaths.add(resolved);
-    while (approvedOpenPaths.size > MAX_APPROVED) {
-      approvedOpenPaths.delete(approvedOpenPaths.values().next().value as string);
-    }
+    approvedOpenPaths.set(resolve(candidate), true);
   }
 }
 
@@ -28,11 +25,7 @@ export function isApprovedOpenPath(candidate: string): boolean {
 
 export function approveSavePath(candidate: string | null): string | null {
   if (!candidate) return null;
-  const resolved = resolve(candidate);
-  approvedSavePaths.add(resolved);
-  while (approvedSavePaths.size > MAX_APPROVED) {
-    approvedSavePaths.delete(approvedSavePaths.values().next().value as string);
-  }
+  approvedSavePaths.set(resolve(candidate), true);
   return candidate;
 }
 

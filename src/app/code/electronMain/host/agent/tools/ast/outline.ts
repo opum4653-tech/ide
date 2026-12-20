@@ -7,7 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import type * as TS from "typescript";
 import { registerGuardedTool } from "../toolSafety";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import {
   createWorkspaceTsContext,
   findPositionForTarget,
@@ -49,9 +49,10 @@ export function registerAstNavigationTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
-      const { service, program } = createWorkspaceTsContext(baseCwd, absFile);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
+      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded in TypeScript program: ${absFile}`);
       const tree = service.getNavigationTree(absFile);
@@ -78,9 +79,10 @@ export function registerAstNavigationTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
-      const { service, program } = createWorkspaceTsContext(baseCwd, absFile);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
+      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const pos = findPositionForTarget(sf, {
@@ -116,9 +118,10 @@ export function registerAstNavigationTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
-      const { service, program } = createWorkspaceTsContext(baseCwd, absFile);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
+      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const pos = findPositionForTarget(sf, {
@@ -162,9 +165,10 @@ export function registerAstNavigationTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
-      const { service, program } = createWorkspaceTsContext(baseCwd, absFile);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
+      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const pos = findPositionForTarget(sf, {
@@ -212,10 +216,11 @@ export function registerAstNavigationTools(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["file", "symbol"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
       const symbol = String(params.symbol).trim();
-      const { ts, program } = createWorkspaceTsContext(baseCwd, absFile);
+      const { ts, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const matches: Array<{ name: string; kind: string; startLine: number; endLine: number; code: string }> = [];

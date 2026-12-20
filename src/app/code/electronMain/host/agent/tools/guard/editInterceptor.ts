@@ -46,9 +46,7 @@ export function registerEditHealingInterceptor(pi: ExtensionAPI, baseCwd: string
     }
     const input = event.input as Record<string, unknown>;
     const rawPath = input.path ?? input.file_path ?? input.file;
-    const oldText = typeof input.oldText === "string" ? input.oldText : undefined;
-    const newText = typeof input.newText === "string" ? input.newText : undefined;
-    if (typeof rawPath !== "string" || !oldText) {
+    if (typeof rawPath !== "string") {
       return undefined;
     }
     try {
@@ -56,11 +54,31 @@ export function registerEditHealingInterceptor(pi: ExtensionAPI, baseCwd: string
       const absPath = resolveToolPath(activeCwd, rawPath);
       if (!existsSync(absPath)) return undefined;
       const content = await readFile(absPath, "utf8");
-      const resolved = resolveExactOldTextSlice(content, oldText);
-      if (!resolved) return undefined;
-      input.oldText = resolved.exactSlice;
-      if (newText !== undefined) {
-        input.newText = newText.replace(/\r\n/g, "\n").replace(/\n/g, resolved.eol);
+
+      if (Array.isArray(input.edits)) {
+        for (const item of input.edits) {
+          if (!item || typeof item !== "object") continue;
+          const editItem = item as Record<string, unknown>;
+          if (typeof editItem.oldText !== "string") continue;
+          const resolved = resolveExactOldTextSlice(content, editItem.oldText);
+          if (!resolved) continue;
+          editItem.oldText = resolved.exactSlice;
+          if (typeof editItem.newText === "string") {
+            editItem.newText = editItem.newText.replace(/\r\n/g, "\n").replace(/\n/g, resolved.eol);
+          }
+        }
+      }
+
+      const oldText = typeof input.oldText === "string" ? input.oldText : undefined;
+      const newText = typeof input.newText === "string" ? input.newText : undefined;
+      if (oldText) {
+        const resolved = resolveExactOldTextSlice(content, oldText);
+        if (resolved) {
+          input.oldText = resolved.exactSlice;
+          if (newText !== undefined) {
+            input.newText = newText.replace(/\r\n/g, "\n").replace(/\n/g, resolved.eol);
+          }
+        }
       }
     } catch {
       // Never block native tool execution if healing inspection cannot read the file

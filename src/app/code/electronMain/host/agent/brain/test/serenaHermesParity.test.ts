@@ -134,21 +134,12 @@ describe("Serena & Hermes Brain + Tools Parity", () => {
     await tools.get("projectMemoryWrite")!.execute("4", { name: "arch", content: "Clean TS" });
     const listRes = await tools.get("projectMemoryList")!.execute("5", {});
     expect(JSON.parse(listRes.content[0].text).memories).toEqual(expect.arrayContaining(["projectOverview", "arch"]));
-
-    // kanbanManage
-    const created = await tools.get("kanbanManage")!.execute("6", { action: "create", title: "Verify P0", priority: "high" });
-    const cardId = JSON.parse(created.content[0].text).card.id;
-    await tools.get("kanbanManage")!.execute("7", { action: "move", id: cardId, column: "done" });
-    const board = await tools.get("kanbanManage")!.execute("8", { action: "list" });
-    expect(JSON.parse(board.content[0].text).cards[0].column).toBe("done");
   });
 
   it("B1 adversarial: enforces workspace/tenant isolation and secret scrubbing in sessionSearch + static TOOL_SAFETY_MAP levels", async () => {
     expect(getToolAccessLevel("sessionSearch")).toBe("readonly");
     expect(getToolAccessLevel("inspectRunStatus")).toBe("readonly");
-    expect(getToolAccessLevel("inspectContextBreakdown")).toBe("readonly");
     expect(getToolAccessLevel("multiPerspectiveReview")).toBe("readonly");
-    expect(getToolAccessLevel("kanbanManage")).toBe("write");
     expect(getToolAccessLevel("batchTask")).toBe("exec");
     expect(getToolAccessLevel("astReplaceSymbolBody")).toBe("write");
     expect(getToolAccessLevel("fsReplaceInFiles")).toBe("write");

@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { phaseLabel, type AgentPhase } from "@app/agent-rpc/stream/agent-phase";
+import { ReadingIndicator, Spinner } from "@app/ui-primitives";
+import { isMemoryRecallPhase, phaseLabel, type AgentPhase } from "@app/agent-rpc/stream/agent-phase";
 import { useSessionStore } from "@app/ui-state/session-store";
 import { formatCompactElapsed } from "../controller/toolInvocation";
 
@@ -17,10 +18,12 @@ export function LoadingRow({
   activeLastPartKind,
   focusLabel,
   startedAt,
+  inline = false,
 }: {
   activeLastPartKind?: string;
   focusLabel?: string;
   startedAt?: number;
+  inline?: boolean;
 } = {}) {
   const phase = useSessionStore((s) => s.phase);
   const resolvedPhase: AgentPhase = phase.kind === "idle" ? { kind: "working" } : phase;
@@ -33,14 +36,54 @@ export function LoadingRow({
     return () => window.clearInterval(handle);
   }, []);
 
-  if (!cleanFocus && activeLastPartKind === "thought" && resolvedPhase.kind === "thinking") {
+  if (!inline && !cleanFocus && activeLastPartKind === "thought" && resolvedPhase.kind === "thinking") {
     return null;
   }
 
-  const mainText = cleanFocus || phaseLabel(resolvedPhase);
+  let mainText: string;
+  if (resolvedPhase.kind === "retrying") {
+    mainText = phaseLabel(resolvedPhase, tickNow);
+  } else if (resolvedPhase.kind === "thinking" || (inline && (resolvedPhase.kind === "working" || resolvedPhase.kind === "waiting_model"))) {
+    mainText = cleanFocus && !/^thinking\b/i.test(cleanFocus) ? `Thinking · ${cleanFocus}` : "Thinking";
+  } else {
+    mainText = cleanFocus || phaseLabel(resolvedPhase, tickNow);
+  }
+
   const originMs = typeof startedAt === "number" && Number.isFinite(startedAt) ? startedAt : fallbackStart;
   const elapsedMs = Math.max(0, tickNow - originMs);
-  const elapsedText = elapsedMs >= 1000 ? formatCompactElapsed(elapsedMs) : "";
+  const elapsedText = resolvedPhase.kind !== "retrying" && elapsedMs >= 1000 ? formatCompactElapsed(elapsedMs) : "";
+
+  const showIndicator = resolvedPhase.kind !== "retrying";
+  const showMemoryBook = isMemoryRecallPhase(resolvedPhase);
+  const indicatorNode = showMemoryBook ? (
+    <ReadingIndicator size={14} label={mainText} />
+  ) : (
+    <Spinner size={12} label={mainText} />
+  );
+
+  if (inline) {
+    return (
+      <div
+        className="chat-card__row chat-card__row--working"
+        role="status"
+        aria-live="polite"
+        data-testid="group-nested-working"
+        data-agent-phase={resolvedPhase.kind}
+      >
+        {showIndicator && (
+          <span className="chat-card__icon" aria-hidden="true">
+            {indicatorNode}
+          </span>
+        )}
+        <span className="chat-card__label ob-shining-text">
+          <span className="chat-card__verb">{mainText}</span>
+        </span>
+        {elapsedText && (
+          <span className="chat-card__duration chat-card__duration--inline">{elapsedText}</span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -52,6 +95,11 @@ export function LoadingRow({
     >
       <div className="chat-card__header">
         <div className="chat-card__toggle chat-card__toggle--group">
+          {showIndicator && (
+            <span className="chat-card__icon" aria-hidden="true">
+              {indicatorNode}
+            </span>
+          )}
           <span className="chat-card__label ob-shining-text">
             <span className="chat-card__verb">{mainText}</span>
           </span>

@@ -6,7 +6,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
 import net from "node:net";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { getManagedTerminal, spawnManagedTerminal } from "./ptyStore";
 
@@ -185,8 +185,8 @@ export function registerProcAndEnvTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["command"],
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const command = String(params.command).trim();
       if (!command) throw new Error("Command cannot be empty.");
       const entry = spawnManagedTerminal({

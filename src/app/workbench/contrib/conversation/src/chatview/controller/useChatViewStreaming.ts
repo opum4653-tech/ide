@@ -3,17 +3,13 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-
-const PIN_THRESHOLD = 32;  
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefCallback, type RefObject } from "react";
+import { useStickToBottom } from "use-stick-to-bottom";
 
 export type UseChatViewStreamingParams = {
   streaming: boolean;
-   
   streamingMessageId: string | null;
-   
   scrollRef: RefObject<HTMLDivElement | null>;
-
   messages: unknown;
 };
 
@@ -22,6 +18,8 @@ export type UseChatViewStreamingResult = {
   unreadCount: number;
   setUnreadCount: (n: number) => void;
   pinnedRef: RefObject<boolean>;
+  stickScrollRef: RefCallback<HTMLDivElement>;
+  stickContentRef: RefCallback<HTMLDivElement>;
   handleJumpToBottom: () => void;
 };
 
@@ -33,31 +31,30 @@ export function useChatViewStreaming({
 }: UseChatViewStreamingParams): UseChatViewStreamingResult {
   const turnStartRef = useRef<number | null>(null);
   const pinnedRef = useRef(true);
-
-  const userScrolledRef = useRef(false);
-  const programmaticScrollTopRef = useRef<number | null>(null);
-  const scrollRafRef = useRef<number | null>(null);
   const lastUnreadCountedIdRef = useRef<string | null>(null);
+  const prevMessageCountRef = useRef<number>(Array.isArray(messages) ? messages.length : 0);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const autoScrollToBottom = useCallback((el: HTMLElement) => {
-    if (scrollRafRef.current !== null) return;
-    scrollRafRef.current = requestAnimationFrame(() => {
-      scrollRafRef.current = null;
-      if (userScrolledRef.current && !pinnedRef.current) return;
-      el.scrollTop = el.scrollHeight;
-      programmaticScrollTopRef.current = el.scrollTop;
-    });
-  }, []);
+  const stick = useStickToBottom({ resize: "instant", initial: "instant" });
 
   useEffect(() => {
-    return () => {
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-    };
-  }, []);
+    pinnedRef.current = stick.isAtBottom;
+  }, [stick.isAtBottom]);
+
+  const stickScrollRef = useCallback<RefCallback<HTMLDivElement>>(
+    (el) => {
+      (scrollRef as MutableRefObject<HTMLDivElement | null>).current = el;
+      stick.scrollRef(el);
+    },
+    [scrollRef, stick.scrollRef],
+  );
+
+  const stickContentRef = useCallback<RefCallback<HTMLDivElement>>(
+    (el) => {
+      if (typeof ResizeObserver !== "undefined") stick.contentRef(el);
+    },
+    [stick.contentRef],
+  );
 
   useEffect(() => {
     if (streaming) {
@@ -69,75 +66,39 @@ export function useChatViewStreaming({
 
   useEffect(() => {
     if (streamingMessageId) {
-      pinnedRef.current = true;
       setUnreadCount(0);
     }
   }, [streamingMessageId]);
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const recomputePinned = (cause: "initial" | "resize" | "scroll") => {
-
-      if (cause === "scroll") {
-        const programmatic = programmaticScrollTopRef.current !== null
-          && el.scrollTop === programmaticScrollTopRef.current;
-        if (!programmatic) userScrolledRef.current = true;
-        programmaticScrollTopRef.current = null;
-      }
-      pinnedRef.current =
-        el.scrollHeight - el.scrollTop - el.clientHeight <= PIN_THRESHOLD;
-      if (pinnedRef.current) setUnreadCount(0);
-    };
-    const onScroll = () => recomputePinned("scroll");
-    recomputePinned("initial");
-    el.addEventListener("scroll", onScroll, { passive: true });
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(() => recomputePinned("resize"));
-      ro.observe(el);
-    }
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      ro?.disconnect();
-    };
-  }, [scrollRef]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    const scrollable = el.scrollHeight - el.clientHeight > PIN_THRESHOLD;
-    if (!scrollable) {
+    const currentCount = Array.isArray(messages) ? messages.length : 0;
+    const addedCount = Math.max(0, currentCount - prevMessageCountRef.current);
+    prevMessageCountRef.current = currentCount;
+    if (stick.isAtBottom) {
       setUnreadCount((prev) => (prev === 0 ? prev : 0));
       return;
     }
-    if (pinnedRef.current || !userScrolledRef.current) {
-      autoScrollToBottom(el);
-      if (!userScrolledRef.current) setUnreadCount((prev) => (prev === 0 ? prev : 0));
-    } else if (streamingMessageId && lastUnreadCountedIdRef.current !== streamingMessageId) {
+    if (streamingMessageId && lastUnreadCountedIdRef.current !== streamingMessageId) {
       lastUnreadCountedIdRef.current = streamingMessageId;
       setUnreadCount((c) => c + 1);
-    } else if (!streamingMessageId) {
-      setUnreadCount((c) => (c > 0 ? c : 1));
+    } else if (!streamingMessageId && addedCount > 0) {
+      setUnreadCount((c) => c + addedCount);
     }
-  }, [messages, scrollRef, streamingMessageId, autoScrollToBottom]);
+  }, [messages, stick.isAtBottom, streamingMessageId]);
 
   const handleJumpToBottom = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    userScrolledRef.current = false;
-    pinnedRef.current = true;
     lastUnreadCountedIdRef.current = null;
-    autoScrollToBottom(el);
+    void stick.scrollToBottom("instant");
     setUnreadCount(0);
-  }, [scrollRef, autoScrollToBottom]);
+  }, [stick]);
 
   return {
     turnStartRef,
     unreadCount,
     setUnreadCount,
     pinnedRef,
+    stickScrollRef,
+    stickContentRef,
     handleJumpToBottom,
   };
 }

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type ReactNode } from "react";
+import { X } from "lucide-react";
 import { localize } from "@app/nls";
 import { Modal } from "@app/ui-primitives";
 import styles from "../styles/UpdateDialog.module.css";
@@ -97,10 +98,7 @@ export function UpdateDialog({
             title={localize("shell.update.closeAria", "Close")}
             onClick={onClose}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6 L18 18" />
-              <path d="M18 6 L6 18" />
-            </svg>
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 

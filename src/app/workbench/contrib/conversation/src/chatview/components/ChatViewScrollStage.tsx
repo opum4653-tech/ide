@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ReactNode } from "react";
+import type { ReactNode, RefCallback } from "react";
 import { useT } from "@app/ui-locale/client";
 import type { ChatMessage } from "@app/ui-state/session-store";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
@@ -22,6 +22,8 @@ type SubagentPanelProps = {
 
 export type ChatViewScrollStageProps = {
   scrollRef: React.RefObject<HTMLDivElement | null>;
+  stickScrollRef?: RefCallback<HTMLDivElement>;
+  stickContentRef?: RefCallback<HTMLDivElement>;
   sessionTitle?: string;
   readOnlySubagent: boolean;
   fileChangesOpen: boolean;
@@ -54,8 +56,8 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
   return (
     <div className="chatview__stage-wrap">
       <TurnMinimap messages={props.messages} scrollRef={props.scrollRef} />
-      <div className="chatview__scroll" ref={props.scrollRef as unknown as React.Ref<HTMLDivElement>}>
-      <div className="chatview__inner">
+      <div className="chatview__scroll" ref={props.stickScrollRef ?? (props.scrollRef as unknown as React.Ref<HTMLDivElement>)}>
+      <div className="chatview__inner" ref={props.stickContentRef}>
         {hasMessages && props.sessionTitle && (
           <h1 className="chatview__title" title={props.sessionTitle}>
             {props.sessionTitle}
@@ -84,7 +86,6 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
           <TeamStatusView messages={[...props.messages]} />
         )}
         {props.extraToolCards}
-        {null}
         <ConversationViewOutlet
           view={props.activeView}
           timeline={props.timeline}
@@ -106,7 +107,6 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
           }
         />
       </div>
-      {null}
       {props.unreadCount > 0 && (
         <button
           type="button"

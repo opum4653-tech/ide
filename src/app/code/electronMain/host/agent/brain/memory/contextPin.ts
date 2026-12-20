@@ -9,6 +9,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { product } from "@app/product";
+import { countTextTokens } from "../../context/tokenCount";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { isWithinRoot } from "../../tools/fs/paths";
 import type { BrainProcessor, ProcessInputStepArgs } from "../processors/processorTypes";
@@ -248,18 +249,20 @@ export function computeContextBreakdown(
           : "";
     const chars = text.length;
     totalChars += chars;
+    const tokens = countTextTokens(text);
     const bucket = byRole[role] ?? { count: 0, chars: 0, estimatedTokens: 0 };
     bucket.count += 1;
     bucket.chars += chars;
-    bucket.estimatedTokens = Math.ceil(bucket.chars / 4);
+    bucket.estimatedTokens += tokens;
     byRole[role] = bucket;
   }
 
+  const totalTokens = Object.values(byRole).reduce((acc, b) => acc + b.estimatedTokens, 0);
   const pinnedChars = pinnedEntries.reduce((acc, p) => acc + p.content.length, 0);
   return {
     messageCount: messages.length,
     totalChars,
-    estimatedTokens: Math.ceil(totalChars / 4),
+    estimatedTokens: totalTokens,
     byRole,
     pinnedCount: pinnedEntries.length,
     pinnedChars,

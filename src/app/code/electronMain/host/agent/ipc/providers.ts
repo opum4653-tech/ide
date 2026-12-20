@@ -3,7 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 import { ipcMain } from "electron";
+import OpenAI from "openai";
 
 import {
   enumValue,
@@ -75,7 +78,24 @@ function normalizeModelCompat(value: unknown): Record<string, unknown> | undefin
       : { maxTokensField: enumValue(compat.maxTokensField, "model.compat.maxTokensField", ["max_completion_tokens", "max_tokens"] as const) }),
     ...(compat.thinkingFormat === undefined
       ? {}
-      : { thinkingFormat: enumValue(compat.thinkingFormat, "model.compat.thinkingFormat", ["openai", "openrouter", "deepseek"] as const) }),
+      : { thinkingFormat: enumValue(compat.thinkingFormat, "model.compat.thinkingFormat", ["openai", "openrouter", "deepseek", "qwen", "zai", "together"] as const) }),
+    ...(compat.supportsEagerToolInputStreaming === undefined
+      ? {}
+      : { supportsEagerToolInputStreaming: Boolean(compat.supportsEagerToolInputStreaming) }),
+    ...(compat.allowEmptySignature === undefined ? {} : { allowEmptySignature: Boolean(compat.allowEmptySignature) }),
+    ...(compat.supportsCacheControlOnTools === undefined
+      ? {}
+      : { supportsCacheControlOnTools: Boolean(compat.supportsCacheControlOnTools) }),
+    ...(compat.supportsTemperature === undefined ? {} : { supportsTemperature: Boolean(compat.supportsTemperature) }),
+    ...(compat.supportsMessageThreads === undefined
+      ? {}
+      : { supportsMessageThreads: Boolean(compat.supportsMessageThreads) }),
+    ...(compat.cacheControlFormat === undefined
+      ? {}
+      : { cacheControlFormat: enumValue(compat.cacheControlFormat, "model.compat.cacheControlFormat", ["anthropic"] as const) }),
+    ...(compat.promptCacheKeyMode === undefined
+      ? {}
+      : { promptCacheKeyMode: enumValue(compat.promptCacheKeyMode, "model.compat.promptCacheKeyMode", ["auto", "disabled", "enabled"] as const) }),
   };
 }
 
@@ -199,53 +219,50 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
     }
 
     const normalizedBase = baseUrl.replace(/\/$/, "");
+    const cleanRootBase = normalizedBase.replace(/\/(?:chat\/completions|responses|messages|models)$/u, "");
+
     if (providerKind === "google") {
-      const response = await fetch(`${normalizedBase}/v1beta/models?key=${encodeURIComponent(apiKey ?? "")}`, {
-        signal: AbortSignal.timeout(10_000),
+      const ai = new GoogleGenAI({
+        apiKey: apiKey ?? "",
+        ...(cleanRootBase ? { httpOptions: { baseUrl: cleanRootBase } } : {}),
       });
-      if (!response.ok) throw new Error(`Google model catalog request failed (${response.status})`);
-      const payload = await response.json() as { models?: Array<{ name?: string; displayName?: string }> };
-      return (payload.models ?? []).flatMap((m) => {
+      const pager = await ai.models.list({ config: { pageSize: 100 } });
+      const models: Array<{ id: string; ownedBy?: string }> = [];
+      for await (const m of pager) {
         const id = m.name?.replace(/^models\//u, "");
-        return id ? [{ id, ownedBy: "google" }] : [];
-      });
+        if (id) models.push({ id, ownedBy: "google" });
+      }
+      return models;
     }
 
     const isAnthropic = providerKind !== undefined && ANTHROPIC_MESSAGES_KINDS.has(providerKind);
-    const headers: Record<string, string> = isAnthropic
-      ? { "x-api-key": apiKey ?? "", "anthropic-version": "2023-06-01" }
-      : (apiKey ? { Authorization: `Bearer ${apiKey}` } : {});
-
     if (isAnthropic) {
-      const probe = await fetch(`${normalizedBase}/v1/messages/count_tokens`, {
-        method: "POST",
-        headers: { ...headers, "content-type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-haiku-4-5",
-          messages: [{ role: "user", content: "hi" }],
-        }),
-        signal: AbortSignal.timeout(10_000),
+      const anthropic = new Anthropic({
+        apiKey: apiKey || "none",
+        baseURL: cleanRootBase.replace(/\/v1$/u, ""),
+        timeout: 10_000,
+        maxRetries: 0,
       });
-      if (probe.status === 401 || probe.status === 403) {
-        throw new Error(`Model catalog request failed (${probe.status})`);
+      await anthropic.messages.countTokens({
+        model: "claude-haiku-4-5",
+        messages: [{ role: "user", content: "hi" }],
+      });
+      try {
+        const page = await anthropic.models.list({ limit: 100 });
+        return page.data.map((model) => ({ id: model.id, ownedBy: "anthropic" }));
+      } catch {
+        return [];
       }
-      const modelsRes = await fetch(`${normalizedBase}/v1/models`, {
-        headers,
-        signal: AbortSignal.timeout(10_000),
-      }).catch(() => null);
-      if (modelsRes?.ok) {
-        const payload = await modelsRes.json() as { data?: Array<{ id: string; display_name?: string }> };
-        return (payload.data ?? []).map((model) => ({ id: model.id, ownedBy: "anthropic" }));
-      }
-      return [];
     }
 
-    const modelsBase = normalizedBase.replace(/\/(?:chat\/completions|responses|messages)$/u, "");
-    const modelsUrl = modelsBase.endsWith("/models") ? modelsBase : `${modelsBase}/models`;
-    const response = await fetch(modelsUrl, { headers, signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error(`Model catalog request failed (${response.status})`);
-    const payload = await response.json() as { data?: Array<{ id: string; owned_by?: string }> };
-    return (payload.data ?? []).map((model) => ({ id: model.id, ownedBy: model.owned_by }));
+    const openai = new OpenAI({
+      apiKey: apiKey || "none",
+      baseURL: cleanRootBase,
+      timeout: 10_000,
+      maxRetries: 0,
+    });
+    const list = await openai.models.list();
+    return list.data.map((model) => ({ id: model.id, ownedBy: model.owned_by }));
   });
 
   ipcMain.handle("agent:providers-benchmark", async (_e, args: unknown) => {
@@ -272,45 +289,93 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       };
     }
     const normalized = baseUrl.replace(/\/$/, "");
+    const normalizedBase = normalized.replace(/\/(?:chat\/completions|responses|messages|models)$/u, "");
     const kind = meta?.providerKind ?? preset?.providerKind ?? pid;
     try {
-      const headers: Record<string, string> = ANTHROPIC_MESSAGES_KINDS.has(kind)
-        ? { "x-api-key": apiKey ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" }
-        : (apiKey ? { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" } : { "content-type": "application/json" });
-      const normalizedBase = normalized.replace(/\/(?:chat\/completions|responses|messages)$/u, "");
-      const probeUrl = kind === "google"
-        ? `${normalized}/v1beta/models?key=${encodeURIComponent(apiKey ?? "")}`
-        : ANTHROPIC_MESSAGES_KINDS.has(kind)
-          ? `${normalizedBase}/v1/messages/count_tokens`
-          : `${normalizedBase}/models`;
-      const response = await fetch(probeUrl, {
-        method: ANTHROPIC_MESSAGES_KINDS.has(kind) ? "POST" : "GET",
-        headers,
-        ...(ANTHROPIC_MESSAGES_KINDS.has(kind)
-          ? { body: JSON.stringify({ model: targetModelId || "claude-haiku-4-5", messages: [{ role: "user", content: "ping" }] }) }
-          : {}),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const ttftMs = Date.now() - startedAt;
-      await response.text().catch(() => "");
-      const totalMs = Date.now() - startedAt;
+      const resolvedApi =
+        (typeof storedEntry.api === "string" && storedEntry.api) ||
+        (meta?.apiBackend === "messages"
+          ? "anthropic-messages"
+          : meta?.apiBackend === "responses"
+            ? "openai-responses"
+            : meta?.apiBackend === "google_genai"
+              ? "google-generative-ai"
+              : undefined);
+      const isAnthropic =
+        resolvedApi === "anthropic-messages" ||
+        (!resolvedApi && ANTHROPIC_MESSAGES_KINDS.has(kind));
+      const isResponses = resolvedApi === "openai-responses" || resolvedApi === "azure-openai-responses";
+
+      if (kind === "google" || resolvedApi === "google-generative-ai") {
+        const ai = new GoogleGenAI({
+          apiKey: apiKey ?? "",
+          ...(normalizedBase ? { httpOptions: { baseUrl: normalizedBase } } : {}),
+        });
+        await ai.models.list({ config: { pageSize: 1 } });
+      } else if (isAnthropic) {
+        const anthropic = new Anthropic({
+          apiKey: apiKey || "none",
+          baseURL: normalizedBase.replace(/\/v1$/u, ""),
+          timeout: 10_000,
+          maxRetries: 0,
+        });
+        if (targetModelId) {
+          await anthropic.messages.create({
+            model: targetModelId,
+            max_tokens: 1,
+            messages: [{ role: "user", content: "ping" }],
+          });
+        } else {
+          await anthropic.messages.countTokens({
+            model: "claude-haiku-4-5",
+            messages: [{ role: "user", content: "ping" }],
+          });
+        }
+      } else {
+        const openai = new OpenAI({
+          apiKey: apiKey || "none",
+          baseURL: normalizedBase,
+          timeout: 10_000,
+          maxRetries: 0,
+        });
+        if (targetModelId && isResponses) {
+          await openai.responses.create({
+            model: targetModelId,
+            max_output_tokens: 1,
+            input: "ping",
+          });
+        } else if (targetModelId) {
+          await openai.chat.completions.create({
+            model: targetModelId,
+            max_tokens: 1,
+            messages: [{ role: "user", content: "ping" }],
+          });
+        } else {
+          await openai.models.list();
+        }
+      }
+
+      const elapsed = Date.now() - startedAt;
       return {
-        ok: response.ok,
+        ok: true,
         providerId: pid,
         ...(targetModelId ? { modelId: targetModelId } : {}),
-        ttftMs,
-        totalMs,
-        httpStatus: response.status,
-        ...(response.ok ? {} : { error: `HTTP ${response.status} ${response.statusText}`.trim() }),
+        ttftMs: elapsed,
+        totalMs: elapsed,
+        httpStatus: 200,
         checkedAt: new Date().toISOString(),
       };
     } catch (error) {
+      const status = typeof (error as { status?: unknown })?.status === "number"
+        ? (error as { status: number }).status
+        : undefined;
       return {
         ok: false,
         providerId: pid,
         ...(targetModelId ? { modelId: targetModelId } : {}),
         ttftMs: 0,
         totalMs: Date.now() - startedAt,
+        ...(status !== undefined ? { httpStatus: status } : {}),
         error: error instanceof Error ? error.message : String(error),
         checkedAt: new Date().toISOString(),
       };

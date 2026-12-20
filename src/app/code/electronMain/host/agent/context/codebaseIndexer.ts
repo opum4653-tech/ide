@@ -66,6 +66,8 @@ const HARD_SKIP_DIRS = new Set([
   "target",
   "vendor",
   ".dev",
+  ".app",
+  ".ninide",
   ".appTrash",
 ]);
 

@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { z } from "zod";
+
 export type ExtensionAuditAction = "allow" | "deny" | "needs-review";
 
 export interface ExtensionAuditDecision {
@@ -37,64 +39,49 @@ export interface ExtensionAuditSummary {
   lastDecisionCount: number;
 }
 
-const VALID_ACTIONS: readonly ExtensionAuditAction[] = ["allow", "deny", "needs-review"];
+const extensionAuditActionSchema = z.enum(["allow", "deny", "needs-review"]);
 
-function isDecision(value: unknown): value is ExtensionAuditDecision {
-  if (!value || typeof value !== "object") return false;
-  const d = value as Record<string, unknown>;
-  if (typeof d.id !== "string" || d.id.length === 0) return false;
-  if (typeof d.action !== "string" || !VALID_ACTIONS.includes(d.action as ExtensionAuditAction)) return false;
-  if (typeof d.reason !== "string") return false;
-  if (d.packageName !== undefined && typeof d.packageName !== "string") return false;
-  if (d.builtIn !== undefined && typeof d.builtIn !== "boolean") return false;
-  return true;
-}
+const extensionAuditDecisionSchema = z.object({
+  id: z.string().min(1),
+  packageName: z.string().optional(),
+  builtIn: z.boolean().optional(),
+  action: extensionAuditActionSchema,
+  reason: z.string(),
+});
+
+const extensionAuditReportSchema = z.object({
+  generatedAt: z.string().min(1),
+  total: z.number().finite().min(0),
+  allowed: z.number().finite().min(0),
+  denied: z.number().finite().min(0),
+  needsReview: z.number().finite().min(0),
+  decisions: z.array(extensionAuditDecisionSchema),
+});
 
 export function isExtensionAuditReport(value: unknown): value is ExtensionAuditReport {
-  if (!value || typeof value !== "object") return false;
-  const r = value as Record<string, unknown>;
-  if (typeof r.generatedAt !== "string" || r.generatedAt.length === 0) return false;
-  if (typeof r.total !== "number" || !Number.isFinite(r.total) || r.total < 0) return false;
-  if (typeof r.allowed !== "number" || !Number.isFinite(r.allowed) || r.allowed < 0) return false;
-  if (typeof r.denied !== "number" || !Number.isFinite(r.denied) || r.denied < 0) return false;
-  if (typeof r.needsReview !== "number" || !Number.isFinite(r.needsReview) || r.needsReview < 0) return false;
-  if (!Array.isArray(r.decisions)) return false;
-
-  for (const d of r.decisions) {
-    if (!d || typeof d !== "object") return false;
-    const decision = d as Record<string, unknown>;
-    if (typeof decision.id !== "string" || decision.id.length === 0) return false;
-    if (typeof decision.action !== "string" || !VALID_ACTIONS.includes(decision.action as ExtensionAuditAction)) return false;
-    if (typeof decision.reason !== "string") return false;
-  }
-  return true;
+  return extensionAuditReportSchema.safeParse(value).success;
 }
 
 export function parseExtensionAuditReport(value: unknown): ExtensionAuditReport | null {
-  if (!value || typeof value !== "object") return null;
-  const r = value as Record<string, unknown>;
-  if (typeof r.generatedAt !== "string" || r.generatedAt.length === 0) return null;
-  if (typeof r.total !== "number" || !Number.isFinite(r.total) || r.total < 0) return null;
-  if (typeof r.allowed !== "number" || !Number.isFinite(r.allowed) || r.allowed < 0) return null;
-  if (typeof r.denied !== "number" || !Number.isFinite(r.denied) || r.denied < 0) return null;
-  if (typeof r.needsReview !== "number" || !Number.isFinite(r.needsReview) || r.needsReview < 0) return null;
+  const headerParsed = z.object({
+    generatedAt: z.string().min(1),
+    total: z.number().finite().min(0),
+    allowed: z.number().finite().min(0),
+    denied: z.number().finite().min(0),
+    needsReview: z.number().finite().min(0),
+    decisions: z.array(z.unknown()).optional(),
+  }).safeParse(value);
+  if (!headerParsed.success) return null;
+  const r = headerParsed.data;
   const total = Math.round(r.total);
   const allowed = Math.round(r.allowed);
   const denied = Math.round(r.denied);
   const needsReview = Math.round(r.needsReview);
   if (allowed + denied + needsReview !== total) return null;
   const decisions: ExtensionAuditDecision[] = [];
-  if (Array.isArray(r.decisions)) {
-    for (const entry of r.decisions) {
-      if (!isDecision(entry)) continue;
-      decisions.push({
-        id: entry.id,
-        packageName: entry.packageName,
-        builtIn: entry.builtIn,
-        action: entry.action,
-        reason: entry.reason,
-      });
-    }
+  for (const entry of r.decisions ?? []) {
+    const parsed = extensionAuditDecisionSchema.safeParse(entry);
+    if (parsed.success) decisions.push(parsed.data);
   }
   return {
     generatedAt: r.generatedAt,

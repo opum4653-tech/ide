@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readFile } from "node:fs/promises";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 export interface RawNotebookCell {
@@ -69,8 +69,8 @@ export function registerNotebookInspectTools(pi: ExtensionAPI, baseCwd: string):
       },
       required: ["filePath"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.filePath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.filePath);
       const doc = await parseNotebookFile(absPath);
       const lang =
         doc.metadata?.language_info?.name ?? doc.metadata?.kernelspec?.language ?? "python";
@@ -104,8 +104,8 @@ export function registerNotebookInspectTools(pi: ExtensionAPI, baseCwd: string):
       },
       required: ["filePath", "cellId"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.filePath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.filePath);
       const wantedId = String(params.cellId ?? "").trim();
       const doc = await parseNotebookFile(absPath);
       const cells = doc.cells ?? [];

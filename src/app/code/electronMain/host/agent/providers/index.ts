@@ -5,6 +5,8 @@
 
 import { join } from "node:path";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import lockfile from "proper-lockfile";
+import { z } from "zod";
 import { readStoredCredential } from "@earendil-works/pi-coding-agent";
 import type { AgentHostState } from "../mainAgent/core/stateShape";
 import {
@@ -20,7 +22,7 @@ import {
 } from "./modelPolicy";
 import { BUILTIN_PROVIDER_META_MAP, findBuiltinProviderMeta } from "./presets";
 import { getServerCatalogStatus } from "./serverCatalog";
-import { inferModelCompatHints, inferModelReasoningCapability } from "../context/modelReasoning";
+import { inferModelCompatHints, stripCrossApiCompatHints } from "../context/modelReasoning";
 
 export * from "./modelPolicy";
 export * from "./presets";
@@ -32,6 +34,8 @@ export interface ProviderMetaEntry {
   enabled?: boolean;
   overrideBaseUrl?: boolean;
   customBaseUrl?: string;
+  apiBackend?: string;
+  authScheme?: string;
   deploymentName?: string;
   apiVersion?: string;
   region?: string;
@@ -40,29 +44,6 @@ export interface ProviderMetaEntry {
   location?: string;
   disabledModels?: string[];
 }
-
-const providerMetaStringFields = [
-  "providerKind",
-  "label",
-  "customBaseUrl",
-  "deploymentName",
-  "apiVersion",
-  "region",
-  "projectId",
-  "location",
-] as const satisfies readonly (keyof ProviderMetaEntry)[];
-
-const providerMetaBooleanFields = [
-  "enabled",
-  "overrideBaseUrl",
-  "useCredentialChain",
-] as const satisfies readonly (keyof ProviderMetaEntry)[];
-
-const providerMetaFields = new Set<string>([
-  ...providerMetaStringFields,
-  ...providerMetaBooleanFields,
-  "disabledModels",
-]);
 
 export interface ProviderDraft {
   id: string;
@@ -127,15 +108,25 @@ function metaFile(): string {
 }
 
 async function atomicWrite(file: string, contents: string): Promise<void> {
-  await mkdir(hostPiHome(), { recursive: true, mode: 0o700 });
+  const dir = hostPiHome();
+  await mkdir(dir, { recursive: true, mode: 0o700 });
   try {
-    await chmod(hostPiHome(), 0o700);
+    await chmod(dir, 0o700);
   } catch {
     // ignore permission adjustments on Windows
   }
-  const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, contents, { encoding: "utf8", mode: 0o600 });
-  await rename(temporary, file);
+  const release = await lockfile.lock(file, {
+    realpath: false,
+    stale: 10_000,
+    retries: { retries: 5, minTimeout: 25, maxTimeout: 200 },
+  });
+  try {
+    const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(temporary, contents, { encoding: "utf8", mode: 0o600 });
+    await rename(temporary, file);
+  } finally {
+    await release().catch(() => undefined);
+  }
 }
 
 export async function readModelsConfig(): Promise<{ providers: Record<string, any>; [key: string]: any }> {
@@ -158,52 +149,51 @@ export async function readProviderMetaMap(): Promise<Record<string, ProviderMeta
   }
 }
 
+const providerMetaEntrySchema = z.object({
+  providerKind: z.string().optional(),
+  label: z.string().optional(),
+  enabled: z.boolean().optional(),
+  overrideBaseUrl: z.boolean().optional(),
+  customBaseUrl: z.string().optional(),
+  apiBackend: z.string().optional(),
+  authScheme: z.string().optional(),
+  deploymentName: z.string().optional(),
+  apiVersion: z.string().optional(),
+  region: z.string().optional(),
+  useCredentialChain: z.boolean().optional(),
+  projectId: z.string().optional(),
+  location: z.string().optional(),
+  disabledModels: z.array(z.string()).optional(),
+  testModel: z.string().optional(),
+}).strict();
+
 export function parseProviderMetaMap(value: unknown): Record<string, ProviderMetaEntry> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("providerMeta must be an object");
   }
-
   const result = Object.create(null) as Record<string, ProviderMetaEntry>;
   for (const [providerId, rawEntry] of Object.entries(value)) {
     if (!providerId || providerId === "__proto__" || providerId === "constructor" || providerId === "prototype") {
       throw new Error("providerMeta contains an invalid provider id");
     }
-    if (!rawEntry || typeof rawEntry !== "object" || Array.isArray(rawEntry)) {
-      throw new Error(`providerMeta.${providerId} must be an object`);
-    }
-
-    const source = rawEntry as Record<string, unknown>;
-    const unknownField = Object.keys(source).find((field) => field !== "testModel" && !providerMetaFields.has(field));
-    if (unknownField) {
-      throw new Error(`providerMeta.${providerId}.${unknownField} is not supported`);
-    }
-
-    const entry: ProviderMetaEntry = {};
-    for (const field of providerMetaStringFields) {
-      const fieldValue = source[field];
-      if (fieldValue === undefined) continue;
-      if (typeof fieldValue !== "string") {
-        throw new Error(`providerMeta.${providerId}.${field} must be a string`);
+    const parsed = providerMetaEntrySchema.safeParse(rawEntry);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      if (issue?.code === "unrecognized_keys" && issue.keys.length > 0) {
+        throw new Error(`providerMeta.${providerId}.${issue.keys[0]} is not supported`);
       }
-      Object.assign(entry, { [field]: fieldValue });
-    }
-    for (const field of providerMetaBooleanFields) {
-      const fieldValue = source[field];
-      if (fieldValue === undefined) continue;
-      if (typeof fieldValue !== "boolean") {
-        throw new Error(`providerMeta.${providerId}.${field} must be a boolean`);
+      if (
+        issue?.code === "invalid_type" &&
+        issue.path.length > 0 &&
+        (issue as { expected?: string }).expected === "boolean"
+      ) {
+        throw new Error(`providerMeta.${providerId}.${String(issue.path[0])} must be a boolean`);
       }
-      Object.assign(entry, { [field]: fieldValue });
+      throw new Error(`providerMeta.${providerId}: ${issue?.message ?? "invalid entry"}`);
     }
-    if (source.disabledModels !== undefined) {
-      if (!Array.isArray(source.disabledModels) || !source.disabledModels.every((model) => typeof model === "string")) {
-        throw new Error(`providerMeta.${providerId}.disabledModels must be an array of strings`);
-      }
-      entry.disabledModels = source.disabledModels;
-    }
+    const { testModel: _ignoredTestModel, ...entry } = parsed.data;
     result[providerId] = entry;
   }
-
   return result;
 }
 
@@ -325,9 +315,9 @@ export async function syncProviderRuntimeAuthAndEnv(): Promise<void> {
     const meta = metaMap[id];
     const enabled = meta?.enabled !== false;
     if (enabled && typeof rec?.key === "string" && rec.key.trim().length > 0) {
-      await runtime?.setRuntimeApiKey(id, rec.key.trim()).catch(() => undefined);
+      await runtime?.setRuntimeApiKey?.(id, rec.key.trim()).catch(() => undefined);
     } else {
-      await runtime?.removeRuntimeApiKey(id).catch(() => undefined);
+      await runtime?.removeRuntimeApiKey?.(id).catch(() => undefined);
     }
   }
 
@@ -433,6 +423,8 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
     providerKind: policyResult.kind,
     label: provider.label ?? prevMeta.label ?? builtinMeta?.label ?? provider.id,
     enabled: provider.enabled ?? prevMeta.enabled ?? Boolean(provider.useCredentialChain),
+    ...(provider.apiBackend !== undefined ? { apiBackend: provider.apiBackend } : {}),
+    ...(provider.authScheme !== undefined ? { authScheme: provider.authScheme } : {}),
     ...(provider.deploymentName !== undefined ? { deploymentName: provider.deploymentName } : {}),
     ...(provider.apiVersion !== undefined ? { apiVersion: provider.apiVersion } : {}),
     ...(provider.region !== undefined ? { region: provider.region } : {}),
@@ -444,11 +436,17 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
   if (provider.overrideBaseUrl === false) {
     delete nextMeta.customBaseUrl;
     delete nextMeta.overrideBaseUrl;
+  } else if (provider.overrideBaseUrl === true) {
+    nextMeta.overrideBaseUrl = true;
+    if (provider.baseUrl !== undefined) {
+      const trimmedRawUrl = provider.baseUrl.trim();
+      if (trimmedRawUrl) nextMeta.customBaseUrl = trimmedRawUrl;
+      else delete nextMeta.customBaseUrl;
+    }
   } else if (provider.baseUrl !== undefined) {
     const trimmedRawUrl = provider.baseUrl.trim();
     if (trimmedRawUrl) {
       nextMeta.customBaseUrl = trimmedRawUrl;
-      nextMeta.overrideBaseUrl = true;
     } else {
       delete nextMeta.customBaseUrl;
       delete nextMeta.overrideBaseUrl;
@@ -509,17 +507,41 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
         ? "openai-responses"
         : isMessagesEndpoint
           ? "anthropic-messages"
-          : resolvePiApiName(provider.apiBackend ?? builtinMeta?.apiBackend, current.api);
+          : resolvePiApiName(provider.apiBackend ?? nextMeta.apiBackend ?? builtinMeta?.apiBackend, current.api);
+    const resolvedAuthScheme = provider.authScheme ?? nextMeta.authScheme ?? builtinMeta?.authScheme;
+    const hasConfiguredSecret = await hasStoredSecret(provider.id);
+    const updatedModels = existingModels.map((item: any) => {
+      if (!item || typeof item !== "object" || typeof item.id !== "string") return item;
+      const strippedCompat = stripCrossApiCompatHints(item.compat, inferredApi);
+      const nextCompat = inferModelCompatHints(
+        item.id,
+        provider.id,
+        fallbackUrl,
+        strippedCompat,
+        Boolean(item.reasoning),
+        inferredApi,
+      );
+      const copy = {
+        ...item,
+        reasoning: Boolean(item.reasoning),
+        reasoningExplicit: true,
+      };
+      if (nextCompat) copy.compat = nextCompat;
+      else delete copy.compat;
+      return copy;
+    });
     const nextProviderEntry: Record<string, unknown> = {
       ...current,
       providerKind: policyResult.kind,
       origin: policyResult.origin,
       name: nextMeta.label,
       api: inferredApi,
-      authHeader: (isChatCompletionsEndpoint || isResponsesEndpoint)
-        ? true
-        : (provider.authScheme ?? builtinMeta?.authScheme) === "bearer",
-      models: existingModels,
+      authHeader:
+        resolvedAuthScheme === "x_api_key"
+          ? false
+          : (hasConfiguredSecret &&
+              (resolvedAuthScheme === "bearer" || isChatCompletionsEndpoint || isResponsesEndpoint)),
+      models: updatedModels,
     };
     if (fallbackUrl) {
       nextProviderEntry.baseUrl = fallbackUrl;
@@ -583,23 +605,18 @@ export async function saveModel(model: ModelDraft): Promise<void> {
   const previous = Array.isArray(provider.models)
     ? provider.models.find((item: any) => item.id === model.modelId)
     : undefined;
-  const reasoningExplicit = model.reasoning !== undefined;
-  const reasoning = inferModelReasoningCapability(
-    model.modelId,
-    model.providerId,
-    typeof provider.api === "string" ? provider.api : undefined,
-    model.reasoning ?? previous?.reasoning,
-    reasoningExplicit,
-  );
+  const reasoning = model.reasoning !== undefined ? Boolean(model.reasoning) : Boolean(previous?.reasoning);
   const input = model.input ?? previous?.input;
   const cost = model.cost ?? previous?.cost;
   const baseUrl = typeof provider.baseUrl === "string" ? provider.baseUrl : undefined;
+  const providerApi = typeof provider.api === "string" ? provider.api : undefined;
   const compat = inferModelCompatHints(
     model.modelId,
     model.providerId,
     baseUrl,
-    model.compat ?? previous?.compat,
+    stripCrossApiCompatHints(model.compat ?? previous?.compat, providerApi),
     reasoning,
+    providerApi,
   );
   models.push({
     id: model.modelId,
@@ -607,6 +624,7 @@ export async function saveModel(model: ModelDraft): Promise<void> {
     contextWindow: model.contextWindow ?? previous?.contextWindow ?? 128000,
     maxTokens: model.maxTokens ?? previous?.maxTokens ?? 32768,
     reasoning,
+    reasoningExplicit: true,
     ...(input ? { input } : {}),
     ...(cost ? { cost } : {}),
     ...(compat ? { compat } : {}),

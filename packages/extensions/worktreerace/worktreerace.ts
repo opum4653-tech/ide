@@ -4,10 +4,38 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { product } from "@app/product";
+import { dirname, join, resolve } from "node:path";
+
+let cachedDataFolderName: string | undefined;
+
+function resolveProductDataFolderName(): string {
+  if (cachedDataFolderName) return cachedDataFolderName;
+  const starts = [typeof import.meta.dirname === "string" ? import.meta.dirname : "", process.cwd()].filter(Boolean);
+  for (const start of starts) {
+    let cur = resolve(start);
+    for (let depth = 0; depth < 8; depth++) {
+      const candidate = join(cur, "product.json");
+      if (existsSync(candidate)) {
+        try {
+          const parsed = JSON.parse(readFileSync(candidate, "utf8")) as { dataFolderName?: unknown };
+          if (typeof parsed.dataFolderName === "string" && parsed.dataFolderName.trim()) {
+            cachedDataFolderName = parsed.dataFolderName.trim();
+            return cachedDataFolderName;
+          }
+        } catch {
+          // try parent directory
+        }
+      }
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  }
+  cachedDataFolderName = ".ninsor";
+  return cachedDataFolderName;
+}
 
 export interface WorktreeBootstrapConfig {
   setupCommands: string[];
@@ -23,7 +51,7 @@ export interface PlannedWorktreeCandidate {
 
 export async function loadWorktreeBootstrapConfig(cwd: string): Promise<WorktreeBootstrapConfig> {
   const candidates = [
-    join(cwd, product.dataFolderName, "worktrees.json"),
+    join(cwd, resolveProductDataFolderName(), "worktrees.json"),
     join(cwd, ".app", "worktrees.json"),
   ];
   for (const filePath of [...new Set(candidates)]) {

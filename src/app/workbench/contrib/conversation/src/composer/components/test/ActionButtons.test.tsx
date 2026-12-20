@@ -8,10 +8,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ActionButtons } from "../ActionButtons";
+
+afterEach(() => {
+  cleanup();
+});
 
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 const ROOT = resolve(HERE, "../../../../../../../..");
@@ -39,6 +43,42 @@ describe("Composer ActionButtons & footer option styling", () => {
 
     fireEvent.click(enqueueBtn);
     expect(onEnqueue).toHaveBeenCalledWith("next prompt");
+  });
+
+  it("renders official Spinner on Send and Stop buttons only when sending or stopping", () => {
+    const { rerender } = render(
+      <ActionButtons
+        streaming={false}
+        sending={true}
+        apiReady={true}
+        text=""
+        attachmentCount={0}
+        listening={false}
+        onSend={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const sendingBtn = screen.getByTestId("composer-sending-spinner");
+    expect((sendingBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(sendingBtn.getAttribute("aria-label")).toBe("Sending");
+
+    rerender(
+      <ActionButtons
+        streaming={true}
+        stopping={true}
+        apiReady={true}
+        text=""
+        attachmentCount={0}
+        listening={false}
+        onSend={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const stopBtn = screen.getByTestId("composer-stop-button");
+    expect((stopBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(stopBtn.getAttribute("aria-label")).toBe("Stopping generation");
   });
 
   it("uses token-driven circular enqueue styling and compact footer label typography", () => {

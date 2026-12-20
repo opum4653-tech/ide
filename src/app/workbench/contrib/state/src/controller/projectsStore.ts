@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
+import debounce from "lodash/debounce";
 import type { CasdoorResourceRecord } from "@app/auth-casdoor";
 import type { BuddyExecutionRef } from "@app/collaboration-protocol";
 
@@ -219,18 +220,16 @@ function load(scope: string): ProjectMeta[] {
 
 const SAVE_DEBOUNCE_MS = 300;
 const pendingWrites = new Map<string, ProjectMeta[]>();
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 function flushPendingWrites(): void {
-  if (saveTimer !== null) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
+  scheduleDebouncedSave.cancel();
   for (const [scope, list] of pendingWrites) {
     writeNow(scope, list);
   }
   pendingWrites.clear();
 }
+
+const scheduleDebouncedSave = debounce(flushPendingWrites, SAVE_DEBOUNCE_MS);
 
 function writeNow(scope: string, list: ProjectMeta[]): void {
   if (typeof window === "undefined") return;
@@ -261,8 +260,7 @@ if (typeof window !== "undefined") {
 
 function save(scope: string, list: ProjectMeta[]) {
   pendingWrites.set(scope, list);
-  if (saveTimer !== null) clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushPendingWrites, SAVE_DEBOUNCE_MS);
+  scheduleDebouncedSave();
 }
 
 export function projectWorkspaceTagRefs(projects: ProjectMeta[], emailThreads: WorkspaceTagEmailProjection[] = []): WorkspaceTagRef[] {

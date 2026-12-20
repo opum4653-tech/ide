@@ -19,6 +19,7 @@ import {
 } from "@app/platform/electron-api";
 import { getStoredThemeName, type useTheme } from "@app/ui-theme/client";
 import { useSessionStore } from "@app/ui-state/session-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorLifecycleEvent } from "@app/auth-casdoor";
@@ -38,7 +39,6 @@ export interface UseShellListenersDeps {
   setWorkspaces: Dispatch<SetStateAction<WorkspaceInfo[]>>;
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
   setTheme: ReturnType<typeof useTheme>["setTheme"];
-  setShortcutsOpen: Dispatch<SetStateAction<boolean>>;
   setSearchOpen: Dispatch<SetStateAction<boolean>>;
   setSettingsSection: Dispatch<SetStateAction<SettingsSection>>;
   setSettingsOpen: Dispatch<SetStateAction<boolean>>;
@@ -59,7 +59,6 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
     setWorkspaces,
     setSidebarCollapsed,
     setTheme,
-    setShortcutsOpen,
     setSearchOpen,
     setSettingsSection,
     setSettingsOpen,
@@ -105,9 +104,8 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
   useEffect(() => {
     let lastBridgeToastKey: string | null = null;
     let cancelled = false;
-    const tick = () => {
+    const applyStatus = (status: { available: boolean; reason?: string; apiVersion?: number }) => {
       if (cancelled) return;
-      const status = getElectronBridgeStatus();
       if (!status.available) {
         const reason = status.reason ?? "unknown";
         if (lastBridgeToastKey !== reason) {
@@ -139,11 +137,21 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
         setToast(localize("bridge.restored", "Bridge connection restored."), { kind: "info", ttlMs: 3000, id: "p:bridge-unavailable" });
       }
     };
-    tick();
-    const timer = setInterval(tick, 3000);
+    applyStatus(getElectronBridgeStatus());
+    const eventsApi = (window as { api?: { events?: { onBridgeStatusChange?: (fn: (s: { available: boolean; lastErrorMessage: string | null }) => void) => () => void } } }).api?.events;
+    const unsubBridge = eventsApi?.onBridgeStatusChange?.((status) => {
+      if (cancelled) return;
+      applyStatus({
+        available: status.available,
+        ...(status.available ? {} : { reason: status.lastErrorMessage ?? "bridge-unavailable" }),
+      });
+    });
+    const onFocus = () => applyStatus(getElectronBridgeStatus());
+    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      unsubBridge?.();
+      window.removeEventListener("focus", onFocus);
     };
   }, [setToast]);
 
@@ -152,7 +160,10 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenSafe<CasdoorSessionView>("casdoor://auth", (event) => {
-      if (!disposed) setCasdoorSession(event.payload);
+      if (!disposed) {
+        setCasdoorSession(event.payload);
+        useLiveStatusStore.getState().bumpAuth();
+      }
     }, () => notifyBridgeUnavailable()).then((cleanup) => {
       if (disposed) cleanup?.();
       else unlisten = cleanup ?? undefined;
@@ -200,6 +211,7 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
     let unlisten: (() => void) | undefined;
     void listenSafe<{ reason?: string }>("app://providers-changed", () => {
       if (disposed) return;
+      useLiveStatusStore.getState().bumpProviders();
       void refreshModelsRef.current();
     }, () => notifyBridgeUnavailable()).then((cleanup) => {
       if (disposed) cleanup?.();
@@ -213,6 +225,42 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
 
   useEffect(() => {
     let disposed = false;
+    const unlisteners: Array<() => void> = [];
+    const sub = <T,>(channel: string, handler: (payload: T) => void) => {
+      void listenSafe<T>(channel, (ev) => {
+        if (!disposed) handler(ev.payload);
+      }, () => notifyBridgeUnavailable()).then((cleanup) => {
+        if (disposed) cleanup?.();
+        else if (cleanup) unlisteners.push(cleanup);
+      });
+    };
+    const live = useLiveStatusStore.getState;
+    sub("app://defaults-changed", () => live().bumpDefaults());
+    sub("app://agent-slot-event", () => live().bumpSlots());
+    sub<unknown>("diagnostics://incident", (payload) => live().recordIncident(payload));
+    sub<{ cwd?: string; path?: string }>("workspace://fs-changed", (payload) => live().bumpFsChange(payload?.cwd, payload?.path));
+    sub<{ cwd?: string }>("workspace://git-changed", (payload) => live().bumpGitChange(payload?.cwd));
+    sub<{ domain?: string }>("domain://changed", (payload) => {
+      const d = payload?.domain;
+      if (d === "sessions") live().bumpSessions();
+      else if (d === "plugins") live().bumpPlugins();
+      else if (d === "commands") live().bumpCommands();
+      else if (d === "memory") live().bumpMemory();
+      else if (d === "agents") live().bumpAgents();
+      else if (d === "audit") live().bumpAudit();
+      else if (d === "policy") live().bumpPolicy();
+      else if (d === "notify-channels") live().bumpNotifyChannels();
+      else if (d === "calendar") live().bumpCalendar();
+      else if (d === "browser-app") live().bumpBrowserApp();
+    });
+    return () => {
+      disposed = true;
+      for (const stop of unlisteners) stop();
+    };
+  }, [notifyBridgeUnavailable]);
+
+  useEffect(() => {
+    let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenSafe<{ reason?: string; path?: string }>("app://workspaces-changed", async (event) => {
       if (disposed) return;
@@ -221,6 +269,7 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
         if (disposed) return;
         sessionsStore.getState().setWorkspaces(ws);
         setWorkspaces(ws);
+        useLiveStatusStore.getState().bumpSessions();
         if (event.payload?.path) {
           sessionsStore.getState().setExpanded(event.payload.path, true);
         }
@@ -324,21 +373,6 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isEditable = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-      const typedIntoEditable =
-        isEditable &&
-        (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-          ? target.value.length > 0
-          : (target?.textContent?.length ?? 0) > 0);
-      if (e.key === "?" && !typedIntoEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        setShortcutsOpen((v) => !v);
-      }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key === "/") {
-        e.preventDefault();
-        setShortcutsOpen((v) => !v);
-      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
         e.preventDefault();
         setSearchOpen(true);
@@ -352,7 +386,7 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPlaceholderView, setSearchOpen, setSettingsOpen, setSettingsSection, setShortcutsOpen]);
+  }, [setPlaceholderView, setSearchOpen, setSettingsOpen, setSettingsSection]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {

@@ -9,9 +9,11 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TeamRunner } from "@app/team-team";
 import { casdoorAuth } from "../../../../casdoor/casdoorAuth";
+import { createWorkerCasdoorAuthAdapter, getWorkerMainBridge } from "../../../../agentSlot/workerBridge";
 import { getBrainController } from "../../brain";
 import { getSubagentHostRuntime } from "../../subagents/common/runtime";
 import { createTeamRunner, isTeamRunnerInstalled } from "../../subagents/orchestration/team";
+import { resolveActiveCwd } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 export interface BatchTaskSpec {
@@ -95,9 +97,10 @@ export async function executeBatchTaskDag(opts: ExecuteBatchOptions): Promise<{
   const waves = buildBatchExecutionWaves(opts.tasks);
   const controller = getBrainController();
   const results: Record<string, BatchTaskResult> = {};
+  const bridge = getWorkerMainBridge();
   const tenantId =
     opts.tenantId ??
-    casdoorAuth.status().tenantContext.activeTenantId ??
+    (bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth).status().tenantContext.activeTenantId ??
     "default";
 
   const batchAbort = new AbortController();
@@ -314,9 +317,10 @@ export function registerBatchTaskTool(pi: ExtensionAPI, baseCwd: string): void {
       const sessionId = (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
       const tenantId = (ctx as { tenantId?: string } | undefined)?.tenantId;
 
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const summary = await executeBatchTaskDag({
         tasks: rawTasks,
-        baseCwd,
+        baseCwd: activeCwd,
         sessionId,
         tenantId,
         failurePolicy,

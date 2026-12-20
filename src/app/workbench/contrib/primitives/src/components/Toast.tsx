@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Toaster, toast } from "sonner";
 import { ChevronDownIcon, CloseIcon, CopyIcon, RefreshCwIcon } from "../icons";
 import styles from "../styles/Toast.module.css";
 
@@ -29,25 +30,9 @@ function ToastCard({
   onDismiss?: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [isTruncated, setIsTruncated] = useState(false);
-  const msgRef = useRef<HTMLSpanElement | null>(null);
+  const isTruncated = entry.message.length > 56;
   const actionLabel = entry.action?.label ?? "";
   const isRefreshAction = /reconnect|refresh|retry/i.test(actionLabel);
-
-  useLayoutEffect(() => {
-    const el = msgRef.current;
-    if (!el || expanded) return;
-    const measure = () => {
-      setIsTruncated(
-        el.clientWidth > 0 ? el.scrollWidth > el.clientWidth + 1 : entry.message.length > 48,
-      );
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [entry.message, expanded]);
 
   return (
     <div
@@ -66,7 +51,6 @@ function ToastCard({
     >
       <div className={styles.header}>
         <span
-          ref={msgRef}
           className={expanded ? styles.messageExpanded : styles.message}
           title={isTruncated ? entry.message : undefined}
         >
@@ -145,4 +129,58 @@ export function Toast({
   }
   if (!message) return null;
   return <div className={styles.toast} role="status">{message}</div>;
+}
+
+export function ToastNotifications({
+  entries,
+  onDismiss,
+  enabled = true,
+}: {
+  entries: ReadonlyArray<ToastEntryLike>;
+  onDismiss: (id: string) => void;
+  enabled?: boolean;
+}) {
+  const activeIdsRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!enabled) {
+      for (const id of activeIdsRef.current) toast.dismiss(id);
+      activeIdsRef.current.clear();
+      return;
+    }
+    const currentIds = new Set(entries.map((e) => e.id));
+    for (const prevId of activeIdsRef.current) {
+      if (!currentIds.has(prevId)) toast.dismiss(prevId);
+    }
+    for (const entry of entries) {
+      toast.custom(
+        () => (
+          <ToastCard
+            entry={entry}
+            onDismiss={(id) => {
+              toast.dismiss(id);
+              onDismiss(id);
+            }}
+          />
+        ),
+        {
+          id: entry.id,
+          duration: entry.ttlMs && entry.ttlMs > 0 ? entry.ttlMs : Infinity,
+          onDismiss: () => onDismiss(entry.id),
+          onAutoClose: () => onDismiss(entry.id),
+        },
+      );
+    }
+    activeIdsRef.current = currentIds;
+  }, [enabled, entries, onDismiss]);
+
+  if (!enabled) return null;
+  return (
+    <Toaster
+      position="bottom-right"
+      visibleToasts={8}
+      gap={6}
+      offset={{ bottom: 34, right: 16 }}
+    />
+  );
 }

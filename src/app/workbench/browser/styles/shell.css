@@ -19,7 +19,7 @@
   overflow: hidden;
   --app-right-activitybar-width: 0px;
   --app-right-sidebar-width: 320px;
-  --app-chat-card-width: var(--wb-composer-max-width, 640px);
+  --app-chat-card-width: var(--wb-composer-max-width, 768px);
   --app-shell-chrome-bg: var(--wb-sidebar-bg, var(--wb-home-bg-primary));
 
   background: var(--wb-bg-primary);
@@ -130,6 +130,7 @@
 .app__right-sidebar {
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   box-sizing: border-box;
 }
 .app__right-sidebar-shell {
@@ -228,7 +229,7 @@
 .app__right-sidebar--open .app__right-sidebar-tools {
   width: 100%;
   margin-top: 0;
-  padding: 12px;
+  padding: 6px;
   align-items: stretch;
 }
 .app__right-sidebar-content {
@@ -394,31 +395,84 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.app__activitybar-icon,
+.app__activitybar-text,
+.app__activitybar-desc,
+.app__activitybar-chevron {
+  display: none;
+}
 .app__right-sidebar--open .app__activitybar-actions {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  display: flex;
+  flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: 2px;
+  padding: 0;
 }
 .app__right-sidebar--open .app__activitybar-action {
   width: 100%;
   min-width: 0;
-  min-height: 88px;
+  min-height: 44px;
   height: auto;
-  aspect-ratio: 1;
-  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius, 6px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--wb-text-medium);
+  text-align: left;
+}
+.app__right-sidebar--open .app__activitybar-icon {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--wb-border-default);
-  border-radius: 10px;
-  text-align: center;
+  flex-shrink: 0;
+  color: var(--wb-text-medium);
+}
+.app__right-sidebar--open .app__activitybar-action:hover .app__activitybar-icon,
+.app__right-sidebar--open .app__activitybar-action--active .app__activitybar-icon {
+  color: var(--wb-text-strong);
+}
+.app__right-sidebar--open .app__activitybar-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 1px;
 }
 .app__right-sidebar--open .app__activitybar-label {
   display: block;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  font-size: var(--wb-font-size-base, 13px);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--wb-text-strong);
+}
+.app__right-sidebar--open .app__activitybar-desc {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--wb-font-size-xs, 11px);
+  line-height: 1.3;
+  color: var(--wb-text-weak);
+}
+.app__right-sidebar--open .app__activitybar-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--wb-text-weak);
+  opacity: 0;
+}
+.app__right-sidebar--open .app__activitybar-action:hover .app__activitybar-chevron,
+.app__right-sidebar--open .app__activitybar-action:focus-visible .app__activitybar-chevron {
+  opacity: 1;
 }
 .app__activitybar-action:hover,
 .app__activitybar-action--active {

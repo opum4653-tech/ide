@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { withFileWriteLock } from "../fs/fileWriteQueue";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 import { cellSourceText, parseNotebookFile, resolveCellId } from "./inspect";
 
@@ -59,8 +59,8 @@ export function registerNotebookRunTools(pi: ExtensionAPI, baseCwd: string): voi
       },
       required: ["filePath", "cellId"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.filePath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.filePath);
       const cellId = String(params.cellId ?? "").trim();
       const doc = await parseNotebookFile(absPath);
       const cells = [...(doc.cells ?? [])];

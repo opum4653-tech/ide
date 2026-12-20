@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Eye, Trash2 } from "lucide-react";
+import prettyBytes from "pretty-bytes";
 import { localize } from "@app/nls";
 import { FileIcon } from "@/lib/files/fileIcons";
 import { invoke, openOne } from "@app/platform/electron-api";
@@ -175,7 +176,7 @@ export function CloudStoragePanel({ onToast }: { onToast?: (msg: string) => void
                 {e.name}
               </button>
               {!e.isDir && e.size != null && (
-                <span className="storage-panel__entry-size">{formatSize(e.size)}</span>
+                <span className="storage-panel__entry-size">{prettyBytes(e.size)}</span>
               )}
               {!e.isDir && (
                 <div className="storage-panel__entry-actions">
@@ -193,8 +194,3 @@ export function CloudStoragePanel({ onToast }: { onToast?: (msg: string) => void
   );
 }
 
-function formatSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-  return `${bytes}B`;
-}

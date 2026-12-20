@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { makeRe, minimatch } from "minimatch";
+
 export type SandboxAction = "allow" | "deny" | "ask";
 
 export interface FileRule {
@@ -44,21 +46,20 @@ export const DEFAULT_SANDBOX_RULES: SandboxRules = {
   ],
 };
 
+function normalizeSandboxPattern(pattern: string): string {
+  return pattern.replace(/\\/g, "/").replace(/%[^%/\\]+%/g, "*");
+}
+
 export function globToRegex(pattern: string): RegExp {
-   
-  let re = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-   
-  re = re.replace(/\*\*/g, "::DS::");
-   
-  re = re.replace(/\*/g, "[^/\\\\]*");
-  re = re.replace(/::DS::/g, ".*");
-   
-  re = re.replace(/%[^%/\\]+%/g, "[^/\\\\]+");
-  return new RegExp(`^${re}$`, "i");
+  const re = makeRe(normalizeSandboxPattern(pattern), { nocase: true, dot: true });
+  return re || new RegExp("^$");
 }
 
 export function matchGlob(path: string, pattern: string): boolean {
-  return globToRegex(pattern).test(path.replace(/\\/g, "/"));
+  return minimatch(path.replace(/\\/g, "/"), normalizeSandboxPattern(pattern), {
+    nocase: true,
+    dot: true,
+  });
 }
 
 export function checkFileAccess(path: string, rules: SandboxRules = DEFAULT_SANDBOX_RULES): SandboxAction {

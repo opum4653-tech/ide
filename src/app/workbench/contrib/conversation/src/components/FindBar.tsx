@@ -4,11 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  XCloseIcon,
-} from "@app/ui-primitives/icons";
+import { ChevronDown, ChevronLeft, X } from "lucide-react";
 import { matchesQuery, extractPlainText } from "@/lib/files/extractText";
 import type { ChatMessage } from "@app/ui-state/session-store";
 
@@ -120,7 +116,7 @@ export function FindBar({ messages, open, onClose, onActiveChange, onHitsChange 
         title="Previous (Shift+Enter)"
         aria-label="Previous"
       >
-        <ChevronLeftIcon size="sm" />
+        <ChevronLeft size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -130,7 +126,7 @@ export function FindBar({ messages, open, onClose, onActiveChange, onHitsChange 
         title="Next (Enter)"
         aria-label="Next"
       >
-        <ChevronDownIcon size="sm" />
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -139,7 +135,7 @@ export function FindBar({ messages, open, onClose, onActiveChange, onHitsChange 
         title="Close (Esc)"
         aria-label="Close search"
       >
-        <XCloseIcon size="sm" />
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   );

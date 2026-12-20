@@ -31,11 +31,6 @@
   ],
   "compilerOptions": {
     "noEmit": true,
-    // ES2022 made the compiler reject code that Node 24 / esbuild already run:
-    // `findLast` is ES2023 and `Promise.withResolvers` is ES2024. The old lib
-    // declaration was simply out of date — widen it rather than rewrite working
-    // code (overrides tsconfig.base.json's ES2022).
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     // NOTE: there is deliberately no `include` here. A relative `include` in an
     // extended config resolves against THIS file's directory (the repo root),
     // so `["src/**/*"]` would mean the root `src/`, not the deriving package's.
@@ -498,6 +493,7 @@
       "@app/platform/app-version": ["../src/app/workbench/contrib/platform/src/controller/appVersion.ts"],
       "@app/platform/electron-api": ["../src/app/workbench/contrib/platform/src/controller/electronApi.ts"],
       "@app/ui-state/session-store": ["../src/app/workbench/contrib/state/src/controller/sessionStore.ts"],
+      "@app/ui-state/live-status-store": ["../src/app/workbench/contrib/state/src/controller/liveStatusStore.ts"],
       "@app/core-session/lifecycle": ["../packages/core/session/src/lifecycle.ts"],
       "@app/folder-trust": ["../packages/capability/folderTrust/src/index.ts"],
       "@app/ui-contract/memory-client": ["../src/app/workbench/contrib/contract/src/controller/memoryClient.ts"],
@@ -526,7 +522,9 @@
       "@app/base/lifecycle": ["../src/app/base/common/lifecycle.ts"],
       "@app/base/layout": ["../src/app/base/common/layout.ts"],
       "@app/ui-state/project-analysis-store": ["../src/app/workbench/contrib/state/src/controller/projectAnalysisStore.ts"],
-      "@app/extensions": ["../packages/extensions/index.ts"]
+      "@app/extensions": ["../packages/extensions/index.ts"],
+      "@app/agent": ["../packages/agent/src/index.ts"],
+      "@app/agent/*": ["../packages/agent/src/*"]
             }
   }
 }

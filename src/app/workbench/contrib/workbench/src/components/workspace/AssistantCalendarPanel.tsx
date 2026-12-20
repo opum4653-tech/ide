@@ -5,6 +5,7 @@
 
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { calendarList, type CalendarEvent } from "@app/ui-contract/pi-client";
 import { assistantFacade } from "@/lib/agent/assistantFacade";
 import { Skeleton } from "@app/ui-primitives";
@@ -56,6 +57,7 @@ export function AssistantCalendarPanel({ onToast }: AssistantCalendarPanelProps)
   const [roomId, setRoomId] = useState("personal-room");
   const [description, setDescription] = useState("");
   const [allDay, setAllDay] = useState(false);
+  const calendarVersion = useLiveStatusStore((s) => s.calendarVersion);
   const weekEnd = useMemo(() => new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000), [weekStart]);
 
   const refresh = useCallback(async () => {
@@ -69,7 +71,7 @@ export function AssistantCalendarPanel({ onToast }: AssistantCalendarPanelProps)
     }
   }, [onToast, weekEnd, weekStart]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh, calendarVersion]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

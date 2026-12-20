@@ -12,21 +12,20 @@ import { recordDiagnostic } from "../../../diagnostics/flightRecorder";
 import { clampStreamingToolOutput } from "../../../session/streamingOutput";
 import { beginTraceSpan, resolveTraceContext, type BrainTraceSpanHandle } from "../brain/observability/trace";
 import { recordSessionUsageSample } from "../brain/observability/sessionMetrics";
+import { recordSessionTurnTelemetry } from "../brain/observability/turnTelemetry";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { isRetryableAssistantError, type AssistantMessage } from "@earendil-works/pi-ai";
-import { recordAgentEndOutcome, resetTurnSettleState, resolveSettledCompletion } from "./pendingContinuation";
+import { isTransientProviderErrorMessage } from "../providers/failoverPolicy";
+import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
+import {
+  consumeMessageEndText,
+  recordAgentEndOutcome,
+  recordTextEndContent,
+  resetTurnSettleState,
+  resolveSettledCompletion,
+} from "./pendingContinuation";
+import { clearActiveRetryStatus, clearTurnErrorEmitted, emitRetryStatusStart, markTurnErrorEmitted } from "./retryStatus";
+import { recordModelStreamActivity } from "./streamWatchdog";
 
-interface PendingDeltaBatch {
-  sessionId: string;
-  kind: "text_delta" | "thinking_delta";
-  blockId?: string;
-  text: string;
-  emitRendererEvent: (channel: string, payload: unknown) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-const DELTA_BATCH_MS = 24;
-const pendingDeltaBatches = new Map<string, PendingDeltaBatch>();
 const pendingFileSnapshots = new Map<string, Promise<void>>();
 const inlineThinkSplitters = new Map<string, InlineThinkStreamSplitter>();
 
@@ -38,7 +37,6 @@ function getInlineThinkSplitter(sessionId: string): InlineThinkStreamSplitter {
   }
   return splitter;
 }
-/** Open `brain.tool.*` spans keyed by toolCallId, so tool execution is attributable to the trace. */
 const activeToolSpans = new Map<string, BrainTraceSpanHandle>();
 
 /** Keep span-name cardinality bounded and free of control characters (tool names are not secrets). */
@@ -46,18 +44,8 @@ function sanitizeToolSpanName(toolName: string): string {
   return toolName.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 48) || "unknown";
 }
 
-function flushDeltaBatch(sessionId: string): void {
-  const batch = pendingDeltaBatches.get(sessionId);
-  if (!batch) return;
-  pendingDeltaBatches.delete(sessionId);
-  clearTimeout(batch.timer);
-  if (!batch.text) return;
-  const eventType = batch.kind === "thinking_delta" ? "agent_thought_chunk" : "agent_message_chunk";
-  batch.emitRendererEvent("pi://update", {
-    sessionId: batch.sessionId,
-    type: eventType,
-    content: [{ type: batch.kind, text: batch.text, ...(batch.blockId ? { id: batch.blockId } : {}) }],
-  });
+function flushDeltaBatch(_sessionId: string): void {
+  // Stream framing happens once at the MessagePort transport boundary (piStreamTransport).
 }
 
 function enqueueDeltaBatch(
@@ -67,24 +55,12 @@ function enqueueDeltaBatch(
   blockId: string | undefined,
   emitRendererEvent: (channel: string, payload: unknown) => void,
 ): void {
-  const existing = pendingDeltaBatches.get(sessionId);
-  if (existing && (existing.kind !== kind || existing.blockId !== blockId || existing.emitRendererEvent !== emitRendererEvent)) {
-    flushDeltaBatch(sessionId);
-  }
-  const active = pendingDeltaBatches.get(sessionId);
-  if (active) {
-    active.text += text;
-    return;
-  }
-  const timer = setTimeout(() => flushDeltaBatch(sessionId), DELTA_BATCH_MS);
-  timer.unref?.();
-  pendingDeltaBatches.set(sessionId, {
+  if (!text) return;
+  const eventType = kind === "thinking_delta" ? "agent_thought_chunk" : "agent_message_chunk";
+  emitRendererEvent("pi://update", {
     sessionId,
-    kind,
-    blockId,
-    text,
-    emitRendererEvent,
-    timer,
+    type: eventType,
+    content: [{ type: kind, text, ...(blockId ? { id: blockId } : {}) }],
   });
 }
 
@@ -181,18 +157,6 @@ interface PiSessionEventLike {
   [key: string]: unknown;
 }
 
-function isRetryableErrorDetail(errorMessage: string | undefined): boolean {
-  if (!errorMessage) return false;
-  if (/service\s+(?:is\s+)?(?:currently\s+)?busy|try\s+again\s+in\s+a\s+moment/i.test(errorMessage)) {
-    return true;
-  }
-  return isRetryableAssistantError({
-    role: "assistant",
-    stopReason: "error",
-    errorMessage,
-  } as AssistantMessage);
-}
-
 export function handleSessionEvent(
   deps: HandleSessionEventDeps,
   activeSession: AgentSession,
@@ -207,6 +171,8 @@ export function handleSessionEvent(
   const session = activeSession;
   const sessionEvent = { ...event, sessionId: session.sessionId };
   const rawType = event.type ?? "unknown";
+  const settledTelemetry = recordSessionTurnTelemetry(session.sessionId, event as Parameters<typeof recordSessionTurnTelemetry>[1]);
+  recordModelStreamActivity(session.sessionId, rawType, event.toolCallId);
   const subType = event.type === "message_update" ? `:${event.assistantMessageEvent?.type ?? "delta"}` : "";
   recordAgentActivity({
     sessionId: session.sessionId,
@@ -218,7 +184,7 @@ export function handleSessionEvent(
   });
 
   if (event.type === "message_end") {
-    const m = (event.message as { role?: string; api?: string; provider?: string; model?: string; stopReason?: string; errorMessage?: string; usage?: { totalTokens?: number }; content?: unknown } | undefined);
+    const m = (event.message as { role?: string; api?: string; provider?: string; model?: string; stopReason?: string; errorMessage?: string; durationMs?: number; usage?: { totalTokens?: number }; content?: unknown } | undefined);
     const contentSummary = Array.isArray(m?.content)
       ? m!.content!.map((c: { type?: string }) => c?.type ?? "?").join(",")
       : "none";
@@ -241,12 +207,14 @@ export function handleSessionEvent(
             .map((part) => part.text ?? "")
             .join("")
         : "";
-      const combinedText = stripInlineThinkBlocks(rawCombinedText);
+      const combinedText = consumeMessageEndText(session, stripInlineThinkBlocks(rawCombinedText), m.durationMs);
       inlineThinkSplitters.get(session.sessionId)?.reset();
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_message_chunk",
         content: [{ type: "message_end", ...(combinedText ? { content: combinedText } : {}) }],
+        ...(m.stopReason ? { stopReason: m.stopReason } : {}),
+        ...(m.errorMessage ? { errorMessage: m.errorMessage } : {}),
       });
     }
   } else if (event.type === "turn_end") {
@@ -257,8 +225,32 @@ export function handleSessionEvent(
       errorMessage: m?.errorMessage,
       usageTokens: m?.usage?.totalTokens,
     });
+    emitRendererEvent("pi://update", {
+      sessionId: session.sessionId,
+      type: "turn_end",
+      ...(m?.stopReason ? { stopReason: m.stopReason } : {}),
+      ...(m?.errorMessage ? { errorMessage: m.errorMessage } : {}),
+      ...(typeof m?.usage?.totalTokens === "number" ? { totalTokens: m.usage.totalTokens } : {}),
+    });
   } else if (event.type === "auto_retry_start") {
-    console.log("[app] pi auto_retry_start", { sessionId: session.sessionId });
+    flushDeltaBatch(session.sessionId);
+    const ev = event as PiSessionEventLike & {
+      attempt?: number;
+      maxAttempts?: number;
+      delayMs?: number;
+      errorMessage?: string;
+    };
+    emitRetryStatusStart(session.sessionId, emitRendererEvent, {
+      attempt: ev.attempt,
+      maxAttempts: ev.maxAttempts,
+      delayMs: ev.delayMs,
+      reason: ev.errorMessage,
+    });
+  } else if (event.type === "turn_start" || event.type === "message_start" || event.type === "auto_retry_end") {
+    clearActiveRetryStatus(session.sessionId, emitRendererEvent);
+    if (event.type === "turn_start" || event.type === "message_start") {
+      clearTurnErrorEmitted(session.sessionId);
+    }
   }
 
   if (event.type === "queue_update") {
@@ -386,9 +378,9 @@ export function handleSessionEvent(
     if (!event.isError) {
       const endedToolName = String(event.toolName ?? job?.kind ?? "");
       const details = (event as { result?: { details?: Record<string, unknown> } }).result?.details;
-      if (endedToolName === "todoList" || endedToolName === "taskSet") {
+      if (endedToolName === "taskManage") {
         const taskList = Array.isArray(details?.tasks)
-          ? (details.tasks as Array<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown }>)
+          ? (details.tasks as Array<{ id?: unknown; title?: unknown; content?: unknown; status?: unknown; blockedBy?: unknown }>)
           : null;
         if (taskList) {
           void syncSessionTasksFromTool(session.sessionId, taskList)
@@ -396,12 +388,6 @@ export function handleSessionEvent(
             .finally(() => {
               emitRendererEvent("pi://task-update", { sessionId: session.sessionId, source: endedToolName });
             });
-          const entries = taskList.map((t) => ({
-            content: String(t.title ?? t.content ?? ""),
-            status: t.status === "done" || t.status === "completed" ? "completed" : t.status === "inProgress" || t.status === "in_progress" ? "in_progress" : "pending",
-            priority: "medium" as const,
-          }));
-          emitRendererEvent("pi://update", { sessionId: session.sessionId, type: "plan", plan: { entries } });
         } else {
           emitRendererEvent("pi://task-update", { sessionId: session.sessionId, source: endedToolName });
         }
@@ -433,7 +419,14 @@ export function handleSessionEvent(
                 .filter((p) => p.includes("/") || p.includes("\\")),
             ),
           ).slice(0, 16);
-          const planFilePath = typeof details?.filePath === "string" ? details.filePath : undefined;
+          const planFilePath =
+            typeof details?.planFile === "string"
+              ? details.planFile
+              : typeof details?.planPath === "string"
+                ? details.planPath
+                : typeof details?.filePath === "string"
+                  ? details.filePath
+                  : undefined;
           emitRendererEvent("pi://update", {
             sessionId: session.sessionId,
             type: "plan_proposal",
@@ -450,6 +443,20 @@ export function handleSessionEvent(
             },
           });
         }
+      } else if (endedToolName === "submitPlan") {
+        emitRendererEvent("pi://task-update", { sessionId: session.sessionId, source: "submitPlan" });
+      }
+      if (endedToolName === "artWrite" && details && typeof details.path === "string") {
+        const artifactName = typeof details.name === "string" ? details.name : "artifact.md";
+        emitRendererEvent("pi://update", {
+          sessionId: session.sessionId,
+          type: "brain_artifact",
+          artifact: {
+            name: artifactName,
+            path: details.path,
+            sessionId: session.sessionId,
+          },
+        });
       }
     }
     if (job && /subagent|team[_-]member|agent[_-]runner/i.test(String(job.kind ?? ""))) {
@@ -487,6 +494,7 @@ export function handleSessionEvent(
       }
       flushDeltaBatch(session.sessionId);
       const cleanEndContent = stripInlineThinkBlocks(ame.content);
+      recordTextEndContent(session, cleanEndContent);
       emitRendererEvent("pi://update", {
         sessionId: session.sessionId,
         type: "agent_message_chunk",
@@ -625,9 +633,12 @@ export function handleSessionEvent(
       const errMsg = typeof ame?.errorMessage === "string"
         ? ame.errorMessage
         : (typeof ame?.message?.errorMessage === "string" ? ame.message.errorMessage : "provider error");
-      // Defer UI termination for retryable stream errors until auto_retry_end / agent_settled,
-      // so pi-coding-agent's built-in auto-retry can recover without killing the active stream.
-      if (!isRetryableErrorDetail(errMsg)) {
+      // Defer UI termination for retryable stream errors until auto_retry_end / agent_settled
+      // when auto-retry is enabled, so transient failures recover without killing the stream.
+      const shouldDeferForRetry =
+        getAgentRuntimeConfig().autoRetryOnFailure && isTransientProviderErrorMessage(errMsg);
+      if (!shouldDeferForRetry) {
+        clearActiveRetryStatus(session.sessionId, emitRendererEvent);
         emitRendererEvent("pi://update", {
           sessionId: session.sessionId,
           type: "usage_update",
@@ -677,6 +688,8 @@ export function handleSessionEvent(
           promptId: "",
           stopReason: settled.stopReason,
           errorMessage: settled.errorMessage,
+          ...(settled.durationMs !== undefined ? { durationMs: settled.durationMs } : {}),
+          ...(settledTelemetry ? { telemetry: settledTelemetry } : {}),
         });
       }
     }
@@ -736,6 +749,7 @@ export function handleSessionEvent(
 
   if (event.type === "auto_retry_end" && event.success === false) {
     const error = event.finalError;
+    markTurnErrorEmitted(session.sessionId);
     emitPluginEvent("turn/error", {
       sessionId: session.sessionId,
       kind: "error",

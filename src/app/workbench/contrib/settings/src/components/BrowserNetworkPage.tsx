@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import { Button, Modal, Select } from "@app/ui-primitives";
+import { Button, Modal, Select, Switch } from "@app/ui-primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -96,16 +96,11 @@ export function BrowserNetworkPage() {
             <div className="settings-group__desc">Prevent Agent from automatically running Browser tools</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.browserProtection}
+            <Switch
+              checked={config.browserProtection}
               aria-label="Browser Protection"
-              className={"settings-switch" + (config.browserProtection ? " settings-switch--on" : "")}
-              onClick={() => update({ browserProtection: !config.browserProtection })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ browserProtection: checked })}
+            />
           </div>
         </div>
 
@@ -115,16 +110,11 @@ export function BrowserNetworkPage() {
             <div className="settings-group__desc">Automatically open localhost development links inside the built-in Browser Tab</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={config.openLocalLinksInBrowser}
+            <Switch
+              checked={config.openLocalLinksInBrowser}
               aria-label={`Open Local Links in ${product.nameShort} Browser`}
-              className={"settings-switch" + (config.openLocalLinksInBrowser ? " settings-switch--on" : "")}
-              onClick={() => update({ openLocalLinksInBrowser: !config.openLocalLinksInBrowser })}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+              onCheckedChange={(checked) => update({ openLocalLinksInBrowser: checked })}
+            />
           </div>
         </div>
       </div>

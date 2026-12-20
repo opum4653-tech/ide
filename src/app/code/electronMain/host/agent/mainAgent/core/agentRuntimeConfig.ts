@@ -10,7 +10,7 @@ import {
   normalizeAgentRuntimeConfig,
   type AgentRuntimeConfig,
   type AgentRuntimeConfigPatch,
-} from "../../../../../../workbench/contrib/contract/src/controller/agentConfigTypes";
+} from "../../../../../../platform/agent/common/runtimeConfig";
 import { getExecutionScope, setExecutionScope } from "../../../core/executionScope";
 
 export type { AgentRuntimeConfig, AgentRuntimeConfigPatch };

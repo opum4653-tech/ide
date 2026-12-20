@@ -43,12 +43,14 @@ describe("agentRuntimeConfig & agentRuntimePolicy", () => {
     const initial = getAgentRuntimeConfig();
     expect(initial.runMode).toBe("auto_review");
     expect(initial.webSearchEnabled).toBe(true);
+    expect(initial.autoRetryOnFailure).toBe(true);
 
     const updated = updateAgentRuntimeConfig({
       chatTextSize: "large",
       submitWithCtrlEnter: true,
       runMode: "full_access",
       fileDeletionProtection: true,
+      autoRetryOnFailure: false,
       allowlists: { shell: ["npm test"], mcp: ["github"], fetch: ["docs.rs"], read: [] },
       loopBreakerMaxRepeats: 5,
     });
@@ -56,6 +58,7 @@ describe("agentRuntimeConfig & agentRuntimePolicy", () => {
     expect(updated.submitWithCtrlEnter).toBe(true);
     expect(updated.runMode).toBe("full_access");
     expect(updated.fileDeletionProtection).toBe(true);
+    expect(updated.autoRetryOnFailure).toBe(false);
     expect(updated.allowlists.shell).toEqual(["npm test"]);
     expect(updated.loopBreakerMaxRepeats).toBe(5);
 
@@ -64,6 +67,7 @@ describe("agentRuntimeConfig & agentRuntimePolicy", () => {
     expect(reloaded.chatTextSize).toBe("large");
     expect(reloaded.submitWithCtrlEnter).toBe(true);
     expect(reloaded.runMode).toBe("full_access");
+    expect(reloaded.autoRetryOnFailure).toBe(false);
     expect(reloaded.allowlists.mcp).toEqual(["github"]);
     expect(reloaded.loopBreakerMaxRepeats).toBe(5);
   });

@@ -29,6 +29,7 @@
 @import "./composer.css";
 @import "./chatShell.css";
 @import "./messages.css";
+@import "github-markdown-css/github-markdown.css";
 @import "./prose.css";
 @import "./toolCall.css";
 @import "./workPanel.css";
@@ -55,20 +56,19 @@
 
 :root {
   --app-font-size: 13px;
-  --wb-composer-radius: 14px;
+  --wb-chat-font-size: 15px;
+  --wb-chat-line-height: 1.68;
+  --wb-composer-radius: 22px;
   --wb-menu-radius: 12px;
-  --wb-composer-max-width: 640px;
+  --wb-composer-max-width: 768px;
   --app-chat-card-width: var(--wb-composer-max-width);
-  --wb-composer-font-size: var(--wb-font-size-base);
-  --wb-composer-line-height: 20px;
-  --wb-composer-input-min-height: 24px;
-  --wb-composer-input-max-height: 120px;
+  --wb-composer-font-size: var(--wb-chat-font-size);
+  --wb-composer-line-height: 1.5;
+  --wb-composer-input-min-height: 28px;
+  --wb-composer-input-max-height: 160px;
   --vscode-cornerRadius-large: var(--wb-menu-radius);
   --vscode-shadow-lg: none;
   --vscode-focusBorder: var(--wb-accent);
-  --vscode-menu-background: var(--wb-menu-bg);
-  --vscode-menu-border: var(--wb-menu-border);
-  --vscode-menu-foreground: var(--wb-menu-fg);
   --vscode-menu-selectionBackground: var(--wb-bg-hover);
   --vscode-menu-selectionForeground: var(--wb-text-strong);
   --vscode-scrollbar-shadow: none;
@@ -101,68 +101,6 @@
   --pseudo-element-display: none;
 }
 
-.global-context-menu {
-  position: fixed;
-  z-index: 10000;
-  width: 220px;
-  max-width: calc(100vw - 16px);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  padding: 4px;
-  border: 1px solid var(--wb-border-default);
-  border-radius: var(--wb-menu-radius);
-  background: var(--wb-menu-bg);
-  color: var(--wb-menu-fg);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-  -webkit-app-region: no-drag;
-}
-
-.global-context-menu button {
-  width: 100%;
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--wb-menu-fg);
-  font: inherit;
-  font-size: var(--wb-font-size-base);
-  text-align: left;
-  cursor: default;
-}
-
-.global-context-menu button:hover,
-.global-context-menu button:focus-visible {
-  outline: none;
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
-}
-
-.global-context-menu button:disabled {
-  color: var(--wb-text-disabled, var(--wb-text-soft));
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.global-context-menu kbd {
-  margin-left: auto;
-  color: var(--wb-text-medium);
-  font-family: inherit;
-  font-size: var(--wb-font-size-base);
-  font-weight: 400;
-}
-
-.global-context-menu__separator {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--wb-menu-border);
-}
-
 [role="menu"],
 [role="listbox"]:not(.tabs-list),
 [role="radiogroup"],
@@ -175,8 +113,8 @@
   box-sizing: border-box;
   border: 1px solid var(--wb-border-default);
   border-radius: var(--wb-menu-radius);
-  background-color: var(--vscode-menu-background);
-  color: var(--vscode-menu-foreground);
+  background-color: var(--vscode-menu-background, var(--wb-menu-bg));
+  color: var(--vscode-menu-foreground, var(--wb-menu-fg));
 }
 
 [role="menu"] [role^="menuitem"],
@@ -276,12 +214,10 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   border-color: var(--wb-border-default);
 }
 
-/* Single source of truth for elevated container and settings surfaces (chat-panel cards remain borderless). */
+/* Single source of truth for elevated container and settings surfaces (assistant prose and right-sidebar tool rows remain borderless). */
 .wb-composer,
 .composer-suggestion-menu,
-.msg__bubble,
-.msg--user .msg__bubble,
-.msg--assistant .msg__bubble,
+.msg--user .msg__user-card,
 .markdown-body pre,
 .settings-modal,
 .models-settings-panel__card,
@@ -294,38 +230,38 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .pd-collaboration__form,
 .pd-collaboration__list,
 .startup-cursor__card,
-.app__activitybar-action,
-.wb-composer,
 .error-boundary {
   background: var(--wb-card-bg);
 }
 
 .wb-composer,
 .startup-cursor__card,
-.app__activitybar-action,
 .models-settings-panel__card,
 .models-settings-panel__empty,
 .settings-section__body,
 .settings-section__card,
 .settings-card,
 .project-card2,
-.pd-task-item,
-.msg--user .msg__bubble {
+.pd-task-item {
   border: var(--wb-card-border);
-  border-radius: var(--wb-composer-radius);
+  border-radius: var(--wb-menu-radius);
   box-shadow: var(--wb-card-shadow);
+}
+
+.wb-composer {
+  border-radius: var(--wb-composer-radius);
+}
+
+.msg--user .msg__user-card {
+  border: none;
+  border-radius: 20px;
+  box-shadow: none;
 }
 
 .wb-composer:focus-within,
 .startup-cursor__card:hover,
-.app__activitybar-action:hover,
 .project-card2:hover {
   box-shadow: var(--wb-card-shadow-hover);
-}
-
-.msg--assistant .msg__bubble {
-  padding: var(--wb-spacing-3, 8px) var(--wb-spacing-4, 12px);
-  border-radius: var(--wb-composer-radius);
 }
 
 /* Single source of truth for all menu/dropdown corner radii matching the composer card. */
@@ -334,7 +270,6 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .titlebar__menu-dropdown,
 .model-selector__menu,
 .workspace-picker__menu,
-.global-context-menu,
 [role="menu"] {
   border-radius: var(--wb-menu-radius);
 }
@@ -432,10 +367,16 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   --window-border-color: var(--wb-border-default);
   --md-blockquote-border: var(--wb-border-default);
 
-  --wb-accent: var(--wb-bg-pill-active);
-  --wb-brand: var(--wb-bg-pill-active);
-  --wb-brand-primary: var(--wb-bg-pill-active);
-  --wb-text-brand: var(--wb-text-strong);
+  --wb-accent: var(--wb-color-text-brand-default);
+  --wb-brand: var(--wb-color-text-brand-default);
+  --wb-brand-primary: var(--wb-color-text-brand-default);
+  --wb-text-brand: var(--wb-color-text-brand-default);
+  --wb-link: var(--wb-color-text-link-default);
+  --wb-link-hover: var(--wb-color-text-link-hover);
+  --wb-mention-fg: var(--wb-link);
+  --wb-mention-bg: color-mix(in srgb, var(--wb-link) 12%, transparent);
+  --wb-mention-bg-hover: color-mix(in srgb, var(--wb-link) 18%, transparent);
+  --wb-accent-purple: #7c3aed;
   --wb-accent-soft: var(--wb-bg-hover);
   --wb-accent-fg: var(--wb-pill-active-fg);
   --wb-text-on-primary: var(--wb-pill-active-fg);
@@ -446,7 +387,7 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   --wb-control-selected-bg-hover: var(--wb-bg-pill-active-hover);
   --wb-control-selected-fg: var(--wb-pill-active-fg);
 
-  --wb-menu-bg: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  --wb-menu-bg: var(--vscode-menu-background, var(--vscode-editorWidget-background, var(--vscode-sideBar-background)));
   --wb-menu-fg: var(--vscode-menu-foreground, var(--vscode-foreground));
   --wb-menu-border: var(--wb-border-default);
   --wb-icon-primary: var(--vscode-icon-foreground);
@@ -492,21 +433,6 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   --app-color-success: var(--vscode-editorGutter-addedBackground);
 }
 
-@keyframes ob-fade-in-up {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0,   0); }
-}
-
-@keyframes ob-scale-in {
-  from { opacity: 0; transform: scale(0.94); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-@keyframes ob-slide-in-right {
-  from { opacity: 0; transform: translate3d(16px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0,    0, 0); }
-}
-
 @keyframes ob-tab-indicator-slide {
   from { transform: scaleX(0.7); opacity: 0.5; }
   to   { transform: scaleX(1);   opacity: 1; }
@@ -532,6 +458,12 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 
 .ob-motion-scale-in {
   opacity: 0;
+}
+
+[data-theme="dark"],
+body[data-theme="dark"],
+.dark {
+  --wb-accent-purple: #a78bfa;
 }
 
 .ob-motion-slide-in-right {

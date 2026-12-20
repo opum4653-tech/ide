@@ -13,8 +13,12 @@ import { QuestionInlineCard } from "../../components/QuestionInlineCard";
 import { QueuedMessages } from "../../composer/components/QueuedMessages";
 import { Composer, type ComposerProps } from "../../components/Composer";
 import { FileChangesComposerBar } from "../../parts/FileChangesComposerBar";
+import { GoalStatusBanner } from "../../parts/GoalStatusBanner";
+import { BtwSideCard } from "../../parts/BtwSideCard";
+import { SecretRequestCard } from "../../parts/SecretRequestCard";
+import { EventSignalCard } from "../../parts/EventSignalCard";
 import { PlanProposalCard } from "../../parts/PlanProposalCard";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage, UserContentPart } from "@app/ui-state/session-store";
 
 export type ChatViewFooterProps = {
   sessionId: string | null;
@@ -32,6 +36,7 @@ export type ChatViewFooterProps = {
 
   composerFallback?: ReactNode;
   onSend: (text: string) => void;
+  onSendContent?: (content: UserContentPart[]) => void | Promise<void>;
   messages?: readonly ChatMessage[];
   onRewound?: () => void;
   onOpenFileChanges?: () => void;
@@ -61,8 +66,12 @@ export function ChatViewFooter(props: ChatViewFooterProps) {
   return (
     <div className="chatview__footer">
       {!mountedInCard && <PermissionInlineCard sessionId={props.sessionId} />}
+      <SecretRequestCard sessionId={props.sessionId} onToast={props.onToast} />
       <QuestionInlineCard sessionId={props.sessionId} />
       <PlanProposalCard sessionId={props.sessionId} />
+      <GoalStatusBanner sessionId={props.sessionId} onStopGoal={() => props.onSend("/goal stop")} />
+      <BtwSideCard sessionId={props.sessionId} />
+      <EventSignalCard sessionId={props.sessionId} />
       <ConversationApprovals
         sessionId={props.sessionId ?? undefined}
         pendingCount={props.pendingApprovalCount}
@@ -95,7 +104,16 @@ export function ChatViewFooter(props: ChatViewFooterProps) {
       </div>
       <PiReloadFailureBanner />
       {props.sessionId && !props.readOnlySubagent && (
-        <QueuedMessages sessionId={props.sessionId} onSendNow={props.onSend} />
+        <QueuedMessages
+          sessionId={props.sessionId}
+          onSendNow={(text, content) => {
+            if (content && content.length > 0 && props.onSendContent) {
+              void props.onSendContent(content);
+              return;
+            }
+            props.onSend(text);
+          }}
+        />
       )}
       {props.sessionId && props.messages && (
         <FileChangesComposerBar

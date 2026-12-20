@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
+import { formatDistanceToNowStrict } from "date-fns";
 import { localize } from "@app/nls";
 import { invoke, openOne } from "@app/platform/electron-api";
 import { Skeleton } from "@app/ui-primitives";
@@ -259,14 +260,8 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
 
 function formatRelativeTime(ts: number): string {
   const diff = Date.now() - ts;
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return localize("time.justNow", "just now");
-  const min = Math.floor(sec / 60);
-  if (min < 60) return localize("time.minutesAgo", "{0}m ago", min);
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return localize("time.hoursAgo", "{0}h ago", hr);
-  const day = Math.floor(hr / 24);
-  if (day === 1) return localize("time.yesterday", "yesterday");
-  if (day < 30) return localize("time.daysAgo", "{0}d ago", day);
-  return new Date(ts).toLocaleDateString();
+  if (diff >= 0 && diff < 60_000) return localize("time.justNow", "just now");
+  const days = Math.floor(diff / 86_400_000);
+  if (days >= 30) return new Date(ts).toLocaleDateString();
+  return formatDistanceToNowStrict(ts, { addSuffix: true });
 }

@@ -144,13 +144,13 @@ async function revealInFolder(resolved: string): Promise<void> {
 	await openWithOS(target)
 }
 
-export class FsLocal extends AppService {
-	static provide = "fsLocal" as const
+type FsLocalEventEmitter = (
+	event: "fs-local/written" | "fs-local/exported",
+	payload: { path: string; bytes: number },
+) => void
 
-	constructor(ctx: Context) {
-		super(ctx, "fsLocal")
-		ctx.effect(() => () => this.ctx.emit("fs-local/cleanup", {}))
-	}
+export class FsLocalCore {
+	constructor(private readonly emitEvent?: FsLocalEventEmitter) {}
 
 	async openUrl(url: string): Promise<void> {
 		const trimmed = url.trim()
@@ -225,7 +225,7 @@ export class FsLocal extends AppService {
 		const parent = path.dirname(safe)
 		if (parent && !(await fs.stat(parent, { throwIfNoEntry: false }))) await fs.mkdir(parent, { recursive: true })
 		await atomicWrite(safe, content)
-		this.ctx.emit("fs-local/written", { path: safe, bytes: content.length })
+		this.emitEvent?.("fs-local/written", { path: safe, bytes: content.length })
 		return safe
 	}
 
@@ -234,7 +234,7 @@ export class FsLocal extends AppService {
 		const parent = path.dirname(p)
 		if (parent && !(await fs.stat(parent, { throwIfNoEntry: false }))) await fs.mkdir(parent, { recursive: true })
 		await atomicWrite(p, content)
-		this.ctx.emit("fs-local/exported", { path: p })
+		this.emitEvent?.("fs-local/exported", { path: p, bytes: content.length })
 		return p
 	}
 
@@ -282,6 +282,45 @@ export class FsLocal extends AppService {
 	}
 }
 
+export class FsLocal extends AppService {
+	static provide = "fsLocal" as const
+	private readonly core: FsLocalCore
+
+	constructor(ctx: Context) {
+		super(ctx, "fsLocal")
+		this.core = new FsLocalCore((event, payload) => {
+			if (event === "fs-local/written") {
+				this.ctx.emit("fs-local/written", payload)
+			} else {
+				this.ctx.emit("fs-local/exported", { path: payload.path })
+			}
+		})
+		ctx.effect(() => () => this.ctx.emit("fs-local/cleanup", {}))
+	}
+
+	openUrl(url: string): Promise<void> { return this.core.openUrl(url) }
+	openPath(p: string, cwd?: string | null): Promise<void> { return this.core.openPath(p, cwd) }
+	reveal(p: string, cwd?: string | null): Promise<void> { return this.core.reveal(p, cwd) }
+	stat(p: string, cwd?: string | null): Promise<PathStat> { return this.core.stat(p, cwd) }
+	readTextFile(p: string, cwd?: string | null, maxBytes?: number): Promise<string> {
+		return this.core.readTextFile(p, cwd, maxBytes)
+	}
+	readFileBase64(p: string, cwd?: string | null, maxBytes?: number): Promise<string> {
+		return this.core.readFileBase64(p, cwd, maxBytes)
+	}
+	writeTextFile(p: string, content: string, workspaceRoot: string): Promise<string> {
+		return this.core.writeTextFile(p, content, workspaceRoot)
+	}
+	exportTextFile(p: string, content: string): Promise<string> { return this.core.exportTextFile(p, content) }
+	listDir(p: string, cwd?: string | null, maxEntries?: number): Promise<DirEntry[]> {
+		return this.core.listDir(p, cwd, maxEntries)
+	}
+	makeDirectory(p: string, workspaceRoot: string): Promise<string> {
+		return this.core.makeDirectory(p, workspaceRoot)
+	}
+	browseDirectory(p: string, cwd?: string | null): Promise<void> { return this.core.browseDirectory(p, cwd) }
+}
+
 declare module "@app/cordis" {
 	interface Context {
 		fsLocal: FsLocal
@@ -294,6 +333,13 @@ declare module "@app/cordis" {
 }
 
 let _serviceRef: FsLocal | null = null
+let _standaloneRef: FsLocalCore | null = null
+
+function activeFsService(): FsLocal | FsLocalCore {
+	if (_serviceRef) return _serviceRef
+	if (!_standaloneRef) _standaloneRef = new FsLocalCore()
+	return _standaloneRef
+}
 
 export function mountFsLocal(ctx: Context): FsLocal {
 	const svc = new FsLocal(ctx)
@@ -302,19 +348,19 @@ export function mountFsLocal(ctx: Context): FsLocal {
 }
 
 export const shellFsHandlers = {
-	openUrl: (url: string) => _serviceRef!.openUrl(url),
-	openPath: (p: string, cwd?: string | null) => _serviceRef!.openPath(p, cwd),
-	reveal: (p: string, cwd?: string | null) => _serviceRef!.reveal(p, cwd),
-	stat: (p: string, cwd?: string | null) => _serviceRef!.stat(p, cwd),
+	openUrl: (url: string) => activeFsService().openUrl(url),
+	openPath: (p: string, cwd?: string | null) => activeFsService().openPath(p, cwd),
+	reveal: (p: string, cwd?: string | null) => activeFsService().reveal(p, cwd),
+	stat: (p: string, cwd?: string | null) => activeFsService().stat(p, cwd),
 	readTextFile: (p: string, cwd?: string | null, maxBytes?: number) =>
-		_serviceRef!.readTextFile(p, cwd, maxBytes),
+		activeFsService().readTextFile(p, cwd, maxBytes),
 	readFileBase64: (p: string, cwd?: string | null, maxBytes?: number) =>
-		_serviceRef!.readFileBase64(p, cwd, maxBytes),
+		activeFsService().readFileBase64(p, cwd, maxBytes),
 	writeTextFile: (p: string, content: string, workspaceRoot: string) =>
-		_serviceRef!.writeTextFile(p, content, workspaceRoot),
-	exportTextFile: (p: string, content: string) => _serviceRef!.exportTextFile(p, content),
+		activeFsService().writeTextFile(p, content, workspaceRoot),
+	exportTextFile: (p: string, content: string) => activeFsService().exportTextFile(p, content),
 	listDir: (p: string, cwd?: string | null, maxEntries?: number) =>
-		_serviceRef!.listDir(p, cwd, maxEntries),
-	makeDirectory: (p: string, workspaceRoot: string) => _serviceRef!.makeDirectory(p, workspaceRoot),
-	browseDirectory: (p: string, cwd?: string | null) => _serviceRef!.browseDirectory(p, cwd),
+		activeFsService().listDir(p, cwd, maxEntries),
+	makeDirectory: (p: string, workspaceRoot: string) => activeFsService().makeDirectory(p, workspaceRoot),
+	browseDirectory: (p: string, cwd?: string | null) => activeFsService().browseDirectory(p, cwd),
 }

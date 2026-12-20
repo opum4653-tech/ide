@@ -6,10 +6,13 @@
 import type { BrainProcessor, ProcessInputArgs } from "./processorTypes";
 
 const READONLY_QUERY_RE =
-  /^\s*(what\s+is|what\s+are|where\s+is|how\s+does|how\s+do|explain|describe|show\s+me|list|status|summarize|tell\s+me|check\s+status|why\s+did|why\s+does|koto|ki\s+holo|deken|bujhao)\b/i;
+  /^\s*(what\s+is|what\s+are|where\s+is|how\s+does|how\s+do|explain|describe|show\s+me|list|status|summarize|summarise|review|audit|analyze|analyse|inspect|check|trace|tell\s+me|check\s+status|why\s+did|why\s+does|koto|ki\s+holo|deken|dekho|bujhao)\b/i;
 
 const WRITE_OR_BUILD_INTENT_RE =
   /\b(build|create|make|add|implement|refactor|redesign|rewrite|migrate|upgrade|fix|change|modify|update|integrate|convert|split|extract|setup|configure|design|banao|koro|koren|add\s*koren|fix\s*koren|banan)\b/i;
+
+const IMPERATIVE_WRITE_PREFIX_RE =
+  /^\s*(please\s+)?(build|create|make|add|implement|refactor|redesign|rewrite|migrate|upgrade|fix|change|modify|update|integrate|convert|split|extract|setup|configure|design)\b/i;
 
 const CONCRETE_ANCHOR_RE =
   /([a-z0-9_-]+\.(ts|tsx|js|jsx|mjs|cjs|py|php|go|rs|java|css|scss|html|json|md|yml|yaml|sql)\b|`[^`]+`|[a-z0-9_]+\/[a-z0-9_]+|:\d+|\bline\s+\d+\b|\b[a-z]+[A-Z][A-Za-z0-9]{2,}\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]+\b|\b[a-z]+_[a-z]+\b|\b(?:IPC|RPC|SQLite|GraphQL|OAuth|JWT|MCP|PTY|LSP|AST|DAG|WASM|ONNX|gRPC|SSE|Error|TypeError|ReferenceError|SyntaxError|ENOENT|SQLITE_|TS\d{3,5})\b)/;
@@ -35,8 +38,8 @@ export function assessPromptClarityAndImpact(prompt: string): PromptClarityAsses
   const reasons: string[] = [];
   const hasConcreteAnchor = CONCRETE_ANCHOR_RE.test(trimmed);
   const hasLineStructure = trimmed.includes("\n") || /\d+\.\s+\S/.test(trimmed);
-  const isReadonlyQuestion = READONLY_QUERY_RE.test(trimmed) && !WRITE_OR_BUILD_INTENT_RE.test(trimmed);
-  const hasWriteIntent = WRITE_OR_BUILD_INTENT_RE.test(trimmed);
+  const isReadonlyQuestion = READONLY_QUERY_RE.test(trimmed) && !IMPERATIVE_WRITE_PREFIX_RE.test(trimmed);
+  const hasWriteIntent = !isReadonlyQuestion && WRITE_OR_BUILD_INTENT_RE.test(trimmed);
 
   // Ambiguity trigger: write/design request that lacks concrete targets, file anchors, errors, or structured steps
   const needsClarification =
@@ -82,13 +85,8 @@ export function createClarifierAndImpactGateProcessor(): BrainProcessor {
           transient: true,
           tagName: "clarificationAdvised",
           cacheKey: `clarify:${args.runId}`,
-          contents: [
-            "The request asks to create, change, or fix behavior without concrete target files, symbols, or acceptance criteria.",
-            "Before editing files or guessing requirements:",
-            "1. Inspect top-level context minimally if needed (`ls`, `workspace_repomap`, or `taskCheck`).",
-            "2. If key design/behavior/scope choices remain ambiguous, call `askQuestions` with 2-4 crisp multiple-choice questions and wait for the user's answer before writing code.",
-            "3. Only proceed straight to implementation once requirements and target files are unambiguous.",
-          ].join("\n"),
+          contents:
+            "Requirements lack concrete target paths. Inspect top-level context minimally (`ls`, `workspace_repomap`), then call `askQuestions` if ambiguity remains before editing.",
         });
       }
 
@@ -99,12 +97,8 @@ export function createClarifierAndImpactGateProcessor(): BrainProcessor {
           transient: true,
           tagName: "impactAnalysisRequired",
           cacheKey: `impact:${args.runId}`,
-          contents: [
-            "This task involves architectural refactoring, shared contracts, schemas, or multi-file changes.",
-            "Mandatory Pre-Edit Impact Analysis:",
-            "1. Map callers, dependents, exported types, IPC/API contracts, and schema references using `impactAnalysis`, `astRefs`, `astCalls`, `astDef`, `workspace_repomap`, or `codebaseSearch` before modifying any file.",
-            "2. Break complex changes into a dependency-ordered DAG via `taskWrite` (or `submitPlan` when in plan mode) noting impacted downstream modules and verification checks.",
-          ].join("\n"),
+          contents:
+            "Multi-file or contract change: map callers/dependents first (`impactAnalysis`, `astRefs`, `workspace_repomap`), then execute cleanly.",
         });
       }
 

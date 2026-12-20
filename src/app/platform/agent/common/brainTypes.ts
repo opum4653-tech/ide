@@ -51,6 +51,10 @@ export interface BrainWorkingMemory {
   projectOverview?: string;
   activeFocus?: string;
   editedFiles: string[];
+  exploredFiles?: string[];
+  discoveries?: string[];
+  decisions?: string[];
+  completedWork?: string[];
   recentVerifications: Array<{
     tool: string;
     target?: string;

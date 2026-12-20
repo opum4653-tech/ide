@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { invoke } from "@app/platform/electron-api";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useSessionStore } from "@app/ui-state/session-store";
 
 export interface GitStatusEntry {
    
@@ -35,6 +37,9 @@ export function useGitStatus(cwd: string | undefined, enabled: boolean): UseGitS
   const [status, setStatus] = useState<GitStatusState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const gitVersion = useLiveStatusStore((s) => s.gitVersion);
+  const fsVersion = useLiveStatusStore((s) => s.fsVersion);
+  const artifactVersion = useSessionStore((s) => s.artifactVersion);
 
   const reload = useCallback(async () => {
     if (!enabled || !cwd) return;
@@ -52,7 +57,7 @@ export function useGitStatus(cwd: string | undefined, enabled: boolean): UseGitS
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, gitVersion, fsVersion, artifactVersion]);
 
   return { status, loading, error, reload };
 }

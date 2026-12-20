@@ -3,18 +3,24 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, useCallback, useSyncExternalStore } from "react";
-import { shallow } from "zustand/shallow";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { X } from "lucide-react";
 import {
   ChatViewBannerStack,
   type ExtensionUi,
 } from "../chatview/components/ChatViewBannerStack";
 import { ChatViewScrollStage } from "../chatview/components/ChatViewScrollStage";
 import { ChatViewFooter } from "../chatview/components/ChatViewFooter";
+import { ChatViewToolCards } from "../chatview/components/ChatViewToolCards";
 import { useChatViewPauseYield } from "../chatview/controller/useChatViewPauseYield";
 import { useChatViewStreaming } from "../chatview/controller/useChatViewStreaming";
 import { useChatViewRetry } from "../chatview/controller/useChatViewRetry";
 import { useChatViewRewind } from "../chatview/controller/useChatViewRewind";
+import { useTrustStatus } from "../chatview/controller/useTrustStatus";
+import { useThinkingLevel } from "../chatview/controller/useThinkingLevel";
+import { useSidePanelState } from "../chatview/controller/useSidePanelState";
+import { useSessionArtifacts } from "../chatview/controller/useSessionArtifacts";
+import { useChatViewSession, messagesEqual } from "../chatview/controller/useChatViewSession";
 import { useChatViewTimeline } from "../chatview/components/useChatViewTimeline";
 import { useChatViewRevision } from "../chatview/controller/useChatViewRevision";
 import { ChatViewEmptyState } from "../chatview/components/ChatViewEmptyState";
@@ -22,45 +28,22 @@ import {
   useChatViewGlobalShortcuts,
   useChatViewShortcuts,
 } from "../chatview/controller/useChatViewShortcuts";
-import { useSessionStore, type ChatMessage, type ToolCallView } from "@app/ui-state/session-store";
+import { useSessionStore, type ChatMessage } from "@app/ui-state/session-store";
 import { Skeleton, Spinner } from "@app/ui-primitives";
-import { useSessionsStore } from "@/stores/sessionsStore";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
-import {
-  agentsDefaultsGet,
-  agentsDefaultsSave,
-  onDefaultsChanged,
-  onThinkingLevelUpdate,
-  piListSessions,
-  piSetThinkingLevel,
-  sessionFork,
-  tasksListForSession,
-  useAgentRuntimeConfig,
-} from "@app/ui-contract/pi-client";
+import { useAgentRuntimeConfig, type WorkspaceInfo } from "@app/ui-contract/pi-client";
 import { playStatusChime } from "../composer/controller/chimes";
 import { useT } from "@app/ui-locale/client";
-import { FileTreeView } from "@app/ui-workbench";
-import { confirm, invoke } from "@app/platform/electron-api";
-import {
-  collectSessionArtifacts,
-  findToolCall,
-  type SessionArtifact,
-} from "@/lib/agent/sessionArtifacts";
-import { MessageItem } from "./MessageItem";
-import { Composer } from "./Composer";
 import type { ComposerProps } from "./Composer";
-import { ConversationBody } from "./conversationSlots";
-import { ConversationViewOutlet } from "./conversationView";
 import { PlanPanel } from "../parts/PlanPanel";
 import { SessionTasksPanel } from "../parts/SessionTasksPanel";
 import { useRowPanelNav } from "../chatview/controller/useRowPanelNav";
 import { TerminalPanel } from "../chatview/components/TerminalPanel";
 import { useChatShortcuts } from "../chatview/controller/useChatShortcuts";
-import { ToolSidePanel, type ToolSidePanelMode } from "./ToolSidePanel";
+import { ToolSidePanel } from "./ToolSidePanel";
 import { FindBar } from "./FindBar";
 import { useSlotComponents } from "@app/ui-runtime/client";
 import { SubagentPanel } from "@app/ui-collaboration";
-import { useMessageQueueStore } from "@/stores/messageQueueStore";
 import {
   VirtualizedMessageList,
   shouldUseVirtualList,
@@ -70,39 +53,14 @@ import type { TimelineNode } from "@/lib/ui/timelineUtils";
 import { useSubagentStore } from "@app/ui-state/subagent-store";
 import { useQuestionStore } from "@app/ui-state/question-store";
 import { usePermissionStore } from "@app/ui-state/permission-store";
-import { useCanvasStore } from "@app/ui-state/canvas-store";
+import type { ModelOption } from "@app/ui-workbench";
+import type { AgentEntry } from "@app/shared-types";
 
-import type { ModelOption, ThinkingLevel } from "@app/ui-workbench";
-import type { AgentEntry, SessionTask } from "@app/shared-types";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
-import { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
-import type { DeepSeekSessionListSnapshot } from "@app/renderer-host";
+export { messagesEqual };
 
 const CanvasPanel = lazy(() =>
   import("../canvas/components/CanvasPanel").then((m) => ({ default: m.CanvasPanel })),
 );
-
-const EMPTY_RENDERER_SESSION_SNAPSHOT: DeepSeekSessionListSnapshot = {
-  items: [],
-  byId: {},
-  current: undefined,
-  state: "idle",
-  phase: "pending",
-  subagentsByParent: {},
-  jobsBySession: {},
-  currentAddress: undefined,
-  subagentBreadcrumb: [],
-  error: undefined,
-};
-
-export function messagesEqual(a: ChatMessage[], b: ChatMessage[]): boolean {
-  if (a === b) return true;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
 
 export function ChatView({
   sessionId: propSessionId,
@@ -175,59 +133,36 @@ export function ChatView({
   onOpenSettings?: () => void;
 }) {
 
-  const storeSessionId = useSessionStore((s) => s.sessionId);
-  const sessionId = propSessionId !== undefined ? propSessionId : storeSessionId;
-  const isForeground = sessionId === storeSessionId;
-
-  const messages = useSessionStore(
-    (s) =>
-      isForeground
-        ? s.messages
-        : sessionId
-          ? s.sessionSlices[sessionId]?.messages ?? []
-          : [],
-    messagesEqual,
-  );
-  const streaming = useSessionStore((s) =>
-    isForeground
-      ? s.streaming
-      : sessionId
-        ? s.sessionSlices[sessionId]?.streaming ?? false
-        : false,
-  );
-  const streamingMessageId = useSessionStore((s) =>
-    isForeground
-      ? s.streamingMessageId
-      : sessionId
-        ? s.sessionSlices[sessionId]?.streamingMessageId ?? null
-        : null,
-  );
-  const error = useSessionStore((s) =>
-    isForeground
-      ? s.error
-      : sessionId
-        ? s.sessionSlices[sessionId]?.error ?? null
-        : null,
-  );
-  const historyLoading = useSessionStore((s) =>
-    isForeground
-      ? s.historyLoading
-      : sessionId
-        ? s.sessionSlices[sessionId]?.historyLoading ?? false
-        : false,
-  );
-  const plan = useSessionStore((s) =>
-    isForeground
-      ? s.plan
-      : sessionId
-        ? s.sessionSlices[sessionId]?.plan ?? null
-        : null,
-  );
-  const artifactVersion = useSessionStore((s) => s.artifactVersion);
-  const taskVersion = useSessionStore((s) => s.taskVersion);
+  const {
+    sessionId,
+    isForeground,
+    messages,
+    streaming,
+    streamingMessageId,
+    error,
+    historyLoading,
+    plan,
+    artifactVersion,
+    sessionRecord,
+    readOnlySubagent,
+    draft,
+    activeExpertName,
+    activeExpertAvatar,
+    switchingWorkspace,
+    handleComposerWorkspaceChange,
+    handleForkRequest,
+    handleComposerEnqueue,
+    handleComposerDraftChange,
+  } = useChatViewSession({
+    propSessionId,
+    cwd,
+    onSelectWorkspace,
+    onForked,
+    onToast,
+  });
 
   const [planMode, setPlanMode] = useState(false);
-   
+
   useEffect(() => {
     if (!isForeground) return;
     const w = window as Window & { __appSetPlanMode?: (v: boolean) => void };
@@ -236,52 +171,7 @@ export function ChatView({
       delete w.__appSetPlanMode;
     };
   }, [isForeground]);
-  const [piSubagentMode, setPiSubagentMode] = useState<"one-shot" | "continuable" | undefined>();
-  const rendererRuntime = getRendererPluginRuntime();
-  const rendererSessionSnapshot = useSyncExternalStore(
-    (listener) => {
-      const service = rendererRuntime.context.get("sessions") as {
-        list?: { subscribe?: (callback: () => void) => () => void };
-      } | undefined;
-      return service?.list?.subscribe?.(listener) ?? (() => undefined);
-    },
-    () => {
-      const service = rendererRuntime.context.get("sessions") as {
-        list?: { getSnapshot?: () => DeepSeekSessionListSnapshot };
-      } | undefined;
-      return service?.list?.getSnapshot?.() ?? EMPTY_RENDERER_SESSION_SNAPSHOT;
-    },
-    () => EMPTY_RENDERER_SESSION_SNAPSHOT,
-  );
-  const sessionRecord = sessionId ? rendererSessionSnapshot.byId[sessionId] : undefined;
-  useEffect(() => {
 
-    setPiSubagentMode(undefined);
-    if (!sessionId || sessionId.startsWith("__pending_")) {
-
-      return;
-    }
-    let disposed = false;
-    const effectiveCwd = (cwd ?? "").trim();
-    if (!effectiveCwd) return;
-    void piListSessions(effectiveCwd).then((items) => {
-      if (!disposed) setPiSubagentMode(items.find((item) => item.sessionId === sessionId)?.subagentMode);
-    }).catch(() => {
-      if (!disposed) setPiSubagentMode(undefined);
-    });
-    return () => { disposed = true; };
-  }, [cwd, sessionId]);
-  const oneShotCatalogEntry = sessionId
-    ? Object.values(rendererSessionSnapshot.subagentsByParent).some((catalog) =>
-        catalog.entries.some((entry) => entry.kind === "child" && entry.id === sessionId && entry.mode === "one-shot"),
-      )
-    : false;
-  const readOnlySubagent = piSubagentMode === "one-shot"
-    || sessionRecord?.subagentMode === "one-shot"
-    || oneShotCatalogEntry
-    || (rendererSessionSnapshot.currentAddress?.childSessionId === sessionId
-      && rendererSessionSnapshot.currentAddress.mode === "one-shot");
-   
   const [findOpen, setFindOpen] = useState(false);
   const [findHits, setFindHits] = useState<string[]>([]);
   const [findCurrent, setFindCurrent] = useState<string | null>(null);
@@ -290,60 +180,8 @@ export function ChatView({
    
   const [terminalOpen, setTerminalOpen] = useState(false);
 
-  const [cwdTrusted, setCwdTrusted] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setCwdTrusted(false);
-    if (!cwd) return;
+  useTrustStatus(cwd);
 
-    const query = () =>
-      invoke("folder-trust:is-trusted", cwd)
-        .then((trusted) => {
-          if (!cancelled) setCwdTrusted(Boolean(trusted));
-          return Boolean(trusted);
-        })
-        .catch(() => false);
-    let timer: ReturnType<typeof setInterval> | null = null;
-    void query().then((trusted) => {
-      if (!trusted && !cancelled) timer = setInterval(() => void query(), 5_000);
-    });
-    const onTrustChanged = () => {
-      void query();
-    };
-    window.addEventListener("app:folder-trust-changed", onTrustChanged);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("app:folder-trust-changed", onTrustChanged);
-      if (timer) clearInterval(timer);
-    };
-  }, [cwd]);
-
-  interface SnapshotArtifactEntry {
-    path: string;
-    name: string;
-    revisions: number;
-    tools: string[];
-    lastTouchedAt: number;
-  }
-  const [snapshotArtifacts, setSnapshotArtifacts] = useState<SnapshotArtifactEntry[]>([]);
-  const prevArtifactSessionRef = useRef<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    if (prevArtifactSessionRef.current !== sessionId) {
-      prevArtifactSessionRef.current = sessionId;
-      setSnapshotArtifacts([]);
-    }
-    if (!sessionId) return;
-    void invoke<{ artifacts?: SnapshotArtifactEntry[] }>("artifacts:index", { sessionId })
-      .then((result) => {
-        if (!cancelled) setSnapshotArtifacts(Array.isArray(result?.artifacts) ? result.artifacts : []);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, artifactVersion]);
-   
   const [subagentsOpen, setSubagentsOpen] = useState(false);
 
   const [SubagentPanelImpl] = useSlotComponents("placeholder.subagent");
@@ -377,6 +215,8 @@ export function ChatView({
     unreadCount,
     setUnreadCount,
     pinnedRef,
+    stickScrollRef,
+    stickContentRef,
     handleJumpToBottom,
   } = useChatViewStreaming({
     streaming,
@@ -385,53 +225,10 @@ export function ChatView({
     messages,
   });
 
-  const setDraft = useSessionsStore((s) => s.setDraft);
-  const draft = useSessionsStore((s) =>
-    sessionId ? s.drafts[sessionId] ?? "" : ""
-  );
-
-  const { activeExpertName, activeExpertAvatar } = useSessionsStore(
-    (s) => {
-      if (!sessionId) return { activeExpertName: undefined, activeExpertAvatar: undefined };
-      const entry =
-        s.independent.find((x) => x.sessionId === sessionId) ??
-        Object.values(s.workspaceSessions).flat().find((x) => x.sessionId === sessionId);
-      return {
-        activeExpertName: entry?.expertName,
-        activeExpertAvatar: entry?.expertAvatar,
-      };
-    },
-    shallow,
-  );
-  const [sessionTasks, setSessionTasks] = useState<SessionTask[]>([]);
-
-  useEffect(() => {
-    if (!sessionId) {
-      setSessionTasks([]);
-      return;
-    }
-    let cancelled = false;
-    tasksListForSession(sessionId)
-      .then((tasks) => {
-        if (!cancelled) setSessionTasks(tasks);
-      })
-      .catch(() => {
-        if (!cancelled) setSessionTasks([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, taskVersion]);
   const terminalDockTitle = useT("chat.terminal.dockTitle", { name: cwd ? cwd.split("/").pop() || cwd : "" });
   const terminalCloseLabel = useT("chat.terminal.close");
 
-  const {
-    retrying,
-    handleRetry,
-    handleRetryLast,
-    handleRetryRef,
-    messagesRef,
-  } = useChatViewRetry({
+  const { retrying, handleRetry, handleContinueError, handleRetryLast, handleRetryRef, messagesRef } = useChatViewRetry({
     sessionId,
     streaming,
     readOnlySubagent,
@@ -483,129 +280,41 @@ export function ChatView({
     onToast,
   });
 
-  const handleForkRequest = useCallback(async () => {
-    if (!sessionId || streaming || readOnlySubagent) return;
-    const ok = await confirm("Fork conversation from here?", {
-      tone: "warning",
-      description: "Creates a new branch; original conversation is preserved.",
-    });
-    if (!ok) return;
-    try {
-      const newId = await sessionFork(sessionId, cwd);
-      onToast?.(`Forked to new session ${newId.slice(0, 8)}`);
-      onForked?.(newId);
-    } catch (e) {
-      onToast?.(`Fork failed: ${String(e).replace(/^Error:\s*/, "")}`);
-    }
-  }, [sessionId, streaming, readOnlySubagent, cwd, onToast, onForked]);
-
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [panelMode, setPanelMode] = useState<ToolSidePanelMode>("tool");
   const [planOpen, setPlanOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [fileTreeOpen, setFileTreeOpen] = useState(false);
-  const [activeTool, setActiveTool] = useState<ToolCallView | null>(null);
-  const [previewPath, setPreviewPath] = useState<string | null>(null);
-  const canvasOpen = useCanvasStore((s) => s.open);
-  const canvasTabs = useCanvasStore((s) => s.tabs);
-  const closeCanvas = useCanvasStore((s) => s.close);
-  const openCanvasTab = useCanvasStore((s) => s.openTab);
-  useEffect(() => {
-    if (canvasOpen) setPanelOpen(false);
-  }, [canvasOpen]);
-   
-  useEffect(() => {
-    if (panelOpen) closeCanvas();
-  }, [panelOpen]);
 
-  const handleToggleCanvas = useCallback(() => {
-    if (useCanvasStore.getState().open) {
-      useCanvasStore.getState().close();
-      return;
-    }
-    const state = useCanvasStore.getState();
-    const last = state.tabs[state.tabs.length - 1];
-    if (last) {
-      state.openTab(last);
-      return;
-    }
-    openCanvasTab({
-      canvasId: `canvas-${sessionId ?? "draft"}`,
-      kind: "markdown",
-      title: "New Canvas",
-      content: "",
-    });
-  }, [openCanvasTab, sessionId]);
+  const {
+    panelOpen,
+    setPanelOpen,
+    panelMode,
+    setPanelMode,
+    activeTool,
+    previewPath,
+    setPreviewPath,
+    canvasOpen,
+    closeCanvas,
+    handleToggleCanvas,
+    handleOpenTool,
+    handleSelectArtifact,
+    handleOpenArtifacts,
+    findToolCallStable,
+    handleClosePanel,
+  } = useSidePanelState({ sessionId, messages, messagesRef });
 
-  const [switchingWorkspace, setSwitchingWorkspace] = useState<string | null>(null);
+  const artifacts = useSessionArtifacts({
+    sessionId,
+    messages,
+    messagesRef,
+    artifactVersion,
+  });
 
-  const handleComposerWorkspaceChange = useCallback(
-    (next: string) => {
+  const questionPendingCount = useQuestionStore((s) => (sessionId ? (s.queues[sessionId]?.length ?? 0) : 0));
+  const permissionPendingCount = usePermissionStore((s) => (sessionId ? (s.queues[sessionId]?.length ?? 0) : 0));
+  const pendingApprovalCount = questionPendingCount + permissionPendingCount;
 
-      setSwitchingWorkspace(next);
-      if (!onSelectWorkspace) return;
-      Promise.resolve(onSelectWorkspace(next))
-        .catch(() => {
-           
-        })
-        .finally(() => setSwitchingWorkspace(null));
-    },
-    [onSelectWorkspace],
-  );
-
-  const artifactFingerprint = useMemo(() => {
-    let lastToolKey = "";
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i];
-      if (m.role !== "assistant") continue;
-      for (let j = m.parts.length - 1; j >= 0; j--) {
-        const p = m.parts[j];
-        if (p.kind === "tool_call") {
-          lastToolKey = `${m.parts.length}:${p.toolCall.toolCallId}:${p.toolCall.status}`;
-          break;
-        }
-      }
-      if (lastToolKey) break;
-    }
-    return `${messages.length}|${lastToolKey}`;
-  }, [messages]);
-  const artifacts = useMemo(() => {
-    const transcriptArtifacts = collectSessionArtifacts(messages);
-
-    const seen = new Set(transcriptArtifacts.map((a) => a.path.replace(/\\/g, "/").toLowerCase()));
-    const fromSnapshots = snapshotArtifacts
-      .filter((entry) => !seen.has(entry.path.replace(/\\/g, "/").toLowerCase()))
-      .map((entry) => ({
-        id: `snapshot:${entry.path}`,
-        path: entry.path,
-        kind: "file",
-        title: entry.name,
-        toolCallId: "",
-        status: "completed" as const,
-      }));
-    return [...transcriptArtifacts, ...fromSnapshots];
-  }, [artifactFingerprint, messages, snapshotArtifacts]);
-
-  const questionQueues = useQuestionStore((s) => s.queues);
-  const permissionQueues = usePermissionStore((s) => s.queues);
-  const pendingApprovalCount =
-    (sessionId ? (questionQueues[sessionId]?.length ?? 0) : 0) +
-    (sessionId ? (permissionQueues[sessionId]?.length ?? 0) : 0);
-   
   const blockedOnApproval = pendingApprovalCount > 0;
-
-  useEffect(() => {
-    if (!activeTool) return;
-    const fresh = findToolCall(messages, activeTool.toolCallId);
-    if (fresh && fresh !== activeTool) setActiveTool(fresh);
-  }, [messages, activeTool]);
-
-  useEffect(() => {
-    setPanelOpen(false);
-    setActiveTool(null);
-    setPreviewPath(null);
-  }, [sessionId]);
 
   const liveSubagentCount = useSubagentStore((s) =>
     sessionId ? s.getForSession(sessionId).filter((a) => a.status === "running").length : 0,
@@ -613,69 +322,6 @@ export function ChatView({
   useEffect(() => {
     if (liveSubagentCount > 0) setSubagentsOpen(true);
   }, [liveSubagentCount]);
-
-  const handleOpenTool = useCallback((tc: ToolCallView) => {
-    setActiveTool(tc);
-    setPreviewPath(null);
-    setPanelMode("tool");
-    setPanelOpen(true);
-  }, []);
-
-  const handleSelectArtifact = useCallback((a: SessionArtifact) => {
-    setPreviewPath(a.path);
-    setPanelMode("preview");
-    setPanelOpen(true);
-  }, []);
-
-  const handleOpenArtifacts = useCallback(() => {
-    setPanelMode("artifacts");
-    setPanelOpen(true);
-  }, []);
-
-  useEffect(() => {
-    const onOpenFile = (event: Event) => {
-      const filePath = (event as CustomEvent<{ path?: string }>).detail?.path;
-      if (!filePath) return;
-      setPreviewPath(filePath);
-      setPanelMode("preview");
-      setPanelOpen(true);
-    };
-    window.addEventListener("app:open-file", onOpenFile);
-    return () => window.removeEventListener("app:open-file", onOpenFile);
-  }, []);
-
-  const findToolCallStable = useCallback(
-    (id: string) => findToolCall(messagesRef.current, id),
-    [sessionId],
-  );
-
-  const handleClosePanel = useCallback(() => {
-    setPanelOpen(false);
-  }, []);
-
-  const handleComposerEnqueue = useCallback(
-    (
-      text: string,
-      content?: Array<
-        | { type: "text"; text: string }
-        | { type: "image"; mediaType: string; data: string; name?: string }
-        | { type: "file"; mediaType: string; data: string; name?: string }
-      >,
-    ) => {
-      if (!sessionId) return;
-      useMessageQueueStore.getState().enqueue(sessionId, text, content);
-      onToast?.("Added to message queue");
-    },
-    [sessionId, onToast],
-  );
-
-  const handleComposerDraftChange = useCallback(
-    (text: string) => {
-      if (!sessionId) return;
-      setDraft(sessionId, text);
-    },
-    [sessionId, setDraft],
-  );
 
   const markdownConfig = useMemo(
     () =>
@@ -696,78 +342,9 @@ export function ChatView({
     if (wasStreaming && !streaming) {
       playStatusChime("resultArrives", runtimeCfg);
     }
-  }, [streaming, messages, runtimeCfg]);
+  }, [streaming, runtimeCfg]);
 
-  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>(() => {
-    try {
-      const saved = window.localStorage.getItem("app.thinkingLevel");
-      if (saved === "off" || saved === "minimal" || saved === "low" || saved === "medium" || saved === "high" || saved === "xhigh") {
-        return saved;
-      }
-    } catch {}
-    return "medium";
-  });
-  useEffect(() => {
-    let active = true;
-    void agentsDefaultsGet()
-      .then((defaults) => {
-        if (active && defaults.defaultThinkingLevel) {
-          setThinkingLevel(defaults.defaultThinkingLevel);
-          try { window.localStorage.setItem("app.thinkingLevel", defaults.defaultThinkingLevel); } catch {}
-        }
-      })
-      .catch(() => undefined);
-    let unlisten: (() => void) | undefined;
-    let unlistenThinking: (() => void) | undefined;
-    void onDefaultsChanged((defaults) => {
-      if (active && defaults.defaultThinkingLevel) {
-        setThinkingLevel(defaults.defaultThinkingLevel);
-      }
-    }).then((fn) => { unlisten = fn; }).catch(() => undefined);
-    void onThinkingLevelUpdate((payload) => {
-      if (!active || !payload?.level) return;
-      if (payload.sessionId && sessionId && payload.sessionId !== sessionId) return;
-      setThinkingLevel(payload.level);
-      try { window.localStorage.setItem("app.thinkingLevel", payload.level); } catch {}
-    }).then((fn) => { unlistenThinking = fn; }).catch(() => undefined);
-    return () => {
-      active = false;
-      unlisten?.();
-      unlistenThinking?.();
-    };
-  }, [sessionId]);
-  const handleThinkingChange = useCallback(
-    (next: ThinkingLevel) => {
-      const prev = thinkingLevel;
-      setThinkingLevel(next);
-      try {
-        window.localStorage.setItem("app.thinkingLevel", next);
-      } catch {}
-      if (!sessionId) {
-        void agentsDefaultsGet()
-          .then((current) => agentsDefaultsSave({ ...current, defaultThinkingLevel: next }))
-          .catch(() => undefined);
-        return;
-      }
-      void piSetThinkingLevel(sessionId, next)
-        .then((res) => {
-          const applied = res?.level ?? next;
-          setThinkingLevel(applied);
-          try { window.localStorage.setItem("app.thinkingLevel", applied); } catch {}
-          void agentsDefaultsGet()
-            .then((current) => agentsDefaultsSave({ ...current, defaultThinkingLevel: applied }))
-            .catch(() => undefined);
-          if (applied !== next) {
-            onToast?.(`Active model supports reasoning effort "${applied}" (clamped from "${next}")`);
-          }
-        })
-        .catch(() => {
-          setThinkingLevel(prev);
-          onToast?.("Failed to toggle reasoning effort");
-        });
-    },
-    [sessionId, thinkingLevel, onToast],
-  );
+  const { thinkingLevel, handleThinkingChange } = useThinkingLevel(sessionId, onToast);
 
   const editComposerProps = useMemo(
     () => ({
@@ -830,6 +407,7 @@ export function ChatView({
     handleEditAssistantMessage,
     handleResendAfterAssistantEdit,
     handleRetry,
+    handleContinueError,
     onOpenSettings,
     turnStartRef,
     findOpen,
@@ -966,8 +544,6 @@ export function ChatView({
           onPlanExit={() => { }}
           onToast={onToast}
         />
-        {null}
-        {null}
         <FindBar
           messages={messages}
           open={findOpen}
@@ -981,81 +557,35 @@ export function ChatView({
         />
         <ChatViewScrollStage
           scrollRef={scrollRef}
+          stickScrollRef={stickScrollRef}
+          stickContentRef={stickContentRef}
           sessionTitle={sessionRecord?.title}
           readOnlySubagent={readOnlySubagent}
           fileChangesOpen={fileChangesOpen}
           subagentsOpen={subagentsOpen}
           teamsOpen={teamsOpen}
           extraToolCards={
-            <>
-              {planOpen && (
-                <section className="chatview__tool-card" aria-label="Plan">
-                  <header className="chatview__tool-card-head">
-                    <span className="chatview__tool-card-title">Plan</span>
-                    <button type="button" className="chatview__tool-card-close" aria-label="Close Plan" onClick={() => setPlanOpen(false)}>✕</button>
-                  </header>
-                  <div className="chatview__tool-card-body">
-                    <PlanPanel sessionId={sessionId ?? undefined} onSend={onSend} onToast={onToast} />
-                  </div>
-                </section>
-              )}
-              {tasksOpen && (
-                <section className="chatview__tool-card" aria-label="Tasks">
-                  <header className="chatview__tool-card-head">
-                    <span className="chatview__tool-card-title">Tasks</span>
-                    <button type="button" className="chatview__tool-card-close" aria-label="Close Tasks" onClick={() => setTasksOpen(false)}>✕</button>
-                  </header>
-                  <div className="chatview__tool-card-body">
-                    <SessionTasksPanel sessionId={sessionId ?? undefined} onToast={onToast} />
-                  </div>
-                </section>
-              )}
-              {fileTreeOpen && cwd && (
-                <section className="chatview__tool-card" aria-label="Files">
-                  <header className="chatview__tool-card-head">
-                    <span className="chatview__tool-card-title">Files</span>
-                    <button type="button" className="chatview__tool-card-close" aria-label="Close Files" onClick={() => setFileTreeOpen(false)}>✕</button>
-                  </header>
-                  <div className="chatview__tool-card-body chatview__tool-card-body--tall">
-                    <FileTreeView
-                      rootPath={cwd}
-                      onFileSelect={(p) => {
-                        setPreviewPath(p);
-                        setPanelMode("preview");
-                        setPanelOpen(true);
-                      }}
-                    />
-                  </div>
-                </section>
-              )}
-              {artifactsOpen && (
-                <section className="chatview__tool-card" aria-label="Artifacts">
-                  <header className="chatview__tool-card-head">
-                    <span className="chatview__tool-card-title">Artifacts ({artifacts.length})</span>
-                    <button type="button" className="chatview__tool-card-close" aria-label="Close Artifacts" onClick={() => setArtifactsOpen(false)}>✕</button>
-                  </header>
-                  <div className="chatview__tool-card-body">
-                    {artifacts.length === 0 ? (
-                      <div className="chatview__tool-card-empty">No artifacts in this session</div>
-                    ) : (
-                      <ul className="chatview__artifact-card-list">
-                        {artifacts.map((art) => (
-                          <li key={art.path}>
-                            <button
-                              type="button"
-                              className="chatview__artifact-card-item"
-                              onClick={() => handleSelectArtifact(art)}
-                            >
-                              {art.path.replace(/\\/g, "/").split("/").pop() || art.path}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </section>
-              )}
-            </>
+            <ChatViewToolCards
+              sessionId={sessionId}
+              cwd={cwd}
+              planOpen={planOpen}
+              onClosePlan={() => setPlanOpen(false)}
+              tasksOpen={tasksOpen}
+              onCloseTasks={() => setTasksOpen(false)}
+              fileTreeOpen={fileTreeOpen}
+              onCloseFileTree={() => setFileTreeOpen(false)}
+              onSelectFile={(p) => {
+                setPreviewPath(p);
+                setPanelMode("preview");
+                setPanelOpen(true);
+              }}
+              artifactsOpen={artifactsOpen}
+              onCloseArtifacts={() => setArtifactsOpen(false)}
+              artifacts={artifacts}
+              onSelectArtifact={handleSelectArtifact}
+              onSend={onSend}
+              onToast={onToast}
+            />
           }
           timeline={timeline}
           renderNode={renderTimelineNode}
@@ -1078,7 +608,10 @@ export function ChatView({
                 <Spinner size={24} label="Loading conversation" />
               </div>
             ) : (
-              <ChatViewEmptyState />
+              <ChatViewEmptyState
+                cwd={cwd}
+                onSelectPrompt={readOnlySubagent ? undefined : onSend}
+              />
             )
           }
           timelineList={
@@ -1115,7 +648,7 @@ export function ChatView({
                 aria-label={terminalCloseLabel}
                 onClick={() => setTerminalOpen(false)}
               >
-                ✕
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
             <TerminalPanel cwd={cwd} />
@@ -1133,6 +666,7 @@ export function ChatView({
           blockedOnApproval={blockedOnApproval}
           composerProps={composerProps}
           onSend={onSend}
+          onSendContent={onSendContent}
           messages={messages}
           onRewound={onRewound}
           onOpenFileChanges={(focusPath?: string) => {
@@ -1149,7 +683,7 @@ export function ChatView({
       </div>
 
       <ToolSidePanel
-        open={panelOpen && rightSidebarVisible}
+        open={panelOpen}
         mode={panelMode}
         toolCall={activeTool}
         artifacts={artifacts}

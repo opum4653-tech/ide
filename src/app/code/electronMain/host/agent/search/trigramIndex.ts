@@ -54,6 +54,7 @@ import {
   verifyCandidatesOnDisk,
   type ShardCatalogDescriptor,
 } from "./trigramQuery";
+import { isSensitiveOrBinaryRelPath } from "./ripgrepAdapter";
 import type { GrepMatchLine, IndexCoverage, TrigramSearchOptions } from "./types";
 
 const execFileAsync = promisify(execFile);
@@ -71,6 +72,8 @@ export interface TrigramCatalogDocument {
   generation: number;
   totalDocs: number;
   shards: ShardCatalogDescriptor[];
+  liveOnlyFiles?: string[];
+  skippedUnindexableCount?: number;
 }
 
 export interface TrigramSearchMetrics {
@@ -104,6 +107,7 @@ export class ShardedTrigramIndex {
   private readonly shardTombstones = new Map<number, Set<number>>();
   private readonly dirtyOverlay = new Set<string>();
   private readonly deletedPaths = new Set<string>();
+  private readonly liveOnlyFiles = new Set<string>();
 
   private activeManifest: CompactRootManifest | null = null;
   private shards: ShardCatalogDescriptor[] = [];
@@ -313,6 +317,11 @@ export class ShardedTrigramIndex {
         for (const [k, v] of nextTombstones) this.shardTombstones.set(k, v);
         this.generation = manifest.generation;
         this.totalIndexedDocs = totalDocs;
+        this.skippedUnindexableCount = catalog.skippedUnindexableCount ?? 0;
+        this.liveOnlyFiles.clear();
+        for (const rel of catalog.liveOnlyFiles ?? []) {
+          this.liveOnlyFiles.add(rel);
+        }
         this.headRevision = manifest.headRevision;
         this.nextShardId = maxId + 1;
 
@@ -445,10 +454,14 @@ export class ShardedTrigramIndex {
     let totalDocsInGen = 0;
     let shardsBuilt = 0;
     let skipped = isFreshBuild ? 0 : this.skippedUnindexableCount;
+    const nextLiveOnlyFiles = new Set<string>(isFreshBuild ? [] : this.liveOnlyFiles);
 
     if (!isFreshBuild && hasChanges) {
       const oldGenDir = this.getActiveGenerationDir();
       const invalidated = new Set<string>([...this.dirtyOverlay, ...this.deletedPaths]);
+      for (const rel of invalidated) {
+        nextLiveOnlyFiles.delete(rel);
+      }
       for (const oldDesc of this.shards) {
         if (this.disposed || options.signal?.aborted) break;
         const oldFiles = shardFilesForId(oldGenDir, oldDesc.shardId);
@@ -495,6 +508,9 @@ export class ShardedTrigramIndex {
       });
       totalIndexed += res.indexedCount;
       skipped += res.skippedCount;
+      for (const rel of res.liveOnlyRelPaths) {
+        nextLiveOnlyFiles.add(rel);
+      }
       if (res.lastPressure) this.lastPressureSnapshot = res.lastPressure;
       if (res.descriptor) {
         nextShardSeq += 1;
@@ -537,6 +553,8 @@ export class ShardedTrigramIndex {
       generation: nextGen,
       totalDocs: totalDocsInGen,
       shards: nextDescriptors,
+      ...(nextLiveOnlyFiles.size > 0 ? { liveOnlyFiles: [...nextLiveOnlyFiles] } : {}),
+      ...(skipped > 0 ? { skippedUnindexableCount: skipped } : {}),
     };
     const catWrite = await atomicWriteWithFsync(join(nextGenDir, catalogFile), JSON.stringify(catalogDoc));
     await stageSqliteGeneration(driver, this.rootKey, nextGen, "staged_verified", catWrite.sha256, totalDocsInGen).catch(
@@ -574,6 +592,10 @@ export class ShardedTrigramIndex {
     this.generation = nextGen;
     this.totalIndexedDocs = totalDocsInGen;
     this.skippedUnindexableCount = skipped;
+    this.liveOnlyFiles.clear();
+    for (const rel of nextLiveOnlyFiles) {
+      this.liveOnlyFiles.add(rel);
+    }
     this.nextShardId = nextShardSeq;
     this.headRevision = headRev;
 
@@ -710,6 +732,21 @@ export class ShardedTrigramIndex {
       if (!this.deletedPaths.has(rel) && pathAllowed(rel)) {
         candidateRelSet.add(rel);
         dirtySearched += 1;
+      }
+    }
+
+    // Include live-only large text files (>512KB up to 4MB, e.g. bundled JS) that were skipped from trigram shards.
+    if (this.liveOnlyFiles.size > 0) {
+      const shieldSensitive = getAgentRuntimeConfig().autoShieldSensitiveFiles;
+      for (const rel of this.liveOnlyFiles) {
+        if (
+          !this.deletedPaths.has(rel) &&
+          !this.dirtyOverlay.has(rel) &&
+          !isSensitiveOrBinaryRelPath(rel, shieldSensitive) &&
+          pathAllowed(rel)
+        ) {
+          candidateRelSet.add(rel);
+        }
       }
     }
 

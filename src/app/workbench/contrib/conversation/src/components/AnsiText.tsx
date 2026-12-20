@@ -3,27 +3,18 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Fragment } from "react";
-import { ansiStyleToCss, parseAnsi } from "../lib/ansi";
+import type { ComponentType } from "react";
+import AnsiImport from "ansi-to-react";
+
+type AnsiComponent = ComponentType<{ children?: string }>;
+
+// ansi-to-react@6 ships CommonJS with `exports.__esModule = true; exports.default = Ansi`.
+// Under esbuild/Vite `__toESM(..., 1)`, default import can resolve to `{ default: Ansi }`.
+const Ansi: AnsiComponent =
+  typeof AnsiImport === "function"
+    ? AnsiImport
+    : (AnsiImport as unknown as { default: AnsiComponent }).default;
 
 export function AnsiText({ text }: { text: string }): JSX.Element {
-  const segments = parseAnsi(text);
-   
-  if (segments.length === 1 && Object.keys(segments[0].style).length === 0) {
-    return <>{segments[0].text}</>;
-  }
-  return (
-    <>
-      {segments.map((seg, i) => {
-        const css = ansiStyleToCss(seg.style);
-        return Object.keys(css).length === 0 ? (
-          <Fragment key={i}>{seg.text}</Fragment>
-        ) : (
-          <span key={i} style={css}>
-            {seg.text}
-          </span>
-        );
-      })}
-    </>
-  );
+  return <Ansi>{text}</Ansi>;
 }

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app } from "electron";
+import { resolveUserDataDir } from "../agentSlot/workerBridge";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -39,7 +39,7 @@ export class BuddyIdentityStore {
   private writeChain: Promise<void> = Promise.resolve();
 
   constructor(filePath?: string) {
-    this.filePath = filePath ?? join(app.getPath("userData"), "identity", STORE_FILENAME);
+    this.filePath = filePath ?? join(resolveUserDataDir() ?? ".", "identity", STORE_FILENAME);
   }
 
   fileLocation(): string {

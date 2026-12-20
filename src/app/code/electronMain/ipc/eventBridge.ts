@@ -11,8 +11,11 @@ import { buildToolDiffContents } from "../host/agent/sessions/diffBuilder";
 import { getCachedToolBeforeSnapshots } from "../host/agent/sessions/rewindSnapshot";
 import { clampStreamingToolOutput } from "../session/streamingOutput";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { slotManager } from "../agentSlot/slotManager";
 import { dispatchTypedRpc } from "./typedRpc";
 import { recordValue, requiredString } from "./validation";
+import { bindDomainEventWindow } from "./domainEvents";
+import { createWorkspaceWatcher } from "../workspace/workspaceWatcher";
 
 const TERMINAL_TOOL_NAME_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command)$/i;
 
@@ -76,6 +79,8 @@ function extractToolResultText(value: unknown): string {
 }
 
 export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null): void {
+	bindDomainEventWindow(getWindow);
+	const workspaceWatcher = createWorkspaceWatcher(getWindow);
 	const pendingServerRequests = new Map<string, { method: string; timer?: ReturnType<typeof setTimeout> }>();
 	void import("../collaboration/collaborationRuntime").then(({ collaborationRuntime }) => {
 		collaborationRuntime.onUpdate((update) => {
@@ -100,7 +105,15 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 		pendingServerRequests.set(rpcId, { method, timer });
 		sendSafe(win, "dsh://rpc", { type: "server-request", rpcId, method, payload });
 	};
-	const piStream = createPiStreamTransport();
+	const piStream = createPiStreamTransport({
+		onPostError: (events) => {
+			const win = getWindow();
+			if (!win || win.isDestroyed()) return;
+			for (const payload of events) {
+				sendSafe(win, "pi://update", payload);
+			}
+		},
+	});
 	ipcMain.handle("agent:stream-port", (event) => {
 		if (!event.senderFrame || event.senderFrame !== getWindow()?.webContents.mainFrame) {
 			throw new Error("pi stream port is only available to the main frame");
@@ -171,24 +184,32 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 		}
 	});
 
-	void (async () => {
-		await ensureAgentHostLoaded();
-		const activeToolMeta = new Map<string, { toolName: string; args: unknown; startedAt: number }>();
-		agentHost.onEvent((event: any) => {
+	let agentHostListenersBound = false;
+	const bindActiveBuiltinHostListeners = () => {
+		if (agentHostListenersBound) return;
+		agentHostListenersBound = true;
+		void (async () => {
+			await ensureAgentHostLoaded();
+			const activeToolMeta = new Map<string, { toolName: string; args: unknown; startedAt: number }>();
+		const unsubHostEvent = agentHost.onEvent((event: any) => {
 			const win = getWindow();
 			if (!win || win.isDestroyed()) return;
 			const sessionId = (event as { sessionId?: string }).sessionId ?? agentHost.getSession()?.sessionId ?? "";
-			emitServerRequest("session.event", event, "event");
-			win.webContents.send("app://agent-event", event);
+			const emitPiUpdate = (payloadToSend: unknown) => {
+				if (piStream.isAttached()) {
+					piStream.publish(payloadToSend);
+				} else {
+					sendSafe(win, "pi://update", payloadToSend);
+				}
+			};
+			sendSafe(win, "app://agent-event", event);
 			const payload = event as unknown as Record<string, any>;
 			if (payload.type === "tool_execution_start") {
 				const startToolName = String(payload.toolName ?? "");
 				if (startToolName === "setFocus") {
 					const rawFocus = (payload.args as { focus?: unknown } | undefined)?.focus;
 					if (typeof rawFocus === "string" && rawFocus.trim()) {
-						const focusUpdate = { sessionId, type: "focus_update", focus: rawFocus.trim() };
-						sendSafe(win, "pi://update", focusUpdate);
-						piStream.publish(focusUpdate);
+						emitPiUpdate({ sessionId, type: "focus_update", focus: rawFocus.trim() });
 					}
 					return;
 				}
@@ -196,19 +217,15 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				if (typeof payload.toolCallId === "string") {
 					activeToolMeta.set(payload.toolCallId, { toolName: startToolName, args: payload.args, startedAt });
 				}
-				const update = { sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [], startedAt };
-				sendSafe(win, "pi://update", update);
-				piStream.publish(update);
+				emitPiUpdate({ sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [], startedAt });
 			}
 			if (payload.type === "tool_execution_update") {
-				const update = {
+				emitPiUpdate({
 					sessionId,
 					type: "tool_call_update",
 					toolCallId: payload.toolCallId,
 					update: { partial: true, partialResult: clampStreamingToolOutput(payload.partialResult) },
-				};
-				sendSafe(win, "pi://update", update);
-				piStream.publish(update);
+				});
 			}
 			if (payload.type === "tool_execution_end") {
 				const meta = typeof payload.toolCallId === "string" ? activeToolMeta.get(payload.toolCallId) : undefined;
@@ -221,9 +238,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				if (toolName === "setFocus") {
 					const focusText = typeof details.focus === "string" ? details.focus.trim() : "";
 					if (focusText) {
-						const focusUpdate = { sessionId, type: "focus_update", focus: focusText };
-						sendSafe(win, "pi://update", focusUpdate);
-						piStream.publish(focusUpdate);
+						emitPiUpdate({ sessionId, type: "focus_update", focus: focusText });
 					}
 					return;
 				}
@@ -267,6 +282,24 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				if (typeof details.securityReason === "string" && details.securityReason.trim()) {
 					metaUpdate.securityReason = details.securityReason;
 				}
+				const lineRangeDetail =
+					details.lineRange && typeof details.lineRange === "object" && !Array.isArray(details.lineRange)
+						? (details.lineRange as { startLine?: unknown; endLine?: unknown })
+						: undefined;
+				if (
+					typeof lineRangeDetail?.startLine === "number" &&
+					Number.isFinite(lineRangeDetail.startLine) &&
+					lineRangeDetail.startLine >= 1
+				) {
+					metaUpdate.lineRange = {
+						startLine: Math.floor(lineRangeDetail.startLine),
+						...(typeof lineRangeDetail.endLine === "number" &&
+						Number.isFinite(lineRangeDetail.endLine) &&
+						lineRangeDetail.endLine >= lineRangeDetail.startLine
+							? { endLine: Math.floor(lineRangeDetail.endLine) }
+							: {}),
+					};
+				}
 				const completedAt = typeof details.completedAt === "number" && Number.isFinite(details.completedAt)
 					? details.completedAt
 					: Date.now();
@@ -292,19 +325,19 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 					...(durationMs !== undefined ? { durationMs } : {}),
 					...(Object.keys(metaUpdate).length > 0 ? { update: metaUpdate } : {}),
 				};
-				sendSafe(win, "pi://update", update);
-				piStream.publish(update);
+				emitPiUpdate(update);
 			}
 		});
-		agentHost.onPluginEvent((event: any) => {
+		const unsubPluginEvent = agentHost.onPluginEvent((event: any) => {
 			const win = getWindow();
 			if (!win || win.isDestroyed()) return;
 			const payload = event.payload;
+			const activeCwd = agentHost.getCwd();
+			if (activeCwd) workspaceWatcher.watch(activeCwd);
 			const requestId = payload && typeof payload === "object" && typeof (payload as { requestId?: unknown }).requestId === "string"
 				? (payload as { requestId: string }).requestId : undefined;
 			if (event.type === "session/permission") emitServerRequest("session.permission", payload, "permission", requestId);
 			else if (event.type === "session/question") emitServerRequest("session.question", payload, "question", requestId);
-			emitServerRequest("plugin.event", event, "plugin-event");
 			sendSafe(win, "app://plugin-event", event);
 		});
 		const winForNativeEvents = getWindow();
@@ -333,15 +366,33 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 			}
 			const win = getWindow();
 			if (channel === "pi://update") {
-				piStream.publish(payload);
-				if (win) sendSafe(win, channel, payload);
+				if (piStream.isAttached()) {
+					piStream.publish(payload);
+				} else if (win) {
+					sendSafe(win, channel, payload);
+				}
 			} else {
 				piStream.flush();
 				if (win) sendSafe(win, channel, payload);
 			}
 		});
-		void unbindRendererEmitter;
-	})().catch((error) => {
-		console.error("[app-ipc] agent event bridge bind failed", error);
+		const onWindowClosedCleanup = () => {
+			if (typeof unsubHostEvent === "function") unsubHostEvent();
+			if (typeof unsubPluginEvent === "function") unsubPluginEvent();
+			unbindRendererEmitter();
+			workspaceWatcher.dispose();
+			piStream.close();
+			agentHostListenersBound = false;
+		};
+		workspaceWatcher.watch(agentHost.getCwd());
+		winForNativeEvents?.once("closed", onWindowClosedCleanup);
+		})().catch((error) => {
+			agentHostListenersBound = false;
+			console.error("[app-ipc] agent event bridge bind failed", error);
+		});
+	};
+	const unsubSlotActivation = slotManager.onBuiltinActivated(() => {
+		bindActiveBuiltinHostListeners();
 	});
+	void unsubSlotActivation;
 }

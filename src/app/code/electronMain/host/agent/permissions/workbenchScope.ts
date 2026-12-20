@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { agentHome } from "@app/storage";
 
 import { casdoorAuth } from "../../../casdoor/casdoorAuth";
+import { createWorkerCasdoorAuthAdapter, getWorkerMainBridge } from "../../../agentSlot/workerBridge";
 import { DeepSeekTypertService, WorkspaceInvalidPathError, WorkspaceOrderInvalidError, WorkspaceTitleInvalidError } from "../../../deepseek/deepseekRuntime";
 import type { DeepSeekWorkspace, DeepSeekWorkspaceId } from "../../../deepseek/deepseekRuntime";
 import { deepSeekCapabilityDefinitions, deepSeekCapabilityRemote } from "../../../deepseek/deepseekCapabilities";
@@ -503,7 +504,8 @@ async function archiveWorkspaceSession(sessionId: string, archived = true): Prom
 
 async function bindCurrentSessionToTenant(): Promise<void> {
 	try {
-		const status = casdoorAuth.status();
+		const bridge = getWorkerMainBridge();
+		const status = (bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth).status();
 		const tenantId = status.config.configured ? status.tenantContext.activeTenantId : undefined;
 		const sessionId = state.session?.sessionId;
 		if (!tenantId || !sessionId) return;

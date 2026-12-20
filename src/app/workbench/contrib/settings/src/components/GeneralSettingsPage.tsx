@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Select } from "@app/ui-primitives";
+import { Button, Select, Switch } from "@app/ui-primitives";
 import { ThemePicker } from "@app/ui-theme/client";
 import {
   DENSITY_LABELS,
@@ -21,6 +21,7 @@ import { SlotOutlet } from "@app/ui-runtime/client";
 import { internalReload, settingsExportBundle, settingsImportBundle } from "@app/ui-contract/pi-client";
 import { casdoorOpenManagement, casdoorWorkbenchSummary, type CasdoorWorkbenchSummary } from "@/lib/casdoor/casdoorClient";
 import { setToast } from "@app/ui-state/toast-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import {
   getConversationDensity,
   getFontSize,
@@ -61,12 +62,13 @@ export function GeneralSettingsPage({
   const [showDismissed, setShowDismissed] = useState(false);
   const [dismissedKeys, setDismissedKeys] = useState<string[]>(() => listDismissedDialogKeys());
   const [reloadBusy, setReloadBusy] = useState(false);
+  const authVersion = useLiveStatusStore((s) => s.authVersion);
 
   useEffect(() => {
     void casdoorWorkbenchSummary()
       .then(setSummary)
       .catch(() => setSummary(null));
-  }, []);
+  }, [authVersion]);
 
   useEffect(() => {
     if (initialSubView === "shortcuts") setShowShortcuts(true);
@@ -239,18 +241,14 @@ export function GeneralSettingsPage({
             <div className="settings-group__desc">{locale.t("settings.display.reduceMotionHint")}</div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={reduceMotion}
-              className={"settings-switch" + (reduceMotion ? " settings-switch--on" : "")}
-              onClick={() => {
-                setReduceMotion(!reduceMotion);
+            <Switch
+              checked={reduceMotion}
+              aria-label={locale.t("settings.display.reduceMotion")}
+              onCheckedChange={(checked) => {
+                setReduceMotion(checked);
                 setReduceMotionState(getReduceMotion());
               }}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+            />
           </div>
         </div>
 
@@ -267,20 +265,15 @@ export function GeneralSettingsPage({
             </div>
           </div>
           <div className="settings-group__control">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={toastNotifications}
-              className={"settings-switch" + (toastNotifications ? " settings-switch--on" : "")}
+            <Switch
+              checked={toastNotifications}
+              aria-label={localize("settings.general.notificationsTitle", "Status & Error Notifications")}
               data-testid="general-notifications-toggle"
-              onClick={() => {
-                const next = !toastNotifications;
+              onCheckedChange={(next) => {
                 setToastNotificationsEnabled(next);
                 setToastNotificationsState(next);
               }}
-            >
-              <span className="settings-switch__thumb" />
-            </button>
+            />
           </div>
         </div>
 

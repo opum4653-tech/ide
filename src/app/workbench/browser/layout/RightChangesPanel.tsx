@@ -18,6 +18,8 @@ import { DropdownMenu } from "@app/ui-primitives";
 import { invoke } from "@app/platform/electron-api";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useSessionStore } from "@app/ui-state/session-store";
 import type { GitStatusView } from "./rightSidebarController";
 
 interface CheckpointMeta {
@@ -30,6 +32,9 @@ interface CheckpointMeta {
 export function RightChangesPanel({ cwd }: { cwd?: string }) {
   const sessionId = useSessionsStore((s) => s.currentSessionId);
   const openDiff = useWorkspaceTabsStore((s) => s.openDiff);
+  const gitVersion = useLiveStatusStore((s) => s.gitVersion);
+  const fsVersion = useLiveStatusStore((s) => s.fsVersion);
+  const artifactVersion = useSessionStore((s) => s.artifactVersion);
 
   const [status, setStatus] = useState<GitStatusView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -57,6 +62,8 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
           sessionId,
         }).catch(() => ({ checkpoints: [] }));
         setCheckpoints(cp?.checkpoints ?? []);
+      } else {
+        setCheckpoints([]);
       }
     } finally {
       setLoading(false);
@@ -65,7 +72,7 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, gitVersion, fsVersion, artifactVersion]);
 
   const handleStage = async (paths: string[], unstage: boolean) => {
     if (!cwd || paths.length === 0) return;

@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Switch } from "@app/ui-primitives";
 import {
   providersDeleteModel,
   providersSaveModel,
@@ -36,14 +37,23 @@ export function ProviderModelFields({
     existingModel ||
     providerModels?.[0];
 
+  const [reasoningEnabled, setReasoningEnabled] = useState<boolean>(() => Boolean(activeModel?.reasoning));
   const latestIdRef = useRef(activeModel?.modelId ?? "");
   const latestNameRef = useRef(activeModel?.name ?? "");
-  const latestReasoningRef = useRef<boolean | undefined>(activeModel?.reasoning);
+  const latestReasoningRef = useRef<boolean>(Boolean(activeModel?.reasoning));
+
+  useEffect(() => {
+    if (activeModel?.reasoning !== undefined) {
+      const next = Boolean(activeModel.reasoning);
+      latestReasoningRef.current = next;
+      setReasoningEnabled(next);
+    }
+  }, [activeModel?.modelId, activeModel?.reasoning]);
 
   const persistModel = async (
     nextModelId: string,
     nextDisplayName: string,
-    nextReasoning: boolean | undefined = latestReasoningRef.current,
+    nextReasoning: boolean = latestReasoningRef.current,
   ): Promise<void> => {
     const trimmedId = nextModelId.trim();
     if (!trimmedId) {
@@ -64,17 +74,13 @@ export function ProviderModelFields({
         providerId,
         modelId: trimmedId,
         name: nextDisplayName.trim(),
-        ...(nextReasoning !== undefined ? { reasoning: nextReasoning } : {}),
+        reasoning: Boolean(nextReasoning),
       });
       await onRefresh();
     } catch (err) {
       onNotify?.("err", err instanceof Error ? err.message : String(err));
     }
   };
-
-  if (activeModel?.reasoning !== undefined) {
-    latestReasoningRef.current = activeModel.reasoning;
-  }
 
   const modelIdAuto = useAutoSaveSetting({
     value: activeModel?.modelId ?? "",
@@ -89,11 +95,10 @@ export function ProviderModelFields({
   });
   latestNameRef.current = displayNameAuto.value;
 
-  const reasoningEnabled = Boolean(latestReasoningRef.current);
-
   const handleToggleReasoning = () => {
     const nextReasoning = !reasoningEnabled;
     latestReasoningRef.current = nextReasoning;
+    setReasoningEnabled(nextReasoning);
     if (latestIdRef.current.trim().length > 0) {
       void persistModel(latestIdRef.current, latestNameRef.current, nextReasoning);
     }
@@ -147,16 +152,11 @@ export function ProviderModelFields({
           </div>
         </div>
         <div className="settings-group__control">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={reasoningEnabled}
+          <Switch
+            checked={reasoningEnabled}
             aria-label="Supports Reasoning"
-            className={"settings-switch" + (reasoningEnabled ? " settings-switch--on" : "")}
-            onClick={handleToggleReasoning}
-          >
-            <span className="settings-switch__thumb" />
-          </button>
+            onCheckedChange={() => handleToggleReasoning()}
+          />
         </div>
       </div>
     </>

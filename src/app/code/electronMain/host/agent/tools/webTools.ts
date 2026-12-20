@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { load as loadHtml } from "cheerio";
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
 import { isFetchUrlAllowed } from "../mainAgent/core/agentRuntimePolicy";
@@ -23,23 +24,8 @@ export interface WebSearchResultItem {
   url?: string;
 }
 
-function decodeHtmlEntities(input: string): string {
-  return input
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)));
-}
-
-function stripTags(html: string): string {
-  return decodeHtmlEntities(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
-}
-
 function unwrapDuckDuckGoRedirect(href: string): string {
-  const clean = decodeHtmlEntities(href.trim());
+  const clean = href.trim();
   const normalized = clean.startsWith("//") ? `https:${clean}` : clean;
   try {
     const u = new URL(normalized, "https://duckduckgo.com");
@@ -53,19 +39,19 @@ function unwrapDuckDuckGoRedirect(href: string): string {
 
 export function parseDuckDuckGoHtmlResults(html: string, limit: number): WebSearchResultItem[] {
   const out: WebSearchResultItem[] = [];
-  const blockRe = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]{0,1800}?)(?=<a[^>]*class="[^"]*result__a|$)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = blockRe.exec(html)) !== null && out.length < limit) {
-    const rawHref = m[1] ?? "";
-    const rawTitle = m[2] ?? "";
-    const tail = m[3] ?? "";
-    const title = stripTags(rawTitle);
+  const $ = loadHtml(html);
+  $("a.result__a").each((_idx, el) => {
+    if (out.length >= limit) return false;
+    const anchor = $(el);
+    const title = anchor.text().replace(/\s+/g, " ").trim();
+    const rawHref = anchor.attr("href") ?? "";
     const url = unwrapDuckDuckGoRedirect(rawHref);
-    if (!title || !url || url.includes("duckduckgo.com/y.js")) continue;
-    const snipMatch = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div|span)>/i.exec(tail);
-    const snippet = snipMatch ? stripTags(snipMatch[1] ?? "") : "";
+    if (!title || !url || url.includes("duckduckgo.com/y.js")) return;
+    const container = anchor.closest(".result, .results_links, .web-result, div");
+    const snippetEl = container.find(".result__snippet").first();
+    const snippet = snippetEl.text().replace(/\s+/g, " ").trim();
     out.push({ title, snippet: snippet || title, url });
-  }
+  });
   return out;
 }
 
@@ -112,6 +98,7 @@ export function extractVerifiedHtmlImages(
 ): Array<{ url: string; alt: string }> {
   const seen = new Set<string>();
   const results: Array<{ url: string; alt: string }> = [];
+  const $ = loadHtml(rawHtml);
 
   const pushCandidate = (rawSrc: string | undefined, rawAlt: string | undefined) => {
     if (!rawSrc || results.length >= limit) return;
@@ -125,30 +112,23 @@ export function extractVerifiedHtmlImages(
       seen.add(href);
       results.push({
         url: href,
-        alt: decodeHtmlEntities((rawAlt ?? "").trim()).replace(/\s+/g, " ").slice(0, 140),
+        alt: (rawAlt ?? "").replace(/\s+/g, " ").trim().slice(0, 140),
       });
     } catch {
       // ignore invalid URLs
     }
   };
 
-  const ogRe = /<meta\b[^>]*(?:property|name)\s*=\s*["'](?:og:image|twitter:image)["'][^>]*>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = ogRe.exec(rawHtml)) !== null && results.length < limit) {
-    const tag = match[0];
-    const contentMatch = /\bcontent\s*=\s*["']([^"']+)["']/i.exec(tag);
-    pushCandidate(contentMatch?.[1], "OpenGraph preview image");
-  }
+  $('meta[property="og:image"], meta[name="og:image"], meta[property="twitter:image"], meta[name="twitter:image"]').each((_idx, el) => {
+    if (results.length >= limit) return false;
+    pushCandidate($(el).attr("content"), "OpenGraph preview image");
+  });
 
-  const imgRe = /<img\b[^>]*>/gi;
-  while ((match = imgRe.exec(rawHtml)) !== null && results.length < limit) {
-    const tag = match[0];
-    const srcMatch =
-      /\b(?:src|data-src)\s*=\s*["']([^"']+)["']/i.exec(tag) ??
-      /\b(?:src|data-src)\s*=\s*([^\s>]+)/i.exec(tag);
-    const altMatch = /\balt\s*=\s*["']([^"']*)["']/i.exec(tag);
-    pushCandidate(srcMatch?.[1], altMatch?.[1]);
-  }
+  $("img").each((_idx, el) => {
+    if (results.length >= limit) return false;
+    const img = $(el);
+    pushCandidate(img.attr("src") ?? img.attr("data-src"), img.attr("alt"));
+  });
 
   return results;
 }
@@ -189,21 +169,15 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
           };
         }
         const limit = Math.max(1, Math.min(15, Number(params.limit ?? 6)));
-
-        const controller = new AbortController();
-        const onAbort = () => controller.abort();
-        if (signal) {
-          if (signal.aborted) controller.abort();
-          else signal.addEventListener("abort", onAbort, { once: true });
-        }
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const timeoutSignal = AbortSignal.timeout(timeoutMs);
+        const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
 
         try {
           let results: WebSearchResultItem[] = [];
           try {
             const htmlUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
             const res = await fetch(htmlUrl, {
-              signal: controller.signal,
+              signal: requestSignal,
               headers: {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
                 Accept: "text/html,application/xhtml+xml",
@@ -219,7 +193,7 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
           }
 
           if (results.length === 0) {
-            results = await fetchDuckDuckGoInstantFallback(query, limit, controller.signal);
+            results = await fetchDuckDuckGoInstantFallback(query, limit, requestSignal);
           }
 
           if (results.length === 0) {
@@ -243,9 +217,6 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
             content: [{ type: "text", text: `web_search error: ${message}` }],
             details: { ok: false, error: message },
           };
-        } finally {
-          clearTimeout(timer);
-          if (signal) signal.removeEventListener("abort", onAbort);
         }
       },
     });
@@ -289,13 +260,8 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
         const queryStr = typeof params.query === "string" ? params.query.trim().toLowerCase() : "";
         const queryTerms = queryStr.split(/\s+/).filter((t) => t.length > 1);
         const maxLength = Math.max(500, Math.min(50_000, Number(params.maxLength ?? 12_000)));
-        const controller = new AbortController();
-        const onAbort = () => controller.abort();
-        if (signal) {
-          if (signal.aborted) controller.abort();
-          else signal.addEventListener("abort", onAbort, { once: true });
-        }
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const timeoutSignal = AbortSignal.timeout(timeoutMs);
+        const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
 
         const rankByQuery = (text: string): string => {
           if (queryTerms.length === 0 || text.length <= maxLength) return text;
@@ -322,7 +288,6 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
           return picked.map((p) => p.chunk).join("\n\n");
         };
 
-        try {
           const blocks: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
           const summaryMeta: Array<{ url: string; ok: boolean; status?: number; contentType?: string }> = [];
 
@@ -339,7 +304,7 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
             }
             try {
               const res = await fetch(urlStr, {
-                signal: controller.signal,
+                signal: requestSignal,
                 headers: {
                   "User-Agent": "App-Workbench/1.0",
                   Accept: "text/html,application/xhtml+xml,application/json,text/plain,image/*;q=0.8,*/*;q=0.5",
@@ -365,15 +330,13 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
               let observedImages: Array<{ url: string; alt: string }> = [];
               if (contentType.includes("html") || rawText.includes("<html") || rawText.includes("<!DOCTYPE")) {
                 observedImages = extractVerifiedHtmlImages(rawText, urlStr, 12);
-                cleanedText = rawText
-                  .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-                  .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-                  .replace(/<!--[\s\S]*?-->/g, "")
-                  .replace(/<\/(?:p|div|li|h[1-6]|tr|section|article)>/gi, "\n\n")
-                  .replace(/<[^>]+>/g, " ")
+                const $ = loadHtml(rawText);
+                $("style, script, noscript, template, svg").remove();
+                $("p, div, li, h1, h2, h3, h4, h5, h6, tr, section, article, br").after("\n");
+                cleanedText = $.text()
                   .replace(/[ \t]{2,}/g, " ")
-                  .replace(/\n{3,}/g, "\n\n");
-                cleanedText = decodeHtmlEntities(cleanedText).trim();
+                  .replace(/\n{3,}/g, "\n\n")
+                  .trim();
               }
               const ranked = rankByQuery(cleanedText);
               const truncated = ranked.length > maxLength;
@@ -407,10 +370,6 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
               urls: summaryMeta,
             },
           };
-        } finally {
-          clearTimeout(timer);
-          if (signal) signal.removeEventListener("abort", onAbort);
-        }
       },
     });
   };

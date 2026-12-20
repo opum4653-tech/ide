@@ -9,7 +9,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { wrapIpcHandler } from "./wrap";
-import { recordValue, requiredString, optionalFiniteInteger } from "./validation";
+import { recordValue, requiredString, optionalFiniteInteger, optionalString } from "./validation";
 import { gitRemoteWebUrl } from "./gitRemoteUrl";
 
 const execFileAsync = promisify(execFile);
@@ -203,8 +203,14 @@ export function createGitService(options: {
     return `${header.concat(lines.map((line) => `+${line}`)).join("\n")}\n`;
   }
 
-  async function diff(cwd: string, rawPath: string, staged: boolean): Promise<string> {
+  async function diff(cwd: string, rawPath: string, staged: boolean, commitHash?: string): Promise<string> {
     await assertTrusted(cwd);
+    if (commitHash) {
+      if (!/^[a-fA-F0-9]{4,40}$/.test(commitHash)) {
+        throw new Error("git: invalid commit hash");
+      }
+      return run(cwd, ["show", "--no-color", "--stat", "--patch", commitHash]);
+    }
     const pathspec = rootPathspec(rawPath);
      
     const st = await readStatus(cwd);
@@ -325,7 +331,14 @@ export function createGitService(options: {
 
   async function worktrees(cwd: string): Promise<Array<{ path: string; head: string; branch: string; isMain: boolean }>> {
     await assertTrusted(cwd);
-    const root = await repoRoot(cwd);
+    let root: string;
+    try {
+      root = await repoRoot(cwd);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/not a git repository/i.test(msg)) return [];
+      throw err;
+    }
     const stdout = await run(cwd, ["worktree", "list", "--porcelain"]);
     const blocks = stdout.split(/\r?\n\r?\n/);
     const out: Array<{ path: string; head: string; branch: string; isMain: boolean }> = [];
@@ -430,6 +443,10 @@ export function registerGitPanelIpc(options: {
   wrapIpcHandler("git:diff", async (_e, args: unknown) => {
     const input = recordValue(args ?? {}, "git:diff payload");
     const cwd = requiredString(input.cwd, "cwd");
+    const commitHash = optionalString(input.commitHash, "commitHash");
+    if (commitHash) {
+      return { path: commitHash, patch: await git.diff(cwd, "", false, commitHash) };
+    }
     const path = requiredString(input.path, "path");
     const staged = input.staged === true;
     return { path, patch: await git.diff(cwd, path, staged) };

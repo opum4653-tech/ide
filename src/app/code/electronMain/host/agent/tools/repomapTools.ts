@@ -6,7 +6,8 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../mainAgent/core/hostPaths";
-import { buildWorkspaceRepoMap, queryWorkspaceImpact, queryWorkspaceSymbols } from "../../../ipc/repomap";
+import { buildWorkspaceRepoMap, queryWorkspaceImpact, queryWorkspaceSymbols } from "../context/repoMap";
+import { resolveActiveCwd } from "./fs/paths";
 import { registerGuardedTool } from "./toolSafety";
 
 export interface RepoMapToolsConfig {
@@ -27,6 +28,7 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
       label: "Workspace RepoMap & Symbols",
       description:
         "Builds a PageRank dependency map of the codebase or searches AST/regex symbol definitions across source files.",
+      executionMode: "parallel",
       parameters: {
         type: "object",
         properties: {
@@ -40,7 +42,8 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
           },
         },
       },
-      execute: async (_toolCallId: string, params: unknown) => {
+      execute: async (_toolCallId: string, params: unknown, _signal?: unknown, _onUpdate?: unknown, ctx?: unknown) => {
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
         const input = (params ?? {}) as { query?: unknown; maxFiles?: unknown };
         const query = typeof input.query === "string" ? input.query.trim() : "";
         const maxFiles = typeof input.maxFiles === "number" && Number.isFinite(input.maxFiles)
@@ -49,7 +52,7 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
 
         try {
           if (query) {
-            const symbols = await queryWorkspaceSymbols(baseCwd, query, maxFiles * 2);
+            const symbols = await queryWorkspaceSymbols(activeCwd, query, maxFiles * 2);
             const text = symbols.length
               ? symbols.map((s) => `${s.file}:${s.line} [${s.kind}] ${s.name} — ${s.signature}`).join("\n")
               : `No matching symbols found for "${query}".`;
@@ -58,7 +61,7 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
               details: { ok: true, count: symbols.length },
             };
           }
-          const { summaryText, files } = await buildWorkspaceRepoMap(baseCwd, maxFiles);
+          const { summaryText, files } = await buildWorkspaceRepoMap(activeCwd, maxFiles);
           return {
             content: [{ type: "text" as const, text: summaryText || "No source files indexed." }],
             details: { ok: true, fileCount: files.length },
@@ -92,7 +95,8 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
           limit: { type: "number", description: "Maximum dependency edges to return (default 50)" },
         },
       },
-      execute: async (_toolCallId, params) => {
+      execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
         const target = typeof params.target === "string" ? params.target.trim() : undefined;
         const fromFile = typeof params.fromFile === "string" ? params.fromFile.trim() : undefined;
         if (!target && !fromFile) {
@@ -102,7 +106,7 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
           ? params.extraRoots.filter((r): r is string => typeof r === "string" && r.trim().length > 0)
           : [];
         const limit = typeof params.limit === "number" && Number.isFinite(params.limit) ? params.limit : 50;
-        const report = await queryWorkspaceImpact(baseCwd, { target, fromFile, extraRoots, limit });
+        const report = await queryWorkspaceImpact(activeCwd, { target, fromFile, extraRoots, limit });
         const summary = [
           `Impact report for "${report.target || fromFile}":`,
           `- Impacted files (${report.impactedFiles.length}): ${report.impactedFiles.slice(0, 15).join(", ") || "none"}`,

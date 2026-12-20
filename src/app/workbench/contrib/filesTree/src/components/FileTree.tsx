@@ -3,7 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, useId, type ReactNode } from "react";
+import * as ContextMenu from "@radix-ui/react-context-menu";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { localize } from "@app/nls";
 import {
   ancestorsOf,
@@ -100,36 +102,22 @@ export function FileTree({
   );
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(400);
 
   const visible = useMemo(
     () => flattenTree(nodes, expanded),
     [nodes, expanded],
   );
 
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const measure = () => setViewportHeight(el.clientHeight || 400);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const rowVirtualizer = useVirtualizer({
+    count: visible.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: OVERSCAN,
+    getItemKey: (index) => visible[index]?.node.id ?? index,
+  });
 
-  const totalHeight = visible.length * ROW_HEIGHT;
-  const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const endIdx = Math.min(
-    visible.length,
-    Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN,
-  );
-  const windowRows = visible.slice(startIdx, endIdx);
-
-  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    setScrollTop(e.currentTarget.scrollTop);
-  }, []);
+  const totalHeight = rowVirtualizer.getTotalSize();
+  const virtualRows = rowVirtualizer.getVirtualItems();
 
   const anchorRef = useRef<TreeNodeId | null>(null);
   const [focusedId, setFocusedId] = useState<TreeNodeId | null>(null);
@@ -214,12 +202,7 @@ export function FileTree({
          
         const el = scrollRef.current;
         if (el) {
-          const top = clamped * ROW_HEIGHT;
-          const bottom = top + ROW_HEIGHT;
-          if (top < el.scrollTop) el.scrollTop = top;
-          else if (bottom > el.scrollTop + el.clientHeight) {
-            el.scrollTop = bottom - el.clientHeight;
-          }
+          rowVirtualizer.scrollToIndex(clamped, { align: "auto" });
         }
       };
 
@@ -298,6 +281,7 @@ export function FileTree({
       toggleExpand,
       setSelected,
       onOpen,
+      rowVirtualizer,
     ],
   );
 
@@ -347,49 +331,15 @@ export function FileTree({
     [nodes, onMove],
   );
 
-  const [ctxMenu, setCtxMenu] = useState<{
-    x: number;
-    y: number;
-    node: TreeNode;
-    items: FileTreeContextMenuItem[];
-  } | null>(null);
-
   const handleContextMenu = useCallback(
-    (node: TreeNode, e: React.MouseEvent) => {
-      if (!renderContextMenu) return;
-      e.preventDefault();
-       
+    (node: TreeNode) => {
       if (!selected.has(node.id)) {
         setSelected(() => new Set([node.id]));
       }
       setFocusedId(node.id);
-      setCtxMenu({
-        x: e.clientX,
-        y: e.clientY,
-        node,
-        items: renderContextMenu(node),
-      });
     },
-    [renderContextMenu, selected, setSelected],
+    [selected, setSelected],
   );
-
-  const ctxMenuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ctxMenu) return;
-
-    ctxMenuRef.current?.focus();
-    const close = () => setCtxMenu(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", onKey);
-      scrollRef.current?.focus();
-    };
-  }, [ctxMenu]);
 
   if (visible.length === 0) {
     if (loading) {
@@ -415,7 +365,6 @@ export function FileTree({
       <div
         ref={scrollRef}
         className={styles.scroll}
-        onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         tabIndex={0}
         role="tree"
@@ -423,86 +372,69 @@ export function FileTree({
         aria-label={localize("filesTree.ariaLabel", "File tree")}
       >
         <div className={styles.spacer} style={{ height: totalHeight }}>
-          {windowRows.map(({ node, depth }, i) => {
-            const absoluteIdx = startIdx + i;
+          {virtualRows.map((vi) => {
+            const entry = visible[vi.index];
+            if (!entry) return null;
+            const { node, depth } = entry;
+            const rowNode = (
+              <FileTreeRow
+                node={node}
+                depth={depth}
+                expanded={node.kind === "dir" && expanded.has(node.id)}
+                selected={selected.has(node.id)}
+                focused={focusedId === node.id}
+                dropTarget={dropTargetId === node.id}
+                draggable={dragEnabled}
+                domId={rowDomId(node.id)}
+                onClick={handleRowClick}
+                onDoubleClick={handleDoubleClick}
+                onChevronClick={handleChevronClick}
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onContextMenu={renderContextMenu ? () => handleContextMenu(node) : () => undefined}
+                badge={renderBadge?.(node)}
+              />
+            );
+            const menuItems = renderContextMenu ? renderContextMenu(node) : [];
             return (
               <div
-                key={node.id}
+                key={vi.key}
                 className={styles.rowSlot}
-                style={{ top: absoluteIdx * ROW_HEIGHT }}
+                style={{ top: vi.start }}
               >
-                <FileTreeRow
-                  node={node}
-                  depth={depth}
-                  expanded={node.kind === "dir" && expanded.has(node.id)}
-                  selected={selected.has(node.id)}
-                  focused={focusedId === node.id}
-                  dropTarget={dropTargetId === node.id}
-                  draggable={dragEnabled}
-                  domId={rowDomId(node.id)}
-                  onClick={handleRowClick}
-                  onDoubleClick={handleDoubleClick}
-                  onChevronClick={handleChevronClick}
-                  onDragStart={handleDragStart}
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                  onContextMenu={handleContextMenu}
-                  badge={renderBadge?.(node)}
-                />
+                {renderContextMenu && menuItems.length > 0 ? (
+                  <ContextMenu.Root onOpenChange={(open) => { if (open) handleContextMenu(node); }}>
+                    <ContextMenu.Trigger asChild>{rowNode}</ContextMenu.Trigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Content
+                        className={styles.contextMenu}
+                        aria-label={localize("filesTree.actionsAriaLabel", "File actions")}
+                      >
+                        {menuItems.map((item, idx) => (
+                          <div key={idx}>
+                            {item.separatorBefore ? <ContextMenu.Separator className={styles.menuSep} /> : null}
+                            <ContextMenu.Item
+                              className={styles.menuItem + (item.danger ? " " + styles.menuItemDanger : "")}
+                              disabled={item.disabled}
+                              onSelect={() => item.onSelect()}
+                            >
+                              {item.label}
+                            </ContextMenu.Item>
+                          </div>
+                        ))}
+                      </ContextMenu.Content>
+                    </ContextMenu.Portal>
+                  </ContextMenu.Root>
+                ) : (
+                  rowNode
+                )}
               </div>
             );
           })}
         </div>
       </div>
-
-      {ctxMenu ? (
-        <div
-          ref={ctxMenuRef}
-          className={styles.contextMenu}
-          style={{ left: ctxMenu.x, top: ctxMenu.y }}
-          role="menu"
-          aria-label={localize("filesTree.actionsAriaLabel", "File actions")}
-
-          tabIndex={-1}
-          onMouseDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
-            const items = Array.from(
-              ctxMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
-            );
-            if (items.length === 0) return;
-            e.preventDefault();
-            const at = items.indexOf(document.activeElement as HTMLButtonElement);
-            const next =
-              e.key === "Home" ? 0
-              : e.key === "End" ? items.length - 1
-              : e.key === "ArrowDown" ? (at + 1 + items.length) % items.length
-              : (at - 1 + items.length) % items.length;
-            items[next]?.focus();
-          }}
-        >
-          {ctxMenu.items.map((item, idx) => (
-            <div key={idx}>
-              {item.separatorBefore ? <div className={styles.menuSep} /> : null}
-              <button
-                type="button"
-                role="menuitem"
-                className={
-                  styles.menuItem + (item.danger ? " " + styles.menuItemDanger : "")
-                }
-                disabled={item.disabled}
-                onClick={() => {
-                  setCtxMenu(null);
-                  item.onSelect();
-                }}
-              >
-                {item.label}
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

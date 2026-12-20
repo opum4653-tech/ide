@@ -10,6 +10,7 @@ import { peekBrainStorage } from "../brain/runtimeStore";
 import { resolveCanonicalRootIdentity } from "../search/rootIdentity";
 import { getUnifiedSearchEngine } from "../search/searchEngine";
 import { getCodebaseIndexer } from "./codebaseIndexer";
+import { resolveActiveCwd } from "../tools/fs/paths";
 import { registerGuardedTool } from "../tools/toolSafety";
 
 const CODE_EXT_RE = /\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|java|kt|c|cpp|h|hpp|css|md)$/i;
@@ -207,7 +208,8 @@ export function registerCodebaseSearchTool(pi: ExtensionAPI, baseCwd: string): v
       },
       required: ["query"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const query = String(params.query ?? "").trim();
       if (!query) throw new Error("'query' is required.");
       const scopeDir = typeof params.scopeDir === "string" ? params.scopeDir : undefined;
@@ -215,7 +217,7 @@ export function registerCodebaseSearchTool(pi: ExtensionAPI, baseCwd: string): v
         ? params.extraRoots.filter((r): r is string => typeof r === "string" && r.trim().length > 0)
         : [];
       const maxChunks = Math.max(1, Math.min(25, Number(params.maxChunks ?? 10)));
-      const chunks = await querySemanticCodeChunks(baseCwd, query, maxChunks, scopeDir, extraRoots);
+      const chunks = await querySemanticCodeChunks(activeCwd, query, maxChunks, scopeDir, extraRoots);
       return {
         content: [
           {

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo, type ComponentType, type ReactNode, type RefObject } from "react";
+import { Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
 import { useSlotEntries } from "@app/ui-runtime/client";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
 
@@ -116,25 +117,24 @@ export function ConversationViewTabs({
   if (views.length === 0) return null;
   const items = [{ key: "live", label: liveLabel }, ...views];
   return (
-    <div className="conversation-view-tabs" role="tablist" aria-label="Conversation views">
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          role="tab"
-          aria-selected={item.key === active}
-          data-view-tab={item.key}
-          className={
-            item.key === active
-              ? "conversation-view-tabs__tab conversation-view-tabs__tab--active"
-              : "conversation-view-tabs__tab"
-          }
-          onClick={() => onChange(item.key)}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <Tabs value={active} onValueChange={onChange}>
+      <TabsList className="conversation-view-tabs" aria-label="Conversation views">
+        {items.map((item) => (
+          <TabsTrigger
+            key={item.key}
+            value={item.key}
+            data-view-tab={item.key}
+            className={
+              item.key === active
+                ? "conversation-view-tabs__tab conversation-view-tabs__tab--active"
+                : "conversation-view-tabs__tab"
+            }
+          >
+            {item.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 

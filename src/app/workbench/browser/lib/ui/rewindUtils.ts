@@ -14,6 +14,7 @@ export function buildPromptIndexMap(
   for (const m of messages) {
     if (m.role === "user") {
       userOrdinal += 1;
+      if (validPromptIndexes.has(userOrdinal)) map.set(m.id, userOrdinal);
       continue;
     }
      

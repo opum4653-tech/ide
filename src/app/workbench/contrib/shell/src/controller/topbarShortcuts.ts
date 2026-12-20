@@ -11,8 +11,6 @@ export const TOPBAR_ACTION_SHORTCUTS = {
    
   archive: "mod+shift+a",
 
-  shortcutsHelp: "?",
-
   draft: "mod+shift+d",
 } as const;
 

@@ -74,6 +74,9 @@ export function GitSection({
   const [committing, setCommitting] = useState(false);
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [commits, setCommits] = useState<GitLogEntry[] | null>(null);
+  const [expandedCommit, setExpandedCommit] = useState<string | null>(null);
+  const [commitPatch, setCommitPatch] = useState<Record<string, string>>({});
+  const [loadingCommit, setLoadingCommit] = useState<string | null>(null);
 
   const entries = status?.entries ?? [];
   const staged = entries.filter(isStaged);
@@ -255,12 +258,45 @@ export function GitSection({
               <p className="git-panel__empty">{t("git.noCommits")}</p>
             ) : (
               commits &&
-              commits.map((c) => (
-                <div key={c.hash} className="git-panel__commit-row-item" title={`${c.hash} ${c.subject}`}>
-                  <span className="git-panel__commit-hash">{c.shortHash}</span>
-                  <span className="git-panel__commit-subject">{c.subject}</span>
-                </div>
-              ))
+              commits.map((c) => {
+                const isExpanded = expandedCommit === c.hash;
+                return (
+                  <div key={c.hash} className="git-panel__commit-item">
+                    <button
+                      type="button"
+                      className="git-panel__commit-row-item"
+                      title={`${c.hash} ${c.subject}`}
+                      aria-expanded={isExpanded}
+                      onClick={() => {
+                        if (isExpanded) {
+                          setExpandedCommit(null);
+                          return;
+                        }
+                        setExpandedCommit(c.hash);
+                        if (!commitPatch[c.hash] && cwd) {
+                          setLoadingCommit(c.hash);
+                          void invoke<{ patch?: string }>("git:diff", { cwd, commitHash: c.hash })
+                            .then((res) => {
+                              setCommitPatch((prev) => ({ ...prev, [c.hash]: res?.patch || "(empty commit)" }));
+                            })
+                            .catch((err) => {
+                              onToast?.(String(err).replace(/^Error:\s*/, ""));
+                            })
+                            .finally(() => setLoadingCommit(null));
+                        }
+                      }}
+                    >
+                      <span className="git-panel__commit-hash">{c.shortHash}</span>
+                      <span className="git-panel__commit-subject">{c.subject}</span>
+                    </button>
+                    {isExpanded && (
+                      <pre className="git-panel__commit-patch" data-testid={`git-commit-patch-${c.shortHash}`}>
+                        {loadingCommit === c.hash ? "Loading commit diff…" : commitPatch[c.hash] ?? ""}
+                      </pre>
+                    )}
+                  </div>
+                );
+              })
             )}
           </section>
 

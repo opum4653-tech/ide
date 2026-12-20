@@ -16,6 +16,7 @@ import {
 } from "../../../ipc/validation";
 import { getBrainController, getBrainStorage, toGoalView } from "../brain";
 
+import { countTextTokens } from "../context/tokenCount";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import type { ObservationalMemoryRecord } from "@app/storage";
 import type { BrainOmProgress, BrainSignalKind } from "../../../../../platform/agent/common/brainTypes";
@@ -48,7 +49,7 @@ function toOmProgress(record: ObservationalMemoryRecord | undefined): BrainOmPro
     generationCount: record.generationCount,
     pendingTokens: record.pendingMessageTokens,
     bufferedChunks: record.bufferedChunks.length,
-    activeObservationTokens: Math.ceil(record.activeObservations.length / 4),
+    activeObservationTokens: countTextTokens(record.activeObservations),
     isObserving: Boolean(record.flags.isObserving),
     isReflecting: Boolean(record.flags.isReflecting),
     isBuffering: Boolean(record.flags.isBufferingObservation),
@@ -59,6 +60,11 @@ function toOmProgress(record: ObservationalMemoryRecord | undefined): BrainOmPro
 export function registerBrainIpc(deps: AgentHostIpcDeps): void {
   const { ensureAgentHost } = deps;
 
+  const workerBrain = (): ((method: string, args?: unknown[]) => Promise<unknown>) | undefined => {
+    const fn = (deps.agentHost as unknown as { brainInvoke?: (method: string, args?: unknown[]) => Promise<unknown> }).brainInvoke;
+    return typeof fn === "function" ? fn : undefined;
+  };
+
   const resolveBrain = async () => {
     await ensureAgentHost();
     const controller = getBrainController();
@@ -68,53 +74,100 @@ export function registerBrainIpc(deps: AgentHostIpcDeps): void {
     return controller;
   };
 
+  const forwardOrLocal = async <T>(
+    method: string,
+    payload: unknown,
+    localFn: () => Promise<T>,
+  ): Promise<T> => {
+    const remote = workerBrain();
+    if (remote) {
+      await ensureAgentHost();
+      return (await remote(method, [payload])) as T;
+    }
+    return localFn();
+  };
+
   const brainService = {
     async goalStatus(arg?: { threadId?: string }) {
-      const brain = await resolveBrain();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      const goal = brain.goalStore.getObjective(threadId);
-      return goal ? toGoalView(goal) : null;
+      const payload = { threadId: optionalString(arg?.threadId, "threadId") };
+      return forwardOrLocal("goalStatus", payload, async () => {
+        const brain = await resolveBrain();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        const goal = brain.goalStore.getObjective(threadId);
+        return goal ? toGoalView(goal) : null;
+      });
     },
     async goalCreate(arg: { threadId?: string; objective: unknown; maxRuns?: unknown }) {
-      const brain = await resolveBrain();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      const entry = await brain.goalStore.setObjective(threadId, {
+      const payload = {
+        threadId: optionalString(arg?.threadId, "threadId"),
         objective: requiredString(arg?.objective, "objective"),
         maxRuns: parseOptionalMaxRuns(arg?.maxRuns),
+      };
+      return forwardOrLocal("goalCreate", payload, async () => {
+        const brain = await resolveBrain();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        const entry = await brain.goalStore.setObjective(threadId, {
+          objective: payload.objective,
+          maxRuns: payload.maxRuns,
+        });
+        return toGoalView(entry.value);
       });
-      return toGoalView(entry.value);
     },
     async goalPause(arg?: { threadId?: string; reason?: string }) {
-      const brain = await resolveBrain();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      const paused = await brain.goalStore.pauseObjective(threadId, optionalString(arg?.reason, "reason"));
-      return paused ? toGoalView(paused) : null;
+      const payload = {
+        threadId: optionalString(arg?.threadId, "threadId"),
+        reason: optionalString(arg?.reason, "reason"),
+      };
+      return forwardOrLocal("goalPause", payload, async () => {
+        const brain = await resolveBrain();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        const paused = await brain.goalStore.pauseObjective(threadId, payload.reason);
+        return paused ? toGoalView(paused) : null;
+      });
     },
     async goalResume(arg?: { threadId?: string; maxRuns?: unknown }) {
-      const brain = await resolveBrain();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      const resumed = await brain.goalStore.resumeObjective(threadId, {
+      const payload = {
+        threadId: optionalString(arg?.threadId, "threadId"),
         maxRuns: parseOptionalMaxRuns(arg?.maxRuns),
+      };
+      return forwardOrLocal("goalResume", payload, async () => {
+        const brain = await resolveBrain();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        const resumed = await brain.goalStore.resumeObjective(threadId, {
+          maxRuns: payload.maxRuns,
+        });
+        return resumed ? toGoalView(resumed) : null;
       });
-      return resumed ? toGoalView(resumed) : null;
     },
     async goalClear(arg?: { threadId?: string }) {
-      const brain = await resolveBrain();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      return { cleared: await brain.goalStore.clearObjective(threadId) };
+      const payload = { threadId: optionalString(arg?.threadId, "threadId") };
+      return forwardOrLocal("goalClear", payload, async () => {
+        const brain = await resolveBrain();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        return { cleared: await brain.goalStore.clearObjective(threadId) };
+      });
     },
     async omProgress(arg?: { threadId?: string }) {
-      const storage = await getBrainStorage();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      return toOmProgress(storage.observationalMemory.getHeadRecord(`thread:${threadId}`));
+      const payload = { threadId: optionalString(arg?.threadId, "threadId") };
+      return forwardOrLocal("omProgress", payload, async () => {
+        const storage = await getBrainStorage();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        return toOmProgress(storage.observationalMemory.getHeadRecord(`thread:${threadId}`));
+      });
     },
     async listWorkflows(arg?: { threadId?: string }) {
-      const storage = await getBrainStorage();
-      return storage.workflows.listRecoverableRuns(optionalString(arg?.threadId, "threadId"));
+      const payload = { threadId: optionalString(arg?.threadId, "threadId") };
+      return forwardOrLocal("listWorkflows", payload, async () => {
+        const storage = await getBrainStorage();
+        return storage.workflows.listRecoverableRuns(payload.threadId);
+      });
     },
     async listBranches(arg: { parentThreadId: unknown }) {
-      const brain = await resolveBrain();
-      return brain.threadBranches.listBranches(requiredString(arg?.parentThreadId, "parentThreadId"));
+      const payload = { parentThreadId: requiredString(arg?.parentThreadId, "parentThreadId") };
+      return forwardOrLocal("listBranches", payload, async () => {
+        const brain = await resolveBrain();
+        return brain.threadBranches.listBranches(payload.parentThreadId);
+      });
     },
     async sendSignal(arg: {
       threadId?: string;
@@ -123,64 +176,101 @@ export function registerBrainIpc(deps: AgentHostIpcDeps): void {
       cacheKey?: string;
       transient?: boolean;
     }) {
-      const brain = await resolveBrain();
-      return brain.signalLane.sendSignal({
-        threadId: resolveThreadId(deps, optionalString(arg?.threadId, "threadId")),
+      const payload = {
+        threadId: optionalString(arg?.threadId, "threadId"),
         category: parseSignalCategory(arg?.category),
         contents: requiredString(arg?.contents, "contents"),
         cacheKey: optionalString(arg?.cacheKey, "cacheKey"),
         transient: typeof arg?.transient === "boolean" ? arg.transient : undefined,
+      };
+      return forwardOrLocal("sendSignal", payload, async () => {
+        const brain = await resolveBrain();
+        return brain.signalLane.sendSignal({
+          threadId: resolveThreadId(deps, payload.threadId),
+          category: payload.category,
+          contents: payload.contents,
+          cacheKey: payload.cacheKey,
+          transient: payload.transient,
+        });
       });
     },
     async listScores(arg?: { scorerId?: string; sessionId?: string; limit?: unknown }) {
-      const storage = await getBrainStorage();
-      return storage.ops.listScores({
+      const payload = {
         scorerId: optionalString(arg?.scorerId, "scorerId"),
         sessionId: optionalString(arg?.sessionId, "sessionId"),
         limit: optionalFiniteInteger(arg?.limit, "limit", 100, 1, 500),
+      };
+      return forwardOrLocal("listScores", payload, async () => {
+        const storage = await getBrainStorage();
+        return storage.ops.listScores(payload);
       });
     },
     async listSchedules() {
-      const brain = await resolveBrain();
-      return brain.schedules.list();
+      return forwardOrLocal("listSchedules", {}, async () => {
+        const brain = await resolveBrain();
+        return brain.schedules.list();
+      });
     },
     async scheduleAdd(arg: { threadId?: string; label: unknown; intervalMs: unknown; oneShot?: boolean; prompt: unknown }) {
-      const brain = await resolveBrain();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      return brain.schedules.schedule({
-        threadId,
+      const payload = {
+        threadId: optionalString(arg?.threadId, "threadId"),
         label: requiredString(arg?.label, "label"),
         intervalMs: optionalFiniteInteger(arg?.intervalMs, "intervalMs", 60_000, 50, 86_400_000),
         oneShot: Boolean(arg?.oneShot),
         prompt: requiredString(arg?.prompt, "prompt"),
+      };
+      return forwardOrLocal("scheduleAdd", payload, async () => {
+        const brain = await resolveBrain();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        return brain.schedules.schedule({
+          threadId,
+          label: payload.label,
+          intervalMs: payload.intervalMs,
+          oneShot: payload.oneShot,
+          prompt: payload.prompt,
+        });
       });
     },
     async scheduleCancel(arg: { id: unknown }) {
-      const brain = await resolveBrain();
-      return { cancelled: brain.schedules.cancel(requiredString(arg?.id, "id")) };
+      const payload = { id: requiredString(arg?.id, "id") };
+      return forwardOrLocal("scheduleCancel", payload, async () => {
+        const brain = await resolveBrain();
+        return { cancelled: brain.schedules.cancel(payload.id) };
+      });
     },
     async listBackgroundTasks(arg?: { threadId?: string; limit?: unknown }) {
-      const storage = await getBrainStorage();
-      const threadId = optionalString(arg?.threadId, "threadId");
-      const active = storage.ops.listActiveTasksForAdoption();
-      return threadId ? active.filter((t) => t.threadId === threadId) : active;
+      const payload = { threadId: optionalString(arg?.threadId, "threadId") };
+      return forwardOrLocal("listBackgroundTasks", payload, async () => {
+        const storage = await getBrainStorage();
+        const active = storage.ops.listActiveTasksForAdoption();
+        return payload.threadId ? active.filter((t) => t.threadId === payload.threadId) : active;
+      });
     },
     async cancelBackgroundTask(arg: { taskId: unknown }) {
-      const brain = await resolveBrain();
-      return { cancelled: await brain.backgroundTasks.cancelTask(requiredString(arg?.taskId, "taskId")) };
+      const payload = { taskId: requiredString(arg?.taskId, "taskId") };
+      return forwardOrLocal("cancelBackgroundTask", payload, async () => {
+        const brain = await resolveBrain();
+        return { cancelled: await brain.backgroundTasks.cancelTask(payload.taskId) };
+      });
     },
     async triggerDream(arg?: { cwd?: string; threadId?: string }) {
-      const brain = await resolveBrain();
-      const { runMemoryReflectionConsolidation } = await import("../brain/memory/reflectionJob");
-      const activeSession = deps.agentHost.getSession();
-      const cwd = optionalString(arg?.cwd, "cwd") || (activeSession as { cwd?: string } | undefined)?.cwd || process.cwd();
-      const threadId = resolveThreadId(deps, optionalString(arg?.threadId, "threadId"));
-      return runMemoryReflectionConsolidation({
-        knowledge: brain.knowledge,
-        workingMemory: brain.workingMemory,
-        cwd,
-        threadId,
-        sessionId: threadId,
+      const payload = {
+        cwd: optionalString(arg?.cwd, "cwd"),
+        threadId: optionalString(arg?.threadId, "threadId"),
+      };
+      return forwardOrLocal("triggerDream", payload, async () => {
+        const brain = await resolveBrain();
+        const { runMemoryReflectionConsolidation } = await import("../brain/memory/reflectionJob");
+        const activeSession = deps.agentHost.getSession();
+        const cwd = payload.cwd || (activeSession as { cwd?: string } | undefined)?.cwd || process.cwd();
+        const threadId = resolveThreadId(deps, payload.threadId);
+        return runMemoryReflectionConsolidation({
+          knowledge: brain.knowledge,
+          workingMemory: brain.workingMemory,
+          cwd,
+          threadId,
+          sessionId: threadId,
+        });
       });
     },
   };

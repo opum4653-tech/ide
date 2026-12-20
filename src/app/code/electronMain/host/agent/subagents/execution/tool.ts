@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { resolveToolPath } from "../../tools/fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../../tools/fs/paths";
 import { registerGuardedTool } from "../../tools/toolSafety";
 import { runExecutionSubagentCommands } from "./runner";
 
@@ -39,8 +39,8 @@ export function registerExecutionSubagent(pi: ExtensionAPI, baseCwd: string): vo
         },
       },
     },
-    execute: async (_id, params, signal) => {
-      const cwd = resolveToolPath(baseCwd, params.cwd);
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const list = Array.isArray(params.commands)
         ? params.commands.map((c) => String(c))
         : typeof params.command === "string" && params.command.trim()

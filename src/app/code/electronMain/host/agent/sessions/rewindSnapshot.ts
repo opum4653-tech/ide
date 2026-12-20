@@ -4,56 +4,35 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { readFileSync, statSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { LRUCache } from "lru-cache";
 import { closeStorage, openStorage, RewindBlobStore, type OpenStorageResult } from "@app/storage";
 
 import { peekBrainStorage } from "../brain/runtimeStore";
 import { piHome, defaultAgentWorkspaceDir } from "../mainAgent/core/hostPaths";
 import { type AgentHostState } from "../mainAgent/core/stateShape";
+import {
+  importLegacyJsonIfPresent,
+  mergeUniqueIds,
+  recordSessionDecision,
+  sameSnapshotPath,
+  syncSingleSessionToStore,
+  toSnapshotPathKey,
+  type FileDecisionRecord,
+  type FileSnapshot,
+  type KeepFileInput,
+  type RewindSnapshotFile,
+  type SessionFileDecisionsResponse,
+} from "./rewindSnapshotStore";
 
-interface FileSnapshot {
-  toolCallId: string;
-  promptId: string | null;
-  tool: "write" | "edit" | string;
-  path: string;
-  exists: boolean;
-  content: string | null;
-  capturedAt: number;
-}
-
-export interface FileDecisionRecord {
-  path: string;
-  action: "keep" | "undo";
-  toolCallIds: string[];
-  decidedAt: number;
-}
-
-export interface KeepFileInput {
-  filePath: string;
-  toolCallIds?: readonly string[];
-}
-
-export interface SessionFileDecisionsResponse {
-  decisions: FileDecisionRecord[];
-  snapshotPaths: string[];
-}
-
-interface RewindSnapshotFile {
-  sessions: Record<string, Record<string, FileSnapshot[]>>;
-  decisions?: Record<string, Record<string, FileDecisionRecord>>;
-}
+export type { FileDecisionRecord, KeepFileInput, SessionFileDecisionsResponse };
 
 let rewindSnapshotCache: RewindSnapshotFile | null = null;
 let rewindBlobStoreOverride: RewindBlobStore | null = null;
 let localRewindDbPath: string | null = null;
 let localRewindOpened: OpenStorageResult | null = null;
 let localRewindStore: RewindBlobStore | null = null;
-const migratedLegacyPaths = new Set<string>();
-
-async function legacyRewindSnapshotPath(): Promise<string> {
-  return join(piHome(), "app-rewind-snapshots.json");
-}
 
 function defaultRewindSqlitePath(): string {
   return join(piHome(), "app.sqlite");
@@ -94,124 +73,6 @@ async function resolveRewindBlobStore(): Promise<RewindBlobStore> {
   localRewindDbPath = targetPath;
   localRewindStore = new RewindBlobStore(opened.driver);
   return localRewindStore;
-}
-
-function toSnapshotPathKey(filePath: string): string {
-  const normalized = resolve(filePath);
-  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
-}
-
-function sameSnapshotPath(a: string, b: string): boolean {
-  return toSnapshotPathKey(a) === toSnapshotPathKey(b);
-}
-
-function mergeUniqueIds(existing: readonly string[] = [], incoming: readonly string[] = []): string[] {
-  const seen = new Set<string>(existing);
-  for (const id of incoming) {
-    if (id) seen.add(id);
-  }
-  return [...seen];
-}
-
-function recordSessionDecision(
-  snapshot: RewindSnapshotFile,
-  sessionId: string,
-  absPath: string,
-  action: "keep" | "undo",
-  toolCallIds: readonly string[] = [],
-): void {
-  const decisions = (snapshot.decisions ??= {});
-  const byPath = (decisions[sessionId] ??= {});
-  const key = toSnapshotPathKey(absPath);
-  const prev = byPath[key];
-  byPath[key] = {
-    path: resolve(absPath),
-    action,
-    toolCallIds: mergeUniqueIds(prev?.toolCallIds, toolCallIds),
-    decidedAt: Date.now(),
-  };
-}
-
-async function importLegacyJsonIfPresent(store: RewindBlobStore): Promise<void> {
-  const legacyPath = await legacyRewindSnapshotPath();
-  if (migratedLegacyPaths.has(legacyPath)) return;
-  migratedLegacyPaths.add(legacyPath);
-  let raw: string;
-  try {
-    raw = await readFile(legacyPath, "utf8");
-  } catch {
-    return;
-  }
-  try {
-    const parsed = JSON.parse(raw) as Partial<RewindSnapshotFile>;
-    const legacySessions = parsed.sessions ?? {};
-    const legacyDecisions = parsed.decisions ?? {};
-    const sids = new Set([...Object.keys(legacySessions), ...Object.keys(legacyDecisions)]);
-    for (const sid of sids) {
-      await syncSingleSessionToStore(
-        store,
-        sid,
-        legacySessions[sid] ?? {},
-        legacyDecisions[sid] ?? {},
-      );
-    }
-    await rename(legacyPath, `${legacyPath}.migrated`).catch(() => undefined);
-  } catch {
-    // Ignore corrupt legacy JSON cleanly without breaking SQLite rewind
-  }
-}
-
-async function syncSingleSessionToStore(
-  store: RewindBlobStore,
-  sessionId: string,
-  sessionMap: Record<string, FileSnapshot[]>,
-  decisionMap: Record<string, FileDecisionRecord>,
-): Promise<void> {
-  const promptInput: Record<
-    string,
-    Array<{
-      toolCallId: string;
-      toolName: string;
-      pathKey: string;
-      filePath: string;
-      exists: boolean;
-      content: string | null;
-      capturedAt: number;
-    }>
-  > = {};
-  for (const [promptId, list] of Object.entries(sessionMap)) {
-    promptInput[promptId] = list.map((entry) => ({
-      toolCallId: entry.toolCallId,
-      toolName: entry.tool,
-      pathKey: toSnapshotPathKey(entry.path),
-      filePath: entry.path,
-      exists: entry.exists,
-      content: entry.content,
-      capturedAt: entry.capturedAt,
-    }));
-  }
-
-  const decisionInput: Record<
-    string,
-    {
-      pathKey: string;
-      filePath: string;
-      action: "keep" | "undo";
-      toolCallIds: string[];
-      decidedAt: number;
-    }
-  > = {};
-  for (const [key, dec] of Object.entries(decisionMap)) {
-    decisionInput[key] = {
-      pathKey: key,
-      filePath: dec.path,
-      action: dec.action,
-      toolCallIds: dec.toolCallIds,
-      decidedAt: dec.decidedAt,
-    };
-  }
-
-  await store.syncSessionState(sessionId, promptInput, decisionInput);
 }
 
 async function loadRewindSnapshots(): Promise<RewindSnapshotFile> {
@@ -283,17 +144,11 @@ interface BeforeFileSnapshot {
 }
 
 const MAX_TOOL_BEFORE_CACHE = 200;
-const recentToolBeforeCache = new Map<string, BeforeFileSnapshot[]>();
+const recentToolBeforeCache = new LRUCache<string, BeforeFileSnapshot[]>({ max: MAX_TOOL_BEFORE_CACHE });
 
 function cacheToolBeforeSnapshots(key: string, entries: BeforeFileSnapshot[]): void {
   if (entries.length === 0) return;
-  if (recentToolBeforeCache.has(key)) recentToolBeforeCache.delete(key);
   recentToolBeforeCache.set(key, entries);
-  while (recentToolBeforeCache.size > MAX_TOOL_BEFORE_CACHE) {
-    const oldest = recentToolBeforeCache.keys().next().value;
-    if (oldest === undefined) break;
-    recentToolBeforeCache.delete(oldest);
-  }
 }
 
 function getCachedToolBeforeSnapshots(sessionId: string, toolCallId: string): BeforeFileSnapshot[] {

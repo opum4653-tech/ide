@@ -3,87 +3,67 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-const MD_LIST_LINE_RE = /^(?:[-*+]|\d+[.)])\s+/;
+import { marked, type Token } from "marked";
 
-export function extractClosedMermaidContents(source: string): Set<string> {
+function isClosedFencedCodeToken(token: Token): token is Token & { type: "code"; lang?: string; text: string; raw: string } {
+  if (token.type !== "code") return false;
+  if ("codeBlockStyle" in token && token.codeBlockStyle === "indented") return false;
+  const trimmed = token.raw.trimEnd();
+  const lines = trimmed.split("\n");
+  if (lines.length < 2) return false;
+  const firstMatch = /^(```+|~~~+)/.exec(lines[0]!.trimStart());
+  if (!firstMatch) return false;
+  const fenceChar = firstMatch[1]![0] === "`" ? "`" : "~";
+  const fenceLen = firstMatch[1]!.length;
+  const closeRe = new RegExp(`^${fenceChar}{${fenceLen},}\\s*$`);
+  return closeRe.test(lines[lines.length - 1]!.trimStart());
+}
+
+/**
+ * Collects fenced code contents whose closing fence has arrived using the official `marked` GFM lexer.
+ */
+export function extractClosedFencedContents(
+  source: string,
+  languages: readonly string[],
+): Set<string> {
+  const targetLangs = new Set(languages.map((lang) => lang.toLowerCase()));
   const closed = new Set<string>();
-  const lines = source.split("\n");
-  let openChar = "";
-  let openLen = 0;
-  let isMermaid = false;
-  let buf: string[] = [];
-
-  for (const raw of lines) {
-    const trimmed = raw.trimStart();
-    if (!openChar) {
-      const m = /^(```+|~~~+)\s*([A-Za-z0-9_+-]*)/.exec(trimmed);
-      if (m) {
-        openChar = m[1][0]!;
-        openLen = m[1].length;
-        isMermaid = (m[2] ?? "").toLowerCase() === "mermaid";
-        buf = [];
-      }
-      continue;
+  const tokens = marked.lexer(source, { gfm: true });
+  marked.walkTokens(tokens, (token) => {
+    if (!isClosedFencedCodeToken(token)) return;
+    const lang = (token.lang ?? "").trim().toLowerCase().split(/\s+/)[0] ?? "";
+    if (targetLangs.has(lang)) {
+      closed.add(token.text);
     }
-    const closeRe = new RegExp(`^${openChar === "`" ? "`" : "~"}{${openLen},}\\s*$`);
-    if (closeRe.test(trimmed)) {
-      if (isMermaid) closed.add(buf.join("\n"));
-      openChar = "";
-      isMermaid = false;
-      buf = [];
-    } else if (isMermaid) {
-      buf.push(raw);
-    }
-  }
+  });
   return closed;
 }
 
-export function splitStreamingMarkdownBlocks(source: string): string[] {
-  const lines = source.split("\n");
-  const blocks: string[] = [];
-  let current: string[] = [];
-  let inFence = false;
-  let fenceChar = "";
+export function extractClosedMermaidContents(source: string): Set<string> {
+  return extractClosedFencedContents(source, ["mermaid"]);
+}
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const trimmed = line.trimStart();
-    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-      const ch = trimmed[0]!;
-      if (!inFence) {
-        inFence = true;
-        fenceChar = ch;
-      } else if (ch === fenceChar) {
-        inFence = false;
-        fenceChar = "";
-      }
-    }
-    if (!inFence && line.trim() === "" && current.length > 0) {
-      const lastNonEmpty = [...current].reverse().find((l) => l.trim().length > 0)?.trimStart() ?? "";
-      let nextNonEmpty = "";
-      let nextRaw = "";
-      for (let j = i + 1; j < lines.length; j++) {
-        if (lines[j]!.trim().length > 0) {
-          nextRaw = lines[j]!;
-          nextNonEmpty = lines[j]!.trimStart();
-          break;
-        }
-      }
-      const inLooseList =
-        (MD_LIST_LINE_RE.test(lastNonEmpty) || /^\s{2,}/.test(current[current.length - 1] ?? "")) &&
-        (MD_LIST_LINE_RE.test(nextNonEmpty) || /^\s{2,}|\t/.test(nextRaw));
-      const inBlockquote = lastNonEmpty.startsWith(">") && nextNonEmpty.startsWith(">");
-      const inTable = lastNonEmpty.startsWith("|") && nextNonEmpty.startsWith("|");
-      if (!inLooseList && !inBlockquote && !inTable) {
-        blocks.push(current.join("\n"));
-        current = [];
-        continue;
-      }
-    }
-    current.push(line);
+export function extractClosedWidgetContents(source: string): Set<string> {
+  return extractClosedFencedContents(source, ["widget", "generative-ui", "html-preview"]);
+}
+
+/**
+ * Splits Markdown into independent top-level blocks using the official `marked.lexer` GFM tokenizer
+ * so completed leading blocks stay memoized while only the active trailing block updates during streaming.
+ */
+export function splitStreamingMarkdownBlocks(source: string): string[] {
+  if (!source) return [];
+  const tokens = marked.lexer(source, { gfm: true });
+  // Preserve single-tree rendering when link reference definitions or footnotes exist across blocks.
+  if (tokens.some((token) => token.type === "def") || /\[\^[^\]]+\]/.test(source)) {
+    return [source];
   }
-  if (current.length > 0) {
-    blocks.push(current.join("\n"));
+
+  const blocks: string[] = [];
+  for (const token of tokens) {
+    if (token.type === "space") continue;
+    const block = token.raw.replace(/\n+$/, "");
+    if (block) blocks.push(block);
   }
-  return blocks;
+  return blocks.length > 0 ? blocks : [source];
 }

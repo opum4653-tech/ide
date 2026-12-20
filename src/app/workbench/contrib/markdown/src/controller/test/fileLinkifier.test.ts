@@ -9,7 +9,7 @@ import { linkifyMarkdownPaths, stripCodeBlockFilepathComments } from "../fileLin
 describe("fileLinkifier (Phase B)", () => {
   it("linkifies bare workspace paths with line anchors outside code fences and inline code", () => {
     const input = [
-      "Check src/app/code/electronMain/mainWindow.ts:42 and packages/host/index.ts#L10.",
+      "Check src/app/code/electronMain/mainWindow.ts:42, src/app/state/sessionStore.ts#L415-490 and packages/host/index.ts#L10.",
       "Keep `src/ignored/inline.ts` and [already](src/already.ts#L1) untouched.",
       "```ts",
       "// src/inside/fence.ts:99",
@@ -18,6 +18,7 @@ describe("fileLinkifier (Phase B)", () => {
 
     const out = linkifyMarkdownPaths(input);
     expect(out).toContain("[mainWindow.ts:42](src/app/code/electronMain/mainWindow.ts#L42)");
+    expect(out).toContain("[sessionStore.ts#L415-490](src/app/state/sessionStore.ts#L415-490)");
     expect(out).toContain("[index.ts#L10](packages/host/index.ts#L10)");
     expect(out).toContain("`src/ignored/inline.ts`");
     expect(out).toContain("[already](src/already.ts#L1)");

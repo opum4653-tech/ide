@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { dispatchBrowserToolAction } from "../../../../browser/ipc";
+import { dispatchBrowserActionViaBridge } from "../../../../agentSlot/workerBridge";
 import { BROWSER_TOOL_SPECS } from "./schemas";
 import type { BrowserToolDispatcher } from "./registry";
 import { runBrowserSubagentTask, BROWSER_AGENT_TOOL_SPEC, type BrowserSubagentExecutor } from "../../subagents/browser";
@@ -21,7 +21,7 @@ export interface BrowserMcpExporter {
 }
 
 export function createBrowserMcpExporter(
-  dispatcher: BrowserToolDispatcher = dispatchBrowserToolAction,
+  dispatcher: BrowserToolDispatcher = dispatchBrowserActionViaBridge,
   subagentExecutor: BrowserSubagentExecutor = (req) => runBrowserSubagentTask(req, undefined, undefined, { dispatcher }),
 ): BrowserMcpExporter {
   return {

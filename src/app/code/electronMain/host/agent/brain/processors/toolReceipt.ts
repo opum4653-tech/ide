@@ -7,6 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash } from "node:crypto";
+import { LRUCache } from "lru-cache";
 
 export interface ToolReceipt {
   receiptId: string;
@@ -20,9 +21,9 @@ export interface ToolReceipt {
 }
 
 export class ToolReceiptStore {
-  private readonly bySession = new Map<string, ToolReceipt[]>();
   private readonly maxPerSession = 300;
   private readonly maxSessions = 64;
+  private readonly bySession = new LRUCache<string, ToolReceipt[]>({ max: this.maxSessions });
 
   record(input: {
     sessionId: string;
@@ -56,11 +57,6 @@ export class ToolReceiptStore {
       list.splice(0, list.length - this.maxPerSession);
     }
     this.bySession.set(input.sessionId, list);
-    while (this.bySession.size > this.maxSessions) {
-      const oldest = this.bySession.keys().next().value;
-      if (!oldest) break;
-      this.bySession.delete(oldest);
-    }
     return receipt;
   }
 

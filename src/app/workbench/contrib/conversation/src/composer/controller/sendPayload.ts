@@ -3,9 +3,25 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import path from "path-browserify";
+import mimeDb from "mime-db";
 import { localize } from "@app/nls";
 import { openPaths } from "@app/platform/electron-api";
 import type { ImageAttachment } from "./types";
+
+const extToMime = new Map<string, string>();
+for (const [mimeType, entry] of Object.entries(mimeDb)) {
+  if (entry.extensions) {
+    for (const ext of entry.extensions) {
+      if (!extToMime.has(ext)) extToMime.set(ext, mimeType);
+    }
+  }
+}
+
+export function lookupMimeByPath(filePath: string): string {
+  const ext = path.extname(filePath).replace(/^\./, "").toLowerCase();
+  return (ext ? extToMime.get(ext) : undefined) ?? "";
+}
 
 const SUPPORTED_IMAGE =
   /^image\/(png|jpe?g|webp|gif)$/i;
@@ -95,9 +111,8 @@ export async function pickImages(
         const fileUrl = p.startsWith("file:") ? p : `file://${p}`;
         const resp = await fetch(fileUrl);
         const blob = await resp.blob();
-        const ext = p.split(".").pop()?.toLowerCase() ?? "";
-        const mime = blob.type || (ext === "jpg" ? "image/jpeg" : `image/${ext}`);
-        const file = new File([blob], p.split(/[\\/]/).pop() ?? "image", { type: mime });
+        const mime = blob.type || lookupMimeByPath(p) || "application/octet-stream";
+        const file = new File([blob], path.basename(p.replace(/\\/g, "/")) || "image", { type: mime });
         const img = await readImageFile(file, onToast);
         if (img) setImages((prev) => [...prev, img]);
       } catch (err) {

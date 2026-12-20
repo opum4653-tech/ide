@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { LRUCache } from "lru-cache";
 import { createMainLogger, withContext, type MainLogger } from "@app/logging-main";
 
 let activeHostLogger: MainLogger | null = null;
@@ -11,7 +12,6 @@ export function createHostLogger(filePath: string): MainLogger {
   activeHostLogger = createMainLogger({
     filePath,
     serviceName: "app-agent-host",
-    baseContext: { scope: "agent-host" },
   });
   return activeHostLogger;
 }
@@ -19,7 +19,6 @@ export function createHostLogger(filePath: string): MainLogger {
 function currentHostLogger(): MainLogger {
   activeHostLogger ??= createMainLogger({
     serviceName: "app-agent-host",
-    baseContext: { scope: "agent-host" },
   });
   return activeHostLogger;
 }
@@ -28,16 +27,34 @@ export function hostLog(logger: MainLogger, scope: string): MainLogger {
   return withContext(logger, { scope });
 }
 
+const seenTracePhases = new LRUCache<string, true>({ max: 512 });
+
+function hostRole(): "main" | "worker" {
+  return process.env.APP_AGENT_WORKER === "1" ? "worker" : "main";
+}
+
+function shouldEmitHostTraceLog(phase: string, channel: string, traceId?: string): boolean {
+  if (!traceId) return true;
+  // When running inside the worker process, Main IPC handlers already emit the authoritative
+  // trace receipt/dispatch line for the same traceId to the shared app.1.log file.
+  const key = `${phase}:${channel}:${traceId}`;
+  if (seenTracePhases.has(key)) return false;
+  seenTracePhases.set(key, true);
+  return true;
+}
+
 export function hostReceived(channel: string, traceId?: string, sessionId?: string): void {
+  if (!shouldEmitHostTraceLog("received", channel, traceId)) return;
   hostLog(currentHostLogger(), "ipc-agent").info(
-    { msg: "ipc.received", channel, traceId, sessionId },
+    { msg: "ipc.received", channel, traceId, sessionId, role: hostRole() },
     `${channel} received`,
   );
 }
 
 export function hostDispatched(channel: string, traceId?: string, sessionId?: string): void {
+  if (!shouldEmitHostTraceLog("dispatched", channel, traceId)) return;
   hostLog(currentHostLogger(), "ipc-agent").info(
-    { msg: "ipc.dispatched", channel, traceId, sessionId },
+    { msg: "ipc.dispatched", channel, traceId, sessionId, role: hostRole() },
     `${channel} dispatched`,
   );
 }

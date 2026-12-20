@@ -6,7 +6,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app } from "electron";
+import { resolveUserDataDir } from "../../../agentSlot/workerBridge";
 
 import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 
@@ -31,7 +31,7 @@ export interface PiUserExtensionLoadResult {
 
 async function collectBridgeExtensionPaths(): Promise<string[]> {
   try {
-    const lockfilePath = join(app.getPath("userData"), "pi-extensions", "installed.json");
+    const lockfilePath = join(resolveUserDataDir() ?? ".", "pi-extensions", "installed.json");
     const raw = await readFile(lockfilePath, "utf8");
     const parsed = JSON.parse(raw) as { extensions?: Record<string, { path?: string }> };
     if (!parsed.extensions || typeof parsed.extensions !== "object") return [];
@@ -54,7 +54,7 @@ export async function initPiUserExtensions(
   const { state, cwd, emitPluginEvent } = deps;
 
   const bridgePaths = await collectBridgeExtensionPaths();
-  const localDropDir = join(app.getPath("userData"), "extensions");
+  const localDropDir = join(resolveUserDataDir() ?? ".", "extensions");
   const localDropPaths = existsSync(localDropDir)
     ? readdirSync(localDropDir, { withFileTypes: true })
         .filter((e) => e.isFile() && /\.(ts|js|mjs)$/i.test(e.name))

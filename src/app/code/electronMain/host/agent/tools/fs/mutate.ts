@@ -7,18 +7,22 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, rename, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { isAgentWorkerProcess } from "../../../../agentSlot/workerBridge";
 import { registerGuardedTool } from "../toolSafety";
-import { resolveToolPath } from "./paths";
+import { resolveActiveCwd, resolveToolPath } from "./paths";
 
 async function trashOrQuarantine(absPath: string, baseCwd: string): Promise<{ method: "trash" | "quarantine"; destination?: string }> {
-  try {
-    const electronMod = (await import("electron")) as { shell?: { trashItem?: (p: string) => Promise<void> } };
-    if (electronMod.shell?.trashItem) {
-      await electronMod.shell.trashItem(absPath);
-      return { method: "trash" };
+  if (!isAgentWorkerProcess()) {
+    try {
+      const electronPkg = "electron";
+      const electronMod = (await import(/* @vite-ignore */ electronPkg)) as { shell?: { trashItem?: (p: string) => Promise<void> } };
+      if (electronMod.shell?.trashItem) {
+        await electronMod.shell.trashItem(absPath);
+        return { method: "trash" };
+      }
+    } catch {
+      // Fall back to reversible workspace quarantine when invoked outside Electron main
     }
-  } catch {
-    // Fall back to reversible workspace quarantine when invoked outside Electron main
   }
   const trashDir = join(baseCwd, ".appTrash");
   await mkdir(trashDir, { recursive: true });
@@ -42,9 +46,10 @@ export function registerFsMutationTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["source", "destination"],
     },
-    execute: async (_id, params) => {
-      const src = resolveToolPath(baseCwd, params.source);
-      const dst = resolveToolPath(baseCwd, params.destination);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const src = resolveToolPath(activeCwd, params.source);
+      const dst = resolveToolPath(activeCwd, params.destination);
       const overwrite = Boolean(params.overwrite);
       if (!existsSync(src)) throw new Error(`Source not found: ${src}`);
       if (!overwrite && existsSync(dst)) throw new Error(`Destination already exists: ${dst}`);
@@ -71,9 +76,10 @@ export function registerFsMutationTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["source", "destination"],
     },
-    execute: async (_id, params) => {
-      const src = resolveToolPath(baseCwd, params.source);
-      const dst = resolveToolPath(baseCwd, params.destination);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const src = resolveToolPath(activeCwd, params.source);
+      const dst = resolveToolPath(activeCwd, params.destination);
       const overwrite = Boolean(params.overwrite);
       if (!existsSync(src)) throw new Error(`Source not found: ${src}`);
       if (!overwrite && existsSync(dst)) throw new Error(`Destination already exists: ${dst}`);
@@ -98,10 +104,11 @@ export function registerFsMutationTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["path"],
     },
-    execute: async (_id, params) => {
-      const target = resolveToolPath(baseCwd, params.path);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const target = resolveToolPath(activeCwd, params.path);
       await stat(target);
-      const res = await trashOrQuarantine(target, baseCwd);
+      const res = await trashOrQuarantine(target, activeCwd);
       return {
         content: [{ type: "text", text: `Moved ${target} to ${res.method}${res.destination ? ` (${res.destination})` : ""}` }],
         details: { ok: true, path: target, ...res },
@@ -124,8 +131,8 @@ export function registerFsMutationTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["pattern", "replacement"],
     },
-    execute: async (_id, params) => {
-      const dir = resolveToolPath(baseCwd, params.directory);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const dir = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.directory);
       const re = new RegExp(String(params.pattern));
       const replacement = String(params.replacement);
       const dryRun = params.dryRun === undefined ? true : Boolean(params.dryRun);
@@ -178,8 +185,8 @@ export function registerFsMutationTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["dirPath"],
     },
-    execute: async (_id, params) => {
-      const target = resolveToolPath(baseCwd, params.dirPath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const target = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.dirPath);
       await mkdir(target, { recursive: true });
       return {
         content: [{ type: "text", text: `Directory ready: ${target}` }],

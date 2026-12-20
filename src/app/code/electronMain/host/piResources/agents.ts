@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import matter from "gray-matter";
 import { copyFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import type { AgentEntry } from "@app/shared-types";
@@ -32,8 +33,16 @@ function agentDir(scope: 'user' | 'project', cwd?: string | null): string[] {
 }
 
 function parseAgent(file: string, raw: string, scope: string): AgentEntry {
-  const description = raw.match(/^description:\s*["']?(.+?)["']?\s*$/m)?.[1];
-  const avatar = Number(raw.match(/^avatar:\s*(\d+)/m)?.[1]);
+  let description: string | undefined;
+  let avatar = Number.NaN;
+  try {
+    const parsed = matter(raw);
+    const data = parsed.data as Record<string, unknown>;
+    if (typeof data.description === "string" && data.description.trim()) description = data.description.trim();
+    if (typeof data.avatar === "number" || typeof data.avatar === "string") avatar = Number(data.avatar);
+  } catch {
+    // malformed frontmatter ignored safely
+  }
   return { name: basename(file, ".md"), description, scope, path: file, raw, ...(Number.isFinite(avatar) && avatar > 0 ? { avatar } : {}) };
 }
 
@@ -115,23 +124,16 @@ function presetId(value: string): string {
   return normalized;
 }
 
-function yamlScalar(value: string): string | number | undefined {
-  const text = value.trim().replace(/^['"]|['"]$/gu, "");
-  if (!text) return undefined;
-  const numberValue = Number(text);
-  return Number.isFinite(numberValue) && /^-?\d+(?:\.\d+)?$/u.test(text) ? numberValue : text;
-}
-
 function parsePresetMetadata(raw: string): Pick<PiAgentPreset, "name" | "description" | "order"> {
-  const body = raw.replace(/^---[\s\S]*?---\s*/u, "");
   const result: Pick<PiAgentPreset, "name" | "description" | "order"> = {};
-  for (const line of body.split(/\r?\n/u)) {
-    const match = /^\s*(name|description|order):\s*(.+?)\s*$/u.exec(line);
-    if (!match) continue;
-    const value = yamlScalar(match[2]);
-    if (match[1] === "order" && typeof value === "number") result.order = value;
-    if (match[1] === "name" && typeof value === "string") result.name = value;
-    if (match[1] === "description" && typeof value === "string") result.description = value;
+  try {
+    const parsed = matter(raw);
+    const data = parsed.data as Record<string, unknown>;
+    if (typeof data.order === "number" && Number.isFinite(data.order)) result.order = data.order;
+    if (typeof data.name === "string" && data.name.trim()) result.name = data.name.trim();
+    if (typeof data.description === "string" && data.description.trim()) result.description = data.description.trim();
+  } catch {
+    // ignore invalid YAML metadata
   }
   return result;
 }

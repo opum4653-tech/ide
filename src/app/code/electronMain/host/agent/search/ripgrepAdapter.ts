@@ -30,6 +30,8 @@ export const HARD_SKIP_DIRS = new Set([
   ".venv",
   "venv",
   "target",
+  ".app",
+  ".ninide",
   ".appTrash",
   ".app-worktrees",
   ".worktrees",
@@ -225,7 +227,7 @@ export async function streamWorkspaceRelPathsRgNul(
   if (typeof options.maxDepth === "number" && options.maxDepth >= 1) {
     args.push("--max-depth", String(Math.floor(options.maxDepth)));
   }
-  for (const dir of [".git", "node_modules", "dist", "out", "build", ".next", ".turbo", "coverage", "target", ".dev"]) {
+  for (const dir of [...HARD_SKIP_DIRS, ".dev"]) {
     args.push("-g", `!${dir}/**`);
     args.push("-g", `!${dir}`);
   }
@@ -484,7 +486,7 @@ export async function runRipgrepContentSearch(
     args.push("--glob", options.glob.replace(/^(!?)(?:\.\/)+/, "$1"));
   }
   if (!options.candidateRelPaths) {
-    for (const dir of [".git", "node_modules", "dist", "out", "build", ".dev"]) {
+    for (const dir of [...HARD_SKIP_DIRS, ".dev"]) {
       args.push("--glob", `!${dir}/**`);
     }
   }
@@ -545,6 +547,7 @@ export async function runRipgrepContentSearch(
           path?: { text?: string; bytes?: string };
           line_number?: number;
           lines?: { text?: string; bytes?: string };
+          submatches?: Array<{ start?: number; end?: number }>;
         };
       };
       try {
@@ -570,9 +573,26 @@ export async function runRipgrepContentSearch(
           return;
         }
         matchCount += 1;
-        matches.push({ file: rel, line: lineNum, text: text.slice(0, 500), isContext: false });
+        const firstSub = ev.data?.submatches?.[0];
+        matches.push({
+          file: rel,
+          line: lineNum,
+          text: extractMatchCenteredSnippet(
+            text,
+            typeof firstSub?.start === "number" ? firstSub.start : 0,
+            typeof firstSub?.end === "number" ? firstSub.end : 0,
+            500,
+            true,
+          ),
+          isContext: false,
+        });
       } else if (matches.length < maxMatches * 4) {
-        matches.push({ file: rel, line: lineNum, text: text.slice(0, 500), isContext: true });
+        matches.push({
+          file: rel,
+          line: lineNum,
+          text: text.length > 500 ? `${text.slice(0, 200)}... [truncated long line]` : text,
+          isContext: true,
+        });
       }
     });
 
@@ -603,4 +623,38 @@ export async function runRipgrepContentSearch(
 
 export function getExtensionLower(filePath: string): string {
   return extname(filePath).toLowerCase();
+}
+
+/**
+ * Formats a match line cleanly around the matched span so long minified files
+ * surface actual code context instead of opaque column-0 headers.
+ */
+export function extractMatchCenteredSnippet(
+  lineText: string,
+  matchStart: number,
+  matchEnd: number,
+  maxLen = 500,
+  isUtf8ByteOffsets = false,
+): string {
+  if (lineText.length <= maxLen) return lineText;
+
+  let charStart = Math.max(0, matchStart);
+  let charEnd = Math.max(charStart, matchEnd);
+  if (isUtf8ByteOffsets && Buffer.byteLength(lineText, "utf8") !== lineText.length) {
+    const buf = Buffer.from(lineText, "utf8");
+    charStart = buf.subarray(0, Math.min(buf.length, charStart)).toString("utf8").length;
+    charEnd = buf.subarray(0, Math.min(buf.length, charEnd)).toString("utf8").length;
+  } else {
+    charStart = Math.min(lineText.length, charStart);
+    charEnd = Math.min(lineText.length, charEnd);
+  }
+
+  const beforeRadius = 140;
+  const sliceStart = Math.max(0, charStart - beforeRadius);
+  const prefix = sliceStart > 0 ? `...[col ${charStart}] ` : "";
+  const budget = Math.max(80, maxLen - prefix.length - 3);
+  const sliceEnd = Math.min(lineText.length, Math.max(charEnd + 160, sliceStart + budget));
+  const cappedEnd = Math.min(sliceEnd, sliceStart + budget);
+  const suffix = cappedEnd < lineText.length ? "..." : "";
+  return `${prefix}${lineText.slice(sliceStart, cappedEnd)}${suffix}`;
 }

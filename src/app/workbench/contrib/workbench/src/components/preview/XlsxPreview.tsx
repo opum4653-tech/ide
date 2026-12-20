@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
 import { Skeleton } from "@app/ui-primitives";
 import { cx } from "../../controller/cx";
@@ -12,19 +12,20 @@ import { loadXlsx } from "../../controller/officePreviewLoader";
 import styles from "../../styles/OfficePreview.module.css";
 
 const MAX_INITIAL_SHEETS = 5;
+const MAX_PREVIEW_ROWS = 500;
+const MAX_PREVIEW_COLS = 64;
 
 type Phase = "loading" | "ready" | "error";
 
 interface RenderedSheet {
   name: string;
-  html: string;
+  rows: string[][];
+  truncated: boolean;
 }
 
 export interface XlsxPreviewProps {
   filename: string;
-   
   content: string;
-   
   fallback: ReactNode;
   className?: string;
 }
@@ -45,11 +46,21 @@ export function XlsxPreview({ filename, content, fallback, className }: XlsxPrev
         const bytes = decodeDataUrl(content);
         if (cancelled) return;
         const workbook = mod.read(bytes, { type: "array", cellDates: true });
-        const rendered: RenderedSheet[] = (workbook.SheetNames ?? []).map((name) => ({
-          name,
-           
-          html: mod.utils.sheet_to_html(workbook.Sheets[name], { header: "", footer: "" }),
-        }));
+        const rendered: RenderedSheet[] = (workbook.SheetNames ?? []).map((name) => {
+          const sheet = workbook.Sheets[name];
+          const rawRows = mod.utils.sheet_to_json<unknown[]>(sheet, {
+            header: 1,
+            raw: false,
+            defval: "",
+          });
+          const truncated = rawRows.length > MAX_PREVIEW_ROWS;
+          const rows = rawRows.slice(0, MAX_PREVIEW_ROWS).map((row) =>
+            Array.isArray(row)
+              ? row.slice(0, MAX_PREVIEW_COLS).map((cell) => (cell == null ? "" : String(cell)))
+              : [],
+          );
+          return { name, rows, truncated };
+        });
         if (cancelled) return;
         setSheets(rendered);
         setPhase("ready");
@@ -97,11 +108,24 @@ export function XlsxPreview({ filename, content, fallback, className }: XlsxPrev
           {visibleSheets.map((sheet) => (
             <section key={sheet.name} className={styles.sheet}>
               <h4 className={styles.sheetName}>{sheet.name}</h4>
-              {/* eslint-disable-next-line react/no-danger -- SheetJS generated table markup */}
-              <div
-                className={styles.sheetBody}
-                dangerouslySetInnerHTML={{ __html: sheet.html }}
-              />
+              <div className={styles.sheetBody}>
+                <table>
+                  <tbody>
+                    {sheet.rows.map((row, rIdx) => (
+                      <tr key={rIdx}>
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {sheet.truncated ? (
+                  <div className={styles.meta}>
+                    {localize("workbench.xlsxPreview.truncated", "Showing first {0} rows.", MAX_PREVIEW_ROWS)}
+                  </div>
+                ) : null}
+              </div>
             </section>
           ))}
         </div>

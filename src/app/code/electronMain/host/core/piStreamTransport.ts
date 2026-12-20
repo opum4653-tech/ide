@@ -12,6 +12,7 @@ export interface PiStreamBatch {
 
 export interface PiStreamTransport {
   attach(win: BrowserWindow): boolean;
+  isAttached(): boolean;
   publish(payload: unknown): void;
   flush(): void;
   close(): void;
@@ -21,7 +22,9 @@ const STREAM_CHANNEL = "app://pi-stream-port";
 const BATCH_WINDOW_MS = 16;
 const MAX_BUFFERED_EVENTS = 4096;
 
-export function createPiStreamTransport(): PiStreamTransport {
+export function createPiStreamTransport(options?: {
+  onPostError?: (events: readonly unknown[], error: unknown) => void;
+}): PiStreamTransport {
   let port: MessagePortMain | null = null;
   let buffered: unknown[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -37,8 +40,9 @@ export function createPiStreamTransport(): PiStreamTransport {
     const batch: PiStreamBatch = { version: 1, events };
     try {
       port.postMessage(batch);
-    } catch {
+    } catch (error) {
       port = null;
+      options?.onPostError?.(events, error);
     }
   };
 
@@ -70,6 +74,9 @@ export function createPiStreamTransport(): PiStreamTransport {
         try { channel.port1.close(); } catch {   }
         return false;
       }
+    },
+    isAttached(): boolean {
+      return port !== null;
     },
     publish(payload): void {
       if (!port) return;

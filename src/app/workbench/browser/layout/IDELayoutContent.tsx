@@ -86,7 +86,7 @@ export function MainContent({
     );
   }
   if (!init) return <WorkbenchSkeleton />;
-  if (!init.ok) {
+  if (!init.ok && !init.noAgentActive) {
     return (
       <InitNotice
         tone="error"

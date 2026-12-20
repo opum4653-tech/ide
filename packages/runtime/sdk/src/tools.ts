@@ -5,6 +5,9 @@
  *  Tool schema summary injection & malformed argument healing adapted from OpenHands SDK (MIT License).
  *--------------------------------------------------------------------------------------------*/
 
+import { jsonrepair } from "jsonrepair";
+import { parse as parsePartialJson } from "partial-json";
+
 export type JsonObjectSchema = {
   type?: string;
   properties?: Record<string, Record<string, unknown>>;
@@ -57,45 +60,6 @@ export function extractToolNameBase(rawName: string): string {
     .trim();
 }
 
-/**
- * Escapes raw unescaped control characters inside JSON string literals before JSON.parse.
- */
-export function sanitizeJsonControlChars(raw: string): string {
-  let out = "";
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i]!;
-    if (escaped) {
-      out += ch;
-      escaped = false;
-      continue;
-    }
-    if (ch === "\\" && inString) {
-      out += ch;
-      escaped = true;
-      continue;
-    }
-    if (ch === "\"") {
-      out += ch;
-      inString = !inString;
-      continue;
-    }
-    if (inString) {
-      const code = ch.charCodeAt(0);
-      if (ch === "\n") { out += "\\n"; continue; }
-      if (ch === "\r") { out += "\\r"; continue; }
-      if (ch === "\t") { out += "\\t"; continue; }
-      if (code < 0x20) {
-        out += `\\u${code.toString(16).padStart(4, "0")}`;
-        continue;
-      }
-    }
-    out += ch;
-  }
-  return out;
-}
-
 function stripTrailingXmlNoise(value: string): string {
   let next = value;
   let prev = "";
@@ -135,8 +99,14 @@ function tryParseJsonString(raw: string): { ok: true; value: unknown } | { ok: f
   const trimmed = stripTrailingXmlNoise(raw).trim();
   if (!trimmed) return { ok: false };
   try {
-    return { ok: true, value: JSON.parse(sanitizeJsonControlChars(trimmed)) };
+    return { ok: true, value: JSON.parse(jsonrepair(trimmed)) };
   } catch {
+    try {
+      const partial = parsePartialJson(trimmed) as unknown;
+      if (partial !== undefined) return { ok: true, value: partial };
+    } catch {
+      // fall through
+    }
     return { ok: false };
   }
 }

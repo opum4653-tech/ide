@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it } from "vitest";
-import { analyzeShellCommandAst } from "../shellAstGuard";
+import { analyzeShellCommandAst, detectPureReadOnlyShellAntiPattern } from "../shellAstGuard";
 
 function encodePowerShellUtf16(script: string): string {
   return Buffer.from(script, "utf16le").toString("base64");
@@ -49,5 +49,20 @@ describe("P0.2 Shell Command Security (AST & Recursive Unwrap)", () => {
   it("allows safe workspace commands", async () => {
     const safe = await analyzeShellCommandAst("git status", process.cwd());
     expect(safe.level).toBe("allow");
+  });
+
+  it("redirects pure read-only shell exploration commands to in-process tools without blocking builds or redirects", () => {
+    expect(detectPureReadOnlyShellAntiPattern("Get-ChildItem -Recurse src/")).toContain("readBatch");
+    expect(detectPureReadOnlyShellAntiPattern("cd C:\\repo; ls -la && cat package.json")).toContain("in-process parallel tools");
+    expect(detectPureReadOnlyShellAntiPattern("Select-String -Path src/**/*.ts -Pattern Foo")).toContain("grep");
+    expect(detectPureReadOnlyShellAntiPattern("Get-ChildItem -Path . -Recurse | Where-Object { $_.FullName -notmatch 'node_modules' } | Select-Object FullName")).toContain("readBatch");
+    expect(detectPureReadOnlyShellAntiPattern('$f="popup.js"; "=== head ==="; Get-Content $f -TotalCount 40 | ForEach-Object { $_.Substring(0, 100) }')).toContain("readBatch");
+    expect(detectPureReadOnlyShellAntiPattern('$t=Get-Content -Raw -LiteralPath "popup.js"; foreach($k in @("tabUrl","title")) { $k }')).toContain("grep");
+    expect(detectPureReadOnlyShellAntiPattern("Select-String -Path popup.js -Pattern 'a=>b' | ? { $_.LineNumber -gt 0 } | Select-Object -First 6")).toContain("grep");
+
+    expect(detectPureReadOnlyShellAntiPattern("git status")).toBeNull();
+    expect(detectPureReadOnlyShellAntiPattern("pnpm typecheck")).toBeNull();
+    expect(detectPureReadOnlyShellAntiPattern("Get-ChildItem src > files.txt")).toBeNull();
+    expect(detectPureReadOnlyShellAntiPattern('node -e "console.log(1)"')).toBeNull();
   });
 });

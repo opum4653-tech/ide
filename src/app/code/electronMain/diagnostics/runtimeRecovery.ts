@@ -9,8 +9,8 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { agentHome } from "@app/storage";
 
-const require = createRequire(import.meta.url);
-const { DatabaseSync: DatabaseSyncConstructor } = require("node:sqlite") as {
+const nodeRequire = createRequire(import.meta.url);
+const { DatabaseSync: DatabaseSyncConstructor } = nodeRequire("node:sqlite") as {
   DatabaseSync: new (path: string) => DatabaseSync;
 };
 

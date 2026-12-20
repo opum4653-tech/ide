@@ -9,7 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type * as TS from "typescript";
 import { registerGuardedTool } from "../toolSafety";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import {
   createWorkspaceTsContext,
   findPositionForTarget,
@@ -42,10 +42,11 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
       },
       required: ["file", "newName"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
       const newName = String(params.newName).trim();
-      const { service, program } = createWorkspaceTsContext(baseCwd, absFile);
+      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const pos = findPositionForTarget(sf, {
@@ -87,10 +88,11 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
       },
       required: ["file", "newName"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
       const newName = String(params.newName).trim();
-      const { service, program } = createWorkspaceTsContext(baseCwd, absFile);
+      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const pos = findPositionForTarget(sf, {
@@ -136,10 +138,11 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
         maxDiagnostics: { type: "number", description: "Max diagnostics to return (default 100)" },
       },
     },
-    execute: async (_id, params) => {
-      const targetFile = typeof params.file === "string" && params.file.trim() ? resolveToolPath(baseCwd, params.file) : undefined;
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const targetFile = typeof params.file === "string" && params.file.trim() ? resolveToolPath(activeCwd, params.file) : undefined;
       const limit = Math.max(1, Math.min(300, Number(params.maxDiagnostics ?? 100)));
-      const { ts, service, program } = createWorkspaceTsContext(baseCwd, targetFile);
+      const { ts, service, program } = createWorkspaceTsContext(activeCwd, targetFile);
       const raw = targetFile
         ? [
             ...service.getSyntacticDiagnostics(targetFile),
@@ -180,9 +183,10 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
-      const { ts, service } = createWorkspaceTsContext(baseCwd, absFile);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
+      const { ts, service } = createWorkspaceTsContext(activeCwd, absFile);
       const edits = service.organizeImports(
         { type: "file", fileName: absFile },
         ts.getDefaultFormatCodeSettings(),
@@ -218,13 +222,14 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
         maxFiles: { type: "number", description: "Max source files to scan when file is omitted (default 40)" },
       },
     },
-    execute: async (_id, params) => {
-      const targetFile = typeof params.file === "string" && params.file.trim() ? resolveToolPath(baseCwd, params.file) : undefined;
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const targetFile = typeof params.file === "string" && params.file.trim() ? resolveToolPath(activeCwd, params.file) : undefined;
       const maxFiles = Math.max(1, Math.min(200, Number(params.maxFiles ?? 40)));
-      const { ts, service, program } = createWorkspaceTsContext(baseCwd, targetFile);
+      const { ts, service, program } = createWorkspaceTsContext(activeCwd, targetFile);
       const files = targetFile
         ? [program.getSourceFile(targetFile)].filter((s): s is TS.SourceFile => Boolean(s))
-        : program.getSourceFiles().filter((s) => !s.isDeclarationFile && resolve(s.fileName).startsWith(resolve(baseCwd))).slice(0, maxFiles);
+        : program.getSourceFiles().filter((s) => !s.isDeclarationFile && resolve(s.fileName).startsWith(resolve(activeCwd))).slice(0, maxFiles);
 
       const unused: Array<{ file: string; line: number; symbol: string }> = [];
       for (const sf of files) {
@@ -276,11 +281,12 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
       },
       required: ["file"],
     },
-    execute: async (_id, params) => {
-      const absFile = resolveToolPath(baseCwd, params.file);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const absFile = resolveToolPath(activeCwd, params.file);
       const original = await readFile(absFile, "utf8");
       try {
-        const req = createRequire(join(baseCwd, "package.json"));
+        const req = createRequire(join(activeCwd, "package.json"));
         const prettier = req("prettier") as {
           resolveConfig: (f: string) => Promise<Record<string, unknown> | null>;
           format: (src: string, opts: Record<string, unknown>) => Promise<string>;
@@ -298,7 +304,7 @@ export function registerAstRefactorTools(pi: ExtensionAPI, baseCwd: string): voi
           },
         };
       } catch {
-        const { ts, service } = createWorkspaceTsContext(baseCwd, absFile);
+        const { ts, service } = createWorkspaceTsContext(activeCwd, absFile);
         const edits = service.getFormattingEditsForDocument(absFile, ts.getDefaultFormatCodeSettings());
         const formatted = applyTextChanges(original, edits);
         if (formatted !== original) await writeFile(absFile, formatted, "utf8");

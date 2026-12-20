@@ -21,8 +21,6 @@ export {
 } from "../components/AssistantTopTabs";
 export type { AssistantTopTabItem } from "../components/AssistantTopTabs";
 export { SessionControls } from "../components/SessionControls";
-export { KeyboardShortcutsDialog, DEFAULT_SHORTCUTS } from "../components/KeyboardShortcutsDialog";
-export type { ShortcutEntry } from "../components/KeyboardShortcutsDialog";
 export { PlanModeBanner } from "../components/PlanModeBanner";
 
 export { useShortcut } from "./useShortcut";

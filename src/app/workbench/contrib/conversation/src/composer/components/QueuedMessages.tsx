@@ -3,23 +3,18 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import {
-  PauseIcon,
-  PlayIcon,
-  SendPlaneIcon,
-  XCloseIcon,
-} from "@app/ui-primitives/icons";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Pause, Play, Send, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useMessageQueueStore } from "@/stores/messageQueueStore";
+import type { UserContentPart } from "@app/ui-state/session-store";
 
 import { useRowPanelNav } from "../../chatview/controller/useRowPanelNav";
 
 export interface QueuedMessagesProps {
   sessionId: string;
 
-  onSendNow?: (text: string) => void;
+  onSendNow?: (text: string, content?: UserContentPart[]) => void;
 }
 
 const SUMMARY_MAX_CHARS = 60;
@@ -108,7 +103,7 @@ export function QueuedMessages({ sessionId, onSendNow }: QueuedMessagesProps) {
                 title={item.paused ? "Resume" : "Pause"}
                 onClick={() => setPaused(sessionId, item.id, !item.paused)}
               >
-                {item.paused ? <PlayIcon size="sm" /> : <PauseIcon size="sm" />}
+                {item.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
               </button>
               <button
                 type="button"
@@ -117,10 +112,14 @@ export function QueuedMessages({ sessionId, onSendNow }: QueuedMessagesProps) {
                 title="Send now"
                 onClick={() => {
                   remove(sessionId, item.id);
-                  onSendNow?.(item.text);
+                  if (item.content && item.content.length > 0) {
+                    onSendNow?.(item.text, item.content);
+                  } else {
+                    onSendNow?.(item.text);
+                  }
                 }}
               >
-                <SendPlaneIcon size="sm" />
+                <Send size={14} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -129,7 +128,7 @@ export function QueuedMessages({ sessionId, onSendNow }: QueuedMessagesProps) {
                 title="Remove"
                 onClick={() => remove(sessionId, item.id)}
               >
-                <XCloseIcon size="sm" />
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           ))}

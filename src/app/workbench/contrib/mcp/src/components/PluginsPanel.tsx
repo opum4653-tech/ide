@@ -17,6 +17,7 @@ import { confirm } from "@app/platform/electron-api";
 import { Spinner } from "@app/ui-primitives";
 import { pluginsAction, pluginsList, reloadPiExtensions } from "@app/ui-contract/pi-client";
 import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import type { PluginEntry } from "@app/shared-types";
 
 interface PluginsPanelProps {
@@ -31,6 +32,7 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [reloadingPi, setReloadingPi] = useState(false);
+  const pluginsVersion = useLiveStatusStore((s) => s.pluginsVersion);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -59,7 +61,7 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
 
   useEffect(() => {
     reload();
-  }, [reload]);
+  }, [reload, pluginsVersion]);
 
   const handleToggle = useCallback(
     async (plugin: PluginEntry) => {

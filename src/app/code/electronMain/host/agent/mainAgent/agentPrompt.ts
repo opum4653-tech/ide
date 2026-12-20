@@ -35,11 +35,13 @@ import {
   type EnterpriseTurnReservation,
 } from "./core/billingPolicy";
 import { cancelPendingUiRequestsForSession } from "./core/uiRequestResolver";
-import { extractPdfTextByPage } from "../context/documents/pdfTextExtractor";
-import { extractDocxTextByParagraph } from "../context/documents/docxTextExtractor";
-import { DEFAULT_TRUNCATION_OPTIONS, truncateDocumentBlocks } from "../context/documents/documentTruncator";
+import { DEFAULT_TRUNCATION_OPTIONS } from "../context/documents/documentTruncator";
+import { extractDocumentPromptBlocks, persistAndMapPublicContent } from "./promptContentPrep";
 import { getSessionRunCoordinator } from "../brain/controller/doorbellCoordinator";
-import { classifyPromptFailure, runWithSelfHealing, type SelfHealingSession } from "../providers/failoverPolicy";
+import { finalizeTurnCompletionIfNeeded } from "../composition/pendingContinuation";
+import { clearActiveRetryStatus, clearTurnErrorEmitted, consumeTurnErrorEmitted } from "../composition/retryStatus";
+import { classifyPromptFailure, runWithSelfHealing } from "../providers/failoverPolicy";
+import { createSelfHealingHooks } from "./selfHealingHooks";
 import { assertModelAllowedByLocalLock } from "../composition/modelRouting";
 import { getAgentRuntimeConfig } from "./core/agentRuntimeConfig";
 import { scrubSecretsFromText } from "../tools/guard/secretScrubber";
@@ -110,6 +112,22 @@ class RecoverableSessionError extends Error {
   }
 }
 
+function emitRecoverableTurnFailure(sessionId: string, errorMessage: string): void {
+  clearActiveRetryStatus(sessionId, emitRendererEvent);
+  if (consumeTurnErrorEmitted(sessionId)) return;
+  const kind = /rate.?limit|too many requests|429/i.test(errorMessage) ? "rate_limit" : "error";
+  emitPluginEvent("turn/error", {
+    sessionId,
+    kind,
+    detail: errorMessage,
+  });
+  emitRendererEvent("pi://turn-error", {
+    sessionId,
+    kind,
+    detail: errorMessage,
+  });
+}
+
 function getTrailingErrorAssistantMessage(
   session: NonNullable<AgentHostState["session"]>,
 ): { stopReason?: string; errorMessage?: string } | undefined {
@@ -177,68 +195,14 @@ function selfHealingHooks<T>(
   signal: AbortSignal | undefined,
   execute: () => Promise<T>,
 ) {
-  return {
-    session: targetSession as unknown as SelfHealingSession,
-    runtime: state.modelRuntime,
+  return createSelfHealingHooks({
+    state,
+    targetSession,
     signal,
-    fallbackModel: state.model as unknown as Parameters<typeof runWithSelfHealing>[0]["fallbackModel"],
+    emitPluginEvent,
+    emitRendererEvent,
     execute,
-    onCompactionRecovery: ({ reason }: { reason: string }) => {
-      emitPluginEvent("agent/self-healed", {
-        sessionId: targetSession.sessionId,
-        kind: "context_compaction",
-        reason,
-      });
-    },
-    onTransientRetry: ({
-      modelId,
-      attempt,
-      maxAttempts,
-      delayMs,
-      reason,
-    }: {
-      modelId: string;
-      attempt: number;
-      maxAttempts: number;
-      delayMs: number;
-      reason: string;
-    }) => {
-      emitPluginEvent("agent/self-healed", {
-        sessionId: targetSession.sessionId,
-        kind: "transient_retry",
-        modelId,
-        attempt,
-        maxAttempts,
-        delayMs,
-        reason,
-      });
-    },
-    onModelFailover: ({
-      fromModelId,
-      toModelId,
-      model,
-      reason,
-    }: {
-      fromModelId: string;
-      toModelId: string;
-      model: unknown;
-      reason: string;
-    }) => {
-      if (targetSession === state.session) state.model = model as never;
-      emitPluginEvent("agent/failover", {
-        sessionId: targetSession.sessionId,
-        fromModelId,
-        toModelId,
-        reason,
-      });
-      emitRendererEvent("pi://provider-failover", {
-        sessionId: targetSession.sessionId,
-        fromModelId,
-        toModelId,
-        reason,
-      });
-    },
-  };
+  });
 }
 
 function bindAbortSignal(
@@ -349,11 +313,12 @@ export async function prompt(
           baseUrl: resolvedModel?.baseUrl,
         });
         emitPluginEvent("session/input", { sessionId: targetSession.sessionId, text: safeText });
-        await writePromptHistory(text);
+        void writePromptHistory(text).catch(() => undefined);
         abortBinding.throwIfAborted();
         state.setSessionBusy?.(targetSession.sessionId, true);
         busySet = true;
         spanId = beginDiagnosticSpan("agent.prompt", { sessionId: targetSession.sessionId });
+        clearTurnErrorEmitted(targetSession.sessionId);
         let isRetryAttempt = false;
         try {
           await runWithSelfHealing(
@@ -366,8 +331,8 @@ export async function prompt(
           );
         } catch (healingError) {
           if (healingError instanceof RecoverableSessionError) {
-            // pi-coding-agent already persisted and streamed `stopReason: "error"` to the UI.
             abortBinding.throwIfAborted();
+            emitRecoverableTurnFailure(targetSession.sessionId, healingError.message);
             turnSucceeded = false;
             endDiagnosticSpan(spanId, { error: healingError, category: "agent" });
             hostFailedLog("agent:prompt", traceId, healingError);
@@ -410,6 +375,9 @@ export async function prompt(
       } finally {
         abortBinding.release();
         if (busySet) state.setSessionBusy?.(targetSession.sessionId, false);
+        if (!getSessionRunCoordinator().hasQueuedWork(targetSession.sessionId)) {
+          finalizeTurnCompletionIfNeeded(targetSession, emitRendererEvent);
+        }
         if (reservation) {
           await finishEnterpriseTurn(reservation, {
             succeeded: turnSucceeded,
@@ -447,74 +415,16 @@ async function promptContent(
         throw new Error("app-agent: prompt content must not be empty");
       }
 
-  const TEXT_DOC_MIME = /^(text\/(plain|markdown|csv|html|xml)|application\/(json|xml|yaml))$/i;
-  const DOCX_MIME = /^application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document$/i;
-  const docBlocks: string[] = [];
-  for (const part of content) {
-    if (part.type !== "file") continue;
-    const label = part.name || "document";
-    if (part.mediaType.toLowerCase() === "application/pdf") {
-      try {
-        const pages = await extractPdfTextByPage(new Uint8Array(Buffer.from(part.data, "base64")));
-        pages.forEach((pageText, index) => {
-          docBlocks.push(
-            `\n\n<document name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)} page=${index + 1}>\n${pageText}\n</document>`,
-          );
-        });
-      } catch {
-        docBlocks.push(
-          `\n\n<document-binary name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)}>\n(PDF text extraction failed; attachment kept in composer)\n</document-binary>`,
-        );
-      }
-    } else if (DOCX_MIME.test(part.mediaType)) {
-      try {
-        const paragraphs = await extractDocxTextByParagraph(
-          new Uint8Array(Buffer.from(part.data, "base64")),
-        );
-        if (paragraphs.length === 0) {
-          docBlocks.push(
-            `\n\n<document-binary name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)}>\n(docx has no extractable paragraphs; attachment kept in composer)\n</document-binary>`,
-          );
-        } else {
-          paragraphs.forEach((paragraph) => {
-            docBlocks.push(
-              `\n\n<document name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)} paragraph=${paragraph.index + 1}>\n${paragraph.text}\n</document>`,
-            );
-          });
-        }
-      } catch {
-        docBlocks.push(
-          `\n\n<document-binary name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)}>\n(docx text extraction failed; attachment kept in composer)\n</document-binary>`,
-        );
-      }
-    } else if (TEXT_DOC_MIME.test(part.mediaType)) {
-      let decoded: string;
-      try {
-        decoded = Buffer.from(part.data, "base64").toString("utf8");
-      } catch {
-        decoded = "";
-      }
-      docBlocks.push(
-        `\n\n<document name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)}>\n${decoded}\n</document>`,
-      );
-    } else {
-
-      docBlocks.push(
-        `\n\n<document-binary name=${JSON.stringify(label)} mediaType=${JSON.stringify(part.mediaType)} bytes=${(part.data.length / 4) * 3}>\n(base64 payload omitted in transcript; bytes=${part.data.length})\n</document-binary>`,
-      );
-    }
-  }
-
-  const truncation = truncateDocumentBlocks(docBlocks, DEFAULT_TRUNCATION_OPTIONS);
-  if (truncation.truncated) {
+  const docExtraction = await extractDocumentPromptBlocks(content);
+  if (docExtraction.truncated) {
     emitPluginEvent("session/input-truncated", {
       sessionId: targetSession.sessionId,
-      dropped: truncation.dropped,
-      totalChars: truncation.totalChars,
+      dropped: docExtraction.dropped,
+      totalChars: docExtraction.totalChars,
       budget: DEFAULT_TRUNCATION_OPTIONS,
     });
   }
-  const effectiveText = text + truncation.blocks.join("");
+  const effectiveText = text + docExtraction.blocks.join("");
   const wireContent: Array<
     { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
   > = effectiveText.trim()
@@ -522,46 +432,15 @@ async function promptContent(
     : [];
   for (const part of content) {
     if (part.type === "image") {
-
       wireContent.push({ type: "image", data: part.data, mimeType: part.mediaType });
     }
   }
 
-  const attachmentRefs: Array<{
-    attachmentId: string;
-    mediaType: string;
-    bytes: number;
-    sha256: string;
-    name?: string;
-  }> = [];
-  for (const part of content) {
-    if (part.type !== "image") continue;
-    const attachment = await state.attachmentStore.save({
-      sessionId: targetSession.sessionId,
-      mediaType: part.mediaType,
-      data: part.data,
-      name: part.name,
-    });
-    attachmentRefs.push(attachment);
-  }
-  let attachmentIndex = 0;
-  const publicContent = content.map((part) => {
-    if (part.type === "text") return part;
-    if (part.type === "file") {
-      return {
-        type: "file",
-        mediaType: part.mediaType,
-        ...(part.name ? { name: part.name } : {}),
-      };
-    }
-    const ref = attachmentRefs[attachmentIndex++];
-    return {
-      type: "image",
-      mediaType: part.mediaType,
-      ...(part.name ? { name: part.name } : {}),
-      ...(ref ? { attachmentId: ref.attachmentId } : {}),
-    };
-  });
+  const { attachmentRefs, publicContent } = await persistAndMapPublicContent(
+    state,
+    targetSession.sessionId,
+    content,
+  );
   emitPluginEvent("session/input", {
     sessionId: targetSession.sessionId,
     content: publicContent,
@@ -627,6 +506,7 @@ async function promptContent(
     } catch (healingError) {
       if (healingError instanceof RecoverableSessionError) {
         abortBinding.throwIfAborted();
+        emitRecoverableTurnFailure(targetSession.sessionId, healingError.message);
         contentSucceeded = false;
         return {};
       }
@@ -647,6 +527,9 @@ async function promptContent(
   } finally {
     abortBinding.release();
     if (busySet) state.setSessionBusy?.(targetSession.sessionId, false);
+    if (!getSessionRunCoordinator().hasQueuedWork(targetSession.sessionId)) {
+      finalizeTurnCompletionIfNeeded(targetSession, emitRendererEvent);
+    }
     if (reservation) {
       await finishEnterpriseTurn(reservation, {
         succeeded: contentSucceeded,

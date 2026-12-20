@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { LRUCache } from "lru-cache";
+
 export type MetricsUsageCategory = "main" | "subagent" | "compaction" | "inline";
 
 export interface TurnUsageSample {
@@ -37,7 +39,7 @@ export interface SessionMetricsSnapshot {
 }
 
 const MAX_TRACKED_SESSIONS = 256;
-const metricsBySession = new Map<string, SessionMetricsSnapshot>();
+const metricsBySession = new LRUCache<string, SessionMetricsSnapshot>({ max: MAX_TRACKED_SESSIONS });
 
 function emptyBucket(): SessionMetricsBucket {
   return {
@@ -68,10 +70,6 @@ export function recordSessionUsageSample(sample: TurnUsageSample): SessionMetric
   const sid = sample.sessionId.trim() || "default";
   let current = metricsBySession.get(sid);
   if (!current) {
-    if (metricsBySession.size >= MAX_TRACKED_SESSIONS) {
-      const oldestKey = metricsBySession.keys().next().value;
-      if (oldestKey !== undefined) metricsBySession.delete(oldestKey);
-    }
     current = {
       sessionId: sid,
       ...(sample.modelId ? { modelId: sample.modelId } : {}),

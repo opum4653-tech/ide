@@ -6,11 +6,11 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createRequire } from "node:module";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
-const require = createRequire(import.meta.url);
-const { DatabaseSync: DatabaseSyncCtor } = require("node:sqlite") as {
+const nodeRequire = createRequire(import.meta.url);
+const { DatabaseSync: DatabaseSyncCtor } = nodeRequire("node:sqlite") as {
   DatabaseSync: new (path: string, opts?: { readOnly?: boolean }) => DatabaseSync;
 };
 
@@ -33,8 +33,8 @@ export function registerSqliteTools(pi: ExtensionAPI, baseCwd: string): void {
       },
       required: ["dbPath"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.dbPath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.dbPath);
       const db = openDb(absPath, true);
       try {
         const objects = db
@@ -72,8 +72,8 @@ export function registerSqliteTools(pi: ExtensionAPI, baseCwd: string): void {
       },
       required: ["dbPath", "sql"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.dbPath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.dbPath);
       const sql = String(params.sql ?? "").trim();
       if (!READONLY_SQL_RE.test(sql)) {
         throw new Error("dbQuery only permits read-only SELECT, PRAGMA, WITH, or EXPLAIN queries.");
@@ -109,8 +109,8 @@ export function registerSqliteTools(pi: ExtensionAPI, baseCwd: string): void {
       },
       required: ["dbPath", "sql"],
     },
-    execute: async (_id, params) => {
-      const absPath = resolveToolPath(baseCwd, params.dbPath);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.dbPath);
       const sql = String(params.sql ?? "").trim();
       if (!sql) throw new Error("SQL string is required.");
       const bound = (Array.isArray(params.params) ? params.params : []) as SQLInputValue[];

@@ -1,0 +1,15 @@
+{
+  "extends": "../../../build/tsconfigPackageBase.json",
+  "files": [
+    "electronMain/ws.d.ts",
+    "electronMain/properLockfile.d.ts"
+  ],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": [
+    "../../worker.ts",
+    "electronMain/agentSlot/workerEntry.ts"
+  ]
+}

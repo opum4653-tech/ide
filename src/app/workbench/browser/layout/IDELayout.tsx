@@ -106,6 +106,7 @@ export const IDELayout = memo(function IDELayout({
         if (next) {
           setReviewPanel({ open: false, focusPath: null });
           setActiveEditorTab(null);
+          window.dispatchEvent(new CustomEvent("app:close-tool-panel"));
         }
         return next;
       }),
@@ -157,12 +158,14 @@ export const IDELayout = memo(function IDELayout({
       setCustomCmdModal({ open: true, initialName });
     };
     const onOpenFile = (event: Event) => {
-      const filePath = (event as CustomEvent<{ path?: string; line?: number }>).detail?.path;
-      const line = (event as CustomEvent<{ path?: string; line?: number }>).detail?.line;
+      const detail = (event as CustomEvent<{ path?: string; line?: number; endLine?: number }>).detail;
+      const filePath = detail?.path;
+      const line = detail?.line;
+      const endLine = detail?.endLine;
       if (filePath) {
         setReviewPanel({ open: false, focusPath: null });
         setRightSidebarOpen(false);
-        void openEditorFile(filePath, selectedWorkspaceCwd ?? undefined, line);
+        void openEditorFile(filePath, selectedWorkspaceCwd ?? undefined, line, endLine);
       }
     };
     const onOpenDiff = (event: Event) => {
@@ -222,6 +225,11 @@ export const IDELayout = memo(function IDELayout({
       setActiveEditorTab(null);
       setReviewPanel({ open: false, focusPath: null });
     };
+    const onOpenToolPanel = () => {
+      setRightSidebarOpen(false);
+      setActiveEditorTab(null);
+      setReviewPanel({ open: false, focusPath: null });
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("app:toggle-terminal", onToggleTerminalEvent);
     window.addEventListener("app:open-custom-command-modal", onOpenCustomCmd);
@@ -229,6 +237,7 @@ export const IDELayout = memo(function IDELayout({
     window.addEventListener("app:open-diff", onOpenDiff);
     window.addEventListener("app:open-review-panel", onOpenReviewPanel);
     window.addEventListener("app:open-right-tool", onOpenRightTool);
+    window.addEventListener("app:open-tool-panel", onOpenToolPanel);
     window.addEventListener("app:editor-telemetry", onEditorTelemetry);
     window.addEventListener("app:file-changes-resolved", onFileChangesResolved);
     return () => {
@@ -239,6 +248,7 @@ export const IDELayout = memo(function IDELayout({
       window.removeEventListener("app:open-diff", onOpenDiff);
       window.removeEventListener("app:open-review-panel", onOpenReviewPanel);
       window.removeEventListener("app:open-right-tool", onOpenRightTool);
+      window.removeEventListener("app:open-tool-panel", onOpenToolPanel);
       window.removeEventListener("app:editor-telemetry", onEditorTelemetry);
       window.removeEventListener("app:file-changes-resolved", onFileChangesResolved);
     };
@@ -314,7 +324,6 @@ export const IDELayout = memo(function IDELayout({
           onCloseFolder={onCloseWorkspace}
           hasOpenFolder={Boolean(selectedWorkspaceCwd)}
           onOpenSettings={() => openSettings()}
-          onOpenShortcuts={() => runtime.setShortcutsOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
           canNavigateBack={runtime.canNavigateBack}
           canNavigateForward={runtime.canNavigateForward}

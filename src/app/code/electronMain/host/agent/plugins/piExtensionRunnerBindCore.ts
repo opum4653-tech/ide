@@ -51,37 +51,73 @@ export function bindCoreForSession(
     setLabel: (entryId, label) => {
       console.debug(`[pi-extension-runner-bind-core] setLabel(${entryId}, ${label}) called`);
     },
-    getActiveTools: () => [],
-    getAllTools: () => [],
+    getActiveTools: () => {
+      const session = host.getSession() as { getActiveToolNames?: () => string[] } | undefined;
+      return typeof session?.getActiveToolNames === "function" ? session.getActiveToolNames() : [];
+    },
+    getAllTools: () => {
+      const session = host.getSession() as { getAllTools?: () => ReturnType<ExtensionActions["getAllTools"]> } | undefined;
+      return typeof session?.getAllTools === "function" ? session.getAllTools() : [];
+    },
     getSettings: () => {
       const session = host.getSession() as {
         settingsManager?: { getSettings?: () => unknown };
       } | undefined;
       return (session?.settingsManager?.getSettings?.() ?? {}) as ReturnType<ExtensionActions["getSettings"]>;
     },
-    setActiveTools: () => undefined,
-    refreshTools: () => undefined,
+    setActiveTools: (toolNames) => {
+      const session = host.getSession() as { setActiveToolsByName?: (names: string[]) => void } | undefined;
+      session?.setActiveToolsByName?.(toolNames);
+    },
+    refreshTools: () => {
+      const session = host.getSession() as { _refreshToolRegistry?: () => void } | undefined;
+      session?._refreshToolRegistry?.();
+    },
     getCommands: () => [],
     setModel: async (model) => {
       await host.setModel(String(model.id ?? ""), {});
       return true;
     },
-    getThinkingLevel: () => "normal" as never,
+    getThinkingLevel: () => {
+      const session = host.getSession() as { thinkingLevel?: ReturnType<ExtensionActions["getThinkingLevel"]> } | undefined;
+      return (session?.thinkingLevel ?? "off") as ReturnType<ExtensionActions["getThinkingLevel"]>;
+    },
     setThinkingLevel: (level) => { void host.setThinkingLevel?.(level, {}); },
   };
 
   const contextActions: ExtensionContextActions = {
     getModel: () => host.getModel() as ReturnType<ExtensionContextActions["getModel"]>,
     getScopedModels: () => [],
-    isIdle: () => true,
-    isProjectTrusted: () => true,
-    getSignal: () => undefined,
+    isIdle: () => {
+      const session = host.getSession() as { isIdle?: boolean } | undefined;
+      return typeof session?.isIdle === "boolean" ? session.isIdle : true;
+    },
+    isProjectTrusted: () => {
+      const session = host.getSession() as { settingsManager?: { isProjectTrusted?: () => boolean } } | undefined;
+      return session?.settingsManager?.isProjectTrusted?.() ?? true;
+    },
+    getSignal: () => {
+      const session = host.getSession() as { agent?: { signal?: AbortSignal } } | undefined;
+      return session?.agent?.signal;
+    },
     abort: () => { void host.abort(); },
-    hasPendingMessages: () => false,
+    hasPendingMessages: () => {
+      const session = host.getSession() as { pendingMessageCount?: number } | undefined;
+      return (session?.pendingMessageCount ?? 0) > 0;
+    },
     shutdown: () => undefined,
-    getContextUsage: () => undefined,
-    compact: () => undefined,
-    getSystemPrompt: () => "",
+    getContextUsage: () => {
+      const session = host.getSession() as { getContextUsage?: () => ReturnType<ExtensionContextActions["getContextUsage"]> } | undefined;
+      return session?.getContextUsage?.();
+    },
+    compact: (options) => {
+      const session = host.getSession() as { compact?: (opts?: unknown) => Promise<unknown> } | undefined;
+      void session?.compact?.(options);
+    },
+    getSystemPrompt: () => {
+      const session = host.getSession() as { systemPrompt?: string } | undefined;
+      return typeof session?.systemPrompt === "string" ? session.systemPrompt : "";
+    },
   };
 
   extensionRunner.bindCore(actions, contextActions);

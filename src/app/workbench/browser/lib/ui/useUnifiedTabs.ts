@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LRUCache } from "lru-cache";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import type { FileChange } from "@/lib/files/fileChanges";
 
@@ -260,7 +261,7 @@ function applyTabOrder(
 }
 
 const SESSION_TABS_CACHE_LIMIT = 50;
-const sessionTabsCache = new Map<string, UnifiedTab[]>();
+const sessionTabsCache = new LRUCache<string, UnifiedTab[]>({ max: SESSION_TABS_CACHE_LIMIT });
 
 function cloneTabs(tabs: UnifiedTab[]): UnifiedTab[] {
   return tabs.map((tab) => ({ ...tab }));
@@ -270,21 +271,12 @@ function restoreSessionTabs(resetKey?: string): UnifiedTab[] {
   if (resetKey === undefined) return [];
   const cached = sessionTabsCache.get(resetKey);
   if (!cached) return [];
-   
-  sessionTabsCache.delete(resetKey);
-  sessionTabsCache.set(resetKey, cached);
   return filterTabsByOwner(cloneTabs(cached), resetKey);
 }
 
 function saveSessionTabs(resetKey: string | undefined, tabs: UnifiedTab[]): void {
   if (resetKey === undefined) return;
-  sessionTabsCache.delete(resetKey);
   sessionTabsCache.set(resetKey, cloneTabs(tabs));
-  while (sessionTabsCache.size > SESSION_TABS_CACHE_LIMIT) {
-    const oldest = sessionTabsCache.keys().next().value;
-    if (!oldest) return;
-    sessionTabsCache.delete(oldest);
-  }
 }
 
 function collectArtifactTabIds(tabs: UnifiedTab[]): Set<string> {

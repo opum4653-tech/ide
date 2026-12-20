@@ -122,6 +122,17 @@ export function createAgentBridge(transport: AgentBridgeTransport): AgentBridgeA
         ...(signal.transient !== undefined ? { transient: signal.transient } : {}),
       }),
     brainListScores: (query) => invoke("agent:brain-scores", query ?? {}),
+    slotSnapshot: () => invoke("agent:slot-snapshot"),
+    slotList: () => invoke("agent:slot-list"),
+    slotSelect: (providerId, reason) =>
+      invoke("agent:slot-select", {
+        providerId: providerId === null ? null : parseRequiredString(providerId, "providerId"),
+        ...(reason !== undefined ? { reason: parseRequiredString(reason, "reason") } : {}),
+      }),
+    slotInit: (cwd) =>
+      invoke("agent:slot-init", cwd ? { cwd: parseRequiredString(cwd, "cwd") } : {}),
+    slotPrompt: (request) => invoke("agent:slot-prompt", request),
+    onSlotEvent: (handler) => listen("app://agent-slot-event", handler),
     onEvent: (handler) => listen("pi://event", handler),
     onAgentEvent: (handler) => listen("app://agent-event", handler),
     onPluginEvent: (handler) => listen("app://plugin-event", handler),

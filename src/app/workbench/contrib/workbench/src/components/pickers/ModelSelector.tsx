@@ -448,20 +448,6 @@ export function ModelSelector({
     }
   }, [open, defaultActive, total]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target;
-      if (
-        target instanceof Node &&
-        (rootRef.current?.contains(target) || menuRef.current?.contains(target))
-      ) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
   const positionMenu = useCallback(() => {
     const trigger = triggerRef.current;
     const menu = menuRef.current;

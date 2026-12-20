@@ -54,10 +54,16 @@ export const AGENT_BRIDGE_INVOKE_CHANNELS = [
   "agent:brain-branches",
   "agent:brain-signal",
   "agent:brain-scores",
+  "agent:slot-snapshot",
+  "agent:slot-list",
+  "agent:slot-select",
+  "agent:slot-init",
+  "agent:slot-prompt",
 ] as const;
 
 export const AGENT_BRIDGE_EVENT_CHANNELS = [
   "app://agent-event",
+  "app://agent-slot-event",
   "app://plugin-event",
   "pi://event",
   "pi://telemetry",
@@ -82,6 +88,9 @@ export interface AgentInitResult {
   auth: AgentAuthStatus;
   agentVersion?: string;
   defaultModelId?: string;
+  noAgentActive?: boolean;
+  providerId?: string | null;
+  providerName?: string;
 }
 
 export interface AgentSessionResult {
@@ -153,6 +162,12 @@ export interface AgentBridgeApi {
   brainListBranches?(parentThreadId: string): Promise<unknown[]>;
   brainSendSignal?(signal: BrainSignalEnvelope): Promise<unknown>;
   brainListScores?(query?: { scorerId?: string; sessionId?: string; limit?: number }): Promise<unknown[]>;
+  slotSnapshot?(): Promise<import("./agentSlot").AgentSlotSnapshot>;
+  slotList?(): Promise<readonly import("./agentSlot").AgentProviderDescriptor[]>;
+  slotSelect?(providerId: string | null, reason?: string): Promise<import("./agentSlot").AgentSlotSnapshot>;
+  slotInit?(cwd?: string): Promise<import("./agentSlot").AgentInitOutcome>;
+  slotPrompt?(request: import("./agentSlot").AgentPromptRequest): Promise<import("./agentSlot").AgentPromptResult>;
+  onSlotEvent?(handler: (event: unknown) => void): AgentBridgeUnlisten;
   onEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
   onAgentEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
   onPluginEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;

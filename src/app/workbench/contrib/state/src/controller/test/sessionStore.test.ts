@@ -295,4 +295,87 @@ describe("session history loading", () => {
     expect(useSessionStore.getState().sessionSlices[`inactive-${totalInactive - 1}`]).toBeUndefined();
     store.setPinnedSnapshotSessions([]);
   });
+
+  it("reconciles out-of-order thinking_end and text_end in place for foreground and background turns and stores durationMs", () => {
+    const store = useSessionStore.getState();
+    store.reset();
+    store.setSession("fg-order");
+    store.pushOptimisticUser("hi");
+    store.setStreaming(true);
+    store.beginStreamingMessage();
+    store.appendStreamingDelta("Internal reasoning", "thought");
+    store.appendStreamingDelta("Hi there!", "text");
+    // Late thinking_end arrives after text_delta, then text_end + message_end.
+    store.reconcileStreamingThought("Internal reasoning");
+    store.reconcileStreamingText("Hi there!");
+    store.reconcileStreamingText("Hi there!");
+    store.finishStreamingMessage({ durationMs: 64369 });
+
+    const fgMsgs = useSessionStore.getState().messages;
+    expect(fgMsgs).toHaveLength(2);
+    expect(fgMsgs[1]?.parts).toEqual([
+      { kind: "thought", text: "Internal reasoning", complete: true },
+      { kind: "text", text: "Hi there!" },
+    ]);
+    expect(fgMsgs[1]?.durationMs).toBe(64369);
+
+    // Distinct blocks separated by a tool call are still appended cleanly.
+    store.pushOptimisticUser("next");
+    store.setStreaming(true);
+    const nextMsgId = store.beginStreamingMessage();
+    store.reconcileStreamingThought("First plan");
+    useSessionStore.setState((s) => ({
+      messages: s.messages.map((m) =>
+        m.id === nextMsgId
+          ? {
+              ...m,
+              parts: m.parts.concat({
+                kind: "tool_call",
+                toolCall: { toolCallId: "tc-1", title: "grep", kind: "search", status: "completed", content: [] },
+              }),
+            }
+          : m,
+      ),
+    }));
+    store.reconcileStreamingThought("Second thought");
+    expect(useSessionStore.getState().messages[3]?.parts.filter((p) => p.kind === "thought")).toHaveLength(2);
+
+    // Background session out-of-order reconciliation + durationMs propagation.
+    store.setSession("other-active");
+    store.reconcileBackgroundThought("bg-order", "BG thought");
+    store.reconcileBackgroundText("bg-order", "BG answer");
+    store.reconcileBackgroundThought("bg-order", "BG thought");
+    store.reconcileBackgroundText("bg-order", "BG answer");
+    store.finishBackgroundStreaming("bg-order", { durationMs: 42000 });
+    const bgMsg = useSessionStore.getState().sessionSlices["bg-order"]?.messages[0];
+    expect(bgMsg?.parts).toEqual([
+      { kind: "thought", text: "BG thought", complete: true },
+      { kind: "text", text: "BG answer" },
+    ]);
+    expect(bgMsg?.durationMs).toBe(42000);
+  });
+
+  it("resets partial failed-attempt text/thought on retry while keeping prior completed tool_call parts", () => {
+    const store = useSessionStore.getState();
+    store.reset();
+    store.setSession("retry-dedupe");
+    store.pushOptimisticUser("hi");
+    store.setStreaming(true);
+    store.beginStreamingMessage();
+    store.appendStreamingDelta("Attempt 1 thought", "thought");
+    store.appendStreamingDelta("Hi! Ready to help.", "text");
+
+    // Failed attempt triggers retry -> strips partial thought/text before retry attempt streams
+    store.resetStreamingAttemptForRetry("retry-dedupe");
+    store.appendStreamingDelta("Attempt 2 thought", "thought");
+    store.appendStreamingDelta("Hi! Ready to help.", "text");
+    store.finishStreamingMessage();
+
+    const msgs = useSessionStore.getState().messages;
+    expect(msgs).toHaveLength(2);
+    expect(msgs[1]?.parts).toEqual([
+      { kind: "thought", text: "Attempt 2 thought", complete: true },
+      { kind: "text", text: "Hi! Ready to help." },
+    ]);
+  });
 });

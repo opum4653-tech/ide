@@ -6,6 +6,7 @@
 import { ipcMain } from "electron";
 
 import { generateTraceId } from "@app/logging-shared";
+import { slotManager } from "../../../agentSlot/slotManager";
 
 import {
   hostDispatched,
@@ -100,15 +101,29 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
 
   ipcMain.handle("agent:prompt", async (_e, input: string | { sessionId?: string; text: string; traceId?: string; autoMode?: boolean }) => {
-    await ensureAgentHost();
     const payload = typeof input === "string" ? undefined : recordValue(input, "agent:prompt payload");
     const sessionId = payload?.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
+    const text = requiredString(typeof input === "string" ? input : payload?.text, "prompt");
+    const traceId = optionalString((typeof input === "string" ? undefined : payload?.traceId), "traceId") ?? generateTraceId();
+    if (!slotManager.hasActiveProvider() && slotManager.getSnapshot().status === "disabled") {
+      throw new Error("No AI agent attached (standalone workspace mode). Enable an agent in Settings -> Agents.");
+    }
+    if (slotManager.hasActiveProvider() && !slotManager.hasBuiltinActive()) {
+      hostReceived("agent:prompt", traceId, sessionId);
+      const result = await slotManager.sendSlotPrompt({
+        sessionId,
+        cwd: slotManager.getActiveCwd(),
+        prompt: text,
+      });
+      if (!result.ok) throw new Error(result.error ?? "Swapped agent provider failed");
+      hostDispatched("agent:prompt", traceId, sessionId);
+      return { ok: true, sessionId: result.sessionId };
+    }
+    await ensureAgentHost();
     const targetSession = agentHost.getSession(sessionId);
     if (sessionId !== undefined && !targetSession) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const activeSessionId = targetSession?.sessionId;
-    const text = requiredString(typeof input === "string" ? input : payload?.text, "prompt");
     const autoMode = payload?.autoMode === undefined ? false : requiredBoolean(payload.autoMode, "autoMode");
-    const traceId = optionalString((typeof input === "string" ? undefined : payload?.traceId), "traceId") ?? generateTraceId();
     hostReceived("agent:prompt", traceId, sessionId);
 
     const key = resolveAbortKey(agentHost, sessionId ?? activeSessionId, traceId);
@@ -161,14 +176,21 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     }
   });
   ipcMain.handle("agent:abort", async (_e, input?: { sessionId?: string; traceId?: string }) => {
-    await ensureAgentHost();
     let sessionId: string | undefined;
     const traceId = optionalString(input?.traceId, "traceId") ?? generateTraceId();
     if (input !== undefined) {
       const payload = recordValue(input, "agent:abort payload");
       sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
-      if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     }
+    if (!slotManager.hasActiveProvider() && slotManager.getSnapshot().status === "disabled") {
+      return { ok: true };
+    }
+    if (slotManager.hasActiveProvider() && !slotManager.hasBuiltinActive()) {
+      await slotManager.getActiveProvider()!.cancel(sessionId);
+      return { ok: true };
+    }
+    await ensureAgentHost();
+    if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     hostReceived("agent:abort", traceId, sessionId);
 
     const key = resolveAbortKey(agentHost, sessionId, traceId);
@@ -296,7 +318,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-steering-mode", traceId, sessionId);
     try {
-      agentHost.setSteeringMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time", sessionId);
+      await agentHost.setSteeringMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time", sessionId);
       hostDispatched("agent:set-steering-mode", traceId, sessionId);
       return { ok: true, mode: payload.mode };
     } catch (err) {
@@ -312,7 +334,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:set-follow-up-mode", traceId, sessionId);
     try {
-      agentHost.setFollowUpMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time", sessionId);
+      await agentHost.setFollowUpMode(stringValue(payload.mode, "mode") as "all" | "one-at-a-time", sessionId);
       hostDispatched("agent:set-follow-up-mode", traceId, sessionId);
       return { ok: true, mode: payload.mode };
     } catch (err) {
@@ -433,6 +455,35 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     if (sessionId !== undefined && !agentHost.getSession(sessionId)) throw new Error(`Pi session is not loaded: ${sessionId}`);
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:approve-plan", traceId, sessionId);
+    if (typeof (agentHost as { brainInvoke?: unknown }).brainInvoke === "function") {
+      const sid = sessionId ?? agentHost.getSession()?.sessionId ?? "default";
+      try {
+        const { agentPermissionBridge } = await import("../../bridges/agentPermissionBridge");
+        const { emitRendererEvent } = await import("./agentHostProxy");
+        agentPermissionBridge.writeMode("agent" as never);
+        emitRendererEvent("pi://plan-mode", { sessionId, enabled: false });
+        await (agentHost as unknown as { brainInvoke: (m: string, a?: unknown[]) => Promise<unknown> }).brainInvoke(
+          "approvePlanTransition",
+          [{ sessionId: sid }],
+        );
+        await awaitExtensionsBound(deps);
+        const key = resolveAbortKey(agentHost, sessionId, traceId);
+        const { controller, release } = beginInflightAbort(key);
+        try {
+          await agentHost.prompt(
+            "Plan approved. Switch to execution and implement the approved plan step by step, verifying all changes before completing.",
+            { traceId, sessionId, signal: controller.signal },
+          );
+        } finally {
+          release();
+        }
+        hostDispatched("agent:approve-plan", traceId, sessionId);
+        return { ok: true };
+      } catch (err) {
+        hostFailed("agent:approve-plan", traceId, err);
+        throw err;
+      }
+    }
     try {
       const { agentPermissionBridge } = await import("../../bridges/agentPermissionBridge");
       const { emitRendererEvent } = await import("./agentHostProxy");
@@ -486,6 +537,31 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const feedback = requiredString(payload.feedback, "feedback");
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:revise-plan", traceId, sessionId);
+    if (typeof (agentHost as { brainInvoke?: unknown }).brainInvoke === "function") {
+      const sid = sessionId ?? agentHost.getSession()?.sessionId ?? "default";
+      try {
+        await (agentHost as unknown as { brainInvoke: (m: string, a?: unknown[]) => Promise<unknown> }).brainInvoke(
+          "revisePlanTransition",
+          [{ sessionId: sid, feedback }],
+        );
+        await awaitExtensionsBound(deps);
+        const key = resolveAbortKey(agentHost, sessionId, traceId);
+        const { controller, release } = beginInflightAbort(key);
+        try {
+          await agentHost.prompt(
+            `Please revise the implementation plan based on the user's feedback and save the updated plan with \`planSet\` or \`submitPlan\`:\n\n${feedback}`,
+            { traceId, sessionId, signal: controller.signal },
+          );
+        } finally {
+          release();
+        }
+        hostDispatched("agent:revise-plan", traceId, sessionId);
+        return { ok: true };
+      } catch (err) {
+        hostFailed("agent:revise-plan", traceId, err);
+        throw err;
+      }
+    }
     try {
       const { getBrainController } = await import("../brain");
       const brain = getBrainController();
@@ -517,6 +593,15 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const sessionId = payload.sessionId === undefined ? undefined : requiredString(payload.sessionId, "sessionId");
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     hostReceived("agent:reject-plan", traceId, sessionId);
+    if (typeof (agentHost as { brainInvoke?: unknown }).brainInvoke === "function") {
+      const sid = sessionId ?? agentHost.getSession()?.sessionId ?? "default";
+      await (agentHost as unknown as { brainInvoke: (m: string, a?: unknown[]) => Promise<unknown> }).brainInvoke(
+        "rejectPlanTransition",
+        [{ sessionId: sid }],
+      );
+      hostDispatched("agent:reject-plan", traceId, sessionId);
+      return { ok: true };
+    }
     const { getBrainController } = await import("../brain");
     const brain = getBrainController();
     if (brain) {

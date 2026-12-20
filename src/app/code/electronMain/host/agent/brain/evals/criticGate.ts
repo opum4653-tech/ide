@@ -35,50 +35,15 @@ export interface CriticVerdict {
   missingChecks: string[];
 }
 
-function extractRecentToolNames(messages: readonly AgentMessage[]): string[] {
-  const names: string[] = [];
-  for (const msg of messages.slice(-14)) {
-    const m = msg as { role?: unknown; toolName?: unknown; content?: unknown };
-    if (m.role === "toolResult" && typeof m.toolName === "string") {
-      names.push(m.toolName);
-    } else if (m.role === "assistant" && Array.isArray(m.content)) {
-      for (const part of m.content) {
-        if (part && typeof part === "object" && (part as { type?: unknown }).type === "toolCall") {
-          const name = (part as { name?: unknown }).name;
-          if (typeof name === "string") names.push(name);
-        }
-      }
-    }
-  }
-  return names;
-}
-
-const MUTATING_TOOLS = new Set([
-  "edit",
-  "edit_file",
-  "write",
-  "write_file",
-  "multiEdit",
-  "multi_edit",
-  "apply_patch",
-  "bash",
-  "powershell",
-  "pwsh",
-  "dbExec",
-  "cfgPatch",
-  "swarmMerge",
-]);
-
 /**
  * Triggers post-settlement self-critique ONLY when workspace mutations occurred
- * or an autonomous goal is active — read-only Q&A turns skip with zero latency overhead.
+ * or an autonomous goal is active — read-only Q&A and scratch-only investigation
+ * turns skip with zero latency overhead.
  */
 export function shouldRunCriticGate(input: CriticEvaluationInput): boolean {
   if (input.objective?.trim()) return true;
   const mem = getWorkingMemorySnapshot(input.cwd);
-  if (mem.editedFiles.length > 0) return true;
-  const recentTools = extractRecentToolNames(input.messages);
-  return recentTools.some((t) => MUTATING_TOOLS.has(t));
+  return mem.editedFiles.length > 0;
 }
 
 export class CriticGateEvaluator {
@@ -127,7 +92,7 @@ export class CriticGateEvaluator {
       notes.push(`Latest verification (${latestVerification!.tool}) preceded subsequent file edits.`);
     }
 
-    if (latestFailure && (!latestVerification || latestFailure.at > latestVerification.at)) {
+    if ((mem.editedFiles.length > 0 || Boolean(input.objective?.trim())) && latestFailure && (!latestVerification || latestFailure.at > latestVerification.at)) {
       score -= 0.2;
       missingChecks.push(`Confirm recent error in '${latestFailure.tool}' is resolved and re-verified.`);
       notes.push(`Unresolved failure after last check: ${latestFailure.summary.slice(0, 140)}`);

@@ -3,8 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Popover from "@radix-ui/react-popover";
+import { Command } from "cmdk";
 import { Plus } from "lucide-react";
 import { invoke } from "@app/platform/electron-api";
 import { commandsList } from "@app/ui-contract/pi-client";
@@ -35,6 +36,9 @@ interface SlashCommandsProps {
 
 export const NATIVE_PI_COMMANDS: SlashCommand[] = [
   { name: "plan", description: "Toggle plan mode (design the plan before executing)", source: "Pi" },
+  { name: "code", description: "Switch from plan mode back to code execution", source: "Pi" },
+  { name: "btw", description: "Ask a quick side question without interrupting the active agent", source: "Pi" },
+  { name: "goal", description: "Start or inspect an autonomous multi-step goal", source: "Pi" },
   { name: "fork", description: "Fork a new session from the current user message", source: "Pi" },
   { name: "tree", description: "Browse and navigate the session tree (search & bookmarks)", source: "Pi" },
   { name: "label", description: "Add a bookmark label to the current turn", source: "Pi" },
@@ -124,69 +128,84 @@ export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands
     setActiveIdx(0);
   }, [query]);
 
-  if (!visible) return null;
+  const virtualAnchorRef = useMemo(
+    () => ({
+      current: {
+        getBoundingClientRect: () => anchorRect ?? new DOMRect(),
+      },
+    }),
+    [anchorRect],
+  );
 
-  return createPortal(
-    <div
-      className="composer-suggestion-menu"
-      role="listbox"
-      style={
-        anchorRect
-          ? {
-              position: "fixed",
-              bottom: Math.max(8, window.innerHeight - anchorRect.top + 8),
-              top: "auto",
-              left: anchorRect.left,
-              width: anchorRect.width,
-              right: "auto",
-              maxHeight: Math.min(320, Math.max(120, anchorRect.top - 16)),
-              zIndex: 1100,
-            }
-          : undefined
-      }
-    >
-      <ul className="composer-suggestion-menu__list">
-        {matches.slice(0, 12).map((cmd, idx) => (
-          <li key={cmd.name}>
-            <button
-              type="button"
-              className={`composer-suggestion-menu__item ${idx === activeIdx ? "composer-suggestion-menu__item--active" : ""}`}
-              onClick={() => {
-                const customTpl = (cmd as SlashCommand & { customTemplate?: string }).customTemplate;
-                onPick(customTpl ?? `/${cmd.name}`);
-                const contribution = (cmd as SlashCommand & { pluginContribution?: { payload: { onActivate?: () => void } } }).pluginContribution;
-                contribution?.payload.onActivate?.();
-              }}
-              onMouseEnter={() => setActiveIdx(idx)}
-            >
-              <span className="composer-suggestion-menu__primary">
-                /{cmd.name}
-              </span>
-              {cmd.description && (
-                <span className="composer-suggestion-menu__secondary">{cmd.description}</span>
-              )}
-              {cmd.source && (
-                <span className="composer-suggestion-menu__meta">{cmd.source}</span>
-              )}
-            </button>
-          </li>
-        ))}
-        <li>
-          <button
-            type="button"
-            className="composer-suggestion-menu__item composer-suggestion-menu__item--create"
-            onClick={() => {
-              window.dispatchEvent(new CustomEvent("app:open-custom-command-modal", { detail: { initialName: query } }));
+  if (!visible || !anchorRect) return null;
+
+  const visibleMatches = matches.slice(0, 12);
+
+  return (
+    <Popover.Root open={visible}>
+      <Popover.Anchor virtualRef={virtualAnchorRef} />
+      <Popover.Portal>
+        <Popover.Content
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={8}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          style={{ width: anchorRect.width, zIndex: 1100, outline: "none" }}
+        >
+          <Command
+            className="composer-suggestion-menu"
+            shouldFilter={false}
+            value={visibleMatches[activeIdx]?.name ?? ""}
+            onValueChange={(val) => {
+              const idx = visibleMatches.findIndex((m) => m.name === val);
+              if (idx >= 0) setActiveIdx(idx);
             }}
+            label="Slash commands"
+            style={{ maxHeight: "var(--radix-popover-content-available-height, 320px)" }}
           >
-            <Plus size={13} strokeWidth={2} aria-hidden="true" />
-            <span className="composer-suggestion-menu__primary">New custom /command</span>
-            <span className="composer-suggestion-menu__secondary">Save reusable prompt workflow</span>
-          </button>
-        </li>
-      </ul>
-    </div>,
-    document.body,
+            <Command.List className="composer-suggestion-menu__list" label="Slash commands">
+              {visibleMatches.map((cmd, idx) => (
+                <Command.Item
+                  key={cmd.name}
+                  value={cmd.name}
+                  className={`composer-suggestion-menu__item ${idx === activeIdx ? "composer-suggestion-menu__item--active" : ""}`}
+                  onSelect={() => {
+                    const customTpl = (cmd as SlashCommand & { customTemplate?: string }).customTemplate;
+                    onPick(customTpl ?? `/${cmd.name}`);
+                    const contribution = (cmd as SlashCommand & { pluginContribution?: { payload: { onActivate?: () => void } } }).pluginContribution;
+                    contribution?.payload.onActivate?.();
+                  }}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                >
+                  <span className="composer-suggestion-menu__primary">
+                    /{cmd.name}
+                  </span>
+                  {cmd.description && (
+                    <span className="composer-suggestion-menu__secondary">{cmd.description}</span>
+                  )}
+                  {cmd.source && (
+                    <span className="composer-suggestion-menu__meta">{cmd.source}</span>
+                  )}
+                </Command.Item>
+              ))}
+              <Command.Item
+                value="__create_custom_command__"
+                className="composer-suggestion-menu__item composer-suggestion-menu__item--create"
+                onSelect={() => {
+                  window.dispatchEvent(new CustomEvent("app:open-custom-command-modal", { detail: { initialName: query } }));
+                }}
+              >
+                <Plus size={13} strokeWidth={2} aria-hidden="true" />
+                <span className="composer-suggestion-menu__primary">New custom /command</span>
+                <span className="composer-suggestion-menu__secondary">Save reusable prompt workflow</span>
+              </Command.Item>
+            </Command.List>
+          </Command>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

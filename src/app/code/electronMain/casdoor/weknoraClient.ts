@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { createParser } from "eventsource-parser";
 import { casdoorAuth } from "./casdoorAuth";
 import type { WeKnoraAnswer, WeKnoraKnowledgeBaseEntry, WeKnoraReference, WeKnoraStatus } from "../enterprise/weknoraApi";
 
@@ -204,45 +205,46 @@ export async function askWeKnora(
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
-    let buffer = "";
     let answer = "";
     const references: WeKnoraReference[] = [];
-    const consume = (block: string) => {
-      const data = block.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n").trim();
-      if (!data) return false;
-      let payload: Record<string, unknown>;
-      try {
-        payload = JSON.parse(data) as Record<string, unknown>;
-      } catch {
-        throw new Error("WeKnora returned invalid SSE data");
-      }
-      const responseType = typeof payload.response_type === "string" ? payload.response_type : "";
-      if (responseType === "error" || payload.error) throw new Error(responseError(payload, "WeKnora ask request failed"));
-      if (responseType === "answer" && typeof payload.content === "string") answer += payload.content;
-      if (Array.isArray(payload.knowledge_references)) {
-        for (const value of payload.knowledge_references) {
-          if (!value || typeof value !== "object") continue;
-          const item = value as Record<string, unknown>;
-          references.push({
-            id: typeof item.id === "string" ? item.id : undefined,
-            content: typeof item.content === "string" ? item.content : undefined,
-            knowledgeId: typeof item.knowledge_id === "string" ? item.knowledge_id : undefined,
-            knowledgeTitle: typeof item.knowledge_title === "string" ? item.knowledge_title : undefined,
-            score: typeof item.score === "number" ? item.score : undefined,
-          });
-        }
-      }
-      return payload.done === true;
-    };
     let done = false;
+    const parser = createParser({
+      onEvent: (event) => {
+        const data = event.data.trim();
+        if (!data) return;
+        let payload: Record<string, unknown>;
+        try {
+          payload = JSON.parse(data) as Record<string, unknown>;
+        } catch {
+          throw new Error("WeKnora returned invalid SSE data");
+        }
+        const responseType = typeof payload.response_type === "string" ? payload.response_type : "";
+        if (responseType === "error" || payload.error) throw new Error(responseError(payload, "WeKnora ask request failed"));
+        if (responseType === "answer" && typeof payload.content === "string") answer += payload.content;
+        if (Array.isArray(payload.knowledge_references)) {
+          for (const value of payload.knowledge_references) {
+            if (!value || typeof value !== "object") continue;
+            const item = value as Record<string, unknown>;
+            references.push({
+              id: typeof item.id === "string" ? item.id : undefined,
+              content: typeof item.content === "string" ? item.content : undefined,
+              knowledgeId: typeof item.knowledge_id === "string" ? item.knowledge_id : undefined,
+              knowledgeTitle: typeof item.knowledge_title === "string" ? item.knowledge_title : undefined,
+              score: typeof item.score === "number" ? item.score : undefined,
+            });
+          }
+        }
+        if (payload.done === true) done = true;
+      },
+    });
     while (!done) {
       const chunk = await reader.read();
-      buffer += decoder.decode(chunk.value ?? new Uint8Array(), { stream: !chunk.done });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? "";
-      for (const block of blocks) done = consume(block) || done;
+      if (chunk.value) {
+        parser.feed(decoder.decode(chunk.value, { stream: !chunk.done }));
+      }
       if (chunk.done) {
-        if (buffer.trim()) done = consume(buffer) || done;
+        const tail = decoder.decode();
+        if (tail) parser.feed(tail);
         break;
       }
     }

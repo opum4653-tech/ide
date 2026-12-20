@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ComposerMetaRow } from "../ComposerMetaRow";
@@ -126,17 +127,15 @@ describe("ComposerMetaRow, ExecutionTargetPicker & BranchPicker", () => {
     expect(screen.getByText("This Computer")).toBeTruthy();
     expect(screen.getByText("Full Access")).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Run on This Computer/i }));
-    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Run on This Computer/i }));
     expect(screen.getByText("Run on")).toBeTruthy();
     expect(screen.getByText("Remote Machine")).toBeTruthy();
     expect(screen.getByText("New Worktree")).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.click(screen.getByText("Remote Machine"));
-    });
-    expect(screen.getByText("prod-box")).toBeTruthy();
+    await user.hover(screen.getByText("Remote Machine"));
+    await user.click(screen.getByText("Remote Machine"));
+    expect(await screen.findByText("prod-box")).toBeTruthy();
     expect(screen.getByText("Connect via SSH")).toBeTruthy();
   });
 

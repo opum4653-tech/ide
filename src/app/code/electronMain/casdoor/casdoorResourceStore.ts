@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, BrowserWindow } from "electron";
+import { getAllWindowsViaBridge, resolveUserDataDir } from "../agentSlot/workerBridge";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openStorage, type OpenStorageResult, SettingsDocumentStore } from "@app/storage";
@@ -45,8 +45,14 @@ let resourceStoreLegacyImported = false;
 let writeQueue = Promise.resolve();
 let walletSelectionWriteQueue = Promise.resolve();
 
+function requireUserDataDir(): string {
+  const dir = resolveUserDataDir();
+  if (!dir) throw new Error("userData directory unavailable");
+  return dir;
+}
+
 function resourcePath(): string {
-  return join(app.getPath("userData"), RESOURCE_FILE);
+  return join(requireUserDataDir(), RESOURCE_FILE);
 }
 
 export function emptyStore(): ResourceStore {
@@ -135,7 +141,7 @@ export function normalizeStore(value: unknown): ResourceStore {
 async function openResourceStoreStorage(): Promise<SettingsDocumentStore> {
   if (resourceStoreStore) return resourceStoreStore;
   if (!resourceStoreStoragePromise) {
-    const path = join(app.getPath("userData"), "app.sqlite");
+    const path = join(requireUserDataDir(), "app.sqlite");
     resourceStoreStoragePromise = (async () => {
       const opened: OpenStorageResult = await openStorage({ filePath: path, appVersion: "app-casdoor-resources" });
       const store = new SettingsDocumentStore(opened.driver);
@@ -229,7 +235,7 @@ export function serialized<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 function walletSelectionPath(): string {
-  return join(app.getPath("userData"), WALLET_SELECTION_FILE);
+  return join(requireUserDataDir(), WALLET_SELECTION_FILE);
 }
 
 export async function readWalletSelections(): Promise<Record<string, string>> {
@@ -248,7 +254,7 @@ export function persistWalletSelection(contextKey: string, walletId: string | un
     const selections = await readWalletSelections();
     if (walletId) selections[contextKey] = walletId;
     else delete selections[contextKey];
-    await mkdir(app.getPath("userData"), { recursive: true });
+    await mkdir(requireUserDataDir(), { recursive: true });
     const temporary = `${walletSelectionPath()}.${process.pid}.tmp`;
     await writeFile(temporary, JSON.stringify(selections), { mode: 0o600 });
     await rename(temporary, walletSelectionPath());
@@ -264,15 +270,15 @@ export function broadcastCasdoorWebhook(
   const tenantId = event.organization ?? "*";
   const eventKey = `${event.type}.${event.action}`;
   if (!isWebhookSubscribed(tenantId, eventKey)) return;
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    win.webContents.send("casdoor://casdoor-webhook", { ...event, impacted, at: new Date().toISOString() });
+  for (const win of getAllWindowsViaBridge() as Array<{ isDestroyed?: () => boolean; webContents?: { send?: (ch: string, payload: unknown) => void } }>) {
+    if (win.isDestroyed?.()) continue;
+    win.webContents?.send?.("casdoor://casdoor-webhook", { ...event, impacted, at: new Date().toISOString() });
   }
 }
 
 export function broadcastMemberRevocation(tenantId: string, subject: string, revoked: boolean, reason?: string): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    win.webContents.send("casdoor://member-revocation", { tenantId, subject, revoked, reason: reason ?? null, at: new Date().toISOString() });
+  for (const win of getAllWindowsViaBridge() as Array<{ isDestroyed?: () => boolean; webContents?: { send?: (ch: string, payload: unknown) => void } }>) {
+    if (win.isDestroyed?.()) continue;
+    win.webContents?.send?.("casdoor://member-revocation", { tenantId, subject, revoked, reason: reason ?? null, at: new Date().toISOString() });
   }
 }

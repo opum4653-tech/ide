@@ -105,7 +105,7 @@ export const MarkdownPreMermaid = memo(function MarkdownPreMermaid({
     };
   }, [svg, code, onDownloadMermaid]);
 
-  const showSource = !complete || mode === "code" || !!error;
+  const showSource = mode === "code" || !!error;
 
   return (
     <div className="md-code-wrapper md-mermaid-wrapper">
@@ -153,7 +153,7 @@ export const MarkdownPreMermaid = memo(function MarkdownPreMermaid({
             {children ?? <code className="language-mermaid">{code}</code>}
             {error ? <div className="md-mermaid-error">{localize("markdown.mermaid.renderFailed", "Mermaid render failed")}: {error}</div> : null}
           </pre>
-        ) : rendering ? (
+        ) : !complete || rendering ? (
           <div className="md-mermaid-loading" role="status" aria-busy="true">
             <Skeleton count={4} height={32} />
           </div>

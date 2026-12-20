@@ -12,6 +12,7 @@ import {
   editGoal,
   getGoal,
   listAllGoals,
+  registerDshCommand,
   searchGoalsByObjective,
   transitionGoal,
   advanceGoalRounds,
@@ -66,148 +67,104 @@ function registerGoalCommands(api: ExtensionAPI, carrier: unknown, fallback: str
     (api as unknown as { context?: { get?: (name: string) => unknown } }).context?.get?.("dshRemotes") as DshGoalRemotes | undefined;
   const targetAgent = carrier ?? fallback;
 
-  const commands = api as unknown as {
-    registerCommand?: (spec: {
-      name: string;
-      description: string;
-      handler: (args: unknown) => Promise<unknown> | unknown;
-    }) => void;
-  };
+  const reg = (
+    name: string,
+    description: string,
+    handler: (args: unknown) => Promise<unknown> | unknown,
+  ): void => registerDshCommand(api, name, description, handler);
 
-  commands.registerCommand?.({
-    name: "goals.get",
-    description: "Return the current DSH goal for the active session (or undefined).",
-    handler: async () => {
-      const remotes = getRemotes();
-      if (remotes?.goalsGet) return remotes.goalsGet(targetAgent);
-      return getGoal(carrier, fallback);
-    },
+  reg("goals.get", "Return the current DSH goal for the active session (or undefined).", async () => {
+    const remotes = getRemotes();
+    if (remotes?.goalsGet) return remotes.goalsGet(targetAgent);
+    return getGoal(carrier, fallback);
   });
 
-  commands.registerCommand?.({
-    name: "goals.list",
-    description: "List all DSH goals across every session, optionally filtered by phase.",
-    handler: async (args) => {
-      const typed = (args ?? {}) as { phase?: "active" | "paused" | "blocked" | "complete" };
-      return listAllGoals(typed.phase ? { phase: typed.phase } : undefined);
-    },
+  reg("goals.list", "List all DSH goals across every session, optionally filtered by phase.", async (args) => {
+    const typed = (args ?? {}) as { phase?: "active" | "paused" | "blocked" | "complete" };
+    return listAllGoals(typed.phase ? { phase: typed.phase } : undefined);
   });
 
-  commands.registerCommand?.({
-    name: "goals.search",
-    description: "Search goals across every session by case-insensitive substring of objective (Phase C.3).",
-    handler: async (args) => {
-      const typed = (args ?? {}) as { query?: string; phase?: "active" | "paused" | "blocked" | "complete" };
-      const query = typeof typed.query === "string" ? typed.query : "";
-      return searchGoalsByObjective(query, typed.phase ? { phase: typed.phase } : undefined);
-    },
+  reg("goals.search", "Search goals across every session by case-insensitive substring of objective (Phase C.3).", async (args) => {
+    const typed = (args ?? {}) as { query?: string; phase?: "active" | "paused" | "blocked" | "complete" };
+    const query = typeof typed.query === "string" ? typed.query : "";
+    return searchGoalsByObjective(query, typed.phase ? { phase: typed.phase } : undefined);
   });
 
-  commands.registerCommand?.({
-    name: "goals.create",
-    description: "Create a new DSH goal for the active session.",
-    handler: async (args) => {
-      const req = (args ?? {}) as { objective?: string; maxGoalRounds?: number };
-      const remotes = getRemotes();
-      if (remotes?.goalsCreate) return remotes.goalsCreate(targetAgent, req);
-      return createGoal(carrier, fallback, req);
-    },
+  reg("goals.create", "Create a new DSH goal for the active session.", async (args) => {
+    const req = (args ?? {}) as { objective?: string; maxGoalRounds?: number };
+    const remotes = getRemotes();
+    if (remotes?.goalsCreate) return remotes.goalsCreate(targetAgent, req);
+    return createGoal(carrier, fallback, req);
   });
 
-  commands.registerCommand?.({
-    name: "goals.edit",
-    description: "Edit an existing DSH goal's objective.",
-    handler: async (args) => {
-      const ref = (args ?? {}) as { id?: string; revision?: number };
-      const patch = (args ?? {}) as { objective?: string };
-      const remotes = getRemotes();
-      if (remotes?.goalsEdit) return remotes.goalsEdit(targetAgent, ref, patch);
-      return editGoal(carrier, fallback, ref, patch);
-    },
+  reg("goals.edit", "Edit an existing DSH goal's objective.", async (args) => {
+    const ref = (args ?? {}) as { id?: string; revision?: number };
+    const patch = (args ?? {}) as { objective?: string };
+    const remotes = getRemotes();
+    if (remotes?.goalsEdit) return remotes.goalsEdit(targetAgent, ref, patch);
+    return editGoal(carrier, fallback, ref, patch);
   });
 
-  commands.registerCommand?.({
-    name: "goals.pause",
-    description: "Pause an active DSH goal.",
-    handler: async (args) => {
-      const ref = (args ?? {}) as { id?: string; revision?: number };
-      const remotes = getRemotes();
-      if (remotes?.goalsPause) return remotes.goalsPause(targetAgent, ref);
-      return transitionGoal(carrier, fallback, ref, "paused");
-    },
+  reg("goals.pause", "Pause an active DSH goal.", async (args) => {
+    const ref = (args ?? {}) as { id?: string; revision?: number };
+    const remotes = getRemotes();
+    if (remotes?.goalsPause) return remotes.goalsPause(targetAgent, ref);
+    return transitionGoal(carrier, fallback, ref, "paused");
   });
 
-  commands.registerCommand?.({
-    name: "goals.resume",
-    description: "Resume a paused DSH goal.",
-    handler: async (args) => {
-      const ref = (args ?? {}) as { id?: string; revision?: number };
-      const remotes = getRemotes();
-      if (remotes?.goalsResume) return remotes.goalsResume(targetAgent, ref);
-      return transitionGoal(carrier, fallback, ref, "active");
-    },
+  reg("goals.resume", "Resume a paused DSH goal.", async (args) => {
+    const ref = (args ?? {}) as { id?: string; revision?: number };
+    const remotes = getRemotes();
+    if (remotes?.goalsResume) return remotes.goalsResume(targetAgent, ref);
+    return transitionGoal(carrier, fallback, ref, "active");
   });
 
-  commands.registerCommand?.({
-    name: "goals.complete",
-    description: "Complete an active DSH goal.",
-    handler: async (args) => {
-      const ref = (args ?? {}) as { id?: string; revision?: number };
-      const remotes = getRemotes();
-      if (remotes?.goalsComplete) return remotes.goalsComplete(targetAgent, ref);
-      return transitionGoal(carrier, fallback, ref, "complete");
-    },
+  reg("goals.complete", "Complete an active DSH goal.", async (args) => {
+    const ref = (args ?? {}) as { id?: string; revision?: number };
+    const remotes = getRemotes();
+    if (remotes?.goalsComplete) return remotes.goalsComplete(targetAgent, ref);
+    return transitionGoal(carrier, fallback, ref, "complete");
   });
 
-  commands.registerCommand?.({
-    name: "goals.blocked",
-    description: "Mark a DSH goal as blocked with a reason.",
-    handler: async (args) => {
-      const typed = (args ?? {}) as { id?: string; revision?: number; reason?: string };
-      const remotes = getRemotes();
-      if (remotes?.goalsBlocked) return remotes.goalsBlocked(targetAgent, typed, typed.reason ?? "");
-      return blockGoal(carrier, fallback, typed, typed.reason ?? "");
-    },
+  reg("goals.blocked", "Mark a DSH goal as blocked with a reason.", async (args) => {
+    const typed = (args ?? {}) as { id?: string; revision?: number; reason?: string };
+    const remotes = getRemotes();
+    if (remotes?.goalsBlocked) return remotes.goalsBlocked(targetAgent, typed, typed.reason ?? "");
+    return blockGoal(carrier, fallback, typed, typed.reason ?? "");
   });
 
-  commands.registerCommand?.({
-    name: "goals.clear",
-    description: "Clear a DSH goal from the active session.",
-    handler: async (args) => {
-      const ref = (args ?? {}) as { id?: string; revision?: number };
-      const remotes = getRemotes();
-      if (remotes?.goalsClear) return remotes.goalsClear(targetAgent, ref);
-      return clearGoal(carrier, fallback, ref);
-    },
+  reg("goals.clear", "Clear a DSH goal from the active session.", async (args) => {
+    const ref = (args ?? {}) as { id?: string; revision?: number };
+    const remotes = getRemotes();
+    if (remotes?.goalsClear) return remotes.goalsClear(targetAgent, ref);
+    return clearGoal(carrier, fallback, ref);
   });
 
-  commands.registerCommand?.({
-    name: "goals.advance-rounds",
-    description: "Increment the goal's roundsStarted counter; rejects on revision conflict or complete phase (Phase C.3).",
-    handler: async (args) => {
+  reg(
+    "goals.advance-rounds",
+    "Increment the goal's roundsStarted counter; rejects on revision conflict or complete phase (Phase C.3).",
+    async (args) => {
       const typed = (args ?? {}) as { id?: string; revision?: number };
       return advanceGoalRounds(carrier, fallback, typed);
     },
-  });
+  );
 
-  commands.registerCommand?.({
-    name: "goals.bump-revision",
-    description: "Bump the goal's revision without changing state (Phase C.3 follow-up). Useful for optimistic-concurrency conflict detection.",
-    handler: async (args) => {
+  reg(
+    "goals.bump-revision",
+    "Bump the goal's revision without changing state (Phase C.3 follow-up). Useful for optimistic-concurrency conflict detection.",
+    async (args) => {
       const typed = (args ?? {}) as { id?: string; revision?: number };
       return bumpGoalRevision(carrier, fallback, typed);
     },
-  });
+  );
 
-  commands.registerCommand?.({
-    name: "goals.stats",
-    description: "Return aggregate goal stats across every session (Phase C.3 follow-up).",
-    handler: async () => aggregateGoalStats(),
-  });
+  reg("goals.stats", "Return aggregate goal stats across every session (Phase C.3 follow-up).", async () =>
+    aggregateGoalStats(),
+  );
 
-  commands.registerCommand?.({
-    name: "goals.stats-combined",
-    description: "Return combined goals + feedback aggregate stats (Phase C.3 follow-up). One call instead of two.",
-    handler: async () => sessionAggregateStats(),
-  });
+  reg(
+    "goals.stats-combined",
+    "Return combined goals + feedback aggregate stats (Phase C.3 follow-up). One call instead of two.",
+    async () => sessionAggregateStats(),
+  );
 }

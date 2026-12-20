@@ -5,8 +5,16 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Select } from "@app/ui-primitives";
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Select,
+  Switch,
+} from "@app/ui-primitives";
+import {
+  providersBenchmark,
   providersSaveProvider,
   type ModelEntry,
   type ModelProviderEntry,
@@ -33,6 +41,8 @@ export function ModelsApiKeysCard({
   onNotify,
 }: ModelsApiKeysCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [testingCustomEndpoint, setTestingCustomEndpoint] = useState(false);
+  const [customTestResult, setCustomTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const byId = new Map(providers.map((p) => [p.id, p]));
   const modelsByProvider = new Map<string, ModelEntry[]>();
@@ -76,7 +86,6 @@ export function ModelsApiKeysCard({
         id: "openai",
         providerKind: "openai",
         baseUrl: v.trim(),
-        overrideBaseUrl: Boolean(v.trim()),
       }),
   });
 
@@ -98,7 +107,6 @@ export function ModelsApiKeysCard({
       saveProviderField({
         id: "anthropic",
         providerKind: "anthropic",
-        overrideBaseUrl: Boolean(v.trim()),
         baseUrl: v.trim(),
       }),
   });
@@ -121,7 +129,6 @@ export function ModelsApiKeysCard({
       saveProviderField({
         id: "google",
         providerKind: "google",
-        overrideBaseUrl: Boolean(v.trim()),
         baseUrl: v.trim(),
       }),
   });
@@ -141,7 +148,6 @@ export function ModelsApiKeysCard({
       saveProviderField({
         id: "custom",
         providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
-        overrideBaseUrl: Boolean(v.trim()),
         baseUrl: v.trim(),
       }),
   });
@@ -161,7 +167,6 @@ export function ModelsApiKeysCard({
       saveProviderField({
         id: "amazon-bedrock",
         providerKind: "amazon-bedrock",
-        overrideBaseUrl: Boolean(v.trim()),
         baseUrl: v.trim(),
       }),
   });
@@ -194,19 +199,20 @@ export function ModelsApiKeysCard({
   });
 
   return (
-    <div style={{ marginTop: 8 }}>
-      <button
-        type="button"
-        className="settings-accordion-btn"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((prev) => !prev)}
-      >
-        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span>API Keys</span>
-      </button>
+    <Accordion
+      type="single"
+      collapsible
+      value={expanded ? "api-keys" : ""}
+      onValueChange={(v) => setExpanded(v === "api-keys")}
+      style={{ marginTop: 8 }}
+    >
+      <AccordionItem value="api-keys">
+        <AccordionTrigger className="settings-accordion-btn">
+          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <span>API Keys</span>
+        </AccordionTrigger>
 
-      {expanded && (
-        <div style={{ marginTop: 6 }}>
+        <AccordionContent style={{ marginTop: 6 }}>
           {/* OpenAI */}
           <h3 className="settings-group-heading">OpenAI API Key</h3>
           <div className="settings-group">
@@ -239,18 +245,13 @@ export function ModelsApiKeysCard({
                 </div>
               </div>
               <div className="settings-group__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(openai?.enabled)}
+                <Switch
+                  checked={Boolean(openai?.enabled)}
                   aria-label="Use OpenAI API Key"
-                  className={"settings-switch" + (openai?.enabled ? " settings-switch--on" : "")}
-                  onClick={() =>
-                    void saveProviderField({ id: "openai", providerKind: "openai", enabled: !openai?.enabled })
+                  onCheckedChange={(checked) =>
+                    void saveProviderField({ id: "openai", providerKind: "openai", enabled: checked })
                   }
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                />
               </div>
             </div>
 
@@ -260,23 +261,18 @@ export function ModelsApiKeysCard({
                 <div className="settings-group__desc">Change the base URL for OpenAI API requests.</div>
               </div>
               <div className="settings-group__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(openai?.overrideBaseUrl)}
+                <Switch
+                  checked={Boolean(openai?.overrideBaseUrl)}
                   aria-label="Override OpenAI Base URL"
-                  className={"settings-switch" + (openai?.overrideBaseUrl ? " settings-switch--on" : "")}
-                  onClick={() =>
+                  onCheckedChange={(checked) =>
                     void saveProviderField({
                       id: "openai",
                       providerKind: "openai",
-                      overrideBaseUrl: !openai?.overrideBaseUrl,
-                      baseUrl: !openai?.overrideBaseUrl ? openaiBaseUrlAuto.value.trim() : "",
+                      overrideBaseUrl: checked,
+                      baseUrl: checked ? openaiBaseUrlAuto.value.trim() : "",
                     })
                   }
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                />
               </div>
             </div>
 
@@ -333,18 +329,13 @@ export function ModelsApiKeysCard({
                   onBlur={anthropicKeyAuto.onBlur}
                   onKeyDown={anthropicKeyAuto.onKeyDown}
                 />
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(anthropic?.enabled)}
+                <Switch
+                  checked={Boolean(anthropic?.enabled)}
                   aria-label="Use Anthropic API Key"
-                  className={"settings-switch" + (anthropic?.enabled ? " settings-switch--on" : "")}
-                  onClick={() =>
-                    void saveProviderField({ id: "anthropic", providerKind: "anthropic", enabled: !anthropic?.enabled })
+                  onCheckedChange={(checked) =>
+                    void saveProviderField({ id: "anthropic", providerKind: "anthropic", enabled: checked })
                   }
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                />
               </div>
             </div>
             <div className="settings-group__row">
@@ -395,18 +386,13 @@ export function ModelsApiKeysCard({
                   onBlur={googleKeyAuto.onBlur}
                   onKeyDown={googleKeyAuto.onKeyDown}
                 />
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(google?.enabled)}
+                <Switch
+                  checked={Boolean(google?.enabled)}
                   aria-label="Use Google API Key"
-                  className={"settings-switch" + (google?.enabled ? " settings-switch--on" : "")}
-                  onClick={() =>
-                    void saveProviderField({ id: "google", providerKind: "google", enabled: !google?.enabled })
+                  onCheckedChange={(checked) =>
+                    void saveProviderField({ id: "google", providerKind: "google", enabled: checked })
                   }
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                />
               </div>
             </div>
             <div className="settings-group__row">
@@ -447,25 +433,20 @@ export function ModelsApiKeysCard({
                 </div>
               </div>
               <div className="settings-group__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(custom?.enabled)}
+                <Switch
+                  checked={Boolean(custom?.enabled)}
                   aria-label="Use Custom Provider"
-                  className={"settings-switch" + (custom?.enabled ? " settings-switch--on" : "")}
-                  onClick={() =>
+                  onCheckedChange={(checked) =>
                     void saveProviderField({
                       id: "custom",
                       providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
                       ...(custom?.label ? { label: custom.label } : {}),
                       apiBackend: custom?.apiBackend || "chat_completions",
                       authScheme: custom?.authScheme || "bearer",
-                      enabled: !custom?.enabled,
+                      enabled: checked,
                     })
                   }
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                />
               </div>
             </div>
             {Boolean(custom?.enabled) && (
@@ -518,7 +499,34 @@ export function ModelsApiKeysCard({
                           id: "custom",
                           providerKind: nextBackend === "messages" ? "custom_anthropic" : "custom",
                           apiBackend: nextBackend as ModelProviderEntry["apiBackend"],
-                          authScheme: nextBackend === "messages" ? "x_api_key" : "bearer",
+                          authScheme:
+                            custom?.authScheme ??
+                            (nextBackend === "messages" ? "x_api_key" : "bearer"),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="settings-group__row">
+                  <div className="settings-group__info">
+                    <div className="settings-group__title">Auth Header</div>
+                    <div className="settings-group__desc">
+                      Header format sent with API key (some Anthropic-compatible relays require Authorization: Bearer).
+                    </div>
+                  </div>
+                  <div className="settings-group__control">
+                    <Select
+                      aria-label="Custom Auth Header"
+                      value={custom?.authScheme || (custom?.apiBackend === "messages" ? "x_api_key" : "bearer")}
+                      options={[
+                        { value: "bearer", label: "Authorization: Bearer" },
+                        { value: "x_api_key", label: "x-api-key (Anthropic Default)" },
+                      ]}
+                      onValueChange={(nextScheme) =>
+                        void saveProviderField({
+                          id: "custom",
+                          providerKind: custom?.apiBackend === "messages" ? "custom_anthropic" : "custom",
+                          authScheme: nextScheme as ModelProviderEntry["authScheme"],
                         })
                       }
                     />
@@ -549,6 +557,58 @@ export function ModelsApiKeysCard({
                   onRefresh={onRefresh}
                   onNotify={onNotify}
                 />
+                <div className="settings-group__row">
+                  <div className="settings-group__info">
+                    <div className="settings-group__title">Verify Endpoint</div>
+                    <div
+                      className={
+                        "settings-group__desc" +
+                        (customTestResult
+                          ? customTestResult.ok
+                            ? " settings-msg--ok"
+                            : " settings-msg--err"
+                          : "")
+                      }
+                      data-testid="custom-endpoint-status"
+                    >
+                      {customTestResult
+                        ? customTestResult.message
+                        : "Send a minimal probe to verify URL, API format, and authentication."}
+                    </div>
+                  </div>
+                  <div className="settings-group__control">
+                    <button
+                      type="button"
+                      className="settings-btn"
+                      data-testid="custom-test-endpoint"
+                      disabled={testingCustomEndpoint}
+                      onClick={() => {
+                        const targetModel = modelsByProvider.get("custom")?.[0]?.modelId;
+                        setTestingCustomEndpoint(true);
+                        void providersBenchmark("custom", targetModel)
+                          .then((res) => {
+                            if (res.ok) {
+                              const msg = `Connected (${res.ttftMs}ms)`;
+                              setCustomTestResult({ ok: true, message: msg });
+                              onNotify?.("ok", `Custom endpoint ready: ${msg}`);
+                            } else {
+                              const msg = res.error || `HTTP ${res.httpStatus ?? "error"}`;
+                              setCustomTestResult({ ok: false, message: msg });
+                              onNotify?.("err", msg);
+                            }
+                          })
+                          .catch((err) => {
+                            const msg = err instanceof Error ? err.message : String(err);
+                            setCustomTestResult({ ok: false, message: msg });
+                            onNotify?.("err", msg);
+                          })
+                          .finally(() => setTestingCustomEndpoint(false));
+                      }}
+                    >
+                      {testingCustomEndpoint ? "Testing..." : "Test Endpoint"}
+                    </button>
+                  </div>
+                </div>
               </>
             )}
           </div>
@@ -564,22 +624,17 @@ export function ModelsApiKeysCard({
                 </div>
               </div>
               <div className="settings-group__control">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(bedrock?.enabled)}
+                <Switch
+                  checked={Boolean(bedrock?.enabled)}
                   aria-label="Use AWS Bedrock"
-                  className={"settings-switch" + (bedrock?.enabled ? " settings-switch--on" : "")}
-                  onClick={() =>
+                  onCheckedChange={(checked) =>
                     void saveProviderField({
                       id: "amazon-bedrock",
                       providerKind: "amazon-bedrock",
-                      enabled: !bedrock?.enabled,
+                      enabled: checked,
                     })
                   }
-                >
-                  <span className="settings-switch__thumb" />
-                </button>
+                />
               </div>
             </div>
             {Boolean(bedrock?.enabled) && (
@@ -657,8 +712,8 @@ export function ModelsApiKeysCard({
               </>
             )}
           </div>
-        </div>
-      )}
-    </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }

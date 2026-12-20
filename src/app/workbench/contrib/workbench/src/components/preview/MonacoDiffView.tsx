@@ -5,7 +5,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type * as Monaco from "monaco-editor";
+import { Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
+import { MonacoCodePreview } from "./MonacoCodePreview";
 import { configureMonacoWorkers } from "./monacoWorkers";
+
+export type DiffThreeWayMode = "diff" | "original" | "modified";
 
 export interface MonacoDiffViewProps {
   original: string;
@@ -16,6 +20,7 @@ export interface MonacoDiffViewProps {
   renderSideBySide?: boolean;
   hideUnchangedRegions?: boolean;
   compactGutter?: boolean;
+  showModeToggle?: boolean;
   minHeight?: number;
   maxHeight?: number;
   autoHeight?: boolean;
@@ -30,6 +35,7 @@ export function MonacoDiffView({
   renderSideBySide = true,
   hideUnchangedRegions = false,
   compactGutter = false,
+  showModeToggle = true,
   minHeight = 360,
   maxHeight,
   autoHeight = false,
@@ -39,6 +45,7 @@ export function MonacoDiffView({
   const modelsRef = useRef<{ orig: Monaco.editor.ITextModel; mod: Monaco.editor.ITextModel } | null>(null);
   const [failed, setFailed] = useState(false);
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<DiffThreeWayMode>("diff");
 
   const latestValuesRef = useRef({ original, modified });
   latestValuesRef.current = { original, modified };
@@ -170,7 +177,7 @@ export function MonacoDiffView({
         }
       }
     };
-  }, [filename, language]);
+  }, [filename, language, viewMode]);
 
   useEffect(() => {
     diffRef.current?.updateOptions({
@@ -205,21 +212,57 @@ export function MonacoDiffView({
   if (failed) {
     return (
       <pre className={className}>
-        <code>{modified}</code>
+        <code>{viewMode === "original" ? original : modified}</code>
       </pre>
     );
   }
 
   return (
-    <div
-      ref={hostRef}
-      className={className}
-      style={{
-        width: "100%",
-        height: autoHeight && measuredHeight !== null ? `${measuredHeight}px` : "100%",
-        minHeight,
-      }}
-      data-testid="monaco-diff-view"
-    />
+    <div className="monaco-diff-shell" data-testid="monaco-diff-shell">
+      {showModeToggle && !compactGutter && (
+        <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as DiffThreeWayMode)}>
+          <TabsList className="monaco-diff-shell__tabs" aria-label="Diff view mode">
+            {(["diff", "original", "modified"] as const).map((mode) => (
+              <TabsTrigger
+                key={mode}
+                value={mode}
+                className={
+                  "monaco-diff-shell__tab" + (viewMode === mode ? " monaco-diff-shell__tab--active" : "")
+                }
+                data-testid={`monaco-diff-tab-${mode}`}
+              >
+                {mode === "diff" ? "Diff" : mode === "original" ? "Original" : "Modified"}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
+      {viewMode === "diff" ? (
+        <div
+          ref={hostRef}
+          className={className}
+          style={{
+            width: "100%",
+            flex: "1 1 0",
+            height: autoHeight && measuredHeight !== null ? `${measuredHeight}px` : "100%",
+            minHeight,
+          }}
+          data-testid="monaco-diff-view"
+        />
+      ) : (
+        <div
+          className={className}
+          style={{ width: "100%", flex: "1 1 0", minHeight }}
+          data-testid={`monaco-diff-${viewMode}-view`}
+        >
+          <MonacoCodePreview
+            value={viewMode === "original" ? original : modified}
+            language={language}
+            filename={filename}
+            readOnly
+          />
+        </div>
+      )}
+    </div>
   );
 }

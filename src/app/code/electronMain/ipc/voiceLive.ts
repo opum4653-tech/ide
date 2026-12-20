@@ -7,7 +7,8 @@ import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { GoogleGenAI, Modality, Type, type Session } from "@google/genai";
 import { readStoredCredential } from "@earendil-works/pi-coding-agent";
-import WebSocket from "ws";
+import OpenAI from "openai";
+import { OpenAIRealtimeWS } from "openai/realtime/ws";
 import { agentHome } from "@app/storage";
 import { agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
 import { wrapIpcHandler } from "./wrap";
@@ -28,7 +29,7 @@ export interface LiveVoiceResolvedKey {
 export type LiveVoiceKeyReader = (providerId: string) => Promise<string | undefined>;
 
 const GEMINI_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025";
-const OPENAI_REALTIME_URL = "wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview";
+const OPENAI_REALTIME_MODEL = "gpt-4o-realtime-preview";
 
 const LIVE_SYSTEM_INSTRUCTION =
   "You are NinIDE Live Voice Assistant. Speak naturally and concisely with the user. " +
@@ -268,13 +269,6 @@ async function startGeminiLiveSession(
   };
 }
 
-interface NodeWebSocketLike {
-  readyState: number;
-  send: (data: string) => void;
-  close: () => void;
-  on: (event: string, listener: (...args: unknown[]) => void) => void;
-}
-
 const WS_OPEN_STATE = 1;
 
 async function startOpenAiRealtimeSession(
@@ -285,64 +279,61 @@ async function startOpenAiRealtimeSession(
   return new Promise<ActiveLiveSession>((resolve, reject) => {
     let settled = false;
     let closed = false;
-    const WsCtor = WebSocket as unknown as new (
-      url: string,
-      options: { headers: Record<string, string> }
-    ) => NodeWebSocketLike;
-    const ws = new WsCtor(OPENAI_REALTIME_URL, {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "OpenAI-Beta": "realtime=v1",
-      },
-    });
+    const client = new OpenAI({ apiKey });
+    const rt = new OpenAIRealtimeWS({ model: OPENAI_REALTIME_MODEL }, client);
 
     const controller: ActiveLiveSession = {
       provider: "openai",
       sendAudio: (base64Pcm16) => {
-        if (closed || ws.readyState !== WS_OPEN_STATE) return;
-        ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: base64Pcm16 }));
+        if (closed || rt.socket.readyState !== WS_OPEN_STATE) return;
+        rt.send({ type: "input_audio_buffer.append", audio: base64Pcm16 });
       },
       close: () => {
         if (closed) return;
         closed = true;
         try {
-          ws.close();
+          rt.close();
         } catch {
           // ignore
         }
       },
     };
 
-    ws.on("open", () => {
+    rt.socket.once("open", () => {
       if (closed) return;
-      ws.send(
-        JSON.stringify({
-          type: "session.update",
-          session: {
-            modalities: ["audio", "text"],
-            instructions: LIVE_SYSTEM_INSTRUCTION,
-            voice: voiceName?.trim() || "alloy",
-            input_audio_format: "pcm16",
-            output_audio_format: "pcm16",
-            input_audio_transcription: { model: "whisper-1" },
-            turn_detection: { type: "server_vad" },
-            tools: [
-              {
-                type: "function",
-                name: "run_agent_task",
-                description: "Execute a coding, file inspection, or terminal task in the NinIDE workspace agent.",
-                parameters: {
-                  type: "object",
-                  properties: {
-                    instruction: { type: "string" },
-                  },
-                  required: ["instruction"],
-                },
-              },
-            ],
+      rt.send({
+        type: "session.update",
+        session: {
+          type: "realtime",
+          output_modalities: ["audio", "text"],
+          instructions: LIVE_SYSTEM_INSTRUCTION,
+          audio: {
+            input: {
+              format: { type: "audio/pcm", rate: 24000 },
+              transcription: { model: "whisper-1" },
+              turn_detection: { type: "server_vad" },
+            },
+            output: {
+              format: { type: "audio/pcm", rate: 24000 },
+              voice: voiceName?.trim() || "alloy",
+            },
           },
-        })
-      );
+          tools: [
+            {
+              type: "function",
+              name: "run_agent_task",
+              description: "Execute a coding, file inspection, or terminal task in the NinIDE workspace agent.",
+              parameters: {
+                type: "object",
+                properties: {
+                  instruction: { type: "string" },
+                },
+                required: ["instruction"],
+              },
+            },
+          ],
+        },
+      } as never);
       emitLiveEvent(getWindow, { type: "status", status: "connected", provider: "openai" });
       if (!settled) {
         settled = true;
@@ -350,20 +341,21 @@ async function startOpenAiRealtimeSession(
       }
     });
 
-    ws.on("message", async (raw) => {
+    rt.on("event", (rawEvent) => {
       if (closed) return;
-      let event: Record<string, unknown>;
-      try {
-        event = JSON.parse(String(raw)) as Record<string, unknown>;
-      } catch {
-        return;
-      }
+      const event = rawEvent as unknown as Record<string, unknown>;
       const eventType = event.type;
       if (eventType === "input_audio_buffer.speech_started") {
         emitLiveEvent(getWindow, { type: "interrupted" });
-      } else if (eventType === "response.audio.delta" && typeof event.delta === "string") {
+      } else if (
+        (eventType === "response.audio.delta" || eventType === "response.output_audio.delta") &&
+        typeof event.delta === "string"
+      ) {
         emitLiveEvent(getWindow, { type: "audio", data: event.delta, mimeType: "audio/pcm;rate=24000" });
-      } else if (eventType === "response.audio_transcript.delta" && typeof event.delta === "string") {
+      } else if (
+        (eventType === "response.audio_transcript.delta" || eventType === "response.output_audio_transcript.delta") &&
+        typeof event.delta === "string"
+      ) {
         emitLiveEvent(getWindow, { type: "transcript", role: "assistant", text: event.delta });
       } else if (
         eventType === "conversation.item.input_audio_transcription.completed" &&
@@ -381,34 +373,27 @@ async function startOpenAiRealtimeSession(
         } catch {
           instruction = "";
         }
-        try {
-          const output = await executeRunAgentTask(instruction, getWindow);
-          ws.send(
-            JSON.stringify({
+        void executeRunAgentTask(instruction, getWindow)
+          .then((output) => {
+            rt.send({
               type: "conversation.item.create",
               item: { type: "function_call_output", call_id: callId, output },
-            })
-          );
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          ws.send(
-            JSON.stringify({
+            });
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            rt.send({
               type: "conversation.item.create",
               item: { type: "function_call_output", call_id: callId, output: `Error: ${msg}` },
-            })
-          );
-        }
-        ws.send(JSON.stringify({ type: "response.create" }));
-      } else if (eventType === "error") {
-        const errObj = event.error as Record<string, unknown> | undefined;
-        emitLiveEvent(getWindow, {
-          type: "error",
-          message: typeof errObj?.message === "string" ? errObj.message : "OpenAI Realtime error",
-        });
+            });
+          })
+          .finally(() => {
+            rt.send({ type: "response.create" });
+          });
       }
     });
 
-    ws.on("error", (err: unknown) => {
+    rt.on("error", (err) => {
       const msg = err instanceof Error ? err.message : String(err);
       if (!settled) {
         settled = true;
@@ -418,7 +403,17 @@ async function startOpenAiRealtimeSession(
       }
     });
 
-    ws.on("close", () => {
+    rt.socket.on("error", (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!settled) {
+        settled = true;
+        reject(err instanceof Error ? err : new Error(msg));
+      } else if (!closed) {
+        emitLiveEvent(getWindow, { type: "error", message: msg });
+      }
+    });
+
+    rt.socket.on("close", () => {
       if (!closed) {
         closed = true;
         activeLiveSession = null;

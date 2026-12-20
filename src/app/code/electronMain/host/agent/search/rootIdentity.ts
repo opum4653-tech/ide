@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { lstat, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { LRUCache } from "lru-cache";
 import { isUnsafePathSyntax, isWithinRoot, resolveRealPath } from "../tools/fs/paths";
 
 export interface CanonicalRootIdentity {
@@ -30,7 +31,7 @@ export interface DirectoryFsInspection {
   isWithinRoot: boolean;
 }
 
-const volumeCaseCache = new Map<string, boolean>();
+const volumeCaseCache = new LRUCache<string, boolean>({ max: 128 });
 
 function toggleFirstAsciiLetter(name: string): string | null {
   for (let i = 0; i < name.length; i += 1) {
@@ -100,10 +101,6 @@ export function probeVolumeCaseSensitivity(canonicalRoot: string): boolean {
   }
 
   const finalResult = detected ?? (process.platform === "linux");
-  if (volumeCaseCache.size >= 128) {
-    const oldest = volumeCaseCache.keys().next().value;
-    if (oldest !== undefined) volumeCaseCache.delete(oldest);
-  }
   volumeCaseCache.set(canonicalRoot, finalResult);
   return finalResult;
 }

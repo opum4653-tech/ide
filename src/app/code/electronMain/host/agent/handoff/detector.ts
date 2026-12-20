@@ -8,7 +8,7 @@ import { copyFile, open, readdir, readFile, rm, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
-const require = createRequire(import.meta.url);
+const nodeRequire = createRequire(import.meta.url);
 
 export type ExternalAgentSourceId = "claude" | "cursor" | "antigravity" | "codex";
 
@@ -384,7 +384,7 @@ async function probeCursorStateDbReadOnly(dbPath: string): Promise<{ lastUser?: 
   const tempCopy = join(tmpdir(), `cursor-probe-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.vscdb`);
   try {
     await copyFile(dbPath, tempCopy);
-    const sqlite = require("node:sqlite") as {
+    const sqlite = nodeRequire("node:sqlite") as {
       DatabaseSync?: new (path: string, opts?: { readOnly?: boolean }) => {
         prepare: (sql: string) => { get: (...args: unknown[]) => { value?: string } | undefined };
         close: () => void;

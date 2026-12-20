@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
 import {
   piInit,
+  agentSlotSnapshot,
+  onAgentSlotEvent,
   piAuthStatus,
   piListSessions,
   piListWorkspaceRegistry,
@@ -17,7 +19,9 @@ import {
   type InitResult,
   type WorkspaceInfo,
 } from "@app/ui-contract/pi-client";
+import { applySlotNormalizedEvent } from "@/hooks/slotEventBridge";
 import { useSessionStore } from "@app/ui-state/session-store";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { setToast as pushToast, useToastStore } from "@app/ui-state/toast-store";
 import { useTheme } from "@app/ui-theme/client";
@@ -54,7 +58,6 @@ export function useAppShellRuntime(): AppShellRuntime {
   const [init, setInit] = useState<InitResult | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [casdoorSession, setCasdoorSession] = useState<CasdoorSessionView | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -129,25 +132,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     return pushToast(message, { kind: opts?.kind, ttlMs: opts?.ttlMs, id: opts?.id, action: opts?.action });
   }, []);
 
-  useEffect(() => {
-    if (toastQueue.length === 0) return;
-    const timers: Array<ReturnType<typeof setTimeout>> = [];
-    const now = Date.now();
-    for (const entry of toastQueue) {
-      if (entry.ttlMs <= 0) continue;
-      const elapsed = now - entry.createdAt;
-      const remaining = entry.ttlMs - elapsed;
-      if (remaining <= 0) {
-        dismissToast(entry.id);
-        continue;
-      }
-      timers.push(setTimeout(() => dismissToast(entry.id), remaining));
-    }
-    return () => {
-      for (const t of timers) clearTimeout(t);
-    };
-  }, [toastQueue, dismissToast]);
-
   useEffect(() => { extensionTextBySessionRef.current = extensionTextBySession; }, [extensionTextBySession]);
   useEffect(() => { currentModelIdRef.current = currentModelId; }, [currentModelId]);
 
@@ -197,7 +181,6 @@ export function useAppShellRuntime(): AppShellRuntime {
     setWorkspaces,
     setSidebarCollapsed,
     setTheme,
-    setShortcutsOpen,
     setSearchOpen,
     setSettingsSection,
     setSettingsOpen,
@@ -229,14 +212,45 @@ export function useAppShellRuntime(): AppShellRuntime {
       .then((status) => { if (status.activated) console.log(`[App] OS-level sandbox activated`); })
       .catch(() => {});
     sessionsStore.getState().setLoading(true);
-    (async () => {
+    let cancelled = false;
+    let unlistenSlot: (() => void) | undefined;
+    let activeSlotProviderId: string | null = "builtin";
+    let initInFlight = false;
+    let initCompleted = false;
+
+    const loadAgentRuntimeState = async () => {
+      if (initInFlight) return;
+      initInFlight = true;
       try {
-        const result = await piInit();
+        const [result, slotSnap] = await Promise.all([
+          piInit(),
+          agentSlotSnapshot().catch(() => null),
+        ]);
+        if (cancelled) return;
+        activeSlotProviderId = result.noAgentActive
+          ? null
+          : (slotSnap?.activeProviderId ?? "builtin");
+        initCompleted = true;
         cwdRef.current = result.cwd;
         sessionsStore.getState().setHomeCwd(result.cwd);
         setInit(result);
         setCurrentModelId(result.defaultModelId);
-        const [independent, registry] = await Promise.all([piListSessions(result.cwd), piListWorkspaceRegistry()]);
+
+        if (result.noAgentActive) {
+          sessionsStore.getState().setIndependent([]);
+          sessionsStore.getState().setWorkspaces([]);
+          sessionsStore.getState().setCurrent(null);
+          sessionsStore.getState().setLoading(false);
+          setWorkspaces([]);
+          setModels([]);
+          return;
+        }
+
+        const [independent, registry] = await Promise.all([
+          piListSessions(result.cwd).catch(() => []),
+          piListWorkspaceRegistry().catch(() => ({ items: [], archivedSessionIds: [] })),
+        ]);
+        if (cancelled) return;
         const ws = registry.items;
         sessionsStore.getState().setIndependent(independent);
         sessionsStore.getState().setWorkspaces(ws);
@@ -245,19 +259,22 @@ export function useAppShellRuntime(): AppShellRuntime {
             .filter((w) => w.cwd && w.cwd !== result.cwd)
             .map(async (w) => {
               const list = await piListSessions(w.cwd).catch(() => null);
-              if (list) sessionsStore.getState().setWorkspaceSessions(w.cwd, list);
+              if (list && !cancelled) sessionsStore.getState().setWorkspaceSessions(w.cwd, list);
             }),
         );
+        if (cancelled) return;
         sessionsStore.getState().setCurrent(null);
         sessionsStore.getState().setLoading(false);
         setWorkspaces(ws);
         try { localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY); } catch {}
         const providers = await providersList();
         const providerOptions = flattenModels(providers);
-        setModels(providerOptions);
+        if (!cancelled) setModels(providerOptions);
         const refreshedAuth = await piAuthStatus();
-        setInit((previous) => (previous ? { ...previous, auth: refreshedAuth } : previous));
-        if (providerOptions.length > 0) {
+        if (!cancelled) {
+          setInit((previous) => (previous ? { ...previous, auth: refreshedAuth } : previous));
+        }
+        if (!cancelled && providerOptions.length > 0) {
           const piDefault = result.defaultModelId;
           setCurrentModelId((previous) =>
             previous && providerOptions.some((model) => model.id === previous)
@@ -266,6 +283,7 @@ export function useAppShellRuntime(): AppShellRuntime {
           );
         }
       } catch (e) {
+        if (cancelled) return;
         sessionsStore.getState().setLoading(false);
         const bridge = getElectronBridgeStatus();
         const raw = String(e);
@@ -274,8 +292,35 @@ export function useAppShellRuntime(): AppShellRuntime {
           appLogger.warn("bridge.init.failed", { reason: bridge.reason ?? "unknown" });
         }
         setInitError(bridge.available ? raw : `Electron bridge unavailable (${bridge.reason})`);
+      } finally {
+        initInFlight = false;
       }
-    })();
+    };
+
+    void loadAgentRuntimeState();
+    void onAgentSlotEvent((ev) => {
+      if (ev.type === "slotChanged") {
+        const nextProviderId = ev.snapshot.activeProviderId;
+        if (nextProviderId === activeSlotProviderId && (initInFlight || initCompleted)) {
+          return;
+        }
+        activeSlotProviderId = nextProviderId;
+        if (!activeSlotProviderId) {
+          sessionStore.getState().setStreaming(false);
+        }
+        void loadAgentRuntimeState();
+        return;
+      }
+      applySlotNormalizedEvent(ev, activeSlotProviderId);
+    }).then((unlisten) => {
+      if (cancelled) unlisten();
+      else unlistenSlot = unlisten;
+    }).catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      unlistenSlot?.();
+    };
   }, [sessionStore, sessionsStore, notifyBridgeUnavailable]);
 
   const currentEntry = sessionsStore((s) => {
@@ -297,6 +342,7 @@ export function useAppShellRuntime(): AppShellRuntime {
   }, [currentSessionId, extensionTextBySession]);
 
   const initCwd = init?.cwd ?? "";
+  const sessionsVersion = useLiveStatusStore((s) => s.sessionsVersion);
   useEffect(() => {
     if (!initCwd) return;
     let cancelled = false;
@@ -326,7 +372,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [initCwd, currentSessionId, sessionsStore]);
+  }, [initCwd, currentSessionId, sessionsStore, sessionsVersion]);
 
   const openSettings = useCallback((section?: SettingsSection) => {
     setSettingsSection(section ?? "general");
@@ -436,14 +482,12 @@ export function useAppShellRuntime(): AppShellRuntime {
     dismissToast,
     settingsOpen,
     settingsSection,
-    shortcutsOpen,
     searchOpen,
     trustRequest,
     placeholderView,
     canNavigateBack: navigationHistory.index > 0,
     canNavigateForward: navigationHistory.index < navigationHistory.entries.length - 1,
     setSettingsOpen,
-    setShortcutsOpen,
     setSearchOpen,
     setTrustRequest,
     setPlaceholderView,

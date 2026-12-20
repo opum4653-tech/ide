@@ -274,6 +274,11 @@ export class SessionRunCoordinator {
     };
   }
 
+  hasQueuedWork(sessionId: string): boolean {
+    const lane = this.lanes.get(sessionId);
+    return Boolean(lane && (lane.queue.length > 0 || lane.pendingWake !== null));
+  }
+
   async awaitIdle(sessionId: string): Promise<void> {
     const lane = this.lanes.get(sessionId);
     if (!lane || (lane.state === "idle" && lane.activeController === null && lane.queue.length === 0 && !lane.pendingWake)) {

@@ -20,7 +20,77 @@ export type RuntimePolicyDecision =
   | { action: "deny"; reason: string };
 
 const SHELL_TOOL_NAMES = new Set(["bash", "powershell", "pwsh", "execute_command", "run_terminal_command", "apply_command", "ptySpawn", "ptySend", "bgStart"]);
-const READ_TOOL_NAMES = new Set(["read", "grep", "find", "ls", "fsStat", "fsTree", "fsHash", "fsDiff", "docRead", "astOutline", "astDef", "astRefs", "astCalls", "astFnBody"]);
+const READ_TOOL_NAMES = new Set([
+  "read",
+  "readBatch",
+  "grep",
+  "find",
+  "ls",
+  "fsStat",
+  "fsTree",
+  "fsHash",
+  "fsDiff",
+  "docRead",
+  "astOutline",
+  "astDef",
+  "astRefs",
+  "astCalls",
+  "astFnBody",
+  "astRenamePreview",
+  "astTypecheck",
+  "astDeadCode",
+  "workspace_repomap",
+  "searchSubagent",
+  "git_status",
+  "git_diff",
+  "git_log",
+  "gitBranches",
+  "gitBlame",
+  "gitSearch",
+  "gitConflicts",
+  "scmChanges",
+  "workspace_diagnostics",
+  "impactAnalysis",
+  "toolSearch",
+  "codebaseSearch",
+  "memory_recall",
+  "memoryResolveUri",
+  "openEditors",
+  "searchResults",
+  "terminalSelection",
+  "terminalLastCommand",
+  "workspaceSymbols",
+  "notebookSummary",
+  "notebookCellOutput",
+  "projectSetupInfo",
+  "vscodeApiDocs",
+  "marketplaceSearch",
+  "testFailure",
+  "monoGraph",
+  "compareFiles",
+  "viewImage",
+  "testFind",
+  "covRead",
+  "pkgInfo",
+  "taskList",
+  "taskOutput",
+  "watchStatus",
+  "historySearch",
+  "historyRead",
+  "projectMemoryList",
+  "projectMemoryRead",
+  "sessionSearch",
+  "inspectRunStatus",
+  "listUploadedFiles",
+  "planGet",
+  "ckptDiff",
+  "artRead",
+  "codeRank",
+  "dtsLookup",
+  "skillRead",
+  "reviewSkillPackage",
+  "multiPerspectiveReview",
+]);
 const WRITE_TOOL_NAMES = new Set(["write", "edit", "multiEdit", "apply_patch", "fsCopy", "fsMove", "fsRenameBatch", "zipExtract", "astRename", "astImports", "codeFormat"]);
 const DELETE_TOOL_NAMES = new Set(["fsTrash", "ckptLoad"]);
 
@@ -150,7 +220,9 @@ export function evaluateRuntimeToolPolicy(
     }
   }
 
-  if (READ_TOOL_NAMES.has(toolName)) {
+  const isMcpCandidate = toolName.startsWith("mcp__") || toolName.startsWith("mcp_") || toolName.includes(":");
+  const isReadonlyTool = READ_TOOL_NAMES.has(toolName) || (toolAccess === "readonly" && !isMcpCandidate);
+  if (isReadonlyTool) {
     const outsideReads =
       projectRoots.length > 0 ? targetPaths.filter((p) => !isPathWithinProjects(p, projectRoots)) : [];
     if (outsideReads.length > 0) {
@@ -178,7 +250,7 @@ export function evaluateRuntimeToolPolicy(
   }
 
   if (config.runMode === "auto_review") {
-    if (READ_TOOL_NAMES.has(toolName)) {
+    if (isReadonlyTool) {
       return { action: "allow", reason: "Auto-Review allows readonly inspection" };
     }
     if (SHELL_TOOL_NAMES.has(toolName) && commandText) {

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useMessageQueueStore } from "@/stores/messageQueueStore";
@@ -22,6 +22,7 @@ describe("QueuedMessages docked collapsible card", () => {
   const sessionId = "sess-queued-ui";
 
   afterEach(() => {
+    cleanup();
     act(() => {
       useMessageQueueStore.getState().clear(sessionId);
     });
@@ -58,6 +59,24 @@ describe("QueuedMessages docked collapsible card", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("second pending message")).toBeNull();
+  });
+
+  it("preserves attachments on Send now when queued item includes UserContentPart array", () => {
+    const parts = [
+      { type: "text" as const, text: "check attachment" },
+      { type: "image" as const, mediaType: "image/png", data: "YWJj", name: "shot.png" },
+    ];
+    act(() => {
+      useMessageQueueStore.getState().enqueue(sessionId, "check attachment", parts);
+    });
+
+    const onSendNow = vi.fn();
+    render(<QueuedMessages sessionId={sessionId} onSendNow={onSendNow} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Queued Messages/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Send now" }));
+
+    expect(onSendNow).toHaveBeenCalledWith("check attachment", parts);
   });
 
   it("keeps docked 3-corner card layout and token-only colors in composer.css", () => {

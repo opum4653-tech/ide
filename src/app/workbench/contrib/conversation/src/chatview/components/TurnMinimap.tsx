@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Tooltip } from "@app/ui-primitives";
 import type { ChatMessage } from "@app/ui-state/session-store";
 
 function extractPreview(msg: ChatMessage): string {
@@ -47,7 +48,6 @@ export const TurnMinimap = memo(function TurnMinimap({
   );
 
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -112,28 +112,18 @@ export const TurnMinimap = memo(function TurnMinimap({
     <nav className="chatview__minimap" aria-label="Conversation turn navigation">
       {visibleTurns.map((turn) => {
         const isActive = turn.id === activeId;
-        const isHovered = turn.id === hoveredId;
         return (
-          <div
-            key={turn.id}
-            className="chatview__minimap-item"
-            onMouseEnter={() => setHoveredId(turn.id)}
-            onMouseLeave={() => setHoveredId((prev) => (prev === turn.id ? null : prev))}
-          >
-            <button
-              type="button"
-              className={
-                "chatview__minimap-dot" + (isActive ? " chatview__minimap-dot--active" : "")
-              }
-              aria-label={`Jump to message ${turn.index}: ${turn.preview}`}
-              onClick={() => jumpToTurn(turn.id)}
-            />
-            {isHovered && (
-              <div className="chatview__minimap-tooltip" role="tooltip">
-                <span className="chatview__minimap-tooltip-num">#{turn.index}</span>
-                <span className="chatview__minimap-tooltip-text">{turn.preview}</span>
-              </div>
-            )}
+          <div key={turn.id} className="chatview__minimap-item">
+            <Tooltip content={`#${turn.index} ${turn.preview}`} delayMs={120}>
+              <button
+                type="button"
+                className={
+                  "chatview__minimap-dot" + (isActive ? " chatview__minimap-dot--active" : "")
+                }
+                aria-label={`Jump to message ${turn.index}: ${turn.preview}`}
+                onClick={() => jumpToTurn(turn.id)}
+              />
+            </Tooltip>
           </div>
         );
       })}

@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import { brainDir } from "@app/storage";
 import { createPatch } from "diff";
 import {
   MAX_PINNED_CHARS,
@@ -15,7 +16,7 @@ import {
   writeCanonicalWorkspacePins,
   type CanonicalPinRecord,
 } from "../../brain/memory/contextPin";
-import { resolveToolPath } from "../fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 interface CheckpointRecord {
@@ -39,6 +40,12 @@ function flowDir(baseCwd: string): string {
   return join(baseCwd, ".app", "workflow");
 }
 
+function resolveSessionThreadId(ctx: unknown): string | undefined {
+  const rec = ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined;
+  const id = rec?.sessionManager?.getSessionId?.() ?? rec?.sessionId;
+  return typeof id === "string" && id.trim() ? id.trim() : undefined;
+}
+
 export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: string): void {
   registerGuardedTool(pi, {
     name: "ckptSave",
@@ -53,15 +60,16 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
       },
       required: ["label", "paths"],
     },
-    execute: async (_id, params) => {
-      const dir = ckptDir(baseCwd);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const dir = ckptDir(activeCwd);
       await mkdir(dir, { recursive: true });
       const paths = Array.isArray(params.paths) ? params.paths.map(String).filter(Boolean) : [];
       if (paths.length === 0) throw new Error("'paths' must include at least one file path.");
       const records: CheckpointRecord[] = await Promise.all(
         paths.map(async (p) => {
-          const abs = resolveToolPath(baseCwd, p);
-          const rel = relative(baseCwd, abs);
+          const abs = resolveToolPath(activeCwd, p);
+          const rel = relative(activeCwd, abs);
           if (!existsSync(abs)) return { path: rel, existed: false };
           return { path: rel, existed: true, content: await readFile(abs, "utf8") };
         }),
@@ -92,8 +100,9 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
         id: { type: "string", description: "Optional checkpoint ID; omit to list all checkpoints" },
       },
     },
-    execute: async (_id, params) => {
-      const dir = ckptDir(baseCwd);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const dir = ckptDir(activeCwd);
       if (!existsSync(dir)) {
         return { content: [{ type: "text", text: "No checkpoints saved." }], details: { ok: true, count: 0 } };
       }
@@ -114,7 +123,7 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
       const ckpt = JSON.parse(await readFile(ckptFile, "utf8")) as SavedCheckpoint;
       const patches: string[] = [];
       for (const rec of ckpt.records) {
-        const abs = resolveToolPath(baseCwd, rec.path);
+        const abs = resolveToolPath(activeCwd, rec.path);
         const current = existsSync(abs) ? await readFile(abs, "utf8") : "";
         const baseline = rec.existed ? rec.content ?? "" : "";
         if (current !== baseline) {
@@ -140,11 +149,12 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
       },
       required: ["id"],
     },
-    execute: async (_id, params) => {
-      const ckptFile = join(ckptDir(baseCwd), `${String(params.id).replace(/[^a-zA-Z0-9-]/g, "")}.json`);
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const ckptFile = join(ckptDir(activeCwd), `${String(params.id).replace(/[^a-zA-Z0-9-]/g, "")}.json`);
       const ckpt = JSON.parse(await readFile(ckptFile, "utf8")) as SavedCheckpoint;
       for (const rec of ckpt.records) {
-        const abs = resolveToolPath(baseCwd, rec.path);
+        const abs = resolveToolPath(activeCwd, rec.path);
         if (!rec.existed) {
           if (existsSync(abs)) await rm(abs, { force: true });
         } else {
@@ -171,19 +181,33 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
         summary: { type: "string", description: "Optional session summary text" },
       },
     },
-    execute: async (_id, params) => {
-      const wDir = flowDir(baseCwd);
-      await mkdir(wDir, { recursive: true });
-      const outPath = resolveToolPath(baseCwd, params.outputPath ?? ".app/workflow/report.md");
-      const plan = existsSync(join(wDir, "plan.md")) ? await readFile(join(wDir, "plan.md"), "utf8") : "(none)";
-      const tasks = existsSync(join(wDir, "tasks.json")) ? await readFile(join(wDir, "tasks.json"), "utf8") : "[]";
-      const pins = existsSync(join(wDir, "pins.json")) ? await readFile(join(wDir, "pins.json"), "utf8") : "[]";
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const sessionBrain = brainDir(resolveSessionThreadId(ctx));
+      const wDir = flowDir(activeCwd);
+      await mkdir(sessionBrain, { recursive: true });
+      const outPath = resolveToolPath(activeCwd, params.outputPath ?? ".app/workflow/report.md");
+      const planPath = existsSync(join(sessionBrain, "implementation_plan.md"))
+        ? join(sessionBrain, "implementation_plan.md")
+        : join(wDir, "plan.md");
+      const taskPath = existsSync(join(sessionBrain, "task.md"))
+        ? join(sessionBrain, "task.md")
+        : join(wDir, "tasks.json");
+      const plan = existsSync(planPath) ? await readFile(planPath, "utf8") : "(none)";
+      const tasks = existsSync(taskPath) ? await readFile(taskPath, "utf8") : "[]";
+      const pinsList = readCanonicalWorkspacePins(activeCwd);
+      const pins =
+        pinsList.length > 0
+          ? JSON.stringify(pinsList, null, 2)
+          : existsSync(join(wDir, "pins.json"))
+            ? await readFile(join(wDir, "pins.json"), "utf8")
+            : "[]";
       const md = [
         `# App Session Report`,
         `Generated: ${new Date().toISOString()}`,
         params.summary ? `\n## Summary\n${String(params.summary)}` : "",
         `\n## Plan\n${plan}`,
-        `\n## Tasks\n\`\`\`json\n${tasks}\n\`\`\``,
+        `\n## Tasks\n${taskPath.endsWith(".md") ? tasks : `\`\`\`json\n${tasks}\n\`\`\``}`,
         `\n## Pinned Context\n\`\`\`json\n${pins}\n\`\`\``,
       ].filter(Boolean).join("\n");
       await mkdir(dirname(outPath), { recursive: true });
@@ -207,13 +231,22 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
       },
       required: ["branchName"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const name = String(params.branchName).replace(/[^a-zA-Z0-9]/g, "") || "fork";
-      const wDir = flowDir(baseCwd);
-      const forkDir = join(wDir, "forks", name);
+      const sessionBrain = brainDir(resolveSessionThreadId(ctx));
+      const wDir = flowDir(resolveActiveCwd(baseCwd, ctx));
+      const forkDir = join(sessionBrain, "forks", name);
       await mkdir(forkDir, { recursive: true });
       const copied: string[] = [];
+      for (const f of ["implementation_plan.md", "planMeta.json", "task.md", "walkthrough.md"]) {
+        const src = join(sessionBrain, f);
+        if (existsSync(src)) {
+          await writeFile(join(forkDir, f), await readFile(src, "utf8"), "utf8");
+          copied.push(f);
+        }
+      }
       for (const f of ["plan.md", "planMeta.json", "tasks.json", "pins.json"]) {
+        if (copied.includes(f)) continue;
         const src = join(wDir, f);
         if (existsSync(src)) {
           await writeFile(join(forkDir, f), await readFile(src, "utf8"), "utf8");
@@ -241,8 +274,9 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
       },
       required: ["action"],
     },
-    execute: async (_id, params) => {
-      let pins: CanonicalPinRecord[] = readCanonicalWorkspacePins(baseCwd).map((entry) => ({
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      let pins: CanonicalPinRecord[] = readCanonicalWorkspacePins(activeCwd).map((entry) => ({
         key: entry.key,
         ...(entry.content ? { note: entry.content } : {}),
         pinnedAt: entry.pinnedAt > 0 ? new Date(entry.pinnedAt).toISOString() : new Date().toISOString(),
@@ -262,7 +296,7 @@ export function registerCheckpointAndSessionTools(pi: ExtensionAPI, baseCwd: str
         pins = pins.filter((p) => p.key !== key);
       }
       if (action !== "list") {
-        writeCanonicalWorkspacePins(baseCwd, pins);
+        writeCanonicalWorkspacePins(activeCwd, pins);
       }
       return {
         content: [{ type: "text", text: JSON.stringify({ count: pins.length, pins }, null, 2) }],

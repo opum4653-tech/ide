@@ -38,7 +38,7 @@ src/app/code/
     │   ├── inspector.ts / inspectorDom.ts / inspectorSource.ts / inspectorNetwork.ts
     │   └── automation*.ts / emulation.ts / profiles.ts / redaction.ts / reviewAudit.ts / security.ts / storage.ts / tab*.ts / ipc.ts
     ├── host/
-    │   ├── agent/                   # Main Agent controller and its supporting systems
+    │   ├── agent/                   # Pre-bundled Built-in Agent implementation & providers (`providers/nativeProvider.ts`)
     │   │   ├── brain/               # Single Canonical Unified Brain (`BrainAgentController`, processors, goal, memory, evals, workflows)
     │   │   ├── mainAgent/           # agentHost.ts, prompt/runtime, and core state
     │   │   ├── subagents/           # browser/, execution/, search/, orchestration/, shared runtime
@@ -56,19 +56,20 @@ src/app/code/
     │   ├── plugins/ / presets/      # Host plugin utilities and agent preset handling
     │   ├── workspace/               # Workspace search, profile module/artifact resolution, progress runs
     │   ├── piBridge/ / piResources/
-    │   └── audit/ automation/ bootstrap/ casdoor/ collaboration/ deepseek/ diagnostics/ enterprise/ harness/ ipc/ lsp/ memory/ observability/ runtime/ security/ session/ storage/ worker/ workspace/
+    │   └── agentSlot/ audit/ automation/ bootstrap/ casdoor/ collaboration/ deepseek/ diagnostics/ enterprise/ harness/ ipc/ lsp/ memory/ observability/ runtime/ security/ session/ storage/ worker/ workspace/
 ```
 
 ### B. Workspace Packages (`packages/`)
 ```text
 packages/
+├── agent/           # Portable, zero-Electron/zero-UI `@app/agent` engine (`ports.ts`, `protocol.ts`, `intent.ts`, `telemetry.ts`, `taskLedger.ts`, `promptComposer.ts`, `engine.ts`)
 ├── auth/            # casdoor/, permission/
 ├── bundle/          # base/
 ├── capability/      # authorization/, calendar/, email/, folderTrust/, mcpClient/
 ├── collaboration/   # coordinator/, evidence/, inbox/, network/, policy/, protocol/, room/, task/
 ├── core/            # loggingMain/, loggingRenderer/, session/
 ├── fs/              # local/
-├── runtime/         # cordis/, dshCore/, pluginHost/, pluginSdk/, storage/ (`node:sqlite` DatabaseSync)
+├── runtime/         # cordis/, pluginHost/, pluginSdk/, sdk/, storage/ (`node:sqlite` DatabaseSync)
 ├── shared/          # filesKb/, loggingShared/, types/
 └── team/            # team/
 ```
@@ -122,6 +123,10 @@ src/app/
    - `windowState.ts` persists `{ x, y, width, height, isMaximized }` in `userData/windowState.json` clamped to `screen.getDisplayMatching(...).workArea`.
    - The integrated React `TitleBar` (`chrome.css`) reserves native control space via official Chromium `env(titlebar-area-x)` / `env(titlebar-area-width)` and CSS `-webkit-app-region: drag` / `no-drag` with zero duplicate window buttons.
    - Linux compatibility: relies on Electron's native CSD support for `titleBarOverlay`; on X11 window managers that ignore client-side decorations/overlay, `setTitleBarOverlay` fails safely and window actions fall back to the `Window` application menu and WM frame.
+6. **Two-Layer Software Separation & Swappable Agent Slot (`@app/agent` + `agentSlot`)**:
+   - **Independent Main Software (`electronMain/agentSlot/slotManager.ts`, `ipc/agentSlot.ts`, `platform/agent/common/agentSlot.ts`)**: Electron Main and React Workbench communicate with an active provider strictly through the neutral `IAgentRuntimeProvider` / `AgentSlotRegistry` slot. Booting with `APP_AGENT_DISABLED=1` or detaching the slot (`selectProvider(null)`) keeps windows, files, editor, terminal, Chromium tabs, LSP, and settings functional without loading `host/agent/`.
+   - **Portable Agent Package (`packages/agent/`)**: `@app/agent` runs standalone headless in any host via `AgentHostPorts` (`WorkspacePort`, `ExecutionPort`, `InteractionPort`, `StoragePort`, `PolicyPort`, `HostAddonPort`) with zero `electron`, `react`, `@app/product`, `workbench/`, `docs/uiRules.md`, or `browserAgent` coupling, enforced by `scripts/checkAgentBoundary.ts`.
+   - **Pre-Bundled Built-in Adapter (`host/agent/providers/nativeProvider.ts`)**: Wraps `BrainAgentController` / `agentHost` behind `IAgentRuntimeProvider` while `host/agent/context/modelPrompts.ts` injects IDE-specific rules externally via `HostAddonPort`.
 
 ---
 
@@ -135,3 +140,19 @@ Following Microsoft VS Code's source architecture:
    - All brand identity values (`nameShort`, `nameLong`, `applicationName`, `dataFolderName`, `win32MutexName`, icons, protocols, and UI display branding) MUST live exclusively in the centralized product manifest ([`product.json`](../product.json) / central product service) and be rendered/resolved from there — never hardcoded across individual source files or documentation filenames.
 3. **Legacy Paths Policy:**
    - Pre-existing legacy directories/packages (such as `src/app/` and `@app/*`) are preserved as-is to avoid disruptive mass renames; only minimal, surgical updates are permitted on existing structures, while **all new files, folders, and packages** must strictly obey this brand-agnostic naming rule.
+
+---
+
+## 5. Strict Official-First Code, Modularity & Post-Test Cleanliness (MANDATORY)
+
+Every agent and contributor working on this codebase MUST comply with these structural rules without exception:
+
+1. **Official Libraries & APIs First (Avoid Custom Code):**
+   - Before writing any helper, parser, file/archive handler, cache, lock, UI overlay, or editor feature, inspect existing dependencies (`package.json`) and official Node/Electron/React/TypeScript/VS Code/`monaco-editor`/`@earendil-works/pi-coding-agent` APIs.
+   - Always prefer official APIs and battle-tested packages over custom implementations. Project-written code is allowed ONLY for product logic where no official package/API provides the capability cleanly.
+2. **Process-Based Modular Structure (`<= 800` LOC Hard Limit):**
+   - **Never** create oversized single files of `800`, `900`, `1,000`, or `2,000+` lines.
+   - Break distinct processes into a clean folder containing small, single-responsibility TypeScript modules (`< 350` lines recommended; strictly `<= 800` lines enforced repo-wide by `scripts/checkArchitecture.ts`) joined cleanly through TypeScript ES imports so behavior remains identical with higher reliability and fewer regressions.
+   - Whenever modifying a pre-existing legacy file that exceeds the budget, decompose its responsibilities into sub-modules rather than growing it.
+3. **Mandatory Temporary Test Cleanup:**
+   - Any temporary test files, mock outputs, scratch probes, or verification fixtures created while testing MUST be deleted before task completion. Keep only permanent automated tests inside dedicated `test/` folders.

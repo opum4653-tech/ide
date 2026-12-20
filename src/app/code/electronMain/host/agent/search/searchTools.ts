@@ -4,10 +4,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { resolve } from "node:path";
-import { resolveToolPath } from "../tools/fs/paths";
+import { relative } from "node:path";
+import { resolveActiveCwd, resolveToolPath } from "../tools/fs/paths";
 import { registerGuardedTool } from "../tools/toolSafety";
 import { getUnifiedSearchEngine } from "./searchEngine";
+
+function normalizeSearchSubPath(root: string, rawPath: unknown): string | undefined {
+  const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
+  if (!trimmed) return undefined;
+  const resolved = resolveToolPath(root, trimmed);
+  const rel = relative(root, resolved).replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  return rel && rel !== "." ? rel : undefined;
+}
 
 const MUTATING_FILE_TOOLS = new Set([
   "edit",
@@ -29,11 +37,10 @@ const MUTATING_FILE_TOOLS = new Set([
  * so every file mutation is immediately visible to Search Brain queries.
  */
 export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void {
-  const root = resolve(baseCwd);
   const engine = getUnifiedSearchEngine();
 
   // Warm the lightweight path + trigram index asynchronously without blocking startup
-  void engine.startBackgroundIndexing(root).catch(() => undefined);
+  void engine.startBackgroundIndexing(resolveActiveCwd(baseCwd)).catch(() => undefined);
 
   registerGuardedTool(pi, {
     name: "grep",
@@ -55,13 +62,11 @@ export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["pattern"],
     },
-    execute: async (_id, params, signal) => {
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const root = resolveActiveCwd(baseCwd, ctx);
       const pattern = String(params.pattern ?? "");
       if (!pattern) throw new Error("'pattern' is required.");
-      const targetPath = typeof params.path === "string" && params.path.trim() ? params.path.trim() : undefined;
-      if (targetPath) {
-        resolveToolPath(root, targetPath);
-      }
+      const targetPath = normalizeSearchSubPath(root, params.path);
       if (!params.literal && pattern.length > 500) {
         throw new Error("Search pattern exceeds maximum length of 500 characters.");
       }
@@ -126,12 +131,10 @@ export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void
       },
       required: ["pattern"],
     },
-    execute: async (_id, params, signal) => {
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const root = resolveActiveCwd(baseCwd, ctx);
       const pattern = String(params.pattern ?? "").trim();
-      const targetPath = typeof params.path === "string" && params.path.trim() ? params.path.trim() : undefined;
-      if (targetPath) {
-        resolveToolPath(root, targetPath);
-      }
+      const targetPath = normalizeSearchSubPath(root, params.path);
       const limit = Math.max(1, Math.min(2000, Number(params.limit ?? 1000)));
       const res = await engine.findFiles(root, {
         pattern,
@@ -154,7 +157,8 @@ export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void
   });
 
   if (typeof pi.on === "function") {
-    pi.on("tool_result", (event) => {
+    pi.on("tool_result", (event, ctx) => {
+      const root = resolveActiveCwd(baseCwd, ctx);
       const ev = event as { toolName?: unknown; input?: Record<string, unknown> };
       const toolName = String(ev.toolName ?? "");
       if (!MUTATING_FILE_TOOLS.has(toolName) || !ev.input) return;

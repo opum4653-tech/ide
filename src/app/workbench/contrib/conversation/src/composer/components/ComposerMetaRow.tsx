@@ -5,8 +5,8 @@
 
 import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
 import { piAnalyzeWorkspace } from "@app/ui-contract/pi-client";
+import { ChevronDown } from "lucide-react";
 import { WorkspacePicker } from "@app/ui-shell";
-import { ChevronDownIcon } from "@app/ui-primitives/icons";
 import { BranchPicker } from "./BranchPicker";
 import { ExecutionScopePicker } from "./ExecutionScopePicker";
 import { ExecutionTargetPicker } from "./ExecutionTargetPicker";
@@ -51,7 +51,7 @@ export function ComposerMetaRow({
             className="wb-composer-meta__btn"
             onClick={() => onPlaceholder("Select workspace")}
           >
-            Select workspace <ChevronDownIcon size="sm" />
+            Select workspace <ChevronDown size={14} aria-hidden="true" />
           </button>
         ) : null)}
 

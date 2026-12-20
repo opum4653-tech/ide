@@ -10,7 +10,7 @@ const ABSOLUTE_PATH_PATTERN = /^(?:[a-zA-Z]:[\\/]|[\\/])(?:[^\\/]+[\\/])*[^\\/]+
 const RELATIVE_PATH_PATTERN =
   /^(?![.\\/]$)(?!^$)(?:[^\\/]+(?:[\\/][^\\/]+)+|(?:[^\\/]+)\.(?:[a-zA-Z0-9]+))$/;
 const FILENAME_PATTERN = /^(?:[^\\/]+)\.(?:[a-zA-Z0-9]+)$/;
-const CODE_RANGE_PATTERN = /^(.+?)#L(\d+)(?:-L(\d+))?$/;
+const CODE_RANGE_PATTERN = /^(.+?)#L(\d+)(?:-L?(\d+))?$/;
 
 export type PathDetection = {
   isPath: boolean;

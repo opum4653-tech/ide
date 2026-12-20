@@ -7,6 +7,7 @@ import { ipcMain, type BrowserWindow } from "electron";
 import { auditTrail } from "../audit/auditLog";
 import { confirmDangerousAction } from "./nativeConfirm";
 import { requireApprovedSavePath } from "./savePathApproval";
+import { emitDomainChanged } from "./domainEvents";
 
 const LIST_LIMIT_MAX = 1000;
 
@@ -29,6 +30,7 @@ export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
       detail: args.detail && typeof args.detail === "object" ? args.detail : undefined,
       source: "renderer",
     });
+    emitDomainChanged("audit");
 
     return { ok: true as const, id: event.id, at: event.at };
   });
@@ -43,6 +45,7 @@ export function registerAuditIpc(getWindow: () => BrowserWindow | null): void {
       confirmLabel: "Clear",
     });
     await auditTrail.clear();
+    emitDomainChanged("audit");
     return { ok: true };
   });
 

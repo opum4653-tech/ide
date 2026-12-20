@@ -5,8 +5,9 @@
 
 import { agentHome } from "@app/storage";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
+import { mkdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import lockfile from "proper-lockfile";
 
 import { SessionManager, createAgentSession, type DefaultResourceLoader, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Model } from "@earendil-works/pi-ai";
@@ -67,119 +68,66 @@ import type { DeepSeekPiAgentRuntime, DeepSeekPiToolHooks, DeepSeekToolDecision,
 
 const AGENT_RESERVATION_TTL_MS = 120_000;
 
-async function reserveDeepSeekAgent(sessionId: string, operation: "create" | "resume"): Promise<{ token: string; heartbeatMs: number; renew: () => Promise<void>; release: () => Promise<void> }> {
-  if (!sessionId || !/^[A-Za-z0-9._:-]+$/u.test(sessionId)) throw new Error("dsh-agent-loop: invalid session id for reservation");
-  const root = join(piHome(), "app-agent-reservations");
-  await mkdir(root, { recursive: true });
-  const path = join(root, `${encodeURIComponent(sessionId)}.lease`);
+async function acquireProperLockLease(
+  targetPath: string,
+  conflictError: Error,
+): Promise<{ token: string; heartbeatMs: number; renew: () => Promise<void>; release: () => Promise<void> }> {
   const token = randomUUID();
-  const now = Date.now();
-  const lease = { version: 1, sessionId, operation, token, pid: process.pid, createdAt: now, expiresAt: now + AGENT_RESERVATION_TTL_MS };
+  await writeFile(targetPath, JSON.stringify({ version: 1, token, pid: process.pid }), { encoding: "utf8", mode: 0o600, flag: "a" });
+  let releaseLock: () => Promise<void>;
   try {
-    await writeFile(path, JSON.stringify(lease), { encoding: "utf8", mode: 0o600, flag: "wx" });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    try {
-      const raw = JSON.parse(await readFile(path, "utf8")) as { expiresAt?: unknown };
-      if (typeof raw.expiresAt === "number" && raw.expiresAt <= now) await rm(path, { force: true });
-    } catch {
-      await rm(path, { force: true }).catch(() => undefined);
-    }
-    try {
-      await writeFile(path, JSON.stringify(lease), { encoding: "utf8", mode: 0o600, flag: "wx" });
-    } catch {
-      throw Object.assign(new Error(`dsh-agent-loop: session "${sessionId}" is reserved by another process`), { code: "agent-reservation-conflict", sessionId, operation });
-    }
+    releaseLock = await lockfile.lock(targetPath, {
+      realpath: false,
+      stale: AGENT_RESERVATION_TTL_MS,
+      update: Math.floor(AGENT_RESERVATION_TTL_MS / 3),
+      retries: 0,
+    });
+  } catch {
+    throw conflictError;
   }
   let released = false;
-  const renew = async (): Promise<void> => {
-    if (released) throw new Error("agent reservation is released");
-    let raw: { token?: unknown; expiresAt?: unknown };
-    try {
-      raw = JSON.parse(await readFile(path, "utf8")) as { token?: unknown; expiresAt?: unknown };
-    } catch {
-      throw new Error(`agent reservation for "${sessionId}" is missing`);
-    }
-    if (raw.token !== token || (typeof raw.expiresAt === "number" && raw.expiresAt <= Date.now())) {
-      throw new Error(`agent reservation for "${sessionId}" is owned by another process`);
-    }
-    const temporary = `${path}.${process.pid}.${token}.tmp`;
-    await writeFile(temporary, JSON.stringify({ ...lease, expiresAt: Date.now() + AGENT_RESERVATION_TTL_MS }), { encoding: "utf8", mode: 0o600 });
-    try {
-      await rename(temporary, path);
-    } catch (error) {
-      await rm(temporary, { force: true }).catch(() => undefined);
-      throw error;
-    }
-  };
   return {
     token,
     heartbeatMs: Math.floor(AGENT_RESERVATION_TTL_MS / 3),
-    renew,
+    renew: async () => {
+      if (released) throw new Error("agent reservation is released");
+      const locked = await lockfile.check(targetPath, { realpath: false, stale: AGENT_RESERVATION_TTL_MS }).catch(() => false);
+      if (!locked) throw new Error("agent reservation lock was lost");
+      const now = new Date();
+      await utimes(targetPath, now, now).catch(() => undefined);
+    },
     release: async () => {
       if (released) return;
       released = true;
-      try {
-        const raw = JSON.parse(await readFile(path, "utf8")) as { token?: unknown };
-        if (raw.token !== token) return;
-      } catch {
-        return;
-      }
-      await rm(path, { force: true });
+      await releaseLock().catch(() => undefined);
     },
   };
 }
 
+async function reserveDeepSeekAgent(sessionId: string, operation: "create" | "resume"): Promise<{ token: string; heartbeatMs: number; renew: () => Promise<void>; release: () => Promise<void> }> {
+  if (!sessionId || !/^[A-Za-z0-9._:-]+$/u.test(sessionId)) throw new Error("dsh-agent-loop: invalid session id for reservation");
+  const root = join(piHome(), "app-agent-reservations");
+  await mkdir(root, { recursive: true });
+  const targetPath = join(root, `${encodeURIComponent(sessionId)}.lease`);
+  return acquireProperLockLease(
+    targetPath,
+    Object.assign(new Error(`dsh-agent-loop: session "${sessionId}" is reserved by another process`), { code: "agent-reservation-conflict", sessionId, operation }),
+  );
+}
+
 async function reserveDeepSeekPreparation(sessionId: string): Promise<{ token: string; heartbeatMs: number; renew: () => Promise<void>; release: () => Promise<void> }> {
-	if (!sessionId || !/^[A-Za-z0-9._:-]+$/u.test(sessionId)) throw new Error("dsh-session-persistence: invalid session id for preparation reservation");
-	const path = await persistedSessionPath(sessionId);
-	if (!path) return {
-		token: `memory:${randomUUID()}`,
-		heartbeatMs: Math.floor(AGENT_RESERVATION_TTL_MS / 3),
-		renew: async () => undefined,
-		release: async () => undefined,
-	};
-	const leasePath = `${path}.app-preparation.lease`;
-	const token = randomUUID();
-	const lease = { version: 1, sessionId, token, pid: process.pid, createdAt: Date.now(), expiresAt: Date.now() + AGENT_RESERVATION_TTL_MS };
-	try {
-		await writeFile(leasePath, JSON.stringify(lease), { encoding: "utf8", mode: 0o600, flag: "wx" });
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-		let reclaim = false;
-		try {
-			const current = JSON.parse(await readFile(leasePath, "utf8")) as { pid?: unknown; expiresAt?: unknown };
-			if (typeof current.expiresAt === "number" && current.expiresAt <= Date.now()) {
-				if (typeof current.pid !== "number" || current.pid === process.pid) reclaim = true;
-				else { try { process.kill(current.pid, 0); } catch (probeError) { reclaim = (probeError as NodeJS.ErrnoException).code !== "EPERM"; } }
-			}
-		} catch { reclaim = true; }
-		if (reclaim) await rm(leasePath, { force: true });
-		try {
-			await writeFile(leasePath, JSON.stringify(lease), { encoding: "utf8", mode: 0o600, flag: "wx" });
-		} catch {
-			throw Object.assign(new Error(`dsh-session-persistence: session "${sessionId}" is being prepared by another process`), { code: "preparation-conflict", sessionId });
-		}
-	}
-	let released = false;
-	const renew = async (): Promise<void> => {
-		if (released) throw new Error("preparation reservation is released");
-		const current = JSON.parse(await readFile(leasePath, "utf8")) as { token?: unknown; expiresAt?: unknown };
-		if (current.token !== token || (typeof current.expiresAt === "number" && current.expiresAt <= Date.now())) throw new Error(`dsh-session-persistence: preparation reservation for "${sessionId}" was lost`);
-		const temporary = `${leasePath}.${process.pid}.${token}.tmp`;
-		await writeFile(temporary, JSON.stringify({ ...lease, expiresAt: Date.now() + AGENT_RESERVATION_TTL_MS }), { encoding: "utf8", mode: 0o600 });
-		try { await rename(temporary, leasePath); } catch (error) { await rm(temporary, { force: true }).catch(() => undefined); throw error; }
-	};
-	return {
-		token,
-		heartbeatMs: Math.floor(AGENT_RESERVATION_TTL_MS / 3),
-		renew,
-		release: async () => {
-			if (released) return;
-			released = true;
-			try { const current = JSON.parse(await readFile(leasePath, "utf8")) as { token?: unknown }; if (current.token === token) await rm(leasePath, { force: true }); } catch {   }
-		},
-	};
+  if (!sessionId || !/^[A-Za-z0-9._:-]+$/u.test(sessionId)) throw new Error("dsh-session-persistence: invalid session id for preparation reservation");
+  const path = await persistedSessionPath(sessionId);
+  if (!path) return {
+    token: `memory:${randomUUID()}`,
+    heartbeatMs: Math.floor(AGENT_RESERVATION_TTL_MS / 3),
+    renew: async () => undefined,
+    release: async () => undefined,
+  };
+  return acquireProperLockLease(
+    `${path}.app-preparation.lease`,
+    Object.assign(new Error(`dsh-session-persistence: session "${sessionId}" is being prepared by another process`), { code: "preparation-conflict", sessionId }),
+  );
 }
 
 function createDeepSeekHookedTool(tool: ToolDefinition, getHooks?: () => DeepSeekPiToolHooks | undefined, getAgent?: () => unknown): ToolDefinition {

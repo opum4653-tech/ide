@@ -11,6 +11,8 @@ import { getUnifiedSearchEngine } from "../search/searchEngine";
 import { createPiModelInvoker } from "./modelAdapter";
 import { disposeBrainStorage, getBrainStorage } from "./runtimeStore";
 import { getWindowCoherenceBus } from "./memory/windowCoherence";
+import { buildSplitAgentPromptParts } from "../context/promptBuilder";
+import { agentPermissionBridge } from "../../bridges/agentPermissionBridge";
 
 export { BrainAgentController } from "./controller/agentController";
 export { applyBrainModeToExtension, resolveAllowedToolsForMode, toBrainMode, toExecutionMode } from "./controller/modePolicy";
@@ -105,6 +107,13 @@ export {
   type SessionMetricsSnapshot,
 } from "./observability/sessionMetrics";
 export {
+  TurnTelemetryTracker,
+  recordSessionTurnTelemetry,
+  getLastTurnTelemetry,
+  resetTurnTelemetryForTests,
+  type TurnTelemetryMetrics,
+} from "./observability/turnTelemetry";
+export {
   KnowledgeService,
   normalizeWorkspaceScope,
   slugifyKnowledgeTitle,
@@ -167,6 +176,19 @@ export async function initBrainHost(deps: BrainHostInitDeps): Promise<BrainAgent
     const controller = new BrainAgentController({
       storage,
       modelInvoker,
+      buildPrompt: async (args) => {
+        const rawMode = await Promise.resolve(agentPermissionBridge.readMode()).catch(() => "agent");
+        return buildSplitAgentPromptParts({
+          baseSystemPrompt: args.baseSystemPrompt,
+          baseCwd: args.baseCwd,
+          promptText: args.promptText,
+          mode: rawMode,
+          model: args.model,
+          thinkingLevel: args.thinkingLevel,
+          activeTools: args.activeTools,
+          sessionId: args.sessionId,
+        });
+      },
       dispatchFollowUp: deps.dispatchFollowUp,
       onGoalEvent: (ev) => {
         deps.emitRendererEvent?.("app://agent-event", {
@@ -186,6 +208,37 @@ export async function initBrainHost(deps: BrainHostInitDeps): Promise<BrainAgent
           type: "brain:plan-submitted",
           plan,
         });
+        const entries = plan.markdown
+          .split(/\r?\n/u)
+          .map((line) => /^\s*(?:[-*]\s+\[([ xX])\]\s+|(?:\d+\.|#{2,3})\s+)(.+)$/.exec(line))
+          .filter((m): m is RegExpExecArray => Boolean(m && m[2]?.trim()))
+          .slice(0, 40)
+          .map((m) => ({
+            content: m[2].trim(),
+            status: (m[1] && m[1].toLowerCase() === "x" ? "completed" : "pending") as "pending" | "completed",
+          }));
+        const fileMatches = Array.from(
+          new Set(
+            Array.from(plan.markdown.matchAll(/`([a-zA-Z0-9_./\\-]+\.[a-zA-Z0-9]{1,8})`/g))
+              .map((m) => m[1])
+              .filter((p) => p.includes("/") || p.includes("\\")),
+          ),
+        ).slice(0, 16);
+        deps.emitRendererEvent?.("pi://update", {
+          sessionId: plan.threadId,
+          type: "plan_proposal",
+          proposal: {
+            planId: plan.runId,
+            sessionId: plan.threadId,
+            title: plan.title || "Implementation Plan",
+            markdown: plan.markdown,
+            planFilePath: plan.planFile,
+            affectedFiles: fileMatches,
+            steps: entries,
+            status: "awaiting_approval",
+            updatedAt: plan.submittedAt,
+          },
+        });
       },
       onCriticVerdict: (ev) => {
         deps.emitRendererEvent?.("app://agent-event", {
@@ -197,6 +250,15 @@ export async function initBrainHost(deps: BrainHostInitDeps): Promise<BrainAgent
           sessionId: ev.sessionId,
           type: "critic_result",
           verdict: ev.verdict,
+        });
+      },
+      onHookExecuted: (ev) => {
+        deps.emitRendererEvent?.("pi://update", {
+          sessionId: ev.sessionId,
+          type: "hook_execution",
+          title: `${ev.eventType}${ev.toolName ? ` (${ev.toolName})` : ""}${ev.allowed ? "" : " blocked"}`,
+          detail: ev.reason || undefined,
+          allowed: ev.allowed,
         });
       },
       shouldAutoTitleSession: deps.shouldAutoTitleSession,

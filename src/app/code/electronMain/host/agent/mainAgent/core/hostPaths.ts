@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { agentHome, defaultAgentWorkspace, projectDir, userAgentsHome } from "@app/storage";
+import { agentHome, brainDir, defaultAgentWorkspace, projectDir, userAgentsHome } from "@app/storage";
 
 export function piHome(): string {
   return agentHome();
@@ -45,6 +45,16 @@ export function isPathWithin(root: string, candidate: string): boolean {
 
 export function piSessionDir(cwd: string): string {
   const dir = projectDir(cwd, "agent-transcripts");
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch {
+    // non-fatal if read-only fs in test
+  }
+  return dir;
+}
+
+export function sessionBrainDir(sessionId?: string): string {
+  const dir = brainDir(sessionId);
   try {
     mkdirSync(dir, { recursive: true });
   } catch {

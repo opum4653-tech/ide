@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useId, useState } from "react";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import { localize } from "@app/nls";
 import { Modal, Skeleton } from "@app/ui-primitives";
 import {
@@ -123,6 +124,7 @@ export function AssistantsPanel({ onUseAssistant, onToast }: AssistantsPanelProp
   const [editing, setEditing] = useState<EditorDraft | null>(null);
   const [profileAgent, setProfileAgent] = useState<AgentEntry | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  const agentsVersion = useLiveStatusStore((s) => s.agentsVersion);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -135,7 +137,7 @@ export function AssistantsPanel({ onUseAssistant, onToast }: AssistantsPanelProp
     }
   }, [onToast]);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { reload(); }, [reload, agentsVersion]);
 
   const openFromTemplate = useCallback((tpl: (typeof ASSISTANT_TEMPLATES)[number]) => {
     setEditing({

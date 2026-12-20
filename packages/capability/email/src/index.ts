@@ -8,6 +8,7 @@ import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs
 import { createHash, randomUUID } from "node:crypto"
 import os from "node:os"
 import path from "node:path"
+import pRetry, { AbortError } from "p-retry"
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent"
 import type { Context } from "@app/cordis"
 import { AppService } from "@app/cordis"
@@ -1197,24 +1198,23 @@ export class McpEmailProvider implements EmailProvider {
 	}
 	private async callNamed(toolName: string, args: Record<string, unknown>, retryable = true): Promise<any> {
 		const attempts = retryable ? this.retryPolicy.maxAttempts : 1
-		for (let attempt = 1; attempt <= attempts; attempt += 1) {
+		return pRetry(async () => {
 			try {
 				return await this.callOnce(toolName, args)
 			} catch (error) {
-				const message = error instanceof Error ? error.message : String(error)
-				if (/unknown tool|tool not found|method not found|not implemented|unsupported operation/i.test(message)) throw new EmailError("operation_not_supported", `Email provider does not support operation ${toolName}: ${message}`)
-				if (this.isReauthorizationError(error)) throw this.providerAvailabilityError(toolName, error)
-				if (!retryable || attempt >= attempts || !this.isTransientError(error)) {
-					if (this.isTransientError(error)) throw this.providerAvailabilityError(toolName, error)
-					throw error
-				}
-				const retryAfterMs = parseEmailRetryAfter(error)
-				const exponentialDelayMs = Math.min(this.retryPolicy.initialDelayMs * (2 ** (attempt - 1)), this.retryPolicy.maxDelayMs)
-				const delayMs = Math.min(Math.max(exponentialDelayMs, retryAfterMs ?? 0), 120_000)
-				if (delayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, delayMs))
+				const msg = error instanceof Error ? error.message : String(error)
+				if (/unknown tool|tool not found|method not found|not implemented|unsupported operation/i.test(msg))
+					throw new AbortError(new EmailError("operation_not_supported", `Email provider does not support operation ${toolName}: ${msg}`))
+				if (this.isReauthorizationError(error)) throw new AbortError(this.providerAvailabilityError(toolName, error))
+				if (!this.isTransientError(error)) throw new AbortError(error instanceof Error ? error : String(error))
+				throw error
 			}
-		}
-		throw new Error(`MCP tool call exhausted: ${toolName}`)
+		}, { retries: Math.max(0, attempts - 1), factor: 2, minTimeout: this.retryPolicy.initialDelayMs, maxTimeout: Math.min(this.retryPolicy.maxDelayMs, 120_000), onFailedAttempt: async ({ error, retriesLeft, attemptNumber }) => {
+			if (retriesLeft === 0) throw this.providerAvailabilityError(toolName, error)
+			const retryAfterMs = parseEmailRetryAfter(error)
+			const plannedBackoffMs = Math.min(this.retryPolicy.maxDelayMs, 120_000, this.retryPolicy.initialDelayMs * (2 ** Math.max(0, attemptNumber - 1)))
+			const extraDelayMs = retryAfterMs && retryAfterMs > plannedBackoffMs ? Math.min(retryAfterMs - plannedBackoffMs, 120_000) : 0; if (extraDelayMs > 0) await new Promise<void>((r) => setTimeout(r, extraDelayMs))
+		} })
 	}
 	private async call(tool: keyof EmailMcpToolMap, args: Record<string, unknown>): Promise<any> {
 		const retryable = tool === "listAccounts" || tool === "listThreads" || tool === "search" || tool === "getThread" || tool === "listLabels" || tool === "listAttachments" || tool === "sync"

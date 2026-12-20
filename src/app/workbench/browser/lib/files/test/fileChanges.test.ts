@@ -149,7 +149,7 @@ describe("fileChanges & inline diff timeline integration", () => {
     const sidebarCss = readFileSync(join(root, "src/app/workbench/browser/styles/sidebarMenus.css"), "utf8");
     const barTsx = readFileSync(join(root, "src/app/workbench/contrib/conversation/src/parts/FileChangesComposerBar.tsx"), "utf8");
 
-    expect(messagesCss).toContain("width: calc(100% - 28px)");
+    expect(messagesCss).toContain("width: calc(100% - 34px)");
     expect(messagesCss).toContain("border-bottom: 0");
     expect(messagesCss).toContain("margin: 0 auto -12px");
     expect(messagesCss).toContain("grid-auto-columns: 1fr");

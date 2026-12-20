@@ -6,6 +6,7 @@
  *  Copyright (c) 2025 ByteDance Ltd. and/or its affiliates — MIT License.
  *--------------------------------------------------------------------------------------------*/
 
+import { LRUCache } from "lru-cache";
 import { scrubSecretsFromText } from "../../tools/guard/secretScrubber";
 
 export interface DelegationRecord {
@@ -21,7 +22,7 @@ export interface DelegationRecord {
 }
 
 export class DelegationLedger {
-  private readonly records = new Map<string, DelegationRecord>();
+  private readonly records = new LRUCache<string, DelegationRecord>({ max: 512 });
   private readonly maxConcurrentPerSession: number;
   private readonly maxTotalPerRun: number;
 
@@ -72,15 +73,6 @@ export class DelegationLedger {
     rec.finishedAt = Date.now();
     if (typeof outcome.tokensUsed === "number") rec.tokensUsed = outcome.tokensUsed;
     if (outcome.error) rec.error = scrubSecretsFromText(outcome.error).text.slice(0, 240);
-    // Bound total retained records across sessions
-    if (this.records.size > 512) {
-      for (const [k, v] of this.records.entries()) {
-        if (v.status !== "running") {
-          this.records.delete(k);
-          if (this.records.size <= 384) break;
-        }
-      }
-    }
   }
 
   clearSession(sessionId: string): void {

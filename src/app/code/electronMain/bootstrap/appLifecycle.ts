@@ -10,7 +10,6 @@ import { startEventLoopWatchdog, stopEventLoopWatchdog, writeTerminalDiagnostic 
 import { flushFlightRecorderSync } from "../diagnostics/flightRecorder";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { installProcessGuards } from "./processGuards";
-import { quitGateState } from "../host/agent/composition/installHostModules";
 import { disposeAllLspServers } from "../lsp/serverManager";
 import { terminateComputeWorker } from "../worker/computeWorkerHost";
 
@@ -32,6 +31,8 @@ export interface AppLifecycleDeps {
   };
    
   onWindowCreated?: () => void;
+
+  isBackgroundDraining?: () => boolean;
    
   bootBackgroundServices: () => Promise<void> | void;
    
@@ -44,6 +45,8 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
   startEventLoopWatchdog();
 
   app.on("child-process-gone", (_event, details) => {
+    // Windows STATUS_CONTROL_C_EXIT (0xC000013A / -1073741510) when user closes console / hits Ctrl+C.
+    if (details.reason === "killed" && details.exitCode === -1073741510) return;
     writeTerminalDiagnostic("app-child-gone", `Child process exited (${details.type})`, {
       reason: details.reason,
       exitCode: details.exitCode,
@@ -123,7 +126,7 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
 
   app.on("window-all-closed", () => {
 
-    if (process.platform !== "darwin" && !quitGateState.backgroundDraining) {
+    if (process.platform !== "darwin" && !(deps.isBackgroundDraining?.() ?? false)) {
       app.quit();
     }
   });

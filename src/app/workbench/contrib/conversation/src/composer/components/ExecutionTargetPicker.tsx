@@ -3,8 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -16,8 +15,20 @@ import {
   Search,
   Terminal,
 } from "lucide-react";
-import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuPortal,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@app/ui-primitives";
 import { PromptDialog } from "@app/ui-dialogs";
+import { parseSshTarget } from "@app/platform/security/command-risk";
 import { invoke } from "@app/platform/electron-api";
 import { useSessionStore } from "@app/ui-state/session-store";
 import {
@@ -54,36 +65,6 @@ function normalizePathKey(value: string): string {
   return value.replace(/[\\/]+$/, "").toLowerCase();
 }
 
-function parseSshInput(raw: string): { host: string; user?: string; port: number } | null {
-  let text = raw.trim();
-  if (!text) return null;
-  if (/^ssh\s+/i.test(text)) {
-    text = text.replace(/^ssh\s+/i, "").trim();
-  }
-  let port = 22;
-  const portMatch = text.match(/(?:^|\s)-p\s+(\d+)(?:\s|$)/i);
-  if (portMatch) {
-    port = Number.parseInt(portMatch[1]!, 10);
-    text = text.replace(portMatch[0], " ").trim();
-  }
-  const token = text.split(/\s+/)[0] ?? "";
-  if (!token) return null;
-  let user: string | undefined;
-  let hostPart = token;
-  const atIdx = token.lastIndexOf("@");
-  if (atIdx > 0) {
-    user = token.slice(0, atIdx).trim() || undefined;
-    hostPart = token.slice(atIdx + 1).trim();
-  }
-  const colonIdx = hostPart.lastIndexOf(":");
-  if (colonIdx > 0 && /^\d+$/.test(hostPart.slice(colonIdx + 1))) {
-    port = Number.parseInt(hostPart.slice(colonIdx + 1), 10);
-    hostPart = hostPart.slice(0, colonIdx).trim();
-  }
-  if (!hostPart || !Number.isFinite(port) || port < 1 || port > 65535) return null;
-  return { host: hostPart, user, port };
-}
-
 export function ExecutionTargetPicker({
   cwd,
   preferredPosition = "below",
@@ -97,8 +78,6 @@ export function ExecutionTargetPicker({
 }) {
   const sessionId = useSessionStore((s) => s.sessionId);
   const [open, setOpen] = useState(false);
-  const [remoteOpen, setRemoteOpen] = useState(false);
-  const [remotePos, setRemotePos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const [sshQuery, setSshQuery] = useState("");
   const [sshHosts, setSshHosts] = useState<SshConfiguredHost[]>([]);
   const [worktrees, setWorktrees] = useState<GitWorktreeEntry[]>([]);
@@ -121,24 +100,6 @@ export function ExecutionTargetPicker({
       cancelled = true;
     };
   }, [sessionId]);
-
-  const remoteRowRef = useRef<HTMLButtonElement>(null);
-  const remoteMenuRef = useRef<HTMLDivElement>(null);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const cancelCloseRemote = () => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  };
-
-  const scheduleCloseRemote = () => {
-    cancelCloseRemote();
-    closeTimerRef.current = setTimeout(() => setRemoteOpen(false), 150);
-  };
-
-  useEffect(() => () => cancelCloseRemote(), []);
 
   const loadWorktrees = useCallback(async () => {
     if (!cwd?.trim()) {
@@ -171,39 +132,12 @@ export function ExecutionTargetPicker({
 
   useEffect(() => {
     if (!open) {
-      setRemoteOpen(false);
       setSshQuery("");
       return;
     }
     void loadWorktrees();
     void loadSshHosts();
   }, [open, loadWorktrees, loadSshHosts]);
-
-  const openRemoteSubmenu = () => {
-    cancelCloseRemote();
-    const row = remoteRowRef.current;
-    if (!row) return;
-    const rect = row.getBoundingClientRect();
-    setRemotePos({ left: rect.right + 6, top: rect.top });
-    setRemoteOpen(true);
-  };
-
-  useLayoutEffect(() => {
-    const menu = remoteMenuRef.current;
-    const row = remoteRowRef.current;
-    if (!remoteOpen || !menu || !row) return;
-    const rowRect = row.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const maxBottom = window.innerHeight - 16;
-    const clampedTop = Math.max(8, Math.min(rowRect.top, maxBottom - menuRect.height));
-    const preferRight = rowRect.right + 6 + menuRect.width <= window.innerWidth - 8;
-    const clampedLeft = preferRight
-      ? rowRect.right + 6
-      : Math.max(8, rowRect.left - menuRect.width - 6);
-    if (clampedTop !== remotePos.top || clampedLeft !== remotePos.left) {
-      setRemotePos({ left: clampedLeft, top: clampedTop });
-    }
-  }, [remoteOpen, remotePos.left, remotePos.top, sshHosts.length, sshQuery]);
 
   const mainWorktree = useMemo(() => worktrees.find((wt) => wt.isMain), [worktrees]);
   const activeWorktree = useMemo(() => {
@@ -275,7 +209,6 @@ export function ExecutionTargetPicker({
       const persisted = await piSetExecutionTarget(nextTarget, sessionId).catch(() => nextTarget);
       setSessionTarget(persisted);
       setOpen(false);
-      setRemoteOpen(false);
       setSshDialogOpen(false);
       onToast?.(`Agent connected via SSH to ${res.target} (${res.remotePath || "~"})`);
     } catch (error) {
@@ -324,11 +257,8 @@ export function ExecutionTargetPicker({
 
   return (
     <div className="wb-composer-meta__control">
-      <DropdownMenu
-        open={open}
-        onOpenChange={setOpen}
-        onClose={() => setOpen(false)}
-        trigger={
+      <Menu open={open} onOpenChange={setOpen}>
+        <MenuTrigger asChild>
           <button
             type="button"
             className="wb-composer-meta__btn"
@@ -339,182 +269,166 @@ export function ExecutionTargetPicker({
             <span className="wb-composer-meta__label">{triggerLabel}</span>
             <ChevronDown size={10} strokeWidth={1.75} className="wb-composer-meta__arrow" aria-hidden="true" />
           </button>
-        }
-        className="wb-composer-meta__menu wb-composer-meta__menu--runon"
-        preferredPosition={preferredPosition}
-        align="left"
-        ariaLabel="Run on"
-        subMenuRef={remoteMenuRef}
-        repositionDeps={[secondaryWorktrees.length, activeWorktree?.path, activeRemoteTarget]}
-      >
-        <div className="model-selector__section">Run on</div>
-        <button
-          type="button"
-          className={"app-dropdown__item" + (isLocalMainActive ? " app-dropdown__item--active" : "")}
-          onClick={() => void handleSelectLocal()}
-        >
-          <span className="app-dropdown__item-icon" aria-hidden="true">
-            <Laptop size={14} strokeWidth={1.75} />
-          </span>
-          <span className="app-dropdown__item-label">This Computer</span>
-          {isLocalMainActive && (
-            <span className="app-dropdown__item-check" aria-hidden="true">
-              <Check size={13} strokeWidth={2} />
-            </span>
-          )}
-        </button>
+        </MenuTrigger>
 
-        <button
-          ref={remoteRowRef}
-          type="button"
-          className={"app-dropdown__item" + (remoteOpen ? " app-dropdown__item--active" : "")}
-          onMouseEnter={openRemoteSubmenu}
-          onMouseLeave={scheduleCloseRemote}
-          onClick={() => {
-            if (remoteOpen) setRemoteOpen(false);
-            else openRemoteSubmenu();
-          }}
-        >
-          <span className="app-dropdown__item-icon" aria-hidden="true">
-            <Monitor size={14} strokeWidth={1.75} />
-          </span>
-          <span className="app-dropdown__item-label">Remote Machine</span>
-          <ChevronRight size={13} strokeWidth={1.75} className="model-selector__subarrow" aria-hidden="true" />
-        </button>
-
-        <DropdownMenuDivider />
-
-        <button
-          type="button"
-          className="app-dropdown__item"
-          disabled={!cwd || worktrees.length === 0 || busy}
-          title={
-            !cwd || worktrees.length === 0
-              ? "Open a Git repository workspace to create a worktree"
-              : "Create an isolated Git worktree"
-          }
-          onClick={() => {
-            if (!cwd || worktrees.length === 0) return;
-            setOpen(false);
-            setWorktreeDialogOpen(true);
-          }}
-        >
-          <span className="app-dropdown__item-icon" aria-hidden="true">
-            <Plus size={14} strokeWidth={1.75} />
-          </span>
-          <span className="app-dropdown__item-label">New Worktree</span>
-        </button>
-
-        {secondaryWorktrees.length > 0 && (
-          <>
-            <DropdownMenuDivider />
-            <div className="model-selector__section">Worktrees</div>
-            {secondaryWorktrees.map((wt) => {
-              const active = Boolean(cwd && normalizePathKey(wt.path) === normalizePathKey(cwd));
-              return (
-                <button
-                  key={wt.path}
-                  type="button"
-                  className={"app-dropdown__item" + (active ? " app-dropdown__item--active" : "")}
-                  onClick={() => {
-                    void piSetExecutionTarget(
-                      { kind: "worktree", path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) },
-                      sessionId,
-                    )
-                      .then(setSessionTarget)
-                      .catch(() => setSessionTarget({ kind: "worktree", path: wt.path }));
-                    onSelectWorkspace?.(wt.path);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="app-dropdown__item-icon" aria-hidden="true">
-                    <GitFork size={13} strokeWidth={1.75} />
-                  </span>
-                  <span className="app-dropdown__item-label">{wt.branch}</span>
-                  {active && (
-                    <span className="app-dropdown__item-check" aria-hidden="true">
-                      <Check size={13} strokeWidth={2} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </>
-        )}
-      </DropdownMenu>
-
-      {open &&
-        remoteOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            ref={remoteMenuRef}
-            className="app-dropdown app-dropdown__submenu"
-            style={{ position: "fixed", left: remotePos.left, top: remotePos.top }}
-            role="menu"
-            aria-label="Remote machines"
-            onMouseEnter={cancelCloseRemote}
-            onMouseLeave={scheduleCloseRemote}
+        <MenuPortal>
+          <MenuContent
+            className="app-dropdown dropdown-menu wb-composer-meta__menu wb-composer-meta__menu--runon"
+            side={preferredPosition === "above" ? "top" : "bottom"}
+            align="start"
+            sideOffset={6}
+            collisionPadding={{ top: 8, right: 8, bottom: 38, left: 8 }}
+            aria-label="Run on"
           >
-            <div className="app-dropdown__search">
-              <Search size={13} strokeWidth={1.75} aria-hidden="true" />
-              <input
-                type="text"
-                value={sshQuery}
-                onChange={(e) => setSshQuery(e.target.value)}
-                placeholder="Search Remote Machines..."
-                aria-label="Search Remote Machines"
-                onKeyDown={(e) => e.stopPropagation()}
-              />
-            </div>
-            {filteredSshHosts.length === 0 ? (
-              <div className="app-dropdown__empty">
-                {sshHosts.length === 0
-                  ? "No SSH hosts in ~/.ssh/config"
-                  : "No matching SSH hosts"}
-              </div>
-            ) : (
-              filteredSshHosts.map((h) => (
-                <button
-                  key={h.alias}
-                  type="button"
-                  className="app-dropdown__item"
-                  disabled={busy}
-                  onClick={() =>
-                    void handleConnectSshHost({
-                      host: h.alias,
-                      user: h.user,
-                      port: h.port,
-                      label: h.alias,
-                    })
-                  }
+            <MenuLabel className="model-selector__section">Run on</MenuLabel>
+
+            <MenuItem
+              className={"app-dropdown__item" + (isLocalMainActive ? " app-dropdown__item--active" : "")}
+              onSelect={() => void handleSelectLocal()}
+            >
+              <span className="app-dropdown__item-icon" aria-hidden="true">
+                <Laptop size={14} strokeWidth={1.75} />
+              </span>
+              <span className="app-dropdown__item-label">This Computer</span>
+              {isLocalMainActive && (
+                <span className="app-dropdown__item-check" aria-hidden="true">
+                  <Check size={13} strokeWidth={2} />
+                </span>
+              )}
+            </MenuItem>
+
+            <MenuSub>
+              <MenuSubTrigger className="app-dropdown__item">
+                <span className="app-dropdown__item-icon" aria-hidden="true">
+                  <Monitor size={14} strokeWidth={1.75} />
+                </span>
+                <span className="app-dropdown__item-label">Remote Machine</span>
+                <ChevronRight size={13} strokeWidth={1.75} className="model-selector__subarrow" aria-hidden="true" />
+              </MenuSubTrigger>
+              <MenuPortal>
+                <MenuSubContent
+                  className="app-dropdown dropdown-menu app-dropdown__submenu"
+                  sideOffset={6}
+                  collisionPadding={8}
+                  aria-label="Remote machines"
                 >
-                  <span className="app-dropdown__item-icon" aria-hidden="true">
-                    <Monitor size={13} strokeWidth={1.75} />
-                  </span>
-                  <span className="app-dropdown__item-label">{h.alias}</span>
-                </button>
-              ))
-            )}
-            <DropdownMenuDivider />
-            <button
-              type="button"
+                  <div className="app-dropdown__search">
+                    <Search size={13} strokeWidth={1.75} aria-hidden="true" />
+                    <input
+                      type="text"
+                      value={sshQuery}
+                      onChange={(e) => setSshQuery(e.target.value)}
+                      placeholder="Search Remote Machines..."
+                      aria-label="Search Remote Machines"
+                      onKeyDown={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                  {filteredSshHosts.length === 0 ? (
+                    <div className="app-dropdown__empty">
+                      {sshHosts.length === 0
+                        ? "No SSH hosts in ~/.ssh/config"
+                        : "No matching SSH hosts"}
+                    </div>
+                  ) : (
+                    filteredSshHosts.map((h) => (
+                      <MenuItem
+                        key={h.alias}
+                        className="app-dropdown__item"
+                        disabled={busy}
+                        onSelect={() =>
+                          void handleConnectSshHost({
+                            host: h.alias,
+                            user: h.user,
+                            port: h.port,
+                            label: h.alias,
+                          })
+                        }
+                      >
+                        <span className="app-dropdown__item-icon" aria-hidden="true">
+                          <Monitor size={13} strokeWidth={1.75} />
+                        </span>
+                        <span className="app-dropdown__item-label">{h.alias}</span>
+                      </MenuItem>
+                    ))
+                  )}
+                  <MenuSeparator className="app-dropdown__divider" />
+                  <MenuItem
+                    className="app-dropdown__item"
+                    disabled={busy}
+                    onSelect={() => {
+                      setOpen(false);
+                      setSshDialogOpen(true);
+                    }}
+                  >
+                    <span className="app-dropdown__item-icon" aria-hidden="true">
+                      <Terminal size={14} strokeWidth={1.75} />
+                    </span>
+                    <span className="app-dropdown__item-label">Connect via SSH</span>
+                  </MenuItem>
+                </MenuSubContent>
+              </MenuPortal>
+            </MenuSub>
+
+            <MenuSeparator className="app-dropdown__divider" />
+
+            <MenuItem
               className="app-dropdown__item"
-              disabled={busy}
-              onClick={() => {
-                setRemoteOpen(false);
+              disabled={!cwd || worktrees.length === 0 || busy}
+              title={
+                !cwd || worktrees.length === 0
+                  ? "Open a Git repository workspace to create a worktree"
+                  : "Create an isolated Git worktree"
+              }
+              onSelect={() => {
+                if (!cwd || worktrees.length === 0) return;
                 setOpen(false);
-                setSshDialogOpen(true);
+                setWorktreeDialogOpen(true);
               }}
             >
               <span className="app-dropdown__item-icon" aria-hidden="true">
-                <Terminal size={14} strokeWidth={1.75} />
+                <Plus size={14} strokeWidth={1.75} />
               </span>
-              <span className="app-dropdown__item-label">Connect via SSH</span>
-            </button>
-          </div>,
-          document.body,
-        )}
+              <span className="app-dropdown__item-label">New Worktree</span>
+            </MenuItem>
+
+            {secondaryWorktrees.length > 0 && (
+              <>
+                <MenuSeparator className="app-dropdown__divider" />
+                <MenuLabel className="model-selector__section">Worktrees</MenuLabel>
+                {secondaryWorktrees.map((wt) => {
+                  const active = Boolean(cwd && normalizePathKey(wt.path) === normalizePathKey(cwd));
+                  return (
+                    <MenuItem
+                      key={wt.path}
+                      className={"app-dropdown__item" + (active ? " app-dropdown__item--active" : "")}
+                      onSelect={() => {
+                        void piSetExecutionTarget(
+                          { kind: "worktree", path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) },
+                          sessionId,
+                        )
+                          .then(setSessionTarget)
+                          .catch(() => setSessionTarget({ kind: "worktree", path: wt.path }));
+                        onSelectWorkspace?.(wt.path);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="app-dropdown__item-icon" aria-hidden="true">
+                        <GitFork size={13} strokeWidth={1.75} />
+                      </span>
+                      <span className="app-dropdown__item-label">{wt.branch}</span>
+                      {active && (
+                        <span className="app-dropdown__item-check" aria-hidden="true">
+                          <Check size={13} strokeWidth={2} />
+                        </span>
+                      )}
+                    </MenuItem>
+                  );
+                })}
+              </>
+            )}
+          </MenuContent>
+        </MenuPortal>
+      </Menu>
 
       <PromptDialog
         open={sshDialogOpen}
@@ -523,9 +437,9 @@ export function ExecutionTargetPicker({
         placeholder="user@example.com"
         confirmLabel={busy ? "Connecting..." : "Connect"}
         busy={busy}
-        validate={(value) => (parseSshInput(value) ? null : "Enter a valid SSH target")}
+        validate={(value) => (parseSshTarget(value) ? null : "Enter a valid SSH target")}
         onConfirm={(value) => {
-          const parsed = parseSshInput(value);
+          const parsed = parseSshTarget(value);
           if (!parsed) return;
           void handleConnectSshHost(parsed);
         }}

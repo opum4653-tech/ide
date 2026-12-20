@@ -396,3 +396,35 @@ export function purgeSession(carrier: unknown, fallback: string): {
 
   return { goalsCleared, feedbackEntriesCleared };
 }
+
+/**
+ * Registers a Pi extension slash/RPC command using Pi's canonical two-argument
+ * `registerCommand(name, options)` contract cleanly without duplicate casts.
+ */
+export function registerDshCommand(
+  api: unknown,
+  name: string,
+  description: string,
+  handler: (args: unknown) => Promise<unknown> | unknown,
+): void {
+  const reg = (api as { registerCommand?: unknown } | undefined)?.registerCommand;
+  if (typeof reg !== "function") return;
+  const wrappedHandler = async (args: unknown): Promise<unknown> => {
+    if (typeof args === "string") {
+      const trimmed = args.trim();
+      if (trimmed.startsWith("{")) {
+        try {
+          return await handler(JSON.parse(trimmed));
+        } catch {
+          // pass through raw string when not valid JSON
+        }
+      }
+    }
+    return handler(args);
+  };
+  (reg as (cmdName: string, opts: { description: string; handler: (args: unknown) => Promise<unknown> }) => void).call(
+    api,
+    name,
+    { description, handler: wrappedHandler },
+  );
+}

@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
 import "../styles/AnimatedTabs.module.css";
 
 export interface AnimatedTabsItem<T extends string = string> {
@@ -24,53 +25,27 @@ export interface AnimatedTabsProps<T extends string = string> {
 export function AnimatedTabs<T extends string>({
   items, activeId, onChange, className, size = "md",
 }: AnimatedTabsProps<T>) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const indicatorRef = useRef<HTMLDivElement>(null);
-
-  const reposition = () => {
-    const container = containerRef.current;
-    const indicator = indicatorRef.current;
-    if (!container || !indicator) return;
-    const active = container.querySelector<HTMLButtonElement>(`[data-tab-id="${activeId}"]`);
-    if (!active) return;
-    const cRect = container.getBoundingClientRect();
-    const aRect = active.getBoundingClientRect();
-    indicator.style.left = `${aRect.left - cRect.left}px`;
-    indicator.style.width = `${aRect.width}px`;
-  };
-
-  useLayoutEffect(() => {
-    reposition();
-  }, [activeId, items]);
-
-  useEffect(() => {
-
-    const onResize = () => reposition();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  });
-
   return (
-    <div ref={containerRef} className={`ob-tabs ${size === "sm" ? "ob-tabs--sm" : ""} ${className ?? ""}`} role="tablist">
-      {items.map((item) => {
-        const isActive = item.id === activeId;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            data-tab-id={item.id}
-            className={`ob-tabs__btn ${isActive ? "is-active" : ""}`}
-            onClick={() => onChange(item.id)}
-          >
-            {item.icon && <span className="ob-tabs__icon">{item.icon}</span>}
-            <span className="ob-tabs__label">{item.label}</span>
-            {item.badge != null && <span className="ob-tabs__badge">{item.badge}</span>}
-          </button>
-        );
-      })}
-      <div ref={indicatorRef} className="ob-tabs__indicator" aria-hidden />
-    </div>
+    <TabsPrimitive.Root value={activeId} onValueChange={(v) => onChange(v as T)}>
+      <TabsPrimitive.List
+        className={`ob-tabs ${size === "sm" ? "ob-tabs--sm" : ""} ${className ?? ""}`}
+      >
+        {items.map((item) => {
+          const isActive = item.id === activeId;
+          return (
+            <TabsPrimitive.Trigger
+              key={item.id}
+              value={item.id}
+              data-tab-id={item.id}
+              className={`ob-tabs__btn ${isActive ? "is-active" : ""}`}
+            >
+              {item.icon && <span className="ob-tabs__icon">{item.icon}</span>}
+              <span className="ob-tabs__label">{item.label}</span>
+              {item.badge != null && <span className="ob-tabs__badge">{item.badge}</span>}
+            </TabsPrimitive.Trigger>
+          );
+        })}
+      </TabsPrimitive.List>
+    </TabsPrimitive.Root>
   );
 }

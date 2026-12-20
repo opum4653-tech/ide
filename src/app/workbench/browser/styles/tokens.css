@@ -432,7 +432,7 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-text-low: var(--wb-color-text-tertiary);
   --wb-bg-surface: var(--wb-bg-elevated);
 
-  --wb-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", sans-serif;
+  --wb-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --wb-font-sans: var(--wb-font);
 
   --wb-radius: var(--wb-radius-md);
@@ -578,7 +578,7 @@ body.dark,
 }
 
 :root {
-  --wb-font-code-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --wb-font-code-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --wb-font-mono: var(--wb-font-code-family);
   --wb-font-display-size: var(--wb-font-size-3xl);
   --wb-font-display-line-height: 1.25;
@@ -673,8 +673,8 @@ body.dark,
 }
 
 [data-theme="dark"] .app__main {
-  background-color: var(--wb-bg-primary, #1f1f1f);
-  color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92));
+  background-color: var(--wb-bg-primary);
+  color: var(--wb-color-text-primary);
 }
 
 [data-theme="dark"] .panel,
@@ -685,8 +685,8 @@ body.dark,
 [data-theme="dark"] .email-rule-editor,
 [data-theme="dark"] .email-undo-send button,
 [data-theme="dark"] .email-provider-diagnostic__accounts span {
-  background-color: #2a2a2a !important;
-  color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
+  background-color: var(--wb-bg-tertiary) !important;
+  color: var(--wb-color-text-primary) !important;
   border-color: var(--wb-border-default) !important;
 }
 
@@ -710,94 +710,94 @@ body.dark,
 [data-theme="dark"] .onboarding-wizard textarea,
 [data-theme="dark"] .onboarding-wizard select,
 [data-theme="dark"] .audit-trail input[type="search"] {
-  background-color: #1f1f1f !important;
-  color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
+  background-color: var(--wb-bg-primary) !important;
+  color: var(--wb-color-text-primary) !important;
   border-color: var(--wb-border-default) !important;
 }
 
 [data-theme="dark"] .email-folders {
-  background-color: #1a1a1a !important;
+  background-color: var(--wb-bg-secondary) !important;
   border-right-color: var(--wb-border-default) !important;
 }
 [data-theme="dark"] .email-folders button.is-active {
-  background-color: rgba(255, 255, 255, 0.10) !important;
-  color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
+  background-color: var(--wb-bg-active) !important;
+  color: var(--wb-color-text-primary) !important;
 }
 [data-theme="dark"] .email-thread.is-focused {
-  outline-color: rgba(110, 168, 255, 0.6) !important;
-  background-color: rgba(110, 168, 255, 0.08) !important;
+  outline-color: var(--wb-link) !important;
+  background-color: var(--wb-mention-bg) !important;
 }
 [data-theme="dark"] .email-thread:hover {
-  background-color: rgba(255, 255, 255, 0.05) !important;
+  background-color: var(--wb-bg-hover) !important;
 }
 [data-theme="dark"] .email-search-filters {
-  background-color: #232323 !important;
+  background-color: var(--wb-bg-tertiary) !important;
 }
 [data-theme="dark"] .email-bulk-toolbar {
-  background-color: #232323 !important;
+  background-color: var(--wb-bg-tertiary) !important;
   border-bottom-color: var(--wb-border-default) !important;
 }
 [data-theme="dark"] .email-ai-actions {
-  background-color: #1f1f1f !important;
+  background-color: var(--wb-bg-primary) !important;
   border-color: var(--wb-border-default) !important;
 }
 [data-theme="dark"] .email-message__attachments button {
-  background-color: #2a2a2a !important;
+  background-color: var(--wb-bg-tertiary) !important;
   border-color: var(--wb-border-default) !important;
-  color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
+  color: var(--wb-color-text-primary) !important;
 }
 [data-theme="dark"] .email-undo-send {
-  background-color: rgba(20, 83, 45, 0.45) !important;
+  background-color: color-mix(in srgb, var(--wb-status-success) 20%, transparent) !important;
   border-color: var(--wb-border-default) !important;
-  color: rgba(187, 247, 208, 0.95) !important;
+  color: var(--wb-status-success) !important;
 }
 [data-theme="dark"] .email-capability-status span {
-  background-color: #2a2a2a !important;
+  background-color: var(--wb-bg-tertiary) !important;
   border-color: var(--wb-border-default) !important;
-  color: var(--wb-color-text-primary, rgba(255, 255, 255, 0.92)) !important;
+  color: var(--wb-color-text-primary) !important;
 }
 [data-theme="dark"] .email-capability-status .is-ready {
-  background-color: rgba(20, 83, 45, 0.45) !important;
+  background-color: color-mix(in srgb, var(--wb-status-success) 20%, transparent) !important;
   border-color: var(--wb-border-default) !important;
-  color: rgba(187, 247, 208, 0.95) !important;
+  color: var(--wb-status-success) !important;
 }
 [data-theme="dark"] .email-capability-status .is-muted {
-  background-color: rgba(133, 77, 14, 0.30) !important;
+  background-color: color-mix(in srgb, var(--wb-status-warning) 20%, transparent) !important;
   border-color: var(--wb-border-default) !important;
-  color: rgba(254, 215, 170, 0.95) !important;
+  color: var(--wb-status-warning) !important;
 }
 [data-theme="dark"] .email-connection-warning {
-  background-color: rgba(133, 77, 14, 0.30) !important;
+  background-color: color-mix(in srgb, var(--wb-status-warning) 20%, transparent) !important;
   border-color: var(--wb-border-default) !important;
-  color: rgba(254, 215, 170, 0.95) !important;
+  color: var(--wb-status-warning) !important;
 }
 [data-theme="dark"] .email-connection-actions button,
 [data-theme="dark"] .email-connection-warning button {
-  background-color: var(--wb-color-text-brand-default, #4cf0ce) !important;
+  background-color: var(--wb-color-text-brand-default) !important;
   border-color: var(--wb-border-default) !important;
-  color: #141414 !important;
+  color: var(--wb-color-text-inverse, var(--wb-pill-active-fg)) !important;
 }
 [data-theme="dark"] .email-rules {
-  background-color: #1f1f1f !important;
+  background-color: var(--wb-bg-primary) !important;
   border-color: var(--wb-border-default) !important;
 }
 [data-theme="dark"] .email-rule-editor {
-  background-color: #1a1a1a !important;
+  background-color: var(--wb-bg-secondary) !important;
   border-color: var(--wb-border-default) !important;
 }
 [data-theme="dark"] .email-action-center__review--is-pending {
-  background-color: rgba(133, 77, 14, 0.30) !important;
-  color: rgba(254, 215, 170, 0.95) !important;
+  background-color: color-mix(in srgb, var(--wb-status-warning) 20%, transparent) !important;
+  color: var(--wb-status-warning) !important;
   border-color: var(--wb-border-default) !important;
 }
 [data-theme="dark"] .workflow-blackboard__detail-warning {
-  background-color: rgba(133, 77, 14, 0.30) !important;
-  color: rgba(254, 215, 170, 0.95) !important;
+  background-color: color-mix(in srgb, var(--wb-status-warning) 20%, transparent) !important;
+  color: var(--wb-status-warning) !important;
 }
 
 [data-theme="dark"] input::placeholder,
 [data-theme="dark"] textarea::placeholder {
-  color: rgba(255, 255, 255, 0.40) !important;
+  color: var(--wb-color-text-tertiary) !important;
 }
 
 :root,

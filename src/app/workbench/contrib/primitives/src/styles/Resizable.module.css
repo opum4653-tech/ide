@@ -44,17 +44,7 @@
 
 .handle::after {
   content: "";
-  width: 1px;
-  height: 100%;
-  background: var(--wb-border, oklch(0.9 0 0));
-  transition: background 120ms ease, width 120ms ease;
-}
-
-.handle:hover::after,
-.handle:focus-visible::after,
-.handle[data-dragging="true"]::after {
-  background: var(--wb-border-strong, var(--wb-border, oklch(0.7 0 0)));
-  width: 2px;
+  display: none;
 }
 
 .handle:focus-visible {

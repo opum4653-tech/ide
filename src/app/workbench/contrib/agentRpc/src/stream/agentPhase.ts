@@ -13,6 +13,14 @@ export type AgentPhase =
   | { kind: "thinking" }
   | { kind: "explaining" }
   | { kind: "waiting_model" }
+  | {
+      kind: "retrying";
+      attempt: number;
+      maxAttempts: number;
+      delayMs: number;
+      startedAt: number;
+      reason?: string;
+    }
   | { kind: "running_command"; command: string }
   | {
       kind: "running_tools";
@@ -23,6 +31,21 @@ export const IDLE_PHASE: AgentPhase = { kind: "idle" };
 
 const ANALYZE_TOOL_RE =
   /^(workspace_repomap|repomap|projectanalyze|project_analyze|analyze|inspect|fstree|fsstat|fshash|fsdiff|astoutline|astdef|astrefs|astcalls|astfnbody|astrenamepreview|asttypecheck|astimports|astdeadcode|ast_outline|ast_symbols|ast_refs|ast_imports|ast_exports|ast_typecheck|diagtypecheck|diaglint|diagall|diag_typecheck|diag_lint|diag_all|diagnostics|gitstatus|gitdiff|gitlog|gitblame|gitbranches|gitconflicts|gitsearch)$/;
+
+const MEMORY_RECALL_TOOL_RE =
+  /^(memory_?recall|memory_?resolve_?uri|history_?search|history_?read|session_?search|knowledge_?search|recall_?memory|context_?recall)$/i;
+
+export function isMemoryRecallToolName(toolName: string): boolean {
+  const k = (toolName || "").trim().toLowerCase();
+  return Boolean(k) && MEMORY_RECALL_TOOL_RE.test(k);
+}
+
+export function isMemoryRecallPhase(phase: AgentPhase): boolean {
+  return (
+    phase.kind === "running_tools" &&
+    phase.tools.some((t) => isMemoryRecallToolName(t.name))
+  );
+}
 
 export function isAnalyzeToolName(toolName: string): boolean {
   const k = (toolName || "").trim().toLowerCase();
@@ -41,7 +64,7 @@ export function classifyPhaseToolCategory(toolName: string): PhaseToolCategory {
   if (isAnalyzeToolName(k)) {
     return "analyze";
   }
-  if (/^(read|read_file|view|list_dir|ls|todolist|taskset)$/.test(k) || k.includes("read") || k.includes("list")) {
+  if (/^(read|read_file|view|list_dir|ls|taskmanage|todolist|taskset)$/.test(k) || k.includes("read") || k.includes("list")) {
     return "read";
   }
   if (/^(search|searchsubagent|grep|glob|find|web_search|web_fetch)$/.test(k) || k.includes("search") || k.includes("grep") || k.includes("glob")) {
@@ -95,6 +118,17 @@ export function phaseReducer(state: AgentPhase, event: AgentPhaseEvent): AgentPh
       return { kind: "running_command", command: event.command };
     case "bash_end":
       return state.kind === "running_command" ? { kind: "working" } : state;
+    case "retry_start":
+      return {
+        kind: "retrying",
+        attempt: event.attempt,
+        maxAttempts: event.maxAttempts,
+        delayMs: event.delayMs,
+        startedAt: Date.now(),
+        ...(event.reason ? { reason: event.reason } : {}),
+      };
+    case "retry_end":
+      return state.kind === "retrying" ? { kind: "working" } : state;
     case "reset":
       return IDLE_PHASE;
   }
@@ -110,9 +144,28 @@ export type AgentPhaseEvent =
   | { type: "tool_end"; toolCallId: string; status: ToolCallStatus }
   | { type: "bash_start"; command: string }
   | { type: "bash_end" }
+  | { type: "retry_start"; attempt: number; maxAttempts: number; delayMs: number; reason?: string }
+  | { type: "retry_end" }
   | { type: "reset" };
 
-export function phaseLabel(phase: AgentPhase): string {
+export function formatRetryStatusLabel(
+  phase: Extract<AgentPhase, { kind: "retrying" }>,
+  nowMs = Date.now(),
+): string {
+  const remainingSec = Math.max(0, Math.ceil((phase.startedAt + phase.delayMs - nowMs) / 1000));
+  const raw = phase.reason ?? "";
+  let prefix = "Connection issue";
+  if (/unavailable|overloaded|busy/i.test(raw)) {
+    prefix = "Model unavailable";
+  } else if (/rate\s*limit|\b429\b/i.test(raw)) {
+    prefix = "Rate limited";
+  } else if (/mid[- ]stream|stream|disconnect|reset|\b50[234]\b|gateway/i.test(raw)) {
+    prefix = "Stream interrupted";
+  }
+  return `${prefix}, retrying in ${remainingSec}s (attempt ${phase.attempt}/${phase.maxAttempts})`;
+}
+
+export function phaseLabel(phase: AgentPhase, nowMs = Date.now()): string {
   switch (phase.kind) {
     case "idle":
       return "Idle";
@@ -123,6 +176,8 @@ export function phaseLabel(phase: AgentPhase): string {
       return "Thinking";
     case "explaining":
       return "Writing";
+    case "retrying":
+      return formatRetryStatusLabel(phase, nowMs);
     case "running_command":
       return `Running ${truncate(phase.command, 44)}`;
     case "running_tools": {
@@ -139,6 +194,7 @@ export function phaseLabel(phase: AgentPhase): string {
         if (k === "buildrun") return "Building";
         if (k === "lintcheck") return "Linting";
         if (k.startsWith("dbg")) return "Debugging";
+        if (isMemoryRecallToolName(k)) return "Recalling memory";
         if (k === "memory") return "Updating memory";
         if (k === "askquestions" || k === "ask_questions") return "Asking question";
         const cat = only.category ?? classifyPhaseToolCategory(only.name);

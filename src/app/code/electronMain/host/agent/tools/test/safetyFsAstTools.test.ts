@@ -80,6 +80,8 @@ describe("Wave A: Safety, Filesystem, Archives, and AST tools", () => {
       "fsStat",
       "fsTrash",
       "fsTree",
+      "read",
+      "readBatch",
       "viewImage",
       "zipCreate",
       "zipExtract",

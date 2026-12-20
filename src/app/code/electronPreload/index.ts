@@ -98,6 +98,8 @@ const allowedInvokeChannels = new Set([
   "terminal:profiles", "terminal:create", "terminal:input", "terminal:kill", "terminal:resize",
    
   "artifacts:index", "artifacts:history", "artifacts:restore", "artifacts:diff",
+  "artifacts:brain-list", "artifacts:brain-read", "artifacts:brain-save",
+  "secrets:submit",
    
   "git:status", "git:diff", "git:log", "git:stage", "git:commit",
   "git:branches", "git:checkout", "git:discard", "git:origin-info", "git:worktrees", "git:worktree-add", "git:worktree-remove", "git:generate-commit-msg",
@@ -122,7 +124,7 @@ const allowedInvokeChannels = new Set([
   "shellfs:mkdir", "shellfs:open-path", "shellfs:open-url", "shellfs:read-file-base64", "shellfs:read-text", "shellfs:remove", "shellfs:reveal", "shellfs:stat",
   "shellfs:write-text",
    
-  "app:quit", "clipboard:read-text", "clipboard:write-text", "debug:force-reload", "debug:info", "debug:reload", "debug:toggle-devtools", "dialog:open", "dialog:save", "internal_reload", "voice:start", "voice:stop", "voice:live-start", "voice:live-audio", "voice:live-stop", "window:close", "window:is-maximized", "window:minimize", "window:toggle-maximize", "window:set-titlebar-overlay",
+  "app:quit", "clipboard:read-text", "clipboard:write-text", "debug:force-reload", "debug:info", "debug:reload", "debug:toggle-devtools", "dialog:open", "dialog:save", "internal_reload", "voice:start", "voice:stop", "voice:live-start", "voice:live-audio", "voice:live-stop", "window:close", "window:edit", "window:is-maximized", "window:minimize", "window:toggle-maximize", "window:set-titlebar-overlay",
    
   "email:accounts", "email:ack-inbox", "email:action-center-create-reminders", "email:action-center-query", "email:analyses", "email:attachment-download", "email:attachments", "email:audit",
   "email:cancel-pending-send", "email:cancel-processing-plan", "email:cancel-scheduled-send", "email:confirm-processing-plan", "email:contact-projection", "email:create-draft", "email:create-reminder", "email:create-reminders-from-analysis",
@@ -185,6 +187,10 @@ const allowedEventChannels = new Set([
   "app://defaults-changed",
   "app://providers-changed",
   "app://workspaces-changed",
+  "app://agent-slot-event",
+  "workspace://fs-changed",
+  "workspace://git-changed",
+  "domain://changed",
   "casdoor://member-revocation",
   "casdoor://casdoor-webhook",
   "app:server-announcement",

@@ -101,6 +101,7 @@ export function ensureWebSpeechAsrRegistered(): void {
 export interface ToggleVoiceDeps {
   listening: boolean;
   setListening: (v: boolean) => void;
+  setStarting?: (v: boolean) => void;
   recognitionRef: { current: VoiceRecognition | null };
   updateText: (next: string | ((prev: string) => string)) => void;
   language?: string;
@@ -211,6 +212,7 @@ export function toggleVoice(deps: ToggleVoiceDeps): void {
     micMonitor = null;
     deps.recognitionRef.current = null;
     deps.onAudioLevels?.([0.28, 0.42, 0.28]);
+    deps.setStarting?.(false);
     deps.setListening(false);
   };
 
@@ -222,6 +224,7 @@ export function toggleVoice(deps: ToggleVoiceDeps): void {
     stop: stopAll,
     abort: stopAll,
   } as VoiceRecognition;
+  deps.setStarting?.(true);
   deps.setListening(true);
 
   let initialText: string | null = null;
@@ -275,7 +278,10 @@ export function toggleVoice(deps: ToggleVoiceDeps): void {
         },
       );
       const res = await invoke<{ ok?: boolean }>("voice:start", { lang });
-      if (res?.ok) return;
+      if (res?.ok) {
+        deps.setStarting?.(false);
+        return;
+      }
     } catch {
       // Fallback to browser SpeechRecognition / WebAudio on non-desktop or non-Windows
     }
@@ -337,5 +343,6 @@ export function toggleVoice(deps: ToggleVoiceDeps): void {
       });
       speechEngine = { stop: stopProvider };
     }
+    deps.setStarting?.(false);
   })();
 }

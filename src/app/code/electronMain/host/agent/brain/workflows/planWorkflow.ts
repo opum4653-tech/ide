@@ -7,11 +7,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { ThreadStateStore, WorkflowJournalStore } from "@app/storage";
+import { brainDir, type ThreadStateStore, type WorkflowJournalStore } from "@app/storage";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { product } from "@app/product";
 import type { PlanApprovalBridge } from "../controller/planApproval";
 import type { SignalLane } from "../signals/signalLane";
 import { isWithinRoot, resolveToolPath } from "../../tools/fs/paths";
@@ -61,12 +60,12 @@ interface PlanWorkflowState extends Record<string, unknown> {
   feedback?: string;
 }
 
-function defaultPlanPath(baseCwd: string): string {
-  return join(baseCwd, product.dataFolderName, "workflow", "plan.md");
+function defaultPlanPath(threadId?: string): string {
+  return join(brainDir(threadId), "implementation_plan.md");
 }
 
-function defaultMetaPath(baseCwd: string): string {
-  return join(baseCwd, product.dataFolderName, "workflow", "planMeta.json");
+function defaultMetaPath(threadId?: string): string {
+  return join(brainDir(threadId), "planMeta.json");
 }
 
 function resolveThreadId(ctx: unknown): string {
@@ -97,9 +96,12 @@ export class PlanApprovalManager {
           execute: async ({ inputData }) => {
             const targetPath = inputData.planFile?.trim()
               ? resolveToolPath(inputData.baseCwd, inputData.planFile)
-              : defaultPlanPath(inputData.baseCwd);
+              : defaultPlanPath(inputData.threadId);
 
-            if (!isWithinRoot(inputData.baseCwd, targetPath)) {
+            if (
+              !isWithinRoot(inputData.baseCwd, targetPath) &&
+              !isWithinRoot(brainDir(inputData.threadId), targetPath)
+            ) {
               throw new Error(`Plan file path escapes workspace boundary: ${targetPath}`);
             }
 
@@ -122,15 +124,15 @@ export class PlanApprovalManager {
                 .trim() ||
               "Implementation Plan";
 
-            const canonicalPlan = defaultPlanPath(inputData.baseCwd);
-            const workflowDir = join(inputData.baseCwd, product.dataFolderName, "workflow");
+            const canonicalPlan = defaultPlanPath(inputData.threadId);
+            const workflowDir = brainDir(inputData.threadId);
             await mkdir(workflowDir, { recursive: true });
             await writeFile(canonicalPlan, `${markdown}\n`, "utf8");
             if (targetPath !== canonicalPlan) {
               await writeFile(targetPath, `${markdown}\n`, "utf8");
             }
             await writeFile(
-              defaultMetaPath(inputData.baseCwd),
+              defaultMetaPath(inputData.threadId),
               `${JSON.stringify(
                 {
                   title,
@@ -204,7 +206,7 @@ export class PlanApprovalManager {
             await this.threadStore.deleteState(validated.threadId, PENDING_PLAN_SLOT_KEY);
 
             if (activeResume.decision === "approved") {
-              const metaFile = defaultMetaPath(validated.baseCwd);
+              const metaFile = defaultMetaPath(validated.threadId);
               if (existsSync(metaFile)) {
                 try {
                   const meta = JSON.parse(await readFile(metaFile, "utf8")) as Record<string, unknown>;

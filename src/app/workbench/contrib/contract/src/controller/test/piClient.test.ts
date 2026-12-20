@@ -112,4 +112,42 @@ describe("sessionEntriesToChatMessages", () => {
     expect(projection.messages[1]!.error?.message).toBe("Network lost");
     expect(projection.messages[2]!.parts).toEqual([{ kind: "text", text: "Recovered" }]);
   });
+
+  it("omits retry attempts tombstoned by context_edit replacement:null and keeps only the final error", () => {
+    const entries: PiSessionEntry[] = [
+      msgEntry("u1", "user", [{ type: "text", text: "hi" }], 1000),
+      msgEntry("e1", "assistant", [], 2000, { stopReason: "error", errorMessage: "429: rate limit 1" }),
+      { type: "context_edit", id: "ce1", parentId: "e1", timestamp: new Date(2050).toISOString(), targetId: "e1", replacement: null },
+      msgEntry("e2", "assistant", [], 3000, { stopReason: "error", errorMessage: "429: rate limit 2" }),
+      { type: "context_edit", id: "ce2", parentId: "e2", timestamp: new Date(3050).toISOString(), targetId: "e2", replacement: null },
+      msgEntry("e3", "assistant", [], 4000, { stopReason: "error", errorMessage: "429: rate limit 3" }),
+      { type: "context_edit", id: "ce3", parentId: "e3", timestamp: new Date(4050).toISOString(), targetId: "e3", replacement: null },
+      msgEntry("e4", "assistant", [], 5000, { stopReason: "rate_limit", errorMessage: "429: final rate limit" }),
+    ];
+
+    const projection = sessionEntriesToChatMessages(entries);
+    expect(projection.messages).toHaveLength(2);
+    expect(projection.messages[0]!.role).toBe("user");
+    expect(projection.messages[1]!.id).toBe("e4");
+    expect(projection.messages[1]!.error?.message).toBe("429: final rate limit");
+  });
+
+  it("applies non-null context_edit replacement content", () => {
+    const entries: PiSessionEntry[] = [
+      msgEntry("u1", "user", [{ type: "text", text: "hello" }], 1000),
+      msgEntry("a1", "assistant", [{ type: "text", text: "old draft" }], 2000, { stopReason: "stop" }),
+      {
+        type: "context_edit",
+        id: "ce1",
+        parentId: "a1",
+        timestamp: new Date(2100).toISOString(),
+        targetId: "a1",
+        replacement: { content: "replaced text" },
+      },
+    ];
+
+    const projection = sessionEntriesToChatMessages(entries);
+    expect(projection.messages).toHaveLength(2);
+    expect(projection.messages[1]!.parts).toEqual([{ kind: "text", text: "replaced text" }]);
+  });
 });

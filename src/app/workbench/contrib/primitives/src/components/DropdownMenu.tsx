@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import * as RadixDropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
   useCallback,
@@ -249,3 +250,19 @@ export function DropdownMenu({
 export function DropdownMenuDivider() {
   return <div className="app-dropdown__divider" role="separator" />;
 }
+
+export const Menu = RadixDropdownMenu.Root;
+export const MenuTrigger = RadixDropdownMenu.Trigger;
+export const MenuPortal = RadixDropdownMenu.Portal;
+export const MenuContent = RadixDropdownMenu.Content;
+export const MenuGroup = RadixDropdownMenu.Group;
+export const MenuLabel = RadixDropdownMenu.Label;
+export const MenuItem = RadixDropdownMenu.Item;
+export const MenuCheckboxItem = RadixDropdownMenu.CheckboxItem;
+export const MenuRadioGroup = RadixDropdownMenu.RadioGroup;
+export const MenuRadioItem = RadixDropdownMenu.RadioItem;
+export const MenuItemIndicator = RadixDropdownMenu.ItemIndicator;
+export const MenuSeparator = RadixDropdownMenu.Separator;
+export const MenuSub = RadixDropdownMenu.Sub;
+export const MenuSubTrigger = RadixDropdownMenu.SubTrigger;
+export const MenuSubContent = RadixDropdownMenu.SubContent;

@@ -24,7 +24,7 @@ import {
 } from "../../context/sessionTracker";
 import { extractThinkingBlock } from "../../context/thinkingState";
 import { applyHealedReplace } from "../fs/editHealing";
-import { applyAtomicMultiEdit, getPreferredEditGuidance, recordEditToolOutcome } from "../fs/multiEditTool";
+import { applyAtomicMultiEdit, getPreferredEditGuidance, prepareMultiEditArguments, recordEditToolOutcome } from "../fs/multiEditTool";
 import { resolveExactOldTextSlice } from "../guard/editInterceptor";
 import { registerLoopBreaker } from "../guard/loopBreaker";
 import { analyzeTerminalFailure } from "../terminal/terminalQuickFix";
@@ -237,5 +237,17 @@ describe("agent brain upgrade (Copilot parity)", () => {
     });
     expect(buildIntentGuidanceSection("/fix broken build")).toContain('kind="fix"');
     expect(buildIntentGuidanceSection("/explain UnifiedChatCard")).toContain('kind="explain"');
+
+    const stringified = prepareMultiEditArguments({
+      edits: '[{"path":"a.ts","oldText":"x,y","newText":"a,b",}]',
+    }) as { edits?: Array<{ path: string; oldText: string; newText: string }> };
+    expect(Array.isArray(stringified.edits)).toBe(true);
+    expect(stringified.edits?.[0]).toEqual({ path: "a.ts", oldText: "x,y", newText: "a,b" });
+
+    const singleObj = prepareMultiEditArguments({
+      edits: { path: "b.ts", oldText: "old", newText: "new" },
+    }) as { edits?: Array<{ path: string }> };
+    expect(singleObj.edits).toHaveLength(1);
+    expect(singleObj.edits?.[0]?.path).toBe("b.ts");
   });
 });

@@ -110,16 +110,15 @@ export function clusterToolCalls(
 }
 
 function isBreakerToolCall(tc: ToolCallView): boolean {
-  if (isEditToolKind(tc)) return true;
   const k = (tc.kind || "").trim().toLowerCase();
   return GROUP_BREAKER_TOOL_KINDS.has(k);
 }
 
 /**
- * Builds chat-panel renderables using OpenHands `groupEvents` continuity rules:
- * consecutive `thought` + non-breaker `tool_call` parts fold into a single live
- * collapsible activity group until a real group breaker (visible assistant text,
- * file edit/diff card, interactive question, or file attachment) appears.
+ * Builds chat-panel renderables using unified chronological continuity rules:
+ * consecutive `thought` + `tool_call` parts (including file edits, reads, searches,
+ * and commands) fold into a single collapsible activity dropdown until a real group
+ * breaker (visible assistant text, interactive question/switch/plan prompt, or file attachment) appears.
  */
 export function buildPartRenderables(
   parts: readonly MessagePart[],

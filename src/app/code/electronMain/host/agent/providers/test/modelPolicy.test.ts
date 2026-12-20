@@ -11,7 +11,7 @@ import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { casdoorAuth, _resetCasdoorAuthForTests } from "../../../../casdoor/casdoorAuth";
 import { casdoorResources } from "../../../../casdoor/casdoorResources";
 import { createDefaultAgentHostState } from "../../mainAgent/core/defaultState";
-import { installModelConfig } from "../index";
+import { installModelConfig, readModelsConfig, saveModel, saveProvider } from "../index";
 import {
   ALLOWED_USER_BYOK_KINDS,
   MAX_USER_BYOK_PROVIDERS,
@@ -76,6 +76,60 @@ describe("Global multi-provider and server model governance", () => {
     expect(evaluateSaveProviderPolicy({ id: "deepseek", providerKind: "deepseek" }, existing).ok).toBe(true);
     expect(evaluateSaveProviderPolicy({ id: "xai", providerKind: "xai" }, existing).ok).toBe(true);
     expect(evaluateSaveProviderPolicy({ id: "ollama", providerKind: "ollama" }, existing).ok).toBe(true);
+  });
+
+  it("re-infers API-appropriate compat and keyless authHeader safely on saveProvider and saveModel", async () => {
+    const dir = mkdtempSync(join(os.tmpdir(), "app-custom-provider-"));
+    tempDirs.push(dir);
+    const state = createDefaultAgentHostState();
+    state.modelRuntime = {
+      getRegisteredProviderIds: () => ["custom"],
+      setRuntimeApiKey: vi.fn(async () => undefined),
+      removeRuntimeApiKey: vi.fn(async () => undefined),
+      refresh: vi.fn(async () => undefined),
+    } as unknown as ModelRuntime;
+    installModelConfig({ state, piHome: () => dir });
+
+    // Keyless local OpenAI-compatible server must not set authHeader=true (avoids Pi 'authHeader requires a resolved API key' crash)
+    await saveProvider({
+      id: "custom",
+      providerKind: "custom",
+      baseUrl: "http://127.0.0.1:8080/v1",
+      apiBackend: "chat_completions",
+      authScheme: "bearer",
+      enabled: true,
+    });
+    await saveModel({
+      providerId: "custom",
+      modelId: "deepseek-r1",
+      reasoning: true,
+    });
+    let cfg = await readModelsConfig();
+    expect(cfg.providers.custom.api).toBe("openai-completions");
+    expect(cfg.providers.custom.authHeader).toBe(false);
+    expect(cfg.providers.custom.models[0].compat).toMatchObject({
+      supportsStore: false,
+      requiresReasoningContentOnAssistantMessages: true,
+    });
+
+    // Switching custom provider to Anthropic-compatible + Bearer strips stale OpenAI compat keys cleanly
+    await saveProvider({
+      id: "custom",
+      providerKind: "custom_anthropic",
+      baseUrl: "https://relay.example.com/v1",
+      apiBackend: "messages",
+      authScheme: "bearer",
+      apiKey: "sk-custom-token",
+      enabled: true,
+    });
+    cfg = await readModelsConfig();
+    expect(cfg.providers.custom.api).toBe("anthropic-messages");
+    expect(cfg.providers.custom.authHeader).toBe(true);
+    expect(cfg.providers.custom.models[0].compat).toEqual({
+      supportsEagerToolInputStreaming: false,
+      allowEmptySignature: true,
+      supportsMessageThreads: false,
+    });
 
     const serverEdit = evaluateSaveProviderPolicy({ id: SERVER_PROVIDER_ID, providerKind: "openai" }, {});
     expect(serverEdit.ok).toBe(false);

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { LRUCache } from "lru-cache";
 import { createHash } from "node:crypto";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
@@ -69,7 +70,7 @@ function resolveCtxCwd(ctx: unknown, fallbackCwd: string): string {
 }
 
 export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = defaultAgentWorkspaceDir()): void {
-  const bySession = new Map<string, SessionLoopState>();
+  const bySession = new LRUCache<string, SessionLoopState>({ max: 12 });
 
   function stateFor(sessionId: string): SessionLoopState {
     let entry = bySession.get(sessionId);
@@ -80,10 +81,6 @@ export function registerLoopBreaker(pi: ExtensionAPI, baseCwd: string = defaultA
         recentSignatures: [],
       };
       bySession.set(sessionId, entry);
-      if (bySession.size > 12) {
-        const oldest = bySession.keys().next().value;
-        if (oldest && oldest !== sessionId) bySession.delete(oldest);
-      }
     }
     return entry;
   }

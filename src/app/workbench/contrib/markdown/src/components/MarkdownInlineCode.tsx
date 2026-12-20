@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { LRUCache } from "lru-cache";
 import { localize } from "@app/nls";
 import type { MarkdownConfig, PathType } from "../controller/types";
 import { detectPath, formatShortPathLabel } from "./utils/pathDetector";
@@ -18,17 +19,11 @@ type Props = {
   renderPathIcon?: MarkdownConfig["renderInlineCodePathIcon"];
 };
 
-const MAX_RESOLVED_TYPE_CACHE = 1024;
-const resolvedTypeCache = new Map<string, PathType>();
+const resolvedTypeCache = new LRUCache<string, PathType>({ max: 1024 });
 const resolvingPromiseCache = new Map<string, Promise<PathType>>();
 
 function setResolvedTypeCache(key: string, value: PathType): void {
-  if (resolvedTypeCache.has(key)) resolvedTypeCache.delete(key);
   resolvedTypeCache.set(key, value);
-  if (resolvedTypeCache.size > MAX_RESOLVED_TYPE_CACHE) {
-    const oldest = resolvedTypeCache.keys().next().value;
-    if (oldest !== undefined) resolvedTypeCache.delete(oldest);
-  }
 }
 
 function getCacheKey(requestId: string, code: string) {

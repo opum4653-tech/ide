@@ -5,7 +5,17 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
-import { Button, Select } from "@app/ui-primitives";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Button,
+  Select,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@app/ui-primitives";
 import type {
   AgentAllowlists,
   AgentRunMode,
@@ -13,6 +23,7 @@ import type {
   AgentRuntimeConfigPatch,
   ReadAccessScope,
 } from "@app/ui-contract/pi-client";
+import { SettingsToggleRow as ToggleRow } from "./SettingsToggleRow";
 
 interface AgentsToolsExecutionCardProps {
   config: AgentRuntimeConfig;
@@ -30,49 +41,15 @@ const ALLOWLIST_CATEGORIES: { id: AllowlistCategory; label: string; placeholder:
 
 function runModeDesc(mode: AgentRunMode): string {
   if (mode === "auto_review") {
-    return "A classifier will run for each action and decide whether it's safe to execute this command. Allowlists are still respected.";
+    return "Confirm Risky — safe read/workspace actions run automatically while risky mutations require confirmation.";
   }
   if (mode === "full_access") {
-    return "Run tools, terminal commands, and workspace edits immediately without prompts. Safety protections below still apply.";
+    return "Never Confirm — run tools, terminal commands, and workspace edits immediately without prompts. Safety protections still apply.";
   }
-  return "Request confirmation before running terminal commands, writes, or external operations.";
+  return "Always Confirm — request confirmation before running terminal commands, writes, or external operations.";
 }
 
-function ToggleRow({
-  title,
-  desc,
-  checked,
-  onToggle,
-  testId,
-}: {
-  title: string;
-  desc: string;
-  checked: boolean;
-  onToggle: () => void;
-  testId: string;
-}) {
-  return (
-    <div className="settings-group__row">
-      <div className="settings-group__info">
-        <div className="settings-group__title">{title}</div>
-        <div className="settings-group__desc">{desc}</div>
-      </div>
-      <div className="settings-group__control">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-label={title}
-          data-testid={testId}
-          className={"settings-switch" + (checked ? " settings-switch--on" : "")}
-          onClick={onToggle}
-        >
-          <span className="settings-switch__thumb" />
-        </button>
-      </div>
-    </div>
-  );
-}
+
 
 export function AgentsToolsExecutionCard({
   config,
@@ -158,9 +135,9 @@ export function AgentsToolsExecutionCard({
               value={config.runMode}
               onValueChange={(val) => onUpdateConfig({ runMode: val as AgentRunMode })}
             >
-              <option value="auto_review">Auto-Review</option>
-              <option value="ask">Ask</option>
-              <option value="full_access">Full Access</option>
+              <option value="auto_review">Confirm Risky (Auto-Review)</option>
+              <option value="ask">Always Confirm</option>
+              <option value="full_access">Never Confirm</option>
             </Select>
           </div>
         </div>
@@ -203,81 +180,89 @@ export function AgentsToolsExecutionCard({
           testId="agent-external-file-protection"
         />
 
-        <div className="settings-group__row">
-          <div className="settings-group__info">
-            <div className="settings-group__title">Allowlist Options</div>
-            <div className="settings-group__desc">
-              You can configure Shell, MCP, Fetch, and Read allowlists for Auto mode. However, Auto works well without these.
-            </div>
-          </div>
-          <div className="settings-group__control">
-            <button
-              type="button"
-              className="settings-btn"
-              aria-expanded={allowlistsOpen}
-              data-testid="agent-allowlists-toggle"
-              onClick={() => setAllowlistsOpen((v) => !v)}
-            >
-              {allowlistsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            </button>
-          </div>
-        </div>
-
-        {allowlistsOpen && (
-          <div className="settings-enterprise-body" data-testid="agent-allowlists-panel">
-            <div className="settings-segmented-tabs">
-              {ALLOWLIST_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={
-                    "settings-segmented-tabs__btn" +
-                    (activeCategory === cat.id ? " settings-segmented-tabs__btn--active" : "")
-                  }
-                  onClick={() => setActiveCategory(cat.id)}
-                >
-                  {cat.label} ({config.allowlists[cat.id].length})
-                </button>
-              ))}
-            </div>
-            <div className="settings-group__control settings-group__control--inline">
-              <input
-                type="text"
-                className="settings-input"
-                aria-label={`Add ${activeCategory} allowlist pattern`}
-                placeholder={ALLOWLIST_CATEGORIES.find((c) => c.id === activeCategory)?.placeholder}
-                value={patternInput}
-                onChange={(e) => setPatternInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddPattern();
-                  }
-                }}
-              />
-              <Button size="sm" variant="primary" onClick={handleAddPattern}>
-                Add
-              </Button>
-            </div>
-            {activeItems.length > 0 ? (
-              <div className="settings-segmented-tabs">
-                {activeItems.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className="settings-segmented-tabs__btn"
-                    title={`Remove ${item}`}
-                    onClick={() => handleRemovePattern(item)}
-                  >
-                    <span>{item}</span> <X size={12} />
-                  </button>
-                ))}
+        <Accordion
+          type="single"
+          collapsible
+          value={allowlistsOpen ? "allowlists" : ""}
+          onValueChange={(v) => setAllowlistsOpen(v === "allowlists")}
+        >
+          <AccordionItem value="allowlists">
+            <div className="settings-group__row">
+              <div className="settings-group__info">
+                <div className="settings-group__title">Allowlist Options</div>
+                <div className="settings-group__desc">
+                  You can configure Shell, MCP, Fetch, and Read allowlists for Auto mode. However, Auto works well without these.
+                </div>
               </div>
-            ) : (
-              <div className="settings-group__desc">No custom patterns configured for {activeCategory}.</div>
-            )}
-          </div>
-        )}
+              <div className="settings-group__control">
+                <AccordionTrigger
+                  className="settings-btn"
+                  data-testid="agent-allowlists-toggle"
+                >
+                  {allowlistsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </AccordionTrigger>
+              </div>
+            </div>
+
+            <AccordionContent className="settings-enterprise-body" data-testid="agent-allowlists-panel">
+              <Tabs
+                value={activeCategory}
+                onValueChange={(value) => setActiveCategory(value as AllowlistCategory)}
+              >
+                <TabsList className="settings-segmented-tabs" aria-label="Allowlist categories">
+                  {ALLOWLIST_CATEGORIES.map((cat) => (
+                    <TabsTrigger
+                      key={cat.id}
+                      value={cat.id}
+                      className={
+                        "settings-segmented-tabs__btn" +
+                        (activeCategory === cat.id ? " settings-segmented-tabs__btn--active" : "")
+                      }
+                    >
+                      {cat.label} ({config.allowlists[cat.id].length})
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              <div className="settings-group__control settings-group__control--inline">
+                <input
+                  type="text"
+                  className="settings-input"
+                  aria-label={`Add ${activeCategory} allowlist pattern`}
+                  placeholder={ALLOWLIST_CATEGORIES.find((c) => c.id === activeCategory)?.placeholder}
+                  value={patternInput}
+                  onChange={(e) => setPatternInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddPattern();
+                    }
+                  }}
+                />
+                <Button size="sm" variant="primary" onClick={handleAddPattern}>
+                  Add
+                </Button>
+              </div>
+              {activeItems.length > 0 ? (
+                <div className="settings-segmented-tabs">
+                  {activeItems.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className="settings-segmented-tabs__btn"
+                      title={`Remove ${item}`}
+                      onClick={() => handleRemovePattern(item)}
+                    >
+                      <span>{item}</span> <X size={12} />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="settings-group__desc">No custom patterns configured for {activeCategory}.</div>
+              )}
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       </div>
     </>
   );

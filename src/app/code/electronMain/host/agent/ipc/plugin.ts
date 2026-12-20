@@ -16,10 +16,15 @@ import {
   requiredString,
 } from "../../../ipc/validation";
 import { parseAgentEventLogQuery } from "@app/platform-agent/common";
+import { slotManager } from "../../../agentSlot/slotManager";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { getNeedsReviewGate } from "../permissions/needsReviewSingleton";
 import { summarizeNeedsReviewState } from "../permissions/needsReviewGate";
 import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../../pi/piResources";
+
+function isSlotDisabled(): boolean {
+  return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
+}
 
 export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
@@ -58,14 +63,17 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   wrapIpcHandler("progress:retry", async (_e, args: unknown) => retryProgress(String((args as { runId?: unknown })?.runId ?? "")));
 
   wrapIpcHandler("agent:plugin-list", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.listPlugins();
   });
   wrapIpcHandler("agent:plugin-inventory", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.pluginInventory();
   });
   wrapIpcHandler("agent:tools-list", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
 
     const appPrefix = /^(app_|calendar_|team_|buddy_|email_|mcp_)/;
@@ -83,14 +91,17 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     });
   });
   wrapIpcHandler("agent:plugin-snapshot", async () => {
+    if (isSlotDisabled()) return null;
     await ensureAgentHost();
     return agentHost.pluginSnapshot();
   });
   wrapIpcHandler("agent:plugin-readiness", async () => {
+    if (isSlotDisabled()) return null;
     await ensureAgentHost();
     return agentHost.pluginReadiness();
   });
   wrapIpcHandler("agent:plugin-events", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.pluginEvents();
   });
@@ -106,6 +117,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     return agentHost.listActivePluginTransactions();
   });
   wrapIpcHandler("agent:event-log", async (_e, args?: unknown) => {
+    if (isSlotDisabled()) return [];
     const query = parseAgentEventLogQuery(args);
     return agentHost.pluginEvents(query ?? {});
   });
@@ -146,7 +158,12 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
       input.fromSequence === undefined
         ? 0
         : optionalFiniteInteger(input.fromSequence, "fromSequence", 0, 0, Number.MAX_SAFE_INTEGER);
-    const entries = await agentHost.pluginEvents({ sessionId, sinceSequence: fromSequence, limit });
+    const replayFn = (agentHost as unknown as {
+      replayPluginEvents?: (q?: { sessionId?: string; sinceSequence?: number; limit?: number }) => Promise<unknown[]>;
+    }).replayPluginEvents;
+    const entries = replayFn
+      ? await replayFn({ sessionId, sinceSequence: fromSequence, limit })
+      : await agentHost.pluginEvents({ sessionId, sinceSequence: fromSequence, limit });
     return {
       sessionId,
       fromSequence,
@@ -201,10 +218,12 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     return agentHost.resetPluginState(requiredString(recordValue(args, "plugin-state-reset payload").id, "plugin id"));
   });
   wrapIpcHandler("agent:renderer-plugin-entries", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.listRendererPluginEntries();
   });
   wrapIpcHandler("agent:renderer-plugin-boot", async () => {
+    if (isSlotDisabled()) return { rev: "disabled", entries: [] };
     await ensureAgentHost();
     return agentHost.rendererPluginBootGraph();
   });
@@ -213,6 +232,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     return agentHost.resolveRendererPluginModule(requiredString(recordValue(args, "renderer plugin module payload").moduleKey, "moduleKey"));
   });
   wrapIpcHandler("agent:remote-contributions", async () => {
+    if (isSlotDisabled()) return [];
     await ensureAgentHost();
     return agentHost.listProfileRemoteContributions();
   });

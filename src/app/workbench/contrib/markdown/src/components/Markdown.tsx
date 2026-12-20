@@ -4,9 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  Component,
-  Suspense,
-  lazy,
   memo,
   useEffect,
   useMemo,
@@ -15,10 +12,12 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from "react";
+import { ErrorBoundary as ReactErrorBoundary } from "react-error-boundary";
 import { defaultUrlTransform } from "react-markdown";
-import { extractClosedMermaidContents, splitStreamingMarkdownBlocks } from "../controller/streamingBlocks";
+import { extractClosedMermaidContents, extractClosedWidgetContents, splitStreamingMarkdownBlocks } from "../controller/streamingBlocks";
 import { MarkdownCards } from "./MarkdownCards";
-export { extractClosedMermaidContents, splitStreamingMarkdownBlocks };
+import { MarkdownWidget, MarkdownEmbedFrame } from "./MarkdownWidget";
+export { extractClosedMermaidContents, extractClosedWidgetContents, splitStreamingMarkdownBlocks };
 
 function useStableConfigParts(config?: MarkdownConfig) {
   const lastRef = useRef<{
@@ -36,6 +35,7 @@ function useStableConfigParts(config?: MarkdownConfig) {
       onLinkClick: MarkdownConfig["onLinkClick"];
       onDownloadMermaid: MarkdownConfig["onDownloadMermaid"];
       onPreviewMermaid: MarkdownConfig["onPreviewMermaid"];
+      resolveArtifactHtml: MarkdownConfig["resolveArtifactHtml"];
       expandThreshold: MarkdownConfig["expandThreshold"];
     };
   }>({ config: undefined, parts: undefined as never });
@@ -60,6 +60,7 @@ function useStableConfigParts(config?: MarkdownConfig) {
       onLinkClick: config.onLinkClick,
       onDownloadMermaid: config.onDownloadMermaid,
       onPreviewMermaid: config.onPreviewMermaid,
+      resolveArtifactHtml: config.resolveArtifactHtml,
       expandThreshold: config.expandThreshold,
     };
     lastRef.current = { config, parts };
@@ -80,6 +81,7 @@ function useStableConfigParts(config?: MarkdownConfig) {
     onLinkClick: config.onLinkClick,
     onDownloadMermaid: config.onDownloadMermaid,
     onPreviewMermaid: config.onPreviewMermaid,
+    resolveArtifactHtml: config.resolveArtifactHtml,
     expandThreshold: config.expandThreshold,
   };
   for (const k of Object.keys(next) as Array<keyof typeof next>) {
@@ -143,122 +145,14 @@ import { rehypeCodeBlock } from "./plugins/rehypeCodeBlock";
 import { rehypeInlineCode } from "./plugins/rehypeInlineCode";
 import { rehypeFixAutolinkBoundary } from "./plugins/rehypeFixAutolinkBoundary";
 import { MarkdownPre } from "./MarkdownPre";
-
-const MarkdownPreMermaid = lazy(() =>
-  import("./MarkdownPreMermaid").then((m) => ({ default: m.MarkdownPreMermaid })),
-);
+import { MarkdownPreMermaid } from "./MarkdownPreMermaid";
 import { MarkdownInlineCode } from "./MarkdownInlineCode";
+import {
+  MARKDOWN_RUNTIME,
+  buildSanitizeSchema,
+  type MarkdownRuntime,
+} from "./markdownRuntime";
 import type { MarkdownConfig, MarkdownProps } from "../controller/types";
-
-function buildSanitizeSchema(
-  defaultSchema: MarkdownRuntime["defaultSchema"],
-  config?: MarkdownConfig,
-) {
-  const schema = { ...defaultSchema };
-  schema.attributes = {
-    ...defaultSchema.attributes,
-    code: [...(defaultSchema.attributes?.code || []), "className", "meta"],
-    span: ["className", "style", "ariaHidden", "role"],
-    div: ["className", "style"],
-    pre: [...(defaultSchema.attributes?.pre || []), "className"],
-    "*": [
-      "className",
-      "style",
-      "ariaHidden",
-      "role",
-      "tabIndex",
-      "id",
-      "title",
-    ],
-    math: ["xmlns", "display", "alttext"],
-    semantics: ["*"],
-    annotation: ["encoding"],
-    mrow: ["*"],
-    msup: ["*"],
-    msub: ["*"],
-    msubsup: ["*"],
-    mi: ["mathvariant"],
-    mn: ["*"],
-    mo: ["stretchy", "fence", "separator", "lspace", "rspace", "form"],
-    mfrac: ["linethickness"],
-    msqrt: ["*"],
-    mroot: ["*"],
-    munder: ["*"],
-    mover: ["*"],
-    munderover: ["*"],
-    mtable: ["*"],
-    mtr: ["*"],
-    mtd: ["*"],
-    mspace: ["width", "height", "depth"],
-    mtext: ["*"],
-    mstyle: ["*"],
-    mpadded: ["*"],
-    mphantom: ["*"],
-  };
-  schema.tagNames = [
-    ...(defaultSchema.tagNames || []),
-    "math",
-    "semantics",
-    "mrow",
-    "msup",
-    "mi",
-    "mn",
-    "mo",
-    "mfrac",
-    "msqrt",
-    "mroot",
-    "msubsup",
-    "msub",
-    "munder",
-    "mover",
-    "munderover",
-    "mtable",
-    "mtr",
-    "mtd",
-    "mspace",
-    "mtext",
-    "mstyle",
-    "mpadded",
-    "mphantom",
-    "annotation",
-    "maligngroup",
-    "malignmark",
-    "menclose",
-    "merror",
-    "mfenced",
-    "mglyph",
-    "mlabeledtr",
-    "mlongdiv",
-    "mmultiscripts",
-    "mstack",
-    "mscarries",
-    "mscarry",
-    "msgroup",
-    "msline",
-    "msrow",
-    "maction",
-  ];
-
-  const extraSchemes = config?.customUrlSchemes?.map((s) => s.scheme) ?? [];
-  schema.protocols = {
-    ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href || []), ...extraSchemes],
-  };
-  if (config?.imageUrlResolver || config?.imageUrlResolverAsync) {
-    schema.protocols = {
-      ...schema.protocols,
-      src: [
-        ...(defaultSchema.protocols?.src || []),
-        "file",
-        "local-file",
-        "blob",
-      ],
-    };
-  }
-  return schema;
-}
-
-const MAX_ERROR_RETRIES = 1;
 
 type BoundaryProps = {
   fallbackText: string;
@@ -270,68 +164,55 @@ type BoundaryProps = {
   children: ReactNode;
 };
 
-type BoundaryState = {
-  hasError: boolean;
-  errorCount: number;
-  retryKey: number;
-};
-
-class MarkdownErrorBoundary extends Component<BoundaryProps, BoundaryState> {
-  state: BoundaryState = { hasError: false, errorCount: 0, retryKey: 0 };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    this.setState((prev) => ({ errorCount: prev.errorCount + 1 }));
-    console.warn("[Markdown] DOM reconciliation error caught:", error.message);
-    try {
-      const api = (window as Window & { api?: { apiVersion?: number; invoke?: (c: string, args?: unknown) => Promise<unknown> } }).api;
-      if (api?.apiVersion === 1 && typeof api.invoke === "function") {
-        void api.invoke("diagnostics:record", {
-          entries: [{
-            level: "warn",
-            category: "renderer",
-            message: `[MarkdownErrorBoundary] ${error.message}`,
-            stack: `${error.stack ?? ""}\n${info.componentStack ?? ""}`,
-          }],
-        }).catch(() => undefined);
-      }
-    } catch {
-      // ignore
+function recordMarkdownBoundaryError(error: unknown, info: ErrorInfo) {
+  const err = error instanceof Error ? error : new Error(String(error));
+  console.warn("[Markdown] DOM reconciliation error caught:", err.message);
+  try {
+    const api = (window as Window & { api?: { apiVersion?: number; invoke?: (c: string, args?: unknown) => Promise<unknown> } }).api;
+    if (api?.apiVersion === 1 && typeof api.invoke === "function") {
+      void api.invoke("diagnostics:record", {
+        entries: [{
+          level: "warn",
+          category: "renderer",
+          message: `[MarkdownErrorBoundary] ${err.message}`,
+          stack: `${err.stack ?? ""}\n${info.componentStack ?? ""}`,
+        }],
+      }).catch(() => undefined);
     }
+  } catch {
+    // ignore
   }
+}
 
-  componentDidUpdate(prevProps: BoundaryProps) {
-    if (this.state.hasError && prevProps.fallbackText !== this.props.fallbackText) {
-      this.setState((prev) => ({
-        hasError: false,
-        errorCount: 0,
-        retryKey: prev.retryKey + 1,
-      }));
-    }
-  }
-
-  render() {
-    if (this.state.hasError) {
-      if (this.state.errorCount > MAX_ERROR_RETRIES) {
-        return <pre className="md-fallback">{this.props.fallbackText}</pre>;
-      }
-      return (
-        <this.props.ReactMarkdown
-          key={`fallback-${this.state.retryKey}`}
-          remarkPlugins={this.props.remarkPlugins as never}
-          rehypePlugins={this.props.rehypePlugins as never}
-          components={this.props.components as never}
-          urlTransform={this.props.urlTransform}
-        >
-          {this.props.fallbackText}
-        </this.props.ReactMarkdown>
-      );
-    }
-    return <div key={this.state.retryKey}>{this.props.children}</div>;
-  }
+function MarkdownErrorBoundary({
+  fallbackText,
+  remarkPlugins,
+  rehypePlugins,
+  components,
+  urlTransform,
+  ReactMarkdown,
+  children,
+}: BoundaryProps) {
+  return (
+    <ReactErrorBoundary
+      resetKeys={[fallbackText]}
+      onError={recordMarkdownBoundaryError}
+      fallbackRender={() => (
+        <ReactErrorBoundary fallback={<pre className="md-fallback">{fallbackText}</pre>} resetKeys={[fallbackText]}>
+          <ReactMarkdown
+            remarkPlugins={remarkPlugins as never}
+            rehypePlugins={rehypePlugins as never}
+            components={components as never}
+            urlTransform={urlTransform}
+          >
+            {fallbackText}
+          </ReactMarkdown>
+        </ReactErrorBoundary>
+      )}
+    >
+      {children}
+    </ReactErrorBoundary>
+  );
 }
 
 function MarkdownImage({
@@ -371,133 +252,8 @@ function MarkdownImage({
   return <img src={resolvedSrc} alt={alt} {...imgProps} />;
 }
 
-type SanitizeSchemaProperty =
-  | string
-  | readonly string[]
-  | readonly [string, ...(string | number | boolean | RegExp | null | undefined)[]];
-type SanitizeSchema = {
-  tagNames?: readonly string[] | null;
-  attributes?:
-    | Record<string, readonly SanitizeSchemaProperty[] | null>
-    | null;
-  protocols?: Record<string, readonly string[] | null | undefined> | null;
-  clobber?: readonly string[] | null;
-  clobberPrefix?: string | null;
-  strip?: readonly string[] | null;
-  ancestors?: Record<string, readonly string[]> | null;
-  allowComments?: boolean | null;
-  allowDoctypes?: boolean | null;
-  default?: SanitizeSchema | null;
-};
-
-type MarkdownRuntime = {
-  ReactMarkdown: typeof import("react-markdown").default;
-  remarkGfm: unknown;
-  remarkBreaks: unknown;
-  remarkMath: unknown;
-  rehypeHighlight: unknown;
-  rehypeKatex: unknown;
-  rehypeSanitize: unknown;
-  defaultSchema: SanitizeSchema;
-  common: Record<string, unknown>;
-  LinkifyIt: typeof import("linkify-it").LinkifyIt;
-};
-
-let cachedRuntime: MarkdownRuntime | null = null;
-let runtimePromise: Promise<MarkdownRuntime> | null = null;
-
-async function loadMarkdownRuntime(): Promise<MarkdownRuntime> {
-  if (cachedRuntime) return cachedRuntime;
-  if (!runtimePromise) {
-    runtimePromise = (async () => {
-      const [
-        { default: ReactMarkdown },
-        { default: remarkGfm },
-        { default: remarkBreaks },
-        { default: remarkMath },
-        { default: rehypeHighlight },
-        { default: rehypeKatex },
-        { default: rehypeSanitize },
-        { defaultSchema },
-        { common },
-        { LinkifyIt },
-      ] = await Promise.all([
-        import("react-markdown"),
-        import("remark-gfm"),
-        import("remark-breaks"),
-        import("remark-math"),
-        import("rehype-highlight"),
-        import("rehype-katex"),
-        import("rehype-sanitize"),
-        import("rehype-sanitize"),
-        import("lowlight"),
-        import("linkify-it"),
-      ]);
-      await import("katex/dist/katex.min.css");
-      const runtime: MarkdownRuntime = {
-        ReactMarkdown,
-        remarkGfm,
-        remarkBreaks,
-        remarkMath,
-        rehypeHighlight,
-        rehypeKatex,
-        rehypeSanitize,
-        defaultSchema,
-        common,
-        LinkifyIt,
-      };
-      cachedRuntime = runtime;
-      return runtime;
-    })();
-  }
-  return runtimePromise!;
-}
-
-function MarkdownInner({
-  children,
-  complete = true,
-  markdownTheme = "legacy",
-  config,
-  theme = "light",
-}: MarkdownProps) {
-  const [runtime, setRuntime] = useState<MarkdownRuntime | null>(cachedRuntime);
-  useEffect(() => {
-    if (runtime) return;
-    let cancelled = false;
-    loadMarkdownRuntime()
-      .then((loaded) => {
-        if (!cancelled) setRuntime(loaded);
-      })
-      .catch((error) => {
-        console.error("[markdown] failed to load runtime", error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [runtime]);
-
-  if (!runtime) {
-    const fallback = preprocessMarkdown(children ?? "");
-    return (
-      <div
-        className="markdown-body md-font-size-fixed"
-        data-md-theme={markdownTheme}
-      >
-        <pre>{fallback}</pre>
-      </div>
-    );
-  }
-
-  return (
-    <MarkdownContent
-      runtime={runtime}
-      children={children}
-      complete={complete}
-      markdownTheme={markdownTheme}
-      theme={theme}
-      config={config}
-    />
-  );
+function MarkdownInner(props: MarkdownProps) {
+  return <MarkdownContent runtime={MARKDOWN_RUNTIME} {...props} />;
 }
 
 type MarkdownContentProps = MarkdownProps & { runtime: MarkdownRuntime };
@@ -506,6 +262,7 @@ function MarkdownContent({
   runtime,
   children,
   complete = true,
+  documentMode = false,
   markdownTheme = "legacy",
   config,
   theme = "light",
@@ -514,23 +271,36 @@ function MarkdownContent({
     ReactMarkdown,
     remarkGfm,
     remarkBreaks,
+    remarkAlert,
     remarkMath,
+    rehypeRaw,
+    rehypeSlug,
     rehypeKatex,
     rehypeHighlight,
     rehypeSanitize,
-    defaultSchema,
     common,
     LinkifyIt,
   } = runtime;
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const preprocessed = useMemo(
-    () => preprocessMarkdown(children ?? ""),
-    [children],
+    () => preprocessMarkdown(children ?? "", { preserveCodeComments: documentMode, complete }),
+    [children, complete, documentMode],
   );
   const closedMermaidBlocks = useMemo(
     () => (complete ? null : extractClosedMermaidContents(preprocessed)),
     [complete, preprocessed],
   );
+  const closedMermaidBlocksRef = useRef(closedMermaidBlocks);
+  closedMermaidBlocksRef.current = closedMermaidBlocks;
+  const closedWidgetBlocks = useMemo(
+    () => (complete ? null : extractClosedWidgetContents(preprocessed)),
+    [complete, preprocessed],
+  );
+  const closedWidgetBlocksRef = useRef(closedWidgetBlocks);
+  closedWidgetBlocksRef.current = closedWidgetBlocks;
+  const completeRef = useRef(complete);
+  completeRef.current = complete;
 
   const stableParts = useStableConfigParts(config);
 
@@ -538,6 +308,8 @@ function MarkdownContent({
     () => buildSanitizeSchema(runtime.defaultSchema, config),
     [runtime, config],
   );
+
+  const highlightLanguages = useMemo(() => ({ languages: common }), [common]);
 
   const linkify = useMemo(() => {
     const instance = new LinkifyIt({ fuzzyLink: false, fuzzyIP: false });
@@ -559,18 +331,32 @@ function MarkdownContent({
   }, [config?.customUrlSchemes]);
 
   const remarkPlugins = useMemo(
-    () => [
-      remarkGfm,
-      remarkBreaks,
-      [remarkMath, { singleDollarTextMath: true }] as const,
-      [remarkLinkifyIt, { linkify }] as const,
-      remarkCodeLanguage,
-    ],
-    [linkify],
+    () =>
+      documentMode
+        ? [
+            remarkGfm,
+            remarkAlert,
+            [remarkMath, { singleDollarTextMath: true }] as const,
+            [remarkLinkifyIt, { linkify }] as const,
+            remarkCodeLanguage,
+          ]
+        : [
+            remarkGfm,
+            remarkAlert,
+            remarkBreaks,
+            [remarkMath, { singleDollarTextMath: true }] as const,
+            [remarkLinkifyIt, { linkify }] as const,
+            remarkCodeLanguage,
+          ],
+    [documentMode, linkify, remarkAlert, remarkBreaks, remarkGfm, remarkMath],
   );
+
+  const hasAgentEmbed = preprocessed.includes("<agent-embed");
 
   const rehypePlugins = useMemo(
     () => [
+      ...(documentMode || hasAgentEmbed ? [rehypeRaw] : []),
+      ...(documentMode ? [rehypeSlug] : []),
       [rehypeSanitize, sanitizeSchema] as const,
       rehypeFixAutolinkBoundary,
       rehypeCodeBlock,
@@ -590,9 +376,9 @@ function MarkdownContent({
           },
         },
       ] as const,
-      [rehypeHighlight, { languages: { ...common } }] as const,
+      [rehypeHighlight, highlightLanguages] as const,
     ],
-    [sanitizeSchema],
+    [documentMode, hasAgentEmbed, rehypeRaw, rehypeSlug, rehypeSanitize, sanitizeSchema, rehypeKatex, rehypeHighlight, highlightLanguages],
   );
 
   const components = useMemo(
@@ -610,36 +396,43 @@ function MarkdownContent({
         const meta = node?.data?.meta as string | undefined;
 
         if (language === "mermaid") {
-          const fenceComplete = complete || Boolean(content !== undefined && closedMermaidBlocks?.has(content.replace(/\n$/, "")));
+          const fenceComplete =
+            completeRef.current ||
+            Boolean(content !== undefined && closedMermaidBlocksRef.current?.has(content.replace(/\n$/, "")));
           return (
-
-            <Suspense
-              fallback={
-                <pre className="md-code-pre md-mermaid-source">
-                  <code className="language-mermaid">{content ?? ""}</code>
-                </pre>
-              }
+            <MarkdownPreMermaid
+              content={content}
+              complete={fenceComplete}
+              language={language}
+              theme={theme}
+              onDownloadMermaid={stableParts?.onDownloadMermaid}
+              onPreviewMermaid={stableParts?.onPreviewMermaid}
+              codeBlockActions={stableParts?.codeBlockActions}
+              requestId={config?.requestId}
+              onCodeBlockAction={stableParts?.onCodeBlockAction}
+              expandThreshold={stableParts?.expandThreshold}
             >
-              <MarkdownPreMermaid
-                content={content}
-                complete={fenceComplete}
-                language={language}
-                theme={theme}
-                onDownloadMermaid={stableParts?.onDownloadMermaid}
-                onPreviewMermaid={stableParts?.onPreviewMermaid}
-                codeBlockActions={stableParts?.codeBlockActions}
-                requestId={config?.requestId}
-                onCodeBlockAction={stableParts?.onCodeBlockAction}
-                expandThreshold={stableParts?.expandThreshold}
-              >
-                {preChildren}
-              </MarkdownPreMermaid>
-            </Suspense>
+              {preChildren}
+            </MarkdownPreMermaid>
           );
         }
 
         if (language === "cards") {
           return <MarkdownCards content={content ?? ""} />;
+        }
+
+        if (language === "widget" || language === "generative-ui" || language === "html-preview") {
+          const widgetComplete =
+            completeRef.current ||
+            Boolean(content !== undefined && closedWidgetBlocksRef.current?.has(content.replace(/\n$/, "")));
+          if (widgetComplete && content?.trim()) {
+            return <MarkdownWidget html={content} theme={theme} inline />;
+          }
+          return (
+            <div className="md-widget__pending" aria-busy="true">
+              Rendering interactive preview…
+            </div>
+          );
         }
 
         if (language === "latex") {
@@ -724,6 +517,7 @@ function MarkdownContent({
       }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
         children?: ReactNode;
       }) => {
+        const isHashAnchor = Boolean(href && href.startsWith("#"));
         const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
           const onLinkClick = stableParts?.onLinkClick;
           if (onLinkClick) {
@@ -737,6 +531,25 @@ function MarkdownContent({
             ) {
               e.preventDefault();
               e.stopPropagation();
+              return;
+            }
+          }
+          if (isHashAnchor && href) {
+            let targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch {
+              // keep raw hash fragment if malformed
+            }
+            const container = rootRef.current;
+            const target = container
+              ? Array.from(container.querySelectorAll<HTMLElement>("[id]")).find(
+                  (el) => el.id === targetId || el.id === `user-content-${targetId}`,
+                )
+              : null;
+            if (target) {
+              e.preventDefault();
+              target.scrollIntoView({ behavior: "smooth", block: "start" });
             }
           }
         };
@@ -745,14 +558,27 @@ function MarkdownContent({
             href={href}
             title={title}
             onClick={handleClick}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...(isHashAnchor ? {} : { target: "_blank", rel: "noopener noreferrer" })}
             {...aProps}
           >
             {aChildren}
           </a>
         );
       },
+      "agent-embed": ({
+        src,
+        title,
+      }: {
+        src?: string;
+        title?: string;
+      }) => (
+        <MarkdownEmbedFrame
+          src={src}
+          title={title}
+          theme={theme}
+          resolveArtifactHtml={stableParts?.resolveArtifactHtml}
+        />
+      ),
       ...(stableParts?.imageUrlResolver || stableParts?.imageUrlResolverAsync
         ? {
             img: ({
@@ -779,26 +605,26 @@ function MarkdownContent({
       stableParts?.onLinkClick,
       stableParts?.onDownloadMermaid,
       stableParts?.onPreviewMermaid,
+      stableParts?.resolveArtifactHtml,
       stableParts?.expandThreshold,
-      complete,
-      closedMermaidBlocks,
       theme,
     ],
   );
 
-  const themeClass =
-    markdownTheme === "loose" || markdownTheme === "reasoning"
+  const themeClass = documentMode
+    ? "markdown-body markdown-body--document"
+    : markdownTheme === "loose" || markdownTheme === "reasoning"
       ? "markdown-body md-font-size-fixed"
       : "markdown-body";
 
   const streamingBlocks = useMemo(() => {
-    if (complete || preprocessed.length <= 1200) return null;
+    if (complete || documentMode) return null;
     const parts = splitStreamingMarkdownBlocks(preprocessed);
     return parts.length > 1 ? parts : null;
-  }, [complete, preprocessed]);
+  }, [complete, documentMode, preprocessed]);
 
   return (
-    <div className={themeClass} data-md-theme={markdownTheme}>
+    <div ref={rootRef} className={themeClass} data-md-theme={markdownTheme}>
       <MarkdownErrorBoundary
         fallbackText={preprocessed}
         remarkPlugins={remarkPlugins as unknown[]}
@@ -834,14 +660,11 @@ function MarkdownContent({
   );
 }
 
-export async function preloadMarkdownRuntime(): Promise<void> {
-  await loadMarkdownRuntime();
-}
-
 export const Markdown = memo(MarkdownInner, (prev, next) => {
   return (
     prev.children === next.children &&
     prev.complete === next.complete &&
+    prev.documentMode === next.documentMode &&
     prev.theme === next.theme &&
     prev.config === next.config &&
     prev.markdownTheme === next.markdownTheme

@@ -4,15 +4,21 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
+import { parsePatch } from "diff";
 import { Check, Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
 import { MonacoCodePreview, MonacoDiffView } from "@app/ui-workbench";
+import { MarkdownWidget } from "@app/ui-markdown";
 import {
+  isBrainArtifactPath,
   requestEditorInlineCompletion,
   runEditorInlineEdit,
   setEditorTelemetry,
   useAgentRuntimeConfig,
 } from "@app/ui-contract/pi-client";
-import { codeLanguage } from "@app/platform/files/file-kind";
+import { useSessionStore } from "@app/ui-state/session-store";
+import { codeLanguage, detectPreviewKind } from "@app/platform/files/file-kind";
+import { ArtifactPlanBar } from "./ArtifactPlanBar";
+import { MarkdownFilePreview } from "./MarkdownFilePreview";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
 
 interface WorkspaceEditorTabStripProps {
@@ -66,7 +72,7 @@ export function WorkspaceEditorTabStrip({
             tabIndex={0}
             aria-selected={active}
             className={"workspace-editor-tab" + (active ? " workspace-editor-tab--active" : "")}
-            title={tab.path}
+            title={tab.isBrainArtifact ? tab.title : tab.path}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") setActiveTab(tab.id);
@@ -102,29 +108,30 @@ export function WorkspaceEditorTabStrip({
   );
 }
 
-function DiffLinesView({ patch }: { patch: string }) {
-  if (!patch.trim()) {
-    return <div className="workspace-editor-pane__empty">No uncommitted diff lines found.</div>;
+function reconstructDiffPair(patch: string): { original: string; modified: string } | null {
+  if (!patch.trim()) return null;
+  try {
+    const parsed = parsePatch(patch);
+    const original: string[] = [];
+    const modified: string[] = [];
+    for (const file of parsed) {
+      for (const hunk of file.hunks) {
+        for (const line of hunk.lines) {
+          if (line.startsWith("-")) original.push(line.slice(1));
+          else if (line.startsWith("+")) modified.push(line.slice(1));
+          else {
+            const ctx = line.startsWith(" ") ? line.slice(1) : line;
+            original.push(ctx);
+            modified.push(ctx);
+          }
+        }
+      }
+    }
+    if (original.length === 0 && modified.length === 0) return null;
+    return { original: original.join("\n"), modified: modified.join("\n") };
+  } catch {
+    return null;
   }
-  const lines = patch.split(/\r?\n/);
-  return (
-    <pre className="workspace-diff-view">
-      {lines.map((line, i) => {
-        const cls = line.startsWith("+") && !line.startsWith("+++")
-          ? "workspace-diff-line workspace-diff-line--add"
-          : line.startsWith("-") && !line.startsWith("---")
-            ? "workspace-diff-line workspace-diff-line--del"
-            : line.startsWith("@@")
-              ? "workspace-diff-line workspace-diff-line--hunk"
-              : "workspace-diff-line";
-        return (
-          <div key={i} className={cls}>
-            {line || " "}
-          </div>
-        );
-      })}
-    </pre>
-  );
 }
 
 export function WorkspaceEditorPane({
@@ -139,11 +146,21 @@ export function WorkspaceEditorPane({
   onToast?: (msg: string) => void;
 }) {
   const runtimeCfg = useAgentRuntimeConfig();
+  const proposal = useSessionStore((s) => (s.sessionId ? s.planProposals[s.sessionId] : undefined));
   const updateContent = useWorkspaceTabsStore((s) => s.updateContent);
   const saveTab = useWorkspaceTabsStore((s) => s.saveTab);
   const setActiveTab = useWorkspaceTabsStore((s) => s.setActiveTab);
 
   const dirty = tab.kind === "file" && tab.content !== tab.savedContent;
+  const isMarkdownFile = tab.kind === "file" && detectPreviewKind(tab.path) === "markdown";
+  const isBrainDoc =
+    tab.kind === "file" &&
+    (Boolean(tab.isBrainArtifact) || isBrainArtifactPath(tab.path) || proposal?.planFilePath === tab.path);
+  const isBrainHtmlWidget = isBrainDoc && /\.(html?|svg)$/i.test(tab.path);
+  const docTheme =
+    typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark"
+      ? "dark"
+      : "light";
   const [inlineDiff, setInlineDiff] = useState<{
     original: string;
     modified: string;
@@ -180,74 +197,83 @@ export function WorkspaceEditorPane({
       data-inline-diffs={runtimeCfg.inlineDiffs ? "true" : "false"}
       data-themed-diff={runtimeCfg.themedDiffBackgrounds ? "true" : "false"}
     >
-      <div className="workspace-editor-pane__header">
-        <span className="workspace-editor-pane__path" title={tab.path}>
-          {tab.path}
-        </span>
-        <div className="workspace-editor-pane__actions">
-          {inlineDiff ? (
-            <>
-              <button
-                type="button"
-                className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
-                onClick={() => {
-                  updateContent(tab.id, inlineDiff.modified);
-                  setInlineDiff(null);
-                  onToast?.(`Applied inline edit (${inlineDiff.label})`);
-                }}
-                title="Apply inline AI diff"
-              >
-                <Check size={13} strokeWidth={1.75} aria-hidden="true" />
-                <span>Apply</span>
-              </button>
+      {isBrainDoc ? (
+        <ArtifactPlanBar
+          tab={tab}
+          cwd={cwd}
+          onClose={onClose}
+          onToast={onToast}
+        />
+      ) : (
+        <div className="workspace-editor-pane__header">
+          <span className="workspace-editor-pane__path" title={isMarkdownFile ? tab.title : tab.path}>
+            {isMarkdownFile ? tab.title : tab.path}
+          </span>
+          <div className="workspace-editor-pane__actions">
+            {inlineDiff ? (
+              <>
+                <button
+                  type="button"
+                  className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
+                  onClick={() => {
+                    updateContent(tab.id, inlineDiff.modified);
+                    setInlineDiff(null);
+                    onToast?.(`Applied inline edit (${inlineDiff.label})`);
+                  }}
+                  title="Apply inline AI diff"
+                >
+                  <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Apply</span>
+                </button>
+                <button
+                  type="button"
+                  className="workspace-editor-pane__btn"
+                  onClick={() => setInlineDiff(null)}
+                  title="Discard inline AI diff"
+                >
+                  <X size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Discard</span>
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 className="workspace-editor-pane__btn"
-                onClick={() => setInlineDiff(null)}
-                title="Discard inline AI diff"
+                disabled={inlineBusy}
+                onClick={() => handleAskAi()}
+                title="Send file reference to AI Chat"
               >
-                <X size={13} strokeWidth={1.75} aria-hidden="true" />
-                <span>Discard</span>
+                <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>{inlineBusy ? "Editing…" : "Ask AI"}</span>
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="workspace-editor-pane__btn"
-              disabled={inlineBusy}
-              onClick={() => handleAskAi()}
-              title="Send file reference to AI Chat"
-            >
-              <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span>{inlineBusy ? "Editing…" : "Ask AI"}</span>
-            </button>
-          )}
-          {tab.kind === "file" && !inlineDiff && (
-            <button
-              type="button"
-              className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
-              disabled={!dirty || tab.saving}
-              onClick={() => void handleSave()}
-              title="Save file (Ctrl+S)"
-            >
-              <Save size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span>{tab.saving ? "Saving…" : dirty ? "Save" : "Saved"}</span>
-            </button>
-          )}
-          {onClose && (
-            <button
-              type="button"
-              className="session-review-panel__close"
-              onClick={onClose}
-              aria-label={`Close ${tab.title}`}
-              title={`Close ${tab.title}`}
-              data-testid="workspace-editor-close"
-            >
-              <X size={14} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          )}
+            )}
+            {tab.kind === "file" && !isMarkdownFile && !inlineDiff && (
+              <button
+                type="button"
+                className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
+                disabled={!dirty || tab.saving}
+                onClick={() => void handleSave()}
+                title="Save file (Ctrl+S)"
+              >
+                <Save size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>{tab.saving ? "Saving…" : dirty ? "Save" : "Saved"}</span>
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                className="session-review-panel__close"
+                onClick={onClose}
+                aria-label={`Close ${tab.title}`}
+                title={`Close ${tab.title}`}
+                data-testid="workspace-editor-close"
+              >
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {tab.error ? (
         <div className="workspace-editor-pane__error">{tab.error}</div>
@@ -264,9 +290,22 @@ export function WorkspaceEditorPane({
               className="workspace-editor-pane__monaco"
             />
           </div>
-        ) : (
-          <DiffLinesView patch={tab.patch ?? ""} />
-        )
+        ) : (() => {
+          const pair = reconstructDiffPair(tab.patch ?? "");
+          return pair ? (
+            <div className="workspace-editor-pane__editor">
+              <MonacoDiffView
+                original={pair.original}
+                modified={pair.modified}
+                filename={tab.path}
+                language={codeLanguage(tab.path)}
+                className="workspace-editor-pane__monaco"
+              />
+            </div>
+          ) : (
+            <div className="workspace-editor-pane__empty">No uncommitted diff lines found.</div>
+          );
+        })()
       ) : inlineDiff ? (
         <div className="workspace-editor-pane__editor">
           <MonacoDiffView
@@ -277,6 +316,17 @@ export function WorkspaceEditorPane({
             className="workspace-editor-pane__monaco"
           />
         </div>
+      ) : isBrainHtmlWidget ? (
+        <div className="workspace-markdown-preview" data-testid="workspace-widget-preview">
+          <MarkdownWidget html={tab.content} title={tab.title} theme={docTheme} inline={false} />
+        </div>
+      ) : isMarkdownFile ? (
+        <MarkdownFilePreview
+          path={tab.path}
+          content={tab.content}
+          cwd={cwd}
+          onToast={onToast}
+        />
       ) : (
         <div className="workspace-editor-pane__editor">
           <MonacoCodePreview
@@ -285,6 +335,8 @@ export function WorkspaceEditorPane({
             filename={tab.path}
             readOnly={false}
             initialLine={tab.line}
+            initialEndLine={tab.endLine}
+            selectionNonce={tab.selectionNonce}
             className="workspace-editor-pane__monaco"
             onChange={(next) => updateContent(tab.id, next)}
             onSave={() => void handleSave()}

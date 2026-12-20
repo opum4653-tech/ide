@@ -7,6 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { parse as parseShellQuotes } from "shell-quote";
 import { parseWithTreeSitterGrammar } from "../../context/codebaseIndexer";
 import { isWithinRoot } from "../fs/paths";
 import { resolveToolPath } from "../fs/paths";
@@ -57,58 +58,15 @@ const CONFIRM_PATTERNS: ReadonlyArray<{ re: RegExp; reason: string }> = [
 ];
 
 function tokenizeShellCommand(input: string): string[] {
+  const parsed = parseShellQuotes(input);
   const tokens: string[] = [];
-  let current = "";
-  let quote: "'" | '"' | "`" | null = null;
-  let escaped = false;
-
-  const flush = () => {
-    if (current.length > 0) {
-      tokens.push(current);
-      current = "";
+  for (const entry of parsed) {
+    if (typeof entry === "string") {
+      tokens.push(entry);
+    } else if (entry && typeof entry === "object" && "op" in entry && typeof entry.op === "string") {
+      tokens.push(entry.op);
     }
-  };
-
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i]!;
-    if (escaped) {
-      current += ch;
-      escaped = false;
-      continue;
-    }
-    if (ch === "\\" && quote !== "'") {
-      escaped = true;
-      continue;
-    }
-    if (quote) {
-      if (ch === quote) {
-        quote = null;
-      } else {
-        current += ch;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === "`") {
-      quote = ch;
-      continue;
-    }
-    if (/\s/.test(ch)) {
-      flush();
-      continue;
-    }
-    if (ch === ";" || ch === "|" || ch === "&") {
-      flush();
-      if ((ch === "|" || ch === "&") && input[i + 1] === ch) {
-        tokens.push(ch + ch);
-        i++;
-      } else {
-        tokens.push(ch);
-      }
-      continue;
-    }
-    current += ch;
   }
-  flush();
   return tokens;
 }
 
@@ -340,6 +298,132 @@ export function mapShellAstToSecurityRisk(
   return { risk: "low" };
 }
 
+const PURE_READONLY_SHELL_VERBS = new Set([
+  "cd",
+  "set-location",
+  "sl",
+  "push-location",
+  "pushd",
+  "popd",
+  "get-location",
+  "pwd",
+  "get-childitem",
+  "gci",
+  "dir",
+  "ls",
+  "tree",
+  "find",
+  "select-string",
+  "sls",
+  "grep",
+  "rg",
+  "egrep",
+  "fgrep",
+  "get-content",
+  "gc",
+  "type",
+  "cat",
+  "head",
+  "tail",
+  "get-item",
+  "gi",
+  "test-path",
+  "where-object",
+  "where",
+  "?",
+  "select-object",
+  "select",
+  "foreach-object",
+  "foreach",
+  "%",
+  "sort-object",
+  "sort",
+  "measure-object",
+  "measure",
+  "format-table",
+  "ft",
+  "format-list",
+  "fl",
+  "write-output",
+  "echo",
+]);
+
+const PURE_EXPLORATION_TARGET_VERBS = new Set([
+  "get-childitem",
+  "gci",
+  "dir",
+  "ls",
+  "tree",
+  "find",
+  "select-string",
+  "sls",
+  "grep",
+  "rg",
+  "egrep",
+  "fgrep",
+  "get-content",
+  "gc",
+  "cat",
+  "head",
+  "tail",
+  "type",
+]);
+
+/**
+ * Intercepts pure filesystem listing, grep, or file-reading commands inside bash/powershell
+ * (which spawn slow subshells and serialize on terminal locks) and redirects them to
+ * instant in-process indexed tools (`find`, `grep`, `read`, `readBatch`, `searchSubagent`).
+ */
+export function detectPureReadOnlyShellAntiPattern(command: string): string | null {
+  const trimmed = command.trim();
+  if (!trimmed) return null;
+  // Strip quoted literal contents before scanning for redirection operators (`>`) or CLI names,
+  // so regex patterns like `'foo=>bar'` inside `Select-String` do not evade the read-only guard.
+  const unquoted = trimmed.replace(/'[^']*'|"[^"]*"/g, '""');
+  // Never interfere if the command contains file redirects, mutating cmdlets, external CLIs/runtimes, or control flow
+  if (/[>]|out-file|set-content|add-content|\bif\s*\(|\b(?:git|node|python|php|npm|pnpm|yarn|bun|tsc|vitest|playwright|cargo|go|curl|wget|iwr|invoke-webrequest|iex|invoke-expression)\b/i.test(unquoted)) {
+    return null;
+  }
+  let normalizedNoBraceBodies = trimmed;
+  for (let pass = 0; pass < 6; pass++) {
+    const collapsed = normalizedNoBraceBodies.replace(/\{[^{}]*\}/g, " ");
+    if (collapsed === normalizedNoBraceBodies) break;
+    normalizedNoBraceBodies = collapsed;
+  }
+  const segments = normalizedNoBraceBodies
+    .split(/(?:;|&&|\|\||\||\r?\n)+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (segments.length === 0) return null;
+
+  let sawExplorationTarget = false;
+  for (const seg of segments) {
+    const cleaned = seg.replace(/^[({\s]+/, "").trim();
+    if (!cleaned) continue;
+    // Skip pure string markers or literal variable assignments ($f="foo.js"), but still inspect command-valued assignments ($t=Get-Content ...)
+    const assignMatch = cleaned.match(/^\$[A-Za-z_]\w*\s*=\s*(.+)$/);
+    let candidate = cleaned;
+    if (assignMatch) {
+      const rhs = assignMatch[1]!.trim();
+      if (/^(?:["'][^"']*["'](?:\s*,\s*["'][^"']*["'])*|@\([^)]*\)|-?\d+(?:\.\d+)?|\$(?:true|false|null))$/i.test(rhs)) {
+        continue;
+      }
+      candidate = rhs.replace(/^\$\(\s*/, "").trim();
+    } else if (/^["'][^"']*["']$/.test(cleaned)) {
+      continue;
+    }
+    const head = candidate.split(/[\s(]+/)[0]?.toLowerCase().replace(/^.*[\\/]/, "") ?? "";
+    if (!head || !PURE_READONLY_SHELL_VERBS.has(head)) {
+      return null;
+    }
+    if (PURE_EXPLORATION_TARGET_VERBS.has(head)) {
+      sawExplorationTarget = true;
+    }
+  }
+  if (!sawExplorationTarget) return null;
+  return "Slow shell filesystem scan blocked: use instant in-process parallel tools (`find`, `grep`, `readBatch`, `read`, `ls`, `fsTree`, `workspace_repomap`, `searchSubagent`) instead of spawning a shell for directory listing, search, or reading files.";
+}
+
 export function registerShellAstGuard(pi: ExtensionAPI, baseCwd: string): void {
   pi.on("tool_call", async (event, ctx) => {
     if (!SHELL_TOOL_NAMES.has(event.toolName)) return undefined;
@@ -353,6 +437,13 @@ export function registerShellAstGuard(pi: ExtensionAPI, baseCwd: string): void {
       return {
         block: true,
         reason: `PolicyRail AST Security Guard blocked command:\n- ${verdict.reasons.join("\n- ")}`,
+      };
+    }
+    const readOnlyRedirect = detectPureReadOnlyShellAntiPattern(rawCmd);
+    if (readOnlyRedirect) {
+      return {
+        block: true,
+        reason: readOnlyRedirect,
       };
     }
     return undefined;

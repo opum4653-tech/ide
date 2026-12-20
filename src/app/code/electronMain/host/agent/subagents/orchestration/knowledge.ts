@@ -10,7 +10,7 @@ import os from "node:os";
 import { basename, join, relative } from "node:path";
 import { product } from "@app/product";
 import { getUnifiedSearchEngine } from "../../search/searchEngine";
-import { resolveToolPath } from "../../tools/fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "../../tools/fs/paths";
 import { registerGuardedTool } from "../../tools/toolSafety";
 
 export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void {
@@ -27,11 +27,12 @@ export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["query"],
     },
-    execute: async (_id, params, signal) => {
+    execute: async (_id, params, signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const query = String(params.query ?? "").trim();
       const limit = Math.max(1, Math.min(50, Number(params.limit ?? 20)));
       const res = await getUnifiedSearchEngine().searchBrain({
-        cwd: baseCwd,
+        cwd: activeCwd,
         query,
         maxResults: limit,
         verifyOnDisk: false,
@@ -70,9 +71,10 @@ export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["packageName"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const pkgName = String(params.packageName ?? "").trim();
-      const pkgDir = join(baseCwd, "node_modules", pkgName);
+      const pkgDir = join(activeCwd, "node_modules", pkgName);
       if (!existsSync(pkgDir)) {
         throw new Error(`Package not found in node_modules: ${pkgName}`);
       }
@@ -101,7 +103,7 @@ export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void 
               .map((x) => `${x.i}: ${x.l.trim()}`)
           : lines.slice(0, 40);
         if (hits.length > 0) {
-          snippets.push({ file: relative(baseCwd, file), lines: hits });
+          snippets.push({ file: relative(activeCwd, file), lines: hits });
         }
       }
       return {
@@ -122,9 +124,10 @@ export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void 
         name: { type: "string", description: "Optional skill folder name to read; omit to list all skills" },
       },
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const roots = [
-        join(baseCwd, ".agents", "skills"),
+        join(activeCwd, ".agents", "skills"),
         join(os.homedir(), ".gemini", "config", "skills"),
         join(os.homedir(), product.dataFolderName, "skills"),
       ];
@@ -136,7 +139,7 @@ export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void 
           if (!e.isDirectory()) continue;
           const skillMd = join(root, e.name, "SKILL.md");
           if (existsSync(skillMd)) {
-            skills.push({ name: e.name, path: skillMd, scope: root.startsWith(baseCwd) ? "workspace" : "user" });
+            skills.push({ name: e.name, path: skillMd, scope: root.startsWith(activeCwd) ? "workspace" : "user" });
           }
         }
       }
@@ -167,9 +170,9 @@ export function registerKnowledgeTools(pi: ExtensionAPI, baseCwd: string): void 
       },
       required: ["name", "description", "instructions"],
     },
-    execute: async (_id, params) => {
+    execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const cleanName = basename(String(params.name)).replace(/[^a-zA-Z0-9]/g, "") || "customSkill";
-      const skillDir = resolveToolPath(baseCwd, join(".agents", "skills", cleanName));
+      const skillDir = resolveToolPath(resolveActiveCwd(baseCwd, ctx), join(".agents", "skills", cleanName));
       await mkdir(skillDir, { recursive: true });
       const file = join(skillDir, "SKILL.md");
       const content = [

@@ -149,6 +149,27 @@ vi.mock("@app/ui-contract/pi-client", () => {
   return {
     agentRuntimeConfigGet: vi.fn(async () => defaultRuntimeCfg),
     agentRuntimeConfigUpdate: vi.fn(async (patch: Record<string, unknown>) => ({ ...defaultRuntimeCfg, ...patch })),
+    agentSlotList: vi.fn(async () => [
+      {
+        id: "builtin",
+        name: "Built-in Coding Agent",
+        version: "1.0.0",
+        kind: "builtin",
+        capabilities: { streaming: true, tools: true, subagents: true, reasoning: true },
+      },
+    ]),
+    agentSlotSelect: vi.fn(async (providerId: string | null) => ({
+      activeProviderId: providerId,
+      activeDescriptor: null,
+      status: providerId ? "ready" : "disabled",
+      availableProviders: [],
+    })),
+    agentSlotSnapshot: vi.fn(async () => ({
+      activeProviderId: "builtin",
+      activeDescriptor: null,
+      status: "ready",
+      availableProviders: [],
+    })),
     agentsDefaultsGet: vi.fn(async () => ({ defaultModel: "", defaultPermission: "", defaultThinkingLevel: "medium" })),
     agentsDefaultsSave: vi.fn(async () => undefined),
     agentsList: vi.fn(async () => []),

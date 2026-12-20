@@ -10,10 +10,11 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { slotManager } from "../agentSlot/slotManager";
 import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/pi/piResources";
 import type { AppSubagentsConfig } from "../host/pi/piResources";
 import { dispatchMainNotifications } from "../window/notifications";
-import { piHome } from "../host/agent/mainAgent/core/hostPaths";
+import { defaultAgentWorkspaceDir, piHome } from "../host/agent/mainAgent/core/hostPaths";
 import { casdoorAuth } from "../casdoor/casdoorAuth";
 import {
 	absolutePath,
@@ -58,17 +59,29 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 	};
 	const currentWindow = () => getWindow();
 
+	const resolvePassiveCwd = (): string => {
+		const slotCwd = slotManager.getActiveCwd();
+		if (typeof slotCwd === "string" && slotCwd.trim()) return slotCwd;
+		if (slotManager.hasBuiltinActive()) {
+			try {
+				const hostCwd = agentHost.getCwd();
+				if (typeof hostCwd === "string" && hostCwd.trim()) return hostCwd;
+			} catch {
+				// Fallback before host finishes initialization
+			}
+		}
+		return defaultAgentWorkspaceDir();
+	};
 	const resolveOptionalSafeCwd = (input: RecordValue): string | null => {
 		const explicitCwd = typeof input.cwd === "string" && input.cwd.trim() ? absolutePath(input.cwd, "cwd") : undefined;
 		if (explicitCwd) return explicitCwd;
-		const hostCwd = agentHost.getCwd();
-		return typeof hostCwd === "string" && hostCwd.trim() ? hostCwd : null;
+		const passive = resolvePassiveCwd();
+		return passive && passive.trim() ? passive : null;
 	};
 
 	const resolveWriteRoot = async (candidate: unknown): Promise<string> => {
-		await ensureAgentHost();
 		const root = resolve(writeAllowedRoot(absolutePath(candidate, "workspaceRoot")));
-		const allowed = new Set<string>([resolve(agentHost.getCwd())]);
+		const allowed = new Set<string>([resolve(resolvePassiveCwd())]);
 		for (const source of await readStorageSources()) {
 			if (typeof source === "string" && source.trim()) allowed.add(resolve(source));
 		}
@@ -148,6 +161,19 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 				return;
 			}
 			win.webContents.reloadIgnoringCache();
+			return true;
+		});
+		wrapIpcHandler("window:edit", (_e, action: unknown) => {
+			const win = currentWindow();
+			if (!win || win.isDestroyed()) return false;
+			const kind = typeof action === "string" ? action : "";
+			if (kind === "undo") win.webContents.undo();
+			else if (kind === "redo") win.webContents.redo();
+			else if (kind === "cut") win.webContents.cut();
+			else if (kind === "copy") win.webContents.copy();
+			else if (kind === "paste") win.webContents.paste();
+			else if (kind === "selectAll") win.webContents.selectAll();
+			else return false;
 			return true;
 		});
 		wrapIpcHandler("debug:info", () => {
@@ -272,19 +298,16 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			return shellFsHandlers.openPath(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:reveal", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
 			const input = recordValue(args, "reveal payload");
 			return shellFsHandlers.reveal(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:stat", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
 			const input = recordValue(args, "stat payload");
 			return shellFsHandlers.stat(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:read-text", async (_e, args: { path: string; cwd?: string; maxBytes?: number }) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
 			const input = recordValue(args, "read text payload");
 			const pathValue = requiredString(input.path, "path");
@@ -309,7 +332,6 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			return shellFsHandlers.readTextFile(pathValue, cwd, maxBytes);
 		});
 		wrapIpcHandler("shellfs:read-file-base64", async (_e, args: { path: string; cwd?: string; maxBytes?: number }) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
 			const input = recordValue(args, "read file payload");
 			const cwd = resolveOptionalSafeCwd(input);
@@ -372,23 +394,20 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			return shellFsHandlers.makeDirectory(requiredString(input.path, "path"), await resolveWriteRoot(input.workspaceRoot));
 		});
 		wrapIpcHandler("shellfs:list-dir", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
 			const input = recordValue(args, "list directory payload");
-			return shellFsHandlers.listDir(requiredString(input.path, "path"), resolvedCwd(input, () => agentHost.getCwd()), optionalFiniteInteger(input.maxEntries, "maxEntries", 2000, 1, 10000));
+			return shellFsHandlers.listDir(requiredString(input.path, "path"), resolvedCwd(input, resolvePassiveCwd), optionalFiniteInteger(input.maxEntries, "maxEntries", 2000, 1, 10000));
 		});
 		wrapIpcHandler("shellfs:browse-directory", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
-			if (typeof args === "string") return shellFsHandlers.browseDirectory(requiredString(args, "path"), agentHost.getCwd());
+			if (typeof args === "string") return shellFsHandlers.browseDirectory(requiredString(args, "path"), resolvePassiveCwd());
 			const input = recordValue(args, "browse directory payload");
-			return shellFsHandlers.browseDirectory(requiredString(input.path, "path"), resolvedCwd(input, () => agentHost.getCwd()));
+			return shellFsHandlers.browseDirectory(requiredString(input.path, "path"), resolvedCwd(input, resolvePassiveCwd));
 		});
 		wrapIpcHandler("list_dir", async (_e, args: unknown) => {
-			await ensureAgentHost();
 			const { shellFsHandlers } = await import("@app/fs-fs-local");
 			const input = recordValue(args, "list directory payload");
-			return shellFsHandlers.listDir(requiredString(input.path, "path"), resolvedCwd(input, () => agentHost.getCwd()), optionalFiniteInteger(input.maxEntries, "maxEntries", 2000, 1, 10000));
+			return shellFsHandlers.listDir(requiredString(input.path, "path"), resolvedCwd(input, resolvePassiveCwd), optionalFiniteInteger(input.maxEntries, "maxEntries", 2000, 1, 10000));
 		});
 		wrapIpcHandler("open_url", async (_e, args: { url: string } | string) => {
 			const url = httpUrl(typeof args === "string" ? args : recordValue(args, "open URL payload").url, "url");
@@ -462,25 +481,21 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("permission:list", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			await ensureAgentHost();
 			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return permissionHandlers.readRules();
 		});
 		wrapIpcHandler("permission:save", async (_e, rules: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			await ensureAgentHost();
 			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return permissionHandlers.writeRules(permissionRules(rules) as never);
 		});
 		wrapIpcHandler("permission:mode-get", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			await ensureAgentHost();
 			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return fromPiPermissionMode(await permissionHandlers.readMode());
 		});
 		wrapIpcHandler("permission:mode-set", async (_e, mode: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			await ensureAgentHost();
 			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
 			return permissionHandlers.writeMode(toPiPermissionMode(publicPermissionMode(mode)));
 		});

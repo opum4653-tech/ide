@@ -12,6 +12,7 @@ import {
   type AppMemoryScope,
 } from "@app/ui-contract/memory-client";
 import { useLocale } from "@app/ui-locale/client";
+import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 
 export interface MemoryPanelProps {
    
@@ -34,6 +35,7 @@ export function MemoryPanel({ cwd, onToast, invoke }: MemoryPanelProps) {
   const [draftBody, setDraftBody] = useState("");
   const [draftScope, setDraftScope] = useState<AppMemoryScope>("user");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const memoryVersion = useLiveStatusStore((s) => s.memoryVersion);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -49,7 +51,7 @@ export function MemoryPanel({ cwd, onToast, invoke }: MemoryPanelProps) {
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, memoryVersion]);
 
   const visible = useMemo(
     () => (scope === "all" ? entries : entries.filter((entry) => entry.scope === scope)),
