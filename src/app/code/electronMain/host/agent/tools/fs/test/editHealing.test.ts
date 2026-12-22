@@ -45,4 +45,15 @@ describe("editHealing (OpenHands indentation-tolerant fallback)", () => {
     expect(res.ambiguous).toBe(true);
     expect(res.occurrences).toBe(2);
   });
+
+  it("heals edit blocks copied from numbered readBatch output (1| text)", () => {
+    const content = ["function greet(name) {", "  const hello = 1;", "  return hello;", "}"].join("\n");
+    const oldBlock = ["2| function greet(name) {", "3|   const hello = 1;", "4|   return hello;"].join("\n");
+    const newBlock = ["2| function greet(name) {", "3|   const hello = 2;", "4|   return hello;"].join("\n");
+
+    const res = applyHealedReplace(content, oldBlock, newBlock);
+    expect(res.matched).toBe(true);
+    expect(res.strategy).toBe("lineAnchors");
+    expect(res.updatedContent).toContain("const hello = 2;");
+  });
 });

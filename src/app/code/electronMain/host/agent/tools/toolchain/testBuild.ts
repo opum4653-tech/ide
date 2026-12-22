@@ -257,7 +257,7 @@ export function registerTestAndBuildTools(pi: ExtensionAPI, baseCwd: string): vo
     },
     execute: async (_id, params, signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const target = String(params.target).trim();
+      const target = resolveToolPath(activeCwd, String(params.target).trim());
       const cmd = existsSync(join(activeCwd, "node_modules/eslint/bin/eslint.js")) ? "node" : "npx";
       const args =
         cmd === "node"

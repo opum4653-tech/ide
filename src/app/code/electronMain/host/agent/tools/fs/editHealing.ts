@@ -9,7 +9,7 @@
  * over-escaping without risking ambiguous multi-match corruptions.
  */
 
-export type MatchStrategy = "exact" | "eol" | "trimmedLines" | "unescaped" | "indentAdjusted";
+export type MatchStrategy = "exact" | "eol" | "trimmedLines" | "unescaped" | "indentAdjusted" | "lineAnchors";
 
 export interface HealedReplacementResult {
   matched: boolean;
@@ -179,6 +179,34 @@ function tryIndentAdjustedMatch(
   };
 }
 
+/**
+ * Strips sequential `N| ` / `L10| ` / `N: ` line prefixes copied from numbered read output
+ * (such as `readBatch`) when every non-empty line carries a strictly sequential anchor.
+ */
+function stripSequentialLineAnchors(text: string): { text: string; stripped: boolean } {
+  const lines = text.split(/\r?\n/);
+  if (lines.length === 0) return { text, stripped: false };
+  const anchorPrefix = /^\s*(?:L)?(\d+)(?:\||:)\s?(.*)$/;
+  let previous: number | null = null;
+  let anchored = 0;
+  const strippedLines: string[] = [];
+  for (const line of lines) {
+    if (!line.trim()) {
+      strippedLines.push("");
+      continue;
+    }
+    const match = anchorPrefix.exec(line);
+    if (!match) return { text, stripped: false };
+    const lineNumber = Number(match[1]);
+    if (previous !== null && lineNumber !== previous + 1) return { text, stripped: false };
+    previous = lineNumber;
+    anchored += 1;
+    strippedLines.push(match[2] ?? "");
+  }
+  if (anchored === 0) return { text, stripped: false };
+  return { text: strippedLines.join("\n"), stripped: true };
+}
+
 export function applyHealedReplace(
   currentContent: string,
   oldString: string,
@@ -254,6 +282,21 @@ export function applyHealedReplace(
     }
     if (unescapedCount > targetCount) {
       return { matched: false, ambiguous: true, occurrences: unescapedCount };
+    }
+  }
+
+  // 6. Numbered read output (`readBatch` `1| text` / `L10| text`) copied into oldText/newText
+  const anchoredOld = stripSequentialLineAnchors(oldString);
+  if (anchoredOld.stripped && anchoredOld.text.length < oldString.length) {
+    const anchoredNew = stripSequentialLineAnchors(newString);
+    const retried = applyHealedReplace(
+      currentContent,
+      anchoredOld.text,
+      anchoredNew.stripped ? anchoredNew.text : newString,
+      expectedReplacements,
+    );
+    if (retried.matched) {
+      return { ...retried, strategy: "lineAnchors" };
     }
   }
 

@@ -182,7 +182,10 @@ describe("Wave A: Safety, Filesystem, Archives, and AST tools", () => {
       "astReplaceSymbolBody",
       "astTypecheck",
       "codeFormat",
+      "lspDefinition",
       "lspDiagnostics",
+      "lspReferences",
+      "lspRename",
       "workspaceSymbols",
     ]);
 

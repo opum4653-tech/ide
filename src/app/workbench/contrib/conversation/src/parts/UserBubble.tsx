@@ -8,6 +8,7 @@ import Copy from "lucide-react/dist/esm/icons/copy";
 import Check from "lucide-react/dist/esm/icons/check";
 import Clock3 from "lucide-react/dist/esm/icons/clock-3";
 import Undo2 from "lucide-react/dist/esm/icons/undo-2";
+import Square from "lucide-react/dist/esm/icons/square";
 import { Composer, type ComposerProps } from "../components/Composer";
 import { FilePreview } from "@app/ui-workbench";
 import type { ChatMessage } from "@app/ui-state/session-store";
@@ -36,6 +37,8 @@ export function UserBubble({
   editComposerProps,
   rewindPromptIndex,
   onRewindTo,
+  showStop,
+  onCancel,
 }: {
   message: ChatMessage;
   userDisplayedText: string;
@@ -49,6 +52,8 @@ export function UserBubble({
   editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
   rewindPromptIndex?: number;
   onRewindTo?: (promptIndex: number) => Promise<void> | void;
+  showStop?: boolean;
+  onCancel?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [editNonce, setEditNonce] = useState(0);
@@ -170,6 +175,18 @@ export function UserBubble({
                   {userDisplayedText}
                 </span>
               </div>
+            )}
+            {showStop && onCancel && (
+              <button
+                type="button"
+                className="msg__user-stop"
+                onClick={onCancel}
+                title="Stop generating"
+                aria-label="Stop generating"
+                data-testid="user-bubble-stop-btn"
+              >
+                <Square size={10} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
+              </button>
             )}
             {typeof rewindPromptIndex === "number" && onRewindTo && (
               <button

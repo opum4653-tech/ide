@@ -516,6 +516,7 @@ export interface AgentDefaults {
   budgetAutoDowngrade?: boolean;
   defaultPermission: string;
   rememberToolApprovals?: boolean;
+  outputStyle?: string;
 }
 
 export interface PluginEntry {

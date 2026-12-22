@@ -110,6 +110,8 @@ const allowedInvokeChannels = new Set([
   "repomap:summary", "repomap:symbols", "repomap:impact",
   "checkpoint:create", "checkpoint:list", "checkpoint:restore",
   "commands:list-custom", "commands:save-custom", "commands:delete-custom",
+  "outputStyles:list", "outputStyles:set", "statusLine:get", "statusLine:set", "statusLine:update",
+  "sessionBackground:list", "sessionBackground:detach", "sessionBackground:read", "sessionBackground:remove",
   "teams:create", "teams:delete", "teams:status",
    
   "inspiration_generate",
@@ -187,6 +189,7 @@ const allowedEventChannels = new Set([
   "app://defaults-changed",
   "app://providers-changed",
   "app://workspaces-changed",
+  "app://background-sessions-changed",
   "app://agent-slot-event",
   "workspace://fs-changed",
   "workspace://git-changed",

@@ -19,6 +19,7 @@ import {
 import type { AppPiExtensionSpec } from "@app/plugin-host";
 import { createPiHooksExtension, type HookRuntimeConfig, type HookShellRunner } from "../../core/agentHooks";
 import { createPiPlanModeExtension } from "../../pi/piPlanMode";
+import { createPiOutputStyleExtension } from "../../pi/piOutputStyle";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { HookPermissionRequest } from "../../core/agentHooks";
 import { getNeedsReviewGate } from "../permissions/needsReviewSingleton";
@@ -188,6 +189,15 @@ export function configurePiExtensions(
       hidden: true as const,
     };
 
+  const outputStyleExtension =
+    state.piExtensionFactories.find((extension) => extension.name === "app-pi-output-style") ?? {
+      name: "app-pi-output-style",
+      factory: createPiOutputStyleExtension({
+        resolveCwd: () => resolve(state?.cwd ?? defaultAgentWorkspaceDir()),
+      }),
+      hidden: true as const,
+    };
+
   const hooksExtension =
     state.piExtensionFactories.find((extension) => extension.name === "app-pi-hooks") ?? {
       name: "app-pi-hooks",
@@ -294,6 +304,7 @@ export function configurePiExtensions(
   const builtIns: Array<{ name: string; factory: ExtensionFactory; hidden: true }> = [
     toolExtension,
     planExtension,
+    outputStyleExtension,
     hooksExtension,
   ];
   if (applyPatchExtension) builtIns.push(applyPatchExtension);

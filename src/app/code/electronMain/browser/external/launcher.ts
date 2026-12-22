@@ -6,8 +6,37 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { shell } from "electron";
 import type { ExternalBrowserTarget } from "../settings";
+
+function openExternalWithOs(url: string): void {
+  if (process.platform === "win32") {
+    const child = spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" });
+    child.unref();
+    return;
+  }
+  if (process.platform === "darwin") {
+    const child = spawn("open", [url], { detached: true, stdio: "ignore" });
+    child.unref();
+    return;
+  }
+  const child = spawn("xdg-open", [url], { detached: true, stdio: "ignore" });
+  child.unref();
+}
+
+function openPathWithOs(folder: string): void {
+  if (process.platform === "win32") {
+    const child = spawn("explorer", [folder], { detached: true, stdio: "ignore" });
+    child.unref();
+    return;
+  }
+  if (process.platform === "darwin") {
+    const child = spawn("open", [folder], { detached: true, stdio: "ignore" });
+    child.unref();
+    return;
+  }
+  const child = spawn("xdg-open", [folder], { detached: true, stdio: "ignore" });
+  child.unref();
+}
 
 export function isHttpUrl(raw: string): boolean {
   return /^https?:\/\//i.test(String(raw ?? "").trim());
@@ -89,7 +118,7 @@ export async function launchExternalBrowser(
     throw new Error("The external browser only opens http:// and https:// URLs.");
   }
   if (target === "default") {
-    await shell.openExternal(clean);
+    openExternalWithOs(clean);
     return { ok: true, target, usedDefault: true };
   }
   const executable = resolveBrowserExecutable(target, customPath);
@@ -97,7 +126,7 @@ export async function launchExternalBrowser(
     if (target === "custom") {
       throw new Error(`External browser path not found: ${customPath || "(empty)"}. Set a valid browser executable in Browser settings.`);
     }
-    await shell.openExternal(clean);
+    openExternalWithOs(clean);
     return { ok: true, target, usedDefault: true };
   }
   spawnDetached(executable, [clean]);
@@ -125,5 +154,5 @@ export async function launchExtensionsPage(
 }
 
 export async function revealExtensionFolder(folder: string): Promise<void> {
-  await shell.openPath(folder);
+  openPathWithOs(folder);
 }

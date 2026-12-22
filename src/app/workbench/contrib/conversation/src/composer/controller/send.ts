@@ -14,7 +14,13 @@ import {
   runPluginCommand,
   type PluginCommandPayload,
 } from "@app/ui-workbench";
-import { askSideQuestion, piSetPermissionMode } from "@app/ui-contract/pi-client";
+import {
+  askSideQuestion,
+  piBackgroundDetach,
+  piBackgroundList,
+  piBackgroundRead,
+  piSetPermissionMode,
+} from "@app/ui-contract/pi-client";
 import { useSessionStore } from "@app/ui-state/session-store";
 import { useSessionSignalStore } from "../../controller/sessionSignalStore";
 
@@ -112,6 +118,58 @@ export async function send(deps: SendDeps): Promise<void> {
           error: err instanceof Error ? err.message : String(err),
         });
       });
+    return;
+  }
+
+  if (t === "/background" || t.startsWith("/background ")) {
+    const clearInput = () => {
+      deps.updateText("");
+      deps.setCursorPos(0);
+    };
+    const arg = t.slice("/background".length).trim();
+    const sid = useSessionStore.getState().sessionId;
+    if (!arg) {
+      if (!sid) {
+        deps.onToast?.("Open a chat before using /background");
+        clearInput();
+        return;
+      }
+      try {
+        await piBackgroundDetach(sid);
+        deps.onToast?.("Session keeps running in the background. Open it again from Background in the status bar or with /background open <id>.");
+      } catch (e) {
+        deps.onToast?.(`Background failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      clearInput();
+      return;
+    }
+    try {
+      if (arg === "list") {
+        const list = await piBackgroundList();
+        deps.onToast?.(
+          list.length
+            ? list.map((item) => `${item.state}${item.unread ? " (new)" : ""}: ${item.title} [${item.sessionId}]`).join("\n")
+            : "No background sessions.",
+        );
+      } else if (arg.startsWith("open ")) {
+        const targetId = arg.slice(5).trim();
+        const list = await piBackgroundList();
+        const found = list.find((item) => item.sessionId === targetId);
+        if (!found) {
+          deps.onToast?.(`Background session not found: ${targetId}`);
+        } else {
+          await piBackgroundRead(found.sessionId).catch(() => undefined);
+          window.dispatchEvent(
+            new CustomEvent("app:background-open-session", { detail: { sessionId: found.sessionId, cwd: found.cwd } }),
+          );
+        }
+      } else {
+        deps.onToast?.("Usage: /background, /background list, /background open <sessionId>");
+      }
+    } catch (e) {
+      deps.onToast?.(`Background command failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    clearInput();
     return;
   }
 

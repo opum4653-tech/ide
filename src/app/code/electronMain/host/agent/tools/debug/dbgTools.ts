@@ -141,10 +141,10 @@ export function registerCdpDebugTools(pi: ExtensionAPI): void {
   });
 
   registerGuardedTool(pi, {
-    name: "dbgEval",
-    label: "Evaluate expression in debugger",
-    description: "Evaluate a JS expression in the paused call frame or target global runtime.",
-    access: "readonly",
+          name: "dbgEval",
+      label: "Evaluate expression in debugger",
+      description: "Evaluate a JS expression in the paused call frame or target global runtime.",
+      access: "exec",
     parameters: {
       type: "object",
       properties: {

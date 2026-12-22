@@ -10,3 +10,4 @@ export * from "../piResources/agents";
 export * from "../piResources/marketplace";
 export * from "../piResources/memory";
 export * from "../piResources/config";
+export * from "../piResources/outputStyles";

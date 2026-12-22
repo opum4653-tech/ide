@@ -26,6 +26,7 @@ import {
   stringValue,
   thinkingLevel,
 } from "../../../ipc/validation";
+import { completeBackgroundSession } from "../sessions/backgroundRegistry";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 const inflightAbortControllers = new Map<string, AbortController>();
@@ -127,14 +128,21 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     hostReceived("agent:prompt", traceId, sessionId);
 
     const key = resolveAbortKey(agentHost, sessionId ?? activeSessionId, traceId);
+    const tracedSessionId = activeSessionId ?? sessionId;
     const { controller, release } = beginInflightAbort(key);
     try {
       await awaitExtensionsBound(deps);
       if (autoMode) await applyAutoModel(deps, text, false, traceId, sessionId);
       await agentHost.prompt(text, { traceId, sessionId, signal: controller.signal });
+      if (tracedSessionId) completeBackgroundSession(tracedSessionId, "completed", "Turn finished.");
       hostDispatched("agent:prompt", traceId, sessionId);
       return { ok: true };
     } catch (err) {
+      if (tracedSessionId) {
+        const message = err instanceof Error ? err.message : String(err);
+        const stopped = /abort|cancel/i.test(message);
+        completeBackgroundSession(tracedSessionId, stopped ? "stopped" : "failed", message);
+      }
       hostFailed("agent:prompt", traceId, err);
       throw err;
     } finally {
@@ -197,9 +205,11 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const inflight = inflightAbortControllers.get(key);
     inflight?.abort();
     if (inflight) inflightAbortControllers.delete(key);
+    const cancelledSessionId = sessionId ?? agentHost.getSession()?.sessionId;
     try {
       await awaitExtensionsBound(deps);
       await agentHost.abort({ traceId, sessionId });
+      if (cancelledSessionId) completeBackgroundSession(cancelledSessionId, "stopped", "Cancelled by user.");
       hostDispatched("agent:abort", traceId, sessionId);
       return { ok: true };
     } catch (err) {

@@ -11,6 +11,7 @@ import { registerAgentTeamTools } from "./agentTeam";
 import { registerKnowledgeTools } from "./knowledge";
 import { registerWorktreeSwarmTools } from "./swarm";
 import { registerVerificationTools } from "./verify";
+import { registerTeamTools } from "../teams/teamTools";
 
 export interface OrchToolsConfig {
   cwd?: string;
@@ -38,5 +39,6 @@ export default function appOrchTools(config: OrchToolsConfig = {}): ExtensionFac
     registerAgentTeamTools(pi, baseCwd);
     registerWorktreeSwarmTools(pi, baseCwd);
     registerVerificationTools(pi, baseCwd);
+    registerTeamTools(pi, baseCwd);
   };
 }

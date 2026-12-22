@@ -133,6 +133,7 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
       "ctxPin",
       "historyRead",
       "historySearch",
+      "inspectContextBreakdown",
       "inspectRunStatus",
       "listUploadedFiles",
       "multiPerspectiveReview",
@@ -157,6 +158,9 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
       "taskNote",
       "vscodeApiDocs",
     ]);
+
+    const ctxBreakdown = await tools.get("inspectContextBreakdown")!.execute("ctx-1", {});
+    expect(String(ctxBreakdown.content[0]!.text)).toMatch(/brain_unavailable|messageCount/);
 
     const focusRes = await tools.get("setFocus")!.execute("focus-1", { focus: "Inspecting workflow registry" });
     expect(focusRes.details).toMatchObject({ ok: true, focus: "Inspecting workflow registry" });

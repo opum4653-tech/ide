@@ -32,6 +32,8 @@ import { setToast } from "@app/ui-state/toast-store";
 import { useLiveStatusStore } from "@app/ui-state/live-status-store";
 import type { AgentsSubTab } from "../controller/settingsNav";
 import { AgentsConversationCard } from "./AgentsConversationCard";
+import { AgentsOutputStyleCard } from "./AgentsOutputStyleCard";
+import { AgentsStatusLineCard } from "./AgentsStatusLineCard";
 import { AgentsCheckpointsCard } from "./AgentsCheckpointsCard";
 import { AgentsToolsExecutionCard } from "./AgentsToolsExecutionCard";
 import { AgentsEditingAdvancedCard } from "./AgentsEditingAdvancedCard";
@@ -164,6 +166,10 @@ export function AgentsSettingsPage({
         onUpdateConfig={handleUpdateConfig}
         onDefaultModelChange={handleDefaultModelChange}
       />
+
+      <AgentsOutputStyleCard />
+
+      <AgentsStatusLineCard />
 
       <AgentsToolsExecutionCard config={config} onUpdateConfig={handleUpdateConfig} />
 

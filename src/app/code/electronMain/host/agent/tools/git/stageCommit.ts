@@ -19,6 +19,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       properties: {
         action: { type: "string", enum: ["stage", "unstage"], description: "Whether to stage or unstage paths" },
         paths: { type: "array", items: { type: "string" }, description: "Paths to stage/unstage" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["action", "paths"],
     },
@@ -47,6 +48,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
       properties: {
         message: { type: "string", description: "Commit message" },
         amend: { type: "boolean", description: "Amend previous commit (default false)" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["message"],
     },
@@ -85,6 +87,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
         message: { type: "string", description: "Optional stash message for push" },
         ref: { type: "string", description: "Optional stash ref e.g. stash@{0}" },
         includeUntracked: { type: "boolean", description: "Include untracked files on push" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["action"],
     },
@@ -122,6 +125,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
         action: { type: "string", enum: ["list", "fetch", "pull", "push"], description: "Remote action" },
         remote: { type: "string", description: "Remote name (default origin)" },
         branch: { type: "string", description: "Optional branch name" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["action"],
     },
@@ -164,6 +168,7 @@ export function registerGitStageCommitTools(pi: ExtensionAPI, baseCwd: string): 
           description: "Optional filter states (defaults to all)",
         },
         includeDiff: { type: "boolean", description: "Include unified diff text (default true)" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {

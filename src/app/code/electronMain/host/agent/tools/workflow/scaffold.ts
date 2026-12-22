@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 interface ScaffoldTemplateSpec {
@@ -107,9 +108,9 @@ export function registerWorkflowScaffoldTools(pi: ExtensionAPI, baseCwd: string)
       required: ["query"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const targetDir = typeof params.targetDir === "string" && params.targetDir.trim()
-        ? resolve(activeCwd, params.targetDir.trim())
+        ? resolveToolPath(activeCwd, params.targetDir.trim())
         : resolve(activeCwd);
       await mkdir(targetDir, { recursive: true });
       const entries = (await readdir(targetDir)).filter((name) => !name.startsWith("."));
@@ -150,7 +151,7 @@ export function registerWorkflowScaffoldTools(pi: ExtensionAPI, baseCwd: string)
       required: ["query"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const dtsPath = findVscodeDtsPath(activeCwd);
       if (!dtsPath) {
         return {

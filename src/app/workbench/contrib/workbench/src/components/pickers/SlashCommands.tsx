@@ -45,6 +45,8 @@ export const NATIVE_PI_COMMANDS: SlashCommand[] = [
   { name: "compact", description: "Compact the current session context manually", source: "Pi" },
   { name: "reload", description: "Hot-reload extensions, skills, themes, and shortcuts", source: "Pi" },
   { name: "session", description: "Show current session info (id / messages / tokens)", source: "Pi" },
+  { name: "output-style", description: "List output styles or switch: /output-style <name>", source: "Pi" },
+  { name: "background", description: "Detach this chat to keep it running: /background, /background list, /background open <id>", source: "Pi" },
 ];
 
 export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands, cwd }: SlashCommandsProps) {

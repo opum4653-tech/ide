@@ -44,6 +44,7 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       type: "object",
       properties: {
         includeRemote: { type: "boolean", description: "Include remote-tracking branches (default true)" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
@@ -70,6 +71,7 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
         name: { type: "string", description: "Branch name" },
         startPoint: { type: "string", description: "Optional base commit/branch for creation" },
         force: { type: "boolean", description: "Use -D instead of -d when deleting (default false)" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["action", "name"],
     },
@@ -106,6 +108,7 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
       properties: {
         branch: { type: "string", description: "Target branch name" },
         create: { type: "boolean", description: "Create the branch (-c) if it does not exist" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["branch"],
     },
@@ -133,6 +136,7 @@ export function registerGitBranchTools(pi: ExtensionAPI, baseCwd: string): void 
         path: { type: "string", description: "Worktree directory path (for add/remove)" },
         branch: { type: "string", description: "Branch to checkout or create in worktree" },
         createBranch: { type: "boolean", description: "Pass -b <branch> when adding" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["action"],
     },

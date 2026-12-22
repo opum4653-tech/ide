@@ -19,7 +19,7 @@ export type RuntimePolicyDecision =
   | { action: "ask"; reason: string }
   | { action: "deny"; reason: string };
 
-const SHELL_TOOL_NAMES = new Set(["bash", "powershell", "pwsh", "execute_command", "run_terminal_command", "apply_command", "ptySpawn", "ptySend", "bgStart"]);
+const SHELL_TOOL_NAMES = new Set(["bash", "powershell", "pwsh", "execute_command", "run_terminal_command", "apply_command", "ptySpawn", "ptySend", "bgStart", "monitor"]);
 const READ_TOOL_NAMES = new Set([
   "read",
   "readBatch",

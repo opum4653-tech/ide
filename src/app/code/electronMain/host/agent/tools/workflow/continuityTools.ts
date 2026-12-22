@@ -8,16 +8,23 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { casdoorAuth } from "../../../../casdoor/casdoorAuth";
 import { createWorkerCasdoorAuthAdapter, getWorkerMainBridge } from "../../../../agentSlot/workerBridge";
 import { getBrainController } from "../../brain";
+import { computeContextBreakdown, readCanonicalWorkspacePins } from "../../brain/memory/contextPin";
 import { getAgentRuntimeConfig } from "../../mainAgent/core/agentRuntimeConfig";
 import { piSessionDir } from "../../mainAgent/core/hostPaths";
 import { isWithinRoot, resolveActiveCwd } from "../fs/paths";
 import { scrubSecretsFromText } from "../guard/secretScrubber";
 import { registerGuardedTool } from "../toolSafety";
+
+function resolveSessionId(ctx: unknown): string {
+  const rec = ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined;
+  const id = rec?.sessionManager?.getSessionId?.() ?? rec?.sessionId;
+  return typeof id === "string" && id.trim() ? id.trim() : "default";
+}
 
 export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
   registerGuardedTool(pi, {
@@ -44,10 +51,11 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
       if (!controller) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: "brain_unavailable" }) }],
+          isError: true,
           details: { ok: false },
         };
       }
-      const sessionId = (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
+      const sessionId = resolveSessionId(ctx);
       const bridge = getWorkerMainBridge();
       const tenantId =
         (ctx as { tenantId?: string } | undefined)?.tenantId ??
@@ -58,10 +66,11 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
       const sourceIds = Array.isArray(params.sourceIds) ? params.sourceIds.map(String) : [];
       const res = controller.taskNotes.upsertNote(sessionId, key, content, sourceIds, {
         tenantId,
-        workspaceScope: baseCwd,
+        workspaceScope: resolveActiveCwd(baseCwd, ctx),
       });
       return {
         content: [{ type: "text", text: JSON.stringify(res) }],
+        isError: !res.ok,
         details: { ok: res.ok },
       };
     },
@@ -87,10 +96,11 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
       if (!controller) {
         return {
           content: [{ type: "text", text: JSON.stringify({ results: [], error: "brain_unavailable" }) }],
+          isError: true,
           details: { ok: false },
         };
       }
-      const sessionId = (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
+      const sessionId = resolveSessionId(ctx);
       const query = String(params.query ?? "");
       const role =
         params.role === "user" || params.role === "assistant" || params.role === "tool"
@@ -123,10 +133,11 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
       if (!controller) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: "brain_unavailable" }) }],
+          isError: true,
           details: { ok: false },
         };
       }
-      const sessionId = (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
+      const sessionId = resolveSessionId(ctx);
       const sourceId = String(params.sourceId ?? "");
       const offset = typeof params.offset === "number" && Number.isFinite(params.offset) ? Math.max(0, Math.floor(params.offset)) : 0;
       const res = controller.historyArchive.readSource(sessionId, sourceId, offset);
@@ -210,6 +221,8 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
           if (e.isDirectory()) {
             await walk(full);
           } else if (e.isFile() && (e.name.endsWith(".json") || e.name.endsWith(".jsonl"))) {
+            const info = await stat(full).catch(() => null);
+            if (!info || info.size > 5 * 1024 * 1024) continue;
             const raw = await readFile(full, "utf8").catch(() => "");
             if (!raw || !isSessionAuthorized(e.name, raw)) continue;
             const idx = raw.toLowerCase().indexOf(query);
@@ -227,6 +240,42 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
       };
       await walk(sessionsRoot);
       return { content: [{ type: "text", text: JSON.stringify({ hits }) }], details: { ok: true, count: hits.length } };
+    },
+  });
+
+  registerGuardedTool(pi, {
+    name: "inspectContextBreakdown",
+    label: "Inspect Context Breakdown",
+    description:
+      "Report message counts, character totals, estimated tokens by role, and pinned-context size for the active session history.",
+    access: "readonly",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+    execute: async (_id, _params, _signal, _onUpdate, ctx) => {
+      const controller = getBrainController();
+      if (!controller) {
+        return {
+          content: [{ type: "text", text: JSON.stringify({ error: "brain_unavailable" }) }],
+          isError: true,
+          details: { ok: false },
+        };
+      }
+      const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const sessionId = resolveSessionId(ctx);
+      const entries = controller.historyArchive.list(sessionId);
+      const messages = entries.map((entry) => ({
+        role: entry.role,
+        content: entry.text,
+        timestamp: entry.timestamp,
+      })) as never[];
+      const pins = readCanonicalWorkspacePins(activeCwd);
+      const report = computeContextBreakdown(messages, pins);
+      return {
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+        details: { ok: true, ...report },
+      };
     },
   });
 
@@ -252,7 +301,7 @@ export function registerContinuityTools(pi: ExtensionAPI, baseCwd = ""): void {
     execute: async (_id, params, signal) => {
       const controller = getBrainController();
       if (!controller) {
-        return { content: [{ type: "text", text: JSON.stringify({ error: "brain_unavailable" }) }], details: { ok: false } };
+        return { content: [{ type: "text", text: JSON.stringify({ error: "brain_unavailable" }) }], isError: true, details: { ok: false } };
       }
       const mode = params.mode === "oracle" ? "oracle" : "perspectives";
       if (mode === "oracle") {

@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { agentPermissionBridge } from "../../../bridges/agentPermissionBridge";
 import { setWorkingMemoryFocus } from "../../context/sessionTracker";
 import { requestInteractiveQuestions } from "../../permissions/hookPermission";
+import { resolveActiveCwd } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 export interface QuestionAnswerEntry {
@@ -43,7 +44,7 @@ export function normalizeQuestionResult(
   return { answers: out };
 }
 
-export function registerWorkflowFlowTools(pi: ExtensionAPI): void {
+export function registerWorkflowFlowTools(pi: ExtensionAPI, baseCwd = ""): void {
   registerGuardedTool(pi, {
     name: "askQuestions",
     label: "Ask user questions",
@@ -168,7 +169,7 @@ export function registerWorkflowFlowTools(pi: ExtensionAPI): void {
       required: ["focus"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const cwd = (ctx as { cwd?: string } | undefined)?.cwd ?? process.cwd();
+      const cwd = resolveActiveCwd(baseCwd || process.cwd(), ctx);
       const cleaned = setWorkingMemoryFocus(cwd, typeof params.focus === "string" ? params.focus : "");
       if (!cleaned) {
         throw new Error("'focus' must be a non-empty concise phrase.");

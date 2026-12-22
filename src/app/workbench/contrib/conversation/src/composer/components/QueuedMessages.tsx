@@ -55,7 +55,7 @@ function SortableQueuedRow({
     <div
       ref={setNodeRef}
       style={{
-        transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+        transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
         transition,
         zIndex: isDragging ? 2 : undefined,
         opacity: isDragging ? 0.7 : undefined,

@@ -100,6 +100,10 @@ export interface BrainTaskNode {
   activeForm: string;
   status: BrainTaskStatus;
   blockedBy: string[];
+  /** Team member who owns this task (optional; single-agent tasks have no owner). */
+  owner?: string;
+  /** Team scope id when the task belongs to an Agent Team (optional). */
+  teamId?: string;
 }
 
 export type ToolSecurityRisk = "unknown" | "low" | "medium" | "high";

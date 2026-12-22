@@ -21,6 +21,7 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
         path: { type: "string", description: "File path to blame" },
         startLine: { type: "number", description: "Optional 1-based start line" },
         endLine: { type: "number", description: "Optional 1-based end line" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
       required: ["path"],
     },
@@ -52,6 +53,7 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
         codeQuery: { type: "string", description: "Match code diff occurrences (-S)" },
         author: { type: "string", description: "Optional author filter" },
         limit: { type: "number", description: "Max commits (default 20)" },
+        cwd: { type: "string", description: "Optional repository directory within workspace" },
       },
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
@@ -72,12 +74,14 @@ export function registerGitHistoryTools(pi: ExtensionAPI, baseCwd: string): void
   registerGuardedTool(pi, {
     name: "gitConflicts",
     label: "List merge conflicts",
-    description: "Detect unmerged files and locate <<<<<<< / ======= / >>>>>>> conflict marker ranges.",
-    access: "readonly",
-    parameters: {
-      type: "object",
-      properties: {},
-    },
+          description: "Detect unmerged files and locate <<<<<<< / ======= / >>>>>>> conflict marker ranges.",
+      access: "readonly",
+      parameters: {
+        type: "object",
+        properties: {
+          cwd: { type: "string", description: "Optional repository directory within workspace" },
+        },
+      },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
       const { stdout } = await runGitCommand(["diff", "--name-only", "--diff-filter=U"], execCwd);

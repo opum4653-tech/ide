@@ -310,11 +310,14 @@ export function registerBatchTaskTool(pi: ExtensionAPI, baseCwd: string): void {
       if (rawTasks.length === 0) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: "tasks array must not be empty" }) }],
+          isError: true,
           details: { ok: false },
         };
       }
       const failurePolicy: BatchFailurePolicy = params.failurePolicy === "continue" ? "continue" : "fail_fast";
-      const sessionId = (ctx as { sessionId?: string } | undefined)?.sessionId ?? "default";
+      const ctxRec = ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined;
+      const resolvedSession = ctxRec?.sessionManager?.getSessionId?.() ?? ctxRec?.sessionId;
+      const sessionId = typeof resolvedSession === "string" && resolvedSession.trim() ? resolvedSession.trim() : "default";
       const tenantId = (ctx as { tenantId?: string } | undefined)?.tenantId;
 
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
@@ -329,6 +332,7 @@ export function registerBatchTaskTool(pi: ExtensionAPI, baseCwd: string): void {
 
       return {
         content: [{ type: "text", text: JSON.stringify(summary) }],
+        isError: !summary.ok,
         details: {
           ok: summary.ok,
           taskCount: rawTasks.length,

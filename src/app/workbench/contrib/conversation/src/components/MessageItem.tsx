@@ -62,6 +62,8 @@ function MessageItemInner({
   allowFork,
   isLastAssistant = false,
   isTurnFinalAssistant = true,
+  showStop,
+  onCancel,
   onForkFromHere,
   editComposerProps,
 }: {
@@ -99,6 +101,8 @@ function MessageItemInner({
   allowFork?: boolean;
   isLastAssistant?: boolean;
   isTurnFinalAssistant?: boolean;
+  showStop?: boolean;
+  onCancel?: () => void;
   onForkFromHere?: () => void;
   editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
 }) {
@@ -243,6 +247,8 @@ function MessageItemInner({
         editComposerProps={editComposerProps}
         rewindPromptIndex={rewindPromptIndex}
         onRewindTo={onRewindTo}
+        showStop={showStop}
+        onCancel={onCancel}
       />
     );
   }

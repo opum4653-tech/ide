@@ -7,7 +7,7 @@ import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-a
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../mainAgent/core/hostPaths";
 import { buildWorkspaceRepoMap, queryWorkspaceImpact, queryWorkspaceSymbols } from "../context/repoMap";
-import { resolveActiveCwd } from "./fs/paths";
+import { resolveActiveCwd, resolveToolPath } from "./fs/paths";
 import { registerGuardedTool } from "./toolSafety";
 
 export interface RepoMapToolsConfig {
@@ -18,16 +18,12 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
   const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
 
   return (pi: ExtensionAPI) => {
-    const api = pi as unknown as {
-      registerTool?: (def: unknown) => void;
-    };
-    if (typeof api.registerTool !== "function") return;
-
-    api.registerTool({
+    registerGuardedTool(pi, {
       name: "workspace_repomap",
       label: "Workspace RepoMap & Symbols",
       description:
         "Builds a PageRank dependency map of the codebase or searches AST/regex symbol definitions across source files.",
+      access: "readonly",
       executionMode: "parallel",
       parameters: {
         type: "object",
@@ -42,37 +38,27 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
           },
         },
       },
-      execute: async (_toolCallId: string, params: unknown, _signal?: unknown, _onUpdate?: unknown, ctx?: unknown) => {
+      execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
         const activeCwd = resolveActiveCwd(baseCwd, ctx);
-        const input = (params ?? {}) as { query?: unknown; maxFiles?: unknown };
-        const query = typeof input.query === "string" ? input.query.trim() : "";
-        const maxFiles = typeof input.maxFiles === "number" && Number.isFinite(input.maxFiles)
-          ? Math.max(1, Math.min(100, Math.floor(input.maxFiles)))
-          : 30;
+        const query = typeof params.query === "string" ? params.query.trim() : "";
+        const rawMax = Number(params.maxFiles ?? 30);
+        const maxFiles = Number.isFinite(rawMax) ? Math.max(1, Math.min(100, Math.floor(rawMax))) : 30;
 
-        try {
-          if (query) {
-            const symbols = await queryWorkspaceSymbols(activeCwd, query, maxFiles * 2);
-            const text = symbols.length
-              ? symbols.map((s) => `${s.file}:${s.line} [${s.kind}] ${s.name} — ${s.signature}`).join("\n")
-              : `No matching symbols found for "${query}".`;
-            return {
-              content: [{ type: "text" as const, text }],
-              details: { ok: true, count: symbols.length },
-            };
-          }
-          const { summaryText, files } = await buildWorkspaceRepoMap(activeCwd, maxFiles);
+        if (query) {
+          const symbols = await queryWorkspaceSymbols(activeCwd, query, maxFiles * 2);
+          const text = symbols.length
+            ? symbols.map((s) => `${s.file}:${s.line} [${s.kind}] ${s.name} — ${s.signature}`).join("\n")
+            : `No matching symbols found for "${query}".`;
           return {
-            content: [{ type: "text" as const, text: summaryText || "No source files indexed." }],
-            details: { ok: true, fileCount: files.length },
-          };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          return {
-            content: [{ type: "text" as const, text: `workspace_repomap error: ${message}` }],
-            details: { ok: false, error: message },
+            content: [{ type: "text" as const, text }],
+            details: { ok: true, count: symbols.length },
           };
         }
+        const { summaryText, files } = await buildWorkspaceRepoMap(activeCwd, maxFiles);
+        return {
+          content: [{ type: "text" as const, text: summaryText || "No source files indexed." }],
+          details: { ok: true, fileCount: files.length },
+        };
       },
     });
 
@@ -90,9 +76,9 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
           extraRoots: {
             type: "array",
             items: { type: "string" },
-            description: "Optional additional workspace roots",
+            description: "Optional additional workspace roots (must stay inside the workspace)",
           },
-          limit: { type: "number", description: "Maximum dependency edges to return (default 50)" },
+          limit: { type: "number", description: "Maximum dependency edges to return (default 50, max 200)" },
         },
       },
       execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
@@ -103,9 +89,12 @@ export default function appRepoMapTools(config: RepoMapToolsConfig = {}): Extens
           throw new Error("impactAnalysis requires 'target' or 'fromFile'.");
         }
         const extraRoots = Array.isArray(params.extraRoots)
-          ? params.extraRoots.filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+          ? params.extraRoots
+              .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+              .map((r) => resolveToolPath(activeCwd, r))
           : [];
-        const limit = typeof params.limit === "number" && Number.isFinite(params.limit) ? params.limit : 50;
+        const rawLimit = Number(params.limit ?? 50);
+        const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.floor(rawLimit))) : 50;
         const report = await queryWorkspaceImpact(activeCwd, { target, fromFile, extraRoots, limit });
         const summary = [
           `Impact report for "${report.target || fromFile}":`,

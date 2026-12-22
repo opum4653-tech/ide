@@ -81,6 +81,7 @@ import type { QuestionRequest } from "@app/ui-state/question-store";
 import type { PluginReadinessSnapshot, PluginSnapshot, PluginSnapshotRecovery } from "@app/plugin-host";
 
 export * from "./piClientEmail";
+export * from "./piClientBackground";
 
 export * from "./piClientCollaboration";
 

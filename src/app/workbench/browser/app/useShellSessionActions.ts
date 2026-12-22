@@ -3,11 +3,13 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { localize } from "@app/nls";
 import {
   agentSessionMessages,
   folderTrustIsTrusted,
+  piBackgroundDetach,
+  piBackgroundRead,
   piCancel,
   piCreateWorkspace,
   piListSessions,
@@ -463,7 +465,17 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     [cwdRef, sessionsStore, setInit, setSelectedWorkspaceCwd, setSwitchingWorkspace, setToast, setTrustRequest, setWorkspaces],
   );
 
+  const detachRunningForeground = useCallback((nextSessionId?: string) => {
+    const store = sessionStore.getState();
+    const previousId = store.sessionId;
+    if (!previousId || previousId === nextSessionId) return;
+    if (store.streaming || store.runningSessionIds.has(previousId)) {
+      void piBackgroundDetach(previousId).catch(() => undefined);
+    }
+  }, [sessionStore]);
+
   const handleNewSession = useCallback(() => {
+    detachRunningForeground();
     localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
     setPlaceholderView(null);
     sessionsStore.getState().setCurrent(null);
@@ -472,6 +484,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
   }, [sessionStore, sessionsStore, setPlaceholderView]);
 
   const handleGoHome = useCallback(() => {
+    detachRunningForeground();
     localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
     setPlaceholderView(null);
     sessionsStore.getState().setCurrent(null);
@@ -493,6 +506,8 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
 
   const handleSelectSession = useCallback(
     async (sessionId: string, sessionCwd?: string) => {
+      detachRunningForeground(sessionId);
+      void piBackgroundRead(sessionId).catch(() => undefined);
       setPlaceholderView(null);
       if (sessionCwd && sessionCwd.trim()) {
         const neutralNorm = (init?.cwd ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
@@ -689,6 +704,15 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     },
     [sessionEvents, sessionStore, setToast],
   );
+
+  useEffect(() => {
+    const onOpenBackgroundSession = (event: Event) => {
+      const detail = (event as CustomEvent<{ sessionId?: string; cwd?: string }>).detail;
+      if (detail?.sessionId) void handleSelectSession(detail.sessionId, detail.cwd);
+    };
+    window.addEventListener("app:background-open-session", onOpenBackgroundSession as EventListener);
+    return () => window.removeEventListener("app:background-open-session", onOpenBackgroundSession as EventListener);
+  }, [handleSelectSession]);
 
   return {
     handleNavigate,

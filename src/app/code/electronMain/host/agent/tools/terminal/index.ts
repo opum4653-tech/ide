@@ -6,6 +6,7 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
+import { registerMonitorTool } from "./monitorTool";
 import { registerProcAndEnvTools } from "./procTools";
 import { registerPtyTools } from "./ptyTools";
 
@@ -18,5 +19,6 @@ export default function appTermTools(config: TermToolsConfig = {}): ExtensionFac
   return (pi: ExtensionAPI) => {
     registerPtyTools(pi, baseCwd);
     registerProcAndEnvTools(pi, baseCwd);
+    registerMonitorTool(pi, baseCwd);
   };
 }

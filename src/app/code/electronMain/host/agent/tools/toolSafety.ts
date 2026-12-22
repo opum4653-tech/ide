@@ -63,6 +63,9 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["terminalLastCommand", "readonly"],
   ["workspaceSymbols", "readonly"],
   ["lspDiagnostics", "readonly"],
+  ["lspDefinition", "readonly"],
+  ["lspReferences", "readonly"],
+  ["lspRename", "write"],
   ["agentCatalog", "readonly"],
   ["multiAgent", "exec"],
   ["notebookSummary", "readonly"],
@@ -145,6 +148,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["envRead", "readonly"],
   ["bgStart", "exec"],
   ["bgLogs", "readonly"],
+  ["monitor", "exec"],
 
   // Phase 5: Build, Tests, Lint & Packages
   ["testFind", "readonly"],
@@ -171,7 +175,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["dbgBreak", "write"],
   ["dbgStep", "exec"],
   ["dbgStack", "readonly"],
-  ["dbgEval", "readonly"],
+  ["dbgEval", "exec"],
   ["logTail", "readonly"],
   ["stackParse", "readonly"],
   ["cpuProf", "exec"],
@@ -227,6 +231,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["taskNote", "write"],
   ["historySearch", "readonly"],
   ["historyRead", "readonly"],
+  ["inspectContextBreakdown", "readonly"],
   ["presentFiles", "readonly"],
   ["inspectRunStatus", "readonly"],
   ["listUploadedFiles", "readonly"],
@@ -245,6 +250,11 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["projectMemoryDelete", "write"],
   ["sessionSearch", "readonly"],
   ["multiPerspectiveReview", "readonly"],
+  ["teamSpawn", "exec"],
+  ["teamList", "readonly"],
+  ["teamMessage", "write"],
+  ["teamTasks", "write"],
+  ["teamShutdown", "write"],
 ]);
 
 const FALLBACK_READONLY_RE =

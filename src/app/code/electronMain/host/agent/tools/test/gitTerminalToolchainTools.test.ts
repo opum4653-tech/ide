@@ -105,13 +105,14 @@ describe("Wave B: Git, Terminal/PTY/Proc, and Toolchain extensions", () => {
     expect(remote.details.ok).toBe(true);
   }, 25_000);
 
-  it("executes all 11 terminal, process, port & env tools", async () => {
+  it("executes all 12 terminal, process, port & env tools", async () => {
     const root = makeTmpDir();
     const tools = collectTools(appTermTools({ cwd: root }));
     expect([...tools.keys()].sort()).toEqual([
       "bgLogs",
       "bgStart",
       "envRead",
+      "monitor",
       "portCheck",
       "procKill",
       "procList",

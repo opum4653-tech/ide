@@ -12,10 +12,10 @@ import {
   resolveMemoryVirtualPath,
   type ScopedMemoryCommand,
 } from "../../../memory/scopedMemory";
+import { resolveActiveCwd } from "./fs/paths";
 import { registerGuardedTool } from "./toolSafety";
 
 export interface AppMemoryConfig {
-   
   cwd?: string;
 }
 
@@ -24,20 +24,16 @@ function normalizeScope(value: unknown): MemoryScope {
 }
 
 export default function appMemory(config: AppMemoryConfig = {}): ExtensionFactory {
-  const cwd = config.cwd ?? defaultAgentWorkspaceDir();
+  const baseCwd = config.cwd ?? defaultAgentWorkspaceDir();
   return (pi: ExtensionAPI) => {
-    const api = pi as unknown as {
-      registerTool?: (def: unknown) => void;
-    };
-    if (typeof api.registerTool !== "function") return;
-
-    api.registerTool({
+    registerGuardedTool(pi, {
       name: "memory_save",
       label: "Save memory",
       description:
-        "Persist one durable fact/preference/preference about this project or the user. " +
+        "Persist one durable fact or preference about this project or the user. " +
         "Use only when the user says to remember something, or when a preference is stated explicitly. " +
         "Scope: 'user' (across projects) or 'workspace' (this project only).",
+      access: "write",
       parameters: {
         type: "object",
         properties: {
@@ -48,17 +44,17 @@ export default function appMemory(config: AppMemoryConfig = {}): ExtensionFactor
         },
         required: ["title"],
       },
-      execute: async (_toolCallId: string, params: unknown) => {
-        const input = (params ?? {}) as { title?: unknown; body?: unknown; scope?: unknown; tags?: unknown };
-        const title = String(input.title ?? "").trim();
-        if (!title) return { content: [{ type: "text" as const, text: "memory_save requires title" }], details: { saved: false } };
-        const scope = normalizeScope(input.scope);
-        const tags = Array.isArray(input.tags) ? input.tags.map((tag) => String(tag)) : [];
+      execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
+        const title = String(params.title ?? "").trim();
+        if (!title) throw new Error("memory_save requires 'title'.");
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
+        const scope = normalizeScope(params.scope);
+        const tags = Array.isArray(params.tags) ? params.tags.map((tag) => String(tag)) : [];
         const entry = await addMemory({
           title,
-          body: String(input.body ?? title),
+          body: String(params.body ?? title),
           scope,
-          ...(scope === "workspace" ? { cwd } : {}),
+          ...(scope === "workspace" ? { cwd: activeCwd } : {}),
           tags,
         });
         return {
@@ -68,25 +64,29 @@ export default function appMemory(config: AppMemoryConfig = {}): ExtensionFactor
       },
     });
 
-    api.registerTool({
+    registerGuardedTool(pi, {
       name: "memory_recall",
       label: "Recall memories",
       description:
         "Search stored memories (user-level plus this workspace) by keyword. " +
         "Call it before asking the user something they have already told you.",
+      access: "readonly",
+      executionMode: "parallel",
       parameters: {
         type: "object",
         properties: {
           query: { type: "string", description: "Keyword(s) to search in title/body/tags" },
-          limit: { type: "number", description: "Max hits (default 10)" },
+          limit: { type: "number", description: "Max hits (default 10, max 50)" },
         },
         required: ["query"],
       },
-      execute: async (_toolCallId: string, params: unknown) => {
-        const input = (params ?? {}) as { query?: unknown; limit?: unknown };
-        const query = String(input.query ?? "").trim();
-        if (!query) return { content: [{ type: "text" as const, text: "memory_recall requires query" }], details: { hits: 0 } };
-        const hits = await recallMemories({ query, cwd, limit: Number(input.limit ?? 10) });
+      execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
+        const query = String(params.query ?? "").trim();
+        if (!query) throw new Error("memory_recall requires 'query'.");
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
+        const rawLimit = Number(params.limit ?? 10);
+        const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.floor(rawLimit))) : 10;
+        const hits = await recallMemories({ query, cwd: activeCwd, limit });
         const text = hits.length === 0
           ? "No matching memories."
           : hits.map((hit) => `- [${hit.scope === "workspace" ? "workspace" : "global"}] ${hit.title}: ${hit.body}`).join("\n");
@@ -121,7 +121,7 @@ export default function appMemory(config: AppMemoryConfig = {}): ExtensionFactor
         required: ["command"],
       },
       execute: async (_id, params, _signal, _onUpdate, ctx) => {
-        const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || cwd;
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
         const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)
           ?.sessionManager?.getSessionId?.();
         const text = await executeScopedMemoryCommand(
@@ -147,7 +147,7 @@ export default function appMemory(config: AppMemoryConfig = {}): ExtensionFactor
         required: ["path"],
       },
       execute: async (_id, params, _signal, _onUpdate, ctx) => {
-        const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || cwd;
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
         const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)
           ?.sessionManager?.getSessionId?.();
         const res = resolveMemoryVirtualPath(String(params.path ?? ""), activeCwd, sessionId);

@@ -149,6 +149,16 @@ export async function readWorkspaceInstructions(cwd?: string | null, maxBytes = 
       await add(join(directory, candidate), directory, relative(displayRoot, join(directory, candidate)) || candidate);
     }
   }
+  try {
+    const { managedRootDir, readManagedInstructions } = await import("./managed");
+    const managed = await readManagedInstructions(managedRootDir());
+    if (managed.trim() && Buffer.byteLength(managed, "utf8") <= maxSourceBytes) {
+      const display = "$MANAGED/CLAUDE.md";
+      files.push({ directory: "managed", display, content: managed });
+    }
+  } catch {
+    // Managed instructions are optional.
+  }
   if (!files.length) return "";
   const intro = "The following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.";
   const render = (selected: WorkspaceInstructionFile[], notice = ""): string => [

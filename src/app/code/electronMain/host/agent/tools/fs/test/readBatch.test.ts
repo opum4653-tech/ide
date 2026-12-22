@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -167,5 +167,39 @@ describe("readBatch parallel file reader", () => {
       { cwd: activeDir },
     );
     expect(clamped.details?.lineRange).toEqual({ startLine: 9, endLine: 12 });
+  });
+
+  it("returns a sorted directory listing from the registered read override instead of EISDIR", async () => {
+    const dir = mkdtempSync(join(os.tmpdir(), "ninide-bounded-read-dir-"));
+    dirs.push(dir);
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "manifest.json"), '{"name":"seo"}', "utf8");
+    writeFileSync(join(dir, "popup.js"), "console.log('ok');", "utf8");
+
+    let registeredRead:
+      | ((
+          id: string,
+          params: Record<string, unknown>,
+          signal?: AbortSignal,
+          onUpdate?: unknown,
+          ctx?: unknown,
+        ) => Promise<{ content: Array<{ type: string; text: string }>; details?: Record<string, unknown> }>)
+      | undefined;
+    const fakePi = {
+      registerTool(def: { name: string; execute: typeof registeredRead }) {
+        if (def.name === "read") registeredRead = def.execute;
+      },
+      on() {},
+    } as unknown as ExtensionAPI;
+
+    registerBoundedReadTool(fakePi, dir);
+    const res = await registeredRead!("tc-dir", { path: dir }, undefined, undefined, { cwd: dir });
+    expect(res.details).toMatchObject({ ok: true, kind: "directory", count: 3 });
+    const text = res.content[0]?.text ?? "";
+    expect(text).toContain("src/");
+    expect(text.indexOf("src/")).toBeLessThan(text.indexOf("manifest.json"));
+
+    const rel = await registeredRead!("tc-dir-rel", { path: "." }, undefined, undefined, { cwd: dir });
+    expect(rel.details).toMatchObject({ ok: true, kind: "directory" });
   });
 });

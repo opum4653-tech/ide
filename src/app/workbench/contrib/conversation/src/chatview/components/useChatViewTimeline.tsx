@@ -51,6 +51,8 @@ export type UseChatViewTimelineParams = {
    
   onForkFromHere?: () => void;
 
+  onCancel?: () => void;
+
   editComposerProps?: Omit<ComposerProps, "streaming" | "onSend" | "onCancel">;
 };
 
@@ -85,10 +87,17 @@ export function useChatViewTimeline({
   onRewindTo,
   allowFork,
   onForkFromHere,
+  onCancel,
   editComposerProps,
 }: UseChatViewTimelineParams): UseChatViewTimelineResult {
   const timeline = useMemo(() => buildTimeline(messages), [messages]);
   const messagesLength = messages.length;
+  const lastUserMessageId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i]?.role === "user") return messages[i]!.id;
+    }
+    return null;
+  }, [messages]);
   const editResendHandlersRef = useRef<{
     setOrigin: typeof setEditResendOriginId;
     resend: typeof handleEditResend;
@@ -173,6 +182,8 @@ export function useChatViewTimeline({
             allowFork={allowFork}
             isLastAssistant={isLastAssistant}
             isTurnFinalAssistant={isTurnFinalAssistant}
+            showStop={Boolean(streaming && onCancel && m.role === "user" && m.id === lastUserMessageId)}
+            onCancel={onCancel}
             onForkFromHere={m.role === "assistant" ? onForkFromHere : undefined}
             editComposerProps={m.role === "user" ? editComposerProps : undefined}
           />

@@ -167,13 +167,6 @@ export default function appApplyPatch(
   const api = pi;
   if (typeof api.registerTool !== "function") return;
 
-  const isPathTrusted = (filePath: string): boolean => {
-    if (!isAbsolute(filePath)) {
-      throw new Error("apply_patch: file_path must be absolute, got '" + filePath + "'");
-    }
-    return isWithinRoot(trustedRoot, filePath);
-  };
-
   api.registerTool({
     name: "apply_patch",
     label: "Apply patch",
@@ -201,7 +194,8 @@ export default function appApplyPatch(
         recordModelEditOutcome(modelId, "apply_patch", false);
         return {
           content: [{ type: "text" as const, text: "apply_patch failed: " + msg }],
-          details: { ...details, error: msg },
+          isError: true,
+          details: { ...details, ok: false, error: msg },
         };
       };
       const activeRoot = resolve((ctx as { cwd?: string } | undefined)?.cwd || trustedRoot);
@@ -266,25 +260,26 @@ export default function appApplyPatch(
         }
 
         if (!filePath) return fail("file_path is required for unified diff patches");
-        if (!isAbsolute(filePath)) return fail("file_path must be absolute, got '" + filePath + "'");
         if (!isActivePathTrusted(filePath)) return fail("path outside the trusted workspace " + activeRoot);
-        return await withFileWriteLock(resolve(filePath), async () => {
-          const parsed = parseUnifiedDiff(filePath, patch);
-          const existed = existsSync(filePath);
-          const original = existed ? await readFile(filePath, "utf8") : "";
+        const absFilePath = resolvePatchPath(filePath);
+        return await withFileWriteLock(absFilePath, async () => {
+          const parsed = parseUnifiedDiff(absFilePath, patch);
+          const existed = existsSync(absFilePath);
+          const original = existed ? await readFile(absFilePath, "utf8") : "";
           const next = applyHunks(original, parsed);
           const preview = next.split("\n").slice(0, 8).join("\n") +
             (next.split("\n").length > 8 ? "\n..." : "");
           if (dryRun) {
             return {
-              content: [{ type: "text" as const, text: "dry_run: " + parsed.hunks.length + " hunks ready for " + filePath }],
+              content: [{ type: "text" as const, text: "dry_run: " + parsed.hunks.length + " hunks ready for " + absFilePath }],
               details: { ...details, hunks: parsed.hunks.length, preview },
             };
           }
-          const tmp = join(dirname(filePath), "." + randomUUID() + ".apply-patch.tmp");
+          const tmp = join(dirname(absFilePath), "." + randomUUID() + ".apply-patch.tmp");
+          await mkdir(dirname(absFilePath), { recursive: true });
           await writeFile(tmp, next, "utf8");
           try {
-            await rename(tmp, filePath);
+            await rename(tmp, absFilePath);
           } catch (renameErr) {
             try {
               await unlink(tmp);
@@ -295,13 +290,13 @@ export default function appApplyPatch(
           }
           recordModelEditOutcome(modelId, "apply_patch", true);
           return {
-            content: [{ type: "text" as const, text: "applied " + parsed.hunks.length + " hunks to " + filePath }],
+            content: [{ type: "text" as const, text: "applied " + parsed.hunks.length + " hunks to " + absFilePath }],
             details: {
               ...details,
               applied: true,
               hunks: parsed.hunks.length,
               preview,
-              diffs: [{ path: resolve(filePath), old: original, new: next, isNew: !existed }],
+              diffs: [{ path: resolve(absFilePath), old: original, new: next, isNew: !existed }],
             },
           };
         });
@@ -332,30 +327,34 @@ export default function appApplyPatch(
       const command = String(p.command ?? "");
       const timeout = Number(p.timeout_ms ?? 30000);
       const start = Date.now();
+      const activeRoot = resolve((ctx as { cwd?: string } | undefined)?.cwd || trustedRoot);
       let resolvedCwd: string;
       try {
-        resolvedCwd = p.cwd !== undefined && String(p.cwd).trim() ? resolveToolPath(trustedRoot, p.cwd) : trustedRoot;
+        resolvedCwd = p.cwd !== undefined && String(p.cwd).trim() ? resolveToolPath(activeRoot, p.cwd) : activeRoot;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         return {
           content: [{ type: "text" as const, text: msg }],
+          isError: true,
           details: { exit_code: 1, stdout: "", stderr: msg, duration_ms: Date.now() - start, error: msg, sandboxed: false },
         };
       }
-      if (!isWithinRoot(trustedRoot, resolvedCwd)) {
+      if (!isWithinRoot(activeRoot, resolvedCwd)) {
         const msg = `shell: cwd escapes trusted workspace root: ${resolvedCwd}`;
         return {
           content: [{ type: "text" as const, text: msg }],
+          isError: true,
           details: { exit_code: 1, stdout: "", stderr: msg, duration_ms: Date.now() - start, error: msg, sandboxed: false },
         };
       }
 
       if (ctx?.ui?.confirm && !(await ctx.ui.confirm(
         "Execute Command",
-        `${command}${resolvedCwd !== trustedRoot ? ` (cwd: ${resolvedCwd})` : ""}`,
+        `${command}${resolvedCwd !== activeRoot ? ` (cwd: ${resolvedCwd})` : ""}`,
       ))) {
         return {
           content: [{ type: "text" as const, text: "User declined to execute the command." }],
+          isError: true,
           details: { exit_code: 1, stdout: "", stderr: "permission denied by user", duration_ms: Date.now() - start, error: "permission denied by user", sandboxed: false },
         };
       }
@@ -367,7 +366,7 @@ export default function appApplyPatch(
       let sandboxEnvPatch: Record<string, string> | undefined;
       if (sandbox) {
         try {
-          const confined = sandbox.confine(argv, { mode: "workspace-write", workspaceRoot: trustedRoot });
+          const confined = sandbox.confine(argv, { mode: "workspace-write", workspaceRoot: activeRoot });
           argv = confined.argv;
           sandboxEnvPatch = confined.envPatch;
           sandboxed = confined.enforcement === "full";
@@ -395,6 +394,7 @@ export default function appApplyPatch(
         const err = e as { stdout?: string; stderr?: string; code?: number; killed?: boolean };
         return {
           content: [{ type: "text" as const, text: err.stderr ?? (e instanceof Error ? e.message : String(e)) }],
+          isError: true,
           details: {
             exit_code: typeof err.code === "number" ? err.code : 1,
             stdout: err.stdout ?? "",
@@ -406,7 +406,7 @@ export default function appApplyPatch(
         };
       } finally {
         if (sandboxed) {
-          cleanupWindowsSandboxAcl(trustedRoot);
+          cleanupWindowsSandboxAcl(activeRoot);
         }
       }
     },

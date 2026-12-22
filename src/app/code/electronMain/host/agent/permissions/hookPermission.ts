@@ -15,6 +15,7 @@ import { getAgentRuntimeConfig } from "../mainAgent/core/agentRuntimeConfig";
 import { evaluateRuntimeToolPolicy } from "../mainAgent/core/agentRuntimePolicy";
 import { isProtectedDataPath } from "@app/storage";
 import { isToolReadonly } from "../tools/toolSafety";
+import { clearBackgroundWaitingApproval, markBackgroundWaitingApproval } from "../sessions/backgroundRegistry";
 type HookPermissionDecision = any;
 type HookPermissionRequest = any;
 
@@ -133,10 +134,12 @@ async function requestHookPermission(title: string, message: string, request?: a
         sessionId,
         permission: request,
         resolve: (value) => {
+          clearBackgroundWaitingApproval(sessionId);
           if (value && typeof value === "object" && "decision" in value) resolvePromise(value.decision as any);
           else resolvePromise(value === true ? "allow" : "deny");
         },
       });
+      markBackgroundWaitingApproval(sessionId);
       emitPluginEvent("session/permission", { requestId, sessionId, title, hasMessage: Boolean(message), source: "hook", toolName: request.toolName, optionCount: 3 });
       emitRendererEvent("pi://permission", {
         requestId,
@@ -167,10 +170,12 @@ async function requestHookPermission(title: string, message: string, request?: a
       sessionId,
       permission: request,
       resolve: (value) => {
+        clearBackgroundWaitingApproval(sessionId);
         if (value && typeof value === "object" && "decision" in value) resolvePromise(value.decision as any);
         else resolvePromise(value === true ? "allow" : "deny");
       },
     });
+    markBackgroundWaitingApproval(sessionId);
     emitPluginEvent("session/permission", { requestId, sessionId, title, hasMessage: Boolean(message), source: "hook", toolName: request.toolName, optionCount: 3 });
     emitRendererEvent("pi://permission", {
       requestId,

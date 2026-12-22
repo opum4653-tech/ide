@@ -21,6 +21,8 @@ export interface TaskNodeInput {
   status: BrainTaskStatus;
   activeForm: string;
   blockedBy?: string[];
+  owner?: string;
+  teamId?: string;
 }
 
 export interface TaskCheckSummary {
@@ -127,6 +129,8 @@ export function assignTaskIds(
       blockedBy: Array.isArray(task.blockedBy)
         ? [...new Set(task.blockedBy.map((d) => String(d).trim()).filter(Boolean))]
         : [],
+      ...(task.owner?.trim() ? { owner: task.owner.trim() } : {}),
+      ...(task.teamId?.trim() ? { teamId: task.teamId.trim() } : {}),
     };
   });
 }
@@ -231,6 +235,8 @@ function toPortableTaskItem(node: BrainTaskNode, now: number): PortableTaskItem 
     ...(node.activeForm && node.activeForm !== node.content ? { description: node.activeForm } : {}),
     status: node.status,
     ...(node.blockedBy.length > 0 ? { dependsOn: [...node.blockedBy] } : {}),
+    ...(node.owner ? { owner: node.owner } : {}),
+    ...(node.teamId ? { teamId: node.teamId } : {}),
     updatedAt: now,
   };
 }
@@ -242,6 +248,8 @@ function fromPortableTaskItem(item: PortableTaskItem): BrainTaskNode {
     activeForm: item.description?.trim() || item.subject,
     status: item.status === "blocked" ? "pending" : item.status,
     blockedBy: Array.isArray(item.dependsOn) ? [...item.dependsOn] : [],
+    ...(item.owner ? { owner: item.owner } : {}),
+    ...(item.teamId ? { teamId: item.teamId } : {}),
   };
 }
 
@@ -329,7 +337,7 @@ export class TaskGraphStore {
 
   async updateTask(
     threadId: string,
-    patch: { id: string; content?: string; status?: BrainTaskStatus; activeForm?: string; blockedBy?: string[] },
+    patch: { id: string; content?: string; status?: BrainTaskStatus; activeForm?: string; blockedBy?: string[]; owner?: string; teamId?: string },
   ): Promise<TaskMutationResult> {
     return this.runSerialized(threadId, async () => {
       const current = this.getTasks(threadId);
@@ -346,6 +354,8 @@ export class TaskGraphStore {
               ...(patch.status !== undefined ? { status: patch.status } : {}),
               ...(patch.activeForm !== undefined ? { activeForm: patch.activeForm.trim() } : {}),
               ...(patch.blockedBy !== undefined ? { blockedBy: [...new Set(patch.blockedBy.filter(Boolean))] } : {}),
+              ...(patch.owner !== undefined ? (patch.owner.trim() ? { owner: patch.owner.trim() } : {}) : {}),
+              ...(patch.teamId !== undefined ? (patch.teamId.trim() ? { teamId: patch.teamId.trim() } : {}) : {}),
             }
           : t,
       );
@@ -377,6 +387,36 @@ export class TaskGraphStore {
     return this.updateTask(threadId, { id, status: "completed" });
   }
 
+  /**
+   * Claim an unowned, unblocked team task for `owner`. Teammates self-claim only
+   * tasks that are still pending and have no incomplete dependencies.
+   */
+  async claimTask(threadId: string, id: string, owner: string, teamId?: string): Promise<TaskMutationResult> {
+    return this.runSerialized(threadId, async () => {
+      const current = this.getTasks(threadId);
+      const target = current.find((t) => t.id === id);
+      if (!target) return { content: `Task not found: ${id}`, tasks: current, isError: true };
+      if (target.owner && target.owner !== owner) {
+        return { content: `Task '${id}' is already owned by '${target.owner}'.`, tasks: current, isError: true };
+      }
+      if (target.status !== "pending") {
+        return { content: `Task '${id}' cannot be claimed because its status is ${target.status}.`, tasks: current, isError: true };
+      }
+      const blockers = blockingDependencies(target, current);
+      if (blockers.length > 0) {
+        return { content: `Task '${id}' is blocked by incomplete task(s): ${blockers.map((b) => b.id).join(", ")}.`, tasks: current, isError: true };
+      }
+      const candidate = current.map((t) =>
+        t.id === id
+          ? { ...t, owner, ...(teamId ? { teamId } : {}), status: "in_progress" as const }
+          : t,
+      );
+      const updated = demoteExtraInProgress(candidate, candidate.findIndex((t) => t.id === id));
+      await this.persistGraph(threadId, updated);
+      return { content: `Task '${id}' claimed by '${owner}'.`, tasks: updated, isError: false };
+    });
+  }
+
   private async persistGraph(threadId: string, nodes: BrainTaskNode[]): Promise<void> {
     const now = Date.now();
     await this.ledger.manage(
@@ -389,6 +429,8 @@ export class TaskGraphStore {
           ...(n.activeForm && n.activeForm !== n.content ? { description: n.activeForm } : {}),
           status: n.status,
           ...(n.blockedBy.length > 0 ? { dependsOn: [...n.blockedBy] } : {}),
+          ...(n.owner ? { owner: n.owner } : {}),
+          ...(n.teamId ? { teamId: n.teamId } : {}),
         })),
       },
       now,
@@ -458,15 +500,17 @@ export function registerTaskGraphTools(pi: ExtensionAPI, taskStore: TaskGraphSto
             ...(typeof raw.id === "string" ? { id: raw.id } : {}),
             content,
             activeForm: typeof raw.activeForm === "string" && raw.activeForm.trim() ? raw.activeForm : content,
-            status: (raw.status === "inProgress"
-              ? "in_progress"
-              : raw.status === "done"
-                ? "completed"
-                : raw.status === "todo"
-                  ? "pending"
-                  : raw.status ?? "pending") as BrainTaskStatus,
-            ...(Array.isArray(raw.blockedBy) ? { blockedBy: raw.blockedBy.map(String) } : {}),
-          };
+                          status: (raw.status === "inProgress"
+                ? "in_progress"
+                : raw.status === "done"
+                  ? "completed"
+                  : raw.status === "todo"
+                    ? "pending"
+                    : raw.status ?? "pending") as BrainTaskStatus,
+              ...(Array.isArray(raw.blockedBy) ? { blockedBy: raw.blockedBy.map(String) } : {}),
+              ...(typeof raw.owner === "string" ? { owner: raw.owner } : {}),
+              ...(typeof raw.teamId === "string" ? { teamId: raw.teamId } : {}),
+            };
         });
         const res = await taskStore.writeTasks(tid, inputs);
         return {

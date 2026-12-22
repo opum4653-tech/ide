@@ -34,6 +34,7 @@ export interface AgentDefaults {
   budgetAutoDowngrade?: boolean;
   defaultPermission: string;
   rememberToolApprovals?: boolean;
+  outputStyle?: string;
 }
 
 const defaultAgentDefaults: AgentDefaults = {
@@ -136,6 +137,7 @@ export async function readAgentDefaults(): Promise<AgentDefaults> {
     budgetAutoDowngrade: typeof routing.budgetAutoDowngrade === "boolean" ? routing.budgetAutoDowngrade : false,
     defaultPermission: typeof ui.default_selected_permission === "string" ? ui.default_selected_permission : defaultAgentDefaults.defaultPermission,
     rememberToolApprovals: typeof ui.remember_tool_approvals === "boolean" ? ui.remember_tool_approvals : defaultAgentDefaults.rememberToolApprovals,
+    ...(typeof settings.outputStyle === "string" && settings.outputStyle.trim() ? { outputStyle: settings.outputStyle.trim() } : {}),
   };
 }
 
@@ -164,6 +166,7 @@ export async function writeAgentDefaults(value: Partial<AgentDefaults>): Promise
     default_selected_permission: next.defaultPermission,
     remember_tool_approvals: next.rememberToolApprovals,
   };
+  if (typeof next.outputStyle === "string" && next.outputStyle.trim()) settings.outputStyle = next.outputStyle.trim();
   await writeJson(file, settings);
   return next;
 }

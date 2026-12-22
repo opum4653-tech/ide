@@ -83,6 +83,7 @@ export function registerAgentsIpc(): void {
     if (defaults.budgetAutoDowngrade !== undefined) patch.budgetAutoDowngrade = requiredBoolean(defaults.budgetAutoDowngrade, "budgetAutoDowngrade");
     if (defaults.defaultPermission !== undefined) patch.defaultPermission = stringValue(defaults.defaultPermission, "defaultPermission");
     if (defaults.rememberToolApprovals !== undefined) patch.rememberToolApprovals = requiredBoolean(defaults.rememberToolApprovals, "rememberToolApprovals");
+    if (defaults.outputStyle !== undefined) patch.outputStyle = stringValue(defaults.outputStyle, "outputStyle");
     const saved = await writeAgentDefaults(patch);
     emitRendererEvent("app://defaults-changed", saved);
     return saved;

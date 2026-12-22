@@ -1197,6 +1197,25 @@
 .msg--user:hover .msg__user-card {
   box-shadow: var(--wb-card-shadow-hover);
 }
+.msg__user-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: 999px;
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.msg__user-stop:hover {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
 .msg__user-rewind {
   display: inline-flex;
   align-items: center;
@@ -1215,7 +1234,26 @@
   transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 .msg--user:hover .msg__user-rewind,
-.msg--user:focus-within .msg__user-rewind {
+.msg--user:focus-within .msg__user-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: 999px;
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.msg__user-stop:hover {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+.msg__user-rewind {
   opacity: 1;
   pointer-events: auto;
 }

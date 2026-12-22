@@ -57,6 +57,7 @@ export function registerAdapterTool<TParams extends TSchema>(
         const message = error instanceof Error ? error.message : String(error);
         return {
           content: [{ type: "text", text: `App adapter tool ${spec.name} failed: ${message}` }],
+          isError: true,
           details: { ok: false, error: message, capability: spec.name },
         };
       }
@@ -89,6 +90,7 @@ export function registerDescribeFallbackTool<TParams extends TSchema>(
         const message = error instanceof Error ? error.message : String(error);
         return {
           content: [{ type: "text", text: `App adapter tool ${spec.name} failed: ${message}` }],
+          isError: true,
           details: { ok: false, error: message, capability: spec.name, fallback: true },
         };
       }

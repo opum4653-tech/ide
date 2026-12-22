@@ -51,6 +51,7 @@ export function registerPresentFilesTool(pi: ExtensionAPI, baseCwd: string): voi
       if (rawPaths.length === 0) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: "filepaths must be non-empty" }) }],
+          isError: true,
           details: { ok: false },
         };
       }

@@ -94,6 +94,10 @@ export class HistoryArchiveStore {
     this.threads.set(threadId, list);
   }
 
+  list(threadId: string): ArchivedHistoryEntry[] {
+    return [...(this.threads.get(threadId) ?? [])];
+  }
+
   clearThread(threadId: string): void {
     this.threads.delete(threadId);
   }

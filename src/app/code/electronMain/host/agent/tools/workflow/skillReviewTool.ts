@@ -96,6 +96,7 @@ export function registerSkillReviewTool(pi: ExtensionAPI, baseCwd: string): void
       if (!existsSync(abs)) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: `Target not found: ${target}` }) }],
+          isError: true,
           details: { ok: false },
         };
       }
@@ -105,6 +106,7 @@ export function registerSkillReviewTool(pi: ExtensionAPI, baseCwd: string): void
       if (!existsSync(skillFile)) {
         return {
           content: [{ type: "text", text: JSON.stringify({ error: "SKILL.md not found in target directory" }) }],
+          isError: true,
           details: { ok: false },
         };
       }

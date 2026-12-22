@@ -7,35 +7,37 @@ import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-a
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../mainAgent/core/hostPaths";
+import { resolveActiveCwd, resolveToolPath } from "./fs/paths";
+import { registerGuardedTool } from "./toolSafety";
 
 export interface DiagnosticsToolsConfig {
   cwd?: string;
 }
 
 export default function appDiagnosticsTools(config: DiagnosticsToolsConfig = {}): ExtensionFactory {
-  const cwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
+  const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
 
   return (pi: ExtensionAPI) => {
-    const api = pi as unknown as {
-      registerTool?: (def: unknown) => void;
-    };
-    if (typeof api.registerTool !== "function") return;
-
-    api.registerTool({
+    registerGuardedTool(pi, {
       name: "workspace_diagnostics",
       label: "Workspace diagnostics",
       description:
         "Perform a comprehensive project environment check: detect project type (Node, Rust, Python), " +
         "read dependencies, active branch, toolchain configurations, and workspace health.",
+      access: "readonly",
+      executionMode: "parallel",
       parameters: {
         type: "object",
         properties: {
           subpath: { type: "string", description: "Optional subpath to check within workspace" },
         },
       },
-      execute: async (_toolCallId: string, params: unknown) => {
-        const input = (params ?? {}) as { subpath?: unknown };
-        const targetDir = input.subpath ? resolve(cwd, String(input.subpath)) : cwd;
+      execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
+        const activeCwd = resolveActiveCwd(baseCwd, ctx);
+        const targetDir =
+          typeof params.subpath === "string" && params.subpath.trim()
+            ? resolveToolPath(activeCwd, params.subpath)
+            : activeCwd;
 
         const info: {
           directory: string;

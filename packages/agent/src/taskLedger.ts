@@ -13,6 +13,8 @@ export interface PortableTaskItem {
   readonly description?: string;
   readonly status: TaskItemStatus;
   readonly dependsOn?: readonly string[];
+  readonly owner?: string;
+  readonly teamId?: string;
   readonly updatedAt: number;
 }
 
@@ -27,6 +29,8 @@ export interface TaskManageRequest {
     readonly description?: string;
     readonly status?: TaskItemStatus;
     readonly dependsOn?: readonly string[];
+    readonly owner?: string;
+    readonly teamId?: string;
   }[];
   readonly taskId?: string;
   readonly status?: TaskItemStatus;
@@ -90,6 +94,8 @@ export class TaskLedger {
         ...(item.description ? { description: item.description } : {}),
         status: item.status ?? "pending",
         ...(item.dependsOn?.length ? { dependsOn: [...item.dependsOn] } : {}),
+        ...(item.owner ? { owner: item.owner } : {}),
+        ...(item.teamId ? { teamId: item.teamId } : {}),
         updatedAt: now,
       }));
       this.sessions.set(sid, replaced);

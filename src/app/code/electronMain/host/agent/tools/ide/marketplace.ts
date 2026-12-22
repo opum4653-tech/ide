@@ -304,7 +304,8 @@ export function registerMarketplaceTools(pi: ExtensionAPI): void {
 
       // Custom/third-party Marketplace sources always require explicit user confirmation even under Full Access.
       if (matchedSource.builtIn !== true && runtimeHooks.requestPermission) {
-        const sessionId = (ctx as { sessionId?: string } | undefined)?.sessionId;
+        const sessionRec = ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined;
+        const sessionId = sessionRec?.sessionManager?.getSessionId?.() ?? sessionRec?.sessionId;
         const cwd = (ctx as { cwd?: string } | undefined)?.cwd;
         const decision = await runtimeHooks.requestPermission(
           "Install third-party Marketplace package",

@@ -430,6 +430,7 @@ export function ChatView({
     onForkFromHere: sessionId
       ? () => { void handleForkRequest(); }
       : undefined,
+    onCancel,
     editComposerProps,
   });
 

@@ -64,6 +64,17 @@ export async function listAgents(cwd?: string | null): Promise<AgentEntry[]> {
     seen.add(name);
     result.push(parseAgent(file, await readFile(file, 'utf8'), 'project'));
   }
+  try {
+    const { managedRootDir, listManagedAgentFiles } = await import("./managed");
+    for (const managedAgent of await listManagedAgentFiles(managedRootDir())) {
+      const name = basename(managedAgent.path, ".md");
+      if (seen.has(name)) continue;
+      seen.add(name);
+      result.push(parseAgent(managedAgent.path, managedAgent.content, "managed"));
+    }
+  } catch {
+    // Managed agents are optional.
+  }
   const { listPiPluginAgentFiles } = await import("./marketplacePlugins");
   for (const pluginAgent of await listPiPluginAgentFiles(cwd).catch(() => [])) {
     const name = basename(pluginAgent.path, ".md");

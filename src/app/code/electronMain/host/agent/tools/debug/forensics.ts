@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import { resolve } from "node:path";
 import { Session as InspectorSession } from "node:inspector/promises";
@@ -30,7 +30,21 @@ export function registerForensicsTools(pi: ExtensionAPI, baseCwd: string): void 
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.path);
-      const raw = await readFile(absPath, "utf8");
+      const fileInfo = await stat(absPath);
+      let raw: string;
+      if (fileInfo.size > 4 * 1024 * 1024) {
+        const tailBytes = 2 * 1024 * 1024;
+        const handle = await open(absPath, "r");
+        try {
+          const buf = Buffer.alloc(tailBytes);
+          const { bytesRead } = await handle.read(buf, 0, tailBytes, Math.max(0, fileInfo.size - tailBytes));
+          raw = buf.subarray(0, bytesRead).toString("utf8");
+        } finally {
+          await handle.close();
+        }
+      } else {
+        raw = await readFile(absPath, "utf8");
+      }
       const all = raw.split(/\r?\n/);
       const re = typeof params.pattern === "string" && params.pattern ? new RegExp(params.pattern, "i") : null;
       const filtered = re ? all.filter((l) => re.test(l)) : all;

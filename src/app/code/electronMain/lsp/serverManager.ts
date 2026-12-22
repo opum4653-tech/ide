@@ -158,11 +158,31 @@ export interface StdioLspConnection {
   dispose: () => void;
 }
 
+function resolveWindowsLaunchTarget(
+  command: string,
+  args: readonly string[],
+): { command: string; args: string[]; shell: boolean } {
+  if (process.platform !== "win32") return { command, args: [...args], shell: false };
+  const resolved = which.sync(command, { nothrow: true });
+  if (!resolved) return { command, args: [...args], shell: false };
+  const lower = resolved.toLowerCase();
+  if (!lower.endsWith(".cmd") && !lower.endsWith(".bat")) {
+    return { command: resolved, args: [...args], shell: false };
+  }
+  // npm-installed language servers on Windows are .cmd shims. Node cannot spawn them
+  // directly, so run the quoted command line through the system shell.
+  const quote = (value: string): string => `"${value.replace(/"/g, '""')}"`;
+  const line = [resolved, ...args].map(quote).join(" ");
+  return { command: line, args: [], shell: true };
+}
+
 export function startStdioLspServer(command: string, args: readonly string[], cwd: string, languageId: string): StdioLspConnection {
-  const child: ChildProcessWithoutNullStreams = spawn(command, [...args], {
+  const launch = resolveWindowsLaunchTarget(command, args);
+  const child: ChildProcessWithoutNullStreams = spawn(launch.command, launch.args, {
     cwd,
     stdio: "pipe",
     windowsHide: true,
+    shell: launch.shell,
   });
 
   let nextId = 1;

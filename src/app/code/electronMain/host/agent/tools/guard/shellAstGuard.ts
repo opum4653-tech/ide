@@ -31,6 +31,7 @@ const SHELL_TOOL_NAMES = new Set([
   "ptySpawn",
   "ptySend",
   "bgStart",
+  "monitor",
 ]);
 
 const FETCH_COMMANDS = new Set(["curl", "wget", "fetch", "iwr", "invoke-webrequest", "invoke-restmethod"]);

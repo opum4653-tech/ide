@@ -9,7 +9,30 @@ import { readFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import { join } from "node:path";
+import vm from "node:vm";
 import { registerGuardedTool } from "../toolSafety";
+
+const RX_TIMEOUT_MS = 250;
+const RX_MAX_PATTERN_CHARS = 1000;
+const RX_MAX_INPUTS = 50;
+const RX_MAX_INPUT_CHARS = 100_000;
+const RX_SCRIPT = `
+const re = new RegExp(source, flags);
+const matches = [];
+if (flags.includes("g") || flags.includes("y")) {
+  let m;
+  let guard = 0;
+  while ((m = re.exec(input)) !== null) {
+    matches.push({ match: m[0], index: m.index, groups: m.slice(1) });
+    if (m[0].length === 0) re.lastIndex += 1;
+    if (++guard >= 10000) break;
+  }
+} else {
+  const m = re.exec(input);
+  if (m) matches.push({ match: m[0], index: m.index, groups: m.slice(1) });
+}
+result = matches;
+`;
 
 function parseCronField(field: string, min: number, max: number): Set<number> {
   const out = new Set<number>();
@@ -45,7 +68,14 @@ function nextCronRuns(expr: string, count: number): string[] {
   const hours = parseCronField(parts[1]!, 0, 23);
   const doms = parseCronField(parts[2]!, 1, 31);
   const months = parseCronField(parts[3]!, 1, 12);
-  const dows = parseCronField(parts[4]!, 0, 6);
+  const dows = parseCronField(parts[4]!, 0, 7);
+  if (dows.has(7)) {
+    dows.delete(7);
+    dows.add(0);
+  }
+  // Standard cron: when both day-of-month and day-of-week are restricted, either may match.
+  const domRestricted = parts[2] !== "*";
+  const dowRestricted = parts[4] !== "*";
 
   const runs: string[] = [];
   const cursor = new Date();
@@ -54,12 +84,14 @@ function nextCronRuns(expr: string, count: number): string[] {
   const maxIterations = 525_600; // 1 year in minutes
 
   for (let i = 0; i < maxIterations && runs.length < count; i += 1) {
+    const domMatch = doms.has(cursor.getDate());
+    const dowMatch = dows.has(cursor.getDay());
+    const dayMatch = domRestricted && dowRestricted ? domMatch || dowMatch : domMatch && dowMatch;
     if (
       mins.has(cursor.getMinutes()) &&
       hours.has(cursor.getHours()) &&
-      doms.has(cursor.getDate()) &&
       months.has(cursor.getMonth() + 1) &&
-      dows.has(cursor.getDay())
+      dayMatch
     ) {
       runs.push(cursor.toISOString());
     }
@@ -165,17 +197,29 @@ export function registerNetAndUtilityTools(pi: ExtensionAPI): void {
       required: ["pattern", "inputs"],
     },
     execute: async (_id, params) => {
+      const pattern = String(params.pattern ?? "");
+      if (pattern.length > RX_MAX_PATTERN_CHARS) {
+        throw new Error(`Regex pattern exceeds ${RX_MAX_PATTERN_CHARS} characters.`);
+      }
       const flags = typeof params.flags === "string" ? params.flags : "g";
-      const re = new RegExp(String(params.pattern), flags);
-      const inputs = Array.isArray(params.inputs) ? params.inputs.map(String) : [];
+      // Validates the pattern and flags up front (throws SyntaxError on invalid input).
+      new RegExp(pattern, flags);
+      const inputs = (Array.isArray(params.inputs) ? params.inputs.map(String) : [])
+        .slice(0, RX_MAX_INPUTS)
+        .map((input) => (input.length > RX_MAX_INPUT_CHARS ? input.slice(0, RX_MAX_INPUT_CHARS) : input));
       const results = inputs.map((input) => {
-        const clone = new RegExp(re.source, re.flags);
-        const matches = flags.includes("g")
-          ? Array.from(input.matchAll(clone)).map((m) => ({ match: m[0], index: m.index, groups: m.slice(1) }))
-          : (() => {
-              const m = clone.exec(input);
-              return m ? [{ match: m[0], index: m.index, groups: m.slice(1) }] : [];
-            })();
+        const sandbox: { input: string; source: string; flags: string; result: unknown } = {
+          input,
+          source: pattern,
+          flags,
+          result: null,
+        };
+        try {
+          vm.runInNewContext(RX_SCRIPT, sandbox, { timeout: RX_TIMEOUT_MS });
+        } catch {
+          throw new Error(`Regex execution exceeded ${RX_TIMEOUT_MS}ms (possible catastrophic backtracking).`);
+        }
+        const matches = Array.isArray(sandbox.result) ? sandbox.result : [];
         return { input, matched: matches.length > 0, matches };
       });
       return {
@@ -199,7 +243,8 @@ export function registerNetAndUtilityTools(pi: ExtensionAPI): void {
       required: ["expression"],
     },
     execute: async (_id, params) => {
-      const count = Math.max(1, Math.min(20, Number(params.count ?? 5)));
+      const rawCount = Number(params.count ?? 5);
+      const count = Number.isFinite(rawCount) ? Math.max(1, Math.min(20, Math.floor(rawCount))) : 5;
       const expression = String(params.expression ?? "");
       const nextTriggers = nextCronRuns(expression, count);
       return {

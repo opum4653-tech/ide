@@ -24,10 +24,12 @@ export function registerRunStatusTool(pi: ExtensionAPI): void {
     execute: async (_id, _params, _signal, _onUpdate, ctx) => {
       const controller = getBrainController();
       const c = ctx as {
+        sessionManager?: { getSessionId?: () => string };
         sessionId?: string;
         getContextUsage?: () => { tokens?: number; contextWindow?: number; percent?: number } | undefined;
       } | undefined;
-      const sessionId = c?.sessionId ?? "default";
+      const resolvedSession = c?.sessionManager?.getSessionId?.() ?? c?.sessionId;
+      const sessionId = typeof resolvedSession === "string" && resolvedSession.trim() ? resolvedSession.trim() : "default";
       const usage = c?.getContextUsage?.();
 
       const snapshot = {

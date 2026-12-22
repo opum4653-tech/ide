@@ -28,7 +28,7 @@ export default function appFlowTools(config: FlowToolsConfig = {}): ExtensionFac
   return (pi: ExtensionAPI) => {
     registerPlanAndArtifactTools(pi, baseCwd);
     registerCheckpointAndSessionTools(pi, baseCwd);
-    registerWorkflowFlowTools(pi);
+    registerWorkflowFlowTools(pi, baseCwd);
     registerWorkflowScaffoldTools(pi, baseCwd);
     registerContinuityTools(pi, baseCwd);
     registerPresentFilesTool(pi, baseCwd);

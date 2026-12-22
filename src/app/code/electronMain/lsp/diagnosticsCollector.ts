@@ -3,23 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import type { LspMarker } from "../../../platform/lsp/common/lspTypes";
-import {
-  getLspServerRegistry,
-  type StdioLspConnection,
-  matchLspSpecForFile,
-} from "./serverManager";
+import { ensureLspInitialized, openLspDocument } from "./documentSession";
+import { getLspServerRegistry, matchLspSpecForFile } from "./serverManager";
 
-const initializedConnections = new WeakSet<StdioLspConnection>();
-const openedUris = new Set<string>();
 const latestDiagnostics = new Map<string, LspMarker[]>();
-
-function uriFor(filePath: string): string {
-  return pathToFileURL(filePath).href;
-}
 
 function toSeverity(value: unknown): LspMarker["severity"] {
   const n = typeof value === "number" ? value : 1;
@@ -29,16 +18,6 @@ function toSeverity(value: unknown): LspMarker["severity"] {
   return "hint";
 }
 
-async function ensureInitialized(conn: StdioLspConnection, rootDir: string): Promise<void> {
-  if (initializedConnections.has(conn)) return;
-  await conn.request("initialize", {
-    processId: process.pid,
-    rootUri: pathToFileURL(rootDir).href,
-    capabilities: { textDocument: { publishDiagnostics: {} } },
-  });
-  conn.notify("initialized", {});
-  initializedConnections.add(conn);
-}
 
 function waitForDiagnostics(uri: string, timeoutMs: number): Promise<LspMarker[]> {
   return new Promise((resolvePromise) => {
@@ -120,30 +99,13 @@ export async function collectLanguageServerDiagnostics(
   }
 
   try {
-    await ensureInitialized(conn, rootDir);
+    await ensureLspInitialized(conn, rootDir);
   } catch {
     return [];
   }
 
-  const uri = uriFor(abs);
-  let content = "";
-  try {
-    content = readFileSync(abs, "utf8");
-  } catch {
-    return [];
-  }
-
-  if (!openedUris.has(uri)) {
-    conn.notify("textDocument/didOpen", {
-      textDocument: { uri, languageId: spec.languageId, version: 1, text: content },
-    });
-    openedUris.add(uri);
-  } else {
-    conn.notify("textDocument/didChange", {
-      textDocument: { uri, version: Date.now() },
-      contentChanges: [{ text: content }],
-    });
-  }
+  const uri = openLspDocument(conn, abs, spec.languageId);
+  if (!uri) return [];
 
   const markers = await waitForDiagnostics(uri, timeoutMs);
   const result = markers.slice(0, limit);

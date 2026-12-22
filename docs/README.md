@@ -19,6 +19,7 @@
 | **4 — Brain Readiness Plan** | [`docs/BRAIN_READINESS_PLAN.md`](./BRAIN_READINESS_PLAN.md) | Tracked list of Brain robustness, routing, language and evidence work with status labels | Before starting or reporting Brain work |
 | **4 — Claude Code Parity** | [`docs/CLAUDE_CODE_PARITY.md`](./CLAUDE_CODE_PARITY.md) | Capability comparison against Claude Code with status and next actions | Before adding agent capabilities |
 | **4 — Remaining Tasks** | [`docs/REMAINING_TASKS.md`](./REMAINING_TASKS.md) | Tracked list of open app, Brain and documentation tasks with status labels and blockers | Before starting or reporting open-task work |
+| **4 — Feature Build Tasks** | [`docs/AGENT_FEATURE_TASKS.md`](./AGENT_FEATURE_TASKS.md) | Task breakdown for seven Claude Code parity features (Agent Teams, Monitor, CodeHost, Output styles, Statusline, Session background, Managed agents) | Before building any of these seven features |
 
 ---
 

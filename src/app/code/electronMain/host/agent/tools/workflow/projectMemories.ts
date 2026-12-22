@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { applyHealedReplace } from "../fs/editHealing";
 import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
@@ -181,8 +182,16 @@ export function registerProjectMemoryAndOnboardingTools(pi: ExtensionAPI, baseCw
       if (!existsSync(file)) throw new Error(`Project memory '${params.name}' not found`);
       const cur = await readFile(file, "utf8");
       const oldText = String(params.oldText ?? "");
-      if (!cur.includes(oldText)) throw new Error("oldText not found in project memory");
-      await writeFile(file, cur.replace(oldText, String(params.newText ?? "")), "utf8");
+      if (!oldText.trim()) throw new Error("oldText cannot be empty");
+      const healed = applyHealedReplace(cur, oldText, String(params.newText ?? ""), 1);
+      if (!healed.matched || healed.updatedContent === undefined) {
+        throw new Error(
+          healed.ambiguous
+            ? `oldText matched ${healed.occurrences} times in project memory; include more context.`
+            : "oldText not found in project memory",
+        );
+      }
+      await writeFile(file, healed.updatedContent, "utf8");
       return { content: [{ type: "text", text: `Updated project memory '${params.name}'` }], details: { ok: true } };
     },
   });

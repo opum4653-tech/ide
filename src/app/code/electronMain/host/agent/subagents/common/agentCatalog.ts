@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { agentRoot, workspaceRoot } from "../../../piResources/shared";
 
-export type SubagentSource = "builtin" | "user" | "project";
+export type SubagentSource = "builtin" | "user" | "project" | "managed";
 
 export interface SubagentPreset {
   /** Short id used by `multiAgent` and `agentCatalog`. */
@@ -20,6 +20,8 @@ export interface SubagentPreset {
   systemPrompt: string;
   /** Tools the agent should prefer. Informational, the runner still enforces permissions. */
   tools: string[];
+  /** Optional model override from the agent definition frontmatter. */
+  model?: string;
   readOnly: boolean;
   source: SubagentSource;
 }
@@ -175,6 +177,7 @@ interface ParsedAgentFile {
   name?: string;
   description?: string;
   tools?: string[];
+  model?: string;
   body: string;
 }
 
@@ -188,9 +191,11 @@ export function parseAgentMarkdown(raw: string): ParsedAgentFile {
     return match?.[1]?.trim().replace(/^["']|["']$/g, "");
   };
   const toolsRaw = read("tools");
+  const modelRaw = read("model");
   return {
     ...(read("name") ? { name: read("name") } : {}),
     ...(read("description") ? { description: read("description") } : {}),
+    ...(modelRaw ? { model: modelRaw } : {}),
     ...(toolsRaw
       ? { tools: toolsRaw.split(",").map((t) => t.trim()).filter(Boolean) }
       : {}),
@@ -220,6 +225,7 @@ async function readAgentDir(dir: string, source: SubagentSource): Promise<Subage
         role: id,
         systemPrompt: parsed.body.trim(),
         tools: parsed.tools ?? [],
+        ...(parsed.model ? { model: parsed.model } : {}),
         readOnly: false,
         source,
       });
@@ -241,6 +247,26 @@ export async function listSubagentPresets(cwd?: string | null): Promise<Subagent
   ];
   for (const { dir, source } of dirs) {
     for (const entry of await readAgentDir(dir, source)) merged.set(entry.id, entry);
+  }
+  try {
+    const { managedRootDir, listManagedAgentFiles } = await import("../../../piResources/managed");
+    for (const file of await listManagedAgentFiles(managedRootDir())) {
+      const parsed = parseAgentMarkdown(file.content);
+      const id = (parsed.name ?? basename(file.path, ".md")).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+      if (!id || !parsed.body.trim()) continue;
+      merged.set(id, {
+        id,
+        title: parsed.name ?? basename(file.path, ".md"),
+        description: parsed.description ?? parsed.body.trim().split("\n")[0]?.slice(0, 160) ?? id,
+        role: id,
+        systemPrompt: parsed.body.trim(),
+        tools: parsed.tools ?? [],
+        readOnly: false,
+        source: "managed",
+      });
+    }
+  } catch {
+    // Managed agents are optional.
   }
   return [...merged.values()].sort((a, b) => a.id.localeCompare(b.id));
 }

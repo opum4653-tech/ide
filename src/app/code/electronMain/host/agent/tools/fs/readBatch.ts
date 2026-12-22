@@ -10,6 +10,7 @@ import { cpus } from "node:os";
 import { relative } from "node:path";
 import { registerGuardedTool } from "../toolSafety";
 import { resolveActiveCwd, resolveToolPath } from "./paths";
+import { readDirectoryListing, resolveReadCandidatePath } from "./readDirectory";
 
 const DEFAULT_SLICE_LINES = 250;
 const MAX_SINGLE_FILE_BYTES = 4 * 1024 * 1024;
@@ -218,6 +219,14 @@ export function registerBoundedReadTool(pi: ExtensionAPI, baseCwd: string): void
     parameters: baseDef.parameters as unknown as Record<string, unknown>,
     execute: async (toolCallId, params, signal, onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
+      const rawPath =
+        typeof (params as { path?: unknown } | undefined)?.path === "string"
+          ? String((params as { path: string }).path).trim()
+          : "";
+      if (rawPath) {
+        const dirListing = await readDirectoryListing(resolveReadCandidatePath(rawPath, activeCwd));
+        if (dirListing) return dirListing;
+      }
       const scopedDef = activeCwd === baseCwd ? baseDef : createReadToolDefinition(activeCwd);
       const res = await scopedDef.execute(
         toolCallId,

@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getManagedTerminal, spawnManagedTerminal } from "../terminal/ptyStore";
+import { resolveActiveCwd, resolveToolPath } from "../fs/paths";
 import { registerGuardedTool } from "../toolSafety";
 
 export interface WorkspaceTaskSpec {
@@ -103,7 +104,7 @@ export function registerWorkspaceTaskTools(pi: ExtensionAPI, baseCwd: string): v
       properties: {},
     },
     execute: async (_id, _params, _signal, _onUpdate, ctx) => {
-      const cwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const cwd = resolveActiveCwd(baseCwd, ctx);
       const tasks = await discoverWorkspaceTasks(cwd);
       const text = tasks.length === 0
         ? "No workspace tasks or package scripts found."
@@ -131,7 +132,7 @@ export function registerWorkspaceTaskTools(pi: ExtensionAPI, baseCwd: string): v
       required: ["label", "command"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const cwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const cwd = resolveActiveCwd(baseCwd, ctx);
       const vscodeDir = join(cwd, ".vscode");
       const tasksPath = join(vscodeDir, "tasks.json");
       await mkdir(vscodeDir, { recursive: true });
@@ -180,7 +181,7 @@ export function registerWorkspaceTaskTools(pi: ExtensionAPI, baseCwd: string): v
       required: ["label"],
     },
     execute: async (_id, params, signal, _onUpdate, ctx) => {
-      const cwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
+      const cwd = resolveActiveCwd(baseCwd, ctx);
       const tasks = await discoverWorkspaceTasks(cwd);
       const wanted = String(params.label ?? "").trim();
       const match =
@@ -189,8 +190,10 @@ export function registerWorkspaceTaskTools(pi: ExtensionAPI, baseCwd: string): v
       if (!match) {
         throw new Error(`Workspace task '${wanted}' not found. Call taskList first.`);
       }
+      const taskCwd = match.cwd ? resolveToolPath(cwd, match.cwd) : cwd;
       const entry = spawnManagedTerminal({
-        cwd: match.cwd || cwd,
+        cwd: taskCwd,
+        workspaceRoot: cwd,
         shell: match.command,
         title: match.label,
         usePty: false,
