@@ -347,6 +347,32 @@
 .composer-queued__row--paused {
   opacity: 0.6;
 }
+.composer-queued__handle {
+  flex: none;
+  width: 16px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  background: transparent;
+  color: var(--wb-text-weak);
+  cursor: grab;
+  touch-action: none;
+}
+.composer-queued__handle:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+.composer-queued__handle:active {
+  cursor: grabbing;
+}
+.composer-queued__row--dragging {
+  position: relative;
+  background: var(--wb-bg-hover);
+}
 .composer-queued__index {
   flex: none;
   min-width: 16px;

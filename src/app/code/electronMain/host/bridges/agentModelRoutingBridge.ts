@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { assessTaskComplexity } from "../agent/brain/routing/complexityRouter";
+
 export interface ModelRouteCandidate {
   providerId: string;
   modelId: string;
@@ -26,12 +28,10 @@ export interface ModelRouteResult {
   reason: "complex-reasoning-tier" | "fast-efficient-tier";
 }
 
-const COMPLEX_PROMPT_RE =
-  /\b(architect|refactor|debug|race|deadlock|migrate|security|audit|optimize|kernel|compiler|async|multi-file|root cause)\b|```/i;
-
 /**
  * Complexity & capability-based TS auto-router fallback (mirrors Copilot's `automodeService.ts`):
  * picks flagship reasoning models for complex/deep prompts and fast/low-cost models for simple queries.
+ * The prompt score comes from the Brain's shared complexity router so every caller uses one scorer.
  */
 export function routeAutoModelLocal(request: ModelRouteRequest): ModelRouteResult {
   const candidates = request.candidates ?? [];
@@ -51,10 +51,11 @@ export function routeAutoModelLocal(request: ModelRouteRequest): ModelRouteResul
   });
   const pool = eligible.length > 0 ? eligible : candidates;
 
+  const assessment = assessTaskComplexity(request.prompt);
   const isComplex =
-    request.prompt.length > 420 ||
+    assessment.tier !== "simple" ||
     contextTokens > 40_000 ||
-    COMPLEX_PROMPT_RE.test(request.prompt);
+    request.prompt.length > 420;
 
   const scored = pool.map((c) => {
     let score = 0;

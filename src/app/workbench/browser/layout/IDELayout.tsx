@@ -14,7 +14,6 @@ import { folderTrustIsTrusted, setEditorTelemetry } from "@app/ui-contract/pi-cl
 import { IS_MACOS } from "@app/platform/platform";
 import { useSlotComponent } from "../app/slotBridge";
 import { RightSidebar } from "./RightSidebar";
-import { AppStatusBar } from "../app/AppStatusBar";
 import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
 import { WorkspaceEditorPane } from "@app/editor/WorkspaceEditorPane";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
@@ -30,6 +29,7 @@ function SidebarSurface(props: React.ComponentProps<typeof Sidebar>) {
       edge="right"
       min={190}
       max={420}
+      maxViewportFraction={0.26}
       defaultWidth={240}
       storageKey="app.sidebar.panelWidth"
       collapsible
@@ -393,6 +393,7 @@ export const IDELayout = memo(function IDELayout({
           (sidebarCollapsed ? " app__body--collapsed" : "")
         }
       >
+        <div className="app__body-row">
         <ErrorBoundary compact title="An error occurred in sidebar view">
           <SidebarSurface
             onNewSession={handleNewSession}
@@ -410,33 +411,35 @@ export const IDELayout = memo(function IDELayout({
         </ErrorBoundary>
         <main
           id="main-content"
-          className={"part editor app__main" + (placeholderView === "Settings" ? " app__main--settings" : "")}
+          className={
+            "part editor app__main" +
+            (placeholderView === "Settings" ? " app__main--settings" : "") +
+            (!placeholderView ? " app__main--chat" : "")
+          }
         >
           <div className="app__workspace-content">
-            <div
-              className={
-                "app__workspace-panel" +
-                (placeholderView === "Settings" ? " app__workspace-panel--settings-tab" : "")
-              }
-            >
-              <div className="app__workspace-main">
-                <MainContent
-                  runtime={runtime}
-                  replayTour={replayTour}
-                  rightSidebarVisible={rightSidebarOpen}
-                />
+            <div className="app__workspace-column">
+              <div
+                className={
+                  "app__workspace-panel" +
+                  (placeholderView === "Settings" ? " app__workspace-panel--settings-tab" : "")
+                }
+              >
+                <div className="app__workspace-main">
+                  <MainContent
+                    runtime={runtime}
+                    replayTour={replayTour}
+                    rightSidebarVisible={rightSidebarOpen}
+                  />
+                </div>
               </div>
-              <TerminalViewHost
-                open={terminalOpen}
-                cwd={selectedWorkspaceCwd ?? undefined}
-                onClose={() => setTerminalOpen(false)}
-              />
             </div>
             {activeEditorTab && placeholderView !== "Settings" && (
               <Resizable
                 edge="left"
                 min={360}
                 max={920}
+                maxViewportFraction={0.5}
                 defaultWidth={540}
                 storageKey="app.workspaceEditor.width"
                 className="workspace-editor-shell"
@@ -473,6 +476,12 @@ export const IDELayout = memo(function IDELayout({
             />
           </div>
         </main>
+        </div>
+        <TerminalViewHost
+          open={terminalOpen}
+          cwd={selectedWorkspaceCwd ?? undefined}
+          onClose={() => setTerminalOpen(false)}
+        />
       </div>
       <IDELayoutOverlays
         runtime={runtime}
@@ -483,7 +492,6 @@ export const IDELayout = memo(function IDELayout({
         customCmdModal={customCmdModal}
         onCloseCustomCmd={() => setCustomCmdModal((prev) => ({ ...prev, open: false }))}
       />
-      <AppStatusBar runtime={runtime} />
     </div>
   );
 });

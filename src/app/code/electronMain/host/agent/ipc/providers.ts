@@ -274,7 +274,11 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
     const meta = (await readProviderMetaMap())[pid];
     const preset = findBuiltinProviderMeta(pid);
     const storedEntry = (config.providers[pid] as Record<string, unknown> | undefined) ?? {};
-    const baseUrl = meta?.customBaseUrl || (storedEntry.baseUrl as string | undefined) || preset?.baseUrl;
+    const baseUrl =
+      (typeof meta?.customBaseUrl === "string" && meta.customBaseUrl.trim()) ||
+      (typeof storedEntry.baseUrl === "string" && storedEntry.baseUrl.trim()) ||
+      (typeof preset?.baseUrl === "string" && preset.baseUrl.trim()) ||
+      "";
     const apiKey = await getStoredApiKey(pid);
     const startedAt = Date.now();
     if (!baseUrl) {
@@ -284,15 +288,23 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
         ...(targetModelId ? { modelId: targetModelId } : {}),
         ttftMs: 0,
         totalMs: Date.now() - startedAt,
-        error: "No HTTP base URL configured for endpoint benchmark.",
+        error: "No HTTP base URL configured for endpoint benchmark. Enter a Base URL under API Keys > Custom Provider and try again.",
         checkedAt: new Date().toISOString(),
       };
     }
     const normalized = baseUrl.replace(/\/$/, "");
     const normalizedBase = normalized.replace(/\/(?:chat\/completions|responses|messages|models)$/u, "");
+    const endpointApi = /\/chat\/completions\/?$/u.test(normalized)
+      ? "openai-completions"
+      : /\/responses\/?$/u.test(normalized)
+        ? "openai-responses"
+        : /\/messages\/?$/u.test(normalized)
+          ? "anthropic-messages"
+          : undefined;
     const kind = meta?.providerKind ?? preset?.providerKind ?? pid;
     try {
       const resolvedApi =
+        endpointApi ||
         (typeof storedEntry.api === "string" && storedEntry.api) ||
         (meta?.apiBackend === "messages"
           ? "anthropic-messages"

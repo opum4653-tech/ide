@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { listenSafe } from "@app/platform/electron-api";
 import { Resizable } from "@app/ui-primitives";
 import { BrowserPreview, FileTreeView } from "@app/ui-workbench";
 import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
@@ -56,7 +55,6 @@ export function RightSidebar({
   cwd,
   onSelectWorkspace,
 }: RightSidebarProps) {
-  const [browserUrl, setBrowserUrl] = useState("");
   const [activeTool, setActiveTool] = useState<RightToolTab | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const openRef = useRef(open);
@@ -68,30 +66,14 @@ export function RightSidebar({
   const selectedFilePath = activeTabId?.startsWith("file:") ? activeTabId.slice(5) : undefined;
 
   useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    const focusTool = (tool: RightToolTab, url?: string) => {
-      if (url) setBrowserUrl(url);
-      setActiveTool(tool);
+    const onWindowOpenTool = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tool?: RightToolTab }>).detail;
+      setActiveTool(detail?.tool ?? "browser");
       if (!openRef.current) onToggleRef.current();
     };
-    const onWindowOpenTool = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ tool?: RightToolTab; url?: string }>).detail;
-      focusTool(detail?.tool ?? "browser", detail?.url);
-    };
     window.addEventListener("app:open-right-tool", onWindowOpenTool);
-    void listenSafe<{ url?: string; openSidebar?: boolean; focusOnly?: boolean }>("browser://open-request", (ev) => {
-      if (disposed) return;
-      const targetUrl = !ev.payload?.focusOnly && typeof ev.payload?.url === "string" ? ev.payload.url.trim() : "";
-      focusTool("browser", targetUrl || undefined);
-    }).then((cleanup) => {
-      if (disposed) cleanup?.();
-      else unlisten = cleanup ?? undefined;
-    }).catch(() => {});
     return () => {
-      disposed = true;
       window.removeEventListener("app:open-right-tool", onWindowOpenTool);
-      unlisten?.();
     };
   }, []);
 
@@ -128,6 +110,7 @@ export function RightSidebar({
           edge="left"
           min={260}
           max={760}
+          maxViewportFraction={0.34}
           defaultWidth={360}
           storageKey="app.rightSidebar.width"
           className="app__right-sidebar-shell app__right-sidebar-shell--open"
@@ -139,8 +122,7 @@ export function RightSidebar({
             className="part auxiliarybar app__right-sidebar app__right-sidebar--open"
             aria-label="Right sidebar"
           >
-            {activeTool !== "browser" && (
-              <header className="app__right-sidebar-header">
+            <header className="app__right-sidebar-header">
                 <div className="app__right-sidebar-header-left">
                   {activeTool ? (
                     <button
@@ -171,7 +153,6 @@ export function RightSidebar({
                   <X size={16} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </header>
-            )}
 
             {activeTool === null ? (
               <div className="app__right-sidebar-tools">
@@ -207,8 +188,6 @@ export function RightSidebar({
               <div className="app__right-sidebar-content app__right-sidebar-content--full">
                 {activeTool === "browser" && (
                   <BrowserPreview
-                    url={browserUrl}
-                    onUrlChange={setBrowserUrl}
                     onBackToTools={() => setActiveTool(null)}
                     onClosePanel={onToggle}
                   />

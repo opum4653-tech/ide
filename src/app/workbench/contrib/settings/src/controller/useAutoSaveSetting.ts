@@ -21,6 +21,7 @@ export interface AutoSaveBinding<T> {
   onChange: (next: T) => void;
   onBlur: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  flush: () => Promise<void>;
 }
 
 /**
@@ -37,6 +38,7 @@ export function useAutoSaveSetting<T>({
   const [draft, setDraft] = useState<T>(externalValue);
   const [status, setStatus] = useState<AutoSaveStatus>("idle");
   const dirtyRef = useRef(false);
+  const inflightRef = useRef<Promise<void> | null>(null);
   const draftRef = useRef<T>(externalValue);
   const onSaveRef = useRef(onSave);
   const shouldSaveRef = useRef(shouldSave);
@@ -51,18 +53,29 @@ export function useAutoSaveSetting<T>({
   }, [externalValue]);
 
   const flush = useCallback(async () => {
-    if (!dirtyRef.current) return;
+    if (!dirtyRef.current) {
+      if (inflightRef.current) await inflightRef.current;
+      return;
+    }
     const candidate = draftRef.current;
     dirtyRef.current = false;
     if (shouldSaveRef.current && !shouldSaveRef.current(candidate)) {
       return;
     }
     setStatus("saving");
+    const run = (async () => {
+      try {
+        await onSaveRef.current(candidate);
+        setStatus("saved");
+      } catch {
+        setStatus("idle");
+      }
+    })();
+    inflightRef.current = run;
     try {
-      await onSaveRef.current(candidate);
-      setStatus("saved");
-    } catch {
-      setStatus("idle");
+      await run;
+    } finally {
+      if (inflightRef.current === run) inflightRef.current = null;
     }
   }, []);
 
@@ -108,5 +121,5 @@ export function useAutoSaveSetting<T>({
     };
   }, [debouncedFlush]);
 
-  return { value: draft, status, onChange, onBlur, onKeyDown };
+  return { value: draft, status, onChange, onBlur, onKeyDown, flush };
 }

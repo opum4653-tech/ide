@@ -237,7 +237,7 @@
   background: var(--wb-bg-hover);
 }
 .sidebar__repo-row--active .sidebar__repo-icon {
-  color: var(--wb-brand);
+  color: var(--wb-text-strong);
 }
 .sidebar__repo-chevron-btn {
   display: inline-flex;
@@ -355,11 +355,11 @@
 .sidebar__conv-dot--streaming,
 .sidebar__conv-dot--failed {
   display: inline-block;
-  background: var(--wb-brand, #00a884);
+  background: var(--wb-text-medium);
 }
 .sidebar__conv-dot--streaming {
-  background: var(--wb-brand, #00a884);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-brand, #00a884) 25%, transparent);
+  background: var(--wb-text-strong);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-text-strong) 25%, transparent);
 }
 .sidebar__conv-dot--failed {
   background: var(--wb-status-error, #e5484d);
@@ -789,16 +789,24 @@
   padding-top: 12vh;
   z-index: 900;
 }
-.conversation-search-modal {
+.conversation-search-modal.conversation-search-modal {
   width: min(480px, calc(100vw - 64px));
   max-width: min(480px, calc(100vw - 64px));
   max-height: 70vh;
   background: var(--wb-bg-primary);
   border: 1px solid var(--wb-border-default);
-  border-radius: 12px;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+.conversation-search-modal__body,
+.conversation-search-modal__list,
+.conversation-search-modal__item,
+.conversation-search-modal__group {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .conversation-search-modal__input-wrapper {
   display: flex;
@@ -5409,7 +5417,7 @@
 
 .wb-home-page {
   color: var(--app-color-text, var(--wb-text-strong, rgba(0, 0, 0, 0.9)));
-  background: var(--app-color-page, var(--wb-home-bg-primary, #f2f2f2));
+  background: var(--wb-card-bg);
 }
 
 .home-header {
@@ -5474,6 +5482,24 @@
   align-items: center;
   width: 360px;
   max-width: 60%;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .home-header {
+    padding: 0 10px;
+  }
+  .home-header__left,
+  .home-header__center,
+  .home-header__right {
+    gap: 6px;
+  }
+  .home-header__search {
+    width: 200px;
+    max-width: 42%;
+  }
+  .home-header__logo-text {
+    display: none;
+  }
 }
 .home-header__search-trigger {
   display: flex;

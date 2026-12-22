@@ -13,26 +13,13 @@ export interface WorkerCasdoorStatusSnapshot {
   [key: string]: unknown;
 }
 
-export interface BrowserSubagentTelemetrySnapshot {
-  url: string;
-  title: string;
-  consoleErrors: Array<{ text: string; source?: string; line?: number }>;
-  pageErrors: Array<{ message: string; url?: string; line?: number }>;
-  failedRequests: Array<{ method: string; url: string; status?: number; failedReason?: string }>;
-}
-
 export interface WorkerMainBridge {
   getCasdoorStatusSync(): WorkerCasdoorStatusSnapshot;
   getCasdoorAccessTokenSync(): string | null;
   onCasdoorStatusChange(listener: (kind: string) => void): () => void;
   casdoorResourceCall<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
   casdoorAuthorizeSync?(query: Record<string, unknown>): boolean;
-  browserAction(actionName: string, params: Record<string, unknown>): Promise<Record<string, unknown>>;
-  browserStatus(): Promise<unknown>;
-  browserBeginSubagentRun(goalLabel: string, initialUrl?: string): Promise<{ tabId: string; searchEngine: string }>;
-  browserFinishSubagentRun(ok: boolean): Promise<void>;
-  browserValidateNavigationUrl(rawUrl: string, searchEngine?: string): Promise<{ ok: true; url: string } | { ok: false; error: string }>;
-  browserCollectRunTelemetry(tabId: string): Promise<BrowserSubagentTelemetrySnapshot>;
+  externalBrowserAction(actionName: string, params: Record<string, unknown>): Promise<Record<string, unknown>>;
   openExternal(url: string): Promise<void>;
   relaunchApp(): Promise<void>;
   confirmQuit(activeCount: number): Promise<"wait" | "kill">;
@@ -55,8 +42,6 @@ export interface MainPlatformHandlers {
     encryptString: (text: string) => Buffer;
     decryptString: (buf: Buffer) => string;
   };
-  dispatchBrowserToolAction?: (actionName: string, params: Record<string, unknown>) => Promise<Record<string, unknown>>;
-  getBrowserService?: () => unknown;
   handleWorkerBridgeInvoke?: (op: WorkerBridgeOp, args: unknown[]) => Promise<unknown>;
 }
 
@@ -226,40 +211,6 @@ export function createWorkerCasdoorResourcesAdapter(bridge: WorkerMainBridge) {
   };
 }
 
-interface InProcessBrowserServiceLike {
-  getBrowserStatusSnapshot?: () => unknown;
-  beginSubagentRun: (goalLabel: string, initialUrl?: string) => Promise<{ tabId: string }>;
-  finishSubagentRun?: (ok: boolean) => void;
-  getSettings: () => { searchEngine: string };
-  getTab: (tabId: string) => { view: { webContents: { getURL: () => string } }; state: { url?: string; title?: string } } | undefined;
-  cdp: {
-    getConsole: (tabId: string) => Array<{ level: string; text: string; source?: string; line?: number }>;
-    getPageErrors: (tabId: string) => Array<{ message: string; url?: string; line?: number }>;
-    getNetwork: (tabId: string) => Array<{ method: string; url: string; status?: number; failedReason?: string }>;
-  };
-}
-
-export async function dispatchBrowserActionViaBridge(
-  actionName: string,
-  params: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  if (activeWorkerBridge) {
-    return activeWorkerBridge.browserAction(actionName, params);
-  }
-  if (mainPlatform.dispatchBrowserToolAction) {
-    return mainPlatform.dispatchBrowserToolAction(actionName, params);
-  }
-  throw new Error("App BrowserService is not initialized in Main process");
-}
-
-export async function getBrowserStatusViaBridge(): Promise<unknown> {
-  if (activeWorkerBridge) {
-    return activeWorkerBridge.browserStatus();
-  }
-  const service = (mainPlatform.getBrowserService?.() as InProcessBrowserServiceLike | null | undefined) ?? null;
-  return service?.getBrowserStatusSnapshot?.() ?? { tabs: [], activeTabId: null };
-}
-
 export async function confirmQuitViaBridge(activeCount: number): Promise<"wait" | "kill"> {
   if (activeWorkerBridge) {
     return activeWorkerBridge.confirmQuit(activeCount);
@@ -281,72 +232,13 @@ export async function confirmQuitViaBridge(activeCount: number): Promise<"wait" 
   return result.response === 1 ? "kill" : "wait";
 }
 
-export async function beginBrowserRunViaBridge(
-  goalLabel: string,
-  initialUrl?: string,
-): Promise<{ tabId: string; searchEngine: string }> {
+export async function dispatchExternalBrowserActionViaBridge(
+  actionName: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   if (activeWorkerBridge) {
-    return activeWorkerBridge.browserBeginSubagentRun(goalLabel, initialUrl);
+    return activeWorkerBridge.externalBrowserAction(actionName, params);
   }
-  const service = (mainPlatform.getBrowserService?.() as InProcessBrowserServiceLike | null | undefined) ?? null;
-  if (!service) {
-    throw new Error("App BrowserService is not initialized in Main process");
-  }
-  const runLock = await service.beginSubagentRun(goalLabel, initialUrl);
-  return { tabId: runLock.tabId, searchEngine: service.getSettings().searchEngine };
-}
-
-export async function finishBrowserRunViaBridge(ok: boolean): Promise<void> {
-  if (activeWorkerBridge) {
-    await activeWorkerBridge.browserFinishSubagentRun(ok);
-    return;
-  }
-  const service = (mainPlatform.getBrowserService?.() as InProcessBrowserServiceLike | null | undefined) ?? null;
-  service?.finishSubagentRun?.(ok);
-}
-
-export async function validateBrowserUrlViaBridge(
-  rawUrl: string,
-  searchEngine?: string,
-): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-  if (activeWorkerBridge) {
-    return activeWorkerBridge.browserValidateNavigationUrl(rawUrl, searchEngine);
-  }
-  const { validateNavigationUrl } = await import("../browser/security");
-  return validateNavigationUrl(rawUrl, (searchEngine ?? "duckduckgo") as never);
-}
-
-export async function collectBrowserRunTelemetryViaBridge(
-  tabId: string,
-): Promise<BrowserSubagentTelemetrySnapshot> {
-  if (activeWorkerBridge) {
-    return activeWorkerBridge.browserCollectRunTelemetry(tabId);
-  }
-  const service = (mainPlatform.getBrowserService?.() as InProcessBrowserServiceLike | null | undefined) ?? null;
-  if (!service) {
-    return { url: "about:blank", title: "", consoleErrors: [], pageErrors: [], failedRequests: [] };
-  }
-  const { redactUrl } = await import("../browser/redaction");
-  const tab = service.getTab(tabId);
-  const consoleErrors = service.cdp
-    .getConsole(tabId)
-    .filter((c) => c.level === "error")
-    .slice(-15)
-    .map((c) => ({ text: c.text, source: c.source, line: c.line }));
-  const pageErrors = service.cdp
-    .getPageErrors(tabId)
-    .slice(-15)
-    .map((p) => ({ message: p.message, url: p.url, line: p.line }));
-  const failedRequests = service.cdp
-    .getNetwork(tabId)
-    .filter((n) => Boolean(n.failedReason) || (typeof n.status === "number" && n.status >= 400))
-    .slice(-15)
-    .map((n) => ({ method: n.method, url: n.url, status: n.status, failedReason: n.failedReason }));
-  return {
-    url: redactUrl(tab?.view.webContents.getURL() || tab?.state.url || "about:blank"),
-    title: tab?.state.title || "",
-    consoleErrors,
-    pageErrors,
-    failedRequests,
-  };
+  const { dispatchExternalBrowserAction } = await import("../browser/external");
+  return dispatchExternalBrowserAction(actionName, params);
 }

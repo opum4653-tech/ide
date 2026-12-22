@@ -42,7 +42,7 @@
   height: 100%;
   min-height: 0;
   display: flex;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
   border: 0;
   border-radius: 0;
   animation: none;
@@ -72,11 +72,11 @@
   width: calc(234px + clamp(24px, 3.5vw, 48px));
   padding: 18px 10px 20px clamp(24px, 3.5vw, 48px);
   border-right: none;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 .settings-modal--page .settings-modal__content,
 .settings-modal--page .settings-modal__panel {
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 .settings-modal--page .settings-modal__panel {
   padding: 18px clamp(24px, 3.5vw, 48px) 32px;
@@ -1334,4 +1334,81 @@
   padding: 8px 10px;
   max-height: 180px;
   overflow: auto;
+}
+
+/*---------------------------------------------------------------------------------------------
+ *  Responsive settings layout for small workbench windows (down to 680px wide).
+ *  Rows wrap, controls shrink, and the navigation column narrows so no content
+ *  is clipped or pushed off-screen.
+ *--------------------------------------------------------------------------------------------*/
+@media (max-width: 1000px) {
+  .settings-modal--page .settings-modal__nav {
+    width: 190px;
+    padding: 14px 8px 16px 16px;
+  }
+  .settings-modal--page .settings-modal__panel {
+    padding: 14px 16px 24px;
+  }
+  .settings-group__row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .settings-group__control--inline {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 760px) {
+  .settings-modal:not(.settings-modal--page) {
+    width: calc(100vw - 24px);
+    height: min(720px, calc(100vh - 24px));
+  }
+  .settings-modal:not(.settings-modal--page) .settings-modal__nav {
+    width: 172px;
+    padding: 12px 6px;
+  }
+  .settings-modal--page .settings-modal__nav {
+    width: 156px;
+    padding: 12px 6px 14px 12px;
+  }
+  .settings-modal--page .settings-modal__panel {
+    padding: 12px 12px 20px;
+  }
+  .settings-modal__panel {
+    padding: 14px 12px;
+  }
+  .settings-navigation__item {
+    padding: 0 8px;
+    gap: 8px;
+  }
+  .settings-group__row {
+    padding: 8px 10px;
+  }
+  .settings-group__title,
+  .settings-group__desc {
+    white-space: normal;
+  }
+  .settings-group__control {
+    max-width: 100%;
+  }
+  .settings-input {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  .models-settings-panel__item {
+    flex-wrap: wrap;
+  }
+  .models-settings-panel__item-url {
+    max-width: 100%;
+  }
+  .models-settings-panel__field-row {
+    flex-wrap: wrap;
+  }
+  .settings-catalog-toolbar {
+    flex-wrap: wrap;
+  }
+  .settings-profile-header__name,
+  .settings-profile-header__plan {
+    max-width: 100%;
+  }
 }

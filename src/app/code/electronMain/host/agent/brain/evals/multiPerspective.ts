@@ -122,6 +122,7 @@ export class MultiPerspectiveReviewer {
           "You are the Oracle — an impartial principal engineering advisor. Give a sharp, concrete second-opinion recommendation, call out hidden assumptions/failure modes, and keep advice directly actionable.",
         userPrompt: `Question:\n${cleanQuestion.slice(0, 8000)}${contextText ? `\n\nContext:\n${contextText.slice(0, 4000)}` : ""}`,
         role: "coordinator",
+        preferDistinctModel: true,
         signal,
       });
       return {

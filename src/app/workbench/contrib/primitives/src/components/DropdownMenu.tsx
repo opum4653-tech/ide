@@ -23,7 +23,7 @@ export interface DropdownMenuProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
-  preferredPosition?: "above" | "below" | "auto";
+  preferredPosition?: "above" | "below" | "left" | "right" | "auto";
   align?: "left" | "right";
   maxHeight?: number;
   role?: string;
@@ -194,7 +194,15 @@ export function DropdownMenu({
           aria-activedescendant={ariaActiveDescendant}
           tabIndex={tabIndex ?? (handleBuiltinMenuFocus ? -1 : undefined)}
           onKeyDown={handleContentKeyDown}
-          side={preferredPosition === "above" ? "top" : "bottom"}
+          side={
+            preferredPosition === "above"
+              ? "top"
+              : preferredPosition === "left"
+                ? "left"
+                : preferredPosition === "right"
+                  ? "right"
+                  : "bottom"
+          }
           align={align === "right" ? "end" : "start"}
           sideOffset={6}
           collisionPadding={{ top: 8, right: 8, bottom: 38, left: 8 }}

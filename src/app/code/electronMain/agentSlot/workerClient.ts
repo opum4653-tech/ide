@@ -185,6 +185,11 @@ export class AgentWorkerClient {
   private async spawnWorker(): Promise<void> {
     const fork = await this.resolveForkFn();
     const entryPath = resolveDefaultWorkerEntryPath();
+    if (!existsSync(entryPath)) {
+      throw new Error(
+        `Agent worker bundle not found at ${entryPath}. Run \"build:worker\" (or the full \"build\" script) before launching the app.`,
+      );
+    }
     const userDataDir = resolveUserDataDir() ?? undefined;
     const logsDir = resolveLogsDir() ?? (userDataDir ? join(userDataDir, "logs") : undefined);
 
@@ -406,49 +411,9 @@ export class AgentWorkerClient {
         if (typeof fn !== "function") throw new Error(`Unsupported casdoorResources method: ${method}`);
         return (fn as (...a: unknown[]) => unknown)(...callArgs);
       }
-      case "browserAction": {
-        const { dispatchBrowserToolAction } = await import("../browser/ipc");
-        return dispatchBrowserToolAction(String(args[0] ?? ""), (args[1] ?? {}) as Record<string, unknown>);
-      }
-      case "browserStatus": {
-        const { getBrowserService } = await import("../browser/service");
-        const service = getBrowserService() as { getBrowserStatusSnapshot?: () => unknown } | null;
-        return service?.getBrowserStatusSnapshot?.() ?? { tabs: [], activeTabId: null };
-      }
-      case "browserBeginRun": {
-        const { getBrowserService } = await import("../browser/service");
-        const service = getBrowserService();
-        if (!service) throw new Error("App BrowserService is not initialized in Main process");
-        const lock = await service.beginSubagentRun(String(args[0] ?? ""), typeof args[1] === "string" ? args[1] : undefined);
-        return { tabId: lock.tabId, searchEngine: service.getSettings().searchEngine };
-      }
-      case "browserFinishRun": {
-        const { getBrowserService } = await import("../browser/service");
-        getBrowserService()?.finishSubagentRun?.(Boolean(args[0]));
-        return undefined;
-      }
-      case "browserValidateUrl": {
-        const { validateNavigationUrl } = await import("../browser/security");
-        const { getBrowserService } = await import("../browser/service");
-        const se = typeof args[1] === "string" ? args[1] : getBrowserService()?.getSettings().searchEngine ?? "duckduckgo";
-        return validateNavigationUrl(String(args[0] ?? ""), se as never);
-      }
-      case "browserCollectTelemetry": {
-        const tabId = String(args[0] ?? "");
-        const { getBrowserService } = await import("../browser/service");
-        const { redactUrl } = await import("../browser/redaction");
-        const service = getBrowserService();
-        if (!service) {
-          return { url: "about:blank", title: "", consoleErrors: [], pageErrors: [], failedRequests: [] };
-        }
-        const tab = service.getTab(tabId);
-        return {
-          url: redactUrl(tab?.view.webContents.getURL() || tab?.state.url || "about:blank"),
-          title: tab?.state.title || "",
-          consoleErrors: service.cdp.getConsole(tabId).filter((c) => c.level === "error").slice(-15).map((c) => ({ text: c.text, source: c.source, line: c.line })),
-          pageErrors: service.cdp.getPageErrors(tabId).slice(-15).map((p) => ({ message: p.message, url: p.url, line: p.line })),
-          failedRequests: service.cdp.getNetwork(tabId).filter((n) => Boolean(n.failedReason) || (typeof n.status === "number" && n.status >= 400)).slice(-15).map((n) => ({ method: n.method, url: n.url, status: n.status, failedReason: n.failedReason })),
-        };
+      case "externalBrowserAction": {
+        const { dispatchExternalBrowserAction } = await import("../browser/external");
+        return dispatchExternalBrowserAction(String(args[0] ?? ""), (args[1] ?? {}) as Record<string, unknown>);
       }
       case "openExternal": {
         const { openExternalUrlViaBridge } = await import("./workerBridge");

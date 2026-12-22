@@ -36,6 +36,7 @@ export type ChatViewScrollStageProps = {
   streaming: boolean;
   useVirtualList: boolean;
   messages: readonly ChatMessage[];
+  onJumpToTurn?: (id: string, messageIndex: number) => void;
   cwd?: string;
   onOpenSession?: (sessionId: string, cwd?: string) => void | Promise<void>;
   activeView: string;
@@ -55,7 +56,12 @@ export function ChatViewScrollStage(props: ChatViewScrollStageProps) {
   const SubagentPanelResolved = props.SubagentPanelImpl ?? SubagentPanel;
   return (
     <div className="chatview__stage-wrap">
-      <TurnMinimap messages={props.messages} scrollRef={props.scrollRef} />
+      <TurnMinimap
+        messages={props.messages}
+        scrollRef={props.scrollRef}
+        onJumpToTurn={props.onJumpToTurn}
+        sessionTitle={props.sessionTitle}
+      />
       <div className="chatview__scroll" ref={props.stickScrollRef ?? (props.scrollRef as unknown as React.Ref<HTMLDivElement>)}>
       <div className="chatview__inner" ref={props.stickContentRef}>
         {hasMessages && props.sessionTitle && (

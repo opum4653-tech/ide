@@ -7,6 +7,7 @@ import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-a
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
 import { registerSubagentControlTools } from "./agents";
+import { registerAgentTeamTools } from "./agentTeam";
 import { registerKnowledgeTools } from "./knowledge";
 import { registerWorktreeSwarmTools } from "./swarm";
 import { registerVerificationTools } from "./verify";
@@ -16,6 +17,15 @@ export interface OrchToolsConfig {
 }
 
 export { registerSubagentControlTools } from "./agents";
+export { registerAgentTeamTools } from "./agentTeam";
+export {
+  BUILTIN_SUBAGENTS,
+  buildSubagentGoal,
+  getSubagentPreset,
+  listSubagentPresets,
+  parseAgentMarkdown,
+  type SubagentPreset,
+} from "../common/agentCatalog";
 export { registerKnowledgeTools } from "./knowledge";
 export { runIsolatedWorktreeWorkers, registerWorktreeSwarmTools, type WorktreeWorkerTask, type WorktreeWorkerResult } from "./swarm";
 export { registerVerificationTools } from "./verify";
@@ -25,6 +35,7 @@ export default function appOrchTools(config: OrchToolsConfig = {}): ExtensionFac
   return (pi: ExtensionAPI) => {
     registerKnowledgeTools(pi, baseCwd);
     registerSubagentControlTools(pi);
+    registerAgentTeamTools(pi, baseCwd);
     registerWorktreeSwarmTools(pi, baseCwd);
     registerVerificationTools(pi, baseCwd);
   };

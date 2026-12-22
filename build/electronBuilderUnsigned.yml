@@ -93,6 +93,9 @@ files:
 # the dependency on these two packages visible in the packaging config
 # and survives if the collector ever changes again.
 extraResources:
+  # Unpacked NinIDE Browser Bridge extension for the external browser agent.
+  - from: "resources/extensions"
+    to: "extensions"
   - from: "node_modules/@earendil-works/chord"
     to: "app/node_modules/@earendil-works/chord"
   - from: "node_modules/esbuild"

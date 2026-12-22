@@ -12,7 +12,6 @@ import { getDiagnosticsLogPath, recordDiagnostic } from "../diagnostics/flightRe
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { createZoomController, setScaledTitleBarOverlay } from "./zoom";
 import { readWindowState, trackWindowState } from "./windowState";
-import { getBrowserService } from "../browser/service";
 
 export interface CreateMainWindowOptions {
   preloadPath: string;
@@ -30,7 +29,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
   const isDark = nativeTheme.shouldUseDarkColors;
-  const initialOverlayColor = isMac ? "#00000000" : isDark ? "#181818" : "#ffffff";
+  const initialOverlayColor = isMac ? "#00000000" : isDark ? "#1f1f1f" : "#ffffff";
   const initialSymbolColor = isMac ? "#ffffff" : isDark ? "#cccccc" : "#3b3b3b";
   const savedState = readWindowState();
   const win = new BrowserWindow({
@@ -63,13 +62,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   setScaledTitleBarOverlay(win, initialOverlayColor, initialSymbolColor);
   const zoomController = createZoomController(win.webContents, () => {
     setScaledTitleBarOverlay(win);
-    getBrowserService()?.syncWindowLayout();
   });
-  win.on("resize", () => getBrowserService()?.syncWindowLayout());
-  win.on("move", () => getBrowserService()?.syncWindowLayout());
-  win.on("maximize", () => getBrowserService()?.syncWindowLayout());
-  win.on("unmaximize", () => getBrowserService()?.syncWindowLayout());
-  win.once("closed", () => getBrowserService()?.disposeAll());
 
   let shown = false;
   let loadFailureShown = false;

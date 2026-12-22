@@ -11,7 +11,9 @@ import {
   isDragHovering,
   type DragDropEvent,
 } from "@app/platform/files/drop-utils";
-import { pickFiles as pickComposerFiles, pickImages as pickComposerImages, readImageFile as readComposerImageFile } from "./sendPayload";
+import { pickFiles as pickComposerFiles, pickImages as pickComposerImages, readImageFile as readComposerImageFile, readImagePath } from "./sendPayload";
+
+const DROPPED_IMAGE_RE = /\.(png|jpe?g|webp|gif)$/i;
 import type { ImageAttachment } from "./types";
 
 export type UseComposerAttachmentsOptions = {
@@ -67,11 +69,13 @@ export function useComposerAttachments(
           const e = event.payload as DragDropEvent;
           if (isDragDrop(e)) {
             const incoming = collectDroppedPaths(e.paths);
-            if (incoming.length > 0) {
+            const imagePaths = incoming.filter((p) => DROPPED_IMAGE_RE.test(p));
+            const otherPaths = incoming.filter((p) => !DROPPED_IMAGE_RE.test(p));
+            if (otherPaths.length > 0) {
               setAttachments((prev) => {
                 const seen = new Set(prev);
                 const out = [...prev];
-                for (const p of incoming) {
+                for (const p of otherPaths) {
                   if (!seen.has(p)) {
                     seen.add(p);
                     out.push(p);
@@ -79,6 +83,14 @@ export function useComposerAttachments(
                 }
                 return out;
               });
+            }
+            if (imagePaths.length > 0) {
+              void (async () => {
+                for (const p of imagePaths) {
+                  const img = await readImagePath(p, onToast);
+                  if (img) setImages((prev) => [...prev, img]);
+                }
+              })();
             }
             setDragActive(false);
           } else {

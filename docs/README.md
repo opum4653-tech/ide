@@ -13,10 +13,12 @@
 | **1 — Agent Handbook** | [`.agents/AGENTS.md`](../.agents/AGENTS.md) | Detailed engineering, UI, IPC, security, naming, and verification rules | **Every task** |
 | **2 — Canonical Brain Master** | [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) | Authoritative specification for Ninsor's Unified Creative Brain, One-Brain-Only invariant, OSS integration policy, Self-Evolution cycle, 12 Governance Rules, Priorities A–F, and Decision Framework | Before **any** Brain, Tool, Memory, Prompt, Multi-Agent, Eval, Security, or Evolution work |
 | **3 — System Architecture** | [`docs/architecture.md`](./architecture.md) | Multi-process Electron + VS Code-aligned `src/app/` & `packages/` layout, brand-agnostic naming, and core runtime notes | Before structural, IPC, storage, or package changes |
-| **3 — Chat, Host & Tools** | [`docs/chatAndAgentSystem.md`](./chatAndAgentSystem.md) | End-to-end Chat, Prompt Builder, Tool Packs, Tool Reuse/Safety, Zero-Timeout Permissions, and Markdown/Card rules | Before modifying Chat, Tools, Context, or Permissions |
-| **3 — UI & Chrome Rules** | [`docs/uiRules.md`](./uiRules.md) | `UnifiedChatCard`, theme tokens (`globals.css`), Browser Sub-Agent UI lock, modals/dropdowns/scrollbars, and process boundaries | Before **any** UI/TSX/CSS change |
+| **2 — Complete Reference** | [`docs/NINIDE.md`](./NINIDE.md) | Brain, tools, memory, permissions, voice, workflow and verification reference (status labels included) | Before modifying Chat, Tools, Context, Permissions, or Voice |
+| **3 — UI & Chrome Rules** | [`.agents/AGENTS.md`](../.agents/AGENTS.md) | Theme tokens (`globals.css`), shared dialogs/dropdowns/scrollbars, page structure, and process boundaries | Before **any** UI/TSX/CSS change |
 | **4 — Project Memory** | [`.agents/memory/project-map.md`](../.agents/memory/project-map.md) | Repository layer map, migration rules, and VS Code alignment | For architectural placement and migration |
-| **4 — Historical & Legal** | [`docs/audit.md`](./audit.md), [`docs/skeletonStructure.md`](./skeletonStructure.md), [`docs/skeletonReport.md`](./skeletonReport.md), [`docs/changelog.md`](./changelog.md), [`docs/notices.md`](./notices.md) | Historical bug snapshots, skeleton loading work reports, release history, and third-party OSS legal notices | Historical context & OSS license compliance only |
+| **4 — Brain Readiness Plan** | [`docs/BRAIN_READINESS_PLAN.md`](./BRAIN_READINESS_PLAN.md) | Tracked list of Brain robustness, routing, language and evidence work with status labels | Before starting or reporting Brain work |
+| **4 — Claude Code Parity** | [`docs/CLAUDE_CODE_PARITY.md`](./CLAUDE_CODE_PARITY.md) | Capability comparison against Claude Code with status and next actions | Before adding agent capabilities |
+| **4 — Remaining Tasks** | [`docs/REMAINING_TASKS.md`](./REMAINING_TASKS.md) | Tracked list of open app, Brain and documentation tasks with status labels and blockers | Before starting or reporting open-task work |
 
 ---
 
@@ -24,11 +26,11 @@
 
 - **One Unified Brain & Anti-Duplication Rules:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 1, 2, 7, 8, and 12 Absolute Rules)
 - **Creative Intelligence & 14-Stage Self-Evolution Cycle (`OBSERVE -> ... -> LEARN`):** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 1A, 15, 16)
-- **Open-Source Research, Integration Process & License Matrix:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 4, 5, 14) + [`docs/notices.md`](./notices.md)
+- **Open-Source Research, Integration Process & License Matrix:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 4, 5, 14)
 - **Development Priorities (A–F) & 10-Question Decision Framework:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 1B, 1C)
-- **Tool Registry, Safety Classification & Capability Reuse:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 9) + [`docs/chatAndAgentSystem.md`](./chatAndAgentSystem.md) (Section 2B)
-- **Canonical Memory & Isolation:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 10)
-- **Security, Sandbox, Privacy, Billing & Human Approval:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 13, 15) + [`docs/architecture.md`](./architecture.md) (Section 3) + [`docs/uiRules.md`](./uiRules.md) (Section 4)
+- **Tool Registry, Safety Classification & Capability Reuse:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 9) + [`docs/NINIDE.md`](./NINIDE.md) (Section 6)
+- **Canonical Memory & Isolation:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 10) + [`docs/NINIDE.md`](./NINIDE.md) (Section 10)
+- **Security, Sandbox, Privacy, Billing & Human Approval:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 13, 15) + [`docs/architecture.md`](./architecture.md) (Section 3) + [`.agents/AGENTS.md`](../.agents/AGENTS.md)
 - **Verification, Evidence & No-False-Completion Standard:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 17) + [`AGENTS.md`](../AGENTS.md)
 
 ---

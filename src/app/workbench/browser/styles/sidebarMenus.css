@@ -2415,7 +2415,7 @@
   gap: 12px;
   padding: 20px 24px 24px;
   overflow-y: auto;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 .placeholder-page--panel[aria-busy="true"] {
   align-items: center;

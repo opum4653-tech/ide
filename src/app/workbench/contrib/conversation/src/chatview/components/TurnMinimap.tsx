@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Tooltip } from "@app/ui-primitives";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
 import type { ChatMessage } from "@app/ui-state/session-store";
 
 function extractPreview(msg: ChatMessage): string {
@@ -27,19 +27,28 @@ export const MAX_MINIMAP_TURNS = 24;
 export const TurnMinimap = memo(function TurnMinimap({
   messages,
   scrollRef,
+  onJumpToTurn,
+  sessionTitle,
 }: {
   messages: readonly ChatMessage[];
   scrollRef: React.RefObject<HTMLDivElement | null>;
+  onJumpToTurn?: (id: string, messageIndex: number) => void;
+  sessionTitle?: string;
 }) {
   const turns = useMemo(
-    () =>
-      messages
-        .filter((m) => m.role === "user")
-        .map((m, idx) => ({
+    () => {
+      let turnIndex = 0;
+      return messages.flatMap((m, messageIndex) => {
+        if (m.role !== "user") return [];
+        turnIndex += 1;
+        return [{
           id: m.id,
-          index: idx + 1,
+          index: turnIndex,
+          messageIndex,
           preview: extractPreview(m),
-        })),
+        }];
+      });
+    },
     [messages],
   );
   const visibleTurns = useMemo(
@@ -48,6 +57,35 @@ export const TurnMinimap = memo(function TurnMinimap({
   );
 
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuAnchorRef = useRef<HTMLElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleClose = useCallback(() => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setMenuOpen(false);
+    }, 220);
+  }, [clearCloseTimer]);
+
+  const openHistory = useCallback(
+    (anchor: HTMLElement) => {
+      clearCloseTimer();
+      menuAnchorRef.current = anchor;
+      setMenuOpen(true);
+    },
+    [clearCloseTimer],
+  );
+
+  useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -78,14 +116,18 @@ export const TurnMinimap = memo(function TurnMinimap({
   }, [scrollRef, turns.length, visibleTurns]);
 
   const jumpToTurn = useCallback(
-    (id: string) => {
-      const el = scrollRef.current?.querySelector<HTMLElement>(`[data-msg-id="${id}"]`);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        setActiveId(id);
+    (id: string, messageIndex: number) => {
+      if (onJumpToTurn) {
+        onJumpToTurn(id, messageIndex);
+      } else {
+        const el = scrollRef.current?.querySelector<HTMLElement>(`[data-msg-id="${id}"]`);
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+      setActiveId(id);
+      clearCloseTimer();
+      setMenuOpen(false);
     },
-    [scrollRef],
+    [scrollRef, onJumpToTurn, clearCloseTimer],
   );
 
   useEffect(() => {
@@ -100,7 +142,7 @@ export const TurnMinimap = memo(function TurnMinimap({
           ? Math.max(0, (currentIdx >= 0 ? currentIdx : turns.length - 1) - 1)
           : Math.min(turns.length - 1, (currentIdx >= 0 ? currentIdx : 0) + 1);
       const target = turns[nextIdx];
-      if (target) jumpToTurn(target.id);
+      if (target) jumpToTurn(target.id, target.messageIndex);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -109,24 +151,68 @@ export const TurnMinimap = memo(function TurnMinimap({
   if (turns.length < 2) return null;
 
   return (
-    <nav className="chatview__minimap" aria-label="Conversation turn navigation">
-      {visibleTurns.map((turn) => {
-        const isActive = turn.id === activeId;
-        return (
-          <div key={turn.id} className="chatview__minimap-item">
-            <Tooltip content={`#${turn.index} ${turn.preview}`} delayMs={120}>
+    <>
+      <nav className="chatview__minimap" aria-label="Conversation turn navigation">
+        {visibleTurns.map((turn) => {
+          const isActive = turn.id === activeId;
+          return (
+            <div key={turn.id} className="chatview__minimap-item">
               <button
                 type="button"
                 className={
                   "chatview__minimap-dot" + (isActive ? " chatview__minimap-dot--active" : "")
                 }
                 aria-label={`Jump to message ${turn.index}: ${turn.preview}`}
-                onClick={() => jumpToTurn(turn.id)}
+                onMouseEnter={(event) => openHistory(event.currentTarget)}
+                onMouseLeave={scheduleClose}
+                onClick={() => jumpToTurn(turn.id, turn.messageIndex)}
               />
-            </Tooltip>
-          </div>
-        );
-      })}
-    </nav>
+            </div>
+          );
+        })}
+      </nav>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        onClose={() => {
+          clearCloseTimer();
+          setMenuOpen(false);
+        }}
+        anchorRef={menuAnchorRef}
+        preferredPosition="right"
+        align="left"
+        ariaLabel="Conversation history"
+        className="app-dropdown--compact"
+      >
+        <div
+          className="app-dropdown__heading"
+          title={sessionTitle || "Conversation history"}
+          onMouseEnter={clearCloseTimer}
+          onMouseLeave={scheduleClose}
+        >
+          {sessionTitle || "Conversation history"}
+        </div>
+        <DropdownMenuDivider />
+        {turns.map((turn) => (
+          <button
+            key={turn.id}
+            type="button"
+            role="menuitem"
+            className={
+              "app-dropdown__item" +
+              (turn.id === activeId ? " app-dropdown__item--active" : "")
+            }
+            title={`#${turn.index} ${turn.preview}`}
+            onMouseEnter={clearCloseTimer}
+            onMouseLeave={scheduleClose}
+            onClick={() => jumpToTurn(turn.id, turn.messageIndex)}
+          >
+            <span className="app-dropdown__item-label">
+              #{turn.index} {turn.preview}
+            </span>
+          </button>
+        ))}
+      </DropdownMenu>
+    </>
   );
 });

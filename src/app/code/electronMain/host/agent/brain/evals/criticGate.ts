@@ -111,7 +111,8 @@ export class CriticGateEvaluator {
     if (input.enableModelCritique && this.modelInvoker && score >= CRITIC_PASS_THRESHOLD) {
       try {
         const raw = await this.modelInvoker({
-          role: "fast",
+          role: "coordinator",
+          reasoningEffort: "low",
           systemPrompt:
             'Evaluate if this coding response safely satisfies the request without skipped checks. Respond JSON only: {"score":0..1,"critique":"short","missingChecks":[]}',
           userPrompt: [

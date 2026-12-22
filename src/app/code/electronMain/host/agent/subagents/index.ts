@@ -13,6 +13,7 @@ export {
   default as appOrchTools,
   type OrchToolsConfig,
   registerSubagentControlTools,
+  registerAgentTeamTools,
   registerKnowledgeTools,
   registerWorktreeSwarmTools,
   runIsolatedWorktreeWorkers,

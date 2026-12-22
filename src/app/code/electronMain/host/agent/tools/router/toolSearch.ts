@@ -45,7 +45,10 @@ const SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   folder: ["dircreate", "fstree"],
 };
 
-const STALE_EVICT_TURNS = 8;
+const STALE_EVICT_TURNS = (() => {
+  const fromEnv = Number(process.env.NINIDE_TOOL_EVICT_TURNS);
+  return Number.isFinite(fromEnv) && fromEnv >= 1 ? Math.round(fromEnv) : 16;
+})();
 
 export interface RouterState {
   activatedTools: Map<string, number>;

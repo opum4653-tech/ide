@@ -115,8 +115,8 @@ export async function readWorkspaceInstructions(cwd?: string | null, maxBytes = 
   const markerRoot = await projectInstructionRoot(workspace, options.projectRootMarkers ?? [".git"]);
   const root = markerRoot ?? workspace;
   const displayRoot = markerRoot ?? workspace;
-  const candidates = options.instructionFileCandidates ?? ["AGENTS.md", "CLAUDE.md"];
-  const localCandidates = options.localInstructionFileCandidates ?? ["AGENTS.local.md", "CLAUDE.local.md"];
+  const candidates = options.instructionFileCandidates ?? ["AGENTS.md", "CLAUDE.md", "MEMORY.md"];
+  const localCandidates = options.localInstructionFileCandidates ?? ["AGENTS.local.md", "CLAUDE.local.md", "MEMORY.local.md"];
   const directories: string[] = [];
   let cursor = workspace;
   while (true) {

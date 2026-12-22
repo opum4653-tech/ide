@@ -8,6 +8,7 @@
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { beginTraceSpan, resolveTraceContext } from "../observability/trace";
+import { recordBrainEvent } from "../observability/spanTracer";
 import type { BrainProcessor, ProcessorContext } from "./processorTypes";
 import { isTripWire, TripWire, type TripWireOptions } from "./tripWire";
 
@@ -94,7 +95,13 @@ export class ProcessorRunner {
             metadata: err.options?.metadata,
           };
         }
-        throw err;
+        // A crashing processor or a storage error must never kill the user's turn.
+        // Record it, skip this processor, and let the remaining pipeline run.
+        recordBrainEvent("error", `Brain processor failed and was skipped: ${processor.id}`, {
+          sessionId: trace?.ctx.sessionId,
+          data: { stage: trace?.stage, error: err instanceof Error ? err.message : String(err) },
+        });
+
       }
     }
     return { aborted: false, value: readValue() };

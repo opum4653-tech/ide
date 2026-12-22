@@ -44,11 +44,10 @@ export {
   GeneralSettingsPage as PrivacySettingsPanel,
 } from "../components/GeneralSettingsPage";
 export {
-  GeneralShortcutsDrawer,
-  GeneralShortcutsDrawer as ShortcutsSettingsPanel,
   GeneralDataDrawer,
   GeneralDataDrawer as DataSettingsPanel,
 } from "../components/GeneralShortcutsCard";
+export { ShortcutsSettingsPage as ShortcutsSettingsPanel } from "../components/ShortcutsSettingsPage";
 export {
   AgentsSettingsPage,
   AgentsSettingsPage as SecuritySettingsPanel,

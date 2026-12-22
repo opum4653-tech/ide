@@ -176,7 +176,7 @@ describe("Agent Worker Process Client & Protocol", () => {
 
     proc.on("toWorker", (msg: MainToWorkerMessage) => {
       if (msg.kind === "invoke" && msg.method === "ping") {
-        proc.emitFromWorker({ kind: "bridgeInvoke", id: "b-1", op: "browserStatus", args: ["tab-1"] });
+        proc.emitFromWorker({ kind: "bridgeInvoke", id: "b-1", op: "externalBrowserAction", args: ["status"] });
       }
       if (msg.kind === "bridgeResolve" && msg.id === "b-1") {
         const pendingInvoke = proc.postedToWorker.find(
@@ -192,8 +192,8 @@ describe("Agent Worker Process Client & Protocol", () => {
     });
 
     const out = await client.callWorker("ping");
-    expect(out).toEqual({ op: "browserStatus", echo: "tab-1" });
-    expect(resolvedFromMain).toHaveBeenCalledWith("browserStatus", ["tab-1"]);
+    expect(out).toEqual({ op: "externalBrowserAction", echo: "status" });
+    expect(resolvedFromMain).toHaveBeenCalledWith("externalBrowserAction", ["status"]);
     await client.dispose();
   });
 

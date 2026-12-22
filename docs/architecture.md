@@ -8,7 +8,7 @@
 NinIDE follows a strict multi-process Electron + VS Code-inspired layered architecture mapped under `src/app/`:
 
 1. **Electron Main Process (`src/app/code/electronMain/`)**:
-   - Owns window lifecycle (`window/`), MCP & connector governance (`mcp/`), IPC routing (`ipc/`), SQLite persistence (`@app/storage`), Agent Host & Sub-Agent orchestration (`host/`), Chromium `WebContentsView` + CDP browser engine (`browser/`), Casdoor auth, security/permission enforcement, audit logging, and capability execution.
+   - Owns window lifecycle (`window/`), MCP & connector governance (`mcp/`), IPC routing (`ipc/`), SQLite persistence (`@app/storage`), Agent Host & Sub-Agent orchestration (`host/`), Playwright-driven official browser backend, optional extension bridge & launcher (`browser/`, no built-in browser), Casdoor auth, security/permission enforcement, audit logging, and capability execution.
 2. **Preload Bridge (`src/app/code/electronPreload/`)**:
    - Exposes a context-isolated `electronAPI`; the agent API is implemented in `agentBridge.ts` and routes through the shared invoke/event allowlists and bridge-health handling. Renderer code never imports Node/Electron internals directly.
 3. **Runtime & Shared Packages (`packages/`)**:
@@ -31,9 +31,9 @@ src/app/code/
     ├── dataDir.ts / logBootstrap.ts
     ├── window/                      # Native menus, mainWindow (titleBarStyle: hidden + titleBarOverlay), windowState, tray, zoom, notifications, autoUpdater
     ├── mcp/                         # Connectors, MCP authorization, governance & server adapters
-    ├── browser/                     # Official Chromium WebContentsView + CDP 1.3 engine & lock overlay
-    │   ├── service.ts / serviceNavigation.ts / serviceTabs.ts / serviceAgent.ts
-    │   ├── viewManager.ts / lockOverlay.ts / overlayTemplate.ts
+    ├── browser/                     # Official browser only: settings + IPC + external bridge/launcher/extension
+    │   ├── settings.ts / ipc.ts
+    │   ├── external/                # WebSocket bridge, launcher, extension dir, controller
     │   ├── cdp.ts / cdpInput.ts / cdpInspect.ts
     │   ├── inspector.ts / inspectorDom.ts / inspectorSource.ts / inspectorNetwork.ts
     │   └── automation*.ts / emulation.ts / profiles.ts / redaction.ts / reviewAudit.ts / security.ts / storage.ts / tab*.ts / ipc.ts
@@ -106,10 +106,10 @@ src/app/
 
 ## 3. Core System Notes & Verified Behaviors
 
-1. **Browser 3-Layer Separation**:
-   - **Shared Chromium Engine (`electronMain/browser/`)**: Serves both user manual tabs (`user`/`ephemeral` profiles) and the isolated Browser Sub-Agent (`agent` profile) using Electron 44 `WebContentsView` + CDP 1.3.
-   - **Pure Tools & MCP Bridge (`host/agent/tools/browser/`)**: Exposes stateless tool schemas (`schemasCore`, `schemasExtras`, `schemasDev`), registry dispatcher, and `createBrowserMcpExporter`.
-   - **Browser Sub-Agent Brain (`host/agent/subagents/browser/`)**: Runs an autonomous Pi child `AgentSession` via `browserAgent`, enforcing overlay viewport lock, visual SVG mouse cursor animations, and guaranteed pre-dispose unlock release (`finalizeChildAgentSession`).
+1. **Official Browser Only (no custom browser)**:
+   - **Playwright Browser Backend (`electronMain/browser/external/`)**: `BrowserSession` launches a persistent real Chromium/Chrome/Edge browser through Playwright (`channel: "chrome"`/`"msedge"` or the bundled Chromium) and drives tabs, snapshots, clicks, typing, scrolling, waits, JavaScript evaluation and screenshots. No browser extension is required. The optional local WebSocket bridge on 127.0.0.1:47823 and the bundled unpacked extension in `resources/extensions/ninide-browser-bridge` still exist; the extension ships with the built-in default port and token so it connects after install without manual setup.
+   - **Tools (`host/agent/tools/browser/`)**: Registers only `externalBrowser` (Playwright-driven real browser) and `chromeAgent` (official Playwright Chromium for unpacked-extension testing). The former built-in `WebContentsView` browser and its custom CDP tooling were removed.
+   - **Sub-Agents (`host/agent/subagents/browser/`)**: `external*` drives the Playwright browser; `extension*` inspects and tests unpacked Chrome extensions.
 2. **SQLite Storage (`@app/storage`)**:
    - Uses Node's native `node:sqlite` (`DatabaseSync`) with migration tracking, backups, and `SettingsStore` / `WorkspaceCatalog` / `SessionCatalog` tables.
    - `permission.executionScope` is stored in `ninide-settings.sqlite` via `SettingsStore` (`host/core/executionScope.ts`).

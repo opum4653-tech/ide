@@ -7,6 +7,7 @@ import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-a
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
 import { registerCheckpointAndSessionTools } from "./checkpoints";
+import { registerCrossSessionTools } from "./crossSessionTool";
 import { registerBatchTaskTool } from "./batchTaskTool";
 import { registerContinuityTools } from "./continuityTools";
 import { registerWorkflowFlowTools } from "./flow";
@@ -36,5 +37,6 @@ export default function appFlowTools(config: FlowToolsConfig = {}): ExtensionFac
     registerSkillReviewTool(pi, baseCwd);
     registerBatchTaskTool(pi, baseCwd);
     registerProjectMemoryAndOnboardingTools(pi, baseCwd);
+    registerCrossSessionTools(pi, baseCwd);
   };
 }

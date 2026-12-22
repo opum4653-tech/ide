@@ -28,8 +28,9 @@ export interface LiveVoiceResolvedKey {
 
 export type LiveVoiceKeyReader = (providerId: string) => Promise<string | undefined>;
 
-const GEMINI_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025";
-const OPENAI_REALTIME_MODEL = "gpt-4o-realtime-preview";
+// GA model IDs; override with env when the provider publishes a new model.
+const GEMINI_LIVE_MODEL = process.env.NINIDE_LIVE_GEMINI_MODEL?.trim() || "gemini-2.0-flash-live-001";
+const OPENAI_REALTIME_MODEL = process.env.NINIDE_LIVE_OPENAI_MODEL?.trim() || "gpt-realtime";
 
 const LIVE_SYSTEM_INSTRUCTION =
   "You are NinIDE Live Voice Assistant. Speak naturally and concisely with the user. " +

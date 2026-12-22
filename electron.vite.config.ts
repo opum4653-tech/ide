@@ -14,7 +14,8 @@ export default defineConfig({
     plugins: [tsconfigPaths()],
     build: {
       outDir: "dist/main",
-      emptyOutDir: true,
+      // Keep dist/main/worker.js built by scripts/buildWorker.ts in place.
+      emptyOutDir: false,
       lib: {
         entry: {
           index: resolve(repoRoot, "src/main.ts"),

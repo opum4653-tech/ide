@@ -2,7 +2,8 @@
   "extends": "../../../build/tsconfigPackageBase.json",
   "files": [
     "electronMain/ws.d.ts",
-    "electronMain/properLockfile.d.ts"
+    "electronMain/properLockfile.d.ts",
+    "electronMain/lsp/modules.d.ts"
   ],
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],

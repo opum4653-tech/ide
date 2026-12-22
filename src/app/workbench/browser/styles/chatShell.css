@@ -52,6 +52,9 @@
   overflow: hidden;
   box-sizing: border-box;
 }
+.app__main--chat {
+  background: transparent;
+}
 .app__notice {
   margin: auto;
   padding: 24px;
@@ -476,4 +479,93 @@
   flex: 1;
   min-height: 0;
   padding: 0 8px 6px;
+}
+
+/* Chat and Home pages: use the same body surface color as the Settings page. */
+.app__workspace-panel:has(.chatview),
+.app__workspace-panel:has(.home),
+.app__workspace-panel:has(.startup-welcome) {
+  background: var(--wb-card-bg);
+}
+.app__workspace-panel:has(.chatview) .wb-split-container,
+.app__workspace-panel:has(.chatview) .wb-split-pane,
+.app__workspace-panel:has(.home) .wb-split-container,
+.app__workspace-panel:has(.home) .wb-split-pane {
+  background: transparent;
+}
+.home__composer-area {
+  max-width: var(--wb-composer-max-width, 720px);
+}
+/* Cards, tables and UI inside the chat page use the sidebar body and chat-box surface color, with ChatGPT-style borders. */
+.chatview {
+  --wb-card-bg: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+  --wb-bg-primary: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+  --wb-bg-secondary: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+  --wb-bg-tertiary: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+  --wb-bg-elevated: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+}
+.chatview .md-code-container,
+.chatview .md-code-header,
+.chatview .md-cards,
+.chatview .md-table-wrapper,
+.chatview .markdown-body pre,
+.chatview .chatview__tool-card,
+.chatview .msg--user .msg__user-card,
+.chatview .chatview__error-banner,
+.chatview .turn-error {
+  background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+}
+.chatview .md-code-container,
+.chatview .md-cards,
+.chatview .md-table-wrapper,
+.chatview .chatview__tool-card {
+  border: 1px solid var(--wb-border-default);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.chatview .msg--user .msg__user-card {
+  border: 1px solid var(--wb-border-default);
+  border-radius: 18px;
+}
+.chatview .wb-composer,
+.home__composer-area .wb-composer {
+  background: var(--wb-bg-elevated);
+  border-color: color-mix(in srgb, var(--wb-text-strong) 8%, transparent);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--wb-palette-black-100) 16%, transparent);
+}
+.chatview .wb-composer:focus-within,
+.home__composer-area .wb-composer:focus-within {
+  border-color: color-mix(in srgb, var(--wb-text-strong) 18%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--wb-palette-black-100) 20%, transparent);
+}
+.home__suggestion-btn:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+.chatview .msg--user .msg__user-card {
+  background: var(--wb-bg-secondary);
+  border: 1px solid color-mix(in srgb, var(--wb-text-strong) 12%, transparent);
+}
+.chatview .msg--user .msg__user-card:hover {
+  border-color: color-mix(in srgb, var(--wb-text-strong) 22%, transparent);
+}
+.chatview .chatview__error-banner {
+  background: var(--wb-bg-elevated);
+  border-color: color-mix(in srgb, var(--wb-status-error) 26%, var(--wb-border-default));
+}
+.chatview .turn-error {
+  background: var(--wb-bg-elevated);
+  border-color: color-mix(in srgb, var(--wb-status-error) 24%, var(--wb-border-default));
+}
+.chatview .turn-error__icon,
+.chatview .turn-error-line__prefix {
+  color: var(--wb-status-error);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chatview .wb-composer,
+  .chatview .wb-composer:focus-within,
+  .home__composer-area .wb-composer,
+  .home__composer-area .wb-composer:focus-within {
+    transition: none;
+  }
 }

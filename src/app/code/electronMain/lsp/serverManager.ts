@@ -154,6 +154,7 @@ export interface StdioLspConnection {
   cwd: string;
   request: (method: string, params: unknown) => Promise<unknown>;
   notify: (method: string, params: unknown) => void;
+  onNotification: (method: string, handler: (params: unknown) => void) => () => void;
   dispose: () => void;
 }
 
@@ -166,6 +167,7 @@ export function startStdioLspServer(command: string, args: readonly string[], cw
 
   let nextId = 1;
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  const notificationHandlers = new Map<string, Set<(params: unknown) => void>>();
   let buffer = Buffer.alloc(0);
 
   function sendFrame(payload: unknown): void {
@@ -191,13 +193,26 @@ export function startStdioLspServer(command: string, args: readonly string[], cw
       const body = buffer.subarray(bodyStart, bodyStart + len).toString("utf8");
       buffer = buffer.subarray(bodyStart + len);
       try {
-        const msg = JSON.parse(body) as { id?: number; result?: unknown; error?: { message?: string } };
+        const msg = JSON.parse(body) as { id?: number; method?: string; params?: unknown; result?: unknown; error?: { message?: string } };
         if (typeof msg.id === "number") {
           const entry = pending.get(msg.id);
           if (entry) {
             pending.delete(msg.id);
             if (msg.error) entry.reject(new Error(msg.error.message || "LSP error"));
             else entry.resolve(msg.result);
+          }
+          return;
+        }
+        if (typeof msg.method === "string") {
+          const handlers = notificationHandlers.get(msg.method);
+          if (handlers) {
+            for (const handler of handlers) {
+              try {
+                handler(msg.params);
+              } catch {
+                // Ignore handler errors
+              }
+            }
           }
         }
       } catch {
@@ -223,6 +238,18 @@ export function startStdioLspServer(command: string, args: readonly string[], cw
     notify: (method, params) => {
       sendFrame({ jsonrpc: "2.0", method, params });
     },
+    onNotification: (method, handler) => {
+      let set = notificationHandlers.get(method);
+      if (!set) {
+        set = new Set();
+        notificationHandlers.set(method, set);
+      }
+      set.add(handler);
+      return () => {
+        const s = notificationHandlers.get(method);
+        if (s) s.delete(handler);
+      };
+    },
     dispose: () => {
       try {
         child.kill();
@@ -243,8 +270,24 @@ export function registerLspIpcChannel(resolveCwd: () => string): void {
     ProxyChannel.fromService({
       async getMarkers(arg?: { file?: string; limit?: number }): Promise<LspMarker[]> {
         const cwd = resolveCwd();
+        const limit = arg?.limit ?? 80;
         try {
-          if (arg?.file) return collectTsDiagnostics(cwd, arg.file, arg.limit ?? 80);
+          if (arg?.file) {
+            const ts = collectTsDiagnostics(cwd, arg.file, limit);
+            // Merge in any cached editor markers for the same file.
+            const cached = getAllMarkers(Math.max(limit, 100)).filter(
+              (m) => resolve(m.file).toLowerCase() === resolve(cwd, arg.file!).toLowerCase(),
+            );
+            const seen = new Set<string>();
+            const merged: LspMarker[] = [];
+            for (const m of [...ts, ...cached]) {
+              const key = `${m.file}:${m.line}:${m.column}:${m.code ?? ""}:${m.message}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              merged.push(m);
+            }
+            return merged.slice(0, limit);
+          }
         } catch {
           // Fall back to cached markers
         }

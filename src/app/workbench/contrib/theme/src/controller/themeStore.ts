@@ -121,12 +121,13 @@ function syncNativeTitleBarOverlay(type: ThemeType): void {
   ).api;
   if (!bridge?.window?.setTitleBarOverlay) return;
   const rootStyle = getComputedStyle(document.documentElement);
-  const titlebar = document.querySelector<HTMLElement>(".titlebar");
-  const background =
-    rootStyle.getPropertyValue("--vscode-titleBar-activeBackground").trim() ||
-    (titlebar ? getComputedStyle(titlebar).backgroundColor : "");
-  let color = type === "dark" ? "#181818" : "#f8f8f8";
-  if (background && background !== "rgba(0, 0, 0, 0)") {
+  const appSurface =
+    document.querySelector<HTMLElement>(".app") ??
+    document.querySelector<HTMLElement>(".startup-layout") ??
+    document.body;
+  const background = appSurface ? getComputedStyle(appSurface).backgroundColor : "";
+  let color = type === "dark" ? "#1f1f1f" : "#ffffff";
+  if (background && background !== "rgba(0, 0, 0, 0)" && background !== "transparent") {
     const rgb = background.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
     if (rgb) {
       color = `#${[rgb[1], rgb[2], rgb[3]]

@@ -60,7 +60,7 @@
   --wb-chat-line-height: 1.68;
   --wb-composer-radius: 22px;
   --wb-menu-radius: 12px;
-  --wb-composer-max-width: 768px;
+  --wb-composer-max-width: 720px;
   --app-chat-card-width: var(--wb-composer-max-width);
   --wb-composer-font-size: var(--wb-chat-font-size);
   --wb-composer-line-height: 1.5;
@@ -104,12 +104,12 @@
 [role="menu"],
 [role="listbox"]:not(.tabs-list),
 [role="radiogroup"],
-[class$="-menu"]:not(.msg-rewind-menu):not(.model-selector__menu),
-[class$="__menu"]:not(.assistant-top-tabs__menu):not(.assistant-home__menu),
-[class$="-popover"],
-[class$="__popover"],
-[class$="-dropdown"],
-[class$="__dropdown"] {
+[class$="-menu"]:not(svg):not(.msg-rewind-menu):not(.model-selector__menu),
+[class$="__menu"]:not(svg):not(.assistant-top-tabs__menu):not(.assistant-home__menu),
+[class$="-popover"]:not(svg),
+[class$="__popover"]:not(svg),
+[class$="-dropdown"]:not(svg),
+[class$="__dropdown"]:not(svg) {
   box-sizing: border-box;
   border: 1px solid var(--wb-border-default);
   border-radius: var(--wb-menu-radius);

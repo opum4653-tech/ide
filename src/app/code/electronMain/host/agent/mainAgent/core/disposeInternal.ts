@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { invalidateSessionsCache } from "./cache";
-import { getMainPlatformHandlers, isAgentWorkerProcess } from "../../../../agentSlot/workerBridge";
 import { disposeBrainHost } from "../../brain";
 import { type AgentHostState } from "./stateShape";
 
@@ -146,10 +145,6 @@ export async function disposeInternal(): Promise<void> {
   const { clearBackgroundSummarizers } = await import("../../context/compaction");
   disposeAllManagedTerminals();
   disposeAllDebugTargets();
-  if (!isAgentWorkerProcess()) {
-    const svc = getMainPlatformHandlers().getBrowserService?.() as { disposeAll?: () => void } | null | undefined;
-    svc?.disposeAll?.();
-  }
   disposeAllPostEditDiagnostics();
   clearBackgroundSummarizers();
   await disposeAllInspirationSessions();

@@ -109,7 +109,7 @@ vi.mock("@app/ui-contract/pi-client", () => {
     branchPrefix: "app/",
     protectMainBranch: true,
     blockForcePush: true,
-    browserAutomationMode: "browser_tab",
+    browserAutomationMode: "external",
     browserProtection: false,
     openLocalLinksInBrowser: true,
     httpMode: "http2",
@@ -131,6 +131,7 @@ vi.mock("@app/ui-contract/pi-client", () => {
     voiceSubmitKeywords: ["submit"],
     voiceAutoRead: false,
     voiceSkipCodeBlocks: true,
+    voiceSpeakerButtonEnabled: true,
     chimeMuted: false,
     chimeVolume: 0.6,
     chimeTaskSent: true,
@@ -292,6 +293,7 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
     expect(existsSync(resolve(HERE, "AccountSettingsPage.tsx"))).toBe(false);
     expect(SETTINGS_PRIMARY_TABS.map((t) => t.id)).toEqual([
       "general",
+      "shortcuts",
       "model",
       "agents",
       "code",
@@ -305,6 +307,7 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
 
   it("maps legacy SectionId values cleanly to canonical tabs and sub-tabs", () => {
     expect(resolveSettingsTab("personalize")).toBe("general");
+    expect(resolveSettingsTab("shortcuts")).toBe("shortcuts");
     expect(resolveSettingsTab("security")).toBe("agents");
     expect(resolveAgentsSubTab("audit")).toBe("audit");
     expect(resolveSettingsTab("help")).toBe("about");
@@ -344,6 +347,7 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
     const navButtons = screen.getAllByTestId(/^settings-nav-/);
     expect(navButtons.map((b) => b.getAttribute("data-testid"))).toEqual([
       "settings-nav-general",
+      "settings-nav-shortcuts",
       "settings-nav-model",
       "settings-nav-agents",
       "settings-nav-code",
@@ -362,7 +366,7 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
     expect(getConversationDensity()).toBe("compact");
 
     const search = screen.getByTestId("settings-search-input");
-    fireEvent.change(search, { target: { value: "browserAgent" } });
+    fireEvent.change(search, { target: { value: "externalBrowser" } });
     expect(screen.getByTestId("settings-search-results")).toBeTruthy();
 
     const openButtons = screen.getAllByRole("button", { name: "Open" });
@@ -388,6 +392,9 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
 
     fireEvent.click(screen.getByTestId("settings-nav-voice"));
     expect(screen.getByTestId("settings-page-voice")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("settings-nav-shortcuts"));
+    expect(screen.getByTestId("settings-page-shortcuts")).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("settings-nav-agents"));
     expect(screen.getByTestId("settings-page-agents")).toBeTruthy();

@@ -452,6 +452,17 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
       delete nextMeta.overrideBaseUrl;
     }
   }
+  const explicitBaseUrl = provider.baseUrl?.trim() ?? "";
+  const endpointBackend = /\/chat\/completions\/?$/u.test(explicitBaseUrl)
+    ? "chat_completions"
+    : /\/responses\/?$/u.test(explicitBaseUrl)
+      ? "responses"
+      : /\/messages\/?$/u.test(explicitBaseUrl)
+        ? "messages"
+        : undefined;
+  if (endpointBackend) {
+    nextMeta.apiBackend = endpointBackend;
+  }
   metaMap[provider.id] = nextMeta;
   await writeProviderMetaMap(metaMap);
 

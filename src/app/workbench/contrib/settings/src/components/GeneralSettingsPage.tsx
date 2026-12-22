@@ -33,7 +33,7 @@ import {
   setToastNotificationsEnabled,
   type ConversationDensityMode,
 } from "../controller/settingsPreferences";
-import { GeneralDataDrawer, GeneralShortcutsDrawer } from "./GeneralShortcutsCard";
+import { GeneralDataDrawer } from "./GeneralShortcutsCard";
 import type { SettingsTabId } from "../controller/settingsNav";
 
 export function GeneralSettingsPage({
@@ -43,7 +43,7 @@ export function GeneralSettingsPage({
 }: {
   onNavigateTab?: (tab: SettingsTabId) => void;
   onOpenDataDirPicker?: () => void;
-  initialSubView?: "shortcuts" | "data" | "none";
+  initialSubView?: "data" | "none";
 } = {}) {
   const locale = useLocale();
   const localeName = useLocaleName();
@@ -57,7 +57,6 @@ export function GeneralSettingsPage({
   const [convDensity, setConvDensityState] = useState<ConversationDensityMode>(() =>
     getConversationDensity(),
   );
-  const [showShortcuts, setShowShortcuts] = useState(initialSubView === "shortcuts");
   const [showData, setShowData] = useState(initialSubView === "data");
   const [showDismissed, setShowDismissed] = useState(false);
   const [dismissedKeys, setDismissedKeys] = useState<string[]>(() => listDismissedDialogKeys());
@@ -71,7 +70,6 @@ export function GeneralSettingsPage({
   }, [authVersion]);
 
   useEffect(() => {
-    if (initialSubView === "shortcuts") setShowShortcuts(true);
     if (initialSubView === "data") setShowData(true);
   }, [initialSubView]);
 
@@ -286,14 +284,13 @@ export function GeneralSettingsPage({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setShowShortcuts((v) => !v)}
-              data-testid="general-shortcuts-toggle"
+              onClick={() => onNavigateTab?.("shortcuts")}
+              data-testid="general-shortcuts-open"
             >
-              {showShortcuts ? localize("settings.general.hide", "Hide") : localize("settings.general.open", "Open")}
+              {localize("settings.general.open", "Open")}
             </Button>
           </div>
         </div>
-        {showShortcuts && <GeneralShortcutsDrawer />}
 
         <div className="settings-group__row">
           <div className="settings-group__info">

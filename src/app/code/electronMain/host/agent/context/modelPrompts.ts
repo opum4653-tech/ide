@@ -29,7 +29,7 @@ export interface AgentBrainPromptInput {
 
 /**
  * Composes NinIDE's agent prompt sections by delegating core agent instructions to the portable
- * `@app/agent` prompt composer while injecting IDE-specific rules (`browserAgent`, `docs/uiRules.md`)
+ * `@app/agent` prompt composer while injecting IDE-specific rules (`externalBrowser`, `docs/uiRules.md`)
  * strictly through `HostAddonPort`.
  */
 export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] {
@@ -44,7 +44,10 @@ export function buildAgentBrainSections(input: AgentBrainPromptInput): string[] 
       default: getPreferredEditGuidance("default"),
     },
     extraToolNotes: [
-      "- Delegate multi-step build/test verification loops via `executionSubagent` when beneficial; activate `browserAgent` via `toolSearch(pack=\"browser\")` whenever live browser inspection is needed.",
+      "- Delegate multi-step build/test verification loops via `executionSubagent` when beneficial.",
+      "- Browser rule: NinIDE has no built-in browser. You CAN open and drive a real Chromium/Chrome/Edge window through Playwright: call `externalBrowser` for live web/localhost UI inspection, interaction, screenshots and reviews. No browser extension is required. It keeps the browser open. Never reply that you cannot open or test in a browser while this tool is available; call the tool or report the exact tool error.",
+      "- If `externalBrowser` reports that the browser failed to launch, report the exact error instead of switching tools.",
+      "- Chrome extension rule: `chromeAgent` is the ONLY tool that loads unpacked extensions. Pass the folder containing `manifest.json` as `extensionPath` (absolute or workspace-relative). Nested popup HTML with valid `../` asset references is supported; do not reject it. `externalBrowser` works in a real installed browser profile and cannot load an unpacked extension, so never fall back to `externalBrowser` to load an extension. If `chromeAgent` fails, report its exact error instead of switching tools.",
       "- UI/chat changes MUST follow `docs/uiRules.md` (`UnifiedChatCard`, `globals.css` `--wb-*` tokens).",
       "- Official-first rule: ALWAYS prefer official installed packages and official platform/editor/runtime APIs over writing custom code unless no official package/API supports the capability.",
       "- Modularity rule: NEVER build 800-2000+ line monolithic files; split distinct processes into clean subfolders of small focused modules imported together via ES/TS modules (`<= 800` LOC enforced by `scripts/checkArchitecture.ts`).",

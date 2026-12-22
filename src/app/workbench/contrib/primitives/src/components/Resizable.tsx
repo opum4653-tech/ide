@@ -19,6 +19,8 @@ export interface ResizableProps {
   edge?: "left" | "right";
   min?: number;
   max?: number;
+  /** Maximum share of the viewport width this panel may use. Defaults to 0.4. */
+  maxViewportFraction?: number;
   defaultWidth?: number;
    
   storageKey?: string;
@@ -66,6 +68,7 @@ export function Resizable({
   edge = "right",
   min = 180,
   max = 520,
+  maxViewportFraction = 0.4,
   defaultWidth = 280,
   storageKey,
   disabled = false,
@@ -91,7 +94,10 @@ export function Resizable({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const responsiveMax = Math.min(max, Math.max(1, Math.floor(viewportWidth * 0.4)));
+  const responsiveMax = Math.min(
+    max,
+    Math.max(1, Math.floor(viewportWidth * Math.min(1, Math.max(0.05, maxViewportFraction)))),
+  );
   const responsiveMin = Math.min(
     min,
     responsiveMax,

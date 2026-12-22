@@ -6,7 +6,7 @@
 // @vitest-environment jsdom
 
 import { createRef } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@app/ui-state/session-store";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
@@ -120,5 +120,35 @@ describe("VirtualizedMessageList and TurnMinimap scalability", () => {
     const dots = nav.querySelectorAll("button.chatview__minimap-dot");
     expect(dots.length).toBe(MAX_MINIMAP_TURNS);
     expect(dots[dots.length - 1]?.getAttribute("aria-label")).toContain("Jump to message 80");
+  });
+
+  it("shows all prompts in one shared dropdown when a minimap marker is hovered", () => {
+    const messages: ChatMessage[] = Array.from({ length: 80 }, (_, i) => ({
+      id: `turn-${i}`,
+      role: "user",
+      parts: [{ kind: "text", text: `Prompt ${i}` }],
+      complete: true,
+    }));
+    const onJumpToTurn = vi.fn();
+    const sessionTitle = "Ninsor — Rounded Chat Workspace UI Refinement";
+
+    render(
+      <TurnMinimap
+        messages={messages}
+        scrollRef={createRef<HTMLDivElement>()}
+        onJumpToTurn={onJumpToTurn}
+        sessionTitle={sessionTitle}
+      />,
+    );
+
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /Jump to message 57/ }));
+
+    const menu = screen.getByRole("menu", { name: "Conversation history" });
+    expect(menu.getAttribute("data-side")).toBe("right");
+    expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(80);
+    expect(screen.getByText(sessionTitle).getAttribute("title")).toBe(sessionTitle);
+    expect(screen.getByRole("menuitem", { name: /Prompt 0/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Prompt 79/ }));
+    expect(onJumpToTurn).toHaveBeenCalledWith("turn-79", 79);
   });
 });

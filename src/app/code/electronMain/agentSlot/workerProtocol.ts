@@ -4,12 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 export type WorkerBridgeOp =
-  | "browserAction"
-  | "browserStatus"
-  | "browserBeginRun"
-  | "browserFinishRun"
-  | "browserValidateUrl"
-  | "browserCollectTelemetry"
+  | "externalBrowserAction"
   | "casdoorResource"
   | "casdoorAuthorize"
   | "openExternal"

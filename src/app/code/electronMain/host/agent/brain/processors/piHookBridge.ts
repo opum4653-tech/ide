@@ -18,6 +18,33 @@ import type { BrainProcessor, ProcessorContext } from "./processorTypes";
 import { TripWireRetryTracker } from "./tripWire";
 import { runDeclarativeHooks, type DeclarativeHookOutcome } from "../../permissions/declarativeHooks";
 import { clearPendingBrainContinuation, markPendingBrainContinuation } from "../../composition/pendingContinuation";
+import { recordBrainEvent } from "../observability/spanTracer";
+
+/** Hook failures are logged and skipped: one bad hook must never break the turn. */
+async function safeHook<T>(label: string, sessionId: string, fn?: () => Promise<T> | T): Promise<T | undefined> {
+  if (!fn) return undefined;
+  try {
+    return await fn();
+  } catch (err) {
+    recordBrainEvent("error", `Brain hook failed and was skipped: ${label}`, {
+      sessionId,
+      data: { error: err instanceof Error ? err.message : String(err) },
+    });
+    return undefined;
+  }
+}
+
+function safeHookSync(label: string, sessionId: string, fn?: () => void): void {
+  if (!fn) return;
+  try {
+    fn();
+  } catch (err) {
+    recordBrainEvent("error", `Brain hook failed and was skipped: ${label}`, {
+      sessionId,
+      data: { error: err instanceof Error ? err.message : String(err) },
+    });
+  }
+}
 
 export interface BrainRuntimeHooks {
   onBuildPrompt?: (ctx: {
@@ -234,14 +261,16 @@ function attachBrainPipelineToPi(
       typeof event.prompt === "string"
         ? event.prompt
         : "";
-    const builtPrompt = await deps.getHooks().onBuildPrompt?.({
-      sessionId,
-      cwd,
-      prompt: promptText,
-      systemPrompt: event.systemPrompt,
-      rawEvent: event,
-      rawCtx: ctx,
-    });
+    const builtPrompt = await safeHook("onBuildPrompt", sessionId, () =>
+      deps.getHooks().onBuildPrompt?.({
+        sessionId,
+        cwd,
+        prompt: promptText,
+        systemPrompt: event.systemPrompt,
+        rawEvent: event,
+        rawCtx: ctx,
+      }),
+    );
     const assembledSystemPrompt = builtPrompt?.systemPrompt ?? event.systemPrompt;
     const baseCtx = await buildCtx(sessionId, cwd, s.state, s.runId);
     const declPromptHook = await runDeclarativeHooks({
@@ -251,12 +280,14 @@ function attachBrainPipelineToPi(
       message: promptText,
     }).catch((): DeclarativeHookOutcome => ({ allowed: true, outputs: [] }));
     if (!declPromptHook.allowed || declPromptHook.outputs.length > 0) {
-      deps.getHooks().onHookExecuted?.({
-        sessionId,
-        eventType: "UserPromptSubmit",
-        allowed: declPromptHook.allowed,
-        reason: declPromptHook.blockedReason ?? declPromptHook.outputs.filter(Boolean).join(" ").slice(0, 140),
-      });
+      safeHookSync("onHookExecuted", sessionId, () =>
+        deps.getHooks().onHookExecuted?.({
+          sessionId,
+          eventType: "UserPromptSubmit",
+          allowed: declPromptHook.allowed,
+          reason: declPromptHook.blockedReason ?? declPromptHook.outputs.filter(Boolean).join(" ").slice(0, 140),
+        }),
+      );
     }
     if (!declPromptHook.allowed) {
       return {
@@ -278,13 +309,15 @@ function attachBrainPipelineToPi(
       };
     }
     let nextSystemPrompt = outcome.value.systemPrompt;
-    const hookRes = await deps.getHooks().onBeforeAgentStart?.({
-      sessionId,
-      threadId: sessionId,
-      cwd,
-      prompt: promptText,
-      systemPrompt: nextSystemPrompt,
-    });
+    const hookRes = await safeHook("onBeforeAgentStart", sessionId, () =>
+      deps.getHooks().onBeforeAgentStart?.({
+        sessionId,
+        threadId: sessionId,
+        cwd,
+        prompt: promptText,
+        systemPrompt: nextSystemPrompt,
+      }),
+    );
     if (hookRes?.systemPrompt) {
       nextSystemPrompt = hookRes.systemPrompt;
     }
@@ -307,13 +340,15 @@ function attachBrainPipelineToPi(
       toolInput: rawInput,
     }).catch((): DeclarativeHookOutcome => ({ allowed: true, outputs: [] }));
     if (!res.allowed || res.outputs.length > 0) {
-      deps.getHooks().onHookExecuted?.({
-        sessionId,
-        eventType: "PreToolUse",
-        toolName,
-        allowed: res.allowed,
-        reason: res.blockedReason ?? res.outputs.filter(Boolean).join(" ").slice(0, 140),
-      });
+      safeHookSync("onHookExecuted", sessionId, () =>
+        deps.getHooks().onHookExecuted?.({
+          sessionId,
+          eventType: "PreToolUse",
+          toolName,
+          allowed: res.allowed,
+          reason: res.blockedReason ?? res.outputs.filter(Boolean).join(" ").slice(0, 140),
+        }),
+      );
     }
     if (!res.allowed) {
       return { block: true, reason: res.blockedReason ?? `Blocked by PreToolUse hook (${toolName})` };
@@ -326,13 +361,15 @@ function attachBrainPipelineToPi(
     const cwd = resolveCwd(ctx, baseCwd);
     const ev = event as { toolName?: unknown; args?: unknown; result?: unknown; isError?: unknown };
     const toolName = String(ev.toolName ?? "");
-    deps.getHooks().onToolExecutionEnd?.({
-      sessionId,
-      toolName,
-      args: ev.args,
-      result: ev.result,
-      isError: Boolean(ev.isError),
-    });
+    safeHookSync("onToolExecutionEnd", sessionId, () =>
+      deps.getHooks().onToolExecutionEnd?.({
+        sessionId,
+        toolName,
+        args: ev.args,
+        result: ev.result,
+        isError: Boolean(ev.isError),
+      }),
+    );
     await runDeclarativeHooks({
       eventType: "PostToolUse",
       sessionId,
@@ -346,7 +383,9 @@ function attachBrainPipelineToPi(
     const cwd = resolveCwd(ctx, baseCwd);
     const s = deps.ensureSessionState(sessionId);
     s.messages = event.messages;
-    deps.getHooks().onContextMessages?.({ sessionId, messages: event.messages });
+    safeHookSync("onContextMessages", sessionId, () =>
+      deps.getHooks().onContextMessages?.({ sessionId, messages: event.messages }),
+    );
     const stepRunId = `${s.runId}:${s.stepIndex}`;
     const baseCtx = await buildCtx(sessionId, cwd, s.state, stepRunId);
     const recoveryHint = inferUnknownToolRecoveryHint(event.messages);
@@ -455,14 +494,16 @@ function attachBrainPipelineToPi(
       }
 
       deps.retryTracker.reset(sessionId);
-      await deps.getHooks().onAgentSettled?.({
-        sessionId,
-        threadId: sessionId,
-        cwd,
-        lastAssistantText: extractTextFromMessages(s.messages),
-        messages: s.messages,
-        triggerFollowUp,
-      });
+      await safeHook("onAgentSettled", sessionId, () =>
+        deps.getHooks().onAgentSettled?.({
+          sessionId,
+          threadId: sessionId,
+          cwd,
+          lastAssistantText: extractTextFromMessages(s.messages),
+          messages: s.messages,
+          triggerFollowUp,
+        }),
+      );
       await runDeclarativeHooks({
         eventType: "Stop",
         sessionId,
@@ -478,10 +519,12 @@ function attachBrainPipelineToPi(
 
   pi.on("session_before_fork", async (event, ctx) => {
     const sessionId = resolveSessionId(ctx);
-    await deps.getHooks().onSessionFork?.({
-      sessionId,
-      parentEntryId: event.entryId,
-    });
+    await safeHook("onSessionFork", sessionId, () =>
+      deps.getHooks().onSessionFork?.({
+        sessionId,
+        parentEntryId: event.entryId,
+      }),
+    );
     return undefined;
   });
 

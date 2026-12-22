@@ -32,6 +32,7 @@ import { BrowserNetworkPage } from "./BrowserNetworkPage";
 import { CodeIntelligencePage } from "./CodeIntelligencePage";
 import { GeneralSettingsPage } from "./GeneralSettingsPage";
 import { ModelsSettingsPanel } from "./ModelsSettingsPanel";
+import { ShortcutsSettingsPage } from "./ShortcutsSettingsPage";
 import { SourceControlPage } from "./SourceControlPage";
 import { VoiceSettingsPage } from "./VoiceSettingsPage";
 
@@ -147,8 +148,7 @@ export function SettingsPanel({
     : localize("settings.profile.freeLocal", "Not Signed In");
 
   const AboutIcon = SETTINGS_ABOUT_TAB.icon;
-  const generalSubView =
-    initialSection === "shortcuts" ? "shortcuts" : initialSection === "data" ? "data" : "none";
+  const generalSubView = initialSection === "data" ? "data" : "none";
 
   const modalBody = (
     <div
@@ -320,6 +320,8 @@ export function SettingsPanel({
                   </div>
                 )}
               </>
+            ) : activeTab === "shortcuts" ? (
+              <ShortcutsSettingsPage />
             ) : activeTab === "model" ? (
               <ModelsSettingsPanel onModelsChanged={onModelsChanged} />
             ) : activeTab === "agents" ? (

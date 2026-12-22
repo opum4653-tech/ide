@@ -13,6 +13,15 @@ import { getWindowCoherenceBus, runWithRevisionCasRetry } from "./windowCoherenc
 
 const WORKING_MEMORY_SLOT = "workingMemory";
 const MAX_NOTES = 20;
+
+/** Normalized note fingerprint so restated facts do not pile up in durable notes. */
+function noteFingerprint(note: string): string {
+  return note
+    .toLowerCase()
+    .replace(/\s+/gu, " ")
+    .replace(/[.,;:!?]+$/u, "")
+    .trim();
+}
 const MAX_EXPLORED = 60;
 const MAX_CONTINUITY = 12;
 
@@ -68,7 +77,9 @@ export class WorkingMemoryManager {
       const notes = [...current.notes];
       if (patch.appendNote?.trim()) {
         const clean = patch.appendNote.trim();
-        if (!notes.includes(clean)) notes.push(clean);
+        const fingerprint = noteFingerprint(clean);
+        const duplicate = notes.some((note) => noteFingerprint(note) === fingerprint);
+        if (!duplicate) notes.push(clean);
         if (notes.length > MAX_NOTES) notes.splice(0, notes.length - MAX_NOTES);
       }
 

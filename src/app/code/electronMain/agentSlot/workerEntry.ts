@@ -16,7 +16,6 @@ import {
   readWorkerCachedCasdoorToken,
   setWorkerMainBridge,
   subscribeWorkerCasdoorStatus,
-  type BrowserSubagentTelemetrySnapshot,
 } from "./workerBridge";
 import {
   createEmptyWorkerStateMirror,
@@ -143,19 +142,8 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     onCasdoorStatusChange: subscribeWorkerCasdoorStatus,
     casdoorResourceCall: <T = unknown>(method: string, ...args: unknown[]) =>
       invokeMainBridge<T>("casdoorResource", [method, ...args]),
-    browserAction: (actionName, params) =>
-      invokeMainBridge<Record<string, unknown>>("browserAction", [actionName, params]),
-    browserStatus: () => invokeMainBridge("browserStatus", []),
-    browserBeginSubagentRun: (goalLabel, initialUrl) =>
-      invokeMainBridge<{ tabId: string; searchEngine: string }>("browserBeginRun", [goalLabel, initialUrl]),
-    browserFinishSubagentRun: (ok) => invokeMainBridge<void>("browserFinishRun", [ok]),
-    browserValidateNavigationUrl: (rawUrl, searchEngine) =>
-      invokeMainBridge<{ ok: true; url: string } | { ok: false; error: string }>(
-        "browserValidateUrl",
-        [rawUrl, searchEngine],
-      ),
-    browserCollectRunTelemetry: (tabId) =>
-      invokeMainBridge<BrowserSubagentTelemetrySnapshot>("browserCollectTelemetry", [tabId]),
+    externalBrowserAction: (actionName, params) =>
+      invokeMainBridge<Record<string, unknown>>("externalBrowserAction", [actionName, params]),
     openExternal: (url) => invokeMainBridge<void>("openExternal", [url]),
     relaunchApp: () => invokeMainBridge<void>("appRelaunch", []),
     confirmQuit: (activeCount) => invokeMainBridge<"wait" | "kill">("quitConfirm", [activeCount]),

@@ -47,6 +47,7 @@ import { SubagentPanel } from "@app/ui-collaboration";
 import {
   VirtualizedMessageList,
   shouldUseVirtualList,
+  type VirtualizedHandleType,
 } from "./VirtualizedMessageList";
 import { LoadingRow } from "./LoadingRow";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
@@ -203,6 +204,16 @@ export function ChatView({
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizedListRef = useRef<VirtualizedHandleType | null>(null);
+  const handleJumpToTurn = useCallback((id: string, messageIndex: number) => {
+    const virtualizedList = virtualizedListRef.current;
+    if (virtualizedList) {
+      virtualizedList.scrollToIndex(messageIndex, { smooth: true, align: "start" });
+      return;
+    }
+    const message = scrollRef.current?.querySelector<HTMLElement>(`[data-msg-id="${id}"]`);
+    message?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const timelineRowsRef = useRef<HTMLDivElement>(null);
   useRowPanelNav({
@@ -557,6 +568,7 @@ export function ChatView({
         />
         <ChatViewScrollStage
           scrollRef={scrollRef}
+          onJumpToTurn={handleJumpToTurn}
           stickScrollRef={stickScrollRef}
           stickContentRef={stickContentRef}
           sessionTitle={sessionRecord?.title}
@@ -621,6 +633,7 @@ export function ChatView({
                   timeline={timeline as TimelineNode[]}
                   scrollRef={scrollRef as React.RefObject<HTMLElement>}
                   renderItem={renderTimelineNode}
+                  handleRef={virtualizedListRef}
                 />
               ) : (
                 timeline.map((node, index) => renderTimelineNode({ node, index }))

@@ -58,8 +58,9 @@ function collectRegisteredToolNames(): Set<string> {
   };
 
   for (const root of roots) walk(root);
-  // browserAgent is registered via the BROWSER_AGENT_TOOL_NAME constant
-  registered.add("browserAgent");
+  // chromeAgent and externalBrowser are registered via their exported constant names
+  registered.add("chromeAgent");
+  registered.add("externalBrowser");
   return registered;
 }
 

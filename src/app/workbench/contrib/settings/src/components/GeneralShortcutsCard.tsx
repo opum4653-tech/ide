@@ -4,51 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Folder, HardDrive, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Folder, HardDrive, RefreshCw, Trash2 } from "lucide-react";
 import { localize } from "@app/nls";
 import { useLocale } from "@app/ui-locale/client";
 import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
 import { confirm, invoke } from "@app/platform/electron-api";
 import { Button, Skeleton } from "@app/ui-primitives";
 import { setToast } from "@app/ui-state/toast-store";
-import {
-  DEFAULT_SHORTCUTS,
-  getSavedShortcuts,
-  saveShortcuts,
-  type ShortcutBinding,
-} from "../controller/settingsPreferences";
-
-export function GeneralShortcutsDrawer() {
-  const [shortcuts, setShortcuts] = useState<ShortcutBinding[]>(() => getSavedShortcuts());
-
-  useEffect(() => {
-    saveShortcuts(shortcuts);
-  }, [shortcuts]);
-
-  return (
-    <div className="settings-inline-drawer" data-testid="general-shortcuts-drawer">
-      <ul className="shortcuts-list">
-        {shortcuts.map((s) => (
-          <li key={`${s.key}:${s.action}`} className="shortcuts-list__row">
-            <span className="shortcuts-list__action">{s.action}</span>
-            <kbd className="shortcuts-list__key">{s.key}</kbd>
-          </li>
-        ))}
-      </ul>
-      <div className="settings-actions">
-        <Button
-          size="sm"
-          variant="secondary"
-          leadingIcon={<RotateCcw size={12} strokeWidth={1.75} />}
-          onClick={() => setShortcuts(DEFAULT_SHORTCUTS)}
-        >
-          {localize("settings.shortcuts.resetDefault", "Reset to Defaults")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 export function GeneralDataDrawer({
   onOpenDataDirPicker,
 }: {

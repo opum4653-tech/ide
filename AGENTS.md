@@ -13,8 +13,7 @@ every development agent MUST:
 
 1. Read [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./docs/UNIFIED_BRAIN_A_TO_Z.md) and the
    relevant architecture docs ([`docs/architecture.md`](./docs/architecture.md),
-   [`docs/chatAndAgentSystem.md`](./docs/chatAndAgentSystem.md),
-   [`docs/uiRules.md`](./docs/uiRules.md)).
+   [`docs/NINIDE.md`](./docs/NINIDE.md), and [`.agents/AGENTS.md`](./.agents/AGENTS.md)).
 2. Inspect the canonical implementation (`host/agent/brain/`, `host/agent/tools/`)
    before designing or creating new components; reuse and extend existing Brain
    and Tool capabilities rather than creating parallel Brains or duplicate stores.

@@ -6,6 +6,7 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import { defaultAgentWorkspaceDir } from "../../mainAgent/core/hostPaths";
+import { registerLspDiagnosticsTools } from "./lsp";
 import { registerAstNavigationTools } from "./outline";
 import { registerAstRefactorTools } from "./refactor";
 import { registerAstSymbolEditTools } from "./symbolEdit";
@@ -22,5 +23,6 @@ export default function appAstTools(config: AstToolsConfig = {}): ExtensionFacto
     registerAstRefactorTools(pi, baseCwd);
     registerAstSymbolEditTools(pi, baseCwd);
     registerAstWorkspaceSymbolTools(pi, baseCwd);
+    registerLspDiagnosticsTools(pi, baseCwd);
   };
 }

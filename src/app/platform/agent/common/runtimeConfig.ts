@@ -13,7 +13,7 @@ export type CompactionThreshold = "70" | "80" | "90" | "off";
 export type ReviewProviderKind = "github" | "origin" | "graphite";
 export type PrLinkDestination = "in_app" | "browser";
 export type ReviewApproach = "quick" | "thorough";
-export type BrowserAutomationMode = "browser_tab" | "headless" | "external" | "off";
+export type BrowserAutomationMode = "external" | "off";
 export type HttpCompatibilityMode = "http2" | "http1" | "auto";
 export type LiveVoiceProvider = "auto" | "gemini" | "openai";
 
@@ -103,6 +103,7 @@ export interface AgentRuntimeConfig {
   voiceSubmitKeywords: string[];
   voiceAutoRead: boolean;
   voiceSkipCodeBlocks: boolean;
+  voiceSpeakerButtonEnabled: boolean;
   chimeMuted: boolean;
   chimeVolume: number;
   chimeTaskSent: boolean;
@@ -181,7 +182,7 @@ export const DEFAULT_AGENT_RUNTIME_CONFIG: AgentRuntimeConfig = {
   protectMainBranch: true,
   blockForcePush: true,
 
-  browserAutomationMode: "browser_tab",
+  browserAutomationMode: "external",
   browserProtection: false,
   openLocalLinksInBrowser: true,
   httpMode: "http2",
@@ -207,6 +208,7 @@ export const DEFAULT_AGENT_RUNTIME_CONFIG: AgentRuntimeConfig = {
   voiceSubmitKeywords: ["submit"],
   voiceAutoRead: false,
   voiceSkipCodeBlocks: true,
+  voiceSpeakerButtonEnabled: true,
   chimeMuted: false,
   chimeVolume: 0.6,
   chimeTaskSent: true,
@@ -304,13 +306,14 @@ export function normalizeAgentRuntimeConfig(
     input.reviewApproach === "quick" || input.reviewApproach === "thorough"
       ? input.reviewApproach
       : base.reviewApproach;
-  const browserAutomationMode =
-    input.browserAutomationMode === "browser_tab" ||
-    input.browserAutomationMode === "headless" ||
-    input.browserAutomationMode === "external" ||
+  const browserAutomationMode: BrowserAutomationMode =
     input.browserAutomationMode === "off"
-      ? input.browserAutomationMode
-      : base.browserAutomationMode;
+      ? "off"
+      : input.browserAutomationMode === "browser_tab" ||
+          input.browserAutomationMode === "headless" ||
+          input.browserAutomationMode === "external"
+        ? "external"
+        : base.browserAutomationMode;
   const httpMode =
     input.httpMode === "http2" || input.httpMode === "http1" || input.httpMode === "auto"
       ? input.httpMode
@@ -399,6 +402,7 @@ export function normalizeAgentRuntimeConfig(
     voiceSubmitKeywords: sanitizeStringList(input.voiceSubmitKeywords, base.voiceSubmitKeywords),
     voiceAutoRead: boolOr(input.voiceAutoRead, base.voiceAutoRead),
     voiceSkipCodeBlocks: boolOr(input.voiceSkipCodeBlocks, base.voiceSkipCodeBlocks),
+    voiceSpeakerButtonEnabled: boolOr(input.voiceSpeakerButtonEnabled, base.voiceSpeakerButtonEnabled),
     chimeMuted: boolOr(input.chimeMuted, base.chimeMuted),
     chimeVolume: clampFloat(input.chimeVolume, 0, 1, base.chimeVolume),
     chimeTaskSent: boolOr(input.chimeTaskSent, base.chimeTaskSent),

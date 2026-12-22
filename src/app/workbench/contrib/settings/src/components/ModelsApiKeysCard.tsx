@@ -585,7 +585,12 @@ export function ModelsApiKeysCard({
                       onClick={() => {
                         const targetModel = modelsByProvider.get("custom")?.[0]?.modelId;
                         setTestingCustomEndpoint(true);
-                        void providersBenchmark("custom", targetModel)
+                        void Promise.all([
+                          customLabelAuto.flush(),
+                          customBaseUrlAuto.flush(),
+                          customKeyAuto.flush(),
+                        ])
+                          .then(() => providersBenchmark("custom", targetModel))
                           .then((res) => {
                             if (res.ok) {
                               const msg = `Connected (${res.ttftMs}ms)`;

@@ -306,9 +306,9 @@ export function VoiceSettingsPage() {
           </div>
           <div className="settings-group__control">
             <Switch
-              checked={config.voiceChatEnabled}
+              checked={config.voiceSpeakerButtonEnabled !== false}
               aria-label="Show Read-Aloud Speaker Button"
-              onCheckedChange={(checked) => update({ voiceChatEnabled: checked })}
+              onCheckedChange={(checked) => update({ voiceSpeakerButtonEnabled: checked })}
             />
           </div>
         </div>

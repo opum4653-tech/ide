@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "NinIDE Browser Bridge",
+  "version": "1.1.0",
+  "description": "Lets the NinIDE agent work inside this browser: open tabs, read pages, click, type and take screenshots.",
+  "permissions": ["tabs", "scripting", "storage", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "src/background/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "NinIDE Browser Bridge",
+    "default_popup": "src/popup/popup.html"
+  }
+}

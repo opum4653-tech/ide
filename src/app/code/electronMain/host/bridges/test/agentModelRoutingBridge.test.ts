@@ -36,6 +36,18 @@ describe("routeAutoModelLocal (Phase B)", () => {
     expect(res.modelId).toBe("gpt-4.1-mini");
   });
 
+  it("keeps an error-driven multi-file request on the reasoning tier", () => {
+    const res = routeAutoModelLocal({
+      prompt:
+        "Fix the TypeError stack trace in src/app/auth.ts and src/app/login.ts. Steps:\n- read the guard\n- patch the caller\n- rerun the check",
+      contextTokens: 500,
+      requiresImages: false,
+      candidates: candidates as never,
+    });
+    expect(res.reason).toBe("complex-reasoning-tier");
+    expect(res.modelId).toBe("claude-sonnet-4");
+  });
+
   it("routes architectural/debugging or image prompts to reasoning/vision tier", () => {
     const res = routeAutoModelLocal({
       prompt: "Refactor the async deadlock and race condition in multi-file kernel bridge",

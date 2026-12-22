@@ -16,7 +16,6 @@ import {
 import { resetExecutionScopeCacheForTest } from "../../../core/executionScope";
 import appDebugTools from "../debug";
 import { disposeAllDebugTargets } from "../debug/cdpClient";
-import { BROWSER_TOOL_NAMES, registerUnifiedBrowserTools } from "../browser";
 
 type ToolExec = (
   id: string,
@@ -51,7 +50,7 @@ describe("Debug/Forensics and Unified Electron Browser extensions", () => {
     resetExecutionScopeCacheForTest(join(agentDir, "settings.sqlite"));
     updateAgentRuntimeConfig({
       browserProtection: false,
-      browserAutomationMode: "browser_tab",
+      browserAutomationMode: "external",
     });
   });
 
@@ -127,49 +126,48 @@ describe("Debug/Forensics and Unified Electron Browser extensions", () => {
     }
   });
 
-  it("registers browserAgent on Main Agent and all 45 internal Chromium tools for browser sub-agent", async () => {
-    const dispatched: Array<{ action: string; params: Record<string, unknown> }> = [];
-    const { default: appBrowserToolsExtension, BROWSER_AGENT_TOOL_NAME } = await import("../browser");
+  it("registers only official browser tools: chromeAgent and externalBrowser (no built-in browser tools)", async () => {
+    const { default: appBrowserToolsExtension, CHROME_AGENT_TOOL_NAME, EXTERNAL_BROWSER_TOOL_NAME } = await import("../browser");
 
     const mainTools = collectTools(
       appBrowserToolsExtension({
-        subagentExecutor: async (req) => ({
+        extensionExecutor: async (req) => ({
           ok: true,
           goal: req.goal,
-          url: req.url ?? "https://example.test",
-          title: "Example",
+          extensionPath: req.extensionPath,
           summary: "Done",
+          inspection: {
+            extensionPath: req.extensionPath,
+            manifestPath: "manifest.json",
+            ok: true,
+            referencedFiles: [],
+            unreferencedFiles: [],
+            missingFiles: [],
+            warnings: [],
+            errors: [],
+          },
           steps: [],
           consoleErrors: [],
           pageErrors: [],
           failedRequests: [],
         }),
+        externalExecutor: async (req) => ({
+          ok: true,
+          goal: req.goal,
+          url: req.url ?? "https://example.test",
+          title: "Example",
+          summary: "Done",
+          bridgeConnected: true,
+          browser: "chrome",
+          steps: [],
+        }),
       }),
     );
-    expect([...mainTools.keys()]).toEqual([BROWSER_AGENT_TOOL_NAME]);
-    const agentRes = await mainTools.get(BROWSER_AGENT_TOOL_NAME)!.execute("0", { goal: "Check page" });
-    expect(agentRes.details.ok).toBe(true);
-
-    const tools = new Map<string, ReturnType<typeof collectTools> extends Map<string, infer V> ? V : never>();
-    registerUnifiedBrowserTools(
-      {
-        registerTool(def: { name: string }) {
-          tools.set(def.name, def as never);
-        },
-      } as unknown as ExtensionAPI,
-      async (action, params) => {
-        dispatched.push({ action, params });
-        return { ok: true, action, url: params.url ?? "https://example.test" };
-      },
-    );
-
-    expect(tools.size).toBe(48);
-    expect([...tools.keys()].sort()).toEqual([...BROWSER_TOOL_NAMES].sort());
-
-    const nav = await tools.get("browser_navigate")!.execute("1", { url: "https://example.test" });
-    expect(nav.details.ok).toBe(true);
-    const snap = await tools.get("browser_get_snapshot")!.execute("2", {});
-    expect(snap.details.ok).toBe(true);
-    expect(dispatched.map((d) => d.action)).toEqual(["browser_navigate", "browser_get_snapshot"]);
+    expect([...mainTools.keys()]).toEqual([CHROME_AGENT_TOOL_NAME, EXTERNAL_BROWSER_TOOL_NAME]);
+    expect(mainTools.has("browserAgent")).toBe(false);
+    const extensionRes = await mainTools.get(CHROME_AGENT_TOOL_NAME)!.execute("00", { goal: "Check extension", extensionPath: "ext" });
+    expect(extensionRes.details.ok).toBe(true);
+    const externalRes = await mainTools.get(EXTERNAL_BROWSER_TOOL_NAME)!.execute("01", { goal: "Check page", url: "https://example.test" });
+    expect(externalRes.details.ok).toBe(true);
   });
 });

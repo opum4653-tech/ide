@@ -94,6 +94,23 @@ export async function pickFiles(
   }
 }
 
+export async function readImagePath(
+  filePath: string,
+  onToast?: (msg: string) => void,
+): Promise<ImageAttachment | null> {
+  try {
+    const fileUrl = filePath.startsWith("file:") ? filePath : `file://${filePath}`;
+    const resp = await fetch(fileUrl);
+    const blob = await resp.blob();
+    const mime = blob.type || lookupMimeByPath(filePath) || "application/octet-stream";
+    const file = new File([blob], path.basename(filePath.replace(/\\/g, "/")) || "image", { type: mime });
+    return await readImageFile(file, onToast);
+  } catch (err) {
+    onToast?.(localize("composer.attachments.imageReadFailed", "Unable to read image: {0}", err instanceof Error ? err.message : String(err)));
+    return null;
+  }
+}
+
 export async function pickImages(
   setImages: (updater: (prev: ImageAttachment[]) => ImageAttachment[]) => void,
   onToast?: (msg: string) => void,
@@ -107,17 +124,8 @@ export async function pickImages(
     });
     if (paths.length === 0) return;
     for (const p of paths) {
-      try {
-        const fileUrl = p.startsWith("file:") ? p : `file://${p}`;
-        const resp = await fetch(fileUrl);
-        const blob = await resp.blob();
-        const mime = blob.type || lookupMimeByPath(p) || "application/octet-stream";
-        const file = new File([blob], path.basename(p.replace(/\\/g, "/")) || "image", { type: mime });
-        const img = await readImageFile(file, onToast);
-        if (img) setImages((prev) => [...prev, img]);
-      } catch (err) {
-        onToast?.(localize("composer.attachments.imageReadFailed", "Unable to read image: {0}", err instanceof Error ? err.message : String(err)));
-      }
+      const img = await readImagePath(p, onToast);
+      if (img) setImages((prev) => [...prev, img]);
     }
   } catch {
      

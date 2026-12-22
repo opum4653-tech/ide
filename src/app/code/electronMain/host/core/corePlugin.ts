@@ -8,7 +8,6 @@ import * as resources from "../pi/piResources";
 import { collaborationRuntime, type CollaborationCapabilityProjection } from "../../collaboration/collaborationRuntime";
 import { CallbackCapabilityProvider, OrganizationCapabilityProvider, PersonalProviderRegistry } from "@app/collaboration-coordinator";
 import { createMcpServerAdapterForRuntime, type McpServerAdapter } from "../../mcp/mcpServerAdapter";
-import { createBrowserMcpExporter } from "../agent/tools/browser/mcpBridge";
 import { stableDigest, type BuddyArtifact, type BuddyCapability, type BuddyEvidence, type BuddyIdentity } from "@app/collaboration-protocol";
 
 export const name = "app-core";
@@ -264,7 +263,7 @@ export async function apply(ctx: Context): Promise<() => void> {
       mcpAdapter = createMcpServerAdapterForRuntime(collaborationRuntime, {
         serverName: "app-mcp-bridge",
         serverVersion: process.env.APP_VERSION ?? "0.0.0",
-        exporters: [createBrowserMcpExporter()],
+        exporters: [],
       });
       await mcpAdapter.start(new StdioServerTransport());
       mcpStarted = true;

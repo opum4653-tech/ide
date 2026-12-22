@@ -355,7 +355,17 @@ const api = {
     label: () => "main",
     onDragDropEvent: async (handler: (event: { payload: unknown }) => void) => {
       const wrapped = (event: DragEvent) => {
-        const paths = Array.from(event.dataTransfer?.files ?? [])
+        const transfer = event.dataTransfer;
+        const hasFiles = Boolean(transfer && Array.from(transfer.types ?? []).includes("Files"));
+        if (hasFiles) {
+          if (event.type === "dragenter" || event.type === "dragover") {
+            event.preventDefault();
+            if (transfer) transfer.dropEffect = "copy";
+          } else if (event.type === "drop") {
+            event.preventDefault();
+          }
+        }
+        const paths = Array.from(transfer?.files ?? [])
           .map((file) => {
             try {
               return webUtils.getPathForFile(file) || undefined;

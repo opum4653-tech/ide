@@ -39,6 +39,7 @@ import { createDanglingToolRepairProcessor } from "../processors/danglingToolRep
 import { createExpectedReplyProcessor, ExpectedReplyTracker } from "../processors/expectedReply";
 import { createFinishRecoveryProcessor } from "../processors/finishRecovery";
 import { createInputSanitizerProcessor } from "../processors/inputSanitizer";
+import { createToolOutputBudgetProcessor } from "../processors/outputBudget";
 import { createStuckDetectorProcessor } from "../processors/stuckDetector";
 import { createTaskStateProcessor } from "../processors/taskProcessor";
 import { ToolReceiptStore } from "../processors/toolReceipt";
@@ -65,6 +66,7 @@ export interface BrainControllerOptions {
   onOmProgress?: (progress: BrainOmProgress) => void;
   onPlanSubmitted?: (pending: PendingPlanRecord) => void;
   onCriticVerdict?: (event: { sessionId: string; verdict: CriticGateVerdict }) => void;
+  onStuckNotice?: (event: { sessionId: string; mode: string; reason: string; retrying: boolean }) => void;
   onHookExecuted?: (event: {
     sessionId: string;
     eventType: string;
@@ -188,6 +190,7 @@ export class BrainAgentController {
     });
     this.pipeline.registerProcessor(createInputSanitizerProcessor());
     this.pipeline.registerProcessor(createDanglingToolRepairProcessor());
+    this.pipeline.registerProcessor(createToolOutputBudgetProcessor());
     this.pipeline.registerProcessor(createContextPinProcessor(this.contextPins));
     this.pipeline.registerProcessor(createTaskNotesProcessor(this.taskNotes));
     this.pipeline.registerProcessor(createClarifierAndImpactGateProcessor());
@@ -197,7 +200,11 @@ export class BrainAgentController {
     this.pipeline.registerProcessor(createGoalStateProcessor(this.goalStore));
     this.pipeline.registerProcessor(createTaskStateProcessor(this.taskGraph));
     this.pipeline.registerProcessor(
-      createStuckDetectorProcessor({ goalStore: this.goalStore, taskGraph: this.taskGraph }),
+      createStuckDetectorProcessor({
+        goalStore: this.goalStore,
+        taskGraph: this.taskGraph,
+        onStuck: (event) => this.options.onStuckNotice?.(event),
+      }),
     );
     this.pipeline.registerProcessor(createObservationalMemoryProcessor(this.observationalMemory, this.workingMemory, this.knowledge));
     this.pipeline.registerProcessor(createFinishRecoveryProcessor());

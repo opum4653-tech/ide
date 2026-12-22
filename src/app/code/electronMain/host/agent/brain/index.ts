@@ -149,6 +149,14 @@ export {
   isPlaceholderTitleName,
 } from "./controller/sessionTitler";
 
+export {
+  assessTaskComplexity,
+  effortForTier,
+  strategyForTier,
+  type TaskComplexityAssessment,
+  type TaskComplexityTier,
+} from "./routing/complexityRouter";
+
 export interface BrainHostInitDeps {
   getModelRuntime: () => ModelRuntime | null | undefined;
   getFallbackModel?: () => Model<Api> | undefined;
@@ -238,6 +246,16 @@ export async function initBrainHost(deps: BrainHostInitDeps): Promise<BrainAgent
             status: "awaiting_approval",
             updatedAt: plan.submittedAt,
           },
+        });
+      },
+      onStuckNotice: (ev) => {
+        deps.emitRendererEvent?.("pi://update", {
+          sessionId: ev.sessionId,
+          type: "corrective_nudge",
+          title: ev.retrying
+            ? `Stuck loop detected (${ev.mode}) - retrying with new guidance`
+            : `Stuck loop stopped (${ev.mode})`,
+          detail: ev.reason,
         });
       },
       onCriticVerdict: (ev) => {

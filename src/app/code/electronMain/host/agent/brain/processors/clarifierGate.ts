@@ -6,13 +6,13 @@
 import type { BrainProcessor, ProcessInputArgs } from "./processorTypes";
 
 const READONLY_QUERY_RE =
-  /^\s*(what\s+is|what\s+are|where\s+is|how\s+does|how\s+do|explain|describe|show\s+me|list|status|summarize|summarise|review|audit|analyze|analyse|inspect|check|trace|tell\s+me|check\s+status|why\s+did|why\s+does|koto|ki\s+holo|deken|dekho|bujhao)\b/i;
+  /^\s*(what\s+is|what\s+are|where\s+is|how\s+does|how\s+do|explain|describe|show\s+me|list|status|summarize|summarise|review|audit|analyze|analyse|inspect|check|trace|tell\s+me|check\s+status|why\s+did|why\s+does|koto|ki\s+holo|deken|dekho|bujhao|ব্যাখ্যা|বর্ণনা|সারসংক্ষেপ|তালিকা|রিভিউ|বিশ্লেষণ|দেখাও|দেখুন|বলো|বলুন|কীভাবে|কিভাবে|কোথায়|কেন|কী\s|কি\s|খুঁজে\s*দাও|খোঁজ(?:ো|ুন)|পরীক্ষা\s*কর(?:ো|ুন)|চেক\s*কর(?:ো|ুন))/i;
 
 const WRITE_OR_BUILD_INTENT_RE =
-  /\b(build|create|make|add|implement|refactor|redesign|rewrite|migrate|upgrade|fix|change|modify|update|integrate|convert|split|extract|setup|configure|design|banao|koro|koren|add\s*koren|fix\s*koren|banan)\b/i;
+  /\b(build|create|make|add|implement|refactor|redesign|rewrite|migrate|upgrade|fix|change|modify|update|integrate|convert|split|extract|setup|configure|design|banao|koro|koren|add\s*koren|fix\s*koren|banan)\b|বানাও|বানিয়ে\s*দাও|তৈরি\s*কর(?:ো|ুন)|যোগ\s*কর(?:ো|ুন)|ঠিক\s*কর(?:ো|ুন)|পরিবর্তন\s*কর(?:ো|ুন)|ইমপ্লিমেন্ট\s*কর(?:ো|ুন)|সংযোজন\s*কর(?:ো|ুন)|ডিজাইন\s*কর(?:ো|ুন)|রিফ্যাক্টর|মুছে\s*ফেল(?:ো|ুন)|আপডেট\s*কর(?:ো|ুন)|ইন্টিগ্রেট\s*কর(?:ো|ুন)|মাইগ্রেট\s*কর(?:ো|ুন)/i;
 
 const IMPERATIVE_WRITE_PREFIX_RE =
-  /^\s*(please\s+)?(build|create|make|add|implement|refactor|redesign|rewrite|migrate|upgrade|fix|change|modify|update|integrate|convert|split|extract|setup|configure|design)\b/i;
+  /^\s*(please\s+)?(build|create|make|add|implement|refactor|redesign|rewrite|migrate|upgrade|fix|change|modify|update|integrate|convert|split|extract|setup|configure|design)\b|^\s*(বানাও|তৈরি\s*কর(?:ো|ুন)|যোগ\s*কর(?:ো|ুন)|ঠিক\s*কর(?:ো|ুন)|পরিবর্তন\s*কর(?:ো|ুন)|ইমপ্লিমেন্ট\s*কর(?:ো|ুন)|ডিজাইন\s*কর(?:ো|ুন)|রিফ্যাক্টর\s*কর(?:ো|ুন)|মুছে\s*ফেল(?:ো|ুন)|আপডেট\s*কর(?:ো|ুন))/i;
 
 const CONCRETE_ANCHOR_RE =
   /([a-z0-9_-]+\.(ts|tsx|js|jsx|mjs|cjs|py|php|go|rs|java|css|scss|html|json|md|yml|yaml|sql)\b|`[^`]+`|[a-z0-9_]+\/[a-z0-9_]+|:\d+|\bline\s+\d+\b|\b[a-z]+[A-Z][A-Za-z0-9]{2,}\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]+\b|\b[a-z]+_[a-z]+\b|\b(?:IPC|RPC|SQLite|GraphQL|OAuth|JWT|MCP|PTY|LSP|AST|DAG|WASM|ONNX|gRPC|SSE|Error|TypeError|ReferenceError|SyntaxError|ENOENT|SQLITE_|TS\d{3,5})\b)/;

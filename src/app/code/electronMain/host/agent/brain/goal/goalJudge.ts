@@ -183,7 +183,8 @@ export class GoalJudgeRunner {
       const raw = await this.modelInvoker({
         systemPrompt: record.prompt?.trim() || DEFAULT_GOAL_JUDGE_PROMPT,
         userPrompt,
-        role: "fast",
+        role: "coordinator",
+        reasoningEffort: "low",
         modelSpec: record.judgeModelId,
         signal: input.signal,
       });

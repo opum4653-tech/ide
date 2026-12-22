@@ -188,9 +188,19 @@ export function analyzeStuckSteps(
   return { stuck: false };
 }
 
+export interface StuckNoticeEvent {
+  sessionId: string;
+  threadId: string;
+  mode: StuckDetectionMode;
+  reason: string;
+  retrying: boolean;
+}
+
 export interface StuckDetectorDependencies {
   goalStore?: DurableGoalStore;
   taskGraph?: TaskGraphStore;
+  /** Told the host about every stuck trigger so the user sees a notice in the chat. */
+  onStuck?: (event: StuckNoticeEvent) => void;
 }
 
 export function createStuckDetectorProcessor(deps: StuckDetectorDependencies = {}): BrainProcessor & {
@@ -289,6 +299,14 @@ export function createStuckDetectorProcessor(deps: StuckDetectorDependencies = {
         },
       });
 
+      deps.onStuck?.({
+        sessionId: args.sessionId,
+        threadId: args.threadId,
+        mode: result.mode ?? "repeating_action",
+        reason: result.reason ?? "Stuck pattern detected.",
+        retrying: args.retryCount < 2,
+      });
+
       if (args.signalLane && result.guidance) {
         await args.signalLane.sendSignal({
           threadId: args.threadId,
@@ -300,12 +318,11 @@ export function createStuckDetectorProcessor(deps: StuckDetectorDependencies = {
         });
       }
 
-      if (args.retryCount < 2) {
-        args.abort(result.reason ?? `Stuck pattern detected: ${result.mode}`, {
-          retry: true,
-          metadata: { stuckMode: result.mode },
-        });
-      }
+      // Bounded retries: retry twice, then stop the run with a hard abort so loops cannot continue.
+      args.abort(result.reason ?? `Stuck pattern detected: ${result.mode}`, {
+        retry: args.retryCount < 2,
+        metadata: { stuckMode: result.mode },
+      });
       return undefined;
     },
   };

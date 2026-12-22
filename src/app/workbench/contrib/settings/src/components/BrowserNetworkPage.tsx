@@ -82,8 +82,6 @@ export function BrowserNetworkPage() {
               value={config.browserAutomationMode}
               onValueChange={(val) => update({ browserAutomationMode: val as BrowserAutomationMode })}
             >
-              <option value="browser_tab">Browser Tab</option>
-              <option value="headless">Headless Sandbox</option>
               <option value="external">External Browser</option>
               <option value="off">Disabled</option>
             </Select>
@@ -106,13 +104,13 @@ export function BrowserNetworkPage() {
 
         <div className="settings-group__row">
           <div className="settings-group__info">
-            <div className="settings-group__title">{`Open Local Links in ${product.nameShort} Browser`}</div>
-            <div className="settings-group__desc">Automatically open localhost development links inside the built-in Browser Tab</div>
+            <div className="settings-group__title">Open Local Links in Official Browser</div>
+            <div className="settings-group__desc">Automatically open localhost development links in your official browser</div>
           </div>
           <div className="settings-group__control">
             <Switch
               checked={config.openLocalLinksInBrowser}
-              aria-label={`Open Local Links in ${product.nameShort} Browser`}
+              aria-label="Open Local Links in Official Browser"
               onCheckedChange={(checked) => update({ openLocalLinksInBrowser: checked })}
             />
           </div>

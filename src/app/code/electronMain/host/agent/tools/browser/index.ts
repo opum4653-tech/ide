@@ -4,22 +4,34 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { registerUnifiedBrowserTools, type BrowserToolDispatcher } from "./registry";
-import { BROWSER_AGENT_TOOL_NAME, BROWSER_AGENT_TOOL_SPEC, registerBrowserAgentTool, type BrowserSubagentExecutor } from "../../subagents/browser";
-import { BROWSER_TOOL_NAMES, BROWSER_TOOL_SPECS } from "./schemas";
+import {
+  CHROME_AGENT_TOOL_NAME,
+  CHROME_AGENT_TOOL_SPEC,
+  EXTERNAL_BROWSER_TOOL_NAME,
+  EXTERNAL_BROWSER_TOOL_SPEC,
+  registerChromeExtensionAgentTool,
+  registerExternalBrowserAgentTool,
+  type ChromeExtensionExecutor,
+  type ExternalBrowserExecutor,
+} from "../../subagents/browser";
 
 export interface BrowserToolsConfig {
   cwd?: string;
-  dispatcher?: BrowserToolDispatcher;
-  subagentExecutor?: BrowserSubagentExecutor;
+  extensionExecutor?: ChromeExtensionExecutor;
+  externalExecutor?: ExternalBrowserExecutor;
 }
 
-export { BROWSER_AGENT_TOOL_NAME, BROWSER_AGENT_TOOL_SPEC, BROWSER_TOOL_NAMES, BROWSER_TOOL_SPECS, registerUnifiedBrowserTools };
-export type { BrowserSubagentExecutor, BrowserToolDispatcher };
-export { createBrowserMcpExporter } from "./mcpBridge";
+export {
+  CHROME_AGENT_TOOL_NAME,
+  CHROME_AGENT_TOOL_SPEC,
+  EXTERNAL_BROWSER_TOOL_NAME,
+  EXTERNAL_BROWSER_TOOL_SPEC,
+};
+export type { ChromeExtensionExecutor, ExternalBrowserExecutor };
 
 export default function appBrowserTools(config: BrowserToolsConfig = {}): ExtensionFactory {
   return (pi: ExtensionAPI) => {
-    registerBrowserAgentTool(pi, config.subagentExecutor);
+    registerChromeExtensionAgentTool(pi, config.extensionExecutor);
+    registerExternalBrowserAgentTool(pi, config.externalExecutor);
   };
 }

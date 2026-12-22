@@ -3,11 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Bot, Code2, Cpu, GitBranch, Globe, Info, Mic, Settings, type LucideIcon } from "lucide-react";
+import { Bot, Code2, Cpu, GitBranch, Globe, Info, Keyboard, Mic, Settings, type LucideIcon } from "lucide-react";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
 
 export type SettingsTabId =
   | "general"
+  | "shortcuts"
   | "model"
   | "agents"
   | "code"
@@ -66,6 +67,7 @@ export interface SettingsSearchEntry {
 
 export const SETTINGS_PRIMARY_TABS: SettingsNavItem[] = [
   { id: "general", label: "General", icon: Settings, testId: "settings-nav-general" },
+  { id: "shortcuts", label: "Keyboard Shortcuts", icon: Keyboard, testId: "settings-nav-shortcuts" },
   { id: "model", label: "Models", icon: Cpu, testId: "settings-nav-model" },
   { id: "agents", label: "Agents", icon: Bot, testId: "settings-nav-agents" },
   { id: "code", label: "Code Intelligence", icon: Code2, testId: "settings-nav-code" },
@@ -108,9 +110,10 @@ export function resolveSettingsTab(section?: string): SettingsTabId {
     case "about":
     case "help":
       return "about";
+    case "shortcuts":
+      return "shortcuts";
     case "general":
     case "personalize":
-    case "shortcuts":
     case "data":
     case "privacy":
     case "notifications":
@@ -170,7 +173,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     title: "Keyboard Shortcuts",
     description: "Inspect built-in keyboard bindings and reset custom overrides.",
     keywords: "keyboard shortcuts keybindings hotkeys",
-    tab: "general",
+    tab: "shortcuts",
   },
   {
     id: "general-reset-dialogs",
@@ -268,8 +271,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   {
     id: "agents-subagents",
     title: "Built-in Autonomous Sub-Agents",
-    description: "Overview of browserAgent, searchSubagent, and executionSubagent runtimes.",
-    keywords: "subagents browserAgent searchSubagent executionSubagent",
+    description: "Overview of externalBrowser, chromeAgent, searchSubagent, and executionSubagent runtimes.",
+    keywords: "subagents externalBrowser chromeAgent searchSubagent executionSubagent",
     tab: "agents",
     subTab: "capabilities",
   },

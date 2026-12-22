@@ -22,7 +22,6 @@
   box-sizing: border-box;
   overflow: hidden;
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border-top: 1px solid var(--wb-border-default);
   color: var(--wb-fg-secondary);
   font-size: var(--wb-font-size-xs);
   line-height: 1;

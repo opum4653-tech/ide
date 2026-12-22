@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Gauge, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Switch } from "@app/ui-primitives";
 import {
@@ -37,6 +37,16 @@ export function ModelsCatalogCard({
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [benchByKey, setBenchByKey] = useState<Record<string, ProviderBenchmarkResult>>({});
   const [benchingKey, setBenchingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBenchByKey((prev) => {
+      const failedKeys = Object.keys(prev).filter((key) => !prev[key]?.ok);
+      if (failedKeys.length === 0) return prev;
+      const next = { ...prev };
+      for (const key of failedKeys) delete next[key];
+      return next;
+    });
+  }, [providers, models]);
 
   const providerLabelById = useMemo(() => {
     const map = new Map<string, ModelProviderEntry>();

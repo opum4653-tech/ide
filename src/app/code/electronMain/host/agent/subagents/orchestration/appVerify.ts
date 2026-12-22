@@ -7,9 +7,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { validateNavigationUrl } from "../../../../browser/security";
+import { validateNavigationUrl } from "../../../../browser/settings";
 import { isWithinRoot, resolveToolPath } from "../../tools/fs/paths";
-import { runBrowserSubagentTask, type BrowserSubagentResult } from "../browser/runner";
 
 export interface ElectronUiAction {
   click?: string;
@@ -57,8 +56,21 @@ export interface AppVerificationResult {
   summary: string;
 }
 
+export interface WebVerifyResult {
+  ok: boolean;
+  summary: string;
+  consoleErrors: Array<{ text: string }>;
+  pageErrors: Array<{ message: string }>;
+  failedRequests: Array<{ method: string; url: string; status?: number; failedReason?: string }>;
+}
+
+export type WebVerifyRunner = (
+  request: { url: string; goal: string; runAudit: boolean; captureFinalScreenshot: boolean },
+  signal?: AbortSignal,
+) => Promise<WebVerifyResult>;
+
 export interface AppVerificationDeps {
-  browserTaskRunner?: typeof runBrowserSubagentTask;
+  browserTaskRunner?: WebVerifyRunner;
   electronLauncher?: (opts: {
     entryPath: string;
     cwd: string;
@@ -82,72 +94,45 @@ export interface ElectronVerifyHandle {
   close(): Promise<void>;
 }
 
-function parseRgbTuple(rgb: string): [number, number, number] | null {
-  const m = rgb.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-  if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
-}
-
-function relativeLuminance([r, g, b]: [number, number, number]): number {
-  const norm = [r, g, b].map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * norm[0]! + 0.7152 * norm[1]! + 0.0722 * norm[2]!;
-}
-
-export function computeRgbContrastRatio(fg: string, bg: string): number | null {
-  const f = parseRgbTuple(fg);
-  const b = parseRgbTuple(bg);
-  if (!f || !b) return null;
-  const l1 = relativeLuminance(f);
-  const l2 = relativeLuminance(b);
-  const hi = Math.max(l1, l2);
-  const lo = Math.min(l1, l2);
-  return Number(((hi + 0.05) / (lo + 0.05)).toFixed(2));
-}
-
-function buildIsolatedElectronEnv(tempRoot: string, cwd: string, agentDisabled: boolean): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (k === "ELECTRON_RUN_AS_NODE") continue;
-    if (typeof v === "string") out[k] = v;
-  }
-  out.PI_APP_DATA_DIR = join(tempRoot, "appData");
-  out.APP_DEV_USER_DATA = join(tempRoot, "userData");
-  out.APP_LOGS_DIR = join(tempRoot, "logs");
-  out.PI_HOME = join(tempRoot, "piHome");
-  out.APP_CWD = cwd;
-  if (agentDisabled) {
-    out.APP_AGENT_DISABLED = "1";
-  } else {
-    delete out.APP_AGENT_DISABLED;
-  }
-  return out;
-}
-
-export function resolveElectronLaunchTarget(cwd: string, entryPath: string): string {
-  try {
-    const pkgPath = join(cwd, "package.json");
-    if (existsSync(pkgPath)) {
-      const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { main?: string };
-      if (typeof pkg.main === "string" && pkg.main.trim().length > 0) {
-        const declaredMain = resolve(cwd, pkg.main);
-        if (resolve(entryPath) === declaredMain) {
-          return cwd;
+function resolveElectronLaunchTarget(cwd: string, entryPath: string): string {
+  const root = resolve(cwd);
+  const entry = resolve(entryPath);
+  const packagePath = join(root, "package.json");
+  if (existsSync(packagePath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as { main?: unknown };
+      if (typeof pkg.main === "string") {
+        const pkgMain = resolve(root, pkg.main);
+        if (pkgMain === entry || resolve(pkgMain, "..") === entry || resolve(pkgMain, "index.js") === entry) {
+          return root;
         }
       }
+    } catch {
+      // Ignore invalid package.json and launch the explicit entry.
     }
-  } catch {
-    // Ignore package.json parse errors and use resolved entryPath directly
   }
-  return entryPath;
+  return entry;
+}
+
+function buildIsolatedElectronEnv(tempDir: string, cwd: string, agentDisabled: boolean): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[key] = value;
+  }
+  env.APP_AGENT_DIR = tempDir;
+  env.PI_APP_DATA_DIR = tempDir;
+  env.APP_LOGS_DIR = join(tempDir, "logs");
+  env.NINIDE_VERIFY_CWD = cwd;
+  delete env.ELECTRON_RUN_AS_NODE;
+  if (agentDisabled) env.APP_AGENT_DISABLED = "1";
+  return env;
 }
 
 async function defaultElectronLauncher(opts: {
   entryPath: string;
   cwd: string;
   env: Record<string, string>;
+  signal?: AbortSignal;
 }): Promise<ElectronVerifyHandle> {
   const pwPkg = "playwright";
   const pw = (await import(/* @vite-ignore */ pwPkg)) as typeof import("playwright");
@@ -176,12 +161,53 @@ async function defaultElectronLauncher(opts: {
   return app as unknown as ElectronVerifyHandle;
 }
 
+async function defaultWebVerifyRunner(
+  request: { url: string },
+  signal?: AbortSignal,
+): Promise<WebVerifyResult> {
+  const pwPkg = "playwright";
+  const pw = (await import(/* @vite-ignore */ pwPkg)) as typeof import("playwright");
+  const browser = await pw.chromium.launch({ headless: true });
+  const consoleErrors: Array<{ text: string }> = [];
+  const pageErrors: Array<{ message: string }> = [];
+  const failedRequests: Array<{ method: string; url: string; status?: number; failedReason?: string }> = [];
+  try {
+    const page = await browser.newPage();
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push({ text: msg.text() });
+    });
+    page.on("pageerror", (err) => pageErrors.push({ message: err.message }));
+    page.on("requestfailed", (req) => {
+      failedRequests.push({ method: req.method(), url: req.url(), failedReason: req.failure()?.errorText });
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 400) failedRequests.push({ method: res.request().method(), url: res.url(), status: res.status() });
+    });
+    const abort = () => void page.close().catch(() => undefined);
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      await page.goto(request.url, { waitUntil: "load", timeout: 30_000 });
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
+    return {
+      ok: true,
+      summary: `Loaded ${request.url} in official Chromium`,
+      consoleErrors,
+      pageErrors,
+      failedRequests,
+    };
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
 async function runWebCheck(
   previewUrl: string,
   goal: string | undefined,
   signal: AbortSignal | undefined,
-  runner: typeof runBrowserSubagentTask,
-): Promise<{ check: AppVerificationCheck; result?: BrowserSubagentResult }> {
+  runner: WebVerifyRunner,
+): Promise<{ check: AppVerificationCheck; result?: WebVerifyResult }> {
   const urlCheck = validateNavigationUrl(previewUrl);
   if (!urlCheck.ok) {
     return {
@@ -202,7 +228,6 @@ async function runWebCheck(
       captureFinalScreenshot: true,
     },
     signal,
-    undefined,
   );
   const issueCount = result.consoleErrors.length + result.pageErrors.length + result.failedRequests.length;
   const passed = result.ok && issueCount === 0;
@@ -283,8 +308,31 @@ function getBodyFallbackMatch(bg: string, theme: "light" | "dark"): string {
   return theme === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)";
 }
 
+export function computeRgbContrastRatio(foreground: string, background: string): number | null {
+  const parse = (value: string): [number, number, number] | null => {
+    const match = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(value);
+    if (!match) return null;
+    return [Number(match[1]), Number(match[2]), Number(match[3])];
+  };
+  const fg = parse(foreground);
+  const bg = parse(background);
+  if (!fg || !bg) return null;
+  const luminance = ([r, g, b]: [number, number, number]): number => {
+    const channel = (v: number) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const l1 = luminance(fg);
+  const l2 = luminance(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 /**
- * Autonomous app-verification runner for live Web previews (via `browserAgent`) and
+ * Autonomous app-verification runner for live Web previews (official Playwright Chromium) and
  * isolated Playwright `_electron` UI / Day-Dark theme / responsiveness verification.
  */
 export async function runAutonomousAppVerification(
@@ -301,7 +349,7 @@ export async function runAutonomousAppVerification(
   let isolatedTempDir: string | undefined;
 
   if (request.previewUrl) {
-    const runner = deps.browserTaskRunner ?? runBrowserSubagentTask;
+    const runner = deps.browserTaskRunner ?? defaultWebVerifyRunner;
     try {
       const { check, result } = await runWebCheck(request.previewUrl, request.goal, signal, runner);
       checks.push(check);
@@ -419,6 +467,10 @@ export async function runAutonomousAppVerification(
     ...(ipcLatencyMs !== undefined ? { ipcLatencyMs } : {}),
     themeReports,
     ...(isolatedTempDir ? { isolatedTempDir } : {}),
-    summary: checks.map((c) => `[${c.passed ? "PASS" : "FAIL"}] ${c.name}: ${c.detail}`).join("\n"),
+    summary: ok
+      ? `All ${checks.length} verification check(s) passed.`
+      : `${checks.filter((c) => !c.passed).length} of ${checks.length} verification check(s) failed.`,
   };
 }
+
+export { resolveElectronLaunchTarget };

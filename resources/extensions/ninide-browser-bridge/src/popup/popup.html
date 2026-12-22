@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>NinIDE Browser Bridge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>NinIDE Browser Bridge</h1>
+    <div class="status"><span id="dot" class="dot"></span><span id="statusText">Checking…</span></div>
+    <label for="port">Port</label>
+    <input id="port" type="number" min="1024" max="65535" />
+    <label for="token">Token</label>
+    <input id="token" type="text" spellcheck="false" autocomplete="off" />
+    <button id="save" type="button">Reconnect</button>
+    <div class="hint">Port and token are built in. The bridge connects automatically when NinIDE is open.</div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

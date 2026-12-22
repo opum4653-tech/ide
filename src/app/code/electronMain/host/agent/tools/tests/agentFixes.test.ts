@@ -69,7 +69,7 @@ describe("Agent audit fixes", () => {
 
   it("keeps core static toolset focused with batch reading, repo map, taskManage, artifacts, and hybrid search while routing extra packs via toolSearch", () => {
     const agentTools = coreToolsForMode("agent");
-    expect(agentTools.length).toBeLessThanOrEqual(20);
+    expect(agentTools.length).toBeLessThanOrEqual(24);
     expect(agentTools).toContain("readBatch");
     expect(agentTools).toContain("codebaseSearch");
     expect(agentTools).toContain("workspace_repomap");
@@ -83,14 +83,15 @@ describe("Agent audit fixes", () => {
     expect(agentTools).not.toContain("web_search");
     expect(agentTools).not.toContain("web_fetch");
     expect(agentTools).not.toContain("browserAgent");
-    expect(agentTools).not.toContain("browser_navigate");
-    expect(agentTools).not.toContain("browser_get_snapshot");
+    expect(agentTools).toContain("chromeAgent");
+    expect(agentTools).toContain("externalBrowser");
     expect(agentTools).not.toContain("fsStat");
 
     const debugTools = coreToolsForMode("debug");
-    expect(debugTools).toContain("browserAgent");
+    expect(debugTools).toContain("externalBrowser");
     const brainText = buildAgentBrainSections({ mode: "agent", cwd: process.cwd() }).join("\n");
-    expect(brainText).toContain("browserAgent");
+    expect(brainText).toContain("externalBrowser");
+    expect(brainText).toContain("chromeAgent");
     expect(brainText).toContain("docs/uiRules.md");
   });
 

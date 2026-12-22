@@ -409,6 +409,8 @@ export function handleSessionEvent(
             }));
           if (entries.length > 0) {
             emitRendererEvent("pi://update", { sessionId: session.sessionId, type: "plan", plan: { entries } });
+            // Keep the Tasks panel on the same plan entries (one task source for UI).
+            void syncSessionTasksFromTool(session.sessionId, entries).catch(() => undefined);
           }
           const headingMatch = /^\s*#\s+(.+)$/m.exec(md);
           const title = headingMatch?.[1]?.trim() || "Implementation Plan";

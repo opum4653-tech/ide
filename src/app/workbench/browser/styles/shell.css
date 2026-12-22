@@ -20,18 +20,27 @@
   --app-right-activitybar-width: 0px;
   --app-right-sidebar-width: 320px;
   --app-chat-card-width: var(--wb-composer-max-width, 768px);
-  --app-shell-chrome-bg: var(--wb-sidebar-bg, var(--wb-home-bg-primary));
+  --app-shell-chrome-bg: var(--wb-bg-primary, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
 
-  background: var(--wb-bg-primary);
+  background: var(--app-shell-chrome-bg);
   color: var(--wb-text-strong);
 }
 .app__body {
   flex: 1 1 0;
   display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
   min-height: 0;
   position: relative;
+  overflow: hidden;
+}
+.app__body-row {
+  flex: 1 1 0;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -49,6 +58,12 @@
   border-bottom: 0;
   background: var(--wb-bg-primary);
   box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.workspace-editor-tabs::-webkit-scrollbar {
+  display: none;
 }
 .workspace-editor-tab {
   display: flex;
@@ -110,12 +125,18 @@
   overflow: hidden;
   isolation: auto;
   contain: none;
-  margin: 0;
-  background: var(--wb-bg-primary, var(--app-shell-chrome-bg));
-  border: 0;
-  border-radius: 0;
+  margin: 0 8px 8px;
+  background: var(--wb-card-bg);
+  border: 1px solid color-mix(in srgb, var(--wb-text-strong) 10%, transparent);
+  border-radius: var(--wb-menu-radius, 12px);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--wb-palette-black-100) 18%, transparent);
   clip-path: none;
   box-sizing: border-box;
+}
+.app__workspace-panel .app__main,
+.app__workspace-panel .chatview__main,
+.app__workspace-panel .chatview__scroll {
+  background: transparent;
 }
 .app__workspace-content {
   flex: 1 1 0;
@@ -126,6 +147,21 @@
 }
 .app__workspace-content > .app__workspace-panel {
   min-width: 0;
+}
+.app__workspace-column {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app__workspace-column > .app__workspace-panel {
+  flex: 1 1 0;
+}
+.app__body > .vscode-terminal-host-shell {
+  flex: 0 0 auto;
+  margin: 0 8px 8px;
 }
 .app__right-sidebar {
   min-width: 0;
@@ -153,6 +189,8 @@
 }
 .app__right-sidebar-shell[data-resizable-edge="left"] > .app__right-sidebar-handle {
   z-index: 35;
+  left: -11px;
+  width: 14px;
 }
 .app__right-sidebar-shell[data-resizable-edge="left"] > .app__right-sidebar-handle::after {
   display: none;
@@ -178,7 +216,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-left: 1px solid var(--wb-border-default);
+  border-left: 0;
   background: var(--app-shell-chrome-bg);
 }
 .app__right-sidebar-header {
@@ -494,9 +532,6 @@
   flex: 1 1 0;
   width: auto;
   max-width: none;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
   clip-path: none;
   contain: layout;
 }
@@ -674,6 +709,8 @@
 
 .app__sidebar-shell[data-resizable-edge="right"] > .app__sidebar-handle[role="separator"] {
   z-index: 30;
+  right: -11px;
+  width: 14px;
 }
 .app__sidebar-shell[data-resizable-edge="right"] > .app__sidebar-handle[role="separator"]::after {
   display: none;
@@ -742,7 +779,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 
 .workbench-skeleton__main {
@@ -752,7 +789,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 
 .workbench-skeleton__stage {
@@ -785,7 +822,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 
 .wb-split-group-host {
@@ -805,7 +842,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
 }
 
 .wb-split-pane__header {
@@ -862,4 +899,36 @@
   overflow: hidden;
   container-type: inline-size;
   container-name: wb-home;
+}
+
+/*---------------------------------------------------------------------------------------------
+ *  Narrow-window resilience for the workbench shell.
+ *  The main window can shrink to 680px, so chrome and panels must give up space
+ *  instead of overflowing or crushing the workspace.
+ *--------------------------------------------------------------------------------------------*/
+@media (max-width: 900px) {
+  .main-topbar__breadcrumb {
+    display: none;
+  }
+  .main-topbar__version-pill {
+    display: none;
+  }
+  .workspace-editor-tab {
+    min-width: 120px;
+  }
+}
+@media (max-width: 760px) {
+  .app__workspace-panel {
+    margin: 0 4px 4px;
+  }
+  .app__body > .vscode-terminal-host-shell {
+    margin: 0 4px 4px;
+  }
+  .workspace-editor-tab {
+    min-width: 96px;
+    padding: 0 4px 0 8px;
+  }
+  .app__right-sidebar-header {
+    padding: 0 8px 0 12px;
+  }
 }

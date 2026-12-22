@@ -111,10 +111,33 @@ export async function resolveConfiguredModel(
   return sorted[0] ?? safeFallback;
 }
 
+export async function resolveAlternateModel(
+  runtime: ModelRuntime | null | undefined,
+  avoid?: { provider?: string; id?: string },
+  strategy: AutoModeStrategy = "quality",
+  fallback?: Model<any>,
+): Promise<Model<any> | undefined> {
+  const localOnly = getAgentRuntimeConfig().localOnlyMode;
+  const safeFallback = fallback && (!localOnly || isLocalModelProvider(fallback.provider)) ? fallback : undefined;
+  if (!runtime) return safeFallback;
+  const metaMap = await readProviderMetaMap().catch(() => ({} as Record<string, ProviderMetaEntry>));
+  const available = await runtime.getAvailable().catch(() => runtime.getModels());
+  const pool = available.filter((model) => {
+    if (!isModelEnabled(model, metaMap)) return false;
+    if (localOnly && !isLocalModelProvider(model.provider)) return false;
+    if (avoid && model.provider === avoid.provider && model.id === avoid.id) return false;
+    return true;
+  });
+  if (pool.length === 0) return resolveConfiguredModel(runtime, "__auto__", strategy, fallback);
+  const sorted = [...pool].sort((a, b) => scoreAutoCandidate(b, strategy) - scoreAutoCandidate(a, strategy));
+  return sorted[0] ?? safeFallback;
+}
+
 export async function resolveRoleModel(
   runtime: ModelRuntime | null | undefined,
   role: ModelRoutingRole,
   fallback?: Model<any>,
+  strategyOverride?: AutoModeStrategy,
 ): Promise<Model<any> | undefined> {
   const localOnly = getAgentRuntimeConfig().localOnlyMode;
   const safeFallback = fallback && (!localOnly || isLocalModelProvider(fallback.provider)) ? fallback : undefined;
@@ -125,7 +148,7 @@ export async function resolveRoleModel(
     return safeFallback;
   }
   const defaults = await readAgentDefaults().catch(() => null);
-  const strategy = defaults?.autoModeStrategy ?? "balanced";
+  const strategy = strategyOverride ?? defaults?.autoModeStrategy ?? "balanced";
   let spec = defaults?.defaultModel;
   if (role === "explore" && defaults?.exploreSubagentModel) spec = defaults.exploreSubagentModel;
   else if (role === "worker" && defaults?.workerSubagentModel) spec = defaults.workerSubagentModel;

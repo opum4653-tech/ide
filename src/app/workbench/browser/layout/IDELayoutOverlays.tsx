@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { lazy, Suspense, type MutableRefObject, type RefObject } from "react";
+import { SearchOverlay } from "@app/ui-workbench";
 import { useSlotComponent } from "../app/slotBridge";
 import { CustomCommandModal } from "../app/CustomCommandModal";
 import type { AppShellRuntime } from "../app/types";
@@ -18,6 +19,11 @@ const FolderTrustDialog = lazy(() =>
 const CasdoorSignInDialog = lazy(() =>
   import("@app/ui-dialogs").then((m) => ({ default: m.CasdoorSignInDialog })),
 );
+
+function SearchSurface(props: React.ComponentProps<typeof SearchOverlay>) {
+  const Component = useSlotComponent("overlay.search", SearchOverlay);
+  return <Component {...props} />;
+}
 
 function TrustSurface(props: React.ComponentProps<typeof FolderTrustDialog>) {
   const Component = useSlotComponent("overlay.folder-trust", FolderTrustDialog);
@@ -47,6 +53,11 @@ export function IDELayoutOverlays({
   onCloseCustomCmd: () => void;
 }) {
   const {
+    searchOpen,
+    setSearchOpen,
+    currentSessionId,
+    handleSelectSession,
+    handleSelectKnowledgeFromSearch,
     trustRequest,
     signInOpen,
     setSignInOpen,
@@ -59,6 +70,16 @@ export function IDELayoutOverlays({
 
   return (
     <>
+      <SearchSurface
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        currentSessionId={currentSessionId}
+        onSelect={(sessionId, cwd) => {
+          setSearchOpen(false);
+          void handleSelectSession(sessionId, cwd);
+        }}
+        onSelectKnowledge={handleSelectKnowledgeFromSearch}
+      />
       <Suspense fallback={null}>
         <TourModalHost ref={tourHostRef} />
       </Suspense>

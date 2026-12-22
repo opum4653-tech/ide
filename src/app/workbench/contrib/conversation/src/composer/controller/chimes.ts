@@ -146,6 +146,25 @@ export function stripMarkdownForSpeech(raw: string, skipCodeBlocks = true): stri
   return parts.join("").replace(/\s+/gu, " ").trim();
 }
 
+const SPEECH_CHUNK_MAX_CHARS = 1200;
+
+/** Splits long text at sentence or word boundaries so every chunk fits one utterance. */
+export function splitSpeechIntoChunks(text: string, maxChars = SPEECH_CHUNK_MAX_CHARS): string[] {
+  const limit = Math.max(200, maxChars);
+  if (text.length <= limit) return text ? [text] : [];
+  const chunks: string[] = [];
+  let rest = text.trim();
+  while (rest.length > limit) {
+    const window = rest.slice(0, limit);
+    const sentenceEnd = Math.max(window.lastIndexOf(". "), window.lastIndexOf("! "), window.lastIndexOf("? "), window.lastIndexOf("। "));
+    const breakAt = sentenceEnd > limit * 0.4 ? sentenceEnd + 1 : (window.lastIndexOf(" ") > limit * 0.4 ? window.lastIndexOf(" ") : limit);
+    chunks.push(rest.slice(0, breakAt).trim());
+    rest = rest.slice(breakAt).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks.filter(Boolean);
+}
+
 export function speakAssistantReply(
   text: string,
   config?: Partial<AgentRuntimeConfig>,
@@ -160,18 +179,22 @@ export function speakAssistantReply(
 
   try {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(prepared.slice(0, 1500));
-    utterance.rate = Math.min(2, Math.max(0.5, config?.voiceSpeed ?? 1));
-    if (config?.voiceLanguage && config.voiceLanguage !== "auto") {
-      utterance.lang = config.voiceLanguage;
-    }
+    const chunks = splitSpeechIntoChunks(prepared);
+    let matched: SpeechSynthesisVoice | undefined;
     if (config?.voiceName) {
       const voices = window.speechSynthesis.getVoices();
-      const matched = voices.find((v) => v.name === config.voiceName || v.voiceURI === config.voiceName);
-      if (matched) utterance.voice = matched;
+      matched = voices.find((v) => v.name === config.voiceName || v.voiceURI === config.voiceName);
     }
-    window.speechSynthesis.speak(utterance);
-    return true;
+    for (const chunk of chunks) {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.rate = Math.min(2, Math.max(0.5, config?.voiceSpeed ?? 1));
+      if (config?.voiceLanguage && config.voiceLanguage !== "auto") {
+        utterance.lang = config.voiceLanguage;
+      }
+      if (matched) utterance.voice = matched;
+      window.speechSynthesis.speak(utterance);
+    }
+    return chunks.length > 0;
   } catch {
     return false;
   }

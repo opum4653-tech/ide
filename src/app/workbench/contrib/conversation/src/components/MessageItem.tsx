@@ -426,7 +426,7 @@ function MessageItemInner({
                 onCopy={() => copyText(plainText, "Copied")}
               />
             )}
-            {runtimeCfg.voiceChatEnabled && plainText && (
+            {runtimeCfg.voiceSpeakerButtonEnabled !== false && plainText && (
               <TooltipButton
                 className="msg__action-btn"
                 tooltip={speaking ? "Stop reading aloud" : "Read aloud"}

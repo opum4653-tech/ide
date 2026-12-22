@@ -61,6 +61,8 @@ function parseFlags(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--pretty") flags.pretty = true;
+    else if (arg === "-p" || arg === "--print") flags.print = true;
+    else if (arg === "--output-format") flags.outputFormat = argv[++i];
     else if (arg === "--cwd") flags.cwd = argv[++i];
     else if (arg === "--model") flags.model = argv[++i];
     else if (arg === "--session") flags.session = argv[++i];
@@ -363,7 +365,7 @@ const COMMANDS = {
   },
 };
 
-const HELP_TEXT = `Usage: app [--url URL] [--token TOKEN] [--pretty] <command> [args]
+const HELP_TEXT = `Usage: app [--url URL] [--token TOKEN] [--pretty] [-p <prompt>] <command> [args]
 
 Commands:
   status                            Describe harness server
@@ -409,11 +411,39 @@ async function main() {
     process.stderr.write("\n" + HELP_TEXT);
     process.exit(2);
   }
-  if (flags.help || raw.length === 0) {
+  if (flags.help) {
     process.stdout.write(HELP_TEXT);
     return;
   }
   const positional = flags.positional;
+  // Headless / programmatic mode: `ninsor -p "prompt"` runs one prompt and exits.
+  if (flags.print) {
+    const promptText = positional.join(" ").trim();
+    if (!promptText) {
+      emitError({ code: "usage", message: "usage: ninsor -p <prompt>" });
+      process.exit(2);
+    }
+    flags.positional = [promptText];
+    const handler = COMMANDS.exec;
+    const endpoint = applyEndpointOverride(resolveEndpoint(), flags);
+    try {
+      const value = await handler.run({ baseUrl: endpoint.url, token: endpoint.token, flags });
+      if (flags.outputFormat === "text") {
+        const text = typeof value === "object" && value !== null && "text" in value ? (value as { text?: string }).text : JSON.stringify(value);
+        process.stdout.write(String(text ?? "") + "\n");
+      } else {
+        if (value !== undefined) emit(value, flags);
+      }
+    } catch (error) {
+      emitError(error);
+      process.exit(error?.code === "usage" ? 2 : 1);
+    }
+    return;
+  }
+  if (raw.length === 0) {
+    process.stdout.write(HELP_TEXT);
+    return;
+  }
   const command = positional[0];
    
    

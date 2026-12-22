@@ -16,7 +16,7 @@ export function createFinishRecoveryProcessor(): BrainProcessor {
   return {
     id: "brain-finish-recovery",
     name: "Finish Reason Length & Safety Recovery",
-    processOutputStep(args: ProcessOutputStepArgs) {
+    async processOutputStep(args: ProcessOutputStepArgs) {
       const threadKey = args.threadId || args.sessionId || "default";
       const msg = args.assistantMessage as {
         stopReason?: unknown;
@@ -33,6 +33,21 @@ export function createFinishRecoveryProcessor(): BrainProcessor {
             "Previous response hit the model output token limit and was truncated. Continue cleanly from where you left off with concise output.",
             { retry: true, metadata: { finishReason: stopReason, attempt: next } },
           );
+        }
+        // Retries are exhausted: stop retrying, reset the budget for the next turn,
+        // and tell the model in-context that the visible answer was cut short.
+        lengthRetriesByThread.delete(threadKey);
+        if (args.sendSignal) {
+          await args
+            .sendSignal({
+              category: "state",
+              transient: true,
+              tagName: "truncatedAnswerNotice",
+              cacheKey: `truncated:${threadKey}`,
+              contents:
+                "The previous answer was cut by the model output limit and automatic continuation already ran twice. Reply with a short summary of what is complete, what is unfinished, and the next step. Do not restate the whole answer.",
+            })
+            .catch(() => undefined);
         }
         return;
       }

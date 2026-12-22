@@ -157,9 +157,10 @@ describe("P2.4 5-Mode StuckDetector & Architect/Editor Routing", () => {
       const signals = await lane.drainPendingForRun("t-monologue", "verify-stuck");
       expect(signals.some((s) => (s.payload as { tagName?: string }).tagName === "stuckRecoveryGuidance")).toBe(true);
 
-      // Once retryCount >= 2, detector logs/guides without throwing infinite TripWire retries
-      await expect(runStep(4, 2, assistantTextMsg("Narrating step 4"), 0)).resolves.toBeUndefined();
-      expect(abortFn).toHaveBeenCalledTimes(1);
+      // Once retryCount >= 2, detector hard-aborts the run (retry: false) instead of looping forever
+      await expect(runStep(4, 2, assistantTextMsg("Narrating step 4"), 0)).rejects.toThrow(/monologue/i);
+      expect(abortFn).toHaveBeenCalledTimes(2);
+      expect((abortFn.mock.calls[1]?.[1] as { retry?: boolean } | undefined)?.retry).toBe(false);
 
       // Verify cross-turn repeating tool error detection via processInputStep + assistant toolCalls
       detector.resetThread("t-errs");
