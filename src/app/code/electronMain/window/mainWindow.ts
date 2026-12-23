@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, BrowserWindow, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, shell } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
@@ -30,7 +30,6 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
 
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
-  const isDark = true; // Default startup shell to dark theme to eliminate white flash.
   const initialOverlayColor = isMac ? "#00000000" : "#1A1C20";
   const initialSymbolColor = isMac ? "#ffffff" : "#cccccc";
   const savedState = readWindowState();
@@ -93,11 +92,10 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     win.show();
   };
 
-  // Show the window as soon as the dark splash DOM is ready (VS Code perceived-instant boot),
-  // without blocking on the full renderer bundle finish.
+  // Keep the window hidden until Chromium commits its first frame (`ready-to-show`)
+  // so maximizing on Windows never exposes an unpainted or un-resized compositor buffer.
   win.webContents.once("dom-ready", () => {
     perfTraceMark("window-dom-ready");
-    showWindow();
   });
   win.once("ready-to-show", () => {
     perfTraceMark("window-ready");
