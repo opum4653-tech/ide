@@ -40,10 +40,12 @@ if (nextVersion === currentVersion) {
   process.exit(1);
 }
 
-function workspaceGlobs() {
-  const globs = [];
+function workspaceGlobs(): string[] {
+  const wsPath = join(repoRoot, "pnpm-workspace.yaml");
+  if (!existsSync(wsPath)) return [];
+  const globs: string[] = [];
   let inPackages = false;
-  for (const line of readFileSync(join(repoRoot, "pnpm-workspace.yaml"), "utf8").split(/\r?\n/)) {
+  for (const line of readFileSync(wsPath, "utf8").split(/\r?\n/)) {
     if (/^packages:/.test(line)) { inPackages = true; continue; }
     if (!inPackages) continue;
     const entry = line.match(/^\s+-\s+'([^']+)'\s*$/);

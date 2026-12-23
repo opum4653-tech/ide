@@ -13,6 +13,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetFlightRecorderForTest, getActiveDiagnosticSpans, getRecentBreadcrumbs, getRecentCompletedSpans } from "../../../../src/app/code/electronMain/diagnostics/flightRecorder";
+import { installAgentHostAdapter } from "../../../../src/app/code/electronMain/host/composition/agentHostAdapter";
 import { createBrainPipeline } from "../src/processors/piHookBridge";
 import type { BrainProcessor } from "../src/processors/processorTypes";
 import { createBrainStorageFromDriver } from "../src/runtimeStore";
@@ -62,6 +63,7 @@ function spanNames(traceId: string): string[] {
 }
 
 beforeEach(() => {
+  installAgentHostAdapter();
   __resetBrainTraceForTest();
   __resetFlightRecorderForTest();
 });

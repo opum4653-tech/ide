@@ -117,6 +117,16 @@ function main(): void {
     if (!existsSync(installScript)) {
       throw new Error("node_modules/electron/dist and install.js not found. Run npm ci first.");
     }
+    // Electron 44 uses optional native `@electron-internal/extract-zip`; fall back to `extract-zip`
+    // when `@electron-internal/extract-zip` is unavailable so pure `npm ci` works without patch-package.
+    const installSrc = readFileSync(installScript, "utf8");
+    const patchedSrc = installSrc.replace(
+      "const { extract } = require('@electron-internal/extract-zip');",
+      "const extract = require('extract-zip');",
+    );
+    if (patchedSrc !== installSrc) {
+      writeFileSync(installScript, patchedSrc, "utf8");
+    }
     log("node_modules/electron/dist missing; running electron/install.js...");
     execFileSync(process.execPath, [installScript], {
       cwd: repoRoot,

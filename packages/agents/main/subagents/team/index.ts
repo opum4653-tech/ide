@@ -4,3 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 export * from "./src/index";
+export { teamAgent } from "./agent";
+export { teamBudgetGuardrail } from "./guardrails";
+export {
+  TeamTaskInputSchema,
+  TeamTaskOutputSchema,
+  type TeamTaskInput,
+  type TeamTaskOutput,
+} from "./schema";

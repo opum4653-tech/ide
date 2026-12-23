@@ -3,7 +3,6 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Logger, type ISettingsParam } from "tslog";
 import { generateTraceId, isLogLevel, type LogContext, type LogLevel } from "@app/logging-shared";
 
 export type { LogContext, LogLevel };
@@ -29,16 +28,24 @@ function create(
   context: LogContext,
   level: LogLevel,
   devMode: boolean,
-  sharedLogger?: Logger<LogContext>,
 ): RendererLogger {
-  const settings: ISettingsParam<LogContext> = { name: scope, type: devMode ? "pretty" : "json", minLevel: levelValues[level], hideLogPositionForProduction: !devMode };
-  const logger = sharedLogger ?? new Logger<LogContext>(settings);
   const cleanedContext = clean(context);
   const write = (method: LogLevel, message: string, fields?: LogContext) => {
     if (levelValues[method] < levelValues[level]) return;
-    const payload = clean({ ...cleanedContext, ...fields, scope, msg: message });
-    const fn = (logger as unknown as Record<string, (arg0: LogContext, arg1?: string) => void>)[method];
-    if (fn) fn.call(logger, payload, message);
+    const payload = clean({ ...cleanedContext, ...fields, scope, msg: message, time: new Date().toISOString(), level: method });
+    const consoleMethod =
+      method === "fatal" || method === "error"
+        ? console.error
+        : method === "warn"
+          ? console.warn
+          : method === "info"
+            ? console.info
+            : console.debug;
+    if (devMode) {
+      consoleMethod(`[${scope}] [${method.toUpperCase()}] ${message}`, payload);
+    } else {
+      consoleMethod(JSON.stringify(payload));
+    }
   };
   return {
     scope,
@@ -48,7 +55,7 @@ function create(
     warn: (message, fields) => write("warn", message, fields),
     error: (message, fields) => write("error", message, fields),
     fatal: (message, fields) => write("fatal", message, fields),
-    child: (fields) => create(scope, { ...cleanedContext, ...fields }, level, devMode, logger),
+    child: (fields) => create(scope, { ...cleanedContext, ...fields }, level, devMode),
   };
 }
 

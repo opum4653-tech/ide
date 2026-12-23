@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AutoModeStrategy } from "../../../../../src/app/code/electronMain/host/piResources/config";
+import type { AutoModeStrategy } from "../../../contracts/src/brainTypes";
 
 export type TaskComplexityTier = "simple" | "standard" | "complex";
 

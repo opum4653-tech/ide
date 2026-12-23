@@ -32,7 +32,7 @@
  */
 
 import { LRUCache } from "lru-cache";
-import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../../../../../src/app/code/electronMain/diagnostics/flightRecorder";
+import { getAgentHostDeps } from "../../../contracts/src/hostDeps";
 
 export type BrainTracingMode = "off" | "basic" | "verbose";
 
@@ -220,12 +220,14 @@ export function beginTraceSpan(name: string, ctx: BrainTraceContext | undefined,
     return NOOP_SPAN;
   }
   trace.spanCount += 1;
-  const spanId = beginDiagnosticSpan(name, {
-    sessionId: ctx.sessionId,
-    traceId: ctx.traceId,
-    ...(ctx.parentSpanId ? { parentSpanId: ctx.parentSpanId } : {}),
-    ...(detail ? { detail } : {}),
-  });
+  const diagnostics = getAgentHostDeps().diagnostics;
+  const spanId =
+    diagnostics?.beginSpan(name, {
+      sessionId: ctx.sessionId,
+      traceId: ctx.traceId,
+      ...(ctx.parentSpanId ? { parentSpanId: ctx.parentSpanId } : {}),
+      ...(detail ? { detail } : {}),
+    }) ?? `noop:${name}:${Date.now()}`;
   let ended = false;
   return {
     spanId,
@@ -233,7 +235,7 @@ export function beginTraceSpan(name: string, ctx: BrainTraceContext | undefined,
     end: (extra) => {
       if (ended) return;
       ended = true;
-      endDiagnosticSpan(spanId, {
+      diagnostics?.endSpan(spanId, {
         category: "agent",
         warnThresholdMs: 20_000,
         ...(extra ? { detail: JSON.stringify(extra).slice(0, 400) } : {}),
@@ -287,9 +289,8 @@ export function recordTraceEvent(
 ): void {
   if (!ctx) return;
   if (config.mode !== "verbose") return;
-  recordDiagnostic({
+  getAgentHostDeps().diagnostics?.record("agent", message, {
     level,
-    category: "agent",
     message,
     sessionId: ctx.sessionId,
     traceId: ctx.traceId,

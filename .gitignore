@@ -182,8 +182,6 @@ build/*
 !build/entitlements.mac.plist
 !build/tsconfigBase.json
 !build/tsconfigPackageBase.json
-!build/electronBuilder.yml
-!build/electronBuilderUnsigned.yml
 !build/win/
 !build/win/setup.iss
 

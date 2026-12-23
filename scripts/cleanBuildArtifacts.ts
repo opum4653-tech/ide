@@ -11,10 +11,10 @@ import { resolve } from "node:path";
 const repoRoot = process.cwd();
 
 const targets = [
-  { path: "dist/main",                why: "electron-vite main bundle" },
-  { path: "dist/preload",             why: "electron-vite preload bundle" },
-  { path: "dist/renderer",            why: "electron-vite renderer bundle" },
-  { path: "release",                  why: "electron-builder artifacts" },
+  { path: "dist/main",                why: "esbuild main & worker bundle" },
+  { path: "dist/preload",             why: "esbuild preload bundle" },
+  { path: "dist/renderer",            why: "esbuild renderer bundle" },
+  { path: "release",                  why: "Inno Setup installer & staged payload" },
   { path: "build/icon.iconset",       why: "transient sips scratch directory" },
 ];
 

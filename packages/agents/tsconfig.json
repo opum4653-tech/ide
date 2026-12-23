@@ -1,0 +1,22 @@
+{
+  "extends": "../../build/tsconfigPackageBase.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": [
+    "index.ts",
+    "contracts/src/**/*.ts",
+    "context/src/**/*.ts",
+    "policy/src/**/*.ts",
+    "brain/src/**/*.ts",
+    "tools/src/**/*.ts",
+    "main/src/**/*.ts",
+    "main/subagents/**/*.ts"
+  ],
+  "exclude": [
+    "**/test/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ]
+}

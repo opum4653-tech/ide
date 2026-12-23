@@ -3,53 +3,39 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, BrowserWindow, ipcMain } from "electron";
-import { autoUpdater, type ProgressInfo, type UpdateInfo } from "electron-updater";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { createMainLogger, type MainLogger } from "@app/logging-main";
 
 export interface AutoUpdaterOptions {
-   
   autoDownload?: boolean;
-   
   autoInstallOnAppQuit?: boolean;
-
   channelPrefix?: string;
+  /** Optional JSON manifest URL returning { version: string; downloadUrl?: string } (VS Code-style). */
+  manifestUrl?: string;
 }
 
 export interface AutoUpdaterHandle {
-
   trigger: () => Promise<void>;
-   
   stop: () => void;
+}
+
+interface UpdateManifest {
+  version: string;
+  downloadUrl?: string;
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/i, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  }
+  return 0;
 }
 
 export function installAutoUpdater(opts: AutoUpdaterOptions = {}): AutoUpdaterHandle {
   const log: MainLogger = createMainLogger({ name: "auto-updater" });
-  autoUpdater.autoDownload = opts.autoDownload ?? false;
-  autoUpdater.autoInstallOnAppQuit = opts.autoInstallOnAppQuit ?? true;
-
   const prefix = opts.channelPrefix ?? "app:auto-update";
-
-  const onError = (err: Error, message?: string) => {
-    log.error({ err: err?.message, stack: err?.stack, message }, "auto-updater error");
-  };
-  const onChecking = () => log.info("checking-for-update");
-  const onAvailable = (info: UpdateInfo) => log.info({ version: info.version }, "update-available");
-  const onNotAvailable = (info: UpdateInfo) => log.info({ version: info.version }, "update-not-available");
-  const onProgress = (p: ProgressInfo) =>
-    log.info(
-      { percent: p.percent, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond },
-      "download-progress",
-    );
-  const onDownloaded = (info: UpdateInfo) =>
-    log.info({ version: info.version }, "update-downloaded (will install on next quit)");
-
-  autoUpdater.on("error", onError);
-  autoUpdater.on("checking-for-update", onChecking);
-  autoUpdater.on("update-available", onAvailable);
-  autoUpdater.on("update-not-available", onNotAvailable);
-  autoUpdater.on("download-progress", onProgress);
-  autoUpdater.on("update-downloaded", onDownloaded);
 
   const broadcast = (channel: string, payload: unknown) => {
     for (const win of BrowserWindow.getAllWindows()) {
@@ -64,35 +50,13 @@ export function installAutoUpdater(opts: AutoUpdaterOptions = {}): AutoUpdaterHa
     version?: string;
     percent?: number;
     error?: string;
+    downloadUrl?: string;
   };
   let state: UpdateState = { status: "idle" };
   const setState = (patch: UpdateState) => {
     state = { ...state, ...patch };
     broadcast(`${prefix}-state`, state);
   };
-
-  const onCheckingIpc = () => setState({ status: "checking" });
-  const onAvailableIpc = (info: UpdateInfo) => {
-    setState({ status: "available", version: info.version });
-    broadcast(`${prefix}-available`, { version: info.version });
-  };
-  const onNotAvailableIpc = (info: UpdateInfo) => setState({ status: "not-available", version: info.version });
-  const onProgressIpc = (p: ProgressInfo) => {
-    setState({ status: "downloading", percent: p.percent });
-    broadcast(`${prefix}-progress`, { percent: p.percent });
-  };
-  const onDownloadedIpc = (info: UpdateInfo) => {
-    setState({ status: "downloaded", version: info.version });
-    broadcast(`${prefix}-downloaded`, { version: info.version });
-  };
-  const onErrorIpc = (err: Error) => setState({ status: "error", error: err?.message });
-
-  autoUpdater.on("checking-for-update", onCheckingIpc);
-  autoUpdater.on("update-available", onAvailableIpc);
-  autoUpdater.on("update-not-available", onNotAvailableIpc);
-  autoUpdater.on("download-progress", onProgressIpc);
-  autoUpdater.on("update-downloaded", onDownloadedIpc);
-  autoUpdater.on("error", onErrorIpc);
 
   const updaterChannels = [
     "app:auto-update-state",
@@ -103,53 +67,61 @@ export function installAutoUpdater(opts: AutoUpdaterOptions = {}): AutoUpdaterHa
     try { ipcMain.removeHandler(ch); } catch { /* ignore if unregistered */ }
   }
 
-  ipcMain.handle("app:auto-update-state", () => state);
-  ipcMain.handle("app:check-updates", async () => {
-    await triggerCheck();
-    return state;
-  });
-  ipcMain.handle("app:install-updates", () => {
-    if (state.status !== "downloaded") return { ok: false, error: "no downloaded update" };
-    autoUpdater.quitAndInstall(false, true);
-    return { ok: true };
-  });
-
-  let started = false;
   let checkPromise: Promise<void> | null = null;
   const triggerCheck = async (): Promise<void> => {
     if (!app.isPackaged) {
       return;
     }
-
+    const manifestUrl = opts.manifestUrl ?? process.env.APP_UPDATE_MANIFEST_URL;
+    if (!manifestUrl) {
+      setState({ status: "not-available", version: app.getVersion() });
+      return;
+    }
     if (checkPromise) return checkPromise;
     checkPromise = (async () => {
+      setState({ status: "checking" });
       try {
-        started = true;
-        await autoUpdater.checkForUpdates();
+        const res = await fetch(manifestUrl, { headers: { Accept: "application/json" } });
+        if (!res.ok) {
+          throw new Error(`Update manifest returned HTTP ${res.status}`);
+        }
+        const manifest = (await res.json()) as UpdateManifest;
+        const current = app.getVersion();
+        if (manifest.version && compareSemver(manifest.version, current) > 0) {
+          log.info({ current, latest: manifest.version }, "update-available");
+          setState({ status: "available", version: manifest.version, downloadUrl: manifest.downloadUrl });
+          broadcast(`${prefix}-available`, { version: manifest.version, downloadUrl: manifest.downloadUrl });
+        } else {
+          log.info({ version: current }, "update-not-available");
+          setState({ status: "not-available", version: current });
+        }
       } catch (err) {
-        log.error({ err: err instanceof Error ? err.message : String(err) }, "checkForUpdates threw");
+        const message = err instanceof Error ? err.message : String(err);
+        log.error({ err: message }, "update manifest check failed");
+        setState({ status: "error", error: message });
       } finally {
-        started = false;
         checkPromise = null;
       }
     })();
     return checkPromise;
   };
+
+  ipcMain.handle("app:auto-update-state", () => state);
+  ipcMain.handle("app:check-updates", async () => {
+    await triggerCheck();
+    return state;
+  });
+  ipcMain.handle("app:install-updates", async () => {
+    if (state.status === "available" && state.downloadUrl) {
+      await shell.openExternal(state.downloadUrl);
+      return { ok: true };
+    }
+    return { ok: false, error: "no update download URL available" };
+  });
+
   return {
     trigger: triggerCheck,
     stop: () => {
-      autoUpdater.off("error", onError);
-      autoUpdater.off("checking-for-update", onChecking);
-      autoUpdater.off("update-available", onAvailable);
-      autoUpdater.off("update-not-available", onNotAvailable);
-      autoUpdater.off("download-progress", onProgress);
-      autoUpdater.off("update-downloaded", onDownloaded);
-      autoUpdater.off("checking-for-update", onCheckingIpc);
-      autoUpdater.off("update-available", onAvailableIpc);
-      autoUpdater.off("update-not-available", onNotAvailableIpc);
-      autoUpdater.off("download-progress", onProgressIpc);
-      autoUpdater.off("update-downloaded", onDownloadedIpc);
-      autoUpdater.off("error", onErrorIpc);
       for (const ch of updaterChannels) {
         try { ipcMain.removeHandler(ch); } catch { /* ignore if already removed */ }
       }

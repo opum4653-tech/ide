@@ -4,3 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 export * from "./src/index";
+export { handoffAgent } from "./agent";
+export { handoffSecretGuardrail } from "./guardrails";
+export {
+  HandoffTaskInputSchema,
+  HandoffTaskOutputSchema,
+  type HandoffTaskInput,
+  type HandoffTaskOutput,
+} from "./schema";

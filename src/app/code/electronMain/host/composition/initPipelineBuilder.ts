@@ -19,6 +19,7 @@ import { initPiUserExtensions, type PiUserExtensionLoadResult } from "./initPiUs
 import { computeActiveAdapterIds } from "./computeActiveAdapterIds";
 import { injectSystemPromptSections } from "./injectSystemPromptSections";
 import { initSession } from "./initSession";
+import { installAgentHostAdapter } from "./agentHostAdapter";
 
 import {
   prompt as promptImpl,
@@ -114,6 +115,7 @@ export function buildInitPipelineDeps(
   closures: InitPipelineClosures,
   opts: InitPipelineOpts = {},
 ): InitPipelineDeps {
+  installAgentHostAdapter();
   return {
     state: closures.state,
     cwd: () => closures.cwd,

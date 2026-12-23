@@ -3,18 +3,27 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export * from "./common/src/runtime";
-export * from "./common/src/session";
-export * from "./common/src/types";
-export * from "./browser/src";
-export * from "./execution/src";
-export * from "./search/src";
-export {
-  default as appOrchTools,
-  type OrchToolsConfig,
-  registerSubagentControlTools,
-  registerAgentTeamTools,
-  registerKnowledgeTools,
-  registerWorktreeSwarmTools,
-  runIsolatedWorktreeWorkers,
-} from "./orchestration/src";
+export { browserAgent } from "./browser/agent";
+export { searchAgent } from "./search/agent";
+export { executionAgent } from "./execution/agent";
+export { teamAgent } from "./team/agent";
+export { orchestrationAgent } from "./orchestration/agent";
+export { handoffAgent } from "./handoff/agent";
+
+import { browserAgent } from "./browser/agent";
+import { searchAgent } from "./search/agent";
+import { executionAgent } from "./execution/agent";
+import { teamAgent } from "./team/agent";
+import { orchestrationAgent } from "./orchestration/agent";
+import { handoffAgent } from "./handoff/agent";
+
+export const SUBAGENT_REGISTRY = {
+  browser: browserAgent,
+  search: searchAgent,
+  execution: executionAgent,
+  team: teamAgent,
+  orchestration: orchestrationAgent,
+  handoff: handoffAgent,
+} as const;
+
+export type SubagentName = keyof typeof SUBAGENT_REGISTRY;

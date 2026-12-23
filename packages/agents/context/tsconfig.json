@@ -1,0 +1,9 @@
+{
+  "extends": "../../../build/tsconfigPackageBase.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["**/test/**", "**/node_modules/**"]
+}

@@ -17,7 +17,7 @@ import { ProcessorRunner } from "./processorRunner";
 import type { BrainProcessor, ProcessorContext } from "./processorTypes";
 import { TripWireRetryTracker } from "./tripWire";
 import { runDeclarativeHooks, type DeclarativeHookOutcome } from "../../../../../src/app/code/electronMain/host/permissions/declarativeHooks";
-import { clearPendingBrainContinuation, markPendingBrainContinuation } from "../../../../../src/app/code/electronMain/host/composition/pendingContinuation";
+import { getAgentHostDeps } from "../../../contracts/src/hostDeps";
 import { recordBrainEvent } from "../observability/spanTracer";
 
 /** Hook failures are logged and skipped: one bad hook must never break the turn. */
@@ -464,7 +464,7 @@ function attachBrainPipelineToPi(
     const cwd = resolveCwd(ctx, baseCwd);
     const s = deps.ensureSessionState(sessionId);
     const triggerFollowUp = async (text: string): Promise<void> => {
-      markPendingBrainContinuation(sessionId);
+      getAgentHostDeps().continuation?.markPending(sessionId);
       try {
         if (deps.dispatchFollowUp) {
           await deps.dispatchFollowUp(sessionId, text);
@@ -472,7 +472,7 @@ function attachBrainPipelineToPi(
           pi.sendUserMessage(text, { deliverAs: "followUp" });
         }
       } catch (err) {
-        clearPendingBrainContinuation(sessionId);
+        getAgentHostDeps().continuation?.clearPending(sessionId);
         throw err;
       }
     };

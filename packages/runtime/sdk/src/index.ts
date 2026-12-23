@@ -16,11 +16,16 @@ import {
 
 import { AgentConversation, type AgentConversationOptions } from "./conversation";
 
+export * from "./agent";
 export * from "./conversation";
+export * from "./errors";
 export * from "./events";
+export * from "./runner";
 export * from "./security";
 export * from "./stats";
 export * from "./tools";
+export * from "./tracing";
+export * from "./workspace";
 
 export interface AgentSdkConnectOptions {
   baseUrl: string;

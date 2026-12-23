@@ -15,7 +15,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["src", "electron.vite.config.ts"],
+  "include": ["src"],
   "exclude": [
     "**/node_modules/**",
     "**/dist/**",

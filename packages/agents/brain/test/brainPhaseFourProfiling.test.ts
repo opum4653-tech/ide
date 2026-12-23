@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { __resetFlightRecorderForTest, getRecentCompletedSpans } from "../../../../src/app/code/electronMain/diagnostics/flightRecorder";
+import { installAgentHostAdapter } from "../../../../src/app/code/electronMain/host/composition/agentHostAdapter";
 import { createBrainStorageFromDriver } from "../src/runtimeStore";
 import { SignalLane } from "../src/signals/signalLane";
 import { WorkingMemoryManager } from "../src/memory/workingMemory";
@@ -1014,6 +1015,7 @@ describe("Phase 2 §4 — 10 benchmark scenarios", () => {
 // ===========================================================================
 describe("Phase 2 §4 — Trace propagation & cleanup verification", () => {
   it("verifies beginTrace/endTrace lifecycle and span attribution", () => {
+    installAgentHostAdapter();
     __resetBrainTraceForTest();
     __resetFlightRecorderForTest();
     configureBrainTracing({ mode: "verbose", sampleRate: 1, maxSpansPerTrace: 100 });

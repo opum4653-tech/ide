@@ -7,7 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { redactText } from "@app/logging-shared";
-import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../../../../../src/app/code/electronMain/diagnostics/flightRecorder";
+import { getAgentHostDeps } from "../../../contracts/src/hostDeps";
 import { resolveTraceContext } from "./trace";
 
 export interface BrainSpanHandle {
@@ -20,23 +20,23 @@ export function startBrainSpan(
   meta?: { sessionId?: string; traceId?: string; parentSpanId?: string; detail?: string },
 ): BrainSpanHandle {
   const safeDetail = meta?.detail ? redactText(meta.detail) : undefined;
-  // Reuse the active trace for this session so agent-settled work is attributed
-  // to the originating request even when the caller only knows the sessionId.
   const trace =
     meta?.traceId || !meta?.sessionId
       ? undefined
       : resolveTraceContext(meta.sessionId);
   const traceId = meta?.traceId ?? trace?.traceId;
-  const spanId = beginDiagnosticSpan(`brain.${name}`, {
-    ...(meta?.sessionId ? { sessionId: meta.sessionId } : {}),
-    ...(traceId ? { traceId } : {}),
-    ...(meta?.parentSpanId ? { parentSpanId: meta.parentSpanId } : {}),
-    ...(safeDetail ? { detail: safeDetail } : {}),
-  });
+  const diagnostics = getAgentHostDeps().diagnostics;
+  const spanId =
+    diagnostics?.beginSpan(`brain.${name}`, {
+      ...(meta?.sessionId ? { sessionId: meta.sessionId } : {}),
+      ...(traceId ? { traceId } : {}),
+      ...(meta?.parentSpanId ? { parentSpanId: meta.parentSpanId } : {}),
+      ...(safeDetail ? { detail: safeDetail } : {}),
+    }) ?? `noop:${name}:${Date.now()}`;
   return {
     spanId,
     end: (extra) => {
-      endDiagnosticSpan(spanId, {
+      diagnostics?.endSpan(spanId, {
         category: "agent",
         warnThresholdMs: 20_000,
         ...(extra ? { detail: redactText(JSON.stringify(extra)).slice(0, 400) } : {}),
@@ -51,9 +51,8 @@ export function recordBrainEvent(
   meta?: { sessionId?: string; data?: Record<string, unknown> },
 ): void {
   const trace = meta?.sessionId ? resolveTraceContext(meta.sessionId) : undefined;
-  recordDiagnostic({
+  getAgentHostDeps().diagnostics?.record("agent", message, {
     level,
-    category: "agent",
     message: redactText(message),
     ...(meta?.sessionId ? { sessionId: meta.sessionId } : {}),
     ...(trace ? { traceId: trace.traceId } : {}),

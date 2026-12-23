@@ -39,7 +39,7 @@ goto menu
 
 :build_run
 echo [dev.bat] Building NinIDE...
-call pnpm.cmd run build
+call npm.cmd run build
 if errorlevel 1 (
   echo [dev.bat] Build failed. NinIDE was not started.
   goto menu
