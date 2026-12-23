@@ -103,6 +103,36 @@ function verifyRuntimePayload(pkg: RootPackageJson): void {
   log(`Verified ${Object.keys(pkg.dependencies ?? {}).length} direct runtime dependencies and marked-cjk-friendly.`);
 }
 
+const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "docs", "doc", "example", "examples", ".github"]);
+const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown"];
+
+function pruneNodeModules(root: string): number {
+  let removed = 0;
+  const walk = (dir: string, insideTypescript: boolean): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (PRUNE_DIRS.has(entry.name.toLowerCase())) {
+          rmSync(full, { recursive: true, force: true });
+          removed += 1;
+          continue;
+        }
+        walk(full, insideTypescript || entry.name === "typescript");
+      } else {
+        const lower = entry.name.toLowerCase();
+        if (insideTypescript && lower.endsWith(".d.ts")) continue;
+        if (PRUNE_EXTS.some((ext) => lower.endsWith(ext))) {
+          rmSync(full, { force: true });
+          removed += 1;
+        }
+      }
+    }
+  };
+  const nm = join(root, "node_modules");
+  if (existsSync(nm)) walk(nm, false);
+  return removed;
+}
+
 function main(): void {
   const pkgPath = join(repoRoot, "package.json");
   const lockPath = join(repoRoot, "package-lock.json");
@@ -206,8 +236,10 @@ function main(): void {
     copyNativeBinaries(repoRoot, appDir, nativePkg);
   }
 
-  // 6. Verify payload integrity before running Inno Setup.
+  // 6. Verify payload integrity and prune non-runtime junk before Inno Setup.
   verifyRuntimePayload(rootPkg);
+  const pruned = pruneNodeModules(appDir);
+  log(`Pruned ${pruned} non-runtime files/dirs from resources/app/node_modules`);
   log(`Flat payload ready at ${stageDir}`);
 
   if (dirOnly) {
