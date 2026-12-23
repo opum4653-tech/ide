@@ -26,8 +26,49 @@ jobs:
       - name: Install Node dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck & build Electron bundle
-        run: pnpm run build
+      - name: Typecheck
+        run: |
+          $out = pnpm run typecheck 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { $_ }
+          if ($code -ne 0) {
+            $tail = ($out | Select-Object -Last 25) -join " | "
+            Write-Output "::error::typecheck failed: $tail"
+            exit $code
+          }
+
+      - name: Build Electron main & preload
+        run: |
+          $out = node --max-old-space-size=4096 ./node_modules/electron-vite/bin/electron-vite.js build 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { $_ }
+          if ($code -ne 0) {
+            $tail = ($out | Select-Object -Last 25) -join " | "
+            Write-Output "::error::electron-vite build failed: $tail"
+            exit $code
+          }
+
+      - name: Build standalone worker
+        run: |
+          $out = pnpm run build:worker 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { $_ }
+          if ($code -ne 0) {
+            $tail = ($out | Select-Object -Last 25) -join " | "
+            Write-Output "::error::build:worker failed: $tail"
+            exit $code
+          }
+
+      - name: Build renderer
+        run: |
+          $out = pnpm run build:renderer 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { $_ }
+          if ($code -ne 0) {
+            $tail = ($out | Select-Object -Last 25) -join " | "
+            Write-Output "::error::build:renderer failed: $tail"
+            exit $code
+          }
 
       - name: Package Windows installer (.exe)
         run: pnpm exec electron-builder --win --config build/electronBuilderUnsigned.yml --publish never
