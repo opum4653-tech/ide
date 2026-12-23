@@ -1,6 +1,7 @@
 {
   "extends": "../../../build/tsconfigPackageBase.json",
   "files": [
+    "../../types/viteEnv.d.ts",
     "electronMain/ws.d.ts"
   ],
   "compilerOptions": {

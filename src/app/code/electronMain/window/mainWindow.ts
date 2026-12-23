@@ -7,6 +7,7 @@ import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { getWindowThemeColors } from "../../../platform/theme/electronMain/themeMainService";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { getDiagnosticsLogPath, recordDiagnostic } from "../diagnostics/flightRecorder";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
@@ -30,8 +31,9 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
 
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
-  const initialOverlayColor = isMac ? "#00000000" : "#0D0E10";
-  const initialSymbolColor = isMac ? "#ffffff" : "#cccccc";
+  const themeColors = getWindowThemeColors(true);
+  const initialOverlayColor = isMac ? themeColors.transparent : themeColors.titleBarBackground;
+  const initialSymbolColor = isMac ? themeColors.foregroundColor : themeColors.symbolColor;
   const savedState = readWindowState();
   // Match Microsoft VS Code's defaultBrowserWindowOptions (windows.ts):
   // - frame: false on Windows/Linux alongside titleBarStyle: "hidden" + titleBarOverlay
@@ -48,7 +50,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     minHeight: 440,
     title: APP_BRAND_NAME,
     icon: appIconPath,
-    backgroundColor: "#0D0E10",
+    backgroundColor: themeColors.backgroundColor,
     titleBarStyle: "hidden",
     ...(isMac ? {} : { frame: false }),
     titleBarOverlay: {
@@ -100,7 +102,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       /[&<>]/g,
       (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character] ?? character,
     );
-    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:#f7f7f8;color:#202124;font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid #d9dce1;border-radius:12px;background:#fff}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:#5f6368}code{font-family:monospace}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>Diagnostic log saved at: <code>${escapedLogPath}</code></p><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
+    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:${themeColors.backgroundColor};color:${themeColors.foregroundColor};font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid ${themeColors.borderColor};border-radius:12px;background:${themeColors.surfaceColor}}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:${themeColors.mutedColor}}code{font-family:monospace}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>Diagnostic log saved at: <code>${escapedLogPath}</code></p><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(failurePage)}`);
     showWindow();
   };

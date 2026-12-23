@@ -121,18 +121,23 @@ describe("official window architecture & state persistence", () => {
     expect(setScaledTitleBarOverlay(throwingWin as never, "#ffffff", "#3b3b3b")).toBe(false);
   });
 
-  it("enforces official Electron BrowserWindow configuration with zero legacy frameless or custom splash hacks", () => {
+  it("enforces VS Code BrowserWindow configuration with zero inline hex color literals", () => {
     const windowDir = dirname(fileURLToPath(import.meta.url));
     const mainWinPath = resolve(windowDir, "../mainWindow.ts");
+    const zoomPath = resolve(windowDir, "../zoom.ts");
     const workbenchHtmlPath = resolve(windowDir, "../../../electronBrowser/workbench.html");
     const workbenchCssPath = resolve(windowDir, "../../../electronBrowser/workbench.css");
     const content = readFileSync(mainWinPath, "utf8");
+    const zoomContent = readFileSync(zoomPath, "utf8");
     const html = readFileSync(workbenchHtmlPath, "utf8");
     const css = readFileSync(workbenchCssPath, "utf8");
     expect(content).toContain('titleBarStyle: "hidden"');
     expect(content).toContain("titleBarOverlay:");
-    expect(content).toContain("#1f1f1f");
-    expect(content).not.toMatch(/\bframe\s*:\s*false\b/);
+    expect(content).toContain("getWindowThemeColors");
+    expect(content).toContain("experimentalDarkMode: true");
+    expect(content).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(zoomContent).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(content).not.toMatch(/\bthickFrame\s*:\s*false\b/);
     expect(content).not.toContain("installDragRegion");
     expect(content).not.toContain("attachFramelessWindow");

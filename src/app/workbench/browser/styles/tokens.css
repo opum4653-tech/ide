@@ -12,6 +12,9 @@
 
 :root,
 body[data-vscode-theme-name="IDE Light"] {
+  --wb-splash-bg: #E1E5EA;
+  --wb-splash-fg: #1F2328;
+  --wb-splash-track: #B4BCC7;
   --wb-palette-black-10: rgba(0, 0, 0, 0.1);
   --wb-palette-black-20: rgba(0, 0, 0, 0.2);
   --wb-palette-black-30: rgba(0, 0, 0, 0.3);
@@ -174,11 +177,15 @@ body[data-vscode-theme-name="IDE Light"] {
 }
 
 [data-theme=dark],
+html[data-theme="dark"],
 body[data-vscode-theme-name="IDE Night"],
 body.vscode-dark,
 .vscode-dark,
 body.dark,
 .dark {
+  --wb-splash-bg: #0D0E10;
+  --wb-splash-fg: #E6EAF0;
+  --wb-splash-track: #383C44;
   --wb-palette-black-10: rgba(0, 0, 0, 0.1);
   --wb-palette-black-20: rgba(0, 0, 0, 0.2);
   --wb-palette-black-30: rgba(0, 0, 0, 0.3);

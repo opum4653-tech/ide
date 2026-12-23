@@ -62,6 +62,22 @@ function isExternalModule(id: string): boolean {
   return false;
 }
 
+function rawAssetPlugin(): esbuild.Plugin {
+  return {
+    name: "app:raw-asset",
+    setup(build) {
+      build.onResolve({ filter: /\?raw$/ }, (args) => ({
+        path: resolve(args.resolveDir, args.path.replace(/\?raw$/, "")),
+        namespace: "app-raw-asset",
+      }));
+      build.onLoad({ filter: /.*/, namespace: "app-raw-asset" }, (args) => ({
+        contents: readFileSync(args.path, "utf8"),
+        loader: "text",
+      }));
+    },
+  };
+}
+
 function externalPlugin(): esbuild.Plugin {
   return {
     name: "app:external-deps",
@@ -97,7 +113,7 @@ async function buildMain(): Promise<void> {
     banner: {
       js: 'import { createRequire as __ninsorCreateRequire } from "node:module"; const require = __ninsorCreateRequire(import.meta.url);',
     },
-    plugins: [externalPlugin()],
+    plugins: [rawAssetPlugin(), externalPlugin()],
     logLevel: "warning",
   });
   console.log("[buildMain] Built dist/main/index.js (esbuild ESM)");
@@ -141,7 +157,7 @@ async function buildWorker(): Promise<void> {
     banner: {
       js: 'import { createRequire as __ninsorCreateRequire } from "node:module"; const require = __ninsorCreateRequire(import.meta.url);',
     },
-    plugins: [externalPlugin()],
+    plugins: [rawAssetPlugin(), externalPlugin()],
     logLevel: "warning",
   });
   const code = readFileSync(outPath, "utf8");

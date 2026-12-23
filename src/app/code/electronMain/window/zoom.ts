@@ -6,6 +6,7 @@
 import { app, type BrowserWindow, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { getWindowThemeColors } from "../../../platform/theme/electronMain/themeMainService";
 
 const ZOOM_MIN = -8;
 const ZOOM_MAX = 5;
@@ -21,9 +22,11 @@ export function setScaledTitleBarOverlay(
 ): boolean {
   if (win.isDestroyed()) return false;
   const isMac = process.platform === "darwin";
+  const lightTheme = getWindowThemeColors(false);
+  const darkTheme = getWindowThemeColors(true);
   const defaultOverlay = isMac
-    ? { color: "#00000000", symbolColor: "#ffffff" }
-    : { color: "#ffffff", symbolColor: "#3b3b3b" };
+    ? { color: darkTheme.transparent, symbolColor: darkTheme.foregroundColor }
+    : { color: lightTheme.surfaceColor, symbolColor: lightTheme.symbolColor };
   const prev = overlayColorsByWindow.get(win) ?? defaultOverlay;
   const next = {
     color: color ?? prev.color,
