@@ -6,6 +6,8 @@
 import { app, clipboard, dialog, shell, type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
 import { setScaledTitleBarOverlay } from "../window/zoom";
+import { saveWindowThemeIsDark } from "../../../platform/theme/electronMain/themeMainService";
+import { Color } from "../../../base/common/color";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
@@ -125,6 +127,11 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			if (!win || win.isDestroyed()) return false;
 			const color = requiredString(input.color, "titlebar overlay color");
 			const symbolColor = requiredString(input.symbolColor, "titlebar overlay symbolColor");
+			if (typeof input.isDark === "boolean") {
+				saveWindowThemeIsDark(input.isDark);
+			} else if (/^#[0-9a-f]{6}/i.test(color)) {
+				saveWindowThemeIsDark(Color.fromHex(color.slice(0, 7)).isDarker());
+			}
 			return setScaledTitleBarOverlay(win, color, symbolColor);
 		});
 		wrapIpcHandler("debug:toggle-devtools", async () => {

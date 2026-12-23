@@ -28,6 +28,7 @@ vi.mock("electron", () => ({
 
 import { readWindowState, trackWindowState } from "../windowState";
 import { createZoomController, getZoomController, setScaledTitleBarOverlay } from "../zoom";
+import { readSavedWindowThemeIsDark, saveWindowThemeIsDark } from "../../../../platform/theme/electronMain/themeMainService";
 
 describe("official window architecture & state persistence", () => {
   afterEach(() => {
@@ -134,7 +135,7 @@ describe("official window architecture & state persistence", () => {
     expect(content).toContain('titleBarStyle: "hidden"');
     expect(content).toContain("titleBarOverlay:");
     expect(content).toContain("getWindowThemeColors");
-    expect(content).toContain("experimentalDarkMode: true");
+    expect(content).toContain("experimentalDarkMode:");
     expect(content).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(zoomContent).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -160,5 +161,14 @@ describe("official window architecture & state persistence", () => {
     expect(secondary.zoomIn()).toBe(1);
     expect(zoomLevel).toBe(1);
     expect(onZoomApplied).toHaveBeenCalledTimes(2);
+  });
+
+  it("defaults saved startup theme to dark and persists light/dark switches", () => {
+    makeUserDataDir();
+    expect(readSavedWindowThemeIsDark()).toBe(true);
+    saveWindowThemeIsDark(false);
+    expect(readSavedWindowThemeIsDark()).toBe(false);
+    saveWindowThemeIsDark(true);
+    expect(readSavedWindowThemeIsDark()).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
-import { getWindowThemeColors } from "../../../platform/theme/electronMain/themeMainService";
+import { getWindowThemeColors, readSavedWindowThemeIsDark } from "../../../platform/theme/electronMain/themeMainService";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { getDiagnosticsLogPath, recordDiagnostic } from "../diagnostics/flightRecorder";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
@@ -31,7 +31,8 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
 
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
-  const themeColors = getWindowThemeColors(true);
+  const savedIsDark = readSavedWindowThemeIsDark();
+  const themeColors = getWindowThemeColors(savedIsDark);
   const initialOverlayColor = isMac ? themeColors.transparent : themeColors.titleBarBackground;
   const initialSymbolColor = isMac ? themeColors.foregroundColor : themeColors.symbolColor;
   const savedState = readWindowState();
@@ -59,7 +60,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       height: 32,
     },
     show: !savedState.isMaximized,
-    experimentalDarkMode: true,
+    experimentalDarkMode: savedIsDark,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -68,6 +69,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       webviewTag: false,
       disableHtmlFullscreenWindowResize: true,
       v8CacheOptions: "bypassHeatCheck",
+      additionalArguments: [`--app-initial-theme=${savedIsDark ? "dark" : "light"}`],
     },
   };
   const win = new BrowserWindow(windowOptions);

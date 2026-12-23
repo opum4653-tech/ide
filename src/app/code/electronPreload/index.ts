@@ -4,6 +4,20 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+
+// Apply persisted theme polarity synchronously before first paint (VS Code preload pattern)
+// so light/day users never see a dark flash and fresh installs default to dark.
+if (typeof process !== "undefined" && Array.isArray(process.argv)) {
+  const themeArg = process.argv.find((arg) => arg.startsWith("--app-initial-theme="));
+  if (themeArg) {
+    const initialTheme = themeArg.endsWith("=light") ? "light" : "dark";
+    const applyTheme = () => {
+      document.documentElement?.setAttribute("data-theme", initialTheme);
+    };
+    if (document.documentElement) applyTheme();
+    else document.addEventListener("DOMContentLoaded", applyTheme, { once: true });
+  }
+}
 import {
   AGENT_BRIDGE_EVENT_CHANNELS,
   AGENT_BRIDGE_INVOKE_CHANNELS,

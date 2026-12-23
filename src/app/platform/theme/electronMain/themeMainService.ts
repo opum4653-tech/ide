@@ -4,6 +4,9 @@
  *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/app/base/LICENSE.txt.
  *--------------------------------------------------------------------------------------------*/
 
+import { app } from "electron";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import * as Json from "jsonc-parser";
 import darkModernRaw from "../../../workbench/services/themes/common/vscodeThemeDefaults/themes/dark_modern.json?raw";
 import lightModernRaw from "../../../workbench/services/themes/common/vscodeThemeDefaults/themes/light_modern.json?raw";
@@ -56,4 +59,25 @@ const LIGHT_COLORS: IWindowThemeColors = {
 
 export function getWindowThemeColors(isDark = true): IWindowThemeColors {
   return isDark ? DARK_COLORS : LIGHT_COLORS;
+}
+
+const WINDOW_THEME_FILE = () => join(app.getPath("userData"), "windowTheme.json");
+
+export function readSavedWindowThemeIsDark(): boolean {
+  try {
+    const file = WINDOW_THEME_FILE();
+    if (!existsSync(file)) return true;
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as { isDark?: unknown };
+    return typeof parsed.isDark === "boolean" ? parsed.isDark : true;
+  } catch {
+    return true;
+  }
+}
+
+export function saveWindowThemeIsDark(isDark: boolean): void {
+  try {
+    writeFileSync(WINDOW_THEME_FILE(), JSON.stringify({ isDark }, null, 2), "utf8");
+  } catch {
+    // Theme persistence must never block overlay or window operations.
+  }
 }
