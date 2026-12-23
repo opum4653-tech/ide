@@ -222,6 +222,14 @@ async function main(): Promise<void> {
   if (existsSync(privacySrc)) {
     cpSync(privacySrc, join(resourcesDir, "PRIVACY.md"));
   }
+  const iconPngSrc = join(repoRoot, "build", "icon.png");
+  if (existsSync(iconPngSrc)) {
+    cpSync(iconPngSrc, join(resourcesDir, "app-icon.png"));
+  }
+  const iconIcoSrc = join(repoRoot, "build", "icon.ico");
+  if (existsSync(iconIcoSrc)) {
+    cpSync(iconIcoSrc, join(resourcesDir, "app-icon.ico"));
+  }
 
   // 3. Stage resources/app/ with compiled dist + stripped runtime package.json.
   mkdirSync(appDir, { recursive: true });

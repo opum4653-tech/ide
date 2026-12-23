@@ -23,7 +23,9 @@ export interface CreateMainWindowOptions {
 export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   const { preloadPath, rendererIndex, perfTraceMark, notifyBridgeUnavailable } = opts;
   const appIconPath = app.isPackaged
-    ? join(process.resourcesPath, "app-icon.png")
+    ? process.platform === "win32" && existsSync(join(process.resourcesPath, "app-icon.ico"))
+      ? join(process.resourcesPath, "app-icon.ico")
+      : join(process.resourcesPath, "app-icon.png")
     : join(app.getAppPath(), "build", "icon.png");
 
   perfTraceMark("window-create", { phase: "before-construct" });
