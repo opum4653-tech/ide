@@ -103,7 +103,8 @@ function verifyRuntimePayload(pkg: RootPackageJson): void {
   log(`Verified ${Object.keys(pkg.dependencies ?? {}).length} direct runtime dependencies and marked-cjk-friendly.`);
 }
 
-const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "docs", "doc", "example", "examples", ".github"]);
+// Only prune strictly non-runtime directories (NEVER prune "doc" or "docs": packages like `yaml` ship JS in dist/doc/).
+const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "example", "examples", ".github"]);
 const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown"];
 
 function pruneNodeModules(root: string): number {
@@ -133,7 +134,7 @@ function pruneNodeModules(root: string): number {
   return removed;
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const pkgPath = join(repoRoot, "package.json");
   const lockPath = join(repoRoot, "package-lock.json");
   const electronDist = join(repoRoot, "node_modules", "electron", "dist");
@@ -187,6 +188,29 @@ function main(): void {
   const targetExe = join(stageDir, "Ninsor.exe");
   if (existsSync(electronExe)) {
     renameSync(electronExe, targetExe);
+  }
+
+  // Embed Ninsor icon & Windows version metadata directly onto Ninsor.exe (matching VS Code).
+  const iconPath = join(repoRoot, "build", "icon.ico");
+  if (existsSync(targetExe) && existsSync(iconPath)) {
+    try {
+      const rceditMod = await import("rcedit");
+      const rceditFn = rceditMod.rcedit ?? rceditMod.default;
+      await rceditFn(targetExe, {
+        icon: iconPath,
+        "version-string": {
+          CompanyName: "Ninsor contributors",
+          FileDescription: "Ninsor",
+          ProductName: "Ninsor",
+          OriginalFilename: "Ninsor.exe",
+        },
+        "file-version": version,
+        "product-version": version,
+      });
+      log("Embedded Ninsor icon and version metadata into Ninsor.exe");
+    } catch (err) {
+      log(`Warning: rcedit failed (${err instanceof Error ? err.message : String(err)})`);
+    }
   }
 
   // 2. Copy static resources matching VS Code layout.
@@ -265,4 +289,4 @@ function main(): void {
   log(`Installer built successfully: ${installerPath}`);
 }
 
-main();
+void main();

@@ -236,6 +236,7 @@
         "extract-zip": "2.0.1",
         "jsdom": "^29.1.1",
         "prettier": "^3.9.6",
+        "rcedit": "^5.0.2",
         "vite": "4.5.14",
         "vite-tsconfig-paths": "^6.1.1",
         "vitest": "0.34.6"
