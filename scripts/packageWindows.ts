@@ -113,7 +113,18 @@ function main(): void {
     throw new Error("package-lock.json not found. Run npm install first.");
   }
   if (!existsSync(electronDist)) {
-    throw new Error("node_modules/electron/dist not found. Run npm ci first.");
+    const installScript = join(repoRoot, "node_modules", "electron", "install.js");
+    if (!existsSync(installScript)) {
+      throw new Error("node_modules/electron/dist and install.js not found. Run npm ci first.");
+    }
+    log("node_modules/electron/dist missing; running electron/install.js...");
+    execFileSync(process.execPath, [installScript], {
+      cwd: repoRoot,
+      stdio: "inherit",
+    });
+    if (!existsSync(electronDist)) {
+      throw new Error("node_modules/electron/dist still missing after running electron/install.js.");
+    }
   }
   if (!existsSync(join(distDir, "main", "index.js"))) {
     throw new Error("dist/main/index.js not found. Run npm run build first.");
