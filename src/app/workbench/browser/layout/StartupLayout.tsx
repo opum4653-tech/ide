@@ -245,15 +245,16 @@ export function StartupLayout({
           <div className="app__workspace-column">
             <WorkspacePanel>
               {enteringCwd ? (
-                <main className="startup-loading" role="status" aria-live="polite">
+                <main className="startup-loading" role="progressbar" aria-label="Loading">
                   <img
                     className="startup-loading__logo"
                     src={logoMarkUrl}
                     alt=""
                     aria-hidden="true"
                   />
-                  <h2 className="startup-loading__title">Initializing Workspace…</h2>
-                  <p className="startup-loading__path">{enteringCwd}</p>
+                  <div className="startup-loading__track" aria-hidden="true">
+                    <div className="startup-loading__bar" />
+                  </div>
                 </main>
               ) : startupView === "settings" ? (
                 <main className="startup-settings" data-testid="startup-settings">

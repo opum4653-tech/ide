@@ -83,7 +83,8 @@ html[data-theme="light"] #app-splash {
   position: relative;
 }
 
-#app-splash-bar {
+#app-splash-bar,
+.startup-loading__bar {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -91,7 +92,39 @@ html[data-theme="light"] #app-splash {
   width: 42%;
   border-radius: 9999px;
   background-color: var(--wb-text-strong, #e2e8f0);
-  animation: app-splash-rtl 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: app-splash-rtl 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.startup-loading {
+  flex: 1 1 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px;
+}
+
+.startup-loading__logo {
+  width: 68px;
+  height: 68px;
+  max-width: 24vmin;
+  max-height: 24vmin;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.startup-loading__track {
+  width: 156px;
+  max-width: calc(100vw - 48px);
+  height: 3px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: var(--wb-border-default, #383c44);
+  position: relative;
 }
 
 @keyframes app-splash-rtl {
