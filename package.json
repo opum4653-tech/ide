@@ -185,6 +185,7 @@
         "remark-github-blockquote-alert": "^2.1.1",
         "remark-math": "^6.0.0",
         "remend": "^1.5.2",
+        "rxjs": "^7.8.2",
         "semver": "^7.8.0",
         "shebang-command": "^2.0.0",
         "shebang-regex": "^3.0.0",
