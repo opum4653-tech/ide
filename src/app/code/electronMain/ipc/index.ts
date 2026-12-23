@@ -202,7 +202,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	await Promise.all([
 		import("./voice").then(({ registerVoiceIpc }) => registerVoiceIpc(getWindow)),
 		import("./voiceLive").then(({ registerVoiceLiveIpc }) => registerVoiceLiveIpc(getWindow)),
-		import("../lsp/serverManager").then(({ registerLspIpcChannel }) => {
+		import("./lsp").then(({ registerLspIpcChannel }) => {
 			registerLspIpcChannel(getActiveCwdString);
 		}),
 		import("./mentionProviders").then(({ registerMentionIpcChannel }) => {
