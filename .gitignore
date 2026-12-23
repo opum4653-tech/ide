@@ -1,8 +1,7 @@
 # Dependencies
 node_modules/
-# pnpm-lock.yaml is committed on purpose: CI runs `pnpm install --frozen-lockfile`
-# and `actions/setup-node` with `cache: pnpm`, both of which require it.
-package-lock.json
+# package-lock.json is committed on purpose: CI runs `npm ci`
+# and `actions/setup-node` with `cache: npm`, both of which require it.
 
 # Build output
 dist/
@@ -185,6 +184,8 @@ build/*
 !build/tsconfigPackageBase.json
 !build/electronBuilder.yml
 !build/electronBuilderUnsigned.yml
+!build/win/
+!build/win/setup.iss
 
 # Playwright MCP server runtime artifacts (machine-local state)
 .playwright-mcp/

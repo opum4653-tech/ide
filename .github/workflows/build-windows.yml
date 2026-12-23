@@ -1,4 +1,4 @@
-name: Build NinIDE Windows Installer (Electron)
+name: Build Ninsor Windows Installer (Inno Setup)
 
 on:
   push:
@@ -14,21 +14,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "pnpm"
+          cache: "npm"
 
-      - name: Install Node dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install Node dependencies (pure npm)
+        run: |
+          $out = npm ci --no-audit --no-fund 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { $_ }
+          if ($code -ne 0) {
+            $tail = ($out | Select-Object -Last 30) -join " | "
+            Write-Output "::error::npm ci failed: $tail"
+            exit $code
+          }
 
       - name: Typecheck
         run: |
-          $out = pnpm run typecheck 2>&1
+          $out = npm run typecheck 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { $_ }
           if ($code -ne 0) {
@@ -50,7 +55,7 @@ jobs:
 
       - name: Build standalone worker
         run: |
-          $out = pnpm run build:worker 2>&1
+          $out = npm run build:worker 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { $_ }
           if ($code -ne 0) {
@@ -61,7 +66,7 @@ jobs:
 
       - name: Build renderer
         run: |
-          $out = pnpm run build:renderer 2>&1
+          $out = npm run build:renderer 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { $_ }
           if ($code -ne 0) {
@@ -70,12 +75,26 @@ jobs:
             exit $code
           }
 
-      - name: Package Windows installer (.exe)
-        run: pnpm exec electron-builder --win --config build/electronBuilderUnsigned.yml --publish never
+      - name: Ensure Inno Setup 6
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Package flat resources/app and build Inno Setup installer
+        run: |
+          $out = npm run package:win 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { $_ }
+          if ($code -ne 0) {
+            $tail = ($out | Select-Object -Last 30) -join " | "
+            Write-Output "::error::package:win failed: $tail"
+            exit $code
+          }
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ninide-windows-installer
-          path: release/*.exe
+          path: release/*-setup.exe
           if-no-files-found: error

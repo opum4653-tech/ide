@@ -10,17 +10,17 @@
     "type": "module",
     "private": true,
     "scripts": {
-        "dev": "pnpm run start",
+        "dev": "npm run start",
         "build:worker": "node --max-old-space-size=4096 --experimental-strip-types scripts/buildWorker.ts",
         "build:renderer": "node --experimental-strip-types scripts/buildRenderer.ts",
-        "build": "pnpm run typecheck && node --max-old-space-size=4096 ./node_modules/electron-vite/bin/electron-vite.js build && pnpm run build:worker && pnpm run build:renderer",
+        "build": "npm run typecheck && node --max-old-space-size=4096 ./node_modules/electron-vite/bin/electron-vite.js build && npm run build:worker && npm run build:renderer",
         "preview": "node ./node_modules/electron-vite/bin/electron-vite.js preview",
-        "start": "pnpm run build && node ./node_modules/electron/cli.js .",
+        "start": "npm run build && node ./node_modules/electron/cli.js .",
         "test": "node ./node_modules/vitest/vitest.mjs run",
         "eval": "node ./node_modules/vitest/vitest.mjs run packages/agents/tools/test/evalHarness.test.ts",
         "managedAgents:check": "node --experimental-strip-types scripts/managedAgentsCheck.ts",
         "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.preload.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.worker.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.renderer.json --noEmit",
-        "lint": "pnpm run typecheck",
+        "lint": "npm run typecheck",
         "lint:eslint": "eslint .",
         "lint:eslint:fix": "eslint . --fix",
         "format": "prettier --write .",
@@ -28,14 +28,15 @@
         "clean": "node --experimental-strip-types scripts/cleanBuildArtifacts.ts",
         "clean:build": "node --experimental-strip-types scripts/cleanBuildArtifacts.ts",
         "app:typecheck": "node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.json --noEmit",
-        "electron:dev": "pnpm run start",
-        "electron:start": "pnpm run start",
-        "electron:build": "pnpm run build && bash scripts/electronBuilder.sh --config build/electronBuilder.yml",
-        "electron:build:win": "pnpm run build && node ./node_modules/electron-builder/cli.js --win --config build/electronBuilder.yml",
-        "electron:dir:win": "pnpm run build && node ./node_modules/electron-builder/cli.js --win --dir --config build/electronBuilder.yml",
-        "electron:build:mac": "pnpm run build && CSC_IDENTITY_AUTO_DISCOVERY=false bash scripts/electronBuilder.sh --mac --dir --config build/electronBuilder.yml",
-        "electron:release:mac": "pnpm run build && node --experimental-strip-types scripts/checkMacosSigning.ts && bash scripts/electronBuilder.sh --mac --config build/electronBuilder.yml",
-        "electron:build:linux": "pnpm run build && bash scripts/electronBuilder.sh --linux --config build/electronBuilder.yml"
+        "electron:dev": "npm run start",
+        "electron:start": "npm run start",
+        "package:win": "node --experimental-strip-types scripts/packageWindows.ts",
+        "electron:build": "npm run build && bash scripts/electronBuilder.sh --config build/electronBuilder.yml",
+        "electron:build:win": "npm run build && npm run package:win",
+        "electron:dir:win": "npm run build && node --experimental-strip-types scripts/packageWindows.ts --dir-only",
+        "electron:build:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false bash scripts/electronBuilder.sh --mac --dir --config build/electronBuilder.yml",
+        "electron:release:mac": "npm run build && node --experimental-strip-types scripts/checkMacosSigning.ts && bash scripts/electronBuilder.sh --mac --config build/electronBuilder.yml",
+        "electron:build:linux": "npm run build && bash scripts/electronBuilder.sh --linux --config build/electronBuilder.yml"
     },
     "dependencies": {
         "@anthropic-ai/sdk": "^0.124.0",
@@ -226,7 +227,7 @@
         "@types/node": "26.6.11",
         "@types/qrcode": "^1.5.6",
         "@types/react": "^18.3.12",
-        "@types/react-dom": "^19.2.7",
+        "@types/react-dom": "^18.3.1",
         "@typescript-eslint/eslint-plugin": "^8.69.0",
         "@typescript-eslint/parser": "^8.69.0",
         "@vitejs/plugin-react": "4.3.4",
@@ -247,6 +248,9 @@
         "vite-tsconfig-paths": "^6.1.1",
         "vitest": "0.34.6"
     },
-    "packageManager": "pnpm@11.24.0+sha512.bd27e345e976dcb0be0b7a1228217b049a817e21b1f355c90dbe7dc46671895a8bc1e6d06c24554505ea93ea0b45f489a27ec1bfbc8de6a9659fca0f16fa0000",
+    "overrides": {
+        "vite": "4.5.14",
+        "eslint-module-utils": "2.12.1"
+    },
     "productName": "NinIDE"
 }
