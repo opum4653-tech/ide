@@ -105,7 +105,7 @@ function verifyRuntimePayload(pkg: RootPackageJson): void {
 
 // Only prune strictly non-runtime directories (NEVER prune "doc" or "docs": packages like `yaml` ship JS in dist/doc/).
 const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "example", "examples", ".github"]);
-const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown"];
+const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown", ".flow", ".tsbuildinfo"];
 
 function pruneNodeModules(root: string): number {
   let removed = 0;
