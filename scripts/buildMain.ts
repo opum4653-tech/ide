@@ -78,6 +78,10 @@ function externalPlugin(): esbuild.Plugin {
 }
 
 async function buildMain(): Promise<void> {
+  const staleChunksDir = resolve(mainOutDir, "chunks");
+  if (existsSync(staleChunksDir)) {
+    rmSync(staleChunksDir, { recursive: true, force: true });
+  }
   mkdirSync(mainOutDir, { recursive: true });
   await esbuild.build({
     entryPoints: [resolve(repoRoot, "src/main.ts")],
