@@ -9,8 +9,8 @@ import { createPatch } from "diff";
 
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString } from "./validation";
-import { listFileSnapshots, type FileSnapshot } from "../host/agent/sessions/rewindSnapshot";
-import { agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { listFileSnapshots, type FileSnapshot } from "../host/sessions/rewindSnapshot";
+import { agentHost, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 
 export interface ArtifactIndexEntry {
   path: string;
@@ -92,8 +92,8 @@ export function registerArtifactsIpc(): void {
     }
     const { state: agentHostState, restoreFileSnapshots } = await (async () => {
       const [{ state }, { restoreFileSnapshots: restoreFn }] = await Promise.all([
-        import("../host/agent/mainAgent/agentHost"),
-        import("../host/agent/sessions/rewindSnapshot"),
+        import("../../../../../packages/agents/main/src/agentHost"),
+        import("../host/sessions/rewindSnapshot"),
       ]);
       return { state, restoreFileSnapshots: restoreFn };
     })();
@@ -145,7 +145,7 @@ export function registerArtifactsIpc(): void {
 }
 
 async function readCurrent(path: string, cwd?: string): Promise<string> {
-  const base = cwd || (await import("../host/agent/mainAgent/core/hostPaths")).defaultAgentWorkspaceDir();
+  const base = cwd || (await import("../../../../../packages/agents/main/src/core/hostPaths")).defaultAgentWorkspaceDir();
   const absolute = resolve(isAbsolute(path) ? path : resolve(base, path));
   try {
     const info = await stat(absolute, { throwIfNoEntry: false });

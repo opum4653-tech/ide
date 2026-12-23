@@ -13,7 +13,7 @@ import {
 import {
   bindCoreForSession,
   type BindCoreHostFunctions,
-} from "../agent/plugins/piExtensionRunnerBindCore";
+} from "../plugins/piExtensionRunnerBindCore";
 
 export type PiSessionEventHandler = (event: AgentSessionEvent, session: AgentSession) => void;
 

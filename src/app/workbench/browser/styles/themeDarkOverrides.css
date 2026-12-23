@@ -118,7 +118,7 @@
 }
 
 [data-theme="dark"] .app__main {
-  background: var(--wb-bg-primary, #000000);
+  background: transparent;
 }
 
 [data-theme="dark"] .chatview__scroll,

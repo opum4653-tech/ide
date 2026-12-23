@@ -9,7 +9,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const AGENT_PKG_DIR = join(ROOT, "packages", "agent");
+const AGENT_PKG_DIR = join(ROOT, "packages", "agents", "main", "src", "portable");
 const BOOTSTRAP_DIR = join(ROOT, "src", "app", "code", "electronMain", "bootstrap");
 
 const FORBIDDEN_AGENT_CORE_PATTERNS: readonly { label: string; regex: RegExp }[] = [
@@ -25,15 +25,15 @@ const FORBIDDEN_AGENT_CORE_PATTERNS: readonly { label: string; regex: RegExp }[]
 ];
 
 const STRICT_NAME_PATHS: readonly string[] = [
-  join(ROOT, "packages", "agent"),
+  join(ROOT, "packages", "agents", "main", "src", "portable"),
   join(ROOT, "src", "app", "platform", "agent", "common", "agentSlot.ts"),
   join(ROOT, "src", "app", "platform", "agent", "common", "runtimeConfig.ts"),
   join(ROOT, "src", "app", "code", "electronMain", "agentSlot"),
   join(ROOT, "src", "app", "code", "electronMain", "bootstrap", "recoverableError.ts"),
   join(ROOT, "src", "app", "code", "electronMain", "ipc", "agentSlot.ts"),
-  join(ROOT, "src", "app", "code", "electronMain", "host", "agent", "providers", "nativeProvider.ts"),
-  join(ROOT, "src", "app", "code", "electronMain", "host", "agent", "brain", "observability", "turnTelemetry.ts"),
-  join(ROOT, "src", "app", "code", "electronMain", "host", "agent", "tools", "router", "intent.ts"),
+  join(ROOT, "src", "app", "code", "electronMain", "host", "providers", "nativeProvider.ts"),
+  join(ROOT, "packages", "agents", "brain", "src", "observability", "turnTelemetry.ts"),
+  join(ROOT, "packages", "agents", "tools", "src", "router", "intent.ts"),
   join(ROOT, "src", "app", "workbench", "contrib", "contract", "src", "controller", "agentSlotClient.ts"),
   join(ROOT, "scripts", "checkAgentBoundary.ts"),
 ];

@@ -3,7 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Search, User, X } from "lucide-react";
 import { localize } from "@app/nls";
 import { Button, Modal } from "@app/ui-primitives";
@@ -62,6 +64,66 @@ export function SettingsPanel({
   const [searchQuery, setSearchQuery] = useState("");
   const [profile, setProfile] = useState<CasdoorWorkbenchSummary | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [scrollHost, setScrollHost] = useState<HTMLDivElement | null>(null);
+  const scrollableRef = useRef<DomScrollableElement | null>(null);
+  const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const host = scrollHost;
+    if (!host) return;
+
+    const panel = document.createElement("div");
+    panel.className = "settings-modal__panel";
+    panel.style.height = "100%";
+    panel.style.overflow = "hidden";
+
+    const scrollable = new DomScrollableElement(panel, {
+      horizontal: 0,
+      verticalScrollbarSize: 6,
+      verticalSliderSize: 6,
+      useShadows: false,
+    });
+    const scrollableNode = scrollable.getDomNode();
+    scrollableNode.classList.add("settings-modal__scrollable");
+    host.appendChild(scrollableNode);
+    scrollableRef.current = scrollable;
+    setPanelElement(panel);
+
+    let rafId = 0;
+    const scheduleScan = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        scrollable.scanDomNode();
+      });
+    };
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleScan) : null;
+    ro?.observe(host);
+    ro?.observe(panel);
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(scheduleScan) : null;
+    mo?.observe(panel, { childList: true, subtree: true });
+    scheduleScan();
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      mo?.disconnect();
+      scrollableRef.current = null;
+      scrollable.dispose();
+      host.replaceChildren();
+      setPanelElement(null);
+    };
+  }, [scrollHost]);
+
+  useLayoutEffect(() => {
+    const scrollable = scrollableRef.current;
+    if (!scrollable || !panelElement) return;
+    scrollable.setScrollPosition({ scrollTop: 0 });
+    scrollable.scanDomNode();
+    const rafId = requestAnimationFrame(() => scrollable.scanDomNode());
+    return () => cancelAnimationFrame(rafId);
+  }, [activeTab, searchQuery, panelElement]);
 
   const pluginSettingsContributions = useRendererContributions("settings");
   const pluginSettingsSections = useRendererSlot("settings.section");
@@ -261,7 +323,9 @@ export function SettingsPanel({
             </button>
           )}
 
-          <div className="settings-modal__panel">
+          <div ref={setScrollHost} className="settings-modal__scroll-host" />
+          {panelElement && createPortal(
+            <>
             {searchQuery.trim() ? (
               <div className="settings-section" data-testid="settings-search-results">
                 <h2 className="settings-section__title">
@@ -356,7 +420,9 @@ export function SettingsPanel({
                 ))}
               </div>
             )}
-          </div>
+            </>,
+            panelElement,
+          )}
         </div>
       </div>
   );

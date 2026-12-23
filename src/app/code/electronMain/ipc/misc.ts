@@ -9,12 +9,12 @@ import { setScaledTitleBarOverlay } from "../window/zoom";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import { slotManager } from "../agentSlot/slotManager";
 import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/pi/piResources";
 import type { AppSubagentsConfig } from "../host/pi/piResources";
 import { dispatchMainNotifications } from "../window/notifications";
-import { defaultAgentWorkspaceDir, piHome } from "../host/agent/mainAgent/core/hostPaths";
+import { defaultAgentWorkspaceDir, piHome } from "../../../../../packages/agents/main/src/core/hostPaths";
 import { casdoorAuth } from "../casdoor/casdoorAuth";
 import {
 	absolutePath,
@@ -501,8 +501,8 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("settings:export-bundle", async () => {
 			const { readAgentDefaults } = await import("../host/pi/piResources");
-			const { getAgentRuntimeConfig } = await import("../host/agent/mainAgent/core/agentRuntimeConfig");
-			const { readProviderMetaMap } = await import("../host/agent/providers");
+			const { getAgentRuntimeConfig } = await import("../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+			const { readProviderMetaMap } = await import("../host/providers");
 			const [defaults, runtimeConfig, providerMeta] = await Promise.all([
 				readAgentDefaults(),
 				Promise.resolve(getAgentRuntimeConfig()),
@@ -519,10 +519,10 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("settings:import-bundle", async (_e, args: unknown) => {
 			const input = recordValue(args, "settings import payload");
 			const { writeAgentDefaults } = await import("../host/pi/piResources");
-			const { updateAgentRuntimeConfig } = await import("../host/agent/mainAgent/core/agentRuntimeConfig");
-			const { emitRendererEvent } = await import("../host/agent/ipc/agentHostProxy");
+			const { updateAgentRuntimeConfig } = await import("../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+			const { emitRendererEvent } = await import("../host/ipc/agentHostProxy");
 			const providerMeta = Object.prototype.hasOwnProperty.call(input, "providerMeta")
-				? (await import("../host/agent/providers")).parseProviderMetaMap(input.providerMeta)
+				? (await import("../host/providers")).parseProviderMetaMap(input.providerMeta)
 				: undefined;
 			if (input.defaults && typeof input.defaults === "object") {
 				const savedDefaults = await writeAgentDefaults(input.defaults as Record<string, unknown>);
@@ -533,7 +533,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 				emitRendererEvent("app://agent-runtime-config-changed", savedRuntime);
 			}
 			if (providerMeta) {
-				const { restoreProviderMetaMap } = await import("../host/agent/providers");
+				const { restoreProviderMetaMap } = await import("../host/providers");
 				await restoreProviderMetaMap(providerMeta);
 			}
 			return { imported: true };

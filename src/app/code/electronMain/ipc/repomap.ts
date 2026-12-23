@@ -11,7 +11,7 @@ import {
   type RepoMapBuildOptions,
   type RepoMapFileSummary,
   type SymbolEntry,
-} from "../host/agent/context/repoMap";
+} from "../host/context/repoMap";
 import { optionalFiniteInteger, optionalString, recordValue, requiredString } from "./validation";
 import { wrapIpcHandler } from "./wrap";
 

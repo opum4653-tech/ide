@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { defaultAgentWorkspaceDir } from "../host/agent/mainAgent/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../../../packages/agents/main/src/core/hostPaths";
 import {
   getStatusLineSnapshot,
   getStatusLineState,
@@ -17,8 +17,8 @@ import {
   saveStatusLineConfig,
   type StatusLineConfig,
 } from "../host/statusline/statusLineConfig";
-import { requestHookPermission } from "../host/agent/permissions/hookPermission";
-import { emitRendererEvent } from "../host/agent/ipc/agentHostProxy";
+import { requestHookPermission } from "../host/permissions/hookPermission";
+import { emitRendererEvent } from "../host/ipc/agentHostProxy";
 import { wrapIpcHandler } from "./wrap";
 import { optionalFiniteNumber, optionalString, recordValue, stringValue } from "./validation";
 

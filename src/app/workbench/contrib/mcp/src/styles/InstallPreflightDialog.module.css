@@ -145,7 +145,7 @@
 
 .confirm {
   border-color: transparent;
-  background: var(--wb-accent, #00c29a);
+  background: var(--wb-accent);
   color: var(--wb-accent-fg, #ffffff);
   font-weight: 600;
 }

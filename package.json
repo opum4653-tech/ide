@@ -17,7 +17,7 @@
         "preview": "node ./node_modules/electron-vite/bin/electron-vite.js preview",
         "start": "pnpm run build && node ./node_modules/electron/cli.js .",
         "test": "node ./node_modules/vitest/vitest.mjs run",
-        "eval": "node ./node_modules/vitest/vitest.mjs run src/app/code/electronMain/host/agent/tools/tests/evalHarness.test.ts",
+        "eval": "node ./node_modules/vitest/vitest.mjs run packages/agents/tools/test/evalHarness.test.ts",
         "managedAgents:check": "node --experimental-strip-types scripts/managedAgentsCheck.ts",
         "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.preload.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.worker.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.renderer.json --noEmit",
         "lint": "pnpm run typecheck",

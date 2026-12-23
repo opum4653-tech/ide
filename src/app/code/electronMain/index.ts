@@ -50,7 +50,7 @@ import { installAutoUpdater, type AutoUpdaterHandle } from "./window/autoUpdater
 import { agentHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs } from "@app/storage";
 import { slotManager } from "./agentSlot/slotManager";
 
-let agentHost: typeof import("./host/agent/mainAgent/agentHost").agentHost | null = null;
+let agentHost: typeof import("../../../../packages/agents/main/src/agentHost").agentHost | null = null;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
@@ -282,15 +282,15 @@ async function bootBackgroundServices(): Promise<void> {
     if (shouldUseAgentWorkerProcess()) {
       const workerClient = getAgentWorkerClient();
       const workerProxy = createWorkerAgentHostProxy(workerClient);
-      agentHost = workerProxy as unknown as typeof import("./host/agent/mainAgent/agentHost").agentHost;
+      agentHost = workerProxy as unknown as typeof import("../../../../packages/agents/main/src/agentHost").agentHost;
       bindAgentHost(agentHost);
       bindRendererEventEmitterFn(((cb: (channel: string, payload: unknown) => void) =>
-        workerClient.setRendererEmitter(cb)) as unknown as typeof import("./host/agent/mainAgent/agentHost").bindRendererEventEmitter);
+        workerClient.setRendererEmitter(cb)) as unknown as typeof import("../../../../packages/agents/main/src/agentHost").bindRendererEventEmitter);
       void workerClient.ensureStarted().catch((err) => {
         console.error("[app] failed to start agent worker process:", err);
       });
     } else {
-      const mod = await import("./host/agent/mainAgent/agentHost");
+      const mod = await import("../../../../packages/agents/main/src/agentHost");
       agentHost = mod.agentHost;
       bindAgentHost(agentHost);
       bindRendererEventEmitterFn(mod.bindRendererEventEmitter);

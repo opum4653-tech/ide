@@ -248,7 +248,7 @@
 
 .cn-token-doclink {
   display: inline-flex; align-items: center; gap: 5px;
-  margin: 0 0 16px; font-size: var(--wb-font-size-base); color: var(--wb-brand, #00c29a);
+  margin: 0 0 16px; font-size: var(--wb-font-size-base); color: var(--wb-brand);
   text-decoration: none; cursor: pointer;
 }
 .cn-token-doclink:hover { text-decoration: underline; }
@@ -314,7 +314,7 @@
 }
 [data-theme="dark"] .cn-modal-code { background: rgba(255,255,255,0.04); }
 
-.sk-card-star { color: var(--wb-brand, #00c29a); margin-right: 4px; vertical-align: middle; }
+.sk-card-star { color: var(--wb-brand); margin-right: 4px; vertical-align: middle; }
 
 .sk-detail-overlay {
   position: fixed; inset: 0; z-index: 1000;
@@ -422,7 +422,7 @@
   stroke-width: 2;
 }
 .context-usage__ring-progress {
-  stroke: var(--wb-accent, #00c29a);
+  stroke: var(--wb-accent);
   stroke-width: 2;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.3s ease;
@@ -462,7 +462,7 @@
 .context-usage__bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--wb-accent, #00c29a);
+  background: var(--wb-accent);
   transition: width 0.2s ease;
 }
 .context-usage__rows {

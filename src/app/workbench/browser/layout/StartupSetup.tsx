@@ -52,11 +52,10 @@ export function StartupSetup({
   return (
     <main className={`startup-welcome ${styles.setup}`} data-testid="startup-onboarding-setup">
       <div className={`startup-welcome__inner ${styles.setupInner}`}>
-        <StartupBrandHeader />
-
         <div className={`wb-spring-in ${styles.setupStageBody}`}>
         <div className={`startup-welcome__grid ${styles.setupGrid}`}>
           <section className={`settings-section startup-welcome__col ${styles.policySection}`} data-testid="startup-setup-policies">
+            <StartupBrandHeader />
             <h2 className="settings-section__title">
               {localize("startup.onboarding.policyHeading", "Workspace & Security Policy")}
             </h2>

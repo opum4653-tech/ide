@@ -356,7 +356,9 @@ export function GlobalContextMenu() {
           align="start"
           side="bottom"
           sideOffset={0}
+          avoidCollisions
           collisionPadding={8}
+          sticky="always"
           aria-label={menu.mode === "editable" ? "Editor actions" : "Context actions"}
           aria-labelledby={undefined}
           onMouseDown={(e) => e.preventDefault()}

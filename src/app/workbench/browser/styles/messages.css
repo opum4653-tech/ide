@@ -92,7 +92,7 @@
   color: var(--wb-text-strong, #1a1a2e);
 }
 .chat-rail__menu-item:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--wb-brand, #00c29a) 50%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--wb-brand) 50%, transparent);
   outline-offset: -2px;
 }
 
@@ -127,7 +127,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--wb-brand, #00c29a);
+  background: var(--wb-brand);
   animation: wb-pulse 1.2s ease-in-out infinite;
 }
 .chatview__extension-working-tools {
@@ -344,7 +344,7 @@
   max-width: 100%;
   padding-bottom: 8px;
 
-  border-bottom: 1px solid color-mix(in srgb, var(--wb-brand, #00c29a) 18%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--wb-brand) 18%, transparent);
   transition:
     color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
     border-bottom-color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
@@ -354,7 +354,7 @@
   border-bottom-color: var(--wb-border-default);
 }
 .chatview__title:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--wb-brand, #00c29a) 60%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--wb-brand) 60%, transparent);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -755,13 +755,13 @@
   transform: scale(0.94);
 }
 .chatview__tool-btn--active {
-  color: var(--wb-brand, #00c29a);
+  color: var(--wb-brand);
   background: transparent;
   border: 0;
 }
 .chatview__tool-btn:focus-visible {
   outline: none;
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 14%, transparent);
+  background: color-mix(in srgb, var(--wb-brand) 14%, transparent);
   color: var(--wb-text-strong);
 }
 
@@ -929,7 +929,7 @@
   transition: background var(--wb-motion-duration-fast, 120ms) var(--wb-ease-standard, ease-out);
 }
 .msg-wrap--find-current {
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 12%, transparent);
+  background: color-mix(in srgb, var(--wb-brand) 12%, transparent);
   transition: background var(--wb-motion-duration-fast, 120ms) var(--wb-ease-standard, ease-out);
 }
 
@@ -1018,7 +1018,7 @@
   padding: 10px 16px;
   background: var(--wb-bg-secondary);
   color: var(--wb-text-strong);
-  border-radius: 20px;
+  border-radius: var(--wb-radius-lg, 8px);
   font-size: var(--wb-chat-font-size, 15px);
   line-height: var(--wb-chat-line-height, 1.68);
   font-weight: 400;
@@ -1170,10 +1170,10 @@
   border: 1px solid var(--wb-border-default);
 }
 .msg__action-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 90%, var(--wb-palette-black-100));
+  background: color-mix(in srgb, var(--wb-brand) 90%, var(--wb-palette-black-100));
 }
 .msg__action-btn--primary:disabled {
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 40%, transparent);
+  background: color-mix(in srgb, var(--wb-brand) 40%, transparent);
   border-color: transparent;
   color: color-mix(in srgb, var(--wb-text-strong) 50%, transparent);
   cursor: not-allowed;
@@ -1187,7 +1187,7 @@
   width: 100%;
   max-width: 100%;
   min-height: 40px;
-  border-radius: 20px;
+  border-radius: var(--wb-radius-lg, 8px);
   border: none;
   background: var(--wb-card-bg);
   color: var(--wb-text-strong);
@@ -1234,26 +1234,7 @@
   transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 .msg--user:hover .msg__user-rewind,
-.msg--user:focus-within .msg__user-stop {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  margin-right: 6px;
-  border: 1px solid var(--wb-border-default);
-  border-radius: 999px;
-  background: var(--wb-bg-primary);
-  color: var(--wb-text-strong);
-  cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-.msg__user-stop:hover {
-  background: var(--wb-icon-btn-hover-bg);
-  color: var(--wb-text-strong);
-}
-.msg__user-rewind {
+.msg--user:focus-within .msg__user-rewind {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1277,7 +1258,7 @@
   min-height: 36px;
   padding: 9px 16px;
   border: none;
-  border-radius: 20px;
+  border-radius: var(--wb-radius-lg, 8px);
   background: transparent;
   color: var(--wb-text-strong);
   box-shadow: none;
@@ -1541,7 +1522,7 @@ button.diff__path {
   border-color: var(--wb-border-default);
 }
 .rewind-bar__btn:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--wb-brand-primary, #00c29a) 65%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--wb-brand-primary) 65%, transparent);
   outline-offset: 1px;
 }
 .rewind-bar__btn:active {
@@ -1649,7 +1630,7 @@ button.diff__path {
   height: 11px;
   border-radius: 50%;
   border: 1px solid var(--wb-border-default);
-  background: var(--wb-brand-primary, #00c29a);
+  background: var(--wb-brand-primary);
 }
 .rewind-bar__timeline-time {
   font-size: var(--wb-font-size-xs);
@@ -1954,7 +1935,7 @@ button.diff__path {
   animation: streaming-caret-blink 250ms ease-in-out infinite;
 }
 .streaming-caret--reasoning {
-  background: var(--wb-palette-brand-8, #00C29A);
+  background: var(--wb-palette-brand-8);
 }
 @keyframes streaming-caret-blink {
   0%, 100% { opacity: 0; }
@@ -2207,7 +2188,7 @@ button.diff__path {
   color: var(--wb-color-text-medium, #6e6e80);
 }
 .tool-group-summary--running .tool-group-summary__icon {
-  color: var(--wb-brand, #00c29a);
+  color: var(--wb-brand);
 }
 .tool-group-summary__icon--active {
   animation: none;
@@ -2343,12 +2324,12 @@ button.diff__path {
   cursor: not-allowed;
 }
 .msg__approval-hint-action--allow {
-  background: var(--wb-palette-brand-8, #00c29a);
+  background: var(--wb-palette-brand-8);
   border-color: var(--wb-border-default);
   color: var(--wb-button-primary-fg);
 }
 .msg__approval-hint-action--allow:hover:not(:disabled) {
-  background: var(--wb-palette-brand-9, #00a884);
+  background: var(--wb-palette-brand-9);
   border-color: var(--wb-border-default);
 }
 .msg__approval-hint-action--deny {
@@ -2558,7 +2539,7 @@ button.diff__path {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: var(--wb-palette-brand-8, var(--wb-text-strong, #00c29a));
+  background: var(--wb-text-strong);
   opacity: 0.35;
   animation: working-dot-halo 2.5s ease-in-out infinite;
 }
@@ -2566,7 +2547,7 @@ button.diff__path {
   width: 45%;
   height: 45%;
   border-radius: 999px;
-  background: var(--wb-palette-brand-8, var(--wb-text-strong, #00c29a));
+  background: var(--wb-text-strong);
   animation: working-dot-core 2.5s ease-in-out infinite;
 }
 @keyframes working-dot-halo {

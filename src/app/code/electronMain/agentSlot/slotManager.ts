@@ -63,7 +63,7 @@ export class MainAgentSlotManager {
     if (this.builtinRegistered) return;
     this.builtinRegistered = true;
     this.registry.registerProvider(BUILTIN_AGENT_PROVIDER_DESCRIPTOR, async () => {
-      const mod = await import("../host/agent/providers/nativeProvider");
+      const mod = await import("../host/providers/nativeProvider");
       return mod.createNativeAgentProvider();
     });
   }

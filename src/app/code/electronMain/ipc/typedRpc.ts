@@ -11,7 +11,7 @@ import { validateRpcRequestPayload, type ClientRequest } from "@app/plugin-host"
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 import { remoteRequestFromHarnessRequest } from "../harness/harnessRemoteRequest";
 import { describeTypertCatalog } from "../host/presets/typertCatalog";
-import { paginateHistoryEntries as paginateHistory } from "../host/agent/sessions/pagination";
+import { paginateHistoryEntries as paginateHistory } from "../host/sessions/pagination";
 import {
 	addSkill,
 	forkSession,
@@ -24,7 +24,7 @@ import {
 	searchSessions,
 	toggleSkill,
 } from "../host/pi/piResources";
-import { agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { agentHost, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import {
 	dispatchCapabilityCollaboration,
 	dispatchCapabilityCollaborationAdmin,

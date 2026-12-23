@@ -7,7 +7,7 @@ import { realpathSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, dirname, join, relative, resolve, sep } from "node:path";
 import { McpAuthStore, McpRegistry, agentHome, createPlatformSecretStore, pluginsDir } from "@app/storage";
-import { defaultAgentWorkspaceDir } from "../agent/mainAgent/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
 
 export { agentHome, pluginsDir };
 

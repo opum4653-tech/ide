@@ -15,7 +15,7 @@ import {
   resolveActiveOutputStyle,
   setOutputStyle,
 } from "../piResources/outputStyles";
-import { defaultAgentWorkspaceDir } from "../agent/mainAgent/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
 import { resolve } from "node:path";
 
 export interface PiOutputStyleOptions {

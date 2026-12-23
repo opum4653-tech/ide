@@ -10,7 +10,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { performance } from "node:perf_hooks";
 import ignore from "ignore";
-import { getAgentRuntimeConfig } from "../agent/mainAgent/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
 
 const SENSITIVE_FILE_RE = /(?:^|\/)(\.env(?:\.[^/]+)?|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|keystore))$/iu;
 
@@ -94,7 +94,7 @@ export async function workspaceSearch(
   const runtimeCfg = getAgentRuntimeConfig();
   if (runtimeCfg.indexForInstantGrep) {
     try {
-      const { getUnifiedSearchEngine } = await import("../agent/search/searchEngine");
+      const { getUnifiedSearchEngine } = await import("../search/searchEngine");
       const engine = getUnifiedSearchEngine();
       const ws = engine.getOrCreateWorkspace(cwd);
       await ws.pathIndex.ensureBuilt();

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ToolDefinition, ToolExecutionMode } from "@earendil-works/pi-coding-agent";
-import { getSharedResourceLockManager } from "../agent/mainAgent/core/resourceLocks";
+import { getSharedResourceLockManager } from "../../../../../../packages/agents/main/src/core/resourceLocks";
 
 export type TaskSignalLookup = (toolCallId: string) => AbortSignal | undefined;
 export type HarnessToolDefinition = ToolDefinition & {

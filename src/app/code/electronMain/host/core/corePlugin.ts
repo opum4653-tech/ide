@@ -225,7 +225,7 @@ export function collaborationRuntimeBridge(): { mount: (ctx: Context) => () => v
 export async function apply(ctx: Context): Promise<() => void> {
 
   const { mountEmail, EmailProviderRegistry } = await import("@app/capability-email");
-  const { defaultTaskService } = await import("../agent/mainAgent/core/taskService");
+  const { defaultTaskService } = await import("../../../../../../packages/agents/main/src/core/taskService");
 
   ctx.provide("task", defaultTaskService());
   ctx.provide("emailKnowledgeContextValidator", { validate: resources.validateKnowledgeContextCitation });

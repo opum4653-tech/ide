@@ -68,7 +68,7 @@ const ASSISTANT_TEMPLATES = [
     name: "Code Specialist",
     description: "Specialized in software development, architecture, and debugging",
     icon: Code2Icon,
-    color: "#00C29A",
+    color: "var(--wb-text-strong)",
     systemPrompt: "You are a code specialist focused on writing, debugging, and optimizing code. Provide concise, accurate, runnable solutions and explain key design decisions.",
     defaultAvatar: 3,
     defaultTags: ["default", "reasoning"],

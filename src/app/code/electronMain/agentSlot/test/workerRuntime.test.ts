@@ -13,7 +13,7 @@ import {
   type MainToWorkerMessage,
   type WorkerToMainMessage,
 } from "../workerProtocol";
-import { createHostLogger, hostDispatched, hostReceived } from "../../host/agent/mainAgent/agentHostLog";
+import { createHostLogger, hostDispatched, hostReceived } from "../../../../../../packages/agents/main/src/agentHostLog";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

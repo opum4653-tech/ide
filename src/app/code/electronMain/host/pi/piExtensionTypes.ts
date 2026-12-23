@@ -5,7 +5,7 @@
 
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { AppPiExtensionSpec } from "@app/plugin-host";
-import type { NeedsReviewGate } from "../agent/permissions/needsReviewGate";
+import type { NeedsReviewGate } from "../permissions/needsReviewGate";
 import type { ServiceKey, ServiceKeyResolver } from "./piServiceKeys";
 import type { AppTelemetrySink } from "./piTelemetryBridge";
 import type { AdapterToolSpec } from "./piToolBridge";

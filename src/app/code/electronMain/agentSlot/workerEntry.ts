@@ -6,9 +6,9 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { ObservationalMemoryRecord } from "@app/storage";
-import { countTextTokens } from "../host/agent/context/tokenCount";
+import { countTextTokens } from "../host/context/tokenCount";
 import type { BrainOmProgress, BrainSignalKind } from "../../../platform/agent/common/brainTypes";
-import { setActiveEditorContext } from "../host/agent/context/envSnapshot";
+import { setActiveEditorContext } from "../host/context/envSnapshot";
 import {
   isAgentWorkerProcess,
   pushWorkerCasdoorSnapshot,
@@ -158,12 +158,12 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     { restoreFileSnapshots },
     { updateAgentRuntimeConfig },
   ] = await Promise.all([
-    import("../host/agent/mainAgent/agentHostLog"),
-    import("../host/agent/mainAgent/agentHost"),
-    import("../host/agent/brain"),
-    import("../host/agent/brain/modelAdapter"),
-    import("../host/agent/sessions/rewindSnapshot"),
-    import("../host/agent/mainAgent/core/agentRuntimeConfig"),
+    import("../../../../../packages/agents/main/src/agentHostLog"),
+    import("../../../../../packages/agents/main/src/agentHost"),
+    import("../../../../../packages/agents/brain/src"),
+    import("../../../../../packages/agents/brain/src/modelAdapter"),
+    import("../host/sessions/rewindSnapshot"),
+    import("../../../../../packages/agents/main/src/core/agentRuntimeConfig"),
   ]);
 
   if (logsDir) {
@@ -470,7 +470,7 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
       case "cancelBackgroundTask":
         return { cancelled: await brain.backgroundTasks.cancelTask(String(arg.taskId ?? "")) };
       case "triggerDream": {
-        const { runMemoryReflectionConsolidation } = await import("../host/agent/brain/memory/reflectionJob");
+        const { runMemoryReflectionConsolidation } = await import("../../../../../packages/agents/brain/src/memory/reflectionJob");
         const activeSession = agentHost.getSession();
         const cwd = (typeof arg.cwd === "string" && arg.cwd) || (activeSession as { cwd?: string } | undefined)?.cwd || process.cwd();
         return runMemoryReflectionConsolidation({

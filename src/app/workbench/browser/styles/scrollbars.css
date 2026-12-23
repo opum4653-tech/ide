@@ -48,6 +48,68 @@ body,
   background: var(--wb-scrollbar-thumb-active);
 }
 
+/* Keep scrollbars clear of rounded panel corners (border-radius: var(--wb-menu-radius, 12px)). */
+.app__workspace-panel .settings-modal__panel::-webkit-scrollbar-track,
+.app__workspace-panel .chatview__scroll::-webkit-scrollbar-track,
+.app__workspace-panel .home::-webkit-scrollbar-track,
+.app__workspace-panel .startup-welcome::-webkit-scrollbar-track,
+.app__workspace-panel .settings-navigation::-webkit-scrollbar-track,
+.session-review-panel__body::-webkit-scrollbar-track {
+  margin-block: var(--wb-menu-radius, 12px);
+}
+
+.settings-modal__scroll-host {
+  flex: 1 1 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.settings-modal__scroll-host > .settings-modal__scrollable {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.settings-modal__scroll-host .settings-modal__panel {
+  overflow: hidden !important;
+}
+
+.app__workspace-panel .settings-modal__scroll-host > .monaco-scrollable-element > .scrollbar.vertical {
+  right: 4px !important;
+}
+
+.app__workspace-panel .settings-modal__scroll-host > .monaco-scrollable-element > .scrollbar.vertical > .slider {
+  background: transparent !important;
+}
+
+.app__workspace-panel .settings-modal__scroll-host > .monaco-scrollable-element > .scrollbar.vertical > .slider::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--wb-menu-radius, 12px);
+  bottom: var(--wb-menu-radius, 12px);
+  border-radius: 9999px;
+  background: var(--vscode-scrollbarSlider-background);
+}
+
+.app__workspace-panel .settings-modal__scroll-host > .monaco-scrollable-element > .scrollbar.vertical > .slider:hover::before {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+}
+
+.app__workspace-panel .settings-modal__scroll-host > .monaco-scrollable-element > .scrollbar.vertical > .slider.active::before {
+  background: var(--vscode-scrollbarSlider-activeBackground);
+}
+
+.monaco-scrollable-element > .scrollbar > .slider {
+  border-radius: 9999px;
+}
+
 .monaco-scrollable-element {
   --vscode-scrollbar-background: transparent;
   --vscode-scrollbarSlider-background: var(--wb-scrollbar-thumb);

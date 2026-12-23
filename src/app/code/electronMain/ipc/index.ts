@@ -6,19 +6,19 @@
 import { app, ipcMain, type BrowserWindow } from "electron";
 import { join } from "node:path";
 import { hashPluginContent } from "../../../../../packages/runtime/pluginHost/src/pluginSecurity";
-import { piHome } from "../host/agent/mainAgent/core/hostPaths";
+import { piHome } from "../../../../../packages/agents/main/src/core/hostPaths";
 import { registerPiBridgeIpc } from "../host/piBridge";
 import { registerPluginHashIpc } from "../host/plugins/pluginHash";
-import { registerAgentIpc } from "../host/agent/ipc/agent";
+import { registerAgentIpc } from "../host/ipc/agent";
 import {
 	agentHost,
 	agentHostReady,
 	bindAgentHost,
 	bindRendererEventEmitterFn,
 	ensureAgentHostLoaded,
-} from "../host/agent/ipc/agentHostProxy";
-import { registerAgentPathsIpc } from "../host/agent/ipc/agentPaths";
-import { registerAgentsIpc } from "../host/agent/ipc/agents";
+} from "../host/ipc/agentHostProxy";
+import { registerAgentPathsIpc } from "../host/ipc/agentPaths";
+import { registerAgentsIpc } from "../host/ipc/agents";
 import { slotManager } from "../agentSlot/slotManager";
 import { registerAgentSlotIpc } from "./agentSlot";
 import { registerArtifactsIpc } from "./artifacts";
@@ -213,8 +213,8 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		}),
 		Promise.all([
 			import("./editorAi"),
-			import("../host/agent/brain/modelAdapter"),
-			import("../host/agent/brain/observability/sessionMetrics"),
+			import("../../../../../packages/agents/brain/src/modelAdapter"),
+			import("../../../../../packages/agents/brain/src/observability/sessionMetrics"),
 		]).then(([{ registerEditorAiIpcChannel }, { createPiModelInvoker }, { recordSessionUsageSample }]) => {
 			const scopedInvoker = createPiModelInvoker({
 				getModelRuntime: () => (slotManager.hasBuiltinActive() ? agentHost.getModelRuntime() : null),

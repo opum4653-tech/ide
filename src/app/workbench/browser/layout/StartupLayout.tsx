@@ -13,6 +13,7 @@ import { IS_MACOS } from "@app/platform/platform";
 import { localize } from "@app/nls";
 import logoMarkUrl from "@/assets/appLogo.svg";
 import { StartupBrandHeader } from "./StartupBrandHeader";
+import { WorkspacePanel } from "./WorkspacePanel";
 import { RightSidebar } from "./RightSidebar";
 import { SignInSurface } from "./IDELayoutOverlays";
 import type { AppShellRuntime, SettingsSection } from "../app/types";
@@ -242,8 +243,7 @@ export function StartupLayout({
       <div className="app__body startup-layout__body">
         <div className="app__workspace-content">
           <div className="app__workspace-column">
-            <div className="app__workspace-panel">
-            <div className="app__workspace-main">
+            <WorkspacePanel>
               {enteringCwd ? (
                 <main className="startup-loading" role="status" aria-live="polite">
                   <img
@@ -417,8 +417,7 @@ export function StartupLayout({
                   </div>
                 </main>
               )}
-              </div>
-            </div>
+            </WorkspacePanel>
           </div>
           {!onboardingStage ? (
             <RightSidebar

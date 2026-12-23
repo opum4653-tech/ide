@@ -58,7 +58,7 @@
   --app-font-size: 13px;
   --wb-chat-font-size: 15px;
   --wb-chat-line-height: 1.68;
-  --wb-composer-radius: 22px;
+  --wb-composer-radius: var(--wb-radius-lg, 8px);
   --wb-menu-radius: 12px;
   --wb-composer-max-width: 720px;
   --app-chat-card-width: var(--wb-composer-max-width);
@@ -219,7 +219,7 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .composer-suggestion-menu,
 .msg--user .msg__user-card,
 .markdown-body pre,
-.settings-modal,
+.settings-modal:not(.settings-modal--page),
 .models-settings-panel__card,
 .models-settings-panel__empty,
 .settings-section__body,
@@ -244,7 +244,7 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .project-card2,
 .pd-task-item {
   border: var(--wb-card-border);
-  border-radius: var(--wb-menu-radius);
+  border-radius: var(--wb-radius-lg, 8px);
   box-shadow: var(--wb-card-shadow);
 }
 
@@ -254,7 +254,7 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 
 .msg--user .msg__user-card {
   border: none;
-  border-radius: 20px;
+  border-radius: var(--wb-radius-lg, 8px);
   box-shadow: none;
 }
 

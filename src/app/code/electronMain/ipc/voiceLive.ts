@@ -10,7 +10,7 @@ import { readStoredCredential } from "@earendil-works/pi-coding-agent";
 import OpenAI from "openai";
 import { OpenAIRealtimeWS } from "openai/realtime/ws";
 import { agentHome } from "@app/storage";
-import { agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { agentHost, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import { wrapIpcHandler } from "./wrap";
 
 export type LiveVoiceRequestedProvider = "auto" | "gemini" | "openai";

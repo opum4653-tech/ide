@@ -151,8 +151,8 @@
 .home-overview-section__chip {
   padding: 3px 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--wb-brand-primary, #00c29a) 12%, transparent);
-  color: var(--wb-brand-primary, #00c29a);
+  background: color-mix(in srgb, var(--wb-brand-primary) 12%, transparent);
+  color: var(--wb-brand-primary);
   font-size: var(--wb-font-size-xs);
 }
 

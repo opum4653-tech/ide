@@ -16,11 +16,11 @@ import {
   extractTargetPathFromToolRequest,
   getSessionExecutionScope,
 } from "./executionScope";
-import { getAgentRuntimeConfig } from "../agent/mainAgent/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy } from "../agent/mainAgent/core/agentRuntimePolicy";
-import { enforceEnterpriseMcpPolicy } from "../agent/mainAgent/core/billingPolicy";
-import { analyzeShellCommandAst } from "../agent/tools/guard/shellAstGuard";
-import { isToolReadonly } from "../agent/tools/toolSafety";
+import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../../../../../../packages/agents/main/src/core/agentRuntimePolicy";
+import { enforceEnterpriseMcpPolicy } from "../../../../../../packages/agents/main/src/core/billingPolicy";
+import { analyzeShellCommandAst } from "../../../../../../packages/agents/tools/src/guard/security/shellAstGuard";
+import { isToolReadonly } from "../../../../../../packages/agents/tools/src/common/toolSafety";
 import {
   hookRecord,
   type HookRuntimeConfig,

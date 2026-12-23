@@ -8,7 +8,7 @@ import {
   MANAGED_AGENTS_API_KEY_ENV,
   resolveManagedAgentsApiKey,
   verifyManagedAgents,
-} from "../src/app/code/electronMain/host/agent/providers/managedAgents.ts";
+} from "../src/app/code/electronMain/host/providers/managedAgents.ts";
 
 async function main(): Promise<void> {
   if (!resolveManagedAgentsApiKey()) {

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { LRUCache } from "lru-cache";
-import type { AgentHostFacade } from "../host/agent/composition/buildAgentHostFacade";
+import type { AgentHostFacade } from "../host/composition/buildAgentHostFacade";
 import type { AgentWorkerClient } from "./workerClient";
 
 function buildContextProxy(client: AgentWorkerClient) {

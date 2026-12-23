@@ -357,16 +357,6 @@ function MessageItemInner({
               </div>
             </div>
           ) : null}
-          {message.error && (
-            <TurnErrorCard
-              error={message.error}
-              dismissed={isErrorDismissed}
-              onDismiss={() => dismissErrorMessage(currentSessionId, message.id)}
-              onRetry={onContinueError ?? onRetry}
-              onOpenSettings={onOpenSettings}
-              onToast={onToast}
-            />
-          )}
           <MessagePartRegistry
             parts={message.parts}
             messageId={message.id}
@@ -380,6 +370,16 @@ function MessageItemInner({
             onOpenTool={onOpenTool ? handleOpenToolPart : undefined}
             onToast={onToast}
           />
+          {message.error && (
+            <TurnErrorCard
+              error={message.error}
+              dismissed={isErrorDismissed}
+              onDismiss={() => dismissErrorMessage(currentSessionId, message.id)}
+              onRetry={onContinueError ?? onRetry}
+              onOpenSettings={onOpenSettings}
+              onToast={onToast}
+            />
+          )}
           {showFocusLoading && (
             <LoadingRow focusLabel={message.activeFocus} startedAt={message.createdAt} />
           )}

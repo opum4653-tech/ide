@@ -19,6 +19,7 @@ import { WorkspaceEditorPane } from "@app/editor/WorkspaceEditorPane";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 import { MainContent } from "./IDELayoutContent";
 import { IDELayoutOverlays } from "./IDELayoutOverlays";
+import { WorkspacePanel } from "./WorkspacePanel";
 import type { AppShellRuntime, SettingsSection } from "../app/types";
 import type { TourModalHostHandle } from "../app/TourModalHost";
 
@@ -411,28 +412,17 @@ export const IDELayout = memo(function IDELayout({
         </ErrorBoundary>
         <main
           id="main-content"
-          className={
-            "part editor app__main" +
-            (placeholderView === "Settings" ? " app__main--settings" : "") +
-            (!placeholderView ? " app__main--chat" : "")
-          }
+          className="part editor app__main"
         >
           <div className="app__workspace-content">
             <div className="app__workspace-column">
-              <div
-                className={
-                  "app__workspace-panel" +
-                  (placeholderView === "Settings" ? " app__workspace-panel--settings-tab" : "")
-                }
-              >
-                <div className="app__workspace-main">
-                  <MainContent
-                    runtime={runtime}
-                    replayTour={replayTour}
-                    rightSidebarVisible={rightSidebarOpen}
-                  />
-                </div>
-              </div>
+              <WorkspacePanel>
+                <MainContent
+                  runtime={runtime}
+                  replayTour={replayTour}
+                  rightSidebarVisible={rightSidebarOpen}
+                />
+              </WorkspacePanel>
             </div>
             {activeEditorTab && placeholderView !== "Settings" && (
               <Resizable

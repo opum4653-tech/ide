@@ -30,10 +30,10 @@
   height: 22px;
   padding: 0 9px;
   margin-left: 10px;
-  border: 1px solid color-mix(in srgb, var(--wb-brand, #00a884) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wb-brand) 28%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--wb-brand, #00a884) 10%, transparent);
-  color: var(--wb-brand, #00a884);
+  background: color-mix(in srgb, var(--wb-brand) 10%, transparent);
+  color: var(--wb-brand);
   font-size: var(--wb-font-size-xs);
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -100,7 +100,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--wb-brand, #00a884) 80%, #6366f1), color-mix(in srgb, var(--wb-brand, #00a884) 55%, #8b5cf6));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--wb-brand) 80%, #6366f1), color-mix(in srgb, var(--wb-brand) 55%, #8b5cf6));
   color: #fff;
   font-size: var(--wb-font-size-sm);
   font-weight: 700;
@@ -207,8 +207,8 @@
   min-width: 48px;
   padding: 4px 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--wb-brand, #00a884) 10%, transparent);
-  color: var(--wb-brand, #00a884);
+  background: color-mix(in srgb, var(--wb-brand) 10%, transparent);
+  color: var(--wb-brand);
   font-size: var(--wb-font-size-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -250,8 +250,8 @@
 }
 .email-composer__chip:hover {
   border-color: var(--wb-border-default);
-  color: var(--wb-brand, #00a884);
-  background: color-mix(in srgb, var(--wb-brand, #00a884) 8%, transparent);
+  color: var(--wb-brand);
+  background: color-mix(in srgb, var(--wb-brand) 8%, transparent);
 }
 .email-composer__field-close {
   flex: 0 0 auto;
@@ -308,8 +308,8 @@
   color: var(--wb-text-strong);
 }
 .email-composer__tool.is-active {
-  background: color-mix(in srgb, var(--wb-brand, #00a884) 12%, transparent);
-  color: var(--wb-brand, #00a884);
+  background: color-mix(in srgb, var(--wb-brand) 12%, transparent);
+  color: var(--wb-brand);
   border-color: var(--wb-border-default);
 }
 .email-composer__tool:disabled {
@@ -426,7 +426,7 @@
   color: var(--wb-text-medium);
 }
 .email-composer__preview a {
-  color: var(--wb-brand, #00a884);
+  color: var(--wb-brand);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -467,7 +467,7 @@
   gap: 4px;
 }
 .email-composer__meta--accent {
-  color: var(--wb-brand, #00a884);
+  color: var(--wb-brand);
   font-weight: 500;
 }
 .email-composer__meta--muted {
@@ -636,11 +636,11 @@
   color: var(--wb-button-primary-fg);
 }
 .email-composer__btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--wb-brand, #00a884) 88%, #000000);
+  background: color-mix(in srgb, var(--wb-brand) 88%, #000000);
   border-color: var(--wb-border-default);
 }
 .email-composer__btn--primary:disabled {
-  background: color-mix(in srgb, var(--wb-brand, #00a884) 50%, transparent);
+  background: color-mix(in srgb, var(--wb-brand) 50%, transparent);
   border-color: transparent;
 }
 .email-composer-modal .request-modal__head-meta {

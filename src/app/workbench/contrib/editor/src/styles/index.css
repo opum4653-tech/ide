@@ -95,7 +95,7 @@
 }
 
 .ob-editor-content a {
-  color: var(--wb-accent, #00c29a);
+  color: var(--wb-accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -142,7 +142,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  background: var(--wb-accent, #00c29a);
+  background: var(--wb-accent);
 }
 
 .ob-editor-content p.is-editor-empty:first-child::before,
@@ -162,7 +162,7 @@
 }
 
 .ob-editor-content .ob-editor-mention {
-  color: var(--wb-accent, #00c29a);
+  color: var(--wb-accent);
   background: var(--wb-accent-soft, rgba(0, 194, 154, 0.16));
   border-radius: var(--wb-radius-sm, 4px);
   padding: 0 0.25em;

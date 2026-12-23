@@ -7,12 +7,12 @@ import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import {
   detectExternalAgentHandoffs,
   type DetectedAgentHandoff,
-} from "../host/agent/handoff/detector";
+} from "@app/agents/handoff/detector";
 import {
   executeExternalHandoff,
   type ExecuteExternalHandoffRequest,
   type ExecuteExternalHandoffResult,
-} from "../host/agent/handoff/importer";
+} from "@app/agents/handoff/importer";
 import { registerIpcChannel } from "./channelRouter";
 
 let handoffChannelRegistered = false;

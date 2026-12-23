@@ -1,0 +1,7 @@
+{
+  "extends": "../../../../../build/tsconfigPackageBase.json",
+  "include": [
+    "src/**/*",
+    "test/**/*"
+  ]
+}

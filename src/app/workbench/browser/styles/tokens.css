@@ -32,20 +32,20 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-palette-white-80: rgba(255, 255, 255, 0.8);
   --wb-palette-white-90: rgba(255, 255, 255, 0.9);
   --wb-palette-white-100: #FFFFFF;
-  --wb-palette-brand-1: #DFF7F2;
-  --wb-palette-brand-2: #BFF0E6;
-  --wb-palette-brand-3: #9FE8D9;
-  --wb-palette-brand-4: #80E1CD;
-  --wb-palette-brand-5: #60D9C0;
-  --wb-palette-brand-7: #40D1B3;
-  --wb-palette-brand-8: #00C29A;
-  --wb-palette-brand-9: #009273;
-  --wb-palette-brand-10: #00614D;
-  --wb-palette-gray-1: #FAFAFA;
-  --wb-palette-gray-2: #F7F7F7;
-  --wb-palette-gray-3: #F2F2F2;
-  --wb-palette-gray-4: #EBEBEB;
-  --wb-palette-gray-5: #E6E6E6;
+  --wb-palette-brand-1: #F4F5F7;
+  --wb-palette-brand-2: #E9ECEF;
+  --wb-palette-brand-3: #D0D5DC;
+  --wb-palette-brand-4: #B4BBC5;
+  --wb-palette-brand-5: #6E7681;
+  --wb-palette-brand-7: #3B434E;
+  --wb-palette-brand-8: #1F2328;
+  --wb-palette-brand-9: #111318;
+  --wb-palette-brand-10: #000000;
+  --wb-palette-gray-1: #F4F5F7;
+  --wb-palette-gray-2: #EEF0F3;
+  --wb-palette-gray-3: #E9ECEF;
+  --wb-palette-gray-4: #DCE0E5;
+  --wb-palette-gray-5: #C0C6CE;
   --wb-palette-green-1: #E7F8F0;
   --wb-palette-green-2: #C2EFD6;
   --wb-palette-green-3: #A3E7C2;
@@ -137,9 +137,9 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-bg-active: color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent);
   --wb-bg-overlay: var(--wb-palette-black-40);
 
-  --wb-border-default: color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent);
-  --wb-border-soft: rgba(0, 0, 0, 0.08);
-  --wb-border-weak: color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
+  --wb-border-default: #C0C6CE;
+  --wb-border-soft: #CFD4DC;
+  --wb-border-weak: #DCE0E5;
   --wb-border-subtle: var(--wb-palette-gray-3);
   --wb-border-strong: var(--wb-color-border-primary);
   --wb-border-focus: var(--wb-color-border-focus);
@@ -154,9 +154,9 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-error-foreground: var(--wb-status-error);
   --wb-text-inverse: var(--wb-text-white);
   --wb-icon-default: var(--wb-icon-primary);
-  --wb-home-bg-primary: #ffffff;
-  --wb-home-bg-secondary: #fafafa;
-  --wb-quick-action-sub-item-bg: #ebebeb;
+  --wb-home-bg-primary: #E9ECEF;
+  --wb-home-bg-secondary: #F4F5F7;
+  --wb-quick-action-sub-item-bg: #DCE0E5;
   --wb-bg-panel: var(--wb-bg-secondary);
   --wb-bg-input: var(--wb-bg-primary);
   --wb-line-color: var(--wb-border-default);
@@ -199,15 +199,15 @@ body.dark,
   --wb-palette-white-80: rgba(255, 255, 255, 0.8);
   --wb-palette-white-90: rgba(255, 255, 255, 0.9);
   --wb-palette-white-100: #FFFFFF;
-  --wb-palette-brand-1: #0e2520;
-  --wb-palette-brand-2: #163932;
-  --wb-palette-brand-3: #185f51;
-  --wb-palette-brand-4: #168770;
-  --wb-palette-brand-5: #1ca98c;
-  --wb-palette-brand-7: #22cba8;
-  --wb-palette-brand-8: #4cf0ce;
-  --wb-palette-brand-9: #7cf0d8;
-  --wb-palette-brand-10: #a8f5e5;
+  --wb-palette-brand-1: #1C1E22;
+  --wb-palette-brand-2: #25282E;
+  --wb-palette-brand-3: #383C44;
+  --wb-palette-brand-4: #565C66;
+  --wb-palette-brand-5: #8B929E;
+  --wb-palette-brand-7: #C9CFD8;
+  --wb-palette-brand-8: #E6EAF0;
+  --wb-palette-brand-9: #F4F5F7;
+  --wb-palette-brand-10: #FFFFFF;
   --wb-palette-gray-1: #141414;
   --wb-palette-gray-2: #292929;
   --wb-palette-gray-3: #1f1f1f;
@@ -673,7 +673,7 @@ body.dark,
 }
 
 [data-theme="dark"] .app__main {
-  background-color: var(--wb-bg-primary);
+  background-color: transparent;
   color: var(--wb-color-text-primary);
 }
 

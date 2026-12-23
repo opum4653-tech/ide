@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { emitRendererEvent, agentHost, ensureAgentHostLoaded } from "../host/agent/ipc/agentHostProxy";
+import { emitRendererEvent, agentHost, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import {
   configureBackgroundEvents,
   listBackgroundSessions,
@@ -11,7 +11,7 @@ import {
   reconcileBackgroundOnBoot,
   recordBackgroundDetach,
   removeBackgroundSession,
-} from "../host/agent/sessions/backgroundRegistry";
+} from "../host/sessions/backgroundRegistry";
 import { wrapIpcHandler } from "./wrap";
 import { optionalString, recordValue, requiredString } from "./validation";
 

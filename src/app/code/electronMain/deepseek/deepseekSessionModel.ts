@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { DisposableStore, toDisposable, type IDisposable } from "@app/base";
 import { AppService, type Context } from "@app/cordis";
-import { defaultAgentWorkspaceDir } from "../host/agent/mainAgent/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../../../packages/agents/main/src/core/hostPaths";
 import {
 	DEEPSEEK_REPAIR_CUSTOM_TYPE,
 	type AgentHostRuntime,

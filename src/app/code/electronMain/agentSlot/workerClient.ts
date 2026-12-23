@@ -387,7 +387,7 @@ export class AgentWorkerClient {
     }
     try {
       const { getAgentRuntimeConfig, onAgentRuntimeConfigChange } = await import(
-        "../host/agent/mainAgent/core/agentRuntimeConfig"
+        "../../../../../packages/agents/main/src/core/agentRuntimeConfig"
       );
       this.sendRuntimeConfig(getAgentRuntimeConfig());
       this.configUnsubscribe = onAgentRuntimeConfigChange((cfg) => {

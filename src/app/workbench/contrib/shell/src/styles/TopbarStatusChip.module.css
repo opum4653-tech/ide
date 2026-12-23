@@ -80,7 +80,7 @@ button.chip:focus-visible {
 }
 
 .toneWorking .dot {
-  background: var(--wb-accent, #00c29a);
+  background: var(--wb-accent);
 }
 
 .tonePaused .dot {

@@ -157,7 +157,7 @@
         "../packages/runtime/sdk/src/index.ts"
       ],
       "@app/team-team": [
-        "../packages/team/team/src/index.ts"
+        "../packages/agents/main/subagents/team/src/service.ts"
       ],
       "@app/ui-account": [
         "../src/app/workbench/contrib/account/src/controller/index.ts"
@@ -518,13 +518,18 @@
       "@app/plugin-sdk/serializer": ["../packages/runtime/pluginSdk/src/serializer.ts"],
       "@app/plugin-sdk/types": ["../packages/runtime/pluginSdk/src/types.ts"],
       "@app/plugin-sdk/schema": ["../packages/runtime/pluginSdk/src/schema.ts"],
-      "@app/team-team/pi": ["../packages/team/team/src/pi.ts"],
+      "@app/team-team/pi": ["../packages/agents/main/subagents/team/src/pi.ts"],
+      "@app/agents/team": ["../packages/agents/main/subagents/team/src/index.ts"],
+      "@app/agents/team/tools": ["../packages/agents/main/subagents/team/src/teamTools.ts"],
       "@app/base/lifecycle": ["../src/app/base/common/lifecycle.ts"],
       "@app/base/layout": ["../src/app/base/common/layout.ts"],
       "@app/ui-state/project-analysis-store": ["../src/app/workbench/contrib/state/src/controller/projectAnalysisStore.ts"],
       "@app/extensions": ["../packages/extensions/index.ts"],
-      "@app/agent": ["../packages/agent/src/index.ts"],
-      "@app/agent/*": ["../packages/agent/src/*"]
+      "@app/agent": ["../packages/agents/main/src/portable/src/index.ts"],
+      "@app/agent/*": ["../packages/agents/main/src/portable/src/*"],
+      "@app/agents/handoff": ["../packages/agents/main/subagents/handoff/src/index.ts"],
+      "@app/agents/handoff/detector": ["../packages/agents/main/subagents/handoff/src/detector.ts"],
+      "@app/agents/handoff/importer": ["../packages/agents/main/subagents/handoff/src/importer.ts"]
             }
   }
 }

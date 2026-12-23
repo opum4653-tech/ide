@@ -158,8 +158,8 @@
   font-size: var(--wb-font-size-xs);
   font-weight: 500;
   color: var(--wb-text-medium, #6e6e80);
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--wb-brand, #00c29a) 20%, transparent);
+  background: color-mix(in srgb, var(--wb-brand) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wb-brand) 20%, transparent);
   border-radius: 999px;
   white-space: nowrap;
   user-select: none;
@@ -199,9 +199,9 @@
   padding: 2px 8px;
   font-size: var(--wb-font-size-xs);
   font-weight: 500;
-  color: var(--wb-accent, #00c29a);
-  background: color-mix(in srgb, var(--wb-accent, #00c29a) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--wb-accent, #00c29a) 25%, transparent);
+  color: var(--wb-accent);
+  background: color-mix(in srgb, var(--wb-accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wb-accent) 25%, transparent);
   border-radius: 999px;
   white-space: nowrap;
   max-width: 160px;
@@ -238,11 +238,11 @@
 .status-indicator--builtin {
   padding: 2px 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--wb-brand, #00c29a) 8%, transparent);
-  color: color-mix(in srgb, var(--wb-brand, #00c29a) 80%, var(--wb-text-strong));
+  background: color-mix(in srgb, var(--wb-brand) 8%, transparent);
+  color: color-mix(in srgb, var(--wb-brand) 80%, var(--wb-text-strong));
 }
 .status-indicator--builtin .status-indicator__state {
-  background: var(--wb-brand, #00c29a);
+  background: var(--wb-brand);
 }
 .status-indicator__provider,
 .status-indicator__model,
@@ -294,7 +294,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  accent-color: var(--wb-brand-primary, #00c29a);
+  accent-color: var(--wb-brand-primary);
 }
 
 [data-app-drag] {
@@ -326,7 +326,7 @@
   app-region: drag;
 }
 .titlebar--minimal {
-  background: var(--wb-bg-primary);
+  background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
 }
 .app--macos .titlebar {
   padding: 0 12px 0 max(78px, env(titlebar-area-x, 78px));
