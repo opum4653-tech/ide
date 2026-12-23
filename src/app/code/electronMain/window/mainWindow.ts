@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
@@ -30,10 +30,15 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
 
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
-  const initialOverlayColor = isMac ? "#00000000" : "#1A1C20";
+  const initialOverlayColor = isMac ? "#00000000" : "#0D0E10";
   const initialSymbolColor = isMac ? "#ffffff" : "#cccccc";
   const savedState = readWindowState();
-  const win = new BrowserWindow({
+  // Match Microsoft VS Code's defaultBrowserWindowOptions (windows.ts):
+  // - frame: false on Windows/Linux alongside titleBarStyle: "hidden" + titleBarOverlay
+  // - experimentalDarkMode: true so DWM paints a dark frame immediately
+  // - show: !isMaximized (maximize + show synchronously BEFORE loadFile via applyState pattern)
+  // - v8CacheOptions: "bypassHeatCheck" for fast renderer startup
+  const windowOptions: BrowserWindowConstructorOptions & { experimentalDarkMode?: boolean } = {
     ...(savedState.x !== undefined && savedState.y !== undefined
       ? { x: savedState.x, y: savedState.y }
       : {}),
@@ -45,27 +50,43 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     icon: appIconPath,
     backgroundColor: "#0D0E10",
     titleBarStyle: "hidden",
+    ...(isMac ? {} : { frame: false }),
     titleBarOverlay: {
       color: initialOverlayColor,
       symbolColor: initialSymbolColor,
       height: 32,
     },
-    show: false,
+    show: !savedState.isMaximized,
+    experimentalDarkMode: true,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
       webviewTag: false,
+      disableHtmlFullscreenWindowResize: true,
+      v8CacheOptions: "bypassHeatCheck",
     },
-  });
+  };
+  const win = new BrowserWindow(windowOptions);
 
   setScaledTitleBarOverlay(win, initialOverlayColor, initialSymbolColor);
   const zoomController = createZoomController(win.webContents, () => {
     setScaledTitleBarOverlay(win);
   });
 
+  // Match Microsoft VS Code's applyState() (windowImpl.ts):
+  // Maximize and show BEFORE loadFile() so Chromium allocates its first surface
+  // at the full maximized size instead of resizing a smaller buffer mid-frame.
   let shown = false;
+  if (savedState.isMaximized) {
+    win.maximize();
+    win.show();
+    shown = true;
+  } else {
+    shown = win.isVisible();
+  }
+
   let loadFailureShown = false;
   const showFailurePage = (title: string, message: string) => {
     if (loadFailureShown || win.isDestroyed()) return;
@@ -92,8 +113,6 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     win.show();
   };
 
-  // Keep the window hidden until Chromium commits its first frame (`ready-to-show`)
-  // so maximizing on Windows never exposes an unpainted or un-resized compositor buffer.
   win.webContents.once("dom-ready", () => {
     perfTraceMark("window-dom-ready");
   });
