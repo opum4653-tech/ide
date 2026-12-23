@@ -30,9 +30,9 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
 
   perfTraceMark("window-create", { phase: "before-construct" });
   const isMac = process.platform === "darwin";
-  const isDark = nativeTheme.shouldUseDarkColors;
-  const initialOverlayColor = isMac ? "#00000000" : isDark ? "#1f1f1f" : "#ffffff";
-  const initialSymbolColor = isMac ? "#ffffff" : isDark ? "#cccccc" : "#3b3b3b";
+  const isDark = true; // Default startup shell to dark theme to eliminate white flash.
+  const initialOverlayColor = isMac ? "#00000000" : "#1A1C20";
+  const initialSymbolColor = isMac ? "#ffffff" : "#cccccc";
   const savedState = readWindowState();
   const win = new BrowserWindow({
     ...(savedState.x !== undefined && savedState.y !== undefined
@@ -44,7 +44,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     minHeight: 440,
     title: APP_BRAND_NAME,
     icon: appIconPath,
-    backgroundColor: isDark ? "#1f1f1f" : "#ffffff",
+    backgroundColor: "#0D0E10",
     titleBarStyle: "hidden",
     titleBarOverlay: {
       color: initialOverlayColor,
