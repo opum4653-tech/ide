@@ -5,6 +5,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, readFileSync } from "node:fs";
+import * as nodeModule from "node:module";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { appRoot } from "./bootstrapImport";
@@ -75,6 +76,16 @@ export function resolveNLSConfiguration(locale = "en"): INLSConfiguration {
 }
 
 export function bootstrapNode(processName = "node"): INLSConfiguration {
+  // Enable Node.js official V8 bytecode compile cache (Node 22+/Electron 44)
+  // to skip repeated JS parse/compile overhead on subsequent launches.
+  const enableCache = (nodeModule as { enableCompileCache?: () => unknown }).enableCompileCache;
+  if (typeof enableCache === "function") {
+    try {
+      enableCache();
+    } catch {
+      // ignore if read-only filesystem or unsupported runtime
+    }
+  }
   configurePortable();
   const nlsConfig = resolveNLSConfiguration(process.env.APP_LOCALE ?? "en");
   setNLSMessages({}, nlsConfig.resolvedLanguage);

@@ -93,6 +93,12 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     win.show();
   };
 
+  // Show the window as soon as the dark splash DOM is ready (VS Code perceived-instant boot),
+  // without blocking on the full renderer bundle finish.
+  win.webContents.once("dom-ready", () => {
+    perfTraceMark("window-dom-ready");
+    showWindow();
+  });
   win.once("ready-to-show", () => {
     perfTraceMark("window-ready");
     showWindow();
