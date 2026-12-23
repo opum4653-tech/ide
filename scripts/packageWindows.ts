@@ -105,7 +105,7 @@ function verifyRuntimePayload(pkg: RootPackageJson): void {
 
 // Only prune strictly non-runtime directories (NEVER prune "doc" or "docs": packages like `yaml` ship JS in dist/doc/).
 const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "example", "examples", ".github"]);
-const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown", ".flow", ".tsbuildinfo"];
+const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown", ".flow", ".tsbuildinfo", ".pdb", ".obj", ".tlog"];
 
 function pruneNodeModules(root: string): number {
   let removed = 0;
@@ -131,6 +131,17 @@ function pruneNodeModules(root: string): number {
   };
   const nm = join(root, "node_modules");
   if (existsSync(nm)) walk(nm, false);
+  // Drop non-x64 Windows prebuilds from node-pty (saves ~28 MB).
+  const ptyPrebuilds = join(nm, "node-pty", "prebuilds");
+  if (existsSync(ptyPrebuilds)) {
+    for (const archDir of ["darwin-arm64", "darwin-x64", "win32-arm64", "linux-x64", "linux-arm64"]) {
+      const target = join(ptyPrebuilds, archDir);
+      if (existsSync(target)) {
+        rmSync(target, { recursive: true, force: true });
+        removed += 1;
+      }
+    }
+  }
   return removed;
 }
 
