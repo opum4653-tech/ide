@@ -127,15 +127,19 @@ if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_
     </SkeletonTheme>
   );
 
-  // Keep the themed splash screen visible until React mounts and at least 2s total have elapsed.
+  // Keep the themed splash visible for at least 2 full seconds after the first painted frame
+  // so it never vanishes before `ready-to-show` reveals the window.
   const splash = document.getElementById("app-splash");
   if (splash) {
-    const remainingMs = Math.max(0, 2000 - Math.round(performance.now()));
-    window.setTimeout(() => {
-      splash.classList.add("app-splash--hide");
-      window.setTimeout(() => {
-        splash.remove();
-      }, 300);
-    }, remainingMs);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          splash.classList.add("app-splash--hide");
+          window.setTimeout(() => {
+            splash.remove();
+          }, 320);
+        }, 2000);
+      });
+    });
   }
 }
