@@ -154,7 +154,7 @@ export async function workspaceSearch(
 async function listFilesWithRipgrep(cwd: string, timeoutMs: number, ignoreSymlinks = false): Promise<string[] | undefined> {
   let bundledPath: string;
   try {
-    bundledPath = (await import("@vscode/ripgrep")).rgPath;
+    bundledPath = (await import("@vscode/ripgrep")).rgPath.replace(/\.asar([\\/])/i, ".asar.unpacked$1");
   } catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith("Could not find @vscode/ripgrep-")) {
       throw error;

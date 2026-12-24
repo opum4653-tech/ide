@@ -5,7 +5,7 @@
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import ts from "typescript";
 
@@ -117,16 +117,16 @@ function nodeExternalPlugin(): esbuild.Plugin {
 
 function monacoWorkerPlugin(): esbuild.Plugin {
   return {
-    name: "app:monaco-inline-worker",
+    name: "app:monaco-file-worker",
     setup(build) {
       build.onResolve({ filter: /\?worker$/ }, (args) => {
         const cleanPath = args.path.replace(/\?worker$/, "");
         const resolved = requireFromRoot.resolve(cleanPath, {
           paths: [args.resolveDir, repoRoot],
         });
-        return { path: resolved, namespace: "app-inline-worker" };
+        return { path: resolved, namespace: "app-file-worker" };
       });
-      build.onLoad({ filter: /.*/, namespace: "app-inline-worker" }, async (args) => {
+      build.onLoad({ filter: /.*/, namespace: "app-file-worker" }, async (args) => {
         const workerResult = await esbuild.build({
           entryPoints: [args.path],
           bundle: true,
@@ -141,13 +141,15 @@ function monacoWorkerPlugin(): esbuild.Plugin {
           },
         });
         const code = workerResult.outputFiles[0]?.text ?? "";
+        const workerName = basename(args.path);
+        const workersDir = resolve(outDir, "assets/workers");
+        mkdirSync(workersDir, { recursive: true });
+        writeFileSync(resolve(workersDir, workerName), code, "utf8");
         return {
           contents: `
-            const WORKER_CODE = ${JSON.stringify(code)};
-            export default class InlineWorker {
+            export default class FileWorker {
               constructor() {
-                const blob = new Blob([WORKER_CODE], { type: "application/javascript" });
-                return new Worker(URL.createObjectURL(blob));
+                return new Worker(new URL("/assets/workers/${workerName}", document.baseURI).href);
               }
             }
           `,
@@ -189,12 +191,12 @@ function urlAssetPlugin(): esbuild.Plugin {
         return { path: resolved, namespace: "app-url-asset" };
       });
       build.onLoad({ filter: /.*/, namespace: "app-url-asset" }, (args) => {
-        const code = readFileSync(args.path, "utf8");
+        const assetName = basename(args.path);
+        const mediaDir = resolve(outDir, "assets/media");
+        mkdirSync(mediaDir, { recursive: true });
+        writeFileSync(resolve(mediaDir, assetName), readFileSync(args.path));
         return {
-          contents: `
-            const BLOB_URL = URL.createObjectURL(new Blob([${JSON.stringify(code)}], { type: "application/javascript" }));
-            export default BLOB_URL;
-          `,
+          contents: `export default new URL("/assets/media/${assetName}", document.baseURI).href;`,
           loader: "js",
         };
       });
@@ -232,7 +234,7 @@ function buildWorkbenchHtml(): string {
     .replace(/href="\.\/workbench\.css"/g, 'href="./workbench.desktop.main.css"')
     .replace(
       /<script\s+type="module"\s+src="\.\/main\.tsx"\s*><\/script>/g,
-      '<script defer src="./workbench.desktop.main.js"></script>',
+      '<script type="module" src="./workbench.desktop.main.js"></script>',
     );
 }
 
@@ -248,11 +250,13 @@ async function run(): Promise<void> {
   const aliases = loadTsconfigAliases();
   const result = await esbuild.build({
     entryPoints: [entryFile],
-    outfile: resolve(outDir, "workbench.desktop.main.js"),
+    outdir: outDir,
+    entryNames: "workbench.desktop.main",
+    chunkNames: "chunks/[name]-[hash]",
     bundle: true,
     minify: true,
-    splitting: false,
-    format: "iife",
+    splitting: true,
+    format: "esm",
     platform: "browser",
     target: ["es2022"],
     sourcemap: false,
@@ -286,7 +290,7 @@ async function run(): Promise<void> {
 
   writeFileSync(resolve(outDir, "workbench.html"), buildWorkbenchHtml(), "utf8");
   const elapsedMs = Date.now() - startedAt;
-  console.log(`[buildRenderer] Built single-bundle renderer in ${elapsedMs}ms -> ${dirname(resolve(outDir, "workbench.html"))}`);
+  console.log(`[buildRenderer] Built code-split renderer in ${elapsedMs}ms -> ${dirname(resolve(outDir, "workbench.html"))}`);
 }
 
 void run().catch((err) => {

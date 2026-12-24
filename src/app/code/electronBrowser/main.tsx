@@ -127,8 +127,7 @@ if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_
     </SkeletonTheme>
   );
 
-  // Keep the themed splash visible for at least 2 full seconds after the first painted frame
-  // so it never vanishes before `ready-to-show` reveals the window.
+  // Hide the splash as soon as the first React frame is painted.
   const splash = document.getElementById("app-splash");
   if (splash) {
     window.requestAnimationFrame(() => {
@@ -137,8 +136,8 @@ if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_
           splash.classList.add("app-splash--hide");
           window.setTimeout(() => {
             splash.remove();
-          }, 320);
-        }, 2000);
+          }, 200);
+        }, 150);
       });
     });
   }

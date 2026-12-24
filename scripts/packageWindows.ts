@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createPackageWithOptions } from "@electron/asar";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "..");
@@ -69,6 +70,7 @@ function verifyRuntimePayload(pkg: RootPackageJson): void {
   const requiredFiles = [
     join(stageDir, "Ninsor.exe"),
     join(appDir, "package.json"),
+    join(appDir, "dist", "main", "bootstrap.js"),
     join(appDir, "dist", "main", "index.js"),
     join(appDir, "dist", "main", "worker.js"),
     join(appDir, "dist", "preload", "index.cjs"),
@@ -103,9 +105,30 @@ function verifyRuntimePayload(pkg: RootPackageJson): void {
   log(`Verified ${Object.keys(pkg.dependencies ?? {}).length} direct runtime dependencies and marked-cjk-friendly.`);
 }
 
-// Only prune strictly non-runtime directories (NEVER prune "doc" or "docs": packages like `yaml` ship JS in dist/doc/).
-const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "example", "examples", ".github"]);
+// VS Code .moduleignore-style pruning. Keep `doc/` (yaml ships JS in dist/doc/) but drop `docs/`.
+const PRUNE_DIRS = new Set(["test", "tests", "__tests__", "example", "examples", ".github", "docs"]);
 const PRUNE_EXTS = [".map", ".d.ts", ".d.cts", ".d.mts", ".md", ".markdown", ".flow", ".tsbuildinfo", ".pdb", ".obj", ".tlog"];
+// Tree-sitter grammars used by src/app/code/electronMain/host/context/treeSitterGrammars.ts.
+const KEEP_TREE_SITTER_WASMS = new Set([
+  "tree-sitter-typescript.wasm",
+  "tree-sitter-tsx.wasm",
+  "tree-sitter-javascript.wasm",
+  "tree-sitter-python.wasm",
+  "tree-sitter-php.wasm",
+  "tree-sitter-go.wasm",
+  "tree-sitter-rust.wasm",
+  "tree-sitter-java.wasm",
+  "tree-sitter-c_sharp.wasm",
+  "tree-sitter-c.wasm",
+  "tree-sitter-cpp.wasm",
+  "tree-sitter-ruby.wasm",
+  "tree-sitter-kotlin.wasm",
+  "tree-sitter-swift.wasm",
+  "tree-sitter-dart.wasm",
+  "tree-sitter-scala.wasm",
+]);
+const ASAR_UNPACK_GLOB =
+  "{**/node-pty/**,**/@vscode/ripgrep/**,**/@vscode/ripgrep-*/**,**/*.node,**/*.exe,**/*.dll,**/*.wasm}";
 
 function pruneNodeModules(root: string): number {
   let removed = 0;
@@ -121,8 +144,9 @@ function pruneNodeModules(root: string): number {
         walk(full, insideTypescript || entry.name === "typescript");
       } else {
         const lower = entry.name.toLowerCase();
-        if (insideTypescript && lower.endsWith(".d.ts")) continue;
-        if (PRUNE_EXTS.some((ext) => lower.endsWith(ext))) {
+        const keepTsStdlib = insideTypescript && /^lib.*\.d\.ts$/u.test(lower);
+        if (keepTsStdlib) continue;
+        if (lower.endsWith(".ts") || PRUNE_EXTS.some((ext) => lower.endsWith(ext))) {
           rmSync(full, { force: true });
           removed += 1;
         }
@@ -131,6 +155,15 @@ function pruneNodeModules(root: string): number {
   };
   const nm = join(root, "node_modules");
   if (existsSync(nm)) walk(nm, false);
+  const tsOut = join(nm, "tree-sitter-wasms", "out");
+  if (existsSync(tsOut)) {
+    for (const name of readdirSync(tsOut)) {
+      if (name.endsWith(".wasm") && !KEEP_TREE_SITTER_WASMS.has(name)) {
+        rmSync(join(tsOut, name), { force: true });
+        removed += 1;
+      }
+    }
+  }
   // Drop non-x64 Windows prebuilds from node-pty (saves ~28 MB).
   const ptyPrebuilds = join(nm, "node-pty", "prebuilds");
   if (existsSync(ptyPrebuilds)) {
@@ -143,6 +176,19 @@ function pruneNodeModules(root: string): number {
     }
   }
   return removed;
+}
+
+async function packNodeModulesAsar(root: string): Promise<void> {
+  const nm = join(root, "node_modules");
+  const archive = join(root, "node_modules.asar");
+  rmSync(archive, { force: true });
+  rmSync(`${archive}.unpacked`, { recursive: true, force: true });
+  await createPackageWithOptions(nm, archive, { unpack: ASAR_UNPACK_GLOB, dot: true });
+  rmSync(nm, { recursive: true, force: true });
+  if (!existsSync(archive)) {
+    throw new Error(`Missing node_modules.asar after packing: ${archive}`);
+  }
+  log("Packed node_modules into node_modules.asar (native binaries and wasm unpacked)");
 }
 
 async function main(): Promise<void> {
@@ -266,7 +312,7 @@ async function main(): Promise<void> {
     name: rootPkg.name,
     version: rootPkg.version,
     description: rootPkg.description,
-    main: rootPkg.main,
+    main: "./dist/main/bootstrap.js",
     type: rootPkg.type,
     productName: "Ninsor",
     dependencies: rootPkg.dependencies,
@@ -279,10 +325,11 @@ async function main(): Promise<void> {
     copyNativeBinaries(repoRoot, appDir, nativePkg);
   }
 
-  // 6. Verify payload integrity and prune non-runtime junk before Inno Setup.
+  // 6. Verify payload integrity, prune non-runtime junk, then pack node_modules like VS Code.
   verifyRuntimePayload(rootPkg);
   const pruned = pruneNodeModules(appDir);
   log(`Pruned ${pruned} non-runtime files/dirs from resources/app/node_modules`);
+  await packNodeModulesAsar(appDir);
   log(`Flat payload ready at ${stageDir}`);
 
   if (dirOnly) {

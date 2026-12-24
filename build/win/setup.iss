@@ -3,7 +3,7 @@
 ; Mirrors Microsoft VS Code's Windows installer convention:
 ;   - Per-user install under {localappdata}\Programs\Ninsor (no admin prompt)
 ;   - Flat resources\app\ payload (no app.asar)
-;   - LZMA2 solid compression
+;   - LZMA solid compression (same as VS Code)
 ;   - Optional Desktop & Start Menu shortcuts + casdoor:// protocol handler
 ; ============================================================================
 
@@ -33,8 +33,8 @@ OutputBaseFilename=Ninsor-{#AppVersion}-setup
 SetupIconFile=..\icon.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName}
-Compression=lzma2/fast
-SolidCompression=no
+Compression=lzma
+SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 RestartApplications=no

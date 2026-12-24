@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { resolve } from "node:path";
 import * as esbuild from "esbuild";
@@ -142,7 +142,7 @@ async function buildPreload(): Promise<void> {
 
 async function buildWorker(): Promise<void> {
   mkdirSync(mainOutDir, { recursive: true });
-  const outPath = resolve(mainOutDir, "worker.js");
+  const outPath = resolve(mainOutDir, "workerCore.js");
   await esbuild.build({
     entryPoints: [resolve(repoRoot, "src/worker.ts")],
     outfile: outPath,
@@ -169,7 +169,34 @@ async function buildWorker(): Promise<void> {
       `[buildMain] worker.js contains forbidden static electron import(s):\n${staticElectronImports.join("\n")}`,
     );
   }
-  console.log(`[buildMain] Built dist/main/worker.js (${code.length} bytes, 0 electron imports)`);
+  writeFileSync(
+    resolve(mainOutDir, "worker.js"),
+    'import { registerAsarSupport } from "./asarSupport.js";\nregisterAsarSupport();\nawait import("./workerCore.js");\n',
+    "utf8",
+  );
+  console.log(`[buildMain] Built dist/main/worker.js (${code.length} bytes core, 0 electron imports)`);
+}
+
+async function buildAsarSupport(): Promise<void> {
+  mkdirSync(mainOutDir, { recursive: true });
+  await esbuild.build({
+    entryPoints: [resolve(repoRoot, "src/asarSupport.ts")],
+    outfile: resolve(mainOutDir, "asarSupport.js"),
+    bundle: true,
+    platform: "node",
+    target: "node22",
+    format: "esm",
+    tsconfig: tsconfigPath,
+    sourcemap: false,
+    minify: false,
+    external: ["node:*", ...builtinModules],
+    logLevel: "warning",
+  });
+  writeFileSync(
+    resolve(mainOutDir, "bootstrap.js"),
+    'import { registerAsarSupport } from "./asarSupport.js";\nregisterAsarSupport();\nawait import("./index.js");\n',
+    "utf8",
+  );
 }
 
 async function main(): Promise<void> {
@@ -184,6 +211,7 @@ async function main(): Promise<void> {
     await buildMain();
     await buildPreload();
     await buildWorker();
+    await buildAsarSupport();
   }
 }
 

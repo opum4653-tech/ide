@@ -14,12 +14,15 @@ EventEmitter.defaultMaxListeners = 64;
 process.setMaxListeners(64);
 
 import { app, BrowserWindow, dialog, Menu, safeStorage, shell } from "electron";
+import { registerRendererProtocol, registerRendererScheme, rendererUrl } from "./window/rendererProtocol";
 import { installMainPlatformHandlers } from "./agentSlot/workerBridge";
 import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "./agentSlot/workerClient";
 import { createWorkerAgentHostProxy } from "./agentSlot/workerAgentProxy";
 
 // Prevent Chromium Windows AppContainer/sandbox STATUS_BREAKPOINT (-2147483645)
 // crashes on unsigned per-user Windows 10/11 installs and AMD/Intel GPU drivers.
+registerRendererScheme();
+
 if (process.platform === "win32") {
   app.commandLine.appendSwitch("no-sandbox");
   app.commandLine.appendSwitch("disable-gpu-sandbox");
@@ -205,10 +208,16 @@ casdoorController = initCasdoorSecurity({
   },
 });
 
+let rendererProtocolReady = false;
 function createMainWindow(): BrowserWindow {
+  if (!rendererProtocolReady && existsSync(rendererIndex)) {
+    registerRendererProtocol(rendererIndex);
+    rendererProtocolReady = true;
+  }
   const win = buildMainWindow({
     preloadPath,
     rendererIndex,
+    rendererUrl: rendererUrl(),
     perfTraceMark,
     notifyBridgeUnavailable,
   });

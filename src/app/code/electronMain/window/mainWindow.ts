@@ -7,6 +7,7 @@ import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { RENDERER_SCHEME } from "./rendererProtocol";
 import { getWindowThemeColors, readSavedWindowThemeIsDark } from "../../../platform/theme/electronMain/themeMainService";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { getDiagnosticsLogPath, recordDiagnostic } from "../diagnostics/flightRecorder";
@@ -17,12 +18,13 @@ import { readWindowState, trackWindowState } from "./windowState";
 export interface CreateMainWindowOptions {
   preloadPath: string;
   rendererIndex: string;
+  rendererUrl: string;
   perfTraceMark: (label: string, payload?: Record<string, unknown>) => void;
   notifyBridgeUnavailable: (reason: string) => void;
 }
 
 export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
-  const { preloadPath, rendererIndex, perfTraceMark, notifyBridgeUnavailable } = opts;
+  const { preloadPath, rendererIndex, rendererUrl, perfTraceMark, notifyBridgeUnavailable } = opts;
   const appIconPath = app.isPackaged
     ? process.platform === "win32" && existsSync(join(process.resourcesPath, "app-icon.ico"))
       ? join(process.resourcesPath, "app-icon.ico")
@@ -279,7 +281,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     } catch {
       parsed = null;
     }
-    const isOwnDocument = parsed?.protocol === "file:";
+    const isOwnDocument = parsed?.protocol === "file:" || parsed?.protocol === `${RENDERER_SCHEME}:`;
     if (isOwnDocument) return;
     event.preventDefault();
     if (parsed && (parsed.protocol === "http:" || parsed.protocol === "https:")) {
@@ -303,8 +305,8 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   trackWindowState(win, savedState);
 
   if (existsSync(rendererIndex)) {
-    perfTraceMark("window-fire-load", { mode: "file" });
-    void win.loadFile(rendererIndex);
+    perfTraceMark("window-fire-load", { mode: RENDERER_SCHEME });
+    void win.loadURL(rendererUrl);
   } else {
     const message = `Renderer build not found: ${rendererIndex}`;
     console.error(`[app-pi] ${message}`);

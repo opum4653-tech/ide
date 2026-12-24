@@ -53,7 +53,7 @@ export function resolveBundledRipgrepPath(): string | null {
     const mod = req("@vscode/ripgrep") as { rgPath?: string };
     const candidate = mod?.rgPath;
     if (typeof candidate === "string" && candidate.length > 0) {
-      const unpacked = candidate.replace(/app\.asar([\\/])/i, "app.asar.unpacked$1");
+      const unpacked = candidate.replace(/\.asar([\\/])/i, ".asar.unpacked$1");
       if (existsSync(unpacked)) {
         cachedRgPath = unpacked;
         return cachedRgPath;
