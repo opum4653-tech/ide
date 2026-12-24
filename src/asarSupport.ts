@@ -77,27 +77,33 @@ export function registerAsarSupport(): void {
       const cached = cache.get(cacheKey);
       if (cached) return cached;
 
+      let packageJsonPath: string;
       try {
-        const packageJsonPath = resolve(asarRoot, packageNameOf(specifier), "package.json");
-        if (existsSync(packageJsonPath)) {
-          try {
-            const selfRef = nextResolve(specifier, {
-              ...context,
-              parentURL: pathToFileURL(packageJsonPath).href,
-            });
-            cache.set(cacheKey, selfRef);
-            return selfRef;
-          } catch {
-            // Packages without exports cannot self-reference; resolve directly below.
-          }
-        }
-        const resolved = asarRequire.resolve(specifier);
-        const result = { url: pathToFileURL(resolved).href, shortCircuit: true };
-        cache.set(cacheKey, result);
-        return result;
-      } catch (error) {
-        throw defaultError ?? (error instanceof Error ? error : new Error(String(error)));
+        // Locate the archived package independent of its exports conditions.
+        // The leading './' resolves from the archive root without a node_modules walk.
+        packageJsonPath = asarRequire.resolve(`./${packageNameOf(specifier)}/package.json`);
+      } catch {
+        throw defaultError ?? new Error(`Cannot find package '${specifier}' within the application resources`);
       }
+
+      try {
+        // Re-run ESM resolution as a package self-reference to honor exports and import conditions.
+        const selfRef = nextResolve(specifier, {
+          ...context,
+          parentURL: pathToFileURL(packageJsonPath).href,
+        });
+        if (selfRef.url.startsWith("file:") && fileURLToPath(selfRef.url).startsWith(appRoot)) {
+          cache.set(cacheKey, { ...selfRef, shortCircuit: true });
+          return selfRef;
+        }
+      } catch {
+        // Packages without exports do not self-reference; resolve directly below.
+      }
+
+      const resolved = asarRequire.resolve(`./${specifier}`);
+      const result = { url: pathToFileURL(resolved).href, shortCircuit: true };
+      cache.set(cacheKey, result);
+      return result;
     },
   });
 }
