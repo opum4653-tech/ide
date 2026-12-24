@@ -133,7 +133,7 @@
   overflow: hidden;
   isolation: auto;
   contain: none;
-  margin: 6px 8px 8px;
+  margin: 0 8px 8px;
   background: var(--wb-bg-primary);
   border: 1.5px solid var(--wb-border-default);
   border-radius: var(--wb-menu-radius, 12px);
