@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 export interface ComputeActiveAdapterIdsDeps {
   state: AgentHostState;
@@ -12,7 +12,7 @@ export interface ComputeActiveAdapterIdsDeps {
 export function computeActiveAdapterIds(deps: ComputeActiveAdapterIdsDeps): Set<string> {
   const { state } = deps;
   const ids = new Set<string>();
-  for (const entry of state.piExtensionStatuses) {
+  for (const entry of state.ninsorAgentExtensionStatuses) {
     if (entry.mode !== "adapter") continue;
     ids.add(entry.id);
     if (entry.adapter) ids.add(entry.adapter.replace(/^app-/, ""));

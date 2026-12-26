@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CheckCircle2, Circle, Sparkles } from "lucide-react";
-import { Spinner } from "@app/ui-primitives";
+import { Spinner } from "@app/primitives";
 import { useMemo } from "react";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 
 export function RightPlanPanel() {
   const streaming = useSessionStore((s) => s.streaming);

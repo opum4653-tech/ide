@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode } from "react";
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 import type { StatusItem } from "../components/StatusBar";
 export type { SlotMap };
 
@@ -53,7 +53,7 @@ export type { ThemeBoundaryProps } from "../components/ThemeBoundary";
 export { TOPBAR_ACTION_SHORTCUTS } from "./topbarShortcuts";
 export type { TopbarActionShortcut } from "./topbarShortcuts";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "shell.statusbar": {

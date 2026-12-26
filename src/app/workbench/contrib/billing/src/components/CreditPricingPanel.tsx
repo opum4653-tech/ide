@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { Select, Skeleton } from "@app/primitives";
 import { Coins, RefreshCw, Save } from "lucide-react";
 import {
   casdoorListCreditPricing,
@@ -13,7 +13,7 @@ import {
   casdoorUpdateCreditPricing,
   casdoorStatus,
 } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorCreditPricing, CasdoorCreditQuote } from "@app/auth-casdoor";
+import type { CasdoorCreditPricing, CasdoorCreditQuote } from "@app/authCasdoor";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (

@@ -5,8 +5,8 @@
 
 /// <reference path="../../types/monacoScrollableElement.d.ts" />
 
-import { DropdownMenu } from "@app/ui-primitives";
-import { shortModelLabel } from "@app/ui-shared";
+import { DropdownMenu } from "@app/primitives";
+import { shortModelLabel } from "@app/shared";
 import { ChevronDown, ChevronRight, Check, Settings2, Search } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";

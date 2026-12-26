@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { defaultAgentWorkspaceDir } from "../../../../../packages/agents/main/src/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../platform/agent/node/host/core/hostPaths";
 import {
   getStatusLineSnapshot,
   getStatusLineState,

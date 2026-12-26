@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo, useRef, type ReactElement } from "react";
-import { invoke } from "@app/platform/electron-api";
-import { useT } from "@app/ui-locale/client";
+import { invoke } from "@app/platform/electronApi";
+import { useT } from "@app/locale/client";
 
 export interface CanvasSandboxFrameProps {
   kind: "html" | "react" | "svg";

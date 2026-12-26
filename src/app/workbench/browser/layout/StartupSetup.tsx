@@ -11,9 +11,9 @@ import {
   AccordionItem,
   AccordionTrigger,
   Button,
-} from "@app/ui-primitives";
-import { LanguagePicker } from "@app/ui-locale/client";
-import { ThemePicker } from "@app/ui-theme/client";
+} from "@app/primitives";
+import { LanguagePicker } from "@app/locale/client";
+import { ThemePicker } from "@app/theme/client";
 import { localize } from "@app/nls";
 import type { AppShellRuntime } from "../app/types";
 import { StartupBrandHeader } from "./StartupBrandHeader";

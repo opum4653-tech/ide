@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, describe, expect, it } from "vitest";
 import { LspServerRegistry, walkUpProjectRoot } from "../../../lsp/serverManager";
-import { createBrainStorageFromDriver } from "../../../../../../../packages/agents/brain/src/runtimeStore";
+import { createBrainStorageFromDriver } from "../../../../../platform/agent/node/brain/runtimeStore";
 import { CodebaseIndexer, parseCodeFile } from "../codebaseIndexer";
 
 const tempDirs: string[] = [];

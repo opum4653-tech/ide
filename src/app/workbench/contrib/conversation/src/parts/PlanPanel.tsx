@@ -5,15 +5,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
-import { useSessionStore } from "@app/ui-state/session-store";
-import type { PlanEntry, PlanEntryPriority, PlanEntryStatus } from "@app/shared-types";
+import { useSessionStore } from "@app/state/sessionStore";
+import type { PlanEntry, PlanEntryPriority, PlanEntryStatus } from "@app/sharedTypes";
 import {
   reorderPlan,
   addPlanEntry,
   cycleEntryStatus,
-} from "@app/ui-contract/plan-utils";
+} from "@app/contract/planUtils";
 import { ArrowUp, Check, ChevronDown, Clock, ListTodo, Loader2, Plus, Trash2, X } from "lucide-react";
-import { useLocale } from "@app/ui-locale/client";
+import { useLocale } from "@app/locale/client";
 
 const STATUS_LABEL: Record<PlanEntryStatus, string> = {
   pending: "Pending",

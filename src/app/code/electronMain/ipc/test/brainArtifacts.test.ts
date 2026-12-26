@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { brainDir } from "@app/storage";
 import { listBrainArtifacts, readBrainArtifact, saveBrainArtifact } from "../brainArtifacts";
-import { syncBrainTaskMarkdown, writeBrainMarkdown } from "../../../../../../packages/agents/brain/src/workflows/brainFiles";
+import { syncBrainTaskMarkdown, writeBrainMarkdown } from "../../../../platform/agent/node/brain/workflows/brainFiles";
 
 const originalAgentDir = process.env.APP_AGENT_DIR;
 const createdTempDirs: string[] = [];

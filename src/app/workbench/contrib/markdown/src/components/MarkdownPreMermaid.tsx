@@ -6,7 +6,7 @@
 import { memo, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
 import { CodeBlockActions } from "./CodeBlockActions";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import type { MarkdownConfig } from "../controller/types";
 
 type Props = {

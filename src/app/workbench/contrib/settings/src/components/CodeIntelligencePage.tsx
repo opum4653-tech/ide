@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, Modal, Select, Switch } from "@app/ui-primitives";
+import { Button, Modal, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -18,9 +18,9 @@ import {
   workspaceIgnoreWrite,
   type AgentRuntimeConfigPatch,
   type ModelOptionRow,
-} from "@app/ui-contract/pi-client";
-import { setToast } from "@app/ui-state/toast-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/contract/ninsorAgentClient";
+import { setToast } from "@app/state/toastStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 export function CodeIntelligencePage() {
   const config = useAgentRuntimeConfig();

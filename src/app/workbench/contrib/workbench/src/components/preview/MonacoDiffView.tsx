@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type * as Monaco from "monaco-editor";
-import { Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
+import { Tabs, TabsList, TabsTrigger } from "@app/primitives";
 import { MonacoCodePreview } from "./MonacoCodePreview";
 import { configureMonacoWorkers } from "./monacoWorkers";
 

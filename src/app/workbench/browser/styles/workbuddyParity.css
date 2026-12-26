@@ -30,7 +30,7 @@
 }
 .project-template-card {
   background: var(--wb-bg-elevated, var(--wb-bg-primary, #fff));
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 12px;
   padding: 14px;
   display: flex;
@@ -86,7 +86,7 @@
 }
 .expert-card {
   background: var(--wb-bg-elevated, var(--wb-bg-primary, #fff));
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 12px;
   padding: 14px;
   display: flex;

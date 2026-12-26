@@ -8,7 +8,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import lockfile from "proper-lockfile";
 import { z } from "zod";
 import { readStoredCredential } from "@earendil-works/pi-coding-agent";
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import {
   ALLOWED_USER_BYOK_KINDS,
   MAX_USER_BYOK_PROVIDERS,
@@ -87,28 +87,28 @@ interface StoredCredentialRecord {
 }
 
 let hostState: AgentHostState | null = null;
-let hostPiHome: () => string = () => "";
+let hostNinsorHome: () => string = () => "";
 const injectedEnvKeys = new Set<string>();
 
-export function installModelConfig(deps: { state: AgentHostState; piHome: () => string }): void {
+export function installModelConfig(deps: { state: AgentHostState; ninsorAgentHome: () => string }): void {
   if (deps.state) hostState = deps.state;
-  if (deps.piHome) hostPiHome = deps.piHome;
+  if (deps.ninsorAgentHome) hostNinsorHome = deps.ninsorAgentHome;
 }
 
 function modelsFile(): string {
-  return join(hostPiHome(), "models.json");
+  return join(hostNinsorHome(), "models.json");
 }
 
 function authFile(): string {
-  return join(hostPiHome(), "auth.json");
+  return join(hostNinsorHome(), "auth.json");
 }
 
 function metaFile(): string {
-  return join(hostPiHome(), "provider-meta.json");
+  return join(hostNinsorHome(), "provider-meta.json");
 }
 
 async function atomicWrite(file: string, contents: string): Promise<void> {
-  const dir = hostPiHome();
+  const dir = hostNinsorHome();
   await mkdir(dir, { recursive: true, mode: 0o700 });
   try {
     await chmod(dir, 0o700);
@@ -213,6 +213,31 @@ async function writeModelsConfig(config: { providers: Record<string, any>; [key:
   await atomicWrite(modelsFile(), `${JSON.stringify(config, null, 2)}\n`);
   if (hostState?.modelRuntime) {
     await hostState.modelRuntime.refresh({ allowNetwork: false });
+  }
+}
+
+// Pi treats models without `input` as text-only and drops user images.
+// User-configured models get image input by default until the user opts out.
+const DEFAULT_MODEL_INPUT: Array<"text" | "image"> = ["text", "image"];
+
+export async function migrateModelInputCapabilities(): Promise<void> {
+  const config = await readModelsConfig();
+  let changed = false;
+  for (const provider of Object.values(config.providers ?? {})) {
+    if (!provider || typeof provider !== "object" || !Array.isArray(provider.models)) continue;
+    for (const model of provider.models) {
+      if (!model || typeof model !== "object") continue;
+      const input = Array.isArray(model.input)
+        ? model.input.filter((item: unknown) => item === "text" || item === "image")
+        : [];
+      if (input.length === 0) {
+        model.input = [...DEFAULT_MODEL_INPUT];
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    await writeModelsConfig(config);
   }
 }
 
@@ -365,7 +390,7 @@ export async function syncProviderRuntimeAuthAndEnv(): Promise<void> {
   }
 }
 
-function resolvePiApiName(apiBackend?: string, builtinApi?: string): string {
+function resolveNinsorApiName(apiBackend?: string, builtinApi?: string): string {
   switch (apiBackend) {
     case "messages":
       return "anthropic-messages";
@@ -518,7 +543,7 @@ export async function saveProvider(provider: ProviderDraft): Promise<void> {
         ? "openai-responses"
         : isMessagesEndpoint
           ? "anthropic-messages"
-          : resolvePiApiName(provider.apiBackend ?? nextMeta.apiBackend ?? builtinMeta?.apiBackend, current.api);
+          : resolveNinsorApiName(provider.apiBackend ?? nextMeta.apiBackend ?? builtinMeta?.apiBackend, current.api);
     const resolvedAuthScheme = provider.authScheme ?? nextMeta.authScheme ?? builtinMeta?.authScheme;
     const hasConfiguredSecret = await hasStoredSecret(provider.id);
     const updatedModels = existingModels.map((item: any) => {
@@ -605,7 +630,7 @@ export async function saveModel(model: ModelDraft): Promise<void> {
       origin: "user-byok",
       name: builtinMeta?.label ?? model.providerId,
       ...(baseUrl ? { baseUrl } : {}),
-      api: resolvePiApiName(builtinMeta?.apiBackend),
+      api: resolveNinsorApiName(builtinMeta?.apiBackend),
       authHeader: builtinMeta?.authScheme === "bearer",
       models: [],
     };
@@ -617,7 +642,7 @@ export async function saveModel(model: ModelDraft): Promise<void> {
     ? provider.models.find((item: any) => item.id === model.modelId)
     : undefined;
   const reasoning = model.reasoning !== undefined ? Boolean(model.reasoning) : Boolean(previous?.reasoning);
-  const input = model.input ?? previous?.input;
+  const input = model.input ?? previous?.input ?? [...DEFAULT_MODEL_INPUT];
   const cost = model.cost ?? previous?.cost;
   const baseUrl = typeof provider.baseUrl === "string" ? provider.baseUrl : undefined;
   const providerApi = typeof provider.api === "string" ? provider.api : undefined;

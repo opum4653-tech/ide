@@ -13,7 +13,7 @@ import {
 	type BuddyIdentity,
 	type BuddyTaskEnvelope,
 	type CapabilityProvider,
-} from "@app/collaboration-protocol";
+} from "@app/collaborationProtocol";
 import {
 	createTaskProposal,
 	OrganizationCoordinator,
@@ -23,10 +23,10 @@ import {
 	type OrganizationTaskExecutionInput,
 	type OrganizationWorkflowNode,
 	type TaskVerifier,
-} from "@app/collaboration-coordinator";
-import type { DurableRelayOutbox, NetworkMutation, OpenNetworkCoordinator, RelaySyncScheduler, ServiceProposal } from "@app/collaboration-network";
-import type { InboxProjection } from "@app/collaboration-inbox";
-import type { InMemoryRoomStore, RoomScope } from "@app/collaboration-room";
+} from "@app/collaborationCoordinator";
+import type { DurableRelayOutbox, NetworkMutation, OpenNetworkCoordinator, RelaySyncScheduler, ServiceProposal } from "@app/collaborationNetwork";
+import type { InboxProjection } from "@app/collaborationInbox";
+import type { InMemoryRoomStore, RoomScope } from "@app/collaborationRoom";
 import { randomUUID } from "node:crypto";
 import {
 	buildCollaborationManifest,

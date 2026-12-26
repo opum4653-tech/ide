@@ -5,14 +5,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, FileDiff, Maximize2, Minimize2, X } from "lucide-react";
-import { Resizable } from "@app/ui-primitives";
+import { Resizable } from "@app/primitives";
 import { aggregateFileChanges, type FileChange } from "@/lib/files/fileChanges";
-import { useSessionStore, type ChatMessage } from "@app/ui-state/session-store";
+import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
 import {
   findDecisionForFile,
   isFileChangePending,
   useFileReviewStore,
-} from "@app/ui-state/file-review-store";
+} from "@app/state/fileReviewStore";
 import {
   acceptAllFileChanges,
   acceptFileChange,

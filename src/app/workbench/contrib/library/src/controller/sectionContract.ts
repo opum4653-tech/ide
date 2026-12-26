@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ComponentType } from "react";
-import type { AgentEntry } from "@app/shared-types";
+import type { AgentEntry } from "@app/sharedTypes";
 
 export type LibrarySectionIconId =
   | "files"

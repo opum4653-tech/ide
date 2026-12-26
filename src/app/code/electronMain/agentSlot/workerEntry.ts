@@ -154,16 +154,16 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     { createHostLogger },
     { agentHost, state: hostState, bindRendererEventEmitter },
     { getBrainController, getBrainStorage, toGoalView, recordSessionUsageSample },
-    { createPiModelInvoker },
+    { createNinsorModelInvoker },
     { restoreFileSnapshots },
     { updateAgentRuntimeConfig },
   ] = await Promise.all([
-    import("../../../../../packages/agents/main/src/agentHostLog"),
-    import("../../../../../packages/agents/main/src/agentHost"),
-    import("../../../../../packages/agents/brain/src"),
-    import("../../../../../packages/agents/brain/src/modelAdapter"),
+    import("../../../platform/agent/node/host/agentHostLog"),
+    import("../../../platform/agent/node/host/agentHost"),
+    import("../../../platform/agent/node/brain"),
+    import("../../../platform/agent/node/endpoint/modelAdapter"),
     import("../host/sessions/rewindSnapshot"),
-    import("../../../../../packages/agents/main/src/core/agentRuntimeConfig"),
+    import("../../../platform/agent/node/host/core/agentRuntimeConfig"),
   ]);
 
   if (logsDir) {
@@ -174,7 +174,7 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     }
   }
 
-  const scopedInvoker = createPiModelInvoker({
+  const scopedInvoker = createNinsorModelInvoker({
     getModelRuntime: () => agentHost.getModelRuntime(),
     getFallbackModel: () => hostState.model ?? undefined,
   });
@@ -342,8 +342,8 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
       const brain = getBrainController();
       if (!brain) return { ok: true };
       const sid = payload.sessionId ?? agentHost.getSession()?.sessionId ?? "default";
-      const piApi = agentHost.getContext()?.get?.("piExtensionApi");
-      brain.setMode(sid, "build", piApi as never);
+      const ninsorAgentApi = agentHost.getContext()?.get?.("ninsorAgentExtensionApi");
+      brain.setMode(sid, "build", ninsorAgentApi as never);
       const resumed = await brain.planWorkflow
         .resumeLatestForThread(sid, { decision: "approved" })
         .catch(() => null);
@@ -470,7 +470,7 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
       case "cancelBackgroundTask":
         return { cancelled: await brain.backgroundTasks.cancelTask(String(arg.taskId ?? "")) };
       case "triggerDream": {
-        const { runMemoryReflectionConsolidation } = await import("../../../../../packages/agents/brain/src/memory/reflectionJob");
+        const { runMemoryReflectionConsolidation } = await import("../../../platform/agent/node/brain/memory/reflectionJob");
         const activeSession = agentHost.getSession();
         const cwd = (typeof arg.cwd === "string" && arg.cwd) || (activeSession as { cwd?: string } | undefined)?.cwd || process.cwd();
         return runMemoryReflectionConsolidation({

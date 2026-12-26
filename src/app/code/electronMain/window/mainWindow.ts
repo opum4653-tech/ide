@@ -6,7 +6,7 @@
 import { app, BrowserWindow, shell, type BrowserWindowConstructorOptions } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 import { RENDERER_SCHEME } from "./rendererProtocol";
 import { getWindowThemeColors, readSavedWindowThemeIsDark } from "../../../platform/theme/electronMain/themeMainService";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";

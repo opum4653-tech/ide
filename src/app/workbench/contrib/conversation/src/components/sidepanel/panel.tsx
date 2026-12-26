@@ -6,9 +6,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { IS_MACOS } from "@app/platform/platform";
-import type { ChatMessage, ToolCallView } from "@app/ui-state/session-store";
+import type { ChatMessage, ToolCallView } from "@app/state/sessionStore";
 import { ChevronLeft, Maximize2, Minimize2, Pin, PinOff, X } from "lucide-react";
-import { ArtifactTabsBar, ViewSelector, defaultViews } from "@app/ui-workbench";
+import { ArtifactTabsBar, ViewSelector, defaultViews } from "@app/workbench";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import { aggregateFileChanges, type FileChange } from "@/lib/files/fileChanges";
 import { useUnifiedTabs, type WorkspaceView } from "@/lib/ui/useUnifiedTabs";

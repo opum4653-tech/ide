@@ -3,9 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SessionSummary } from "@app/shared-types";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
-import type { ProjectMeta } from "@app/ui-state/projects-store";
+import type { SessionSummary } from "@app/sharedTypes";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
+import type { ProjectMeta } from "@app/state/projectsStore";
 
 export interface SidebarRepoGroup {
   /** Canonical lookup/expand key (actual cwd for folder groups, `__project__:<id>` for folderless projects). */

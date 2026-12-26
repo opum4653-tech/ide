@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LiveVoiceProvider } from "@app/ui-contract/pi-client";
+import type { LiveVoiceProvider } from "@app/contract/ninsorAgentClient";
 import {
   LiveVoiceClient,
   type LiveVoiceSessionStatus,

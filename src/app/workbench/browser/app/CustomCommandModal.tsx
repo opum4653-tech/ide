@@ -5,10 +5,10 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Select } from "@app/ui-primitives";
-import { ModalShell } from "@app/ui-dialogs";
+import { Select } from "@app/primitives";
+import { ModalShell } from "@app/dialogs";
 import { localize } from "@app/nls";
-import { invoke } from "@app/platform/electron-api";
+import { invoke } from "@app/platform/electronApi";
 import { product } from "@app/product";
 
 export function CustomCommandModal({

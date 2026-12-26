@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createParser } from "eventsource-parser";
-import { isReplayableRpcMethod, rpcError, type RpcResult, type RpcMessage, parseRpcMessage, RpcId } from "@app/plugin-host/rpc-contract";
+import { isReplayableRpcMethod, rpcError, type RpcResult, type RpcMessage, parseRpcMessage, RpcId } from "@app/pluginHost/rpcContract";
 
 export type HarnessTransportRequest = {
   rpcId: string;

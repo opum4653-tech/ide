@@ -6,9 +6,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Wallet } from "lucide-react";
 import { localize } from "@app/nls";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { Select, Skeleton } from "@app/primitives";
 import { casdoorGetSelectedCreditWalletCredits, casdoorGetSelectedCreditWalletId, casdoorListSelectedCreditWalletLedger, casdoorListCreditWallets, casdoorSelectCreditWallet, casdoorStatus } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorCreditAccount, CasdoorCreditLedgerEntry, CasdoorCreditWallet } from "@app/auth-casdoor";
+import type { CasdoorCreditAccount, CasdoorCreditLedgerEntry, CasdoorCreditWallet } from "@app/authCasdoor";
 
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message.replace(/^Error:\s*/, "");

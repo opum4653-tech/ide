@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FolderOpen, RefreshCw, Trash2 } from "lucide-react";
-import { Button, Switch } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { Button, Switch } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 import {
   worktreesList,
   worktreesPrune,
@@ -14,9 +14,9 @@ import {
   type AgentRuntimeConfig,
   type AgentRuntimeConfigPatch,
   type ManagedWorktreesSummary,
-} from "@app/ui-contract/pi-client";
-import { setToast } from "@app/ui-state/toast-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/contract/ninsorAgentClient";
+import { setToast } from "@app/state/toastStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 interface AgentsWorktreesCardProps {
   config: AgentRuntimeConfig;

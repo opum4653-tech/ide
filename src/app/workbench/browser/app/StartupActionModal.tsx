@@ -5,8 +5,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
-import { ModalShell } from "@app/ui-dialogs";
-import { parseSshTarget } from "@app/platform/security/command-risk";
+import { ModalShell } from "@app/dialogs";
+import { parseSshTarget } from "@app/platform/security/commandRisk";
 import {
   cloneRepository,
   connectViaSsh,

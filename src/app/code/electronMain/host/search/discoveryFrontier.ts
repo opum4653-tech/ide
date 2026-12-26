@@ -15,8 +15,8 @@ import {
   type FileSemanticState,
   type FileStateInput,
 } from "@app/storage";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { isWithinRoot, resolveRealPath } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { isWithinRoot, resolveRealPath } from "../../../../platform/agent/node/tools/fs/workspace/paths";
 import { enumerateSingleDirectoryRaw } from "./ripgrepAdapter";
 import { inspectDirectoryFsIdentity, normalizePathIdentityKey, resolveCanonicalRootIdentity } from "./rootIdentity";
 

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { openPaths } from "@app/platform/electron-api";
+import { openPaths } from "@app/platform/electronApi";
 import {
   SearchIcon,
   AddIcon,
@@ -13,10 +13,10 @@ import {
   MyFilesIconV2,
   BookIcon,
   RefreshCwIcon,
-} from "@app/ui-primitives/icons";
+} from "@app/primitives/icons";
 import { FileText, FileSpreadsheet, FileImage, FileCode, Film, Music, Globe, File, FolderOpen } from "lucide-react";
-import { formatFileSize, inferFileTypeFromExt, relativeTime, type FileType, type LocalFileItem } from "@app/platform/files/file-utils";
-import { Select, Skeleton, Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
+import { formatFileSize, inferFileTypeFromExt, relativeTime, type FileType, type LocalFileItem } from "@app/platform/files/fileUtils";
+import { Select, Skeleton, Tabs, TabsList, TabsTrigger } from "@app/primitives";
 
 function FileTypeIcon({ type, size = 16 }: { type: FileType; size?: number }) {
   switch (type) {
@@ -234,7 +234,7 @@ function LocalFilesTab({
     if (!dir) return;
     setLoading(true);
     try {
-      const { invoke } = await import("@app/platform/electron-api");
+      const { invoke } = await import("@app/platform/electronApi");
       const entries: Array<{
         name: string;
         path: string;

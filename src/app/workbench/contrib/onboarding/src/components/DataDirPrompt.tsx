@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/ui-primitives";
+import { Modal } from "@app/primitives";
 
 import styles from "../styles/DataDirPrompt.module.css";
 

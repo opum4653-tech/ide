@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Composer } from "@app/ui-conversation";
+import { Composer } from "@app/conversation";
 import type { LucideIcon } from "lucide-react";
 
 interface HomeComposerProps {

@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { useGlobalConfirmStore } from "@app/ui-state/global-confirm-store";
-import { ConfirmDialog } from "@app/ui-dialogs";
+import { useGlobalConfirmStore } from "@app/state/globalConfirmStore";
+import { ConfirmDialog } from "@app/dialogs";
 
 export function GlobalConfirmHost(): React.ReactElement | null {
   const pending = useGlobalConfirmStore((state) => state.pending);

@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { localize, setNLSMessages } from "@app/nls";
-import { Select } from "@app/ui-primitives";
+import { Select } from "@app/primitives";
 import type { Locale, LocaleDictionary, LocaleService } from "../controller/index";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../controller/index";
 import enUS from "../dictionaries/en-US.json";

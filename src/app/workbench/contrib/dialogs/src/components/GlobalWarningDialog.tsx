@@ -18,8 +18,8 @@ export interface GlobalWarningDialogProps {
 }
 
 /**
- * Global warning/confirmation dialog backed by the official `@app/ui-dialogs`
- * `ConfirmDialog` and `@app/ui-primitives` `Modal` (`@radix-ui/react-dialog`).
+ * Global warning/confirmation dialog backed by the official `@app/dialogs`
+ * `ConfirmDialog` and `@app/primitives` `Modal` (`@radix-ui/react-dialog`).
  */
 export function GlobalWarningDialog(props: GlobalWarningDialogProps) {
   return <ConfirmDialog tone={props.tone ?? "warning"} {...props} />;

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useState } from "react";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 
 export type RevisionHook = {
    

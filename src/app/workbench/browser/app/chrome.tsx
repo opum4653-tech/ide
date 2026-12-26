@@ -5,8 +5,8 @@
 
 import type { ReactNode } from "react";
 import { memo } from "react";
-import { SidebarToggleIcon } from "@app/ui-primitives/icons";
-import { Skeleton } from "@app/ui-primitives";
+import { SidebarToggleIcon } from "@app/primitives/icons";
+import { Skeleton } from "@app/primitives";
 
 export const RoutePending = memo(function RoutePending({
   label = "Loading",

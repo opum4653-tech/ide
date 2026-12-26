@@ -45,9 +45,9 @@ import {
   collaborationRevokeFederatedRoomGrant,
   type CollaborationExecutionHandle,
   type CollaborationSnapshot,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
-export type { CollaborationExecutionHandle, CollaborationSnapshot, CollaborationTaskHandle, CollaborationUpdate } from "@app/ui-contract/pi-client";
+export type { CollaborationExecutionHandle, CollaborationSnapshot, CollaborationTaskHandle, CollaborationUpdate } from "@app/contract/ninsorAgentClient";
 
 export const assistantFacade = {
   snapshot: (): Promise<CollaborationSnapshot> => collaborationSnapshot(),

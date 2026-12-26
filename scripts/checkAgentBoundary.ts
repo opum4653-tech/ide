@@ -9,15 +9,24 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const AGENT_PKG_DIR = join(ROOT, "packages", "agents", "main", "src", "portable");
+const AGENT_ROOT_SRC_DIR = join(ROOT, "src", "app", "platform", "agent");
+const AGENT_PKG_DIR = join(AGENT_ROOT_SRC_DIR, "common", "agent");
 const BOOTSTRAP_DIR = join(ROOT, "src", "app", "code", "electronMain", "bootstrap");
+
+const FORBIDDEN_FULL_EXTENSION_PATTERNS: readonly { label: string; regex: RegExp }[] = [
+  { label: "electron import", regex: /from\s+["']electron["']|require\(["']electron["']\)/ },
+  { label: "react import", regex: /from\s+["']react(?:-dom)?["']/ },
+  { label: "@app/workbench import", regex: /from\s+["']@app\/workbench|src\/app\/workbench/ },
+  { label: "UI package import", regex: /from\s+["']@app\/(?:account|auditCenter|billing|collaboration|contract|conversation|dialogs|experts|files|filesTree|home|layout|library|locale|markdown|mcp|memory|modules|onboarding|primitives|runtime|settings|settingsModels|shared|shell|sidebar|slots|state|theme|workbench)(?:\/|["'])/ },
+  { label: "casdoor module import", regex: /(?:from|import\()\s*["'][^"']*(?:electronMain\/casdoor|@app\/authCasdoor)/ },
+];
 
 const FORBIDDEN_AGENT_CORE_PATTERNS: readonly { label: string; regex: RegExp }[] = [
   { label: "electron import", regex: /from\s+["']electron["']|require\(["']electron["']\)/ },
   { label: "react import", regex: /from\s+["']react(?:-dom)?["']/ },
   { label: "@app/product import", regex: /from\s+["']@app\/product["']/ },
   { label: "@app/workbench import", regex: /from\s+["']@app\/workbench|src\/app\/workbench/ },
-  { label: "UI package import", regex: /from\s+["']@app\/ui-/ },
+  { label: "UI package import", regex: /from\s+["']@app\/(?:account|auditCenter|billing|collaboration|contract|conversation|dialogs|experts|files|filesTree|home|layout|library|locale|markdown|mcp|memory|modules|onboarding|primitives|runtime|settings|settingsModels|shared|shell|sidebar|slots|state|theme|workbench)(?:\/|["'])/ },
   { label: "casdoor import", regex: /casdoor/i },
   { label: "UI rules hardcoded reference", regex: /docs\/uiRules\.md/ },
   { label: "browserAgent hardcoded reference", regex: /\bbrowserAgent\b/ },
@@ -25,15 +34,16 @@ const FORBIDDEN_AGENT_CORE_PATTERNS: readonly { label: string; regex: RegExp }[]
 ];
 
 const STRICT_NAME_PATHS: readonly string[] = [
-  join(ROOT, "packages", "agents", "main", "src", "portable"),
+  join(ROOT, "src", "app", "platform", "agent", "common", "agent"),
+  join(ROOT, "src", "app", "platform", "agent", "node", "agent"),
   join(ROOT, "src", "app", "platform", "agent", "common", "agentSlot.ts"),
   join(ROOT, "src", "app", "platform", "agent", "common", "runtimeConfig.ts"),
   join(ROOT, "src", "app", "code", "electronMain", "agentSlot"),
   join(ROOT, "src", "app", "code", "electronMain", "bootstrap", "recoverableError.ts"),
   join(ROOT, "src", "app", "code", "electronMain", "ipc", "agentSlot.ts"),
   join(ROOT, "src", "app", "code", "electronMain", "host", "providers", "nativeProvider.ts"),
-  join(ROOT, "packages", "agents", "brain", "src", "observability", "turnTelemetry.ts"),
-  join(ROOT, "packages", "agents", "tools", "src", "router", "intent.ts"),
+  join(ROOT, "src", "app", "platform", "agent", "node", "brain", "observability", "turnTelemetry.ts"),
+  join(ROOT, "src", "app", "platform", "agent", "common", "routerIntent.ts"),
   join(ROOT, "src", "app", "workbench", "contrib", "contract", "src", "controller", "agentSlotClient.ts"),
   join(ROOT, "scripts", "checkAgentBoundary.ts"),
 ];
@@ -87,6 +97,21 @@ function walkNames(targetPath: string, errors: string[]): void {
 }
 
 const errors: string[] = [];
+
+const agentRootFiles: string[] = [];
+walkFiles(AGENT_ROOT_SRC_DIR, agentRootFiles);
+for (const file of agentRootFiles) {
+  if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
+  const rel = relative(ROOT, file);
+  const isTest = file.endsWith(".test.ts") || file.endsWith(".test.tsx");
+  if (isTest) continue;
+  const content = readFileSync(file, "utf8");
+  for (const rule of FORBIDDEN_FULL_EXTENSION_PATTERNS) {
+    if (rule.regex.test(content)) {
+      errors.push(`Agent extension boundary violation (${rule.label}) in ${rel}`);
+    }
+  }
+}
 
 // 1. Check packages/agent core cleanliness (skip tests where external mocks are tested intentionally).
 const agentFiles: string[] = [];

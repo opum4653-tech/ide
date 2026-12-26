@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invoke, listen } from "@app/platform/electron-api";
+import { invoke, listen } from "@app/platform/electronApi";
 import type {
   AgentInitOutcome,
   AgentPromptRequest,
@@ -11,7 +11,7 @@ import type {
   AgentProviderDescriptor,
   AgentSlotSnapshot,
   NormalizedAgentEvent,
-} from "@app/platform-agent/common";
+} from "@app/platformAgent/common";
 
 export type {
   AgentInitOutcome,

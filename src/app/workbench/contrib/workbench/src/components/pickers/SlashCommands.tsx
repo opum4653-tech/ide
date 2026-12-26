@@ -7,9 +7,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { Plus } from "lucide-react";
-import { invoke } from "@app/platform/electron-api";
-import { commandsList } from "@app/ui-contract/pi-client";
-import type { SlashCommand } from "@app/shared-types";
+import { invoke } from "@app/platform/electronApi";
+import { commandsList } from "@app/contract/ninsorAgentClient";
+import type { SlashCommand } from "@app/sharedTypes";
 import { pluginCommandLabel, type PluginCommandPayload } from "../../controller/pluginCommands";
 import { useRendererContributions } from "@/lib/runtime/rendererPluginRuntime";
 

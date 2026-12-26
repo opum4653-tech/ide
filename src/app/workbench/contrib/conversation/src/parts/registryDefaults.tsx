@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ComponentType } from "react";
-import type { MessagePart } from "@app/ui-state/session-store";
+import type { MessagePart } from "@app/state/sessionStore";
 import { TextMessagePart } from "./TextMessagePart";
 import { ThoughtMessagePart } from "./ThoughtMessagePart";
 import { FileMessagePart } from "./FileMessagePart";

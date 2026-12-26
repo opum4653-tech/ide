@@ -9,17 +9,17 @@ import * as ReactJsxRuntime from "react/jsx-runtime";
 import * as ReactDom from "react-dom";
 import * as ReactDomClient from "react-dom/client";
 import { Context } from "@app/cordis";
-import { invoke as invokeElectron, listenRpc } from "@app/platform/electron-api";
+import { invoke as invokeElectron, listenRpc } from "@app/platform/electronApi";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import {
   createAppRendererProfile,
   appRendererPluginIndex,
-} from "@app/bundle-base/renderer";
+} from "@app/bundleBase/renderer";
 import {
   composePluginPatches,
   parseCordisPatch,
   patchRowsToApp,
-} from "@app/plugin-host/renderer-patch";
+} from "@app/pluginHost/rendererPatch";
 import {
   RendererEventRegistry,
   RendererContributionRegistry,
@@ -39,7 +39,7 @@ import {
   type RendererAgentEvent,
   type HarnessTransportEvent,
   type HarnessTransport,
-} from "@app/renderer-host";
+} from "@app/rendererHost";
 import * as AppCordis from "@app/cordis";
 import {
   agentListPlugins,
@@ -57,24 +57,24 @@ import {
   agentSessionEventLog,
   agentCurrentModel,
   agentListCommands,
-  piInit,
-  piNewSession,
-  piLoadSession,
-  piListSessions,
-  piListWorkspaces,
-  piSend,
-  piSteer,
-  piFollowUp,
-  piCancel,
-  piSetModel,
-  piSessionInfo,
-  piSessionUsage,
+  ninsorAgentInit,
+  ninsorAgentNewSession,
+  ninsorAgentLoadSession,
+  ninsorAgentListSessions,
+  ninsorAgentListWorkspaces,
+  ninsorAgentSend,
+  ninsorAgentSteer,
+  ninsorAgentFollowUp,
+  ninsorAgentCancel,
+  ninsorAgentSetModel,
+  ninsorAgentSessionInfo,
+  ninsorAgentSessionUsage,
   type AppPluginEvent,
   type AppPluginInventory,
   type AppPluginStatus,
   type AppRemoteContribution,
-} from "@app/ui-contract/pi-client";
-import type { PluginReadinessSnapshot } from "@app/plugin-host";
+} from "@app/contract/ninsorAgentClient";
+import type { PluginReadinessSnapshot } from "@app/pluginHost";
 
 function isTrustedModuleUrl(raw: string): boolean {
   if (!raw || typeof raw !== "string") return false;
@@ -221,19 +221,19 @@ function buildRuntime(): RendererPluginRuntime {
   const agentApi: RendererAgentApi = {
     apiVersion: 1,
     transport,
-    init: (cwd) => piInit(cwd),
-    newSession: (cwd, modelId) => piNewSession(cwd, modelId),
-    loadSession: (sessionId, cwd) => piLoadSession(sessionId, cwd),
-    listSessions: (cwd) => piListSessions(cwd),
-    listWorkspaces: () => piListWorkspaces(),
-    prompt: (sessionId, text) => piSend(sessionId, text),
-    steer: (sessionId, text) => piSteer(sessionId, text),
-    followUp: (sessionId, text) => piFollowUp(sessionId, text),
-    abort: (sessionId) => piCancel(sessionId),
-    setModel: (sessionId, modelId) => piSetModel(sessionId, modelId),
+    init: (cwd) => ninsorAgentInit(cwd),
+    newSession: (cwd, modelId) => ninsorAgentNewSession(cwd, modelId),
+    loadSession: (sessionId, cwd) => ninsorAgentLoadSession(sessionId, cwd),
+    listSessions: (cwd) => ninsorAgentListSessions(cwd),
+    listWorkspaces: () => ninsorAgentListWorkspaces(),
+    prompt: (sessionId, text) => ninsorAgentSend(sessionId, text),
+    steer: (sessionId, text) => ninsorAgentSteer(sessionId, text),
+    followUp: (sessionId, text) => ninsorAgentFollowUp(sessionId, text),
+    abort: (sessionId) => ninsorAgentCancel(sessionId),
+    setModel: (sessionId, modelId) => ninsorAgentSetModel(sessionId, modelId),
     currentModel: () => agentCurrentModel(),
-    sessionInfo: (sessionId) => piSessionInfo(sessionId),
-    sessionUsage: (sessionId) => piSessionUsage(sessionId),
+    sessionInfo: (sessionId) => ninsorAgentSessionInfo(sessionId),
+    sessionUsage: (sessionId) => ninsorAgentSessionUsage(sessionId),
     eventLog: (query) => agentSessionEventLog(query),
     listCommands: () => agentListCommands(),
     listPlugins: () => agentListPlugins(),
@@ -394,10 +394,10 @@ function buildRuntime(): RendererPluginRuntime {
       $mountLocal?: (contribution: ClientRemoteContribution) => () => Promise<void>;
     } | undefined;
     if (!remote?.$mountLocal) return;
-    const piClient = await import("@app/ui-contract/pi-client");
+    const ninsorAgentClient = await import("@app/contract/ninsorAgentClient");
     let listRemoteContributions: (() => Promise<AppRemoteContribution[]>) | undefined;
     try {
-      listRemoteContributions = (piClient as typeof piClient & {
+      listRemoteContributions = (ninsorAgentClient as typeof ninsorAgentClient & {
         agentListRemoteContributions?: () => Promise<AppRemoteContribution[]>;
       }).agentListRemoteContributions;
     } catch {
@@ -998,7 +998,7 @@ export function useRendererSlotEntries(name: string): RendererSlotEntry[] {
 
 export function useMainPluginStatus(): AppPluginStatus[] {
   const inventory = useMainPluginInventory();
-  return [...inventory.entries, ...inventory.piExtensions].map((entry) => ({
+  return [...inventory.entries, ...inventory.ninsorAgentExtensions].map((entry) => ({
     ...entry,
     kind: entry.kind ?? "cordis",
   }));
@@ -1006,14 +1006,14 @@ export function useMainPluginStatus(): AppPluginStatus[] {
 
 export function useMainPluginInventory(refreshKey = 0): AppPluginInventory {
   const runtime = getRendererPluginRuntime();
-  const [snapshot, setSnapshot] = useState<AppPluginInventory>({ entries: [], piExtensions: [], renderers: [], packages: [], providers: [] });
+  const [snapshot, setSnapshot] = useState<AppPluginInventory>({ entries: [], ninsorAgentExtensions: [], renderers: [], packages: [], providers: [] });
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
       try {
         const inventory = typeof agentPluginInventory === "function"
           ? await agentPluginInventory()
-          : { entries: await agentListPlugins(), piExtensions: [], renderers: [], packages: [], providers: [] } as AppPluginInventory;
+          : { entries: await agentListPlugins(), ninsorAgentExtensions: [], renderers: [], packages: [], providers: [] } as AppPluginInventory;
         if (!cancelled) setSnapshot(inventory);
       } catch {
          
@@ -1046,8 +1046,8 @@ export function useMainPluginInventory(refreshKey = 0): AppPluginInventory {
   return snapshot;
 }
 
-export function usePluginSnapshot(refreshKey = 0): import("@app/plugin-host").PluginSnapshot | null {
-  const [snapshot, setSnapshot] = useState<import("@app/plugin-host").PluginSnapshot | null>(null);
+export function usePluginSnapshot(refreshKey = 0): import("@app/pluginHost").PluginSnapshot | null {
+  const [snapshot, setSnapshot] = useState<import("@app/pluginHost").PluginSnapshot | null>(null);
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {

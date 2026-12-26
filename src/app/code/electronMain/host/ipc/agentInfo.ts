@@ -40,7 +40,7 @@ export function registerAgentInfoIpc(deps: AgentHostIpcDeps): void {
     if (args !== undefined) recordValue(args, "internal_reload payload");
     await ensureAgentHost();
     if (args?.kind === "skills" || args?.kind === "mcp_all" || args?.kind === "mcp_project") {
-      await agentHost.reloadPiRuntime(`internal-reload:${args.kind}`);
+      await agentHost.reloadNinsorRuntime(`internal-reload:${args.kind}`);
     }
     return { ok: true, kind: args?.kind ?? "unknown" };
   });

@@ -6,10 +6,10 @@
 import {
   discoverRendererPluginEntries,
   type RendererPluginManifestEntry,
-} from "@app/plugin-host";
-import { appDeepSeekRendererEntries } from "@app/bundle-base";
+} from "@app/pluginHost";
+import { appDeepSeekRendererEntries } from "@app/bundleBase";
 
-import { type AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
 import { artifactPackageJsonByName } from "./paths";
 import { createProfileArtifactResolvers } from "../../workspace/profileArtifactResolution";
 

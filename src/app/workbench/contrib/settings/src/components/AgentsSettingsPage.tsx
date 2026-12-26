@@ -4,14 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-  Select,
-} from "@app/ui-primitives";
+import { ArrowLeft, Search as SearchIcon } from "lucide-react";
+import { Button, Select } from "@app/primitives";
 import { localize } from "@app/nls";
 import {
   agentRuntimeConfigUpdate,
@@ -26,10 +20,10 @@ import {
   type AgentProviderDescriptor,
   type AgentRuntimeConfigPatch,
   type AgentSlotSnapshot,
-} from "@app/ui-contract/pi-client";
-import type { AgentDefaults } from "@app/shared-types";
-import { setToast } from "@app/ui-state/toast-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/contract/ninsorAgentClient";
+import type { AgentDefaults } from "@app/sharedTypes";
+import { setToast } from "@app/state/toastStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import type { AgentsSubTab } from "../controller/settingsNav";
 import { AgentsConversationCard } from "./AgentsConversationCard";
 import { AgentsOutputStyleCard } from "./AgentsOutputStyleCard";
@@ -47,7 +41,8 @@ export function AgentsSettingsPage({
 } = {}) {
   const config = useAgentRuntimeConfig();
   const [subTab, setSubTab] = useState<AgentsSubTab>(initialSubTab);
-  const [showRuntimeDrawer, setShowRuntimeDrawer] = useState(initialSubTab !== "capabilities");
+  const [runtimeOpen, setRuntimeOpen] = useState(false);
+  const [runtimeQuery, setRuntimeQuery] = useState("");
   const [defaults, setDefaults] = useState<AgentDefaults>({
     defaultModel: "",
     defaultPermission: "",
@@ -62,7 +57,6 @@ export function AgentsSettingsPage({
 
   useEffect(() => {
     setSubTab(initialSubTab);
-    if (initialSubTab !== "capabilities") setShowRuntimeDrawer(true);
   }, [initialSubTab]);
 
   useEffect(() => {
@@ -126,6 +120,64 @@ export function AgentsSettingsPage({
     { value: "__none__", label: localize("settings.agents.slotNoneLabel", "Disabled (Standalone Editor / No Agent)") },
   ];
 
+  if (runtimeOpen) {
+    const runtimeTabOptions: Array<{ value: AgentsSubTab; label: string }> = [
+      { value: "capabilities", label: localize("settings.agent.tabCapabilities", "Subagents & Capabilities") },
+      { value: "plugins", label: localize("settings.agent.tabPlugins", "Plugins & Resources") },
+      { value: "audit", label: localize("settings.agent.tabAudit", "Permissions & Audit") },
+      { value: "diagnostics", label: localize("settings.agent.tabDiagnostics", "Diagnostics") },
+    ];
+    return (
+      <div className="settings-section" data-testid="settings-page-agents-runtime">
+        <div className="settings-actions">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            leadingIcon={<ArrowLeft size={14} />}
+            onClick={() => setRuntimeOpen(false)}
+            data-testid="agents-runtime-back"
+          >
+            {localize("settings.agent.runtimeBack", "Back")}
+          </Button>
+        </div>
+        <h2 className="settings-section__title">
+          {localize("settings.agent.runtimeHeading", "Subagents, Permissions, Audit & Diagnostics")}
+        </h2>
+        <div className="settings-search">
+          <SearchIcon size={13} strokeWidth={1.75} className="settings-search__icon" aria-hidden="true" />
+          <input
+            type="text"
+            className="settings-search__input"
+            placeholder={localize("settings.agent.runtimeSearchPlaceholder", "Search subagents, permissions, audit, diagnostics...")}
+            value={runtimeQuery}
+            onChange={(event) => setRuntimeQuery(event.target.value)}
+            aria-label={localize("settings.agent.runtimeSearchAria", "Search runtime details")}
+            data-testid="agents-runtime-search-input"
+          />
+        </div>
+        <div className="settings-group">
+          <div className="settings-group__row">
+            <div className="settings-group__info">
+              <div className="settings-group__title">{localize("settings.agent.runtimeSection", "Section")}</div>
+            </div>
+            <div className="settings-group__control">
+              <Select
+                aria-label={localize("settings.agent.runtimeSectionAria", "Runtime details section")}
+                data-testid="agents-runtime-section-select"
+                className="settings-select"
+                value={subTab}
+                onValueChange={(value) => setSubTab(value as AgentsSubTab)}
+                options={runtimeTabOptions}
+              />
+            </div>
+          </div>
+        </div>
+        <AgentsRuntimeDetails activeTab={subTab} query={runtimeQuery} />
+      </div>
+    );
+  }
+
   return (
     <div className="settings-section" data-testid="settings-page-agents">
       <h2 className="settings-section__title">{localize("settings.agents.heading", "Agents")}</h2>
@@ -181,34 +233,28 @@ export function AgentsSettingsPage({
 
       <h3 className="settings-group-heading">Runtime Governance</h3>
       <div className="settings-group">
-        <Accordion
-          type="single"
-          collapsible
-          value={showRuntimeDrawer ? "runtime" : ""}
-          onValueChange={(v) => setShowRuntimeDrawer(v === "runtime")}
-        >
-          <AccordionItem value="runtime">
-            <div className="settings-group__row">
-              <div className="settings-group__info">
-                <div className="settings-group__title">Subagents, Permissions, Audit & Diagnostics</div>
-                <div className="settings-group__desc">
-                  Inspect built-in subagents, workspace policy rules, audit logs, and runtime diagnostics
-                </div>
-              </div>
-              <div className="settings-group__control">
-                <AccordionTrigger
-                  className="settings-btn"
-                  data-testid="agent-runtime-drawer-toggle"
-                >
-                  {showRuntimeDrawer ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                </AccordionTrigger>
-              </div>
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">Subagents, Permissions, Audit & Diagnostics</div>
+            <div className="settings-group__desc">
+              Inspect built-in subagents, workspace policy rules, audit logs, and runtime diagnostics
             </div>
-            <AccordionContent className="settings-enterprise-body">
-              <AgentsRuntimeDetails activeTab={subTab} />
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
+          </div>
+          <div className="settings-group__control">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                setRuntimeQuery("");
+                setRuntimeOpen(true);
+              }}
+              data-testid="agent-runtime-open"
+            >
+              {localize("settings.agent.runtimeOpen", "Open")}
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );

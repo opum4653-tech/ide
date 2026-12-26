@@ -137,7 +137,7 @@
   min-width: 160px;
   padding: 4px;
   background: var(--wb-bg-elevated);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-md);
 }
 

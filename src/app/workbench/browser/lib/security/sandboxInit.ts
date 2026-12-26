@@ -9,7 +9,7 @@ import {
   getSandboxExecutor,
   DEFAULT_SANDBOX_RULES,
   type SandboxRuntimeLike,
-} from "@app/platform/security/sandbox-guard";
+} from "@app/platform/security/sandboxGuard";
 
 const SANDBOX_PACKAGE = "@anthropic-ai/sandbox-runtime";
 

@@ -14,7 +14,7 @@
   width: min(520px, 100%);
   padding: 20px;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-xl, 16px);
   color: var(--wb-fg-primary);
 }
@@ -45,7 +45,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 4px 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 999px;
   background: transparent;
   color: var(--wb-fg-secondary);
@@ -134,7 +134,7 @@
 }
 
 .ghost {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: transparent;
   color: var(--wb-fg-secondary);
 }

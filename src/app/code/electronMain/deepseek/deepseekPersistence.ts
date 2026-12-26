@@ -9,9 +9,9 @@ import { DEEPSEEK_REPAIR_CUSTOM_TYPE, type AgentHostRuntime, type DeepSeekRepair
 import {
   DeepSeekHarnessSession,
   DeepSeekSessionPreparation,
-  interruptedPiTurnClosers,
+  interruptedNinsorTurnClosers,
   pendingDeepSeekRepair,
-  projectPiPersistenceEntries,
+  projectNinsorPersistenceEntries,
 } from "./deepseekSessionModel";
 
 export class DeepSeekPersistenceService extends AppService {
@@ -269,9 +269,9 @@ export class DeepSeekPersistenceService extends AppService {
       const entries = snapshot.entries;
       this.validateLogicalEntries(id, entries);
       this.revisions.set(id, entries.length);
-      const events = projectPiPersistenceEntries(entries);
+      const events = projectNinsorPersistenceEntries(entries);
       if (host.getSessionId?.() === id) return { meta: await this.header(id), events };
-      const closers = interruptedPiTurnClosers(projectPiPersistenceEntries(entries));
+      const closers = interruptedNinsorTurnClosers(projectNinsorPersistenceEntries(entries));
       if (closers.length === 0) {
         const pending = pendingDeepSeekRepair(entries);
         if (pending) {
@@ -281,7 +281,7 @@ export class DeepSeekPersistenceService extends AppService {
           });
           const committed = await this.currentSnapshot(id);
           this.revisions.set(id, committed.entries.length);
-          return { meta: await this.header(id), events: projectPiPersistenceEntries(committed.entries) };
+          return { meta: await this.header(id), events: projectNinsorPersistenceEntries(committed.entries) };
         }
         const current = await this.currentSnapshot(id);
         if (current.entries.length !== entries.length || current.sourceRevision !== snapshot.sourceRevision) continue;
@@ -302,7 +302,7 @@ export class DeepSeekPersistenceService extends AppService {
       }
       try {
         const afterBegin = await this.currentSnapshot(id);
-        const remainingClosers = interruptedPiTurnClosers(projectPiPersistenceEntries(afterBegin.entries));
+        const remainingClosers = interruptedNinsorTurnClosers(projectNinsorPersistenceEntries(afterBegin.entries));
         if (remainingClosers.length > 0) {
           await this.append(id, remainingClosers, { expectedRevision: afterBegin.entries.length, expectedSourceRevision: afterBegin.sourceRevision, allowPreparation: true });
         }
@@ -321,7 +321,7 @@ export class DeepSeekPersistenceService extends AppService {
       }
       const repaired = await this.currentSnapshot(id);
       this.revisions.set(id, repaired.entries.length);
-      return { meta: await this.header(id), events: projectPiPersistenceEntries(repaired.entries) };
+      return { meta: await this.header(id), events: projectNinsorPersistenceEntries(repaired.entries) };
     }
   }
 
@@ -332,7 +332,7 @@ export class DeepSeekPersistenceService extends AppService {
     const snapshot = await this.currentSnapshot(id);
     this.validateLogicalEntries(id, snapshot.entries);
     this.revisions.set(id, snapshot.entries.length);
-    return { meta: await this.header(id), events: projectPiPersistenceEntries(snapshot.entries) };
+    return { meta: await this.header(id), events: projectNinsorPersistenceEntries(snapshot.entries) };
   }
 
   async readFrom(id: string, seq = 0): Promise<{ meta: Record<string, unknown>; events: unknown[] }> {
@@ -341,7 +341,7 @@ export class DeepSeekPersistenceService extends AppService {
     const snapshot = await this.currentSnapshot(id);
     this.validateLogicalEntries(id, snapshot.entries);
     this.revisions.set(id, snapshot.entries.length);
-    const events = projectPiPersistenceEntries(snapshot.entries);
+    const events = projectNinsorPersistenceEntries(snapshot.entries);
     return { meta: await this.header(id), events: events.filter((event) => event.seq >= seq) };
   }
 

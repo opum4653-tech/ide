@@ -1,9 +1,0 @@
-{
-  "extends": "../../../../../build/tsconfigPackageBase.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "lib": ["ES2022"],
-    "types": ["node"]
-  },
-  "include": ["src"]
-}

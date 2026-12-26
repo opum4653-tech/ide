@@ -3,4 +3,4 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export const UI_STATE_PACKAGE = "@app/ui-state" as const;
+export const UI_STATE_PACKAGE = "@app/state" as const;

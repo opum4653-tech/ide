@@ -7,10 +7,10 @@ import { useCallback, useEffect, useState } from "react";
 import path from "path-browserify";
 import { AlertTriangle, Check, ChevronDown, Shield, X } from "lucide-react";
 import { localize } from "@app/nls";
-import { DropdownMenu } from "@app/ui-primitives";
-import { checkCommandRisk, type RiskLevel } from "@app/platform/security/command-risk";
-import { usePermissionStore, selectPermissionForSession } from "@app/ui-state/permission-store";
-import { piResolvePermission } from "@app/ui-contract/pi-client";
+import { DropdownMenu } from "@app/primitives";
+import { checkCommandRisk, type RiskLevel } from "@app/platform/security/commandRisk";
+import { usePermissionStore, selectPermissionForSession } from "@app/state/permissionStore";
+import { ninsorAgentResolvePermission } from "@app/contract/ninsorAgentClient";
 
 export function assessPermissionRisk(title: string | undefined, rawInput: unknown): RiskLevel {
   const hint = extractCommandHint(rawInput) ?? "";
@@ -55,7 +55,7 @@ export function PermissionInlineCard({ sessionId }: { sessionId: string | null }
     const id = head.requestId;
     dismiss(id, head.sessionId);
     try {
-      await piResolvePermission(id, { optionId, cancelled });
+      await ninsorAgentResolvePermission(id, { optionId, cancelled });
     } catch (e) {
       console.error("resolve permission failed", e);
     } finally {

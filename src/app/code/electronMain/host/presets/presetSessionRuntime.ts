@@ -5,7 +5,7 @@
 
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Context } from "@app/cordis";
-import { HarnessPluginLoader, type PluginEntryOptions } from "@app/plugin-host";
+import { HarnessPluginLoader, type PluginEntryOptions } from "@app/pluginHost";
 import { pathToFileURL } from "node:url";
 import { RemoteDispatcher } from "../../harness/remoteDispatch";
 
@@ -140,7 +140,7 @@ export class PresetSessionRuntime {
   }
 
   private createLocalAgentPresets(id: string): Record<string, unknown> {
-    const resources = this.options.hostContext.get("piResources") as Record<string, unknown> | undefined;
+    const resources = this.options.hostContext.get("ninsorAgentResources") as Record<string, unknown> | undefined;
     const cwd = this.options.cwd;
     const list = () => typeof resources?.listAgentPresets === "function" ? resources.listAgentPresets(cwd) : [];
     const read = (presetId: string) => typeof resources?.readAgentPreset === "function" ? resources.readAgentPreset(presetId, cwd) : Promise.reject(new Error("agent-presets: resource service unavailable"));

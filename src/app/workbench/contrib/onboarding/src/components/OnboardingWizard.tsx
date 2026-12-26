@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { X } from "lucide-react";
 import { localize } from "@app/nls";
 import { product } from "@app/product";
-import { Modal } from "@app/ui-primitives";
+import { Modal } from "@app/primitives";
 
 import {
   activeOnboardingStep,

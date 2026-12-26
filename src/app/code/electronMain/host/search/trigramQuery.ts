@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { minimatch } from "minimatch";
 
-import { peekBrainStorage } from "../../../../../../packages/agents/brain/src/runtimeStore";
+import { peekBrainStorage } from "../../../../platform/agent/node/brain/runtimeStore";
 import { BinaryBloomFilter } from "./bloomFilter";
 import { searchMemoryCoordinator, type MemoryPressureSnapshot } from "./memoryBudget";
 import { extractMatchCenteredSnippet, isSensitiveOrBinaryRelPath } from "./ripgrepAdapter";

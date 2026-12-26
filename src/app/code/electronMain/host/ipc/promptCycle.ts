@@ -5,16 +5,16 @@
 
 import { ipcMain } from "electron";
 
-import { generateTraceId } from "@app/logging-shared";
+import { generateTraceId } from "@app/loggingShared";
 import { slotManager } from "../../agentSlot/slotManager";
 
 import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../../../../../../packages/agents/main/src/agentHostLog";
+} from "../../../../platform/agent/node/host/agentHostLog";
 import { routeAutoModel } from "../bridges/agentModelRoutingBridge";
-import { enforceEnterpriseModelPolicy } from "../../../../../../packages/agents/main/src/core/billingPolicy";
+import { enforceEnterpriseModelPolicy } from "../../../../platform/agent/node/host/core/billingPolicy";
 import {
   assertPolicyModelAllowed,
   optionalString,
@@ -27,6 +27,7 @@ import {
   thinkingLevel,
 } from "../../ipc/validation";
 import { completeBackgroundSession } from "../sessions/backgroundRegistry";
+import { captureMediaParts } from "../../session/mediaLibrary";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 const inflightAbortControllers = new Map<string, AbortController>();
@@ -387,12 +388,13 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const autoMode = payload.autoMode === undefined ? false : requiredBoolean(payload.autoMode, "autoMode");
     const content = promptContent(payload.content, "content");
+    void captureMediaParts(content, "upload", sessionId);
     hostReceived("agent:prompt-content", traceId, sessionId);
     try {
 
       const ctx = agentHost.getContext() as { get?: (k: string) => { promptContent?: (parts: readonly unknown[], mode?: "queue" | "steer", opts?: { sessionId?: string; signal?: AbortSignal }) => Promise<{ itemId?: string }> } | undefined } | undefined;
-      const piSession = ctx?.get?.("piSession");
-      if (!piSession?.promptContent) throw new Error("Pi session prompt is unavailable");
+      const ninsorAgentSession = ctx?.get?.("ninsorAgentSession");
+      if (!ninsorAgentSession?.promptContent) throw new Error("Pi session prompt is unavailable");
       await awaitExtensionsBound(deps);
       if (autoMode) {
         const promptText = content
@@ -406,7 +408,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
       const { controller, release } = beginInflightAbort(key);
       let result: { itemId?: string } | undefined;
       try {
-        result = await piSession.promptContent(content, payload.mode === "steer" ? "steer" : "queue", { sessionId, signal: controller.signal });
+        result = await ninsorAgentSession.promptContent(content, payload.mode === "steer" ? "steer" : "queue", { sessionId, signal: controller.signal });
       } finally {
         release();
       }
@@ -427,10 +429,10 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     hostReceived("agent:set-thinking-level", traceId, sessionId);
     try {
       const ctx = agentHost.getContext() as { get?: (k: string) => { setThinkingLevel?: (l: "off" | "minimal" | "low" | "medium" | "high" | "xhigh", sessionId?: string) => Promise<"off" | "minimal" | "low" | "medium" | "high" | "xhigh"> } | undefined } | undefined;
-      const piSession = ctx?.get?.("piSession");
-      if (!piSession?.setThinkingLevel) throw new Error("Pi session setThinkingLevel is unavailable");
+      const ninsorAgentSession = ctx?.get?.("ninsorAgentSession");
+      if (!ninsorAgentSession?.setThinkingLevel) throw new Error("Pi session setThinkingLevel is unavailable");
 
-      const applied = await piSession.setThinkingLevel(level, sessionId);
+      const applied = await ninsorAgentSession.setThinkingLevel(level, sessionId);
       hostDispatched("agent:set-thinking-level", traceId, sessionId);
       return { ok: true, level: applied };
     } catch (err) {
@@ -497,14 +499,14 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
     try {
       const { agentPermissionBridge } = await import("../bridges/agentPermissionBridge");
       const { emitRendererEvent } = await import("./agentHostProxy");
-      const { getBrainController } = await import("../../../../../../packages/agents/brain/src");
+      const { getBrainController } = await import("../../../../platform/agent/node/brain");
       agentPermissionBridge.writeMode("agent" as never);
       emitRendererEvent("pi://plan-mode", { sessionId, enabled: false });
       const brain = getBrainController();
       if (brain) {
         const sid = sessionId ?? agentHost.getSession()?.sessionId ?? "default";
-        const piApi = agentHost.getContext()?.get?.("piExtensionApi");
-        brain.setMode(sid, "build", piApi as never);
+        const ninsorAgentApi = agentHost.getContext()?.get?.("ninsorAgentExtensionApi");
+        brain.setMode(sid, "build", ninsorAgentApi as never);
         const resumed = await brain.planWorkflow
           .resumeLatestForThread(sid, { decision: "approved" })
           .catch(() => null);
@@ -573,7 +575,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
       }
     }
     try {
-      const { getBrainController } = await import("../../../../../../packages/agents/brain/src");
+      const { getBrainController } = await import("../../../../platform/agent/node/brain");
       const brain = getBrainController();
       if (brain) {
         const sid = sessionId ?? agentHost.getSession()?.sessionId ?? "default";
@@ -612,7 +614,7 @@ export function registerPromptCycleIpc(deps: AgentHostIpcDeps): void {
       hostDispatched("agent:reject-plan", traceId, sessionId);
       return { ok: true };
     }
-    const { getBrainController } = await import("../../../../../../packages/agents/brain/src");
+    const { getBrainController } = await import("../../../../platform/agent/node/brain");
     const brain = getBrainController();
     if (brain) {
       const sid = sessionId ?? agentHost.getSession()?.sessionId ?? "default";

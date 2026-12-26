@@ -5,28 +5,28 @@
 
 import React, { useState } from "react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/ui-primitives";
-import { Markdown } from "@app/ui-markdown/components";
+import { ImagePreviewModal } from "@app/dialogs";
+import { Markdown } from "@app/markdown/components";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
   detectPreviewKind,
   previewKindLabel,
   codeLanguage,
-} from "@app/platform/files/file-kind";
-import type { ZipReader } from "@app/files-kb";
+} from "@app/platform/files/fileKind";
+import type { ZipReader } from "@app/filesKb";
 import {
   extractDocxFromZip,
   extractPptxFromZip,
   extractSheetFromZip,
   readZipFromBase64,
   makeDocZipReader,
-} from "@app/files-kb/renderer";
+} from "@app/filesKb/renderer";
 import { PdfJsPreview } from "./PdfJsPreview";
 import { DocxPreview } from "./DocxPreview";
 import { XlsxPreview } from "./XlsxPreview";
 import { PptxPreview } from "./PptxPreview";
 import { pickOfficePreviewKind } from "../../controller/officePreview";
-import { useSlotComponents } from "@app/ui-runtime/client";
+import { useSlotComponents } from "@app/runtime/client";
 import { UniverEditor } from "./UniverEditor";
 import { docTextToDocumentData, sheetSourceToWorkbookData } from "../../controller/univerBridge";
 import { MonacoCodePreview } from "./MonacoCodePreview";
@@ -92,30 +92,20 @@ export function FilePreview({
   if (kind === "image") {
     return (
       <>
-        <div className="file-preview file-preview--image">
-          <div className="file-preview__head">
-            <span className="file-preview__name">{filename}</span>
-            <span className="file-preview__kind">{previewKindLabel(kind)}</span>
-          </div>
-          <button
-            type="button"
-            className="file-preview__img-trigger"
-            onClick={() => setImageModalOpen(true)}
-            aria-label={`Preview ${filename}`}
-            title={filename}
-          >
-            <img className="file-preview__img" src={content} alt={filename} />
-          </button>
-        </div>
-        <Modal
-          open={imageModalOpen}
-          onClose={() => setImageModalOpen(false)}
-          unstyledBody
-          className="file-preview__modal-dialog"
-          ariaLabel={filename}
+        <button
+          type="button"
+          className="msg-images__card msg-images__card--standalone"
+          onClick={() => setImageModalOpen(true)}
+          aria-label={`Preview ${filename}`}
+          title={filename}
         >
-          <img className="file-preview__modal-img" src={content} alt={filename} />
-        </Modal>
+          <img className="msg-images__img" src={content} alt={filename} />
+        </button>
+        <ImagePreviewModal
+          open={imageModalOpen}
+          items={[{ src: content, name: filename, alt: filename }]}
+          onClose={() => setImageModalOpen(false)}
+        />
       </>
     );
   }

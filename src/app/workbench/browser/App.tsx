@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { SlotProvider } from "@app/ui-runtime/client";
-import { ThemeInitializer } from "@app/ui-theme/client";
+import { SlotProvider } from "@app/runtime/client";
+import { ThemeInitializer } from "@app/theme/client";
 import { AppShell } from "@/app/AppShell";
 import { useSlotComponent } from "@/app/slotBridge";
 import { useAppShellRuntime } from "@/app/useAppShellRuntime";

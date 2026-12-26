@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { KnowledgeBasePanel } from "@app/ui-files";
+import { KnowledgeBasePanel } from "@app/files";
 import {
   LIBRARY_SECTION_IDS,
   defineLibrarySection,

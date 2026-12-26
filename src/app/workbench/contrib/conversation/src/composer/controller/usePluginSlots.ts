@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
-import { RendererSlotView, type PluginCommandPayload } from "@app/ui-workbench";
-import { useSlotPayloads } from "@app/ui-runtime/client";
+import { RendererSlotView, type PluginCommandPayload } from "@app/workbench";
+import { useSlotPayloads } from "@app/runtime/client";
 
 export interface UsePluginSlotsArgs {
   pluginCommandsRef?: unknown;

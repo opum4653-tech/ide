@@ -6,13 +6,13 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { localize } from "@app/nls";
-import { ModalShell } from "@app/ui-dialogs";
-import { Spinner } from "@app/ui-primitives";
+import { ModalShell } from "@app/dialogs";
+import { Spinner } from "@app/primitives";
 import {
   executeExternalHandoff,
   type DetectedExternalHandoff,
   type ExecuteExternalHandoffResult,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 export interface HandoffModalProps {
   handoff: DetectedExternalHandoff | null;

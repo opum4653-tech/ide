@@ -14,12 +14,12 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { DropdownMenu } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { DropdownMenu } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { useSessionStore } from "@app/state/sessionStore";
 import type { GitStatusView } from "./rightSidebarController";
 
 interface CheckpointMeta {

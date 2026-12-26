@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invoke, openOne } from "@app/platform/electron-api";
+import { invoke, openOne } from "@app/platform/electronApi";
 
 export interface CloneRepoRequest {
   repoUrl: string;

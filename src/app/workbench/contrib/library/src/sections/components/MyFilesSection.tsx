@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { MyFilesPanel } from "@app/ui-files";
+import { MyFilesPanel } from "@app/files";
 import { defineLibrarySection, type LibrarySectionProps } from "../../controller/sectionContract";
 import { LIBRARY_SECTION_IDS } from "../../controller/sectionContract";
 

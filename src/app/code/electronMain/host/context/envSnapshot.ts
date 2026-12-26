@@ -9,8 +9,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildWorkspaceRepoMap } from "./repoMap";
 import { getWorkspaceAnalysisStatus } from "../../workspace/projectAnalyzer";
-import { getAgentScratchRoot } from "../../../../../../packages/agents/tools/src/fs/workspace/scratchWorkspace";
-import { formatLiveTerminalStateBlock } from "../../../../../../packages/agents/tools/src/terminal/policy/terminalState";
+import { getAgentScratchRoot } from "../../../../platform/agent/node/tools/fs/workspace/scratchWorkspace";
+import { formatLiveTerminalStateBlock } from "../../../../platform/agent/node/tools/terminal/policy/terminalState";
 
 export interface OpenTabSnapshot {
   path: string;

@@ -5,14 +5,14 @@
 
 import type { MutableRefObject } from "react";
 import debounce from "lodash/debounce";
-import type { SessionUpdate } from "@app/shared-types";
-import { inferErrorCode as inferErrorCodeSafe } from "@app/ui-contract/pi-client";
+import type { SessionUpdate } from "@app/sharedTypes";
+import { inferErrorCode as inferErrorCodeSafe } from "@app/contract/ninsorAgentClient";
 import {
   isSessionTurnCancelled,
   useSessionStore,
   type ToolCallView,
-} from "@app/ui-state/session-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/state/sessionStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 const scheduleArtifactAndTaskRefresh = debounce(() => {
   const store = useSessionStore.getState();
@@ -122,7 +122,7 @@ function applyBackgroundUpdate(
   } else if (bgType === "plan_proposal") {
     const propUpdate = u as { proposal?: unknown };
     if (propUpdate?.proposal && typeof propUpdate.proposal === "object") {
-      const prop = propUpdate.proposal as import("@app/ui-state/session-store").PlanProposal;
+      const prop = propUpdate.proposal as import("@app/state/sessionStore").PlanProposal;
       store.setPlanProposal(prop.sessionId || sid, prop);
     }
   } else if (bgType === "focus_update") {
@@ -138,7 +138,7 @@ function applyBackgroundUpdate(
   } else if (bgType === "critic_result") {
     const criticUpdate = u as {
       sessionId?: string;
-      verdict?: import("@app/platform-agent/common").CriticGateVerdict;
+      verdict?: import("@app/platformAgent/common").CriticGateVerdict;
     };
     if (criticUpdate?.verdict && typeof criticUpdate.verdict === "object") {
       store.attachCriticVerdict(criticUpdate.sessionId || sid, criticUpdate.verdict);
@@ -346,11 +346,11 @@ export function applyStreamBatch(
             let loc = s.toolCallIndex.get(tc.toolCallId);
             if (!loc) {
               for (let mi = s.messages.length - 1; mi >= 0; mi--) {
-                const pi = s.messages[mi].parts.findIndex(
+                const ninsorAgent = s.messages[mi].parts.findIndex(
                   (p) => p.kind === "tool_call" && p.toolCall.toolCallId === tc.toolCallId,
                 );
-                if (pi !== -1) {
-                  loc = { messageIdx: mi, partIdx: pi };
+                if (ninsorAgent !== -1) {
+                  loc = { messageIdx: mi, partIdx: ninsorAgent };
                   break;
                 }
               }
@@ -440,11 +440,11 @@ export function applyStreamBatch(
             let loc = s.toolCallIndex.get(toolCallId);
             if (!loc) {
               for (let mi = s.messages.length - 1; mi >= 0; mi--) {
-                const pi = s.messages[mi].parts.findIndex(
+                const ninsorAgent = s.messages[mi].parts.findIndex(
                   (p) => p.kind === "tool_call" && p.toolCall.toolCallId === toolCallId,
                 );
-                if (pi !== -1) {
-                  loc = { messageIdx: mi, partIdx: pi };
+                if (ninsorAgent !== -1) {
+                  loc = { messageIdx: mi, partIdx: ninsorAgent };
                   break;
                 }
               }
@@ -560,7 +560,7 @@ export function applyStreamBatch(
         case "plan_proposal": {
           const propUpdate = u as { proposal?: unknown };
           if (propUpdate?.proposal && typeof propUpdate.proposal === "object") {
-            const prop = propUpdate.proposal as import("@app/ui-state/session-store").PlanProposal;
+            const prop = propUpdate.proposal as import("@app/state/sessionStore").PlanProposal;
             const targetSid = prop.sessionId || sid || store.sessionId || "";
             if (targetSid) {
               store.setPlanProposal(targetSid, prop);
@@ -608,7 +608,7 @@ export function applyStreamBatch(
         case "critic_result": {
           const criticUpdate = u as {
             sessionId?: string;
-            verdict?: import("@app/platform-agent/common").CriticGateVerdict;
+            verdict?: import("@app/platformAgent/common").CriticGateVerdict;
           };
           if (criticUpdate?.verdict && typeof criticUpdate.verdict === "object") {
             const targetSid = criticUpdate.sessionId || sid || store.sessionId || "";

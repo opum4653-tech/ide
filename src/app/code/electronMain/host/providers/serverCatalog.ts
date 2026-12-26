@@ -23,7 +23,7 @@ function resolveCatalogResources(): typeof casdoorResources {
   const bridge = getWorkerMainBridge();
   return bridge ? (createWorkerCasdoorResourcesAdapter(bridge) as unknown as typeof casdoorResources) : casdoorResources;
 }
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import { inferModelCompatHints, inferModelReasoningCapability } from "../context/modelReasoning";
 import { SERVER_PROVIDER_ID, invalidateProviderCatalogCache } from "./modelPolicy";
 
@@ -64,7 +64,7 @@ interface ServerCatalogRuntimeState {
 }
 
 let hostState: AgentHostState | null = null;
-let hostPiHome: () => string = () => "";
+let hostNinsorHome: () => string = () => "";
 let detachAuthListener: (() => void) | null = null;
 let runtimeStatus: ServerCatalogRuntimeState = {
   status: "unconfigured",
@@ -91,9 +91,9 @@ function resolveCommercialGatewayBaseUrl(
   return resourceApiBase ? `${resourceApiBase}/v1` : undefined;
 }
 
-export function installServerCatalog(deps: { state: AgentHostState; piHome: () => string }): void {
+export function installServerCatalog(deps: { state: AgentHostState; ninsorAgentHome: () => string }): void {
   if (deps.state) hostState = deps.state;
-  if (deps.piHome) hostPiHome = deps.piHome;
+  if (deps.ninsorAgentHome) hostNinsorHome = deps.ninsorAgentHome;
   detachAuthListener?.();
   detachAuthListener = resolveCatalogAuth().onStatusChange((kind) => {
     const runtime = hostState?.modelRuntime ?? null;
@@ -118,7 +118,7 @@ export function installServerCatalog(deps: { state: AgentHostState; piHome: () =
 }
 
 function serverModelsFile(): string {
-  return join(hostPiHome(), "serverModels.json");
+  return join(hostNinsorHome(), "serverModels.json");
 }
 
 function serverCatalogEndpoint(): string | undefined {
@@ -140,7 +140,7 @@ export function getServerCatalogStatus(): ServerCatalogRuntimeState & { endpoint
 }
 
 export async function readCachedServerCatalog(): Promise<ServerCatalogSnapshot | null> {
-  if (!hostPiHome()) return null;
+  if (!hostNinsorHome()) return null;
   try {
     const raw = JSON.parse(await readFile(serverModelsFile(), "utf8")) as Partial<ServerCatalogSnapshot>;
     if (!raw || !Array.isArray(raw.models)) return null;
@@ -158,8 +158,8 @@ export async function readCachedServerCatalog(): Promise<ServerCatalogSnapshot |
 }
 
 async function writeCachedServerCatalog(snapshot: ServerCatalogSnapshot): Promise<void> {
-  if (!hostPiHome()) return;
-  await mkdir(hostPiHome(), { recursive: true, mode: 0o700 });
+  if (!hostNinsorHome()) return;
+  await mkdir(hostNinsorHome(), { recursive: true, mode: 0o700 });
   const target = serverModelsFile();
   const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(temp, `${JSON.stringify(snapshot, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });

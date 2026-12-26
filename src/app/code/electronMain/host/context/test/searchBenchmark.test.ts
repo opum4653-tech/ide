@@ -10,12 +10,12 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { closeStorage, openStorage } from "@app/storage";
 import { afterAll, describe, expect, it } from "vitest";
-import { createBrainStorageFromDriver, setBrainStorageForTests } from "../../../../../../../packages/agents/brain/src/runtimeStore";
+import { createBrainStorageFromDriver, setBrainStorageForTests } from "../../../../../platform/agent/node/brain/runtimeStore";
 import { RepositoryPathIndex } from "../../search/pathIndex";
 import { getUnifiedSearchEngine, resetUnifiedSearchEngineForTests } from "../../search/searchEngine";
 import { ShardedTrigramIndex } from "../../search/trigramIndex";
-import { runSearchSubagentQuery } from "../../../../../../../packages/agents/main/subagents/search/src/query";
-import { searchWorkspaceTsSymbols } from "../../../../../../../packages/agents/tools/src/ast/symbols/symbols";
+import { runSearchSubagentQuery } from "../../../../../platform/agent/node/subagents/search/query";
+import { searchWorkspaceTsSymbols } from "../../../../../platform/agent/node/tools/ast/symbols/symbols";
 import { workspaceSearch } from "../../workspace/workspaceSearch";
 import { CodebaseIndexer } from "../codebaseIndexer";
 

@@ -8,10 +8,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, User, X } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Modal } from "@app/ui-primitives";
-import { listen } from "@app/platform/electron-api";
+import { Button, Modal } from "@app/primitives";
+import { listen } from "@app/platform/electronApi";
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
-import { RendererContributionCard, RendererSlotView } from "@app/ui-workbench";
+import { RendererContributionCard, RendererSlotView } from "@app/workbench";
 import {
   casdoorOpenManagement,
   casdoorWorkbenchSummary,

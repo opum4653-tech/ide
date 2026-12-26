@@ -6,12 +6,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Power, RefreshCw, Save, Shield } from "lucide-react";
 import { localize } from "@app/nls";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { Select, Skeleton } from "@app/primitives";
 import {
   casdoorGetTenantPolicy,
   casdoorUpdateTenantPolicy,
 } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorTenantPolicy, CasdoorTenantPolicyPatch, CasdoorTenantPolicyStatus } from "@app/auth-casdoor";
+import type { CasdoorTenantPolicy, CasdoorTenantPolicyPatch, CasdoorTenantPolicyStatus } from "@app/authCasdoor";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (

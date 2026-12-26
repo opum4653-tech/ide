@@ -27,7 +27,7 @@ function createTestDeps() {
     emitRendererEvent: (channel, payload) => {
       rendererEvents.push({ channel, payload });
     },
-    emitPiSessionEvent: () => {},
+    emitNinsorSessionEvent: () => {},
     eventNamespace: (raw) => `pi/${raw}`,
     canonicalEventNamespace: () => null,
   };

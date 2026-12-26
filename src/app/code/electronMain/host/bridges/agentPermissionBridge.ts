@@ -9,7 +9,7 @@ import {
   type PermissionAction,
   type PermissionMode,
   type PermissionRule,
-} from "@app/auth-permission";
+} from "@app/authPermission";
 
 export async function evaluateViaBridge(
   tool: string,

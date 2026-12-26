@@ -10,6 +10,7 @@ import {
   ArrowRightLeft,
   Bell,
   BellOff,
+  BookOpen,
   Check,
   ChevronRight,
   Copy,
@@ -28,41 +29,40 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
-  X,
 } from "lucide-react";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { useProjectsStore } from "@app/ui-state/projects-store";
-import { setToast } from "@app/ui-state/toast-store";
+import { useSessionStore } from "@app/state/sessionStore";
+import { useProjectsStore } from "@app/state/projectsStore";
+import { setToast } from "@app/state/toastStore";
 import { IS_MACOS } from "@app/platform/platform";
-import { openOne } from "@app/platform/electron-api";
-import { Spinner } from "@app/ui-primitives";
+import { openOne } from "@app/platform/electronApi";
+import { Spinner } from "@app/primitives";
 import {
-  piCreateWorkspace,
-  piDeleteSession,
-  piDeleteWorkspace,
-  piListSessions,
-  piListWorkspaceRegistry,
-  piListWorkspaces,
-  piNewSession,
-  piRenameSession,
-  piRenameWorkspace,
-  piSetSessionArchived,
-  piSetSessionPinned,
+  ninsorAgentCreateWorkspace,
+  ninsorAgentDeleteSession,
+  ninsorAgentDeleteWorkspace,
+  ninsorAgentListSessions,
+  ninsorAgentListWorkspaceRegistry,
+  ninsorAgentListWorkspaces,
+  ninsorAgentNewSession,
+  ninsorAgentRenameSession,
+  ninsorAgentRenameWorkspace,
+  ninsorAgentSetSessionArchived,
+  ninsorAgentSetSessionPinned,
   sessionFork,
-} from "@app/ui-contract/pi-client";
-import { GlobalWarningDialog } from "@app/ui-dialogs";
-import { DropdownMenu, DropdownMenuDivider, Skeleton } from "@app/ui-primitives";
-import type { SessionStatus, SessionSummary } from "@app/shared-types";
+} from "@app/contract/ninsorAgentClient";
+import { GlobalWarningDialog } from "@app/dialogs";
+import { DropdownMenu, DropdownMenuDivider, Skeleton } from "@app/primitives";
+import type { SessionStatus, SessionSummary } from "@app/sharedTypes";
 import {
   SidebarToggleIcon,
   WbExpertNavIcon,
   WbAutomationNavIcon,
   WbSettingsIcon,
-} from "@app/ui-primitives/icons";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+} from "@app/primitives/icons";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 import { useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
-import { RendererSlotView } from "@app/ui-workbench";
+import { RendererSlotView } from "@app/workbench";
 import {
   buildGroupedRepositories,
   normalizeWorkspacePath,
@@ -394,17 +394,20 @@ export function Sidebar({
   onNewSession,
   onSelect,
   onNavigate,
+  onOpenSearch,
   onOpenSettings,
   onOpenSettingsSection,
   onOpenProject,
   onStartProjectConversation,
   activeWorkspaceCwd,
   onSelectWorkspace,
+  onToggleCollapse,
   activeNav,
 }: {
   onNewSession: () => void;
   onSelect: (sessionId: string, cwd?: string) => void;
   onNavigate: SidebarNavigate;
+  onOpenSearch?: () => void;
   onOpenSettings: () => void;
   onOpenSettingsSection?: (section: string) => void;
   onOpenProject?: (projectId: string) => void;
@@ -439,8 +442,6 @@ export function Sidebar({
 
   const [prefs, setPrefs] = useState<SidebarPrefs>(loadPrefs);
   const [readIds, setReadIds] = useState<Set<string>>(loadReadIds);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [expandedSessionGroups, setExpandedSessionGroups] = useState<Record<string, boolean>>({});
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [activeSubmenu, setActiveSubmenu] = useState<
@@ -488,17 +489,12 @@ export function Sidebar({
   }, [independent, workspaceSessions]);
 
   const filteredSessions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const matches = allSessions.filter((s) => {
       if (!showArchived && s.archived) return false;
       if (filterStatus && s.status !== filterStatus) return false;
       if (prefs.sourceFilter === "folder" && !s.cwd) return false;
       if (prefs.sourceFilter === "subagent" && s.origin !== "subagent") return false;
       if (prefs.sourceFilter === "general" && (!!s.cwd || s.origin === "subagent")) return false;
-      if (q) {
-        const hay = `${s.title || ""} ${s.cwd || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
 
@@ -511,7 +507,7 @@ export function Sidebar({
       const tb = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
       return tb - ta;
     });
-  }, [allSessions, filterStatus, prefs.ordering, prefs.sourceFilter, searchQuery, showArchived]);
+  }, [allSessions, filterStatus, prefs.ordering, prefs.sourceFilter, showArchived]);
 
   const effectiveWorkspaces = storeWorkspaces.length > 0 ? storeWorkspaces : workspaces;
 
@@ -523,9 +519,8 @@ export function Sidebar({
         filteredSessions,
         homeCwd,
         showEmptyRepos: prefs.showEmptyRepos,
-        searchQuery,
       }),
-    [effectiveWorkspaces, filteredSessions, homeCwd, prefs.showEmptyRepos, projects, searchQuery],
+    [effectiveWorkspaces, filteredSessions, homeCwd, prefs.showEmptyRepos, projects],
   );
 
   const groupedByDate = useMemo(() => {
@@ -560,7 +555,7 @@ export function Sidebar({
       const nextPinned = !session.pinned;
       upsert({ sessionId: session.sessionId, pinned: nextPinned });
       try {
-        await piSetSessionPinned(session.sessionId, nextPinned);
+        await ninsorAgentSetSessionPinned(session.sessionId, nextPinned);
       } catch (error) {
         upsert({ sessionId: session.sessionId, pinned: session.pinned });
         setToast(`Failed to ${nextPinned ? "pin" : "unpin"} chat: ${error instanceof Error ? error.message : String(error)}`, { kind: "warning" });
@@ -574,7 +569,7 @@ export function Sidebar({
       const nextArchived = !session.archived;
       upsert({ sessionId: session.sessionId, archived: nextArchived });
       try {
-        await piSetSessionArchived(session.sessionId, nextArchived);
+        await ninsorAgentSetSessionArchived(session.sessionId, nextArchived);
       } catch (error) {
         upsert({ sessionId: session.sessionId, archived: session.archived });
         setToast(`Failed to ${nextArchived ? "archive" : "unarchive"} chat: ${error instanceof Error ? error.message : String(error)}`, { kind: "warning" });
@@ -603,7 +598,7 @@ export function Sidebar({
       // cannot put the chat back while the file deletion is in flight.
       remove(id);
       try {
-        const result = await piDeleteSession(id, session.cwd);
+        const result = await ninsorAgentDeleteSession(id, session.cwd);
         if (result && result.ok === false) {
           throw new Error(result.error ?? "session deletion failed");
         }
@@ -620,7 +615,7 @@ export function Sidebar({
         if (id === currentSessionId) store.setCurrent(id);
         const homeCwd = store.homeCwd;
         const targetCwd = session.cwd || homeCwd;
-        const list = targetCwd ? await piListSessions(targetCwd).catch(() => null) : null;
+        const list = targetCwd ? await ninsorAgentListSessions(targetCwd).catch(() => null) : null;
         if (list) {
           if (!session.cwd || session.cwd === homeCwd) {
             useSessionsStore.getState().setIndependent(list);
@@ -640,7 +635,7 @@ export function Sidebar({
     async (session: SessionSummary, nextTitle: string) => {
       upsert({ sessionId: session.sessionId, title: nextTitle });
       try {
-        await piRenameSession(session.sessionId, nextTitle, session.cwd);
+        await ninsorAgentRenameSession(session.sessionId, nextTitle, session.cwd);
       } catch (error) {
         upsert({ sessionId: session.sessionId, title: session.title });
         setToast(`Failed to rename chat: ${error instanceof Error ? error.message : String(error)}`, { kind: "warning" });
@@ -653,13 +648,13 @@ export function Sidebar({
     try {
       const picked = await openOne({ directory: true, title: "Add Repository / Project Group" });
       if (!picked || typeof picked !== "string") return;
-      const created = await piCreateWorkspace(picked).catch(() => null);
+      const created = await ninsorAgentCreateWorkspace(picked).catch(() => null);
       const selectedCwd = created?.workspace?.cwd ?? created?.workspace?.path ?? picked;
       const [registry, sessions] = await Promise.all([
-        piListWorkspaceRegistry().catch(() => null),
-        piListSessions(selectedCwd).catch(() => []),
+        ninsorAgentListWorkspaceRegistry().catch(() => null),
+        ninsorAgentListSessions(selectedCwd).catch(() => []),
       ]);
-      setWorkspaces(registry?.items ?? (await piListWorkspaces().catch(() => workspaces)));
+      setWorkspaces(registry?.items ?? (await ninsorAgentListWorkspaces().catch(() => workspaces)));
       setWorkspaceSessions(selectedCwd, sessions);
       setExpanded(selectedCwd, true);
     } catch {
@@ -680,8 +675,8 @@ export function Sidebar({
       }
       try {
         onSelectWorkspace?.(repo.cwd);
-        const newSessionId = await piNewSession(repo.cwd);
-        const sessions = await piListSessions(repo.cwd).catch(() => []);
+        const newSessionId = await ninsorAgentNewSession(repo.cwd);
+        const sessions = await ninsorAgentListSessions(repo.cwd).catch(() => []);
         setWorkspaceSessions(repo.cwd, sessions);
         upsert({
           sessionId: newSessionId,
@@ -727,7 +722,7 @@ export function Sidebar({
           if (sid === currentSessionId) onNewSession();
           try {
             const targetCwd = repo.sessions.find((s) => s.sessionId === sid)?.cwd || storeState.homeCwd;
-            const result = await piDeleteSession(sid, targetCwd);
+            const result = await ninsorAgentDeleteSession(sid, targetCwd);
             if (result && result.ok === false) throw new Error(result.error ?? "session deletion failed");
           } catch (error) {
             failedIds.push(sid);
@@ -741,7 +736,7 @@ export function Sidebar({
       }
 
       const targetNorm = normalizeWorkspacePath(repo.cwd);
-      const diskSessions = await piListSessions(repo.cwd).catch(() => []);
+      const diskSessions = await ninsorAgentListSessions(repo.cwd).catch(() => []);
       const storeState = useSessionsStore.getState();
 
       const allIds = new Set<string>([
@@ -771,7 +766,7 @@ export function Sidebar({
         remove(sid);
         if (sid === currentSessionId) onNewSession();
         try {
-          const result = await piDeleteSession(sid, repo.cwd);
+          const result = await ninsorAgentDeleteSession(sid, repo.cwd);
           if (result && result.ok === false) throw new Error(result.error ?? "session deletion failed");
         } catch (error) {
           failedIds.push(sid);
@@ -788,16 +783,16 @@ export function Sidebar({
 
       let targetId = repo.workspaceId;
       if (!targetId) {
-        const reg = await piListWorkspaceRegistry().catch(() => null);
+        const reg = await ninsorAgentListWorkspaceRegistry().catch(() => null);
         const found = reg?.items.find(
           (w) => normalizeWorkspacePath(w.cwd) === targetNorm || (w.path && normalizeWorkspacePath(w.path) === targetNorm),
         );
         targetId = found?.workspaceId;
       }
       if (targetId) {
-        await piDeleteWorkspace(targetId).catch(() => {});
+        await ninsorAgentDeleteWorkspace(targetId).catch(() => {});
       }
-      const nextWs = await piListWorkspaces().catch(() =>
+      const nextWs = await ninsorAgentListWorkspaces().catch(() =>
         workspaces.filter((w) => normalizeWorkspacePath(w.cwd) !== targetNorm),
       );
       setWorkspaces(nextWs.filter((w) => normalizeWorkspacePath(w.cwd) !== targetNorm));
@@ -830,18 +825,18 @@ export function Sidebar({
       try {
         let targetId = repo.workspaceId;
         if (!targetId) {
-          const registry = await piListWorkspaceRegistry().catch(() => null);
+          const registry = await ninsorAgentListWorkspaceRegistry().catch(() => null);
           const norm = normalizeWorkspacePath(repo.cwd);
           const matched = registry?.items.find(
             (w) => normalizeWorkspacePath(w.cwd) === norm,
           );
           targetId =
             matched?.workspaceId ??
-            (await piCreateWorkspace(repo.cwd).catch(() => undefined))?.workspace?.workspaceId;
+            (await ninsorAgentCreateWorkspace(repo.cwd).catch(() => undefined))?.workspace?.workspaceId;
         }
         if (!targetId) return;
-        await piRenameWorkspace(targetId, trimmed);
-        const wsList = await piListWorkspaces().catch(() => workspaces);
+        await ninsorAgentRenameWorkspace(targetId, trimmed);
+        const wsList = await ninsorAgentListWorkspaces().catch(() => workspaces);
         setWorkspaces(wsList);
       } catch {
         // ignore rename error
@@ -896,7 +891,7 @@ export function Sidebar({
       try {
         const forkedId = await sessionFork(session.sessionId, session.cwd);
         if (session.cwd) {
-          const list = await piListSessions(session.cwd).catch(() => []);
+          const list = await ninsorAgentListSessions(session.cwd).catch(() => []);
           setWorkspaceSessions(session.cwd, list);
         }
         onSelect(forkedId, session.cwd);
@@ -911,18 +906,18 @@ export function Sidebar({
     async (session: SessionSummary, targetCwd: string) => {
       if (session.cwd === targetCwd) return;
       try {
-        const newId = await piNewSession(targetCwd);
+        const newId = await ninsorAgentNewSession(targetCwd);
         if (session.title) {
-          await piRenameSession(newId, session.title, targetCwd).catch(() => {});
+          await ninsorAgentRenameSession(newId, session.title, targetCwd).catch(() => {});
         }
         remove(session.sessionId);
-        const deleteResult = await piDeleteSession(session.sessionId, session.cwd).catch((error: unknown) => ({ ok: false, error: String(error) }));
+        const deleteResult = await ninsorAgentDeleteSession(session.sessionId, session.cwd).catch((error: unknown) => ({ ok: false, error: String(error) }));
         if (deleteResult.ok === false) {
           useSessionsStore.getState().unmarkDeleted(session.sessionId);
         } else {
           purgeProjectConversations([session.sessionId]);
         }
-        const list = await piListSessions(targetCwd).catch(() => []);
+        const list = await ninsorAgentListSessions(targetCwd).catch(() => []);
         setWorkspaceSessions(targetCwd, list);
         setExpanded(targetCwd, true);
         onSelect(newId, targetCwd);
@@ -941,7 +936,7 @@ export function Sidebar({
       const targets = sameGroup.slice(idx + 1);
       for (const item of targets) {
         upsert({ sessionId: item.sessionId, archived: true });
-        void piSetSessionArchived(item.sessionId, true).catch(() => {});
+        void ninsorAgentSetSessionArchived(item.sessionId, true).catch(() => {});
       }
     },
     [filteredSessions, upsert],
@@ -975,7 +970,7 @@ export function Sidebar({
 
   const renderSessionGroupItems = (groupKey: string, list: readonly SessionSummary[]) => {
     const MAX_VISIBLE = 40;
-    if (searchQuery.trim() || expandedSessionGroups[groupKey] || list.length <= MAX_VISIBLE) {
+    if (expandedSessionGroups[groupKey] || list.length <= MAX_VISIBLE) {
       return list.map(renderConv);
     }
     const visible = list.slice(0, MAX_VISIBLE);
@@ -1018,6 +1013,25 @@ export function Sidebar({
 
   return (
     <aside className="sidebar">
+      <div className="sidebar__logo-row" data-testid="sidebar-header">
+        <span className="sidebar__brand">
+          <span className="sidebar__brand-name">{APP_BRAND_NAME}</span>
+        </span>
+        <div className="sidebar__logo-spacer" {...(IS_MACOS ? { "data-app-drag": true } : {})} />
+        <div className="sidebar__header-actions">
+          <button
+            type="button"
+            className="sidebar__icon-btn"
+            aria-label="Search"
+            title="Search (Ctrl+K)"
+            data-testid="sidebar-search-toggle"
+            onClick={() => onOpenSearch?.()}
+          >
+            <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <SidebarHeaderActions onToggleSidebar={onToggleCollapse} />
+        </div>
+      </div>
       <nav className="sidebar__nav">
         <button
           type="button"
@@ -1029,6 +1043,18 @@ export function Sidebar({
         >
           <Plus size={15} strokeWidth={1.8} aria-hidden="true" />
           <span>New Chat</span>
+        </button>
+        <button
+          type="button"
+          className={
+            "sidebar__nav-item" + (activeNav === "Library" ? " sidebar__nav-item--active" : "")
+          }
+          onClick={() => onNavigate("Library")}
+          aria-label="Library"
+          data-testid="sidebar-nav-library"
+        >
+          <BookOpen size={15} strokeWidth={1.8} aria-hidden="true" />
+          <span>Library</span>
         </button>
         <button
           type="button"
@@ -1049,22 +1075,6 @@ export function Sidebar({
           <div className="sidebar__section-head">
             <span className="sidebar__section-title">Repositories</span>
             <div className="sidebar__section-actions">
-              <button
-                type="button"
-                className={
-                  "sidebar__section-btn" + (searchOpen ? " sidebar__section-btn--active" : "")
-                }
-                aria-label="Filter by name"
-                title="Search sidebar"
-                onClick={() => {
-                  setSearchOpen((v) => {
-                    if (v) setSearchQuery("");
-                    return !v;
-                  });
-                }}
-              >
-                <Search size={13} strokeWidth={1.75} />
-              </button>
               <DropdownMenu
                 open={filterMenuOpen}
                 onOpenChange={(next) => {
@@ -1256,30 +1266,6 @@ export function Sidebar({
               </button>
             </div>
           </div>
-
-          {searchOpen && (
-            <div className="sidebar__quick-search">
-              <Search size={12} strokeWidth={1.75} aria-hidden="true" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter chats or projects…"
-                aria-label="Filter chats or projects"
-                autoFocus
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="sidebar__conv-action"
-                  aria-label="Clear filter"
-                  onClick={() => setSearchQuery("")}
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-          )}
 
           <div className="sidebar__group" aria-busy={sessionsLoading && allSessions.length === 0}>
             {sessionsLoading && allSessions.length === 0 &&
@@ -1766,7 +1752,7 @@ export function Sidebar({
                 void (async () => {
                   for (const s of sessionsToArchive) {
                     upsert({ sessionId: s.sessionId, archived: true });
-                    await piSetSessionArchived(s.sessionId, true).catch(() => {});
+                    await ninsorAgentSetSessionArchived(s.sessionId, true).catch(() => {});
                   }
                 })();
               }}

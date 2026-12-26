@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeStorage, openStorage, RewindBlobStore } from "@app/storage";
 import { afterEach, describe, expect, it } from "vitest";
-import { createDefaultAgentHostState } from "../../../../../../../packages/agents/main/src/core/defaultState";
+import { createDefaultAgentHostState } from "../../../../../platform/agent/node/host/core/defaultState";
 import {
   acceptFileSnapshots,
   captureFileSnapshot,

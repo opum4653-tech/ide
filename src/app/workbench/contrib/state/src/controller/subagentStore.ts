@@ -5,7 +5,7 @@
 
 import { create } from "zustand";
 import { LRUCache } from "lru-cache";
-import type { SubagentLiveEvent } from "@app/shared-types";
+import type { SubagentLiveEvent } from "@app/sharedTypes";
 
 export interface SubagentRuntime {
    

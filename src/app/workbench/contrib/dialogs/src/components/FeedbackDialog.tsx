@@ -6,8 +6,8 @@
 import { useEffect, useState } from "react";
 import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { localize } from "@app/nls";
-import { useFeedbackStore, type FeedbackRating } from "@app/ui-state/feedback-store";
-import { XCloseIcon } from "@app/ui-primitives/icons";
+import { useFeedbackStore, type FeedbackRating } from "@app/state/feedbackStore";
+import { XCloseIcon } from "@app/primitives/icons";
 import { ModalShell } from "./ModalShell";
 
 interface FeedbackDialogProps {

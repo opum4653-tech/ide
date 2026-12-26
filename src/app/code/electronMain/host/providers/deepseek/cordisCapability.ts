@@ -3,53 +3,53 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { defaultAgentWorkspaceDir } from "../../../../../../../packages/agents/main/src/core/hostPaths";
-import { DEEPSEEK_PI_CAPABILITIES } from "../../../../../../../packages/agents/main/src/core/dshBridgeHelpers";
+import { defaultAgentWorkspaceDir } from "../../../../../platform/agent/node/host/core/hostPaths";
+import { DEEPSEEK_PI_CAPABILITIES } from "../../../../../platform/agent/node/host/core/dshBridgeHelpers";
 
-export type DeepSeekPiCapabilityName = "session" | "web" | "subagent";
+export type DeepSeekNinsorCapabilityName = "session" | "web" | "subagent";
 
-export type DeepSeekPiCapabilityMethodMap = {
+export type DeepSeekNinsorCapabilityMethodMap = {
 	session: "get" | "list" | "listWorkspaces";
 	web: "status" | "search" | "fetch";
 	subagent: "list" | "prompt" | "interrupt";
 };
 
-export type DeepSeekPiCapabilityInvocationContext = {
+export type DeepSeekNinsorCapabilityInvocationContext = {
 	signal: AbortSignal;
 	requestId?: string;
 	caller?: string;
 };
 
-export type DeepSeekPiCapabilityRuntime = {
-	capabilities: Readonly<Record<DeepSeekPiCapabilityName, readonly string[]>>;
+export type DeepSeekNinsorCapabilityRuntime = {
+	capabilities: Readonly<Record<DeepSeekNinsorCapabilityName, readonly string[]>>;
 	invoke: (
-		capability: DeepSeekPiCapabilityName,
+		capability: DeepSeekNinsorCapabilityName,
 		method: string,
 		args?: unknown,
-		context?: Partial<DeepSeekPiCapabilityInvocationContext>,
+		context?: Partial<DeepSeekNinsorCapabilityInvocationContext>,
 	) => Promise<unknown>;
 };
 
-export type DeepSeekPiCapabilityHandlers = {
+export type DeepSeekNinsorCapabilityHandlers = {
 	session: {
-		get: (context: DeepSeekPiCapabilityInvocationContext) => unknown;
-		list: (cwd: string, context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
-		listWorkspaces: (context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
+		get: (context: DeepSeekNinsorCapabilityInvocationContext) => unknown;
+		list: (cwd: string, context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
+		listWorkspaces: (context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
 	};
 	web?: {
-		status: (context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
-		search: (query: string, maxResults: number | undefined, context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
-		fetch: (url: string, context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
+		status: (context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
+		search: (query: string, maxResults: number | undefined, context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
+		fetch: (url: string, context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
 	};
 	subagent: {
-		list: (parentSessionId: string, context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
-		prompt: (parentSessionId: string, childSessionId: string, text: string, context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
-		interrupt: (parentSessionId: string, childSessionId: string, context: DeepSeekPiCapabilityInvocationContext) => Promise<unknown>;
+		list: (parentSessionId: string, context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
+		prompt: (parentSessionId: string, childSessionId: string, text: string, context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
+		interrupt: (parentSessionId: string, childSessionId: string, context: DeepSeekNinsorCapabilityInvocationContext) => Promise<unknown>;
 	};
 };
 
-export type DeepSeekPiCapabilityAudit = {
-	capability: DeepSeekPiCapabilityName;
+export type DeepSeekNinsorCapabilityAudit = {
+	capability: DeepSeekNinsorCapabilityName;
 	method: string;
 	outcome: "success" | "failure";
 	durationMs: number;
@@ -110,7 +110,7 @@ function capabilityEnsureKeys(args: JsonRecord, allowed: readonly string[], capa
 	if (unknown) throw new Error(`pi bridge: ${capability}.${method} does not accept ${unknown}`);
 }
 
-function capabilityIsCapabilityName(value: unknown): value is DeepSeekPiCapabilityName {
+function capabilityIsCapabilityName(value: unknown): value is DeepSeekNinsorCapabilityName {
 	return value === "session" || value === "web" || value === "subagent";
 }
 
@@ -118,7 +118,7 @@ function capabilityAbortError(): Error {
 	return Object.assign(new Error("Pi capability invocation was cancelled"), { name: "AbortError", code: "cancelled" });
 }
 
-function capabilityCreateContext(input?: Partial<DeepSeekPiCapabilityInvocationContext>): DeepSeekPiCapabilityInvocationContext {
+function capabilityCreateContext(input?: Partial<DeepSeekNinsorCapabilityInvocationContext>): DeepSeekNinsorCapabilityInvocationContext {
 	const controller = new AbortController();
 	if (input?.signal?.aborted) controller.abort(input.signal.reason);
 	else input?.signal?.addEventListener("abort", () => controller.abort(input.signal?.reason), { once: true });
@@ -145,13 +145,13 @@ async function capabilityWithTimeout<T>(task: (signal: AbortSignal) => Promise<T
 	}
 }
 
-export function createDeepSeekPiCapabilityRuntime(
-	handlers: DeepSeekPiCapabilityHandlers,
-	options: { onAudit?: (entry: DeepSeekPiCapabilityAudit) => void; timeoutMs?: number } = {},
-): DeepSeekPiCapabilityRuntime {
+export function createDeepSeekNinsorCapabilityRuntime(
+	handlers: DeepSeekNinsorCapabilityHandlers,
+	options: { onAudit?: (entry: DeepSeekNinsorCapabilityAudit) => void; timeoutMs?: number } = {},
+): DeepSeekNinsorCapabilityRuntime {
 	return {
 		capabilities: DEEPSEEK_PI_CAPABILITIES,
-		invoke: async (capability: DeepSeekPiCapabilityName, method: string, rawArgs?: unknown, inputContext?: Partial<DeepSeekPiCapabilityInvocationContext>): Promise<unknown> => {
+		invoke: async (capability: DeepSeekNinsorCapabilityName, method: string, rawArgs?: unknown, inputContext?: Partial<DeepSeekNinsorCapabilityInvocationContext>): Promise<unknown> => {
 			const context = capabilityCreateContext(inputContext);
 			const startedAt = Date.now();
 			const audit = (outcome: "success" | "failure") =>

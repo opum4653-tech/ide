@@ -5,10 +5,10 @@
 
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
-import { calendarList, type CalendarEvent } from "@app/ui-contract/pi-client";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { calendarList, type CalendarEvent } from "@app/contract/ninsorAgentClient";
 import { assistantFacade } from "@/lib/agent/assistantFacade";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 
 interface AssistantCalendarPanelProps {
   onToast?: (message: string) => void;

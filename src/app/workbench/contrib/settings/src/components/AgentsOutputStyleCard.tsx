@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Select } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { Select } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 
 interface OutputStyleOption {
   name: string;

@@ -9,9 +9,9 @@ import {
   createPluginStateStore,
   type PluginStateStore,
   type PluginCommitMarker,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
 import { artifactPackageJsonByName } from "../plugins/profile/paths";
 import { createProfileArtifactResolvers } from "../workspace/profileArtifactResolution";
@@ -108,7 +108,7 @@ export async function initPluginLoader(deps: InitPluginLoaderDeps): Promise<{
   state.pluginState = pluginState;
   try {
     const stored = await pluginState.read();
-    state.piExtensionOverrides = stored?.piExtensions ?? {};
+    state.ninsorAgentExtensionOverrides = stored?.ninsorAgentExtensions ?? {};
     state.pluginCommitGeneration = stored?.commit?.generation ?? 0;
     state.lastPluginCommitTransactionId = stored?.commit?.transactionId;
     state.lastPluginCommitMarker = (stored?.commit ?? undefined) as PluginCommitMarker | undefined;

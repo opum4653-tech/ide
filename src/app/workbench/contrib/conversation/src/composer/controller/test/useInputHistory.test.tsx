@@ -7,12 +7,12 @@
 import { createRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInputHistory } from "@app/ui-contract/input-history";
+import { createInputHistory } from "@app/contract/inputHistory";
 import { useInputHistory } from "../useInputHistory";
 
 let mockSubmitWithCtrlEnter = false;
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   getCachedAgentRuntimeConfig: () => ({ submitWithCtrlEnter: mockSubmitWithCtrlEnter }),
 }));
 

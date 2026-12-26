@@ -12,10 +12,10 @@ import {
   casdoorUpdateResource,
   casdoorDeleteResource,
 } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorResourceCreateInput, CasdoorResourceRecord, CasdoorResourceType } from "@app/auth-casdoor";
-import { CASDOOR_RESOURCE_TYPES } from "@app/auth-casdoor/renderer";
-import { confirm } from "@app/platform/electron-api";
-import { Select, Skeleton } from "@app/ui-primitives";
+import type { CasdoorResourceCreateInput, CasdoorResourceRecord, CasdoorResourceType } from "@app/authCasdoor";
+import { CASDOOR_RESOURCE_TYPES } from "@app/authCasdoor/renderer";
+import { confirm } from "@app/platform/electronApi";
+import { Select, Skeleton } from "@app/primitives";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (

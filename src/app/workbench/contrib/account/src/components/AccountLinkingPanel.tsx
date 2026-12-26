@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link2, RefreshCw, Unlink, ShieldCheck } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import {
   casdoorListAccountLinking,
   casdoorUnlinkAccount,

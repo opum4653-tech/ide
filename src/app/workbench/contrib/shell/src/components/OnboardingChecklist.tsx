@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { localize } from "@app/nls";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 
 const STORAGE_KEY = "app:onboarding-complete";
 

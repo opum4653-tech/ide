@@ -16,7 +16,7 @@ const repoRoot = process.env.APP_IPC_GATE_ROOT
 const MAIN_DIR = join(repoRoot, "src", "app", "code", "electronMain");
 const PRELOAD_FILE = join(repoRoot, "src", "app", "code", "electronPreload", "index.ts");
 const BASELINE_FILE = join(repoRoot, "scripts", "ipcStubBaseline.json");
-const UI_DIRS = ["src", "src/app/workbench/contrib", "packages/bundle"].map((d) => join(repoRoot, d));
+const UI_DIRS = ["src", "src/app/workbench/contrib", "extensions"].map((d) => join(repoRoot, d));
 
 const LIST_ALL = process.argv.includes("--list");
 

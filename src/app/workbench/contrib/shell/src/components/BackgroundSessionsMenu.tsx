@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { invoke, listenSafe } from "@app/platform/electron-api";
-import { DropdownMenu } from "@app/ui-primitives";
-import type { BackgroundSessionRecord } from "@app/ui-contract/pi-client";
+import { invoke, listenSafe } from "@app/platform/electronApi";
+import { DropdownMenu } from "@app/primitives";
+import type { BackgroundSessionRecord } from "@app/contract/ninsorAgentClient";
 import styles from "../styles/StatusBar.module.css";
 
 function stateLabel(state: BackgroundSessionRecord["state"]): string {

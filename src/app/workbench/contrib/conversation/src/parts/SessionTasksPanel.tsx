@@ -5,17 +5,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, ListTodo, Loader2, Trash2 } from "lucide-react";
-import { Skeleton } from "@app/ui-primitives";
-import type { SessionTask } from "@app/shared-types";
+import { Skeleton } from "@app/primitives";
+import type { SessionTask } from "@app/sharedTypes";
 import {
   tasksAddForSession,
   tasksClearCompleted,
   tasksDeleteForSession,
   tasksListForSession,
   tasksUpdateForSession,
-} from "@app/ui-contract/pi-client";
-import { useLocale } from "@app/ui-locale/client";
-import { useSessionStore } from "@app/ui-state/session-store";
+} from "@app/contract/ninsorAgentClient";
+import { useLocale } from "@app/locale/client";
+import { useSessionStore } from "@app/state/sessionStore";
 
 const STATUS_ORDER = ["pending", "in_progress", "completed"] as const;
 type TaskStatus = (typeof STATUS_ORDER)[number];

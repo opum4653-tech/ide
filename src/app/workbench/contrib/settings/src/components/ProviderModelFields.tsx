@@ -4,12 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
-import { Switch } from "@app/ui-primitives";
+import { Switch } from "@app/primitives";
 import {
   providersDeleteModel,
   providersSaveModel,
   type ModelEntry,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { useAutoSaveSetting } from "../controller/useAutoSaveSetting";
 
 interface ProviderModelFieldsProps {

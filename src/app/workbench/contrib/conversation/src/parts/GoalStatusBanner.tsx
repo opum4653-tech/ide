@@ -5,7 +5,7 @@
 
 import { memo, useEffect } from "react";
 import { Square, Target } from "lucide-react";
-import { listen } from "@app/platform/electron-api";
+import { listen } from "@app/platform/electronApi";
 import { useSessionSignalStore } from "../controller/sessionSignalStore";
 
 export interface GoalStatusBannerProps {

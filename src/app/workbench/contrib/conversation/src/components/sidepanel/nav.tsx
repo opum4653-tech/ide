@@ -6,11 +6,11 @@
 import { useCallback, type ComponentType } from "react";
 import path from "path-browserify";
 import { localize } from "@app/nls";
-import { invoke } from "@app/platform/electron-api";
-import { listDir } from "@app/ui-contract/pi-client";
-import { useSlotComponents } from "@app/ui-runtime/client";
-import { useT } from "@app/ui-locale/client";
-import { FileTreeView, type FileTreeViewProps } from "@app/ui-workbench";
+import { invoke } from "@app/platform/electronApi";
+import { listDir } from "@app/contract/ninsorAgentClient";
+import { useSlotComponents } from "@app/runtime/client";
+import { useT } from "@app/locale/client";
+import { FileTreeView, type FileTreeViewProps } from "@app/workbench";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import type { FileChange } from "@/lib/files/fileChanges";
 import type { WorkspaceView } from "@/lib/ui/useUnifiedTabs";

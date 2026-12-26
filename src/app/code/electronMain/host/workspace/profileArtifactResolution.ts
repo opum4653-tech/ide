@@ -7,7 +7,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises";import { cr
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveProfileModuleFallback } from "./profileModuleResolution";
-import { packageExportValue, resolveExportTarget, RUNTIME_EXPORT_CONDITIONS } from "@app/plugin-host";
+import { packageExportValue, resolveExportTarget, RUNTIME_EXPORT_CONDITIONS } from "@app/pluginHost";
 
 export interface ProfileArtifactResolverOptions {
   packageJsonByName: ReadonlyMap<string, string>;

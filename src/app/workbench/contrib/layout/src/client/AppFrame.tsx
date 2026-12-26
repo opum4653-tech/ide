@@ -9,9 +9,9 @@ import {
   TitleBar,
   TopbarActions,
   TopbarTitle,
-} from "@app/ui-shell";
-import { useUiRuntime } from "@app/ui-runtime/client";
-import { APP_VERSION } from "@app/platform/app-version";
+} from "@app/shell";
+import { useUiRuntime } from "@app/runtime/client";
+import { APP_VERSION } from "@app/platform/appVersion";
 
 export interface AppFrameProps {
   children?: ReactNode;
@@ -79,7 +79,7 @@ export function AppFrame({
           gridTemplateColumns: "1fr auto",
           alignItems: "center",
           padding: "0 12px",
-          borderBottom: "1px solid var(--wb-border)",
+          borderBottom: "var(--wb-divider)",
           background: "var(--wb-bg-secondary)",
           minHeight: 36,
         }}
@@ -104,7 +104,7 @@ export function AppFrame({
         <aside
           aria-label="Sidebar"
           style={{
-            borderRight: "1px solid var(--wb-border)",
+            borderRight: "var(--wb-divider)",
             background: "var(--wb-bg-secondary)",
             overflow: "auto",
           }}

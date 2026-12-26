@@ -9,7 +9,7 @@ import { product } from "@app/product";
 import {
   PuzzlePieceIcon,
   RefreshCwIcon,
-} from "@app/ui-primitives/icons";
+} from "@app/primitives/icons";
 import {
   agentGetStoredPluginState,
   agentPluginInventory,
@@ -24,22 +24,22 @@ import {
   agentProfilePackages,
   agentInstallProfilePackage,
   agentRemoveProfilePackage,
-  agentInstallDefaultPiPackages,
+  agentInstallDefaultNinsorPackages,
   agentHashContent,
   type AppPluginStateSnapshot,
   type AppPluginStatus,
   type AppSessionEventRecord,
   type AppProfilePackage,
   type AppResourceInventory,
-} from "@app/ui-contract/pi-client";
-import { openOne } from "@app/platform/electron-api";
+} from "@app/contract/ninsorAgentClient";
+import { openOne } from "@app/platform/electronApi";
 import {
   useMainPluginInventory,
   usePluginSnapshot,
   usePluginReadiness,
   useRendererContributions,
 } from "@/lib/runtime/rendererPluginRuntime";
-import type { RendererContribution } from "@app/renderer-host";
+import type { RendererContribution } from "@app/rendererHost";
 import { DevPluginsHint } from "../extensions/DevPluginsHint";
 
 interface AppPluginPanelProps {
@@ -92,7 +92,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
   const readiness = usePluginReadiness(inventoryRevision);
   const pluginSnapshot = usePluginSnapshot(inventoryRevision);
   const [deepSeekCordis, setDeepSeekCordis] = useState<{ disposed: boolean; plugins: Array<{ state: string }>; services: string[]; capabilities: Array<{ service: string; methods: string[] }> } | null>(null);
-  const snapshot = [...inventory.entries, ...inventory.piExtensions].map((entry) => ({
+  const snapshot = [...inventory.entries, ...inventory.ninsorAgentExtensions].map((entry) => ({
     ...entry,
     kind: entry.kind ?? "cordis",
   }));
@@ -178,7 +178,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
       setProfilePackages(await agentProfilePackages());
       setResources(normalizeResourceInventory(await agentResourceInventory()));
 
-      onToast?.(localize("mcp.pluginPanel.refreshedCount", "Refreshed {0} plugin packages", inventory.entries.length + inventory.piExtensions.length + inventory.packages.length));
+      onToast?.(localize("mcp.pluginPanel.refreshedCount", "Refreshed {0} plugin packages", inventory.entries.length + inventory.ninsorAgentExtensions.length + inventory.packages.length));
     } catch (error) {
       onToast?.(localize("mcp.pluginPanel.refreshFailed", "Refresh failed: {0}", String(error).replace(/^Error:\s*/, "")));
     } finally {
@@ -190,26 +190,26 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
     if (installingDefaultPi) return;
     setInstallingDefaultPi(true);
     try {
-      const results = await agentInstallDefaultPiPackages({ force });
+      const results = await agentInstallDefaultNinsorPackages({ force });
       const installed = results.filter((entry) => entry.status === "installed");
       const skipped = results.filter((entry) => entry.status === "skipped");
       const failed = results.filter((entry) => entry.status === "failed");
       onToast?.(
-        localize("mcp.pluginPanel.defaultPiSummary", "Default Pi bundle: installed={0} skipped={1} failed={2}", installed.length, skipped.length, failed.length) +
+        localize("mcp.pluginPanel.defaultNinsorSummary", "Default Pi bundle: installed={0} skipped={1} failed={2}", installed.length, skipped.length, failed.length) +
         (failed.length
-          ? localize("mcp.pluginPanel.defaultPiFailedDetail", " (failed: {0})", failed.map((entry) => `${entry.spec}: ${entry.error ?? "unknown"}`).join("; "))
+          ? localize("mcp.pluginPanel.defaultNinsorFailedDetail", " (failed: {0})", failed.map((entry) => `${entry.spec}: ${entry.error ?? "unknown"}`).join("; "))
           : ""),
       );
       await refreshStored();
       setProfilePackages(await agentProfilePackages());
     } catch (error) {
-      onToast?.(localize("mcp.pluginPanel.defaultPiInstallFailed", "Default Pi bundle install failed: {0}", String(error).replace(/^Error:\s*/, "")));
+      onToast?.(localize("mcp.pluginPanel.defaultNinsorInstallFailed", "Default Pi bundle install failed: {0}", String(error).replace(/^Error:\s*/, "")));
     } finally {
       setInstallingDefaultPi(false);
     }
   };
 
-  const defaultPiPackagesInstalled = useMemo(() => {
+  const defaultNinsorPackagesInstalled = useMemo(() => {
     if (!profilePackages.length) return false;
     const names = new Set(profilePackages.map((entry) => entry.name));
     return ["pi-context-prune", "pi-mcp-adapter", "pi-web-access", "pi-goal", "pi-plan-mode", "pi-subagents"].some((name) => names.has(name));
@@ -340,7 +340,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
       <div className="app-plugin-panel__cross-link" role="note">
         <span className="app-plugin-panel__cross-link-icon" aria-hidden="true">π</span>
         <span className="app-plugin-panel__cross-link-text">
-          {localize("mcp.pluginPanel.crossLinkSummary", "Unified view of the App plugin host, Cordis services, and pi profile.piExtensions. Switch to the \"Plugins\" tab for legacy pi x.ai/plugins (enable/disable).")}
+          {localize("mcp.pluginPanel.crossLinkSummary", "Unified view of the App plugin host, Cordis services, and pi profile.ninsorAgentExtensions. Switch to the \"Plugins\" tab for legacy pi x.ai/plugins (enable/disable).")}
         </span>
         <a
           href="https://github.com/louloulin/App/blob/main/docs/PI-PRIORITY.md"
@@ -348,7 +348,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
           rel="noreferrer"
           className="app-plugin-panel__cross-link-doc"
         >
-          {localize("mcp.pluginPanel.piPriorityDoc", "Pi Priority Docs")}
+          {localize("mcp.pluginPanel.ninsorAgentPriorityDoc", "Pi Priority Docs")}
         </a>
       </div>
       <header className="panel-header">
@@ -369,16 +369,16 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
           type="button"
           className="panel-header__default-pi"
           onClick={() => void handleInstallDefaultPi(false)}
-          disabled={installingDefaultPi || defaultPiPackagesInstalled}
-          title={defaultPiPackagesInstalled
-            ? localize("mcp.pluginPanel.defaultPiAlreadyInstalled", "Default Pi bundle is already installed")
-            : localize("mcp.pluginPanel.defaultPiTitle", "Install the 6 E2E-verified Pi packages (pi-context-prune / pi-mcp-adapter / pi-web-access / pi-goal / pi-plan-mode / pi-subagents)")}
+          disabled={installingDefaultPi || defaultNinsorPackagesInstalled}
+          title={defaultNinsorPackagesInstalled
+            ? localize("mcp.pluginPanel.defaultNinsorAlreadyInstalled", "Default Pi bundle is already installed")
+            : localize("mcp.pluginPanel.defaultNinsorTitle", "Install the 6 E2E-verified Pi packages (pi-context-prune / pi-mcp-adapter / pi-web-access / pi-goal / pi-plan-mode / pi-subagents)")}
           data-testid="app-plugin-install-default-pi"
         >
           {installingDefaultPi
             ? localize("mcp.pluginPanel.installingDefaultPi", "Installing default Pi bundle...")
-            : defaultPiPackagesInstalled
-              ? localize("mcp.pluginPanel.defaultPiEnabled", "Default Pi bundle enabled")
+            : defaultNinsorPackagesInstalled
+              ? localize("mcp.pluginPanel.defaultNinsorEnabled", "Default Pi bundle enabled")
               : localize("mcp.pluginPanel.enableDefaultPi", "Enable default Pi bundle")}
         </button>
       </header>
@@ -498,7 +498,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
                 {item.listed
                   ? localize("mcp.pluginPanel.mounted", "Mounted")
                   : item.pi
-                    ? localize("mcp.pluginPanel.piAutoDiscovered", "Pi auto-discovered")
+                    ? localize("mcp.pluginPanel.ninsorAgentAutoDiscovered", "Pi auto-discovered")
                     : localize("mcp.pluginPanel.unmounted", "Unmounted")}
                 {item.health === "degraded"
                   ? localize("mcp.pluginPanel.dependencyErrorCount", " · Dependency issues {0}", item.dependencies.filter((dependency) => dependency.health !== "ok").length)
@@ -529,9 +529,9 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
       </section>
 
       <section className="panel-section" data-testid="app-pi-resource-inventory">
-        <h4>{localize("mcp.pluginPanel.piResourcesHeading", "Pi Native Resources ({0})", resources.extensions.length + resources.skills.length + resources.prompts.length + resources.themes.length + resources.agents.length + resources.hooks.length)}</h4>
+        <h4>{localize("mcp.pluginPanel.ninsorAgentResourcesHeading", "Pi Native Resources ({0})", resources.extensions.length + resources.skills.length + resources.prompts.length + resources.themes.length + resources.agents.length + resources.hooks.length)}</h4>
         <p className="panel-section__hint">
-          {localize("mcp.pluginPanel.piResourcesHint", "Loaded by Pi DefaultResourceLoader; extensions, skills, agents, prompts, themes, and managed hooks share the same profile resource graph.")}
+          {localize("mcp.pluginPanel.ninsorAgentResourcesHint", "Loaded by Pi DefaultResourceLoader; extensions, skills, agents, prompts, themes, and managed hooks share the same profile resource graph.")}
         </p>
         <div className="plugin-list__state">
           Extensions {resources.extensions.length} · Skills {resources.skills.length} · Agents {resources.agents.length} · Prompts {resources.prompts.length} · Themes {resources.themes.length} · Hooks {resources.hooks.length}
@@ -601,9 +601,9 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
       </section>
 
       <section className="panel-section">
-        <h4>{localize("mcp.pluginPanel.piProvidersHeading", "Pi Model Providers ({0})", providers.length)}</h4>
+        <h4>{localize("mcp.pluginPanel.ninsorAgentProvidersHeading", "Pi Model Providers ({0})", providers.length)}</h4>
         <p className="panel-section__hint">
-          {localize("mcp.pluginPanel.piProvidersHint", "Providers are managed by the Pi Runtime; App displays source attribution without exposing keys. Extension registrations update automatically on profile reload.")}
+          {localize("mcp.pluginPanel.ninsorAgentProvidersHint", "Providers are managed by the Pi Runtime; App displays source attribution without exposing keys. Extension registrations update automatically on profile reload.")}
         </p>
         <ul className="plugin-list" data-testid="app-provider-inventory">
           {providers.length ? providers.map((provider) => (
@@ -648,7 +648,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
         <ul className="plugin-list" data-testid="app-plugin-list">
           {sortedPlugins.map((plugin) => {
             const override = plugin.kind === "pi"
-              ? stored?.piExtensions?.[plugin.id]
+              ? stored?.ninsorAgentExtensions?.[plugin.id]
               : stored?.overrides[plugin.id];
             return (
               <PluginRow
@@ -668,7 +668,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
       <section className="panel-section">
         <h4>{localize("mcp.pluginPanel.rendererContribsHeading", "Renderer Contributions (sidebar {0} / composer {1})", sidebarContribs.length, composerContribs.length)}</h4>
         <p className="panel-section__hint">
-          {localize("mcp.pluginPanel.rendererContribsHint", "Registered via @app/renderer-host and consumed by useRendererContributions().")}
+          {localize("mcp.pluginPanel.rendererContribsHint", "Registered via @app/rendererHost and consumed by useRendererContributions().")}
         </p>
         <ul className="contribution-list" data-testid="app-contribution-list">
           {[...sidebarContribs, ...composerContribs].map((contrib) => (

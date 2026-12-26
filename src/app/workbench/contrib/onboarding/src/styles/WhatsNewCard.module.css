@@ -15,7 +15,7 @@
   padding: 16px;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
   color: var(--wb-fg-primary);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-lg, 12px);
 }
 
@@ -142,7 +142,7 @@
 }
 
 .ghost {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: transparent;
   color: var(--wb-fg-secondary);
 }

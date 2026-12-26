@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
-import type { SessionSummary, SessionStatus } from "@app/shared-types";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import type { SessionSummary, SessionStatus } from "@app/sharedTypes";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 
 export const HOME_DRAFT_KEY = "__home__";
 export const ASSISTANT_DRAFT_KEY = "__assistant__";

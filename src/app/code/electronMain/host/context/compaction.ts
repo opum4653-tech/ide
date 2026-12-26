@@ -11,8 +11,8 @@ import { brainDir } from "@app/storage";
 import { product } from "@app/product";
 import { BackgroundSummarizer, buildStructuredCompactionPrompt } from "./backgroundSummarizer";
 import { formatWorkingMemoryBlock } from "./sessionTracker";
-import { readCanonicalWorkspacePins } from "../../../../../../packages/agents/brain/src/memory/contextPin";
-import { runBoundedCompaction, shouldSkipRedundantCompaction } from "../../../../../../packages/agents/brain/src/memory/compactionWatchdog";
+import { readCanonicalWorkspacePins } from "../../../../platform/agent/node/brain/memory/contextPin";
+import { runBoundedCompaction, shouldSkipRedundantCompaction } from "../../../../platform/agent/node/brain/memory/compactionWatchdog";
 
 const summarizers = new Map<string, BackgroundSummarizer>();
 
@@ -30,8 +30,8 @@ export function clearBackgroundSummarizers(): void {
   summarizers.clear();
 }
 
-export function registerSmartCompaction(pi: ExtensionAPI, baseCwd: string): void {
-  pi.on("session_before_compact", async (event, ctx) => {
+export function registerSmartCompaction(ninsorAgent: ExtensionAPI, baseCwd: string): void {
+  ninsorAgent.on("session_before_compact", async (event, ctx) => {
     const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
     const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)?.sessionManager?.getSessionId?.();
     const scopeKey = `thread:${sessionId || "default"}`;

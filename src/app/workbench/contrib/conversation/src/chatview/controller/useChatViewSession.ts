@@ -5,18 +5,18 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { shallow } from "zustand/shallow";
-import { useSessionStore, type ChatMessage } from "@app/ui-state/session-store";
+import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { useMessageQueueStore } from "@/stores/messageQueueStore";
 import {
-  piListSessions,
+  ninsorAgentListSessions,
   sessionFork,
   tasksListForSession,
-} from "@app/ui-contract/pi-client";
-import { confirm } from "@app/platform/electron-api";
-import type { SessionTask } from "@app/shared-types";
+} from "@app/contract/ninsorAgentClient";
+import { confirm } from "@app/platform/electronApi";
+import type { SessionTask } from "@app/sharedTypes";
 import { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
-import type { DeepSeekSessionListSnapshot } from "@app/renderer-host";
+import type { DeepSeekSessionListSnapshot } from "@app/rendererHost";
 
 const EMPTY_RENDERER_SESSION_SNAPSHOT: DeepSeekSessionListSnapshot = {
   items: [],
@@ -104,7 +104,7 @@ export function useChatViewSession({
   const artifactVersion = useSessionStore((s) => s.artifactVersion);
   const taskVersion = useSessionStore((s) => s.taskVersion);
 
-  const [piSubagentMode, setPiSubagentMode] = useState<"one-shot" | "continuable" | undefined>();
+  const [ninsorAgentSubagentMode, setNinsorSubagentMode] = useState<"one-shot" | "continuable" | undefined>();
   const rendererRuntime = getRendererPluginRuntime();
   const subscribeRendererSessions = useCallback(
     (listener: () => void) => {
@@ -130,17 +130,17 @@ export function useChatViewSession({
   const sessionRecord = sessionId ? rendererSessionSnapshot.byId[sessionId] : undefined;
 
   useEffect(() => {
-    setPiSubagentMode(undefined);
+    setNinsorSubagentMode(undefined);
     if (!sessionId || sessionId.startsWith("__pending_")) return;
     let disposed = false;
     const effectiveCwd = (cwd ?? "").trim();
     if (!effectiveCwd) return;
-    void piListSessions(effectiveCwd)
+    void ninsorAgentListSessions(effectiveCwd)
       .then((items) => {
-        if (!disposed) setPiSubagentMode(items.find((item) => item.sessionId === sessionId)?.subagentMode);
+        if (!disposed) setNinsorSubagentMode(items.find((item) => item.sessionId === sessionId)?.subagentMode);
       })
       .catch(() => {
-        if (!disposed) setPiSubagentMode(undefined);
+        if (!disposed) setNinsorSubagentMode(undefined);
       });
     return () => {
       disposed = true;
@@ -153,7 +153,7 @@ export function useChatViewSession({
       )
     : false;
   const readOnlySubagent =
-    piSubagentMode === "one-shot" ||
+    ninsorAgentSubagentMode === "one-shot" ||
     sessionRecord?.subagentMode === "one-shot" ||
     oneShotCatalogEntry ||
     (rendererSessionSnapshot.currentAddress?.childSessionId === sessionId &&

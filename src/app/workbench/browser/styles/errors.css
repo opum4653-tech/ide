@@ -17,13 +17,52 @@
   justify-content: center;
   gap: 12px;
   padding: 32px 24px;
-  border-radius: 12px;
-  background: var(--wb-bg-primary);
-  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-menu-radius, 12px);
+  background: var(--wb-card-bg);
+  border: var(--wb-card-border);
   color: var(--wb-text-strong);
   text-align: center;
   max-width: 480px;
   margin: 0 auto;
+}
+
+.wb-error-surface--compact {
+  align-items: flex-start;
+  text-align: left;
+  padding: 16px;
+  margin: 12px;
+  max-width: none;
+  gap: 6px;
+}
+
+.wb-error-surface--full {
+  align-items: flex-start;
+  text-align: left;
+  max-width: 720px;
+  margin: 48px auto;
+  padding: 32px;
+}
+
+.wb-error-surface__details {
+  width: 100%;
+  margin: 8px 0;
+  padding: 12px;
+  background: var(--wb-bg-primary);
+  border-radius: var(--wb-radius-md, 6px);
+  font-size: var(--wb-font-size-sm);
+}
+
+.wb-error-surface__summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.wb-error-surface__pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-font-size-xs);
 }
 
 .wb-error-surface__icon {
@@ -52,8 +91,8 @@
 
 .wb-error-surface__btn {
   padding: 6px 16px;
-  border-radius: 6px;
-  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-md, 6px);
+  border: var(--wb-button-border);
   background: var(--wb-bg-tertiary);
   color: var(--wb-text-strong);
   cursor: pointer;
@@ -64,12 +103,11 @@
   background: var(--wb-bg-hover);
 }
 .wb-error-surface__btn--primary {
-  background: var(--wb-bg-tertiary);
-  color: var(--wb-text-strong);
-  border-color: var(--wb-border-default);
+  background: var(--wb-button-primary-bg);
+  color: var(--wb-button-primary-fg);
 }
 .wb-error-surface__btn--primary:hover {
-  background: var(--wb-bg-hover);
+  filter: brightness(0.95);
 }
 
 .wb-offline-banner {
@@ -83,7 +121,7 @@
   padding: 6px 16px;
   background: var(--wb-bg-secondary);
   color: var(--wb-text-strong);
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
   font-size: var(--wb-font-size-base);
   font-weight: 500;
 }
@@ -96,9 +134,9 @@
   width: min(calc(100% - 32px), 760px);
   margin: 0 auto 8px;
   padding: 10px 12px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 10px;
-  background: var(--wb-bg-primary);
+  background: var(--wb-card-bg);
   color: var(--wb-text-strong);
   font-size: var(--wb-font-size-base);
 }
@@ -117,7 +155,7 @@
   flex: 0 0 auto;
   min-height: 32px;
   padding: 5px 12px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-button-border);
   border-radius: 7px;
   background: var(--wb-status-error);
   color: var(--wb-text-inverse);

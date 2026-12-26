@@ -111,7 +111,7 @@ const SITES = [
     expectNoLiteral: /\/Volumes\/App [0-9]+\.[0-9]+\.[0-9]+/,
   },
   {
-    path: "packages/capability/mcpClient/src/index.ts",
+    path: "src/app/platform/mcp/node/index.ts",
     why: "MCP client SDK metadata should read its own package.json, never a hardcoded literal",
     expectNoLiteral: /\{\s*name:\s*"app",\s*version:\s*"[0-9][^"]*"\s*\}/,
   },

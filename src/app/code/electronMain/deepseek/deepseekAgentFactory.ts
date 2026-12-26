@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AppService, type Context } from "@app/cordis";
-import { emitPiSessionEvent } from "../host/pi/piEventBridge";
+import { emitNinsorSessionEvent } from "../host/ninsorAgent/ninsorAgentEventBridge";
 import type {
   AgentHostRuntime,
   DeepSeekAgentCreateOptions,
@@ -16,7 +16,7 @@ import type {
   DeepSeekAgentView,
   DeepSeekInboxMessage,
   DeepSeekInboxTarget,
-  DeepSeekPiAgentRuntime,
+  DeepSeekNinsorAgentRuntime,
   DeepSeekToolDecision,
   RuntimeContext,
   SessionFacade,
@@ -49,7 +49,7 @@ type AgentReservation = NonNullable<Awaited<ReturnType<NonNullable<AgentHostRunt
 
 function bindLeaseToHandle(
   reservation: AgentReservation,
-  source: DeepSeekPiAgentRuntime,
+  source: DeepSeekNinsorAgentRuntime,
   id: string,
   handle: DeepSeekAgentHandle,
 ): void {
@@ -76,7 +76,7 @@ function bindLeaseToHandle(
   };
 }
 
-export function createPiAgentFactory(context: Context): DeepSeekAgentFactory {
+export function createNinsorAgentFactory(context: Context): DeepSeekAgentFactory {
   const host = context.get("agentHost") as AgentHostRuntime | undefined;
   const createHostAgent = host?.createAgent;
   const resumeHostAgent = host?.resumeAgent;
@@ -111,7 +111,7 @@ export function createPiAgentFactory(context: Context): DeepSeekAgentFactory {
     }
   };
 
-  const register = async (ownerCtx: Context, id: string, source: DeepSeekPiAgentRuntime, options: DeepSeekAgentOptions, setup: DeepSeekAgentSetup | undefined, signal: AbortSignal | undefined, lifecycleSource: "startup" | "resume"): Promise<DeepSeekAgentHandle> => {
+  const register = async (ownerCtx: Context, id: string, source: DeepSeekNinsorAgentRuntime, options: DeepSeekAgentOptions, setup: DeepSeekAgentSetup | undefined, signal: AbortSignal | undefined, lifecycleSource: "startup" | "resume"): Promise<DeepSeekAgentHandle> => {
     const scoped = createAgentScope(ownerCtx);
     const agentContext = scoped.context.extend({ agent: undefined });
     const agentCarrier = scoped.carrier;
@@ -372,7 +372,7 @@ export function createPiAgentFactory(context: Context): DeepSeekAgentFactory {
         if (sessionEvent.type === "agent_start") {
           if (suppressNextAgentStart > 0) {
             suppressNextAgentStart -= 1;
-            emitPiSessionEvent(context, session, sessionEvent);
+            emitNinsorSessionEvent(context, session, sessionEvent);
             return;
           }
           turn += 1;
@@ -383,7 +383,7 @@ export function createPiAgentFactory(context: Context): DeepSeekAgentFactory {
         } else if (sessionEvent.type === "turn_start") {
           if (suppressNextTurnStart > 0) {
             suppressNextTurnStart -= 1;
-            emitPiSessionEvent(context, session, sessionEvent);
+            emitNinsorSessionEvent(context, session, sessionEvent);
             return;
           }
           step += 1;
@@ -411,7 +411,7 @@ export function createPiAgentFactory(context: Context): DeepSeekAgentFactory {
           emitAgentEvent("tool/end", { turn, step, toolCallId: sessionEvent.toolCallId, toolName: sessionEvent.toolName, result: sessionEvent.result, isError: sessionEvent.isError });
           emitAgentEvent("tool/result", { turn, step, toolCallId: sessionEvent.toolCallId, toolName: sessionEvent.toolName, result: sessionEvent.result, isError: sessionEvent.isError });
         }
-        emitPiSessionEvent(context, session, sessionEvent);
+        emitNinsorSessionEvent(context, session, sessionEvent);
       });
       if (setup) {
         appendAgentSetupTransaction(source, "begin", lifecycleSource, setupRevision);

@@ -5,13 +5,13 @@
 
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, Shield, ShieldAlert } from "lucide-react";
-import { DropdownMenu } from "@app/ui-primitives";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { DropdownMenu } from "@app/primitives";
+import { useSessionStore } from "@app/state/sessionStore";
 import {
-  piGetExecutionScope,
-  piSetExecutionScope,
+  ninsorAgentGetExecutionScope,
+  ninsorAgentSetExecutionScope,
   type ExecutionScope,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 const SCOPE_OPTIONS: ReadonlyArray<{
   id: ExecutionScope;
@@ -43,7 +43,7 @@ export function ExecutionScopePicker({
 
   useEffect(() => {
     let cancelled = false;
-    void piGetExecutionScope(sessionId).then((next) => {
+    void ninsorAgentGetExecutionScope(sessionId).then((next) => {
       if (!cancelled) {
         setExecutionScope(next);
       }
@@ -113,7 +113,7 @@ export function ExecutionScopePicker({
               onClick={() => {
                 setOpen(false);
                 if (opt.id === executionScope) return;
-                void piSetExecutionScope(opt.id, sessionId)
+                void ninsorAgentSetExecutionScope(opt.id, sessionId)
                   .then(setExecutionScope)
                   .catch((error) => {
                     onToast?.(

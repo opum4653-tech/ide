@@ -8,7 +8,7 @@
 import { createRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
 import { TurnMinimap, MAX_MINIMAP_TURNS } from "../../chatview/components/TurnMinimap";
 import {

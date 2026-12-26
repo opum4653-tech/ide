@@ -63,6 +63,21 @@
 .app__notice--err {
   color: var(--wb-status-error);
 }
+.app__init-banner {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--wb-status-error) 8%, transparent);
+}
+.app__init-banner > .app__notice {
+  margin: 0;
+  padding: 4px 6px;
+  font-size: var(--wb-font-size-sm);
+  line-height: 1.5;
+  text-align: left;
+}
+.app__init-banner > .app__notice--error {
+  color: var(--wb-status-error);
+}
 .app__notice code {
   background: var(--wb-bg-tertiary);
   padding: 2px 6px;
@@ -116,7 +131,7 @@
   justify-content: center;
   color: var(--wb-text-medium);
   background: var(--wb-bg-elevated);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 50%;
   width: 56px;
   height: 56px;
@@ -173,7 +188,7 @@
   height: 20px;
   padding: 0 5px;
   margin: 0 2px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   border-bottom-width: 1px;
   border-radius: 4px;
   background: var(--wb-bg-elevated);
@@ -315,7 +330,7 @@
   padding: 12px 14px;
   text-align: left;
   background: var(--wb-bg-primary, #ffffff);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 10px;
   color: var(--wb-text-strong);
   cursor: pointer;
@@ -445,7 +460,7 @@
   flex-direction: column;
   height: 40%;
   min-height: 220px;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
   background: var(--wb-bg-primary);
 }
 .chatview__terminal-dock-head {
@@ -453,7 +468,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 4px 12px;
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
 }
 .chatview__terminal-dock-title {
   font-size: var(--wb-font-size-sm);
@@ -506,23 +521,23 @@
 .chatview .md-cards,
 .chatview .md-table-wrapper,
 .chatview .chatview__tool-card {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-lg, 8px);
   overflow: hidden;
 }
 .chatview .msg--user .msg__user-card {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-lg, 8px);
 }
 .chatview .wb-composer,
 .home__composer-area .wb-composer {
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border-color: color-mix(in srgb, var(--wb-text-strong) 8%, transparent);
+  border: var(--wb-card-border);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--wb-palette-black-100) 16%, transparent);
 }
 .chatview .wb-composer:focus-within,
 .home__composer-area .wb-composer:focus-within {
-  border-color: color-mix(in srgb, var(--wb-text-strong) 18%, transparent);
+  border: var(--wb-card-border);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--wb-palette-black-100) 20%, transparent);
 }
 .home__suggestion-btn:hover {
@@ -531,18 +546,18 @@
 }
 .chatview .msg--user .msg__user-card {
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border: 1px solid color-mix(in srgb, var(--wb-text-strong) 12%, transparent);
+  border: var(--wb-card-border);
 }
 .chatview .msg--user .msg__user-card:hover {
-  border-color: color-mix(in srgb, var(--wb-text-strong) 22%, transparent);
+  background: var(--wb-card-hover-bg);
 }
 .chatview .chatview__error-banner {
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border-color: color-mix(in srgb, var(--wb-status-error) 26%, var(--wb-border-default));
+  border: var(--wb-card-border);
 }
 .chatview .turn-error {
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border-color: color-mix(in srgb, var(--wb-status-error) 24%, var(--wb-border-default));
+  border: var(--wb-card-border);
 }
 .chatview .turn-error__icon,
 .chatview .turn-error-line__prefix {

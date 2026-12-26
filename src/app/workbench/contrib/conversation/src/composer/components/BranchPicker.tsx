@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, GitBranch, Plus, Search } from "lucide-react";
-import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { DropdownMenu, DropdownMenuDivider } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 
 interface GitStatusSnapshot {
   isRepo: boolean;

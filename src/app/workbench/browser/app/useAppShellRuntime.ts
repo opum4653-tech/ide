@@ -6,28 +6,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
 import {
-  piInit,
+  ninsorAgentInit,
   agentSlotSnapshot,
   onAgentSlotEvent,
-  piAuthStatus,
-  piListSessions,
-  piListWorkspaceRegistry,
+  ninsorAgentAuthStatus,
+  ninsorAgentListSessions,
+  ninsorAgentListWorkspaceRegistry,
   providersList,
   flattenModels,
-  agentOnPiTelemetryEvent,
+  agentOnNinsorTelemetryEvent,
   agentRuntimeConfigGet,
   type InitResult,
   type WorkspaceInfo,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { applySlotNormalizedEvent } from "@/hooks/slotEventBridge";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useSessionStore } from "@app/state/sessionStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { setToast as pushToast, useToastStore } from "@app/ui-state/toast-store";
-import { useTheme } from "@app/ui-theme/client";
+import { setToast as pushToast, useToastStore } from "@app/state/toastStore";
+import { useTheme } from "@app/theme/client";
 import { useAgentSession } from "@/hooks/useAgentSession";
 import { useOptimisticNewSession } from "@/hooks/useOptimisticNewSession";
-import { getElectronBridgeStatus } from "@app/platform/electron-api";
+import { getElectronBridgeStatus } from "@app/platform/electronApi";
 import { casdoorLogout, casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
 import { auditRecord } from "@/lib/audit/auditClient";
 import { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
@@ -38,7 +38,7 @@ import {
   type TelemetryProvider,
 } from "@/lib/telemetry/telemetryContract";
 import { exportEventsBatch, type OtlpConfig } from "@/lib/telemetry/otlpExporter";
-import type { ModelOption } from "@app/ui-workbench";
+import type { ModelOption } from "@app/workbench";
 import type { AppShellRuntime, ExtensionUiBySession, SettingsSection, ToastOptions } from "./types";
 import {
   createNavigationHistory,
@@ -48,7 +48,7 @@ import {
   type NavigationLocation,
 } from "../layout/navigationHistory";
 import { ACTIVE_SESSION_STORAGE_KEY, appLogger } from "./shellHelpers";
-import { initializeSettingsPreferences } from "@app/ui-settings";
+import { initializeSettingsPreferences } from "@app/settings";
 import { useShellListeners } from "./useShellListeners";
 import { useShellSessionActions } from "./useShellSessionActions";
 
@@ -141,7 +141,7 @@ export function useAppShellRuntime(): AppShellRuntime {
 
   const refreshModels = useCallback(async () => {
     try {
-      const [list, auth] = await Promise.all([providersList(), piAuthStatus()]);
+      const [list, auth] = await Promise.all([providersList(), ninsorAgentAuthStatus()]);
       const options = flattenModels(list);
       setModels(options);
       setCurrentModelId((prev) => (prev && options.some((o) => o.id === prev) ? prev : options[0]?.id));
@@ -203,7 +203,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       registerTelemetryProvider(otlpProvider);
     }
     reportEvent("app_started", "info");
-    void agentOnPiTelemetryEvent((event) => {
+    void agentOnNinsorTelemetryEvent((event) => {
       if (!event || typeof event.name !== "string") return;
       reportEvent(event.name, event.level ?? "info", event.props, { ts: event.ts });
     }).catch(() => {});
@@ -223,7 +223,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       initInFlight = true;
       try {
         const [result, slotSnap] = await Promise.all([
-          piInit(),
+          ninsorAgentInit(),
           agentSlotSnapshot().catch(() => null),
         ]);
         if (cancelled) return;
@@ -247,8 +247,8 @@ export function useAppShellRuntime(): AppShellRuntime {
         }
 
         const [independent, registry] = await Promise.all([
-          piListSessions(result.cwd).catch(() => []),
-          piListWorkspaceRegistry().catch(() => ({ items: [], archivedSessionIds: [] })),
+          ninsorAgentListSessions(result.cwd).catch(() => []),
+          ninsorAgentListWorkspaceRegistry().catch(() => ({ items: [], archivedSessionIds: [] })),
         ]);
         if (cancelled) return;
         const ws = registry.items;
@@ -258,7 +258,7 @@ export function useAppShellRuntime(): AppShellRuntime {
           ws
             .filter((w) => w.cwd && w.cwd !== result.cwd)
             .map(async (w) => {
-              const list = await piListSessions(w.cwd).catch(() => null);
+              const list = await ninsorAgentListSessions(w.cwd).catch(() => null);
               if (list && !cancelled) sessionsStore.getState().setWorkspaceSessions(w.cwd, list);
             }),
         );
@@ -270,16 +270,16 @@ export function useAppShellRuntime(): AppShellRuntime {
         const providers = await providersList();
         const providerOptions = flattenModels(providers);
         if (!cancelled) setModels(providerOptions);
-        const refreshedAuth = await piAuthStatus();
+        const refreshedAuth = await ninsorAgentAuthStatus();
         if (!cancelled) {
           setInit((previous) => (previous ? { ...previous, auth: refreshedAuth } : previous));
         }
         if (!cancelled && providerOptions.length > 0) {
-          const piDefault = result.defaultModelId;
+          const ninsorAgentDefault = result.defaultModelId;
           setCurrentModelId((previous) =>
             previous && providerOptions.some((model) => model.id === previous)
               ? previous
-              : providerOptions.find((model) => model.id === piDefault)?.id ?? providerOptions[0]?.id,
+              : providerOptions.find((model) => model.id === ninsorAgentDefault)?.id ?? providerOptions[0]?.id,
           );
         }
       } catch (e) {
@@ -350,7 +350,7 @@ export function useAppShellRuntime(): AppShellRuntime {
       if (cancelled) return;
       void (async () => {
         try {
-          const [list, registry] = await Promise.all([piListSessions(initCwd), piListWorkspaceRegistry()]);
+          const [list, registry] = await Promise.all([ninsorAgentListSessions(initCwd), ninsorAgentListWorkspaceRegistry()]);
           if (cancelled) return;
           sessionsStore.getState().setIndependent(list);
           sessionsStore.getState().setWorkspaces(registry.items);
@@ -359,7 +359,7 @@ export function useAppShellRuntime(): AppShellRuntime {
             registry.items
               .filter((w) => w.cwd && w.cwd !== initCwd)
               .map(async (w) => {
-                const wsSessions = await piListSessions(w.cwd).catch(() => null);
+                const wsSessions = await ninsorAgentListSessions(w.cwd).catch(() => null);
                 if (!cancelled && wsSessions) sessionsStore.getState().setWorkspaceSessions(w.cwd, wsSessions);
               }),
           );

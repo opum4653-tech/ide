@@ -89,8 +89,8 @@ export function resolveUserDataDir(): string | null {
       // Ignore pre-ready userData failures before Electron app configures userData
     }
   }
-  const fromPiEnv = process.env.PI_APP_DATA_DIR?.trim();
-  return fromPiEnv || null;
+  const fromNinsorEnv = process.env.PI_APP_DATA_DIR?.trim();
+  return fromNinsorEnv || null;
 }
 
 export function resolveLogsDir(): string | null {

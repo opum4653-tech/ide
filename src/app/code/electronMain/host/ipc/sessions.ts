@@ -5,14 +5,14 @@
 
 import { ipcMain } from "electron";
 
-import { generateTraceId } from "@app/logging-shared";
+import { generateTraceId } from "@app/loggingShared";
 import { slotManager } from "../../agentSlot/slotManager";
 
 import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../../../../../../packages/agents/main/src/agentHostLog";
+} from "../../../../platform/agent/node/host/agentHostLog";
 import {
   absolutePath,
   optionalFiniteInteger,

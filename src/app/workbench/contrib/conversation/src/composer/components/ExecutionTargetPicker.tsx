@@ -26,16 +26,16 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
-} from "@app/ui-primitives";
-import { PromptDialog } from "@app/ui-dialogs";
-import { parseSshTarget } from "@app/platform/security/command-risk";
-import { invoke } from "@app/platform/electron-api";
-import { useSessionStore } from "@app/ui-state/session-store";
+} from "@app/primitives";
+import { PromptDialog } from "@app/dialogs";
+import { parseSshTarget } from "@app/platform/security/commandRisk";
+import { invoke } from "@app/platform/electronApi";
+import { useSessionStore } from "@app/state/sessionStore";
 import {
-  piGetExecutionTarget,
-  piSetExecutionTarget,
+  ninsorAgentGetExecutionTarget,
+  ninsorAgentSetExecutionTarget,
   type SessionExecutionTarget,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 interface GitWorktreeEntry {
   path: string;
@@ -93,7 +93,7 @@ export function ExecutionTargetPicker({
 
   useEffect(() => {
     let cancelled = false;
-    void piGetExecutionTarget(sessionId).then((target) => {
+    void ninsorAgentGetExecutionTarget(sessionId).then((target) => {
       if (!cancelled) setSessionTarget(target);
     });
     return () => {
@@ -162,7 +162,7 @@ export function ExecutionTargetPicker({
   }, [sshHosts, sshQuery]);
 
   const handleSelectLocal = async () => {
-    const next = await piSetExecutionTarget({ kind: "local" }, sessionId).catch(() => ({ kind: "local" as const }));
+    const next = await ninsorAgentSetExecutionTarget({ kind: "local" }, sessionId).catch(() => ({ kind: "local" as const }));
     setSessionTarget(next);
     if (isWorktreeActive && mainWorktree && onSelectWorkspace) {
       onSelectWorkspace(mainWorktree.path);
@@ -206,7 +206,7 @@ export function ExecutionTargetPicker({
         remotePath: res.remotePath || ".",
         ...(target.label ? { label: target.label } : {}),
       };
-      const persisted = await piSetExecutionTarget(nextTarget, sessionId).catch(() => nextTarget);
+      const persisted = await ninsorAgentSetExecutionTarget(nextTarget, sessionId).catch(() => nextTarget);
       setSessionTarget(persisted);
       setOpen(false);
       setSshDialogOpen(false);
@@ -231,7 +231,7 @@ export function ExecutionTargetPicker({
       const nextWt: SessionExecutionTarget = created?.path
         ? { kind: "worktree", path: created.path, ...(created.branch ? { branch: created.branch } : {}) }
         : { kind: "local" };
-      const persisted = await piSetExecutionTarget(nextWt, sessionId).catch(() => nextWt);
+      const persisted = await ninsorAgentSetExecutionTarget(nextWt, sessionId).catch(() => nextWt);
       setSessionTarget(persisted);
       setWorktreeDialogOpen(false);
       setOpen(false);
@@ -402,7 +402,7 @@ export function ExecutionTargetPicker({
                       key={wt.path}
                       className={"app-dropdown__item" + (active ? " app-dropdown__item--active" : "")}
                       onSelect={() => {
-                        void piSetExecutionTarget(
+                        void ninsorAgentSetExecutionTarget(
                           { kind: "worktree", path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) },
                           sessionId,
                         )

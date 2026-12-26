@@ -6,15 +6,15 @@
 import { join } from "node:path";
 
 import { SessionEventLog } from "../../session/sessionEventLog";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { piHome } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import { ninsorAgentHome } from "../../../../platform/agent/node/host/core/hostPaths";
 
 export async function bootstrapSessionEventLog(
   state: AgentHostState,
   cwd: string,
 ): Promise<SessionEventLog> {
   const sessionEventLog = new SessionEventLog({
-    databasePath: join(piHome(), "app-events.jsonl"),
+    databasePath: join(ninsorAgentHome(), "app-events.jsonl"),
   });
   await sessionEventLog.load();
   state.sessionEventLog = sessionEventLog;

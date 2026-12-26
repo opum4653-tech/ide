@@ -5,8 +5,8 @@
 
 import { lazy, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { localize } from "@app/nls";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
-import { ModalShell } from "@app/ui-dialogs";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
+import { ModalShell } from "@app/dialogs";
 
 import {
   dataDirDescribe,
@@ -19,7 +19,7 @@ import {
 import { useSlotComponent } from "./slotBridge";
 
 const DataDirPrompt = lazy(() =>
-  import("@app/ui-onboarding").then((m) => ({ default: m.DataDirPrompt })),
+  import("@app/onboarding").then((m) => ({ default: m.DataDirPrompt })),
 );
 
 export interface DataDirGateProps {

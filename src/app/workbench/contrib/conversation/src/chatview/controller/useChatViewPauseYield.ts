@@ -11,7 +11,7 @@ import {
   confirmYielded,
   isYielded,
   createYieldStore,
-} from "@app/ui-contract/yield-state";
+} from "@app/contract/yieldState";
 
 export type UseChatViewPauseYieldParams = {
   sessionId: string | null | undefined;

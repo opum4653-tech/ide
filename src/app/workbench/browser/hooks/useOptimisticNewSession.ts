@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useRef } from "react";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { piNewSession } from "@app/ui-contract/pi-client";
+import { ninsorAgentNewSession } from "@app/contract/ninsorAgentClient";
 
 type Resolver = {
   resolve: (id: string) => void;
@@ -47,7 +47,7 @@ export interface OptimisticNewSessionApi {
 const DEFAULT_OWNER_KEY = "default";
 
 export function useOptimisticNewSession(
-  factory: EnsureNewSessionFactory = piNewSession,
+  factory: EnsureNewSessionFactory = ninsorAgentNewSession,
 ): OptimisticNewSessionApi {
   const pendingByOwnerRef = useRef<Map<string, PendingRecord>>(new Map());
   const draftKeyAliasesRef = useRef<Map<string, string>>(new Map());

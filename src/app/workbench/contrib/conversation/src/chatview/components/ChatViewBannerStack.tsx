@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode } from "react";
-import { PlanModeBanner } from "@app/ui-shell";
+import { PlanModeBanner } from "@app/shell";
 import { StatusIndicator } from "@/components/StatusIndicator";
-import type { Plan } from "@app/shared-types";
-import type { MessageError } from "@app/ui-state/session-store";
-import { formatPiError } from "@app/platform/error-format";
+import type { Plan } from "@app/sharedTypes";
+import type { MessageError } from "@app/state/sessionStore";
+import { formatNinsorError } from "@app/platform/errorFormat";
 
 export type ExtensionUi = {
   statuses?: Record<string, string>;
@@ -83,7 +83,7 @@ export function ChatViewBannerStack(props: ChatViewBannerStackProps) {
     items.push(
       <div className="chatview__error-banner" role="alert" key="error">
         <span className="chatview__error-text" style={{ whiteSpace: "pre-wrap" }}>
-          {formatPiError(props.error as never) ?? String(props.error)}
+          {formatNinsorError(props.error as never) ?? String(props.error)}
         </span>
         {props.canRetry && (
           <button

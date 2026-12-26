@@ -14,8 +14,8 @@ import {
   casdoorLoginCapabilities,
   type CasdoorSessionView,
 } from "@/lib/casdoor/casdoorClient";
-import { listenSafe } from "@app/platform/electron-api";
-import { Skeleton } from "@app/ui-primitives";
+import { listenSafe } from "@app/platform/electronApi";
+import { Skeleton } from "@app/primitives";
 import { ModalShell } from "./ModalShell";
 
 export interface CasdoorSignInDialogProps {

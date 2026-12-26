@@ -6,12 +6,12 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage } from "@app/ui-state/session-store";
-import { useFileReviewStore } from "@app/ui-state/file-review-store";
+import type { ChatMessage } from "@app/state/sessionStore";
+import { useFileReviewStore } from "@app/state/fileReviewStore";
 import { FileChangesComposerBar } from "../FileChangesComposerBar";
 import { SessionChangesReviewPanel } from "../SessionChangesReviewPanel";
 
-const mockPiClient = vi.hoisted(() => ({
+const mockNinsorClient = vi.hoisted(() => ({
   getEditorDiffData: vi.fn(async (path: string) => ({
     path,
     before: path.includes("first") ? "" : "old line\n",
@@ -24,15 +24,15 @@ const mockPiClient = vi.hoisted(() => ({
   sessionFileDecisions: vi.fn(async () => ({ decisions: [], snapshotPaths: [] })),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
-  getEditorDiffData: mockPiClient.getEditorDiffData,
-  getGitFileDiffContent: mockPiClient.getGitFileDiffContent,
-  sessionKeepFile: mockPiClient.sessionKeepFile,
-  sessionUndoFile: mockPiClient.sessionUndoFile,
-  sessionFileDecisions: mockPiClient.sessionFileDecisions,
+vi.mock("@app/contract/ninsorAgentClient", () => ({
+  getEditorDiffData: mockNinsorClient.getEditorDiffData,
+  getGitFileDiffContent: mockNinsorClient.getGitFileDiffContent,
+  sessionKeepFile: mockNinsorClient.sessionKeepFile,
+  sessionUndoFile: mockNinsorClient.sessionUndoFile,
+  sessionFileDecisions: mockNinsorClient.sessionFileDecisions,
 }));
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   MonacoDiffView: ({ original, modified, filename, renderSideBySide, compactGutter }: {
     original: string;
     modified: string;

@@ -340,7 +340,7 @@ export function MonacoCodePreview({
             alignItems: "center",
             padding: "6px 8px",
             borderRadius: "var(--wb-radius-md)",
-            border: "1px solid var(--wb-border-default)",
+            border: "var(--wb-card-border)",
             background: "var(--wb-card-bg)",
             boxShadow: "var(--wb-shadow-md)",
           }}
@@ -376,7 +376,7 @@ export function MonacoCodePreview({
             style={{
               padding: "3px 8px",
               borderRadius: "var(--wb-radius-sm)",
-              border: "1px solid var(--wb-border-default)",
+              border: "var(--wb-button-border)",
               background: "var(--wb-bg-tertiary)",
               color: "var(--wb-text-strong)",
               fontSize: "var(--wb-font-size-xs)",

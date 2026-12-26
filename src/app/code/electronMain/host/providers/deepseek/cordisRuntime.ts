@@ -5,22 +5,22 @@
 
 import { agentHome } from "@app/storage";
 import * as AppCordis from "@app/cordis";
-import { DeepSeekCordisRuntime, type DeepSeekCordisPluginEntry, type DeepSeekCordisRuntimeSnapshot, type PluginBundle } from "@app/plugin-host";
+import { DeepSeekCordisRuntime, type DeepSeekCordisPluginEntry, type DeepSeekCordisRuntimeSnapshot, type PluginBundle } from "@app/pluginHost";
 import { resolveDeepSeekRuntimeModule } from "../../../deepseek/deepseekRuntime";
 import { SandboxPolicyService, SandboxRuntime, SubprocessRuntime } from "../../../deepseek/subprocessRuntime";
 import { createProfileArtifactResolvers } from "../../workspace/profileArtifactResolution";
-import { createDefaultAgentHostState } from "../../../../../../../packages/agents/main/src/core/defaultState";
-import { defaultAgentWorkspaceDir } from "../../../../../../../packages/agents/main/src/core/hostPaths";
+import { createDefaultAgentHostState } from "../../../../../platform/agent/node/host/core/defaultState";
+import { defaultAgentWorkspaceDir } from "../../../../../platform/agent/node/host/core/hostPaths";
 import { artifactPackageJsonByName } from "../../plugins/profile/paths";
-import type { AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
 import { listWorkspaces } from "../../permissions/workbenchScope";
 import {
-	createDeepSeekPiBridge,
-	createDeepSeekPiLlmInterceptor,
-	createDeepSeekPiToolInterceptor,
-	type DeepSeekPiBridgeRuntime,
+	createDeepSeekNinsorBridge,
+	createDeepSeekNinsorLlmInterceptor,
+	createDeepSeekNinsorToolInterceptor,
+	type DeepSeekNinsorBridgeRuntime,
 } from "./cordisBridge";
-import { createDeepSeekPiCapabilityRuntime } from "./cordisCapability";
+import { createDeepSeekNinsorCapabilityRuntime } from "./cordisCapability";
 import {
 	allowDeepSeekCordisInvocation,
 	createDshExecutionAdapter,
@@ -33,24 +33,24 @@ import {
 
 export type {
 	DeepSeekGenerateOptions,
-	DeepSeekPiBridge,
-	DeepSeekPiBridgeRuntime,
-	DeepSeekPiStream,
+	DeepSeekNinsorBridge,
+	DeepSeekNinsorBridgeRuntime,
+	DeepSeekNinsorStream,
 } from "./cordisBridge";
 export type {
-	DeepSeekPiCapabilityAudit,
-	DeepSeekPiCapabilityHandlers,
-	DeepSeekPiCapabilityInvocationContext,
-	DeepSeekPiCapabilityMethodMap,
-	DeepSeekPiCapabilityName,
-	DeepSeekPiCapabilityRuntime,
+	DeepSeekNinsorCapabilityAudit,
+	DeepSeekNinsorCapabilityHandlers,
+	DeepSeekNinsorCapabilityInvocationContext,
+	DeepSeekNinsorCapabilityMethodMap,
+	DeepSeekNinsorCapabilityName,
+	DeepSeekNinsorCapabilityRuntime,
 } from "./cordisCapability";
 export {
-	createDeepSeekPiBridge,
-	createDeepSeekPiLlmInterceptor,
-	createDeepSeekPiToolInterceptor,
+	createDeepSeekNinsorBridge,
+	createDeepSeekNinsorLlmInterceptor,
+	createDeepSeekNinsorToolInterceptor,
 } from "./cordisBridge";
-export { createDeepSeekPiCapabilityRuntime } from "./cordisCapability";
+export { createDeepSeekNinsorCapabilityRuntime } from "./cordisCapability";
 export { allowDeepSeekCordisInvocation, isDeepSeekCorePackage } from "./cordisEntries";
 
 let state: AgentHostState = createDefaultAgentHostState();
@@ -65,7 +65,7 @@ let promptSubagent: (
 	parts: readonly unknown[],
 ) => Promise<unknown> = async () => undefined;
 let interruptSubagent: (parentSessionId: string, childSessionId: string) => Promise<unknown> = async () => undefined;
-let piHome: () => string = () => agentHome();
+let ninsorAgentHome: () => string = () => agentHome();
 let profileArtifactModuleUrl: (id: string) => string = (id) => id;
 
 export function installDeepSeekCordisRuntime(deps: {
@@ -81,7 +81,7 @@ export function installDeepSeekCordisRuntime(deps: {
 		parts: readonly unknown[],
 	) => Promise<unknown>;
 	interruptSubagent: (parentSessionId: string, childSessionId: string) => Promise<unknown>;
-	piHome: () => string;
+	ninsorAgentHome: () => string;
 	profileArtifactModuleUrl: (id: string) => string;
 }): void {
 	if (deps.state) state = deps.state;
@@ -92,20 +92,20 @@ export function installDeepSeekCordisRuntime(deps: {
 	if (deps.listSubagentChildren) listSubagentChildren = deps.listSubagentChildren;
 	if (deps.promptSubagent) promptSubagent = deps.promptSubagent;
 	if (deps.interruptSubagent) interruptSubagent = deps.interruptSubagent;
-	if (deps.piHome) piHome = deps.piHome;
+	if (deps.ninsorAgentHome) ninsorAgentHome = deps.ninsorAgentHome;
 	if (deps.profileArtifactModuleUrl) profileArtifactModuleUrl = deps.profileArtifactModuleUrl;
 }
 
 export function normalizeDeepSeekRuntimeEntry<T extends { id: string; name: string; config?: unknown }>(entry: T): T {
-	return normalizeDeepSeekRuntimeEntryWithHome(entry, piHome());
+	return normalizeDeepSeekRuntimeEntryWithHome(entry, ninsorAgentHome());
 }
 
 export function deepSeekCoreRuntimeEntries(profileEntries: readonly { id: string; name: string; config?: unknown; disabled?: boolean }[] = []) {
-	return deepSeekCoreRuntimeEntriesWithHome(profileEntries, piHome());
+	return deepSeekCoreRuntimeEntriesWithHome(profileEntries, ninsorAgentHome());
 }
 
 export function filterPublishedCoreBundle(bundle: PluginBundle): PluginBundle {
-	return filterPublishedCoreBundleWithHome(bundle, piHome());
+	return filterPublishedCoreBundleWithHome(bundle, ninsorAgentHome());
 }
 
 export function currentSessionProjection(): Record<string, unknown> | undefined {
@@ -118,7 +118,7 @@ export function currentSessionProjection(): Record<string, unknown> | undefined 
 	};
 }
 
-export function createDeepSeekPiToolPlugin(runtime: DeepSeekPiBridgeRuntime): (context: unknown) => void | (() => void | Promise<void>) {
+export function createDeepSeekNinsorToolPlugin(runtime: DeepSeekNinsorBridgeRuntime): (context: unknown) => void | (() => void | Promise<void>) {
 	return (context) => {
 		const target = context as { get?: (name: string, strict?: boolean) => unknown };
 		const tools = target.get?.("tools") as {
@@ -156,9 +156,9 @@ export function createDeepSeekPiToolPlugin(runtime: DeepSeekPiBridgeRuntime): (c
 			}
 		};
 		sync();
-		state.deepSeekPiToolSync = sync;
+		state.deepSeekNinsorToolSync = sync;
 		return () => {
-			if (state.deepSeekPiToolSync === sync) state.deepSeekPiToolSync = null;
+			if (state.deepSeekNinsorToolSync === sync) state.deepSeekNinsorToolSync = null;
 			for (const dispose of disposers.reverse()) dispose();
 			disposers = [];
 		};
@@ -206,7 +206,7 @@ export async function syncDeepSeekCordisRuntime(entries: readonly { id: string; 
 		sandboxPolicy: (state.context?.get("sandboxPolicy") as SandboxPolicyService) ?? new SandboxPolicyService({ workspaceRoot: cwd }),
 		sandbox: (state.context?.get("sandbox") as SandboxRuntime) ?? new SandboxRuntime(),
 	};
-	const piBridgeRuntime: DeepSeekPiBridgeRuntime = {
+	const ninsorAgentBridgeRuntime: DeepSeekNinsorBridgeRuntime = {
 		getSession: () => {
 			const session = state.session;
 			return session ? { sessionId: session.sessionId, cwd: state.cwd ?? undefined, modelId: state.model?.id } : undefined;
@@ -234,7 +234,7 @@ export async function syncDeepSeekCordisRuntime(entries: readonly { id: string; 
 		},
 		prompt: promptFn,
 		abort: abortFn,
-		capability: createDeepSeekPiCapabilityRuntime({
+		capability: createDeepSeekNinsorCapabilityRuntime({
 			session: {
 				get: () => currentSessionProjection(),
 				list: (targetCwd) => listSessions(targetCwd),
@@ -273,21 +273,21 @@ export async function syncDeepSeekCordisRuntime(entries: readonly { id: string; 
 				const restore = target.provide?.(key, value);
 				if (typeof restore === "function") disposers.push(restore as () => unknown);
 			}
-			const provided = target.provide("pi", createDeepSeekPiBridge(piBridgeRuntime));
+			const provided = target.provide("pi", createDeepSeekNinsorBridge(ninsorAgentBridgeRuntime));
 			if (typeof provided === "function") disposers.push(provided as () => unknown);
-			const sessionsProvided = target.provide("sessions", { list: () => piBridgeRuntime.listPersistedSessions(cwd) });
+			const sessionsProvided = target.provide("sessions", { list: () => ninsorAgentBridgeRuntime.listPersistedSessions(cwd) });
 			if (typeof sessionsProvided === "function") disposers.push(sessionsProvided as () => unknown);
 			if (typeof target.on === "function") {
-				const disposeLlm = target.on("llm/stream", createDeepSeekPiLlmInterceptor(piBridgeRuntime), { prepend: true });
+				const disposeLlm = target.on("llm/stream", createDeepSeekNinsorLlmInterceptor(ninsorAgentBridgeRuntime), { prepend: true });
 				if (typeof disposeLlm === "function") disposers.push(disposeLlm);
-				const disposeTools = target.on("tools/execute", createDeepSeekPiToolInterceptor(piBridgeRuntime), { prepend: true });
+				const disposeTools = target.on("tools/execute", createDeepSeekNinsorToolInterceptor(ninsorAgentBridgeRuntime), { prepend: true });
 				if (typeof disposeTools === "function") disposers.push(disposeTools);
 			}
 			return async () => {
 				for (const dispose of disposers.reverse()) await dispose();
 			};
 		},
-		onPluginActive: (context, entry) => entry.name === "@deepseek-ai/dsh-tools" ? createDeepSeekPiToolPlugin(piBridgeRuntime)(context) : undefined,
+		onPluginActive: (context, entry) => entry.name === "@deepseek-ai/dsh-tools" ? createDeepSeekNinsorToolPlugin(ninsorAgentBridgeRuntime)(context) : undefined,
 		allowInvocation: allowDeepSeekCordisInvocation,
 		onEvent: (type, payload) => emitPluginEvent(`deepseek-cordis/${type}`, payload),
 	});
@@ -303,7 +303,7 @@ export async function syncDeepSeekCordisRuntime(entries: readonly { id: string; 
 	const previousRuntime = state.deepSeekCordisRuntime;
 	state.deepSeekCordisRuntime = nextRuntime;
 	state.deepSeekCordisSnapshot = nextSnapshot;
-	state.deepSeekPiToolSync?.();
+	state.deepSeekNinsorToolSync?.();
 	await previousRuntime?.dispose();
 	emitPluginEvent("deepseek-cordis/snapshot", state.deepSeekCordisSnapshot);
 }

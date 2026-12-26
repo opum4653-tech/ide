@@ -3,15 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
-import { piHome } from "../../../../../../../packages/agents/main/src/core/hostPaths";
+import type { AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
+import { ninsorAgentHome } from "../../../../../platform/agent/node/host/core/hostPaths";
 import {
-  setProfilePiResourcePaths as setProfilePiResourcePathsImpl,
-  refreshMarketplacePiResourcePaths as refreshMarketplacePiResourcePathsImpl,
+  setProfileNinsorResourcePaths as setProfileNinsorResourcePathsImpl,
+  refreshMarketplaceNinsorResourcePaths as refreshMarketplaceNinsorResourcePathsImpl,
   profileArtifactModuleUrl as profileArtifactModuleUrlImpl,
-  nativePiResourcePaths as nativePiResourcePathsImpl,
+  nativeNinsorResourcePaths as nativeNinsorResourcePathsImpl,
 } from "../../plugins/profile/resourcePaths";
-import { refreshPiExtensions as refreshPiExtensionsImpl } from "../../plugins/piRuntimeRefresh";
+import { refreshNinsorExtensions as refreshNinsorExtensionsImpl } from "../../plugins/ninsorAgentRuntimeRefresh";
 import {
   marketplaceArtifactPackagePaths as marketplaceArtifactPackagePathsImpl,
   artifactPackagePaths as artifactPackagePathsImpl,
@@ -24,38 +24,38 @@ import {
 } from "../../plugins/profile/watchers";
 import { scheduleProfileReload } from "../../plugins/profileReloadTransaction";
 import { listProfileRemoteContributions as listProfileRemoteContributionsImpl } from "../../plugins/surface/profileRemoteContributions";
-import { installDefaultPiPackages as installDefaultPiPackagesImpl } from "../../plugins/defaultPiPackageInstaller";
+import { installDefaultNinsorPackages as installDefaultNinsorPackagesImpl } from "../../plugins/defaultNinsorPackageInstaller";
 import { profilePackages as profilePackagesImpl } from "../../plugins/profile/unifiedPackages";
 import {
-  listAllPiSessions as listAllPiSessionsImpl,
+  listAllNinsorSessions as listAllNinsorSessionsImpl,
   persistedSessionPath as persistedSessionPathImpl,
-} from "../../plugins/piRuntimeFactories";
+} from "../../plugins/ninsorAgentRuntimeFactories";
 
 export function buildProfileFacade(state: AgentHostState) {
   const profileResourceWatchPathsFn = (): string[] =>
-    profileResourceWatchPathsImpl(state.profileOptions, state.profilePackagePaths, piHome);
+    profileResourceWatchPathsImpl(state.profileOptions, state.profilePackagePaths, ninsorAgentHome);
   return {
-    setProfilePiResourcePaths: (paths: {
+    setProfileNinsorResourcePaths: (paths: {
       extensions: readonly string[];
       skills: readonly string[];
       prompts: readonly string[];
       themes: readonly string[];
-    }) => setProfilePiResourcePathsImpl(paths),
-    refreshMarketplacePiResourcePaths: () => refreshMarketplacePiResourcePathsImpl(),
+    }) => setProfileNinsorResourcePathsImpl(paths),
+    refreshMarketplaceNinsorResourcePaths: () => refreshMarketplaceNinsorResourcePathsImpl(),
     profileArtifactModuleUrl: (path: string) => profileArtifactModuleUrlImpl(path),
-    refreshPiExtensions: () => refreshPiExtensionsImpl(),
-    profilePatchPaths: () => profilePatchPathsImpl(state.profileOptions, piHome),
+    refreshNinsorExtensions: () => refreshNinsorExtensionsImpl(),
+    profilePatchPaths: () => profilePatchPathsImpl(state.profileOptions, ninsorAgentHome),
     profileResourceWatchPaths: () => profileResourceWatchPathsFn(),
     marketplaceArtifactPackagePaths: () => marketplaceArtifactPackagePathsImpl(state.cwd ?? null),
     artifactPackagePaths: () => artifactPackagePathsImpl(state.profilePackagePaths, state.cwd ?? null),
     stopProfileWatchers: () => stopProfileWatchersImpl(state),
-    nativePiResourcePaths: () => nativePiResourcePathsImpl(),
-    listAllPiSessions: () => listAllPiSessionsImpl(),
+    nativeNinsorResourcePaths: () => nativeNinsorResourcePathsImpl(),
+    listAllNinsorSessions: () => listAllNinsorSessionsImpl(),
     persistedSessionPath: (sessionId: string | undefined) => persistedSessionPathImpl(sessionId),
     startProfileWatchers: () =>
       startProfileWatchersImpl(state, scheduleProfileReload, profileResourceWatchPathsFn),
     listProfileRemoteContributions: () => listProfileRemoteContributionsImpl(state),
     profilePackages: () => profilePackagesImpl(),
-    installDefaultPiPackages: (options?: { force?: boolean }) => installDefaultPiPackagesImpl(options),
+    installDefaultNinsorPackages: (options?: { force?: boolean }) => installDefaultNinsorPackagesImpl(options),
   };
 }

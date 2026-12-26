@@ -386,7 +386,7 @@ export interface DeepSeekCordisSnapshotInfo {
   snapshot?: unknown;
 }
 
-export interface DeepSeekPiBridgeDescription {
+export interface DeepSeekNinsorBridgeDescription {
   tools: ReadonlyArray<ToolEntry>;
   extensions: ReadonlyArray<string>;
   model?: AgentModelRef;

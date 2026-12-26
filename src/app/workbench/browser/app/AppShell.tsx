@@ -5,14 +5,14 @@
 
 import { memo, Suspense, useCallback, useEffect, useState } from "react";
 import { GlobalConfirmHost } from "@/components/GlobalConfirmHost";
-import { AnnouncementCard, ToastNotifications } from "@app/ui-primitives";
+import { AnnouncementCard, ToastNotifications } from "@app/primitives";
 import {
   useAnnouncementStore,
   setServerAnnouncement,
   type ServerAnnouncement,
-} from "@app/ui-state/announcement-store";
-import { getToastNotificationsEnabled } from "@app/ui-settings";
-import { invoke, listen } from "@app/platform/electron-api";
+} from "@app/state/announcementStore";
+import { getToastNotificationsEnabled } from "@app/settings";
+import { invoke, listen } from "@app/platform/electronApi";
 import type { AppShellRuntime } from "./types";
 import { StartupLayout } from "../layout/StartupLayout";
 import { IDELayout } from "../layout/IDELayout";

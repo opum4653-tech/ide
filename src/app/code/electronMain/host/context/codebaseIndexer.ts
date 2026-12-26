@@ -16,7 +16,7 @@ import {
   type RankedRepoMapResult,
   type SemanticQueryCoverage,
 } from "@app/storage";
-import { peekBrainStorage } from "../../../../../../packages/agents/brain/src/runtimeStore";
+import { peekBrainStorage } from "../../../../platform/agent/node/brain/runtimeStore";
 import { runDiscoveryFrontier } from "../search/discoveryFrontier";
 import { resolveCanonicalRootIdentity } from "../search/rootIdentity";
 import {

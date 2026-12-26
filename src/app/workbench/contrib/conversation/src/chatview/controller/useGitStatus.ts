@@ -5,9 +5,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { invoke } from "@app/platform/electron-api";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { invoke } from "@app/platform/electronApi";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { useSessionStore } from "@app/state/sessionStore";
 
 export interface GitStatusEntry {
    

@@ -11,9 +11,9 @@ import {
   isBrainArtifactPath,
   readBrainArtifact,
   saveBrainArtifact,
-} from "@app/ui-contract/pi-client";
-import { invoke } from "@app/platform/electron-api";
-import { codeLanguage } from "@app/platform/files/file-kind";
+} from "@app/contract/ninsorAgentClient";
+import { invoke } from "@app/platform/electronApi";
+import { codeLanguage } from "@app/platform/files/fileKind";
 
 export type WorkspaceEditorTabKind = "file" | "diff";
 

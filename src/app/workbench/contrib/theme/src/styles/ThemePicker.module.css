@@ -27,15 +27,14 @@
   width: 36px;
   height: 34px;
   padding: 0;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-button-border, none);
   border-radius: var(--wb-radius-md);
   background: var(--wb-bg-elevated);
   color: var(--wb-fg-secondary);
   cursor: pointer;
   transition:
     background 120ms ease,
-    color 120ms ease,
-    border-color 120ms ease;
+    color 120ms ease;
 }
 
 .modePickerCompact .modeButton {
@@ -44,13 +43,12 @@
 }
 
 .modeButton:hover {
-  border-color: var(--wb-border-default);
+  background: var(--wb-bg-hover);
   color: var(--wb-accent);
 }
 
 .modeButtonActive,
 .modeButtonActive:hover {
-  border-color: var(--wb-border-default);
   background: var(--wb-accent-soft);
   color: var(--wb-accent);
 }

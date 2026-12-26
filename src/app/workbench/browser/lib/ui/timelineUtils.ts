@@ -3,9 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { shortModelLabel } from "@app/ui-shared";
+import { shortModelLabel } from "@app/shared";
 
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 
 export type TimelineMessage = Omit<ChatMessage, "createdAt"> & {
   modelId?: string;

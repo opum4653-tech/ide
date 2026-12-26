@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { cx } from "../../controller/cx";
 import { decodeDataUrl } from "../../controller/officePreview";
 import { loadXlsx } from "../../controller/officePreviewLoader";

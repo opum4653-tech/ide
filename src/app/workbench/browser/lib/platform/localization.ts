@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState, type ReactNode } from "react";
-import { getOrCreateLocaleService } from "@app/ui-locale/client";
+import { getOrCreateLocaleService } from "@app/locale/client";
 import enUS from "../../locales/en-US.json";
 
 export type Locale = "en-US" | string;
@@ -15,7 +15,7 @@ service.merge("en-US", enUS as Record<string, unknown>);
 
 export const DEFAULT_LOCALE: Locale = "en-US";
 export const SUPPORTED_LOCALES: readonly string[] = ["en-US"] as const;
-export { LOCALE_STORAGE_KEY } from "@app/ui-locale/client";
+export { LOCALE_STORAGE_KEY } from "@app/locale/client";
 
 export function registerLanguage(locale: string, label: string, dictionary: Record<string, unknown>): void {
   service.registerLocale(locale, label, dictionary);

@@ -5,9 +5,9 @@
 
 import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { ModalShell } from "@app/ui-dialogs";
-import type { RefItem } from "@app/ui-state/projects-store";
-import { CheckIcon } from "@app/ui-primitives/icons";
+import { ModalShell } from "@app/dialogs";
+import type { RefItem } from "@app/state/projectsStore";
+import { CheckIcon } from "@app/primitives/icons";
 import {
   connectorsDefaultRoot,
   connectorsLoad,
@@ -15,7 +15,7 @@ import {
   expertsLoad,
   skillsCatalogDefaultRoot,
   skillsCatalogLoad,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 export const PICKER_OPTIONS: Record<"connectors" | "experts" | "skills", RefItem[]> = {
   connectors: [

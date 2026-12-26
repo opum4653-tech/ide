@@ -5,7 +5,7 @@
 
 import { ipcMain } from "electron";
 
-import { parseDeepSeekCordisInvokeRequest } from "@app/platform-agent/common";
+import { parseDeepSeekCordisInvokeRequest } from "@app/platformAgent/common";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 
 export function registerDeepSeekIpc(deps: AgentHostIpcDeps): void {
@@ -17,7 +17,7 @@ export function registerDeepSeekIpc(deps: AgentHostIpcDeps): void {
   });
   ipcMain.handle("agent:deepseek-pi-describe", async () => {
     await ensureAgentHost();
-    return agentHost.deepSeekPiBridgeDescription();
+    return agentHost.deepSeekNinsorBridgeDescription();
   });
   ipcMain.handle("agent:deepseek-cordis-invoke", async (_e, args: unknown) => {
     const payload = parseDeepSeekCordisInvokeRequest(args);

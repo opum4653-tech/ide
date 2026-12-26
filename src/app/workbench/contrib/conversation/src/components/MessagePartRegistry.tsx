@@ -5,8 +5,8 @@
 
 import { Fragment, useMemo } from "react";
 import type { ComponentType } from "react";
-import { useSlotComponents } from "@app/ui-runtime/client";
-import type { MessagePart } from "@app/ui-state/session-store";
+import { useSlotComponents } from "@app/runtime/client";
+import type { MessagePart } from "@app/state/sessionStore";
 import {
   defaultPartRenderers,
   type MessagePartKind,

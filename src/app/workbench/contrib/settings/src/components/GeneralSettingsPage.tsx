@@ -6,8 +6,8 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Select, Switch } from "@app/ui-primitives";
-import { ThemePicker } from "@app/ui-theme/client";
+import { Button, Select, Switch } from "@app/primitives";
+import { ThemePicker } from "@app/theme/client";
 import {
   DENSITY_LABELS,
   getDensity,
@@ -15,13 +15,13 @@ import {
   setDensity,
   setReduceMotion,
   type DensityName,
-} from "@app/ui-theme";
-import { LanguagePicker, useLocale, useLocaleName } from "@app/ui-locale/client";
-import { SlotOutlet } from "@app/ui-runtime/client";
-import { internalReload, settingsExportBundle, settingsImportBundle } from "@app/ui-contract/pi-client";
+} from "@app/theme";
+import { LanguagePicker, useLocale, useLocaleName } from "@app/locale/client";
+import { SlotOutlet } from "@app/runtime/client";
+import { internalReload, settingsExportBundle, settingsImportBundle } from "@app/contract/ninsorAgentClient";
 import { casdoorOpenManagement, casdoorWorkbenchSummary, type CasdoorWorkbenchSummary } from "@/lib/casdoor/casdoorClient";
-import { setToast } from "@app/ui-state/toast-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { setToast } from "@app/state/toastStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import {
   getConversationDensity,
   getFontSize,

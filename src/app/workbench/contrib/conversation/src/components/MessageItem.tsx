@@ -7,11 +7,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type Component
 import RefreshCw from "lucide-react/dist/esm/icons/refresh-cw";
 import Volume2 from "lucide-react/dist/esm/icons/volume-2";
 import VolumeX from "lucide-react/dist/esm/icons/volume-x";
-import { useAgentRuntimeConfig } from "@app/ui-contract/pi-client";
+import { useAgentRuntimeConfig } from "@app/contract/ninsorAgentClient";
 import { speakAssistantReply, stopSpeechSynthesis } from "../composer/controller/chimes";
 import { TooltipButton } from "./TooltipButton";
-import { type MarkdownConfig } from "@app/ui-markdown";
-import { useSlotComponents } from "@app/ui-runtime/client";
+import { type MarkdownConfig } from "@app/markdown";
+import { useSlotComponents } from "@app/runtime/client";
 import { MessagePartRegistry } from "./MessagePartRegistry";
 import { hasLiveTrailingActivityGroup } from "@/lib/ui/messagePartRenderables";
 import { MessageRewindMenu } from "../parts/MessageRewindMenu";
@@ -25,11 +25,11 @@ import { FeedbackButtons } from "../parts/FeedbackButtons";
 import { BrainArtifactCard } from "../parts/BrainArtifactCard";
 import { LoadingRow } from "./LoadingRow";
 import { TurnErrorCard } from "./TurnErrorCard";
-import { useThemeSnapshot } from "@app/ui-theme/client";
-import { useSessionStore, type ChatMessage, type ToolCallView } from "@app/ui-state/session-store";
+import { useThemeSnapshot } from "@app/theme/client";
+import { useSessionStore, type ChatMessage, type ToolCallView } from "@app/state/sessionStore";
 import { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "../controller/personaMarkers";
 import { useRendererContributions, useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
-import { RendererContributionView, RendererSlotView } from "@app/ui-workbench";
+import { RendererContributionView, RendererSlotView } from "@app/workbench";
 
 function stripPersona(text: string): string {
   const begin = text.indexOf(EXPERT_PERSONA_BEGIN);

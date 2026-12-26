@@ -40,14 +40,24 @@ product UI ships without recreating the load-and-compose machinery.
   the only place where `@ninide/ui-runtime` exposes a top-level
   provider. Below that, every component reads from props or framework
   hooks.
+- **Pre-Creation Theme, Card & Overlay Review (MANDATORY):** Before creating or
+  modifying any UI component, card, modal, or stylesheet, read
+  `src/app/workbench/browser/styles/globals.css`, `tokens.css`, `modals.css`,
+  `settings.css`, and `messages.css`. Never hardcode dark-only or light-only
+  colors on overlays/cards/buttons (use Day/Dark semantic `--wb-bg-*`,
+  `--wb-card-bg`, `--wb-card-hover-bg`, `--wb-text-*` tokens); keep cards and
+  buttons borderless (`--wb-card-border`, `--wb-button-border`) and use
+  `--wb-divider*` hairlines; clear `top: var(--ob-titlebar-height, 32px)` on
+  any fullscreen overlay/lightbox so Windows `titleBarOverlay` controls never
+  cover buttons; and verify both Day Mode and Dark Mode.
 - **Uniform UI & Code Structure (MANDATORY):** Every contrib UI package MUST
   follow one identical TSX & CSS structure — use `@ninide/ui-primitives`
   (`Select`, `DropdownMenu`, `Button`, `Tooltip`) for controls (never raw
   `<select>` elements), use `settings-section` / `settings-section__title` /
   `settings-group-heading` / `settings-group__row` for settings surfaces, and
-  keep all typography (`--wb-font-size-*`), borders (`--wb-border-default`),
-  and dropdown styles (`dropdown.css` rounded menus with trigger gap) strictly
-  single-source.
+  keep all typography (`--wb-font-size-*`), card/divider tokens (`--wb-card-*`,
+  `--wb-divider*`), and dropdown styles (`dropdown.css` rounded menus with
+  trigger gap) strictly single-source.
 - **CSS modules** (`*.module.css`) for component-local styles. Token-level
   styles live in `@ninide/ui-theme` (the only place `data-theme` and
   `--wb-*` CSS variables are touched). Global resets / utilities come

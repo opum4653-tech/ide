@@ -6,37 +6,30 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { localize } from "@app/nls";
-import { Button, Select, Spinner } from "@app/ui-primitives";
+import { Button, Select, Spinner } from "@app/primitives";
 import {
   Store,
   RefreshCw,
   PlusCircle,
-  Trash2,
-  Download,
-  Check,
   X,
-  Globe,
-  Package,
-  Puzzle,
   Search as SearchIcon,
-  Server,
-  Sparkles,
+  ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
 import {
   marketplaceAction,
   marketplaceList,
-} from "@app/ui-contract/pi-client";
-import { confirm } from "@app/platform/electron-api";
-import {
-  findPiPackageCatalogEntry,
-  type MarketplacePluginEntry,
-  type MarketplaceScanResult,
-  type PiPackageCatalogEntry,
-} from "@app/shared-types";
+} from "@app/contract/ninsorAgentClient";
+import { confirm } from "@app/platform/electronApi";
+import type { MarketplacePluginEntry, MarketplaceScanResult } from "@app/sharedTypes";
 import { describeMarketplaceResult } from "../controller/marketplacePriorityToast";
 import { buildInstallPreflight, type InstallPreflight } from "../controller/installPreflight";
+import { buildMarketplaceSections } from "../controller/marketplaceSections";
 import { InstallPreflightDialog } from "./InstallPreflightDialog";
+import { MarketplacePluginCard } from "./MarketplacePluginCard";
+import { MarketplaceDetail } from "./MarketplaceDetail";
 import { auditRecord } from "@/lib/audit/auditClient";
+import styles from "./CustomizePage.module.css";
 
 interface MarketplacePanelProps {
   sessionId?: string;
@@ -46,6 +39,13 @@ interface MarketplacePanelProps {
   showAddSourceAction?: boolean;
   refreshSignal?: number;
   addSourceSignal?: number;
+  hideSearch?: boolean;
+  hideStats?: boolean;
+  categorized?: boolean;
+  selectedSource?: string;
+  onSourcesLoaded?: (sources: ReadonlyArray<{ sourceUrlOrPath: string; sourceName: string; count: number }>) => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (value: string) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -57,13 +57,26 @@ export function MarketplacePanel({
   showAddSourceAction = true,
   refreshSignal = 0,
   addSourceSignal = 0,
+  hideSearch = false,
+  hideStats = false,
+  categorized = false,
+  selectedSource: controlledSource,
+  onSourcesLoaded,
+  searchQuery,
+  onSearchQueryChange,
   onToast,
 }: MarketplacePanelProps) {
   const [sources, setSources] = useState<MarketplaceScanResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [selectedSource, setSelectedSource] = useState("all");
+  const [internalQuery, setInternalQuery] = useState("");
+  const query = searchQuery ?? internalQuery;
+  const setQuery = onSearchQueryChange ?? setInternalQuery;
+  const [detailKey, setDetailKey] = useState<string | null>(null);
+  const [internalSource, setInternalSource] = useState("all");
+  const selectedSource = controlledSource ?? internalSource;
+  const setSelectedSource = setInternalSource;
+  const [expandedSectionId, setExpandedSectionId] = useState<string | null>(null);
   const [addingSource, setAddingSource] = useState(false);
   const [newSourceUrl, setNewSourceUrl] = useState("");
    
@@ -81,7 +94,15 @@ export function MarketplacePanel({
     try {
        
       const resp = await marketplaceList();
-      setSources(resp.sources ?? []);
+      const loaded = resp.sources ?? [];
+      setSources(loaded);
+      onSourcesLoaded?.(
+        loaded.map((src) => ({
+          sourceUrlOrPath: src.sourceUrlOrPath,
+          sourceName: src.sourceName,
+          count: src.plugins.length,
+        })),
+      );
     } catch (e) {
       onToast?.(localize("mcp.marketplace.loadFailed", "Failed to load marketplace: {0}", String(e).replace(/^Error:\s*/, "")));
     } finally {
@@ -306,18 +327,80 @@ export function MarketplacePanel({
   );
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const detailEntry = useMemo(() => {
+    if (!detailKey) return null;
+    for (const source of sources) {
+      for (const plugin of source.plugins) {
+        if (`${source.sourceUrlOrPath}/${plugin.relativePath}` === detailKey) return { source, plugin };
+      }
+    }
+    return null;
+  }, [detailKey, sources]);
+  const handleOpenDetail = useCallback((source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => {
+    setDetailKey(`${source.sourceUrlOrPath}/${plugin.relativePath}`);
+  }, []);
 
+  const activeSources = useMemo(
+    () => sources.filter((s) => selectedSource === "all" || s.sourceUrlOrPath === selectedSource),
+    [sources, selectedSource],
+  );
+  const sections = useMemo(
+    () => (categorized ? buildMarketplaceSections(activeSources, allPlugins) : []),
+    [categorized, activeSources, allPlugins],
+  );
+  const expandedSection = useMemo(
+    () => (expandedSectionId ? sections.find((sec) => sec.id === expandedSectionId) ?? null : null),
+    [expandedSectionId, sections],
+  );
+  const listEntries = expandedSection ? expandedSection.items : filtered;
+  const showCategorizedOverview =
+    categorized && !queryKey && !expandedSection && selectedSource === "all" && sections.length > 0;
+
+  const COLUMN_COUNT = 2;
+  const rowCount = Math.ceil(listEntries.length / COLUMN_COUNT);
   const rowVirtualizer = useVirtualizer({
-    count: filtered.length,
+    count: rowCount,
     getScrollElement: () => scrollContainerRef.current,
-    estimateSize: () => 88,
+    estimateSize: () => 64,
     overscan: 6,
-    initialRect: { width: 640, height: 600 },
+    initialRect: { width: 720, height: 600 },
   });
 
   useEffect(() => {
+    setExpandedSectionId(null);
+  }, [selectedSource]);
+
+  useEffect(() => {
     rowVirtualizer.scrollToOffset(0);
-  }, [queryKey, selectedSource, rowVirtualizer]);
+  }, [queryKey, selectedSource, expandedSectionId, rowVirtualizer]);
+
+  if (detailEntry) {
+    const { source, plugin } = detailEntry;
+    return (
+      <div className={`marketplace-panel${embedded ? " marketplace-panel--embedded" : ""}`}>
+        <MarketplaceDetail
+          source={source}
+          plugin={plugin}
+          busy={busy === `${source.sourceName}/${plugin.name}`}
+          onBack={() => setDetailKey(null)}
+          onInstall={handleInstall}
+          onUninstall={handleUninstall}
+          onUpdate={handleUpdate}
+        />
+        <InstallPreflightDialog
+          open={pending !== null}
+          plan={pending?.plan ?? null}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const action = pending;
+            setPending(null);
+            if (!action) return;
+            void (action.kind === "install" ? runInstall(action.source, action.plugin) : runUpdate(action.source, action.plugin));
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={`marketplace-panel${embedded ? " marketplace-panel--embedded" : ""}`}>
@@ -373,17 +456,20 @@ export function MarketplacePanel({
         </div>
       )}
 
+      {(!hideSearch || (showSourceFilter && sources.length > 0) || (embedded && (showRefreshAction || showAddSourceAction))) && (
       <div className="marketplace-panel__search">
-        <div className="marketplace-panel__search-box">
-          <SearchIcon size={15} className="marketplace-panel__search-icon" />
-          <input
-            type="text"
-            className="marketplace-panel__search-input"
-            placeholder="Search official plugins, MCP servers, or skills..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
+        {!hideSearch && (
+          <div className="marketplace-panel__search-box">
+            <SearchIcon size={15} className="marketplace-panel__search-icon" />
+            <input
+              type="text"
+              className="marketplace-panel__search-input"
+              placeholder="Search official plugins, MCP servers, or skills..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        )}
         {sources.length > 0 && showSourceFilter && (
           <Select
             aria-label="Filter by marketplace source"
@@ -429,7 +515,9 @@ export function MarketplacePanel({
           </div>
         )}
       </div>
+      )}
 
+      {!hideStats && (
       <div className="marketplace-panel__stats">
         {sources.length} sources · {totalPlugins} plugins · {installedCount} installed
         {remoteTotalPackages > 0
@@ -442,6 +530,7 @@ export function MarketplacePanel({
           </span>
         )}
       </div>
+      )}
 
       {null}
 
@@ -455,47 +544,94 @@ export function MarketplacePanel({
         </div>
       )}
 
-      {filtered.length > 0 && (
-        <div
-          ref={scrollContainerRef}
-          className="marketplace-panel__virtual-scroll"
-          style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 4 }}
-        >
-          <div style={{ height: rowVirtualizer.getTotalSize(), position: "relative", width: "100%" }}>
-            {rowVirtualizer.getVirtualItems().map((vRow) => {
-              const entry = filtered[vRow.index];
-              if (!entry) return null;
-              const { source, plugin } = entry;
-              return (
-                <div
-                  key={`${source.sourceUrlOrPath}/${plugin.relativePath}`}
-                  ref={rowVirtualizer.measureElement}
-                  data-index={vRow.index}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    transform: `translateY(${vRow.start}px)`,
-                    paddingBottom: 8,
-                  }}
-                >
+      {showCategorizedOverview ? (
+        <div className={styles.catalogSections} data-testid="discover-sections">
+          {sections.map((section) => (
+            <section key={section.id} className={styles.catalogSection}>
+              <button
+                type="button"
+                className={styles.catalogSectionHeading}
+                onClick={() => setExpandedSectionId(section.id)}
+                data-testid={`discover-section-${section.id}`}
+              >
+                <span>{section.title}</span>
+                <ChevronRight size={15} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <div className={styles.catalogGrid}>
+                {section.preview.map(({ source, plugin }) => (
                   <MarketplacePluginCard
+                    key={`${section.id}:${source.sourceUrlOrPath}/${plugin.relativePath}`}
                     plugin={plugin}
-                    sourceName={source.sourceName}
                     busy={busy === `${source.sourceName}/${plugin.name}`}
+                    onOpen={handleOpenDetail}
                     onInstall={handleInstall}
                     onUninstall={handleUninstall}
                     onUpdate={handleUpdate}
                     sourceRef={source}
                   />
-                </div>
-              );
-            })}
-          </div>
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
-      )}
-      {filtered.length === 0 && !loading && sources.length > 0 && (
+      ) : listEntries.length > 0 ? (
+        <>
+          {expandedSection && (
+            <div className={styles.catalogBackRow}>
+              <button
+                type="button"
+                className={styles.catalogSectionHeading}
+                onClick={() => setExpandedSectionId(null)}
+                data-testid="discover-section-back"
+              >
+                <ChevronLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>{expandedSection.title}</span>
+              </button>
+            </div>
+          )}
+          <div
+            ref={scrollContainerRef}
+            className="marketplace-panel__virtual-scroll"
+            style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 4 }}
+          >
+            <div style={{ height: rowVirtualizer.getTotalSize(), position: "relative", width: "100%" }}>
+              {rowVirtualizer.getVirtualItems().map((vRow) => {
+                const entries = listEntries.slice(vRow.index * COLUMN_COUNT, vRow.index * COLUMN_COUNT + COLUMN_COUNT);
+                if (entries.length === 0) return null;
+                return (
+                  <div
+                    key={vRow.index}
+                    ref={rowVirtualizer.measureElement}
+                    data-index={vRow.index}
+                    className="mp-grid-row"
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width: "100%",
+                      transform: `translateY(${vRow.start}px)`,
+                    }}
+                  >
+                    {entries.map(({ source, plugin }) => (
+                      <MarketplacePluginCard
+                        key={`${source.sourceUrlOrPath}/${plugin.relativePath}`}
+                        plugin={plugin}
+                        busy={busy === `${source.sourceName}/${plugin.name}`}
+                        onOpen={handleOpenDetail}
+                        onInstall={handleInstall}
+                        onUninstall={handleUninstall}
+                        onUpdate={handleUpdate}
+                        sourceRef={source}
+                      />
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      ) : null}
+      {listEntries.length === 0 && !showCategorizedOverview && !loading && sources.length > 0 && (
         <div className="marketplace-panel__empty">No matching plugins found</div>
       )}
       {loading && filtered.length === 0 && (
@@ -519,202 +655,3 @@ export function MarketplacePanel({
     </div>
   );
 }
-
-function buildPluginIconCandidates(iconUrl?: string, homepage?: string): string[] {
-  const candidates: string[] = [];
-  const pushUnique = (url?: string) => {
-    if (url && /^https:\/\//i.test(url) && !candidates.includes(url)) {
-      candidates.push(url);
-    }
-  };
-  pushUnique(iconUrl);
-
-  const extractDomain = (raw?: string): string | undefined => {
-    if (!raw) return undefined;
-    try {
-      const u = new URL(raw);
-      if (u.hostname === "www.google.com" && u.pathname.startsWith("/s2/favicons")) {
-        return u.searchParams.get("domain") || undefined;
-      }
-      if (u.hostname === "icons.duckduckgo.com" && u.pathname.startsWith("/ip3/")) {
-        return u.pathname.slice(5).replace(/\.ico$/i, "") || undefined;
-      }
-      if (u.protocol === "https:" && u.hostname && u.hostname !== "github.com") {
-        return u.hostname;
-      }
-    } catch {
-      // ignore invalid URLs
-    }
-    return undefined;
-  };
-
-  const domain = extractDomain(iconUrl) ?? extractDomain(homepage);
-  if (domain) {
-    const labels = domain.split(".").filter(Boolean);
-    const apex = labels.length > 2 ? labels.slice(-2).join(".") : domain;
-    pushUnique(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`);
-    pushUnique(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(apex)}&sz=64`);
-    pushUnique(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(apex)}.ico`);
-  }
-  return candidates;
-}
-
-function PluginAvatar({
-  iconUrl,
-  homepage,
-  name,
-  hasMcp,
-  skillCount,
-}: {
-  iconUrl?: string;
-  homepage?: string;
-  name: string;
-  hasMcp: boolean;
-  skillCount: number;
-}) {
-  const candidates = useMemo(() => buildPluginIconCandidates(iconUrl, homepage), [iconUrl, homepage]);
-  const [attemptIndex, setAttemptIndex] = useState(0);
-  useEffect(() => {
-    setAttemptIndex(0);
-  }, [iconUrl, homepage]);
-  const activeSrc = candidates[attemptIndex];
-  if (activeSrc) {
-    return (
-      <div className="mp-plugin__icon">
-        <img
-          src={activeSrc}
-          alt=""
-          className="mp-plugin__icon-img"
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setAttemptIndex((prev) => prev + 1)}
-        />
-      </div>
-    );
-  }
-  const FallbackIcon = hasMcp ? Server : skillCount > 0 ? Sparkles : name.includes("/") ? Package : Puzzle;
-  return (
-    <div className="mp-plugin__icon" aria-hidden="true">
-      <FallbackIcon size={17} strokeWidth={1.75} />
-    </div>
-  );
-}
-
-const MarketplacePluginCard = memo(function MarketplacePluginCard({
-  plugin,
-  sourceName,
-  busy,
-  onInstall,
-  onUninstall,
-  onUpdate,
-  sourceRef,
-}: {
-  plugin: MarketplacePluginEntry;
-  sourceName?: string;
-  busy: boolean;
-  onInstall: (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => void;
-  onUninstall: (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => void;
-  onUpdate: (source: MarketplaceScanResult, plugin: MarketplacePluginEntry) => void;
-  sourceRef: MarketplaceScanResult;
-}) {
-  const installed = plugin.installStatus === "installed";
-
-  const piPriorityEntry: PiPackageCatalogEntry | undefined = useMemo(
-    () => (installed ? findPiPackageCatalogEntry(plugin.name) : undefined),
-    [installed, plugin.name],
-  );
-  const showPiPriorityChip = !!piPriorityEntry?.passthrough;
-  return (
-    <div className={`mp-plugin ${installed ? "mp-plugin--installed" : ""}`}>
-      <PluginAvatar
-        iconUrl={plugin.iconUrl}
-        homepage={plugin.homepage}
-        name={plugin.name}
-        hasMcp={plugin.hasMcp}
-        skillCount={plugin.skillCount}
-      />
-      <div className="mp-plugin__body">
-        <div className="mp-plugin__name">
-          {plugin.name}
-          {plugin.version && (
-            <span className="mp-plugin__version">v{plugin.version}</span>
-          )}
-          {installed && (
-            <span className="mp-plugin__badge mp-plugin__badge--installed">
-              <Check size={10} /> Installed
-              {plugin.installedVersion && plugin.installedVersion !== plugin.version
-                ? ` (v${plugin.installedVersion})`
-                : ""}
-            </span>
-          )}
-          {showPiPriorityChip && piPriorityEntry && (
-            <span
-              className="mp-plugin__badge mp-plugin__badge--pi-priority"
-              title={localize("mcp.marketplace.nativePriorityTooltip", "App will prioritize the native implementation (capability: {0})", piPriorityEntry.capability)}
-              data-capability={piPriorityEntry.capability}
-            >
-              <span className="mp-plugin__pi-glyph" aria-hidden="true">π</span>
-              Native · {piPriorityEntry.capabilityLabel}
-            </span>
-          )}
-          {plugin.category && (
-            <span className="mp-plugin__badge">{plugin.category}</span>
-          )}
-        </div>
-        {plugin.description && (
-          <div className="mp-plugin__desc">{plugin.description}</div>
-        )}
-        <div className="mp-plugin__meta">
-          {sourceName && <span>Source: {sourceName}</span>}
-          {plugin.author && <span>Author: {plugin.author}</span>}
-          {plugin.skillCount > 0 && <span>{plugin.skillCount} Skills</span>}
-          {plugin.hasAgents && <span>Agents</span>}
-          {plugin.hasHooks && <span>Hooks</span>}
-          {plugin.hasMcp && <span>MCP</span>}
-          {plugin.homepage && (
-            <a
-              href={plugin.homepage}
-              target="_blank"
-              rel="noreferrer"
-              className="mp-plugin__link"
-            >
-              {localize("mcp.marketplace.homepage", "Homepage")}
-            </a>
-          )}
-        </div>
-      </div>
-      <div className="mp-plugin__actions">
-        {busy ? (
-          <span className="mp-plugin__busy">Processing…</span>
-        ) : installed ? (
-          <>
-            {plugin.installedVersion &&
-              plugin.installedVersion !== plugin.version && (
-                <button
-                  className="mp-plugin__btn mp-plugin__btn--update"
-                  onClick={() => onUpdate(sourceRef, plugin)}
-                  title={localize("mcp.marketplace.updateToVersion", "Update to v{0}", plugin.version ?? "")}
-                >
-                  {localize("mcp.marketplace.update", "Update")}
-                </button>
-              )}
-            <button
-              className="mp-plugin__btn mp-plugin__btn--danger"
-              onClick={() => onUninstall(sourceRef, plugin)}
-            >
-              {localize("mcp.marketplace.uninstall", "Uninstall")}
-            </button>
-          </>
-        ) : (
-          <button
-            className="mp-plugin__btn mp-plugin__btn--install"
-            onClick={() => onInstall(sourceRef, plugin)}
-          >
-            <Download size={12} /> Install
-          </button>
-        )}
-      </div>
-    </div>
-  );
-  },
-);

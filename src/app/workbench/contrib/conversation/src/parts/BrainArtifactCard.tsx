@@ -5,13 +5,13 @@
 
 import { memo, useEffect, useState } from "react";
 import { Check, ExternalLink, FileText, ListChecks, ScrollText } from "lucide-react";
-import { Button } from "@app/ui-primitives";
+import { Button } from "@app/primitives";
 import {
   listBrainArtifacts,
-  piApprovePlan,
+  ninsorAgentApprovePlan,
   type BrainArtifactSummary,
-} from "@app/ui-contract/pi-client";
-import { useSessionStore } from "@app/ui-state/session-store";
+} from "@app/contract/ninsorAgentClient";
+import { useSessionStore } from "@app/state/sessionStore";
 
 export interface BrainArtifactCardProps {
   sessionId?: string | null;
@@ -108,7 +108,7 @@ function BrainArtifactCardInner({ sessionId, onToast }: BrainArtifactCardProps) 
                   onClick={() => {
                     if (proceedBusy) return;
                     setProceedBusy(true);
-                    void piApprovePlan(sessionId, proposal?.planId)
+                    void ninsorAgentApprovePlan(sessionId, proposal?.planId)
                       .then(() => {
                         updatePlanProposalStatus(sessionId, "approved");
                         onToast?.("Plan approved — executing");

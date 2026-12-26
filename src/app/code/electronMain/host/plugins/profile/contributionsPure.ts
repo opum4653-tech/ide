@@ -5,7 +5,7 @@
 
 import type { RemoteContribution } from "../../../harness/remoteDispatch";
 import { deepSeekCapabilityDefinitions } from "../../../deepseek/deepseekCapabilities";
-import type { TypertHostContribution } from "@app/plugin-host";
+import type { TypertHostContribution } from "@app/pluginHost";
 
 export type ProfileTypertRegistration = {
   contribution: TypertHostContribution;

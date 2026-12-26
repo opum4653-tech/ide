@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { create } from "zustand";
-import type { PermissionRequest } from "@app/shared-types";
+import type { PermissionRequest } from "@app/sharedTypes";
 
 interface PermissionState {
    

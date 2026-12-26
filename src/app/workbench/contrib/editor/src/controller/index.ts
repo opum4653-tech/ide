@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 
 export type { SlotMap };
 
@@ -106,7 +106,7 @@ export { useEditorTick, hasTextSelection, isCurrentBlockEmpty } from "../lib/use
 export { useEditorStream, type EditorStream, type UseEditorStreamOptions } from "../lib/useEditorStream";
 export { loadMermaid, resetMermaidLoader } from "../lib/mermaidLoader";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "editor.body": {

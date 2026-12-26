@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import type { AppPiExtensionSpec, PluginProfile } from "@app/plugin-host";
+import type { AppNinsorExtensionSpec, PluginProfile } from "@app/pluginHost";
 import type { HookRuntimeConfig } from "../../core/agentHooks";
-import type { PiExtensionStatus } from "../../pi/piExtensions";
+import type { NinsorAgentExtensionStatus } from "../../ninsorAgent/ninsorAgentExtensions";
 
-import { type AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
 
 let state: AgentHostState | null = null;
-let setProfilePiResourcePaths: (paths: {
+let setProfileNinsorResourcePaths: (paths: {
   extensions: string[];
   skills: string[];
   prompts: string[];
@@ -20,7 +20,7 @@ let setProfilePiResourcePaths: (paths: {
 
 export function installProfileSnapshot(deps: {
   state: AgentHostState;
-  setProfilePiResourcePaths: (paths: {
+  setProfileNinsorResourcePaths: (paths: {
     extensions: string[];
     skills: string[];
     prompts: string[];
@@ -28,57 +28,57 @@ export function installProfileSnapshot(deps: {
   }) => void;
 }): void {
   if (deps.state) state = deps.state;
-  if (deps.setProfilePiResourcePaths) setProfilePiResourcePaths = deps.setProfilePiResourcePaths;
+  if (deps.setProfileNinsorResourcePaths) setProfileNinsorResourcePaths = deps.setProfileNinsorResourcePaths;
 }
 
-export type PiProfileSnapshot = {
+export type NinsorAgentProfileSnapshot = {
   profilePackageJson: string | undefined;
   profilePackagePaths: string[];
   profileBundle: PluginProfile | null;
   activePluginProfile: PluginProfile | null;
-  profilePiExtensions: readonly AppPiExtensionSpec[];
-  profilePiPackagePaths: string[];
-  profilePiResourcePaths: {
+  profileNinsorExtensions: readonly AppNinsorExtensionSpec[];
+  profileNinsorPackagePaths: string[];
+  profileNinsorResourcePaths: {
     extensions: string[];
     skills: string[];
     prompts: string[];
     themes: string[];
   };
-  piNativeResourcePaths: {
+  ninsorAgentNativeResourcePaths: {
     skills: string[];
     prompts: string[];
     themes: string[];
   };
-  piMarketplaceResourcePaths: {
+  ninsorAgentMarketplaceResourcePaths: {
     extensions: string[];
     skills: string[];
     prompts: string[];
     themes: string[];
   };
-  piMarketplaceAgentFiles: Array<{ path: string; content: string }>;
-  piExtensionPaths: string[];
-  piExtensionFactories: Array<{ name: string; factory: ExtensionFactory; hidden: true }>;
+  ninsorAgentMarketplaceAgentFiles: Array<{ path: string; content: string }>;
+  ninsorAgentExtensionPaths: string[];
+  ninsorAgentExtensionFactories: Array<{ name: string; factory: ExtensionFactory; hidden: true }>;
   hookConfigs: HookRuntimeConfig[];
-  piExtensionStatuses: PiExtensionStatus[];
+  ninsorAgentExtensionStatuses: NinsorAgentExtensionStatus[];
 };
 
-export function capturePiProfileSnapshot(): PiProfileSnapshot {
+export function captureNinsorProfileSnapshot(): NinsorAgentProfileSnapshot {
   if (!state) {
     return {
       profilePackageJson: undefined,
       profilePackagePaths: [],
       profileBundle: null,
       activePluginProfile: null,
-      profilePiExtensions: [],
-      profilePiPackagePaths: [],
-      profilePiResourcePaths: { extensions: [], skills: [], prompts: [], themes: [] },
-      piNativeResourcePaths: { skills: [], prompts: [], themes: [] },
-      piMarketplaceResourcePaths: { extensions: [], skills: [], prompts: [], themes: [] },
-      piMarketplaceAgentFiles: [],
-      piExtensionPaths: [],
-      piExtensionFactories: [],
+      profileNinsorExtensions: [],
+      profileNinsorPackagePaths: [],
+      profileNinsorResourcePaths: { extensions: [], skills: [], prompts: [], themes: [] },
+      ninsorAgentNativeResourcePaths: { skills: [], prompts: [], themes: [] },
+      ninsorAgentMarketplaceResourcePaths: { extensions: [], skills: [], prompts: [], themes: [] },
+      ninsorAgentMarketplaceAgentFiles: [],
+      ninsorAgentExtensionPaths: [],
+      ninsorAgentExtensionFactories: [],
       hookConfigs: [],
-      piExtensionStatuses: [],
+      ninsorAgentExtensionStatuses: [],
     };
   }
   return {
@@ -86,34 +86,34 @@ export function capturePiProfileSnapshot(): PiProfileSnapshot {
     profilePackagePaths: [...state.profilePackagePaths],
     profileBundle: state.profileBundle,
     activePluginProfile: state.activePluginProfile,
-    profilePiExtensions: [...state.profilePiExtensions],
-    profilePiPackagePaths: [...state.profilePiPackagePaths],
-    profilePiResourcePaths: {
-      extensions: [...state.profilePiResourcePaths.extensions],
-      skills: [...state.profilePiResourcePaths.skills],
-      prompts: [...state.profilePiResourcePaths.prompts],
-      themes: [...state.profilePiResourcePaths.themes],
+    profileNinsorExtensions: [...state.profileNinsorExtensions],
+    profileNinsorPackagePaths: [...state.profileNinsorPackagePaths],
+    profileNinsorResourcePaths: {
+      extensions: [...state.profileNinsorResourcePaths.extensions],
+      skills: [...state.profileNinsorResourcePaths.skills],
+      prompts: [...state.profileNinsorResourcePaths.prompts],
+      themes: [...state.profileNinsorResourcePaths.themes],
     },
-    piNativeResourcePaths: {
-      skills: [...state.piNativeResourcePaths.skills],
-      prompts: [...state.piNativeResourcePaths.prompts],
-      themes: [...state.piNativeResourcePaths.themes],
+    ninsorAgentNativeResourcePaths: {
+      skills: [...state.ninsorAgentNativeResourcePaths.skills],
+      prompts: [...state.ninsorAgentNativeResourcePaths.prompts],
+      themes: [...state.ninsorAgentNativeResourcePaths.themes],
     },
-    piMarketplaceResourcePaths: {
-      extensions: [...state.piMarketplaceResourcePaths.extensions],
-      skills: [...state.piMarketplaceResourcePaths.skills],
-      prompts: [...state.piMarketplaceResourcePaths.prompts],
-      themes: [...state.piMarketplaceResourcePaths.themes],
+    ninsorAgentMarketplaceResourcePaths: {
+      extensions: [...state.ninsorAgentMarketplaceResourcePaths.extensions],
+      skills: [...state.ninsorAgentMarketplaceResourcePaths.skills],
+      prompts: [...state.ninsorAgentMarketplaceResourcePaths.prompts],
+      themes: [...state.ninsorAgentMarketplaceResourcePaths.themes],
     },
-    piMarketplaceAgentFiles: state.piMarketplaceAgentFiles.map((file) => ({ ...file })),
-    piExtensionPaths: [...state.piExtensionPaths],
-    piExtensionFactories: [...state.piExtensionFactories],
+    ninsorAgentMarketplaceAgentFiles: state.ninsorAgentMarketplaceAgentFiles.map((file) => ({ ...file })),
+    ninsorAgentExtensionPaths: [...state.ninsorAgentExtensionPaths],
+    ninsorAgentExtensionFactories: [...state.ninsorAgentExtensionFactories],
     hookConfigs: [...state.hookConfigs],
-    piExtensionStatuses: state.piExtensionStatuses.map((status) => ({ ...status })),
+    ninsorAgentExtensionStatuses: state.ninsorAgentExtensionStatuses.map((status) => ({ ...status })),
   };
 }
 
-export function restorePiProfileSnapshot(snapshot: PiProfileSnapshot): void {
+export function restoreNinsorProfileSnapshot(snapshot: NinsorAgentProfileSnapshot): void {
   if (!state) return;
   state.profilePackageJson = snapshot.profilePackageJson;
   state.profilePackagePaths.splice(
@@ -123,59 +123,59 @@ export function restorePiProfileSnapshot(snapshot: PiProfileSnapshot): void {
   );
   state.profileBundle = snapshot.profileBundle;
   state.activePluginProfile = snapshot.activePluginProfile;
-  state.profilePiExtensions = [...snapshot.profilePiExtensions];
-  state.profilePiPackagePaths.splice(
+  state.profileNinsorExtensions = [...snapshot.profileNinsorExtensions];
+  state.profileNinsorPackagePaths.splice(
     0,
-    state.profilePiPackagePaths.length,
-    ...snapshot.profilePiPackagePaths,
+    state.profileNinsorPackagePaths.length,
+    ...snapshot.profileNinsorPackagePaths,
   );
-  setProfilePiResourcePaths(snapshot.profilePiResourcePaths);
-  state.piNativeResourcePaths.skills.splice(
+  setProfileNinsorResourcePaths(snapshot.profileNinsorResourcePaths);
+  state.ninsorAgentNativeResourcePaths.skills.splice(
     0,
-    state.piNativeResourcePaths.skills.length,
-    ...snapshot.piNativeResourcePaths.skills,
+    state.ninsorAgentNativeResourcePaths.skills.length,
+    ...snapshot.ninsorAgentNativeResourcePaths.skills,
   );
-  state.piNativeResourcePaths.prompts.splice(
+  state.ninsorAgentNativeResourcePaths.prompts.splice(
     0,
-    state.piNativeResourcePaths.prompts.length,
-    ...snapshot.piNativeResourcePaths.prompts,
+    state.ninsorAgentNativeResourcePaths.prompts.length,
+    ...snapshot.ninsorAgentNativeResourcePaths.prompts,
   );
-  state.piNativeResourcePaths.themes.splice(
+  state.ninsorAgentNativeResourcePaths.themes.splice(
     0,
-    state.piNativeResourcePaths.themes.length,
-    ...snapshot.piNativeResourcePaths.themes,
+    state.ninsorAgentNativeResourcePaths.themes.length,
+    ...snapshot.ninsorAgentNativeResourcePaths.themes,
   );
-  state.piMarketplaceResourcePaths.extensions.splice(
+  state.ninsorAgentMarketplaceResourcePaths.extensions.splice(
     0,
-    state.piMarketplaceResourcePaths.extensions.length,
-    ...snapshot.piMarketplaceResourcePaths.extensions,
+    state.ninsorAgentMarketplaceResourcePaths.extensions.length,
+    ...snapshot.ninsorAgentMarketplaceResourcePaths.extensions,
   );
-  state.piMarketplaceResourcePaths.skills.splice(
+  state.ninsorAgentMarketplaceResourcePaths.skills.splice(
     0,
-    state.piMarketplaceResourcePaths.skills.length,
-    ...snapshot.piMarketplaceResourcePaths.skills,
+    state.ninsorAgentMarketplaceResourcePaths.skills.length,
+    ...snapshot.ninsorAgentMarketplaceResourcePaths.skills,
   );
-  state.piMarketplaceResourcePaths.prompts.splice(
+  state.ninsorAgentMarketplaceResourcePaths.prompts.splice(
     0,
-    state.piMarketplaceResourcePaths.prompts.length,
-    ...snapshot.piMarketplaceResourcePaths.prompts,
+    state.ninsorAgentMarketplaceResourcePaths.prompts.length,
+    ...snapshot.ninsorAgentMarketplaceResourcePaths.prompts,
   );
-  state.piMarketplaceResourcePaths.themes.splice(
+  state.ninsorAgentMarketplaceResourcePaths.themes.splice(
     0,
-    state.piMarketplaceResourcePaths.themes.length,
-    ...snapshot.piMarketplaceResourcePaths.themes,
+    state.ninsorAgentMarketplaceResourcePaths.themes.length,
+    ...snapshot.ninsorAgentMarketplaceResourcePaths.themes,
   );
-  state.piMarketplaceAgentFiles.splice(
+  state.ninsorAgentMarketplaceAgentFiles.splice(
     0,
-    state.piMarketplaceAgentFiles.length,
-    ...snapshot.piMarketplaceAgentFiles.map((file) => ({ ...file })),
+    state.ninsorAgentMarketplaceAgentFiles.length,
+    ...snapshot.ninsorAgentMarketplaceAgentFiles.map((file) => ({ ...file })),
   );
-  state.piExtensionPaths.splice(0, state.piExtensionPaths.length, ...snapshot.piExtensionPaths);
-  state.piExtensionFactories.splice(
+  state.ninsorAgentExtensionPaths.splice(0, state.ninsorAgentExtensionPaths.length, ...snapshot.ninsorAgentExtensionPaths);
+  state.ninsorAgentExtensionFactories.splice(
     0,
-    state.piExtensionFactories.length,
-    ...snapshot.piExtensionFactories,
+    state.ninsorAgentExtensionFactories.length,
+    ...snapshot.ninsorAgentExtensionFactories,
   );
   state.hookConfigs.splice(0, state.hookConfigs.length, ...snapshot.hookConfigs);
-  state.piExtensionStatuses = snapshot.piExtensionStatuses.map((status) => ({ ...status }));
+  state.ninsorAgentExtensionStatuses = snapshot.ninsorAgentExtensionStatuses.map((status) => ({ ...status }));
 }

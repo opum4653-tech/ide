@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type ComponentType, type ReactNode } from "react";
-import { renderSlotEntry, useSlotComponents } from "@app/ui-runtime/client";
+import { renderSlotEntry, useSlotComponents } from "@app/runtime/client";
 
 export type ConversationApprovalProps = {
    

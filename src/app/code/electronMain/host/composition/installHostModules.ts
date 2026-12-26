@@ -3,68 +3,68 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 import { installOverridePatches } from "../plugins/profile/overridePatches";
 import { installProfileSnapshot } from "../plugins/profile/snapshot";
 import { installProfileBundles } from "../plugins/profile/bundles";
 import { installProfileResourcePaths } from "../plugins/profile/resourcePaths";
 import { installUnifiedPackages } from "../plugins/profile/unifiedPackages";
-import { installPresetHelpers } from "../../../../../../packages/agents/main/src/presetHelpers";
-import { installAgentPresetRuntime } from "../../../../../../packages/agents/main/src/agentPresetRuntime";
-import { installContextServicesSnapshot } from "../../../../../../packages/agents/main/src/core/contextServicesSnapshot";
-import { installDefaultPiPackageInstaller } from "../plugins/defaultPiPackageInstaller";
+import { installPresetHelpers } from "../../../../platform/agent/node/host/presetHelpers";
+import { installAgentPresetRuntime } from "../../../../platform/agent/node/host/agentPresetRuntime";
+import { installContextServicesSnapshot } from "../../../../platform/agent/node/host/core/contextServicesSnapshot";
+import { installDefaultNinsorPackageInstaller } from "../plugins/defaultNinsorPackageInstaller";
 
-import { installHarnessCursors } from "../../../../../../packages/agents/main/src/core/harnessCursors";
-import { installAgentModel } from "../../../../../../packages/agents/main/src/agentModel";
-import { installAgentPrompt } from "../../../../../../packages/agents/main/src/agentPrompt";
-import { installTeamRunner } from "../../../../../../packages/agents/main/subagents/orchestration/src/team";
+import { installHarnessCursors } from "../../../../platform/agent/node/host/core/harnessCursors";
+import { installAgentModel } from "../../../../platform/agent/node/host/agentModel";
+import { installAgentPrompt } from "../../../../platform/agent/node/host/agentPrompt";
+import { installTeamRunner } from "../../../../platform/agent/node/subagents/orchestration/team";
 import { installDeepSeekAgentRuntime } from "../providers/deepseek/agentRuntime";
 import { installDeepSeekCordisRuntime } from "../providers/deepseek/cordisRuntime";
 import { installSessionMetadata } from "../sessions/sessionMetadata";
 import { installSessionStore } from "../sessions/sessionStore";
-import { installSubagentRuntime } from "../../../../../../packages/agents/main/subagents/common/src/runtime";
+import { installSubagentRuntime } from "../../../../platform/agent/node/subagents/common/runtime";
 
 import { installHookPermission } from "../permissions/hookPermission";
 import { installPluginEventBus } from "../plugins/pluginEventBus";
 import { installPluginState } from "../plugins/pluginState";
 import { installPluginMutations } from "../plugins/pluginMutations";
-import { installPiExtensionConfigure } from "../plugins/piExtensionConfigure";
-import { installDisposeInternal } from "../../../../../../packages/agents/main/src/core/disposeInternal";
+import { installNinsorExtensionConfigure } from "../plugins/ninsorAgentExtensionConfigure";
+import { installDisposeInternal } from "../../../../platform/agent/node/host/core/disposeInternal";
 import { installWorkbenchScope } from "../permissions/workbenchScope";
 import { installWorkbenchScopeSync } from "../permissions/workbenchScopeSync";
-import { installUiRequestResolver } from "../../../../../../packages/agents/main/src/core/uiRequestResolver";
-import { installTelemetrySink } from "../../../../../../packages/agents/main/src/core/telemetrySink";
-import { installDshBridgeHelpers } from "../../../../../../packages/agents/main/src/core/dshBridgeHelpers";
+import { installUiRequestResolver } from "../../../../platform/agent/node/host/core/uiRequestResolver";
+import { installTelemetrySink } from "../../../../platform/agent/node/host/core/telemetrySink";
+import { installDshBridgeHelpers } from "../../../../platform/agent/node/host/core/dshBridgeHelpers";
 
 import { installProfileReloadTransaction } from "../plugins/profileReloadTransaction";
 import { installSessionRebind } from "../sessions/sessionRebind";
 import { installSessionProjection } from "../sessions/sessionProjection";
 import { installSessionSwap } from "../sessions/sessionSwap";
 import { installProfileArtifactReconciler } from "../plugins/profileArtifactReconciler";
-import { installPiRuntimeFactories } from "../plugins/piRuntimeFactories";
-import { installPiRuntimeRefresh } from "../plugins/piRuntimeRefresh";
-import { installDeepSeekAgentFactory } from "../../../../../../packages/agents/main/src/deepseekAgentFactory";
+import { installNinsorRuntimeFactories } from "../plugins/ninsorAgentRuntimeFactories";
+import { installNinsorRuntimeRefresh } from "../plugins/ninsorAgentRuntimeRefresh";
+import { installDeepSeekAgentFactory } from "../../../../platform/agent/node/endpoint/deepseekAgentFactory";
 import { installBeforeQuitHandler } from "./lifecycle/beforeQuitHandler";
 import { installModelConfig } from "../providers";
-import { installInitOrchestration } from "../../../../../../packages/agents/main/src/core/initOrchestration";
+import { installInitOrchestration } from "../../../../platform/agent/node/host/core/initOrchestration";
 
 export interface InstallHostModuleDeps {
    
   state: AgentHostState;
-  piHome: () => string;
+  ninsorAgentHome: () => string;
   isPathWithin: (root: string, candidate: string) => boolean;
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
   toModuleUrl: (path: string) => string;
   emitPluginEvent: (type: string, payload: unknown) => void;
   emitRendererEvent: (channel: string, payload: unknown) => void;
   hasRendererEventEmitter: () => boolean;
    
-  listAllPiSessions: <T = unknown>() => any;
+  listAllNinsorSessions: <T = unknown>() => any;
   persistedSessionPath: (sessionId: string | undefined) => Promise<string | undefined>;
   listPersistedSessionInfos: () => Promise<Array<{ id: string }>>;
   readPersistedSessionHeader: (sessionId: string) => Promise<{ title?: string; name?: string }>;
-  persistPiSessionHeader: (session: any) => Promise<void>;
+  persistNinsorSessionHeader: (session: any) => Promise<void>;
   pluginEvents: (query?: { sessionId?: string; sinceSequence?: number; limit?: number }) => any[];
    
   enqueueLifecycle: <T>(operation: () => Promise<T>) => Promise<T>;
@@ -75,7 +75,7 @@ export interface InstallHostModuleDeps {
   dispose: () => Promise<void>;
   replaceSession: (opts: any) => Promise<any>;
   sessionManagerOpen: (sessionPath: string, options: any, cwd: string) => any;
-  piSessionRuntimeDispose: () => Promise<void>;
+  ninsorAgentSessionRuntimeDispose: () => Promise<void>;
    
   getSession: () => any;
   getModel: () => any;
@@ -106,34 +106,34 @@ export interface InstallHostModuleDeps {
   promptSubagentImpl: (parentSessionId: string, childSessionId: string, content: readonly any[]) => Promise<any>;
   interruptSubagentImpl: (parentSessionId: string, childSessionId: string) => Promise<any>;
    
-  setProfilePiResourcePaths: (paths: any) => void;
-  refreshMarketplacePiResourcePaths: () => Promise<void>;
+  setProfileNinsorResourcePaths: (paths: any) => void;
+  refreshMarketplaceNinsorResourcePaths: () => Promise<void>;
   refreshHookConfigs: () => Promise<void>;
-  syncMarketplacePiExtensionStatuses: () => Promise<void>;
+  syncMarketplaceNinsorExtensionStatuses: () => Promise<void>;
   startProfileWatchers: () => Promise<void>;
   stopProfileWatchers: () => void;
   readOverridePatches: () => any;
   runtimeProfileBundle: () => any;
   reconcileProfileArtifacts: () => Promise<void>;
-  rollbackPiProfile: () => any;
+  rollbackNinsorProfile: () => any;
   scheduleProfileReload: () => void;
   artifactPackageJsonByName: any;
-  capturePiProfileSnapshot: () => any;
-  restorePiProfileSnapshot: (snapshot: any) => void;
+  captureNinsorProfileSnapshot: () => any;
+  restoreNinsorProfileSnapshot: (snapshot: any) => void;
   discoverRendererPluginManifest: () => Promise<readonly any[]>;
   materializeAppProfile: (options: any) => Promise<{ profile: any; bundle: any }>;
   createAppProfile: () => any;
    
-  configurePiExtensions: (specs: readonly unknown[]) => void;
-  reportPiExtensionErrors: () => void;
-  builtinPiExtensionFactories: any;
+  configureNinsorExtensions: (specs: readonly unknown[]) => void;
+  reportNinsorExtensionErrors: () => void;
+  builtinNinsorExtensionFactories: any;
   describeCompatibilityAdapterCommandsMarkdown: any;
-  mergePiExtensionStatuses: any;
-  piExtensionsResolvedResolvedPayload: any;
-  resolvePiExtensions: any;
-  applyPiExtensionOverrides: any;
-  piRuntimeCoordinator: { reload: (reason: string) => Promise<void>; reloadUntilStable?: (check: () => number, reason: string) => Promise<void> };
-  piRuntimeCoordinatorReload: (reason: string) => Promise<void>;
+  mergeNinsorExtensionStatuses: any;
+  ninsorAgentExtensionsResolvedResolvedPayload: any;
+  resolveNinsorExtensions: any;
+  applyNinsorExtensionOverrides: any;
+  ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void>; reloadUntilStable?: (check: () => number, reason: string) => Promise<void> };
+  ninsorAgentRuntimeCoordinatorReload: (reason: string) => Promise<void>;
    
   permissionReadRules: () => any;
   permissionWriteRules: (rules: any) => void;
@@ -167,8 +167,8 @@ export interface InstallHostModuleDeps {
   writeAgentPresetDefault: (id?: string) => Promise<any>;
   readAgentPreset: (id: string, cwd: string) => Promise<any>;
   createPresetSessionRuntime: (opts: any) => any;
-  createPiToolExtension: () => any;
-  createPiPlanModeFactory: () => any;
+  createNinsorToolExtension: () => any;
+  createNinsorPlanModeFactory: () => any;
   sessionHasConversation: (sessionPath: string) => boolean;
 }
 
@@ -183,7 +183,7 @@ export type ProfileDomainDeps =
   & InstallerDeps<typeof installPresetHelpers>
   & InstallerDeps<typeof installAgentPresetRuntime>
   & InstallerDeps<typeof installContextServicesSnapshot>
-  & InstallerDeps<typeof installDefaultPiPackageInstaller>;
+  & InstallerDeps<typeof installDefaultNinsorPackageInstaller>;
 
 export type SessionDomainDeps =
   & InstallerDeps<typeof installHarnessCursors>
@@ -201,7 +201,7 @@ export type PluginDomainDeps =
   & InstallerDeps<typeof installPluginEventBus>
   & InstallerDeps<typeof installPluginState>
   & InstallerDeps<typeof installPluginMutations>
-  & InstallerDeps<typeof installPiExtensionConfigure>
+  & InstallerDeps<typeof installNinsorExtensionConfigure>
   & InstallerDeps<typeof installDisposeInternal>
   & InstallerDeps<typeof installWorkbenchScope>
   & InstallerDeps<typeof installWorkbenchScopeSync>
@@ -215,8 +215,8 @@ export type RuntimeDomainDeps =
   & InstallerDeps<typeof installSessionProjection>
   & InstallerDeps<typeof installSessionSwap>
   & InstallerDeps<typeof installProfileArtifactReconciler>
-  & InstallerDeps<typeof installPiRuntimeFactories>
-  & InstallerDeps<typeof installPiRuntimeRefresh>
+  & InstallerDeps<typeof installNinsorRuntimeFactories>
+  & InstallerDeps<typeof installNinsorRuntimeRefresh>
   & InstallerDeps<typeof installDeepSeekAgentFactory>
   & InstallerDeps<typeof installBeforeQuitHandler>
   & InstallerDeps<typeof installModelConfig>
@@ -242,7 +242,7 @@ function installProfileDomain(state: AgentHostState, deps: ProfileDomainDeps): v
   installPresetHelpers(deps);
   installAgentPresetRuntime(deps);
   installContextServicesSnapshot(deps);
-  installDefaultPiPackageInstaller(deps);
+  installDefaultNinsorPackageInstaller(deps);
 }
 
 function installSessionDomain(state: AgentHostState, deps: SessionDomainDeps): void {
@@ -264,7 +264,7 @@ function installPluginDomain(state: AgentHostState, deps: PluginDomainDeps): voi
   installPluginEventBus(deps);
   installPluginState(deps);
   installPluginMutations(deps);
-  installPiExtensionConfigure(deps);
+  installNinsorExtensionConfigure(deps);
   installDisposeInternal(deps);
   installWorkbenchScope(deps);
   installWorkbenchScopeSync(deps);
@@ -288,8 +288,8 @@ function installRuntimeDomain(state: AgentHostState, deps: RuntimeDomainDeps): v
   installSessionProjection(deps);
   installSessionSwap(deps);
   installProfileArtifactReconciler(deps);
-  installPiRuntimeFactories(deps);
-  installPiRuntimeRefresh(deps);
+  installNinsorRuntimeFactories(deps);
+  installNinsorRuntimeRefresh(deps);
   installDeepSeekAgentFactory(deps);
 
   if (!quitGateState.quitGateInstalled) {

@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invoke } from "@app/platform/electron-api";
-import type { DirectoryReader } from "@app/files-kb";
+import { invoke } from "@app/platform/electronApi";
+import type { DirectoryReader } from "@app/filesKb";
 
 export function isElectronAvailable(): boolean {
   return typeof window !== "undefined" && "api" in window;

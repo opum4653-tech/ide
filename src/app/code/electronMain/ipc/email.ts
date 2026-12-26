@@ -15,7 +15,7 @@ import {
 	emailSearchPayload,
 	emailTagMutationPayload,
 	enumValue,
-	fromPiPermissionMode,
+	fromNinsorPermissionMode,
 	httpUrl,
 	memoryScope,
 	modelId,
@@ -38,18 +38,18 @@ import {
 	saveDialogOptions,
 	stringValue,
 	throwWorkspaceIpcError,
-	toPiPermissionMode,
+	toNinsorPermissionMode,
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";
 
-import type * as CapabilityEmail from "@app/capability-email";
+import type * as CapabilityEmail from "@app/capabilityEmail";
 
 type EmailHandlers = typeof CapabilityEmail.emailHandlers;
 let emailHandlersPromise: Promise<EmailHandlers> | null = null;
 function loadEmailHandlers(): Promise<EmailHandlers> {
 	if (emailHandlersPromise === null) {
-		emailHandlersPromise = import("@app/capability-email").then(
+		emailHandlersPromise = import("@app/capabilityEmail").then(
 			(module) => module.emailHandlers,
 		);
 	}

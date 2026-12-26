@@ -5,7 +5,7 @@
 
 import { join } from "node:path";
 
-import { piHome } from "../../../../../../../packages/agents/main/src/core/hostPaths";
+import { ninsorAgentHome } from "../../../../../platform/agent/node/host/core/hostPaths";
 
 export function normalizeDeepSeekRuntimeEntry<
   T extends { id: string; name: string; config?: unknown },
@@ -20,7 +20,7 @@ export function normalizeDeepSeekRuntimeEntry<
     entry.name === "@deepseek-ai/dsh-session-persistence-jsonl" &&
     (!entry.config || typeof entry.config !== "object" || !("root" in entry.config))
   ) {
-    return { ...entry, config: { root: join(piHome(), "sessions") } };
+    return { ...entry, config: { root: join(ninsorAgentHome(), "sessions") } };
   }
   if (
     (entry.id === "tool-fs-search" || entry.id === "app-dsh-tool-fs-search") &&

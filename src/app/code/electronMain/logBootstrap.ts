@@ -6,7 +6,7 @@
 import { app } from "electron";
 import { join } from "node:path";
 
-import { setDefaultLogFile } from "@app/logging-main";
+import { setDefaultLogFile } from "@app/loggingMain";
 import { configureFlightRecorderLogsDir } from "./diagnostics/flightRecorder";
 
 export function refreshDefaultLogFile(): void {

@@ -3,10 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Plan, ToolCallContent } from "@app/shared-types";
-import type { CriticGateVerdict } from "@app/platform-agent/common";
-import type { StreamingState, StreamAction } from "@app/agent-rpc/stream/streaming-message";
-import type { AgentPhase, AgentPhaseEvent } from "@app/agent-rpc/stream/agent-phase";
+import type { Plan, ToolCallContent } from "@app/sharedTypes";
+import type { CriticGateVerdict } from "@app/platformAgent/common";
+import type { StreamingState, StreamAction } from "@app/agentRpc/stream/streamingMessage";
+import type { AgentPhase, AgentPhaseEvent } from "@app/agentRpc/stream/agentPhase";
 
 export interface ChatMessage {
   id: string;

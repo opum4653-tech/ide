@@ -9,7 +9,7 @@ export { CreditReconciliationPanel } from "../components/CreditReconciliationPan
 export { CreditWalletPanel } from "../components/CreditWalletPanel";
 export { UsageQuotaPanel } from "../components/UsageQuotaPanel";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "placeholder.billing": { kind: "single"; scope: "root" };

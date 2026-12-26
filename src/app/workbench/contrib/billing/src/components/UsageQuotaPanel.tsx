@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { localize } from "@app/nls";
-import { Select } from "@app/ui-primitives";
+import { Select } from "@app/primitives";
 import {
   loadUsage,
   summarizeUsage,
@@ -17,9 +17,9 @@ import {
   monthKey,
   type UsageRecord,
   type QuotaConfig,
-} from "@app/platform/billing/usage-quota";
+} from "@app/platform/billing/usageQuota";
 import { casdoorGetCredits, casdoorGetSelectedCreditWalletCredits, casdoorGetSelectedCreditWalletId, casdoorStatus } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorCreditAccount } from "@app/auth-casdoor";
+import type { CasdoorCreditAccount } from "@app/authCasdoor";
 
 export function UsageQuotaPanel() {
   const [records, setRecords] = useState<UsageRecord[]>([]);

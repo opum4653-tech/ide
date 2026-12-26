@@ -7,24 +7,24 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 import {
-  ensureDefaultPiPackages,
+  ensureDefaultNinsorPackages,
   materializeAppProfile,
   type PluginProfile,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 
 import { runtimeProfileBundle } from "../plugins/profile/bundles";
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import type { AppProfileOptions } from "@app/plugin-host";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import type { AppProfileOptions } from "@app/pluginHost";
 import type { ResolvedProfileOptions } from "./profileOptions";
 
 export interface InitProfileDeps {
   state: AgentHostState;
   resolvedProfile: ResolvedProfileOptions;
   profileOptions: AppProfileOptions | null;
-  piHome: () => string;
+  ninsorAgentHome: () => string;
   emitPluginEvent: (type: string, payload: unknown) => void;
-  setProfilePiResourcePaths: (paths: {
+  setProfileNinsorResourcePaths: (paths: {
     extensions: readonly string[];
     skills: readonly string[];
     prompts: readonly string[];
@@ -41,14 +41,14 @@ export async function initProfile(deps: InitProfileDeps): Promise<{
     state,
     resolvedProfile,
     profileOptions,
-    piHome,
+    ninsorAgentHome,
     emitPluginEvent,
-    setProfilePiResourcePaths,
+    setProfileNinsorResourcePaths,
     startProfileWatchers,
   } = deps;
 
   if (process.env.APP_INSTALL_DEFAULT_PI === "1" && profileOptions?.profileDir) {
-    void ensureDefaultPiPackages({ profileDir: profileOptions.profileDir }).then((results) => {
+    void ensureDefaultNinsorPackages({ profileDir: profileOptions.profileDir }).then((results) => {
       const failed = results.filter((r) => r.status === "failed");
       const installed = results.filter((r) => r.status === "installed");
       if (installed.length || failed.length) {
@@ -67,7 +67,7 @@ export async function initProfile(deps: InitProfileDeps): Promise<{
         ...profileOptions,
         anchors: [fileURLToPath(import.meta.url), join(resolvedProfile.profileDir, "package.json")],
         scope: {
-          dshHomePath: (sub: string) => join(piHome(), sub),
+          dshHomePath: (sub: string) => join(ninsorAgentHome(), sub),
           process: { platform: process.platform, env: process.env },
         },
       }
@@ -91,18 +91,18 @@ export async function initProfile(deps: InitProfileDeps): Promise<{
       patches: runtimeBundle.patches,
     };
     state.profileBundle = profileBundle;
-    state.profilePiExtensions = materialized.profile.piExtensions;
-    state.profilePiPackagePaths.splice(
+    state.profileNinsorExtensions = materialized.profile.ninsorAgentExtensions;
+    state.profileNinsorPackagePaths.splice(
       0,
-      state.profilePiPackagePaths.length,
-      ...materialized.profile.piPackagePaths,
+      state.profileNinsorPackagePaths.length,
+      ...materialized.profile.ninsorAgentPackagePaths,
     );
-    setProfilePiResourcePaths(materialized.profile.piResourcePaths);
+    setProfileNinsorResourcePaths(materialized.profile.ninsorAgentResourcePaths);
     await startProfileWatchers();
     emitPluginEvent("profile/loaded", {
       name: materialized.profile.name,
       bundles: materialized.profile.bundles,
-      piExtensions: materialized.profile.piExtensions.map((extension) => extension.id),
+      ninsorAgentExtensions: materialized.profile.ninsorAgentExtensions.map((extension) => extension.id),
     });
     return { profileBundle, profilePackageJson: materialized.profile.packageJson };
   } catch (error) {

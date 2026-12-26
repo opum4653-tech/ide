@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { Select } from "@app/ui-primitives";
+import { Select } from "@app/primitives";
 import {
   listAllNotifyChannels,
   registerNotifyChannel,
@@ -14,8 +14,8 @@ import {
   type NotifyChannel,
   type ChannelKind,
 } from "@/lib/notify/notifyChannels";
-import { invoke } from "@app/platform/electron-api";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { invoke } from "@app/platform/electronApi";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 const KIND_LABELS: Record<ChannelKind, string> = {
   "slack-webhook": "Slack",

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { PluginEntryOptions } from "@app/plugin-host";
+import type { PluginEntryOptions } from "@app/pluginHost";
 import { normalizeDeepSeekRuntimeEntry } from "./normalizeEntry";
 
 const BASE_HOST_RUNNER_ENTRIES: ReadonlyArray<PluginEntryOptions> = [];

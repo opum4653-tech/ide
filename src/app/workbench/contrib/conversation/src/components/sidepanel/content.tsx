@@ -4,15 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { Skeleton } from "@app/ui-primitives";
-import { Markdown } from "@app/ui-markdown";
-import { invoke } from "@app/platform/electron-api";
+import { Skeleton } from "@app/primitives";
+import { Markdown } from "@app/markdown";
+import { invoke } from "@app/platform/electronApi";
 import {
   brainArtifactDisplayTitle,
   isBrainArtifactPath,
   readBrainArtifact,
-} from "@app/ui-contract/pi-client";
-import { useT } from "@app/ui-locale/client";
+} from "@app/contract/ninsorAgentClient";
+import { useT } from "@app/locale/client";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import type { WorkspaceView } from "@/lib/ui/useUnifiedTabs";
 import { ArtifactHistory } from "../../chatview/components/ArtifactHistory";

@@ -5,17 +5,17 @@
 
 import { streamSimple } from "@earendil-works/pi-ai/compat";
 import type { Model } from "@earendil-works/pi-ai";
-import { defaultAgentWorkspaceDir } from "../../../../../../../packages/agents/main/src/core/hostPaths";
-import { DEEPSEEK_PI_CAPABILITIES } from "../../../../../../../packages/agents/main/src/core/dshBridgeHelpers";
+import { defaultAgentWorkspaceDir } from "../../../../../platform/agent/node/host/core/hostPaths";
+import { DEEPSEEK_PI_CAPABILITIES } from "../../../../../platform/agent/node/host/core/dshBridgeHelpers";
 import type {
-	DeepSeekPiCapabilityInvocationContext,
-	DeepSeekPiCapabilityName,
-	DeepSeekPiCapabilityRuntime,
+	DeepSeekNinsorCapabilityInvocationContext,
+	DeepSeekNinsorCapabilityName,
+	DeepSeekNinsorCapabilityRuntime,
 } from "./cordisCapability";
 
 type JsonRecord = Record<string, unknown>;
 
-export interface DeepSeekPiBridgeRuntime {
+export interface DeepSeekNinsorBridgeRuntime {
 	getSession: () => { sessionId: string; cwd?: string; modelId?: string } | undefined;
 	listPersistedSessions: (cwd: string) => Promise<readonly unknown[]>;
 	getProviders: () => readonly { id: string; name: string }[];
@@ -26,12 +26,12 @@ export interface DeepSeekPiBridgeRuntime {
 	executeTool: (name: string, argumentsValue: unknown, signal?: AbortSignal) => Promise<unknown>;
 	prompt: (text: string) => Promise<void>;
 	abort: () => Promise<void>;
-	capability?: DeepSeekPiCapabilityRuntime;
+	capability?: DeepSeekNinsorCapabilityRuntime;
 }
 
-export interface DeepSeekPiBridge {
+export interface DeepSeekNinsorBridge {
 	runtime: "pi";
-	capabilities: Readonly<Record<DeepSeekPiCapabilityName, readonly string[]>>;
+	capabilities: Readonly<Record<DeepSeekNinsorCapabilityName, readonly string[]>>;
 	get: (id?: string) => JsonRecord | undefined;
 	listSessions: () => JsonRecord[];
 	listPersistedSessions: (cwd?: string) => Promise<readonly unknown[]>;
@@ -42,7 +42,7 @@ export interface DeepSeekPiBridge {
 	executeTool: (name: string, argumentsValue?: unknown) => Promise<unknown>;
 	prompt: (text: string) => Promise<JsonRecord>;
 	abort: () => Promise<JsonRecord>;
-	invokeCapability: (capability: DeepSeekPiCapabilityName, method: string, args?: unknown, context?: Partial<DeepSeekPiCapabilityInvocationContext>) => Promise<unknown>;
+	invokeCapability: (capability: DeepSeekNinsorCapabilityName, method: string, args?: unknown, context?: Partial<DeepSeekNinsorCapabilityInvocationContext>) => Promise<unknown>;
 }
 
 export type DeepSeekGenerateOptions = {
@@ -57,7 +57,7 @@ export type DeepSeekGenerateOptions = {
 	sessionId?: unknown;
 };
 
-export type DeepSeekPiStream = (model: Model<any>, context: any, options?: any) => AsyncIterable<any>;
+export type DeepSeekNinsorStream = (model: Model<any>, context: any, options?: any) => AsyncIterable<any>;
 
 function bridgeRecord(value: unknown): JsonRecord {
 	return value && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
@@ -75,7 +75,7 @@ function bridgeContentText(content: unknown): string {
 	}).join("");
 }
 
-function bridgePiContent(content: unknown): unknown {
+function bridgeNinsorContent(content: unknown): unknown {
 	if (typeof content === "string") return content;
 	if (!Array.isArray(content)) return bridgeContentText(content);
 	return content.map((part) => {
@@ -107,7 +107,7 @@ function bridgeParseArguments(value: unknown): JsonRecord {
 	return {};
 }
 
-function bridgeToPiMessages(messages: unknown, model: Model<any>): unknown[] {
+function bridgeToNinsorMessages(messages: unknown, model: Model<any>): unknown[] {
 	if (!Array.isArray(messages)) return [];
 	return messages.filter((raw) => bridgeRecord(raw).role !== "system").map((raw) => {
 		const message = bridgeRecord(raw);
@@ -126,7 +126,7 @@ function bridgeToPiMessages(messages: unknown, model: Model<any>): unknown[] {
 		if (role === "assistant") {
 			return {
 				role: "assistant",
-				content: bridgePiContent(message.content),
+				content: bridgeNinsorContent(message.content),
 				api: model.api,
 				provider: model.provider,
 				model: model.id,
@@ -135,7 +135,7 @@ function bridgeToPiMessages(messages: unknown, model: Model<any>): unknown[] {
 				timestamp,
 			};
 		}
-		return { role: "user", content: bridgePiContent(message.content), timestamp };
+		return { role: "user", content: bridgeNinsorContent(message.content), timestamp };
 	});
 }
 
@@ -162,9 +162,9 @@ function bridgeFinishReason(reason: unknown): JsonRecord {
 	return { kind: "stop" };
 }
 
-export function createDeepSeekPiBridge(runtime: DeepSeekPiBridgeRuntime): DeepSeekPiBridge {
+export function createDeepSeekNinsorBridge(runtime: DeepSeekNinsorBridgeRuntime): DeepSeekNinsorBridge {
 	const capabilities = runtime.capability?.capabilities ?? DEEPSEEK_PI_CAPABILITIES;
-	const invokeCapability = async (capability: DeepSeekPiCapabilityName, method: string, args?: unknown, context?: Partial<DeepSeekPiCapabilityInvocationContext>): Promise<unknown> => {
+	const invokeCapability = async (capability: DeepSeekNinsorCapabilityName, method: string, args?: unknown, context?: Partial<DeepSeekNinsorCapabilityInvocationContext>): Promise<unknown> => {
 		const methods = capabilities[capability];
 		if (!methods?.includes(method)) throw new Error(`pi bridge: capability method is unavailable: ${capability}/${method}`);
 		if (!runtime.capability) throw new Error("pi bridge: capability facade is unavailable");
@@ -217,9 +217,9 @@ export function createDeepSeekPiBridge(runtime: DeepSeekPiBridgeRuntime): DeepSe
 	};
 }
 
-export function createDeepSeekPiLlmInterceptor(
-	runtime: Pick<DeepSeekPiBridgeRuntime, "getModel">,
-	stream: DeepSeekPiStream = streamSimple,
+export function createDeepSeekNinsorLlmInterceptor(
+	runtime: Pick<DeepSeekNinsorBridgeRuntime, "getModel">,
+	stream: DeepSeekNinsorStream = streamSimple,
 ): (options: DeepSeekGenerateOptions, next: () => AsyncIterable<unknown>) => AsyncIterable<unknown> {
 	return (options, next) => {
 		const provider = typeof options.provider === "string" ? options.provider : undefined;
@@ -228,7 +228,7 @@ export function createDeepSeekPiLlmInterceptor(
 		if (!model) return next();
 		const context = {
 			systemPrompt: typeof options.system === "string" ? options.system : undefined,
-			messages: bridgeToPiMessages(options.messages, model),
+			messages: bridgeToNinsorMessages(options.messages, model),
 			tools: Array.isArray(options.tools) ? options.tools.map((tool) => {
 				const item = bridgeRecord(tool);
 				return { name: String(item.name ?? "tool"), description: String(item.description ?? ""), parameters: item.parameters ?? {} };
@@ -242,12 +242,12 @@ export function createDeepSeekPiLlmInterceptor(
 				: undefined,
 			sessionId: typeof options.sessionId === "string" ? options.sessionId : undefined,
 		};
-		return bridgeMapPiStream(stream(model, context, streamOptions));
+		return bridgeMapNinsorStream(stream(model, context, streamOptions));
 	};
 }
 
-export function createDeepSeekPiToolInterceptor(
-	runtime: Pick<DeepSeekPiBridgeRuntime, "listTools" | "executeTool">,
+export function createDeepSeekNinsorToolInterceptor(
+	runtime: Pick<DeepSeekNinsorBridgeRuntime, "listTools" | "executeTool">,
 ): (execution: JsonRecord, next: () => Promise<unknown>) => Promise<unknown> {
 	const names = () => new Set(runtime.listTools().map((tool) => tool.name));
 	return async (execution, next) => {
@@ -274,7 +274,7 @@ export function createDeepSeekPiToolInterceptor(
 	};
 }
 
-async function* bridgeMapPiStream(source: AsyncIterable<JsonRecord>): AsyncIterable<JsonRecord> {
+async function* bridgeMapNinsorStream(source: AsyncIterable<JsonRecord>): AsyncIterable<JsonRecord> {
 	for await (const raw of source) {
 		const event = bridgeRecord(raw);
 		switch (event.type) {

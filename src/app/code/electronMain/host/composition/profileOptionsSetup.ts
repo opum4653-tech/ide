@@ -10,7 +10,7 @@ import {
 import {
   ensureAppProfile as ensureAppProfileImpl,
   type AppProfileOptions,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 import { type ResolvedProfileOptions } from "./profileOptions";
 
 export interface ProfileOptionsSetupDeps {

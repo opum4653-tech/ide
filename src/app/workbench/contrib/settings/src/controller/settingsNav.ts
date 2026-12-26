@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Bot, Code2, Cpu, GitBranch, Globe, Info, Keyboard, Mic, Settings, type LucideIcon } from "lucide-react";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 
 export type SettingsTabId =
   | "general"
@@ -283,30 +283,6 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     keywords: "skills mcp connectors slash commands assistants md",
     tab: "agents",
     subTab: "capabilities",
-  },
-  {
-    id: "agents-plugins",
-    title: "Plugins, Extensions & Resource Catalog",
-    description: "Manage installed extensions, plugin slots, and enterprise resources.",
-    keywords: "plugins extensions catalog slots",
-    tab: "agents",
-    subTab: "plugins",
-  },
-  {
-    id: "agents-audit",
-    title: "Security Rules & Audit Trail",
-    description: "Inspect permission evaluation rules and agent security audit events.",
-    keywords: "audit security rules deny allow history",
-    tab: "agents",
-    subTab: "audit",
-  },
-  {
-    id: "agents-diagnostics",
-    title: "Diagnostics & Microkernel Runtime",
-    description: "Inspect runtime telemetry, slot registry health, and extension diagnostics.",
-    keywords: "diagnostics microkernel slots runtime health",
-    tab: "agents",
-    subTab: "diagnostics",
   },
   {
     id: "about-version",

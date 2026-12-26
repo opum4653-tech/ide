@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { getMainPlatformHandlers, relaunchAppViaBridge } from "../../../agentSlot/workerBridge";
-import { HarnessPluginLoader } from "@app/plugin-host";
+import { HarnessPluginLoader } from "@app/pluginHost";
 
 export class ElectronHarnessPluginLoader extends HarnessPluginLoader {
   override exit(): void {

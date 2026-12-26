@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useThemeSnapshot } from "@app/ui-theme/client";
+import { useThemeSnapshot } from "@app/theme/client";
 import { ConversationMarkdown } from "../components/conversationSlots";
 import type { MessagePartRenderProps } from "./registryDefaults";
 

@@ -6,8 +6,8 @@
 import type {
 	BuddyAgentCard,
 	BuddyTaskEnvelope,
-} from "@app/collaboration-protocol";
-import { stableDigest } from "@app/collaboration-protocol";
+} from "@app/collaborationProtocol";
+import { stableDigest } from "@app/collaborationProtocol";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -18,7 +18,7 @@ import {
 	type A2AAgentCard,
 	type A2ATaskRequest,
 	type A2ATaskView,
-} from "@app/collaboration-network";
+} from "@app/collaborationNetwork";
 import type { CollaborationRuntime, CollaborationSnapshot } from "./collaborationRuntime";
 
 export interface A2AFacadeTaskResult {

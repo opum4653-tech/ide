@@ -9,9 +9,9 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { LRUCache } from "lru-cache";
 import { closeStorage, openStorage, RewindBlobStore, type OpenStorageResult } from "@app/storage";
 
-import { peekBrainStorage } from "../../../../../../packages/agents/brain/src/runtimeStore";
-import { piHome, defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { peekBrainStorage } from "../../../../platform/agent/node/brain/runtimeStore";
+import { ninsorAgentHome, defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import {
   importLegacyJsonIfPresent,
   mergeUniqueIds,
@@ -35,7 +35,7 @@ let localRewindOpened: OpenStorageResult | null = null;
 let localRewindStore: RewindBlobStore | null = null;
 
 function defaultRewindSqlitePath(): string {
-  return join(piHome(), "app.sqlite");
+  return join(ninsorAgentHome(), "app.sqlite");
 }
 
 export function setRewindBlobStoreForTests(store: RewindBlobStore | null): void {

@@ -3,12 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invoke } from "@app/platform/electron-api";
-import type { CasdoorIdentity } from "@app/auth-casdoor";
-import type { CasdoorAuthorizationDecision, CasdoorAuthorizationRequirement, CasdoorResourceAuthorizationRequest } from "@app/auth-casdoor";
-import type { CasdoorLoginCapabilities } from "@app/auth-casdoor";
-import type { CasdoorMemberRevocation, CasdoorResourceCreateInput, CasdoorResourceRecord, CasdoorResourceType, CasdoorResourceUpdateInput, CasdoorTenantPolicy, CasdoorTenantPolicyPatch } from "@app/auth-casdoor";
-import type { CasdoorAiCapabilities, CasdoorCommercialModelCatalog, CasdoorCreditAccount, CasdoorCreditLedgerEntry, CasdoorCreditPricing, CasdoorCreditQuote, CasdoorCreditWallet, CasdoorBillingPlan, CasdoorBillingPlanInput, CasdoorBillingOrder, CasdoorBillingOrderInput, CasdoorBillingSubscription, CasdoorReconciliationExport, CasdoorReconciliationReport } from "@app/auth-casdoor";
+import { invoke } from "@app/platform/electronApi";
+import type { CasdoorIdentity } from "@app/authCasdoor";
+import type { CasdoorAuthorizationDecision, CasdoorAuthorizationRequirement, CasdoorResourceAuthorizationRequest } from "@app/authCasdoor";
+import type { CasdoorLoginCapabilities } from "@app/authCasdoor";
+import type { CasdoorMemberRevocation, CasdoorResourceCreateInput, CasdoorResourceRecord, CasdoorResourceType, CasdoorResourceUpdateInput, CasdoorTenantPolicy, CasdoorTenantPolicyPatch } from "@app/authCasdoor";
+import type { CasdoorAiCapabilities, CasdoorCommercialModelCatalog, CasdoorCreditAccount, CasdoorCreditLedgerEntry, CasdoorCreditPricing, CasdoorCreditQuote, CasdoorCreditWallet, CasdoorBillingPlan, CasdoorBillingPlanInput, CasdoorBillingOrder, CasdoorBillingOrderInput, CasdoorBillingSubscription, CasdoorReconciliationExport, CasdoorReconciliationReport } from "@app/authCasdoor";
 
 export interface CasdoorConfigView {
   issuer: string;
@@ -155,7 +155,7 @@ export function casdoorTenantHealth(): Promise<CasdoorTenantHealth | { configure
   return invoke<CasdoorTenantHealth | { configured: false }>("casdoor:tenant-health");
 }
 
-export function casdoorGetRuntimePolicy(): Promise<import("@app/auth-casdoor").CasdoorTenantPolicy> {
+export function casdoorGetRuntimePolicy(): Promise<import("@app/authCasdoor").CasdoorTenantPolicy> {
   return invoke("casdoor:runtime-policy-get");
 }
 
@@ -682,7 +682,7 @@ export function casdoorUpdateRule(rule: CasdoorRuleInput): Promise<void> {
 export function casdoorDeleteRule(owner: string, name: string): Promise<void> {
   return invoke<void>("casdoor:rule-delete", { owner, name });
 }
-import type { CasdoorGatewayHealth, CasdoorTenantHealth } from "@app/auth-casdoor";
+import type { CasdoorGatewayHealth, CasdoorTenantHealth } from "@app/authCasdoor";
 export interface CasdoorWebhookEvent {
   type: "user" | "organization" | "group" | "role" | "permission";
   action: "update" | "delete" | "add-user" | "remove-user" | "add-role" | "remove-role";

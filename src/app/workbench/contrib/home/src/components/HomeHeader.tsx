@@ -6,8 +6,8 @@
 import { useState } from "react";
 import { Menu, Search, Bell, User, Folder } from "lucide-react";
 import { localize } from "@app/nls";
-import { openOne } from "@app/platform/electron-api";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { openOne } from "@app/platform/electronApi";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 
 export function HomeHeader() {
   const [searchOpen, setSearchOpen] = useState(false);

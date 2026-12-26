@@ -7,7 +7,7 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   invoke: vi.fn(),
   save: vi.fn(),
 }));

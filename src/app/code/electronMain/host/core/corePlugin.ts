@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { Context } from "@app/cordis";
-import * as resources from "../pi/piResources";
+import * as resources from "../ninsorAgent/ninsorAgentResources";
 import { collaborationRuntime, type CollaborationCapabilityProjection } from "../../collaboration/collaborationRuntime";
-import { CallbackCapabilityProvider, OrganizationCapabilityProvider, PersonalProviderRegistry } from "@app/collaboration-coordinator";
+import { CallbackCapabilityProvider, OrganizationCapabilityProvider, PersonalProviderRegistry } from "@app/collaborationCoordinator";
 import { createMcpServerAdapterForRuntime, type McpServerAdapter } from "../../mcp/mcpServerAdapter";
-import { stableDigest, type BuddyArtifact, type BuddyCapability, type BuddyEvidence, type BuddyIdentity } from "@app/collaboration-protocol";
+import { stableDigest, type BuddyArtifact, type BuddyCapability, type BuddyEvidence, type BuddyIdentity } from "@app/collaborationProtocol";
 
 export const name = "app-core";
 export const inject = ["agentHost"] as const;
@@ -16,7 +16,7 @@ export const inject = ["agentHost"] as const;
 let collaborationMountCount = 0;
 let networkEndpointDisposers: Array<() => void> = [];
 
-function localCapability(identity: BuddyIdentity, id: string, description: string, options: { allowedActions?: string[]; requiredApproval?: "never" | "before_external_commit" | "always" }, invoke: (envelope: import("@app/collaboration-protocol").BuddyTaskEnvelope) => Promise<unknown>): CallbackCapabilityProvider {
+function localCapability(identity: BuddyIdentity, id: string, description: string, options: { allowedActions?: string[]; requiredApproval?: "never" | "before_external_commit" | "always" }, invoke: (envelope: import("@app/collaborationProtocol").BuddyTaskEnvelope) => Promise<unknown>): CallbackCapabilityProvider {
   const capability: BuddyCapability = {
     id,
     providerId: identity.id,
@@ -65,7 +65,7 @@ function localCapability(identity: BuddyIdentity, id: string, description: strin
   });
 }
 
-function localReadCapability(identity: BuddyIdentity, id: string, description: string, invoke: (envelope: import("@app/collaboration-protocol").BuddyTaskEnvelope) => Promise<unknown>): CallbackCapabilityProvider {
+function localReadCapability(identity: BuddyIdentity, id: string, description: string, invoke: (envelope: import("@app/collaborationProtocol").BuddyTaskEnvelope) => Promise<unknown>): CallbackCapabilityProvider {
   return localCapability(identity, id, description, {}, invoke);
 }
 
@@ -113,7 +113,7 @@ function createPersonalProviderRegistry(ctx: Context, runner: OrganizationCapabi
       return { events: await calendar.list({ roomId, contextRef }) };
     }));
     cards.push({ id: "calendar:list", providerId: identity.id, name: "Local Calendar Query", source: "pi-extension", visibility: "local", status: "available", contract: { input: "context-refs", output: "artifact-or-message", approval: "before-external-commit" } });
-    const capabilityInput = (envelope: import("@app/collaboration-protocol").BuddyTaskEnvelope): Record<string, unknown> => {
+    const capabilityInput = (envelope: import("@app/collaborationProtocol").BuddyTaskEnvelope): Record<string, unknown> => {
       const value = envelope.input.constraints?.capabilityInput;
       if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("calendar capability input is required");
       return value as Record<string, unknown>;
@@ -224,8 +224,8 @@ export function collaborationRuntimeBridge(): { mount: (ctx: Context) => () => v
 
 export async function apply(ctx: Context): Promise<() => void> {
 
-  const { mountEmail, EmailProviderRegistry } = await import("@app/capability-email");
-  const { defaultTaskService } = await import("../../../../../../packages/agents/main/src/core/taskService");
+  const { mountEmail, EmailProviderRegistry } = await import("@app/capabilityEmail");
+  const { defaultTaskService } = await import("../../../../platform/agent/node/host/core/taskService");
 
   ctx.provide("task", defaultTaskService());
   ctx.provide("emailKnowledgeContextValidator", { validate: resources.validateKnowledgeContextCitation });

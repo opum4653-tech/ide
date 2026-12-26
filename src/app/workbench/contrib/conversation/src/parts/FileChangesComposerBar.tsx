@@ -8,9 +8,9 @@ import { ChevronDown, ChevronRight, FileDiff } from "lucide-react";
 
 import { FileIcon } from "@/lib/files/fileIcons";
 import { aggregateFileChanges } from "@/lib/files/fileChanges";
-import { sessionFileDecisions } from "@app/ui-contract/pi-client";
-import type { ChatMessage } from "@app/ui-state/session-store";
-import { isFileChangePending, useFileReviewStore } from "@app/ui-state/file-review-store";
+import { sessionFileDecisions } from "@app/contract/ninsorAgentClient";
+import type { ChatMessage } from "@app/state/sessionStore";
+import { isFileChangePending, useFileReviewStore } from "@app/state/fileReviewStore";
 import {
   acceptAllFileChanges,
   acceptFileChange,

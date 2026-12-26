@@ -19,8 +19,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { Globe, X } from "lucide-react";
-import { DropdownMenu } from "@app/ui-primitives";
-import { ChevronDownIcon } from "@app/ui-primitives/icons";
+import { DropdownMenu } from "@app/primitives";
+import { ChevronDownIcon } from "@app/primitives/icons";
 import { IS_MACOS } from "@app/platform/platform";
 import type { UnifiedTab } from "@/lib/ui/useUnifiedTabs";
 import { FileIcon } from "@/lib/files/fileIcons";

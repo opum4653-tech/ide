@@ -6,8 +6,8 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ToolCallView } from "@app/ui-state/session-store";
-import { Tooltip } from "@app/ui-primitives";
+import type { ToolCallView } from "@app/state/sessionStore";
+import { Tooltip } from "@app/primitives";
 import { ToolCallCard } from "../UnifiedChatCard";
 
 describe("UnifiedChatCard browserAgent & clean streaming rendering", () => {

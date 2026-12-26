@@ -3,10 +3,28 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { configureAgentHost } from "../../../../../../packages/agents/contracts/src/hostDeps";
+import { configureAgentHost } from "../../../../platform/agent/common/contracts/hostDeps";
+import { casdoorAuth } from "../../casdoor/casdoorAuth";
+import { casdoorResources } from "../../casdoor/casdoorResources";
+import {
+  createWorkerCasdoorAuthAdapter,
+  createWorkerCasdoorResourcesAdapter,
+  getWorkerMainBridge,
+} from "../../agentSlot/workerBridge";
+import { countTextTokens } from "../context/tokenCount";
 import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../../diagnostics/flightRecorder";
 import { clearPendingBrainContinuation, markPendingBrainContinuation } from "./pendingContinuation";
-import { readAgentDefaults } from "../piResources/config";
+import { readAgentDefaults } from "../ninsorAgentResources/config";
+
+function resolveBillingAuth() {
+  const bridge = getWorkerMainBridge();
+  return bridge ? createWorkerCasdoorAuthAdapter(bridge) : casdoorAuth;
+}
+
+function resolveBillingResources(): typeof casdoorResources {
+  const bridge = getWorkerMainBridge();
+  return bridge ? (createWorkerCasdoorResourcesAdapter(bridge) as unknown as typeof casdoorResources) : casdoorResources;
+}
 
 let installed = false;
 
@@ -39,6 +57,24 @@ export function installAgentHostAdapter(): void {
     config: {
       getAutoModeStrategy: async () => (await readAgentDefaults()).autoModeStrategy,
       readDefaults: async () => (await readAgentDefaults()) as unknown as Record<string, unknown>,
+    },
+    billing: {
+      isEnterpriseSignedIn: () => {
+        const status = resolveBillingAuth().status();
+        return Boolean(
+          status.config.configured &&
+            status.status === "signed_in" &&
+            status.tenantContext.activeTenantId,
+        );
+      },
+      getActiveTenantId: () => resolveBillingAuth().status().tenantContext.activeTenantId ?? undefined,
+      countTextTokens: (text) => countTextTokens(text),
+      assertRuntimePolicy: (action, target) => resolveBillingResources().assertRuntimePolicy(action, target),
+      assertAiModelCapability: (qualifiedModelId) => resolveBillingResources().assertAiModelCapability(qualifiedModelId),
+      reserveCredits: (input) => resolveBillingResources().reserveCredits(input),
+      settleCredits: (input) => resolveBillingResources().settleCredits(input),
+      releaseCredits: (reservationKey) => resolveBillingResources().releaseCredits(reservationKey),
+      recordRuntimeUsage: (totalTokens) => resolveBillingResources().recordRuntimeUsage(totalTokens),
     },
   });
 }

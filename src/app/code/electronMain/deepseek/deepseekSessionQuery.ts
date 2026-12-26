@@ -10,7 +10,7 @@ import {
   cursorFingerprint,
   eventText,
   nextQueryCursor,
-  projectPiBranchSurface,
+  projectNinsorBranchSurface,
   projectSurfaceEvents,
   queryCursor,
   queryFilterEvent,
@@ -105,7 +105,7 @@ export class DeepSeekSessionQueryService extends AppService {
     }));
   }
 
-  private async piEvents(sessionId: string): Promise<SessionQueryEventRecord[]> {
+  private async ninsorAgentEvents(sessionId: string): Promise<SessionQueryEventRecord[]> {
     const entries = await this.host().readSessionEntries?.(sessionId);
     if (!entries) return [];
     const sequenceById = new Map<string, number>();
@@ -150,20 +150,20 @@ export class DeepSeekSessionQueryService extends AppService {
         payload,
       };
     });
-    const hasPiBranchEntries = entries.some((entry) => {
+    const hasNinsorBranchEntries = entries.some((entry) => {
       if (!entry || typeof entry !== "object") return false;
       const type = (entry as { type?: unknown }).type;
       return type === "message" || type === "compaction" || type === "branch_summary";
     });
-    return hasPiBranchEntries
-      ? projectPiBranchSurface(projected, entries as Array<{ id?: unknown; parentId?: unknown; type?: unknown; firstKeptEntryId?: unknown; fromId?: unknown }>)
+    return hasNinsorBranchEntries
+      ? projectNinsorBranchSurface(projected, entries as Array<{ id?: unknown; parentId?: unknown; type?: unknown; firstKeptEntryId?: unknown; fromId?: unknown }>)
       : projectSurfaceEvents(projected);
   }
 
   private async events(sessionId?: string): Promise<SessionQueryEventRecord[]> {
     if (sessionId && this.host().readSessionEntries) {
       try {
-        const events = await this.piEvents(sessionId);
+        const events = await this.ninsorAgentEvents(sessionId);
         if (events.length > 0) return events;
       } catch (error) {
         if (error instanceof SessionQueryError && (error.code === "SESSION_QUERY_INVALID_SURFACE" || error.code === "SESSION_QUERY_INVALID_LINEAGE")) throw error;

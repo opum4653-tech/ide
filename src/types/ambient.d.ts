@@ -79,3 +79,19 @@ declare module "mime-db" {
   const db: Record<string, MimeEntry>;
   export default db;
 }
+
+declare module "semver" {
+  export function valid(version: string | null | undefined, loose?: boolean): string | null;
+  export function satisfies(version: string, range: string, loose?: boolean): boolean;
+  export function validRange(range: string | null | undefined, loose?: boolean): string | null;
+  export function gte(v1: string, v2: string, loose?: boolean): boolean;
+  export function lt(v1: string, v2: string, loose?: boolean): boolean;
+  const semver: {
+    valid: typeof valid;
+    satisfies: typeof satisfies;
+    validRange: typeof validRange;
+    gte: typeof gte;
+    lt: typeof lt;
+  };
+  export default semver;
+}

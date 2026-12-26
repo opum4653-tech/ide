@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ConnectorCatalogItem } from "@app/shared-types";
+import type { ConnectorCatalogItem } from "@app/sharedTypes";
 
 const BRAND_COLOR = "var(--wb-brand)";
 

@@ -14,10 +14,10 @@ import { DeepSeekTypertService, WorkspaceInvalidPathError, WorkspaceOrderInvalid
 import type { DeepSeekWorkspace, DeepSeekWorkspaceId } from "../../deepseek/deepseekRuntime";
 import { deepSeekCapabilityDefinitions, deepSeekCapabilityRemote } from "../../deepseek/deepseekCapabilities";
 
-import { getInitialisationPromise } from "../../../../../../packages/agents/main/src/core/initOrchestration";
-import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
-import { type AgentHostState, } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
+import { getInitialisationPromise } from "../../../../platform/agent/node/host/core/initOrchestration";
+import { defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
+import { type AgentHostState, } from "../../../../platform/agent/node/host/core/stateShape";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
 
 export type WorkspaceProjection = {
 	workspaceId: string;
@@ -32,7 +32,7 @@ export type WorkspaceProjection = {
 	archivedSessionIds: readonly string[];
 };
 
-export interface PiSessionEntry {
+export interface NinsorAgentSessionEntry {
 	id: string;
 	cwd: string;
 	path: string;
@@ -42,14 +42,14 @@ export interface PiSessionEntry {
 }
 
 let state: AgentHostState = createDefaultAgentHostState();
-let listAllPiSessions: () => Promise<PiSessionEntry[]> = async () => [];
+let listAllNinsorSessions: () => Promise<NinsorAgentSessionEntry[]> = async () => [];
 
 export function installWorkbenchScope(deps: {
 	state: AgentHostState;
-	listAllPiSessions: () => Promise<PiSessionEntry[]>;
+	listAllNinsorSessions: () => Promise<NinsorAgentSessionEntry[]>;
 }): void {
 	if (deps.state) state = deps.state;
-	listAllPiSessions = deps.listAllPiSessions;
+	listAllNinsorSessions = deps.listAllNinsorSessions;
 }
 
 export type WorkspaceRegistryContext = {
@@ -218,8 +218,8 @@ async function listDshFileReferences(root: string, query: string): Promise<Array
 	return result;
 }
 
-async function listPiWorkspaces() {
-	const sessions = await listAllPiSessions();
+async function listNinsorWorkspaces() {
+	const sessions = await listAllNinsorSessions();
 	const byCwd = new Map<string, { sessionCount: number; lastTitle?: string; modified: number }>();
 	for (const entry of sessions) {
 		const cwd = entry.cwd || defaultAgentWorkspaceDir();
@@ -330,7 +330,7 @@ async function listWorkspaces(): Promise<WorkspaceProjection[]> {
 	if (registry) {
 		await registry.ready();
 	}
-	const sessionEntries = await listAllPiSessions();
+	const sessionEntries = await listAllNinsorSessions();
 	const archivedList = registry ? registry.archivedSessionIds : (await readDirectWorkspaceDoc()).archivedSessionIds;
 	const archived = new Set(archivedList);
 	const byCwd = new Map<string, { lastTitle?: string; modified: number }>();
@@ -533,7 +533,7 @@ export {
 	transitionDshGoal,
 	listDshFileReferences,
 	 
-	listPiWorkspaces,
+	listNinsorWorkspaces,
 	workspaceRegistry,
 	listWorkspaces,
 	createWorkspace,

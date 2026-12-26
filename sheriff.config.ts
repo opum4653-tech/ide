@@ -43,8 +43,8 @@ export const sheriffConfig: SheriffConfig = {
    
   tagging: {
      
-    "packages/runtime/pluginSdk/src": ["plugin:sdk"],
-    "packages/runtime/pluginHost/src": ["plugin:host"],
+    "src/app/platform/extensions/common/pluginSdk": ["plugin:sdk"],
+    "src/app/platform/extensions/common/pluginHost": ["plugin:host"],
 
      
     "src/app/code/electronMain/host/agent/composition": ["microkernel:bootstrap"],
@@ -52,8 +52,8 @@ export const sheriffConfig: SheriffConfig = {
     "src/app/code/electronMain/host/agent/mainAgent/core": ["microkernel:host-modules"],
     "src/app/code/electronMain/host/agent/tools": ["microkernel:extensions"],
     "src/app/code/electronMain/host/agent/ipc": ["ipc:adapter"],
-    "src/app/code/electronMain/host/piResources": ["microkernel:pi-resources"],
-    "src/app/code/electronMain/host/piBridge": ["microkernel:pi-bridge"],
+    "src/app/code/electronMain/host/ninsorAgentResources": ["microkernel:pi-resources"],
+    "src/app/code/electronMain/host/ninsorAgentBridge": ["microkernel:pi-bridge"],
     "src/app/code/electronMain/host": ["microkernel:agent"],
 
      
@@ -71,8 +71,8 @@ export const sheriffConfig: SheriffConfig = {
     "src/app/workbench/contrib/email/src": ["ui:email"],
     "src/app/workbench/contrib/runtime/src": ["ui:runtime"],
 
-    "src/app/workbench/browser/lib/agent/piClient.ts": ["core:agent-rpc"],
-    "src/app/workbench/browser/lib/agent/piSessionEvents.ts": ["core:agent-rpc"],
+    "src/app/workbench/browser/lib/agent/ninsorAgentClient.ts": ["core:agent-rpc"],
+    "src/app/workbench/browser/lib/agent/ninsorAgentSessionEvents.ts": ["core:agent-rpc"],
     "src/app/workbench/browser/lib/agent": ["core:agent"],
     "src/app/workbench/browser/stores/sessionStore.ts": ["core:ui-state"],
     "src/app/workbench/browser/stores": ["core:ui-state"],

@@ -5,22 +5,22 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { useSubagentStore } from "@app/ui-state/subagent-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSubagentStore } from "@app/state/subagentStore";
+import { useSessionStore } from "@app/state/sessionStore";
 import { deriveSubagents } from "@/lib/agent/subagents";
 import { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
-import { piListSessions } from "@app/ui-contract/pi-client";
+import { ninsorAgentListSessions } from "@app/contract/ninsorAgentClient";
 import type {
   DeepSeekSessionListSnapshot,
   DeepSeekSessionRecord,
   DeepSeekSubagentAddress,
   DeepSeekSubagentEntry,
   DeepSeekSubagentOpenOptions,
-} from "@app/renderer-host";
+} from "@app/rendererHost";
 
 interface SubagentPanelProps {
    
-  messages?: import("@app/ui-state/session-store").ChatMessage[];
+  messages?: import("@app/state/sessionStore").ChatMessage[];
    
   onOpenSession?: (sessionId: string, cwd?: string) => void | Promise<void>;
   cwd?: string;
@@ -82,7 +82,7 @@ function formatTokens(n?: number): string {
 export function SubagentPanel({ messages, onOpenSession, cwd }: SubagentPanelProps) {
   const sessionId = useSessionStore((s) => s.sessionId);
   const rendererRuntime = getRendererPluginRuntime();
-  const [piSessionItems, setPiSessionItems] = useState<DeepSeekSessionRecord[]>([]);
+  const [ninsorAgentSessionItems, setNinsorSessionItems] = useState<DeepSeekSessionRecord[]>([]);
   const [sessionSnapshot, setSessionSnapshot] = useState<DeepSeekSessionListSnapshot>(
     () => getRendererSessions()?.list.getSnapshot() ?? EMPTY_SESSION_SNAPSHOT,
   );
@@ -145,22 +145,22 @@ export function SubagentPanel({ messages, onOpenSession, cwd }: SubagentPanelPro
     if (!activeSessionId) return;
     const effectiveCwd = (cwd ?? activeSessionCwd ?? "").trim();
     if (!effectiveCwd) {
-      setPiSessionItems([]);
+      setNinsorSessionItems([]);
       return;
     }
     let disposed = false;
-    void piListSessions(effectiveCwd).then((items) => {
-      if (!disposed) setPiSessionItems(items as DeepSeekSessionRecord[]);
+    void ninsorAgentListSessions(effectiveCwd).then((items) => {
+      if (!disposed) setNinsorSessionItems(items as DeepSeekSessionRecord[]);
     }).catch(() => {
-      if (!disposed) setPiSessionItems([]);
+      if (!disposed) setNinsorSessionItems([]);
     });
     return () => { disposed = true; };
   }, [activeSessionCwd, activeSessionId, cwd]);
   const effectiveItems = useMemo(() => {
     const byId = new Map(sessionSnapshot.items.map((item) => [item.sessionId, item]));
-    for (const item of piSessionItems) byId.set(item.sessionId, { ...byId.get(item.sessionId), ...item });
+    for (const item of ninsorAgentSessionItems) byId.set(item.sessionId, { ...byId.get(item.sessionId), ...item });
     return [...byId.values()];
-  }, [piSessionItems, sessionSnapshot.items]);
+  }, [ninsorAgentSessionItems, sessionSnapshot.items]);
   const effectiveById = useMemo(
     () => Object.fromEntries(effectiveItems.map((item) => [item.sessionId, item])),
     [effectiveItems],

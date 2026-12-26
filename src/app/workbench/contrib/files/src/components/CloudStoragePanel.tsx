@@ -8,8 +8,8 @@ import { Eye, Trash2 } from "lucide-react";
 import prettyBytes from "pretty-bytes";
 import { localize } from "@app/nls";
 import { FileIcon } from "@/lib/files/fileIcons";
-import { invoke, openOne } from "@app/platform/electron-api";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { invoke, openOne } from "@app/platform/electronApi";
+import { Select, Skeleton } from "@app/primitives";
 import {
   createLocalStorageProvider,
   listStorageProviders,
@@ -17,7 +17,7 @@ import {
   registerStorageProvider,
   normalizePath,
   type StorageEntry,
-} from "@app/platform/files/cloud-storage";
+} from "@app/platform/files/cloudStorage";
 
 const localAdapter = {
   list: async (path: string, root: string) => invoke<Array<{ name: string; path: string; kind: "directory" | "file" | "other"; size: number }>>("shellfs:list-dir", { path, cwd: root }),

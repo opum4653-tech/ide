@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Skeleton } from "@app/ui-primitives";
+import { Button, Skeleton } from "@app/primitives";
 import { product } from "@app/product";
-import { confirm } from "@app/platform/electron-api";
+import { confirm } from "@app/platform/electronApi";
 import {
   flattenModels,
   internalReload,
@@ -19,11 +19,11 @@ import {
   type ModelEntry,
   type ModelGovernancePolicy,
   type ModelProviderEntry,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { ModelsApiKeysCard } from "./ModelsApiKeysCard";
 import { ModelsCatalogCard } from "./ModelsCatalogCard";
 import { ModelsRoutingCard } from "./ModelsRoutingCard";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 export function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () => void }) {
   const [providers, setProviders] = useState<ModelProviderEntry[]>([]);

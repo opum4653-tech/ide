@@ -5,7 +5,7 @@
 
 import { appendFile, mkdir, open, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { PiSessionEventBridge, type SessionEventLogQuery, type SessionEventRecord } from "../host/pi/piEventBridge";
+import { NinsorAgentSessionEventBridge, type SessionEventLogQuery, type SessionEventRecord } from "../host/ninsorAgent/ninsorAgentEventBridge";
 
 export type { SessionEventLogQuery, SessionEventRecord };
 
@@ -133,7 +133,7 @@ export async function readTailRecords(
   }
 }
 
-export class SessionEventLog extends PiSessionEventBridge {
+export class SessionEventLog extends NinsorAgentSessionEventBridge {
   private readonly filePath: string | undefined;
   private readonly maxFileBytes: number;
   private readonly retainedCount: number;

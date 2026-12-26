@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import type { HomeModeId } from "@app/ui-shared";
-import { getMode } from "@app/ui-shared";
-import { ChevronDownIcon } from "@app/ui-primitives/icons";
+import type { HomeModeId } from "@app/shared";
+import { getMode } from "@app/shared";
+import { ChevronDownIcon } from "@app/primitives/icons";
 
 interface PracticeCasesProps {
   activeMode: HomeModeId;

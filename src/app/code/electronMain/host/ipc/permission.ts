@@ -81,19 +81,19 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
     const { setSessionExecutionScope } = await import("../core/executionScope");
     const sessionId = typeof args?.sessionId === "string" ? args.sessionId : undefined;
     const nextScope = setSessionExecutionScope(sessionId, args?.scope);
-    const { syncRunModeFromExecutionScope } = await import("../../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+    const { syncRunModeFromExecutionScope } = await import("../../../../platform/agent/node/host/core/agentRuntimeConfig");
     const cfg = syncRunModeFromExecutionScope(nextScope);
     emitRendererEvent("app://agent-runtime-config-changed", cfg);
     return { scope: nextScope, ...(sessionId ? { sessionId } : {}) };
   });
   ipcMain.handle("agent:runtime-config-get", async (e) => {
     assertMainFrameSender(e, deps.getWindow, "agent:runtime-config-get");
-    const { getAgentRuntimeConfig } = await import("../../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+    const { getAgentRuntimeConfig } = await import("../../../../platform/agent/node/host/core/agentRuntimeConfig");
     return getAgentRuntimeConfig();
   });
   ipcMain.handle("agent:runtime-config-update", async (e, args: unknown) => {
     assertMainFrameSender(e, deps.getWindow, "agent:runtime-config-update");
-    const { updateAgentRuntimeConfig } = await import("../../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+    const { updateAgentRuntimeConfig } = await import("../../../../platform/agent/node/host/core/agentRuntimeConfig");
     const patch = recordValue(args, "agent runtime config patch");
     const next = updateAgentRuntimeConfig(patch);
     emitRendererEvent("app://agent-runtime-config-changed", next);
@@ -120,17 +120,17 @@ export function registerPermissionIpc(deps: AgentHostIpcDeps): void {
           ? (arg as { sessionId: string }).sessionId
           : undefined;
         const nextScope = setSessionExecutionScope(sessionId, raw);
-        const { syncRunModeFromExecutionScope } = await import("../../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+        const { syncRunModeFromExecutionScope } = await import("../../../../platform/agent/node/host/core/agentRuntimeConfig");
         const cfg = syncRunModeFromExecutionScope(nextScope);
         emitRendererEvent("app://agent-runtime-config-changed", cfg);
         return { scope: nextScope, ...(sessionId ? { sessionId } : {}) };
       },
       async getRuntimeConfig() {
-        const { getAgentRuntimeConfig } = await import("../../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+        const { getAgentRuntimeConfig } = await import("../../../../platform/agent/node/host/core/agentRuntimeConfig");
         return getAgentRuntimeConfig();
       },
       async updateRuntimeConfig(arg: unknown) {
-        const { updateAgentRuntimeConfig } = await import("../../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+        const { updateAgentRuntimeConfig } = await import("../../../../platform/agent/node/host/core/agentRuntimeConfig");
         const patch = recordValue(arg, "agent runtime config patch");
         const next = updateAgentRuntimeConfig(patch);
         emitRendererEvent("app://agent-runtime-config-changed", next);

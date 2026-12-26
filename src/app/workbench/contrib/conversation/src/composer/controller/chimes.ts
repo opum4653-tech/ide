@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { marked, type Token, type Tokens } from "marked";
-import type { AgentRuntimeConfig } from "@app/ui-contract/pi-client";
+import type { AgentRuntimeConfig } from "@app/contract/ninsorAgentClient";
 
 export type ChimeEventKind = "taskSent" | "resultArrives" | "needsDecision" | "error";
 
@@ -14,7 +14,7 @@ function ensureAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
-  if (!sharedAudioCtx) {
+  if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
     try {
       sharedAudioCtx = new Ctor();
     } catch {
@@ -67,20 +67,24 @@ export function playStatusChime(
   const now = ctx.currentTime;
   const notes = CHIME_PATTERNS[kind];
 
-  for (const note of notes) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(note.freq, now + note.delayMs / 1000);
-    gain.gain.setValueAtTime(0.0001, now + note.delayMs / 1000);
-    gain.gain.exponentialRampToValueAtTime(volume * 0.22, now + (note.delayMs + 15) / 1000);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + (note.delayMs + note.durationMs) / 1000);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + note.delayMs / 1000);
-    osc.stop(now + (note.delayMs + note.durationMs + 20) / 1000);
+  try {
+    for (const note of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(note.freq, now + note.delayMs / 1000);
+      gain.gain.setValueAtTime(0.0001, now + note.delayMs / 1000);
+      gain.gain.exponentialRampToValueAtTime(volume * 0.22, now + (note.delayMs + 15) / 1000);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (note.delayMs + note.durationMs) / 1000);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + note.delayMs / 1000);
+      osc.stop(now + (note.delayMs + note.durationMs + 20) / 1000);
+    }
+    return true;
+  } catch {
+    return false;
   }
-  return true;
 }
 
 function extractTokenText(token: Token, skipCodeBlocks: boolean, parts: string[]): void {

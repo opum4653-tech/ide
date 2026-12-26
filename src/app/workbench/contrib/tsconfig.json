@@ -10,14 +10,14 @@
     "rootDir": ".",
     "outDir": "lib/types",
     "paths": {
-      "@app/ui-*": [
-        "./app-ui-*/src/index.ts"
+      "@app/*": [
+        "./*/src/controller/index.ts"
       ],
-      "@app/ui-*/client": [
-        "./app-ui-*/src/client.ts"
+      "@app/*/client": [
+        "./*/src/components/client.tsx"
       ],
-      "@app/ui-*/invariant": [
-        "./app-ui-*/src/invariant.ts"
+      "@app/*/invariant": [
+        "./*/src/controller/invariant.ts"
       ]
     }
   },

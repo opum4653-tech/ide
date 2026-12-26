@@ -5,8 +5,8 @@
 
 import { useState } from "react";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
-import { FeedbackDialog } from "@app/ui-dialogs";
-import { useFeedbackStore, type FeedbackRating } from "@app/ui-state/feedback-store";
+import { FeedbackDialog } from "@app/dialogs";
+import { useFeedbackStore, type FeedbackRating } from "@app/state/feedbackStore";
 
 export function FeedbackButtons({
   sessionId,

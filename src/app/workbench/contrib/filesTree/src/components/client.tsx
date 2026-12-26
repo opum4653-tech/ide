@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { LazyFileTree } from "./LazyFileTree";
 
 export function apply(ctx: UiRuntimeContext): () => void {
@@ -12,7 +12,7 @@ export function apply(ctx: UiRuntimeContext): () => void {
       name: "files.tree",
       kind: "single",
       scope: "session-maybe",
-      registrant: "@app/ui-files-tree",
+      registrant: "@app/filesTree",
     },
     LazyFileTree as never,
   );

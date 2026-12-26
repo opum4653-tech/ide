@@ -5,8 +5,8 @@
 
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { agentRoot, readJson, writeJson } from "../piResources/shared";
-import { resolveScopedSettings } from "../piResources/managed";
+import { agentRoot, readJson, writeJson } from "../ninsorAgentResources/shared";
+import { resolveScopedSettings } from "../ninsorAgentResources/managed";
 
 export interface StatusLineConfig {
   type: "command";

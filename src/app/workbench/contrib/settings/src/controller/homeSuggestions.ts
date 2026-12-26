@@ -8,7 +8,7 @@ import {
   detectExternalHandoffs,
   type DetectedExternalHandoff,
   type ExternalAgentSourceId,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 export type HomeInteractionMode = "chat" | "task";
 

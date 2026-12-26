@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMode, type HomeModeId } from "@app/ui-shared";
-import { usePendingExpertStore } from "@app/ui-state/pending-expert-store";
+import { getMode, type HomeModeId } from "@app/shared";
+import { usePendingExpertStore } from "@app/state/pendingExpertStore";
 import { HOME_DRAFT_KEY, useSessionsStore } from "@/stores/sessionsStore";
 import { useExternalHandoffs, type HomeInteractionMode } from "./homeSuggestions";
-import type { DetectedExternalHandoff } from "@app/ui-contract/pi-client";
+import type { DetectedExternalHandoff } from "@app/contract/ninsorAgentClient";
 
 export function useHomePageController(
   onSelectMode?: (modeId: HomeModeId) => void,

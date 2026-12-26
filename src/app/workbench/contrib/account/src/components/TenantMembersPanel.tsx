@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, ShieldOff, ShieldCheck, Users } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import {
   casdoorListUsers,
   casdoorListMemberRevocations,
@@ -14,7 +14,7 @@ import {
   casdoorStatus,
 } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorUserSummary } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorMemberRevocation } from "@app/auth-casdoor";
+import type { CasdoorMemberRevocation } from "@app/authCasdoor";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (

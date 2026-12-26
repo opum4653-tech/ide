@@ -73,7 +73,7 @@
   font-size: var(--wb-font-size-2xs);
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   padding: 2px 6px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   border-radius: 4px;
   background: var(--wb-bg-elevated, rgba(255, 255, 255, 0.6));
   color: var(--wb-text-medium, #6e6e80);
@@ -177,7 +177,7 @@
   font-weight: 600;
   color: var(--wb-text-strong);
   background: var(--wb-bg-input, transparent);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   border-radius: var(--wb-radius-sm);
   padding: 2px 6px;
   outline: none;
@@ -260,7 +260,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 14px;
   background: var(--wb-bg-elevated);
 }
@@ -376,7 +376,7 @@
   max-height: calc(100vh - 16px);
   overflow: auto;
   padding: 4px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 4px;
   background: var(--wb-menu-bg);
   color: var(--wb-menu-fg);
@@ -527,7 +527,7 @@
   flex: none;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 7px;
   background: var(--wb-bg-primary);
   color: var(--wb-text-medium);

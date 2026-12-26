@@ -4,15 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { parseJSON } from "partial-json";
-import type { DiffContent } from "@app/shared-types";
-import type { ToolCallView } from "@app/ui-state/session-store";
+import type { DiffContent } from "@app/sharedTypes";
+import type { ToolCallView } from "@app/state/sessionStore";
 import {
   computeUnifiedDiff,
   hunksToUnifiedLines,
   parsePatchToDiffLines,
   summarizeDiff,
   type DiffLine,
-} from "@app/platform/files/unified-diff";
+} from "@app/platform/files/unifiedDiff";
 
 export interface InlineDiffEntry {
   path: string;

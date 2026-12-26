@@ -9,9 +9,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ToolCallView } from "@app/ui-state/session-store";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { useFileReviewStore } from "@app/ui-state/file-review-store";
+import type { ToolCallView } from "@app/state/sessionStore";
+import { useSessionStore } from "@app/state/sessionStore";
+import { useFileReviewStore } from "@app/state/fileReviewStore";
 import { InlineDiffCard } from "../InlineDiffCard";
 
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));

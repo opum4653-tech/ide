@@ -24,7 +24,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
   font-size: var(--wb-font-size-xs);
   color: var(--wb-fg-secondary);
   flex: none;
@@ -83,7 +83,7 @@
   margin: 0 auto 10px;
   padding: 18px 22px;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-md);
 }
 
@@ -96,7 +96,7 @@
 
 .sheetTab {
   padding: 2px 8px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-sm);
   background: var(--wb-bg-secondary);
   color: var(--wb-fg-secondary);
@@ -132,7 +132,7 @@
 
 .sheetBody td,
 .sheetBody th {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   padding: 2px 6px;
   white-space: nowrap;
 }
@@ -145,7 +145,7 @@
   align-self: flex-start;
   margin: 4px 0 12px;
   padding: 4px 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-sm);
   background: var(--wb-bg-secondary);
   color: var(--wb-fg-primary);

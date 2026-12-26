@@ -31,12 +31,12 @@ vi.mock("@app/nls", () => ({
     fallback.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? "")),
 }));
 
-vi.mock("@app/platform/app-version", () => ({
+vi.mock("@app/platform/appVersion", () => ({
   APP_BRAND_NAME: "Ninsor",
   APP_VERSION: "0.16.0",
 }));
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   confirm: vi.fn(async () => true),
   invoke: vi.fn(async () => ({ path: "/tmp/app", isOverridden: false })),
   listen: vi.fn(async () => () => undefined),
@@ -63,7 +63,7 @@ vi.mock("@/lib/casdoor/casdoorClient", () => ({
   casdoorSaveConfig: vi.fn(async () => undefined),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => {
+vi.mock("@app/contract/ninsorAgentClient", () => {
   const defaultRuntimeCfg = {
     chatTextSize: "default",
     submitWithCtrlEnter: false,
@@ -185,9 +185,9 @@ vi.mock("@app/ui-contract/pi-client", () => {
     openPath: vi.fn(async () => undefined),
     openUrl: vi.fn(async () => undefined),
     permissionList: vi.fn(async () => []),
-    piAuthStatus: vi.fn(async () => null),
-    piGetExecutionScope: vi.fn(async () => "ask"),
-    piSetExecutionScope: vi.fn(async (s: string) => s),
+    ninsorAgentAuthStatus: vi.fn(async () => null),
+    ninsorAgentGetExecutionScope: vi.fn(async () => "ask"),
+    ninsorAgentSetExecutionScope: vi.fn(async (s: string) => s),
     providersBenchmark: vi.fn(async () => ({ ok: true, providerId: "openai", ttftMs: 42, totalMs: 50, checkedAt: "" })),
     providersList: vi.fn(async () => ({ providers: [], models: [] })),
     providersPolicy: vi.fn(async () => null),
@@ -211,11 +211,11 @@ vi.mock("@app/ui-contract/pi-client", () => {
   };
 });
 
-vi.mock("@app/ui-theme/client", () => ({
+vi.mock("@app/theme/client", () => ({
   ThemePicker: () => <div data-testid="mock-theme-picker">Theme</div>,
 }));
 
-vi.mock("@app/ui-theme", () => ({
+vi.mock("@app/theme", () => ({
   DENSITY_LABELS: { compact: "Compact", standard: "Standard", relaxed: "Relaxed" },
   getDensity: () => "standard",
   setDensity: vi.fn(),
@@ -223,13 +223,13 @@ vi.mock("@app/ui-theme", () => ({
   setReduceMotion: vi.fn(),
 }));
 
-vi.mock("@app/ui-locale/client", () => ({
+vi.mock("@app/locale/client", () => ({
   LanguagePicker: () => <div data-testid="mock-language-picker">English</div>,
   useLocale: () => ({ t: (k: string) => k }),
   useLocaleName: () => "en",
 }));
 
-vi.mock("@app/ui-runtime/client", () => ({
+vi.mock("@app/runtime/client", () => ({
   SlotOutlet: ({ fallback }: { fallback: React.ReactNode }) => <>{fallback}</>,
   useSlotComponents: () => [],
   microkernelSnapshot: () => ({
@@ -241,23 +241,23 @@ vi.mock("@app/ui-runtime/client", () => ({
   }),
 }));
 
-vi.mock("@app/ui-shared/use-agent-paths", () => ({
+vi.mock("@app/shared/useAgentPaths", () => ({
   useAgentPaths: () => ({ home: "/home/.ninsor", sessions: "/home/.ninsor/sessions", auth: "/home/.ninsor/auth.json", agents: "/home/.ninsor/agents", mcpConfig: "/home/.ninsor/mcp.json", resolved: true }),
 }));
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   RendererContributionCard: () => null,
   RendererSlotView: () => null,
 }));
 
-vi.mock("@app/ui-billing", () => ({
+vi.mock("@app/billing", () => ({
   BillingPanel: () => null,
   CreditPricingPanel: () => null,
   CreditReconciliationPanel: () => null,
   CreditWalletPanel: () => null,
 }));
 
-vi.mock("@app/ui-account", () => ({
+vi.mock("@app/account", () => ({
   AccountLinkingPanel: () => null,
   GatewayHealthPanel: () => null,
   SessionManagementPanel: () => null,
@@ -267,7 +267,7 @@ vi.mock("@app/ui-account", () => ({
   WebhookSubscriptionPanel: () => null,
 }));
 
-vi.mock("@app/ui-mcp", () => ({
+vi.mock("@app/mcp", () => ({
   AppPluginPanel: () => null,
   PluginsPanel: () => null,
   ResourceCatalogPanel: () => null,
@@ -287,7 +287,7 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
     expect(existsSync(resolve(HERE, "ImportModelsInline.tsx"))).toBe(false);
     expect(
       existsSync(
-        resolve(HERE, "../../../../../code/electronMain/host/pi/testProviders.ts"),
+        resolve(HERE, "../../../../../code/electronMain/host/ninsorAgent/testProviders.ts"),
       ),
     ).toBe(false);
     expect(existsSync(resolve(HERE, "AccountSettingsPage.tsx"))).toBe(false);

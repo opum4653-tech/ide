@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 export type Locale = "en-US" | string;
 export const DEFAULT_LOCALE: Locale = "en-US";
 export const SUPPORTED_LOCALES: readonly string[] = ["en-US"] as const;
@@ -30,7 +30,7 @@ export interface LocaleService {
   available(): readonly Locale[];
 }
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface UiRuntimeContext {
 
     locale: LocaleService;

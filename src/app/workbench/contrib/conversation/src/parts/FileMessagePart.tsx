@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { FilePreview } from "@app/ui-workbench";
+import { FilePreview } from "@app/workbench";
 import type { MessagePartRenderProps } from "./registryDefaults";
 
 function toPreviewDataUrl(mediaType: string, data: string): string {

@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invoke } from "@app/platform/electron-api";
-import { normalizePreviewUrl } from "@app/platform/browser-preview";
+import { invoke } from "@app/platform/electronApi";
+import { normalizePreviewUrl } from "@app/platform/browserPreview";
 
 export type ExternalBrowserTarget = "default" | "chrome" | "edge" | "brave" | "chromium" | "custom";
 

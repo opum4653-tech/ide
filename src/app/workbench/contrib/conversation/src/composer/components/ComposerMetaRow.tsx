@@ -3,10 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
-import { piAnalyzeWorkspace } from "@app/ui-contract/pi-client";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
+import { ninsorAgentAnalyzeWorkspace } from "@app/contract/ninsorAgentClient";
 import { ChevronDown } from "lucide-react";
-import { WorkspacePicker } from "@app/ui-shell";
+import { WorkspacePicker } from "@app/shell";
 import { BranchPicker } from "./BranchPicker";
 import { ExecutionScopePicker } from "./ExecutionScopePicker";
 import { ExecutionTargetPicker } from "./ExecutionTargetPicker";
@@ -60,7 +60,7 @@ export function ComposerMetaRow({
         preferredPosition={preferredPosition}
         onBranchChanged={(branch) => {
           if (cwd) {
-            void piAnalyzeWorkspace(cwd, true).catch(() => undefined);
+            void ninsorAgentAnalyzeWorkspace(cwd, true).catch(() => undefined);
           }
           if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("app:branch-changed", { detail: { cwd, branch } }));

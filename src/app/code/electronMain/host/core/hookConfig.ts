@@ -10,7 +10,7 @@ import {
   type HookConfig,
   type HookDiagnostic,
   type HookDialect,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 
 export interface HookRuntimeConfig {
   packageName: string;

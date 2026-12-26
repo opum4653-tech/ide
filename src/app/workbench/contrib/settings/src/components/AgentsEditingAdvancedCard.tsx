@@ -3,12 +3,12 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Select, Switch } from "@app/ui-primitives";
+import { Select, Switch } from "@app/primitives";
 import type {
   AgentRuntimeConfig,
   AgentRuntimeConfigPatch,
   CompactionThreshold,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { SettingsToggleRow as ToggleRow } from "./SettingsToggleRow";
 
 interface AgentsEditingAdvancedCardProps {

@@ -6,8 +6,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { product } from "@app/product";
 import { agentPermissionBridge } from "../bridges/agentPermissionBridge";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { normalizeAgentMode } from "../../../../../../packages/agents/tools/src/router/catalog";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { normalizeAgentMode } from "../../../../platform/agent/node/tools/router/catalog";
 import {
   buildDynamicEnvBlock,
   buildStaticEnvBlock,
@@ -161,13 +161,13 @@ export async function buildComposedAgentSystemPrompt(opts: AgentPromptOptions): 
   return parts.join("\n\n");
 }
 
-export function registerPromptBuilder(pi: ExtensionAPI, baseCwd: string): void {
-  const api = pi as unknown as {
+export function registerPromptBuilder(ninsorAgent: ExtensionAPI, baseCwd: string): void {
+  const api = ninsorAgent as unknown as {
     getActiveTools?: () => string[];
     getThinkingLevel?: () => "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
     on: ExtensionAPI["on"];
   };
-  pi.on("before_agent_start", async (event, ctx) => {
+  ninsorAgent.on("before_agent_start", async (event, ctx) => {
     const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
     const rawMode = await Promise.resolve(agentPermissionBridge.readMode()).catch(() => "agent");
     const ctxTyped = ctx as {

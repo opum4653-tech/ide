@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo } from "react";
-import type { ToolCallView } from "@app/ui-state/session-store";
-import type { CommandOutputContent, DiffContent } from "@app/shared-types";
+import type { ToolCallView } from "@app/state/sessionStore";
+import type { CommandOutputContent, DiffContent } from "@app/sharedTypes";
 import { AlertTriangle, Wrench } from "lucide-react";
 import {
   isTerminalToolKind,

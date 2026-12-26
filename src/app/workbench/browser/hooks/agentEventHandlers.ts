@@ -6,28 +6,28 @@
 import type { MutableRefObject } from "react";
 import { LRUCache } from "lru-cache";
 import { localize } from "@app/nls";
-import type { PermissionRequest, SessionUpdate, SubagentLiveEvent } from "@app/shared-types";
+import type { PermissionRequest, SessionUpdate, SubagentLiveEvent } from "@app/sharedTypes";
 import {
   inferErrorCode as inferErrorCodeSafe,
   notificationAppend,
-  piListWorkspaceRegistry,
-  piSend,
-  piSendContent,
-  type subscribePiEvents,
-} from "@app/ui-contract/pi-client";
-import { recordRendererDiagnostic } from "@app/platform/electron-api";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
-import { friendlyError, formatPiError } from "@app/platform/error-format";
-import { loadQuotaConfig, loadUsage, recordUsage } from "@app/platform/billing/usage-quota";
-import { withTrace } from "@app/logging-renderer";
-import { clearSessionTurnCancelled, useSessionStore } from "@app/ui-state/session-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+  ninsorAgentListWorkspaceRegistry,
+  ninsorAgentSend,
+  ninsorAgentSendContent,
+  type subscribeNinsorEvents,
+} from "@app/contract/ninsorAgentClient";
+import { recordRendererDiagnostic } from "@app/platform/electronApi";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
+import { friendlyError, formatNinsorError } from "@app/platform/errorFormat";
+import { loadQuotaConfig, loadUsage, recordUsage } from "@app/platform/billing/usageQuota";
+import { withTrace } from "@app/loggingRenderer";
+import { clearSessionTurnCancelled, useSessionStore } from "@app/state/sessionStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { usePermissionStore } from "@app/ui-state/permission-store";
-import { useQuestionStore, type QuestionRequest } from "@app/ui-state/question-store";
-import { useSubagentStore } from "@app/ui-state/subagent-store";
+import { usePermissionStore } from "@app/state/permissionStore";
+import { useQuestionStore, type QuestionRequest } from "@app/state/questionStore";
+import { useSubagentStore } from "@app/state/subagentStore";
 import { useMessageQueueStore, hasActiveItems } from "@/stores/messageQueueStore";
-import { useProjectsStore } from "@app/ui-state/projects-store";
+import { useProjectsStore } from "@app/state/projectsStore";
 import { dispatchNotification } from "@/lib/notify/notifyChannels";
 import { reportEvent } from "@/lib/telemetry/telemetryContract";
 import { abandonInFlightStream } from "@/lib/agent/abandonStream";
@@ -63,7 +63,7 @@ function recordCompletedTurnSeq(
 
 export type CompletedTurnSeqTracker = Pick<Map<string, number>, "get" | "set"> | LRUCache<string, number>;
 
-export interface BuildPiEventHandlersDeps {
+export interface BuildNinsorEventHandlersDeps {
   streamDebug: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   appLogger: any;
@@ -88,7 +88,7 @@ export interface BuildPiEventHandlersDeps {
   setTheme: AnySetter;
 }
 
-export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters<typeof subscribePiEvents>[0] {
+export function buildNinsorEventHandlers(deps: BuildNinsorEventHandlersDeps): Parameters<typeof subscribeNinsorEvents>[0] {
   const {
     streamDebug,
     appLogger,
@@ -139,7 +139,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         const rawDetail = p.errorMessage ?? "";
         const code = rawDetail ? inferErrorCodeSafe(rawDetail) : p.stopReason === "rate_limit" ? "rate_limit_error" : undefined;
         const bannerMsg =
-          formatPiError(rawDetail) ??
+          formatNinsorError(rawDetail) ??
           (rawDetail ? `Turn failed: ${rawDetail}` : "Turn failed. Please retry.");
         reportEvent("turn_error", "error", { sessionId: p.sessionId, stopReason: p.stopReason });
         const currentSessionId = useSessionStore.getState().sessionId;
@@ -262,8 +262,8 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
           }
           const sendPromise =
             next.content && next.content.length > 0
-              ? piSendContent(p.sessionId, next.content, { mode: "queue" })
-              : piSend(p.sessionId, next.text);
+              ? ninsorAgentSendContent(p.sessionId, next.content, { mode: "queue" })
+              : ninsorAgentSend(p.sessionId, next.text);
           sendPromise.catch((e) => {
             if (useSessionStore.getState().sessionId === p.sessionId) {
               useSessionStore.getState().popOptimistic();
@@ -379,7 +379,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
       const inferredCode = rawDetail ? inferErrorCodeSafe(rawDetail) : undefined;
       const code = inferredCode ?? (e.kind === "rate_limit" ? "rate_limit_error" : undefined);
       const bannerMsg =
-        formatPiError(rawDetail) ??
+        formatNinsorError(rawDetail) ??
         (e.kind === "rate_limit"
           ? "Rate limit reached while running tools. Wait 1-2 minutes and retry or start a shorter chat."
           : rawDetail
@@ -455,7 +455,7 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
     },
     onPluginEvent: (event: { type: string; payload?: { requestId?: string; sessionId?: string } }) => {
       if (event.type === "workspace/changed") {
-        void piListWorkspaceRegistry().then((registry) => {
+        void ninsorAgentListWorkspaceRegistry().then((registry) => {
           useSessionsStore.getState().setWorkspaces(registry.items);
           setWorkspaces(registry.items);
         }).catch(() => {});
@@ -477,5 +477,5 @@ export function buildPiEventHandlers(deps: BuildPiEventHandlersDeps): Parameters
         useQuestionStore.getState().dismiss(resolved.requestId, resolved.sessionId);
       }
     },
-  } as Parameters<typeof subscribePiEvents>[0];
+  } as Parameters<typeof subscribeNinsorEvents>[0];
 }

@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { agentHome } from "@app/storage";
-import { scrubSecretsFromText } from "../../../../../../packages/agents/tools/src/guard/security/secretScrubber";
+import { scrubSecretsFromText } from "../../../../platform/agent/node/tools/guard/security/secretScrubber";
 
 export type BackgroundSessionState = "running" | "waiting-approval" | "completed" | "failed" | "stopped";
 

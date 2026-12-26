@@ -12,13 +12,13 @@ import {
   SkillIcon,
   AgentToolIcon,
   McpIcon,
-} from "@app/ui-primitives/icons";
-import { confirm } from "@app/platform/electron-api";
-import { Spinner } from "@app/ui-primitives";
-import { pluginsAction, pluginsList, reloadPiExtensions } from "@app/ui-contract/pi-client";
-import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
-import type { PluginEntry } from "@app/shared-types";
+} from "@app/primitives/icons";
+import { confirm } from "@app/platform/electronApi";
+import { Spinner } from "@app/primitives";
+import { pluginsAction, pluginsList, reloadNinsorExtensions } from "@app/contract/ninsorAgentClient";
+import { useAgentPaths } from "@app/shared/useAgentPaths";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import type { PluginEntry } from "@app/sharedTypes";
 
 interface PluginsPanelProps {
   sessionId?: string;
@@ -49,11 +49,11 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
   const handleReloadPi = useCallback(async () => {
     setReloadingPi(true);
     try {
-      await reloadPiExtensions();
-      onToast?.(localize("plugins.piReloaded", "Pi extensions reloaded"));
+      await reloadNinsorExtensions();
+      onToast?.(localize("plugins.ninsorAgentReloaded", "Pi extensions reloaded"));
       await reload();
     } catch (e) {
-      onToast?.(localize("plugins.piReloadFailed", "Failed to reload Pi extensions: {0}", String(e).replace(/^Error:\s*/, "")));
+      onToast?.(localize("plugins.ninsorAgentReloadFailed", "Failed to reload Pi extensions: {0}", String(e).replace(/^Error:\s*/, "")));
     } finally {
       setReloadingPi(false);
     }
@@ -121,7 +121,7 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
           className="plugins-panel__action-btn"
           onClick={handleReloadPi}
           disabled={reloadingPi}
-          title={localize("plugins.reloadPiTitle", "Reload current Pi extensions")}
+          title={localize("plugins.reloadNinsorTitle", "Reload current Pi extensions")}
         >
           <RefreshCwIcon size="sm" /> {reloadingPi ? localize("plugins.reloading", "Reloading…") : localize("plugins.reloadPi", "Reload Pi")}
         </button>

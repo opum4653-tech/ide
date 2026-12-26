@@ -10,8 +10,8 @@ import {
   type ModelPromptFamily,
 } from "@app/agent";
 import { product } from "@app/product";
-import type { AgentExecutionMode } from "../../../../../../packages/agents/tools/src/router/catalog";
-import { getPreferredEditGuidance } from "../../../../../../packages/agents/tools/src/fs/write/multiEditTool";
+import type { AgentExecutionMode } from "../../../../platform/agent/node/tools/router/catalog";
+import { getPreferredEditGuidance } from "../../../../platform/agent/node/tools/fs/write/multiEditTool";
 
 export { detectModelFamily, type ModelPromptFamily };
 

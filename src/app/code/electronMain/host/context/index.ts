@@ -5,17 +5,17 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
 import { registerPromptCacheControl } from "./cacheControl";
 import { registerCodebaseSearchTool } from "./chunkIndex";
 import { registerSmartCompaction } from "./compaction";
 import { registerCompactionTrigger } from "./compactionTrigger";
 import { registerPromptBuilder } from "./promptBuilder";
 import { registerFastSearchTools } from "../search/searchTools";
-import { registerMultiEditTool } from "../../../../../../packages/agents/tools/src/fs/write/multiEditTool";
-import { registerExecutionSubagent } from "../../../../../../packages/agents/main/subagents/execution/src";
-import { registerSearchSubagent } from "../../../../../../packages/agents/main/subagents/search/src";
-import { registerTestFailureTool } from "../../../../../../packages/agents/tools/src/toolchain/build/testFailureTool";
+import { registerMultiEditTool } from "../../../../platform/agent/node/tools/fs/write/multiEditTool";
+import { registerExecutionSubagent } from "../../../../platform/agent/node/subagents/execution/runtimeIndex";
+import { registerSearchSubagent } from "../../../../platform/agent/node/subagents/search/runtimeIndex";
+import { registerTestFailureTool } from "../../../../platform/agent/node/tools/toolchain/build/testFailureTool";
 
 export interface ContextEngineConfig {
   cwd?: string;
@@ -24,18 +24,18 @@ export interface ContextEngineConfig {
 
 export default function appContextEngine(config: ContextEngineConfig = {}): ExtensionFactory {
   const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
-  return (pi: ExtensionAPI) => {
+  return (ninsorAgent: ExtensionAPI) => {
     if (!config.skipPromptHook) {
-      registerPromptBuilder(pi, baseCwd);
+      registerPromptBuilder(ninsorAgent, baseCwd);
     }
-    registerPromptCacheControl(pi);
-    registerSmartCompaction(pi, baseCwd);
-    registerCompactionTrigger(pi, baseCwd);
-    registerFastSearchTools(pi, baseCwd);
-    registerCodebaseSearchTool(pi, baseCwd);
-    registerTestFailureTool(pi, baseCwd);
-    registerMultiEditTool(pi, baseCwd);
-    registerSearchSubagent(pi, baseCwd);
-    registerExecutionSubagent(pi, baseCwd);
+    registerPromptCacheControl(ninsorAgent);
+    registerSmartCompaction(ninsorAgent, baseCwd);
+    registerCompactionTrigger(ninsorAgent, baseCwd);
+    registerFastSearchTools(ninsorAgent, baseCwd);
+    registerCodebaseSearchTool(ninsorAgent, baseCwd);
+    registerTestFailureTool(ninsorAgent, baseCwd);
+    registerMultiEditTool(ninsorAgent, baseCwd);
+    registerSearchSubagent(ninsorAgent, baseCwd);
+    registerExecutionSubagent(ninsorAgent, baseCwd);
   };
 }

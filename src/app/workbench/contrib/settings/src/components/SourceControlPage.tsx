@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ExternalLink } from "lucide-react";
-import { Button, Select, Switch } from "@app/ui-primitives";
+import { Button, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -15,8 +15,8 @@ import {
   type PrLinkDestination,
   type ReviewApproach,
   type ReviewProviderKind,
-} from "@app/ui-contract/pi-client";
-import { setToast } from "@app/ui-state/toast-store";
+} from "@app/contract/ninsorAgentClient";
+import { setToast } from "@app/state/toastStore";
 
 export function SourceControlPage() {
   const config = useAgentRuntimeConfig();

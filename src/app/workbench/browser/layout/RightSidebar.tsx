@@ -15,9 +15,9 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Resizable } from "@app/ui-primitives";
-import { BrowserPreview, FileTreeView } from "@app/ui-workbench";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import { Resizable } from "@app/primitives";
+import { BrowserPreview, FileTreeView } from "@app/workbench";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 import {
   getRightToolLabel,
   RIGHT_TOOL_LIST,

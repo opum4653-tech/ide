@@ -100,7 +100,8 @@ function countLines(p) {
 
 const allowlist = readAllowlist();
 visit(join(ROOT, "src"), TYPESCRIPT_EXTS, allowlist, true);
-visit(join(ROOT, "packages"), TYPESCRIPT_EXTS, allowlist, false);
+if (existsSync(join(ROOT, "extensions"))) visit(join(ROOT, "extensions"), TYPESCRIPT_EXTS, allowlist, false);
+if (existsSync(join(ROOT, "packages"))) visit(join(ROOT, "packages"), TYPESCRIPT_EXTS, allowlist, false);
 
 const result = {
   schema: "app.architecture-budget.v1",

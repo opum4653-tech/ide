@@ -16,7 +16,7 @@ import type {
   CasdoorCreditWallet,
   CasdoorReconciliationExport,
   CasdoorReconciliationReport,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 import { casdoorAuth } from "./casdoorAuth";
 import { activeContext, persistWalletSelection, readWalletSelections, type CasdoorRemoteContext } from "./casdoorResourceStore";
 

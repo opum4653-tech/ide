@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createMainLogger } from "@app/logging-main";
+import { createMainLogger } from "@app/loggingMain";
 import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { recordMainCrash } from "../runtime/crashpad";

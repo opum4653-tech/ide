@@ -6,13 +6,13 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useQuestionStore } from "@app/ui-state/question-store";
+import { useQuestionStore } from "@app/state/questionStore";
 import { QuestionInlineCard } from "../QuestionInlineCard";
 
 const mockResolve = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
-  piResolveQuestion: mockResolve,
+vi.mock("@app/contract/ninsorAgentClient", () => ({
+  ninsorAgentResolveQuestion: mockResolve,
 }));
 
 describe("QuestionInlineCard", () => {

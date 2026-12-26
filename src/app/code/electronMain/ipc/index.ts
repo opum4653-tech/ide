@@ -5,9 +5,9 @@
 
 import { app, ipcMain, type BrowserWindow } from "electron";
 import { join } from "node:path";
-import { hashPluginContent } from "../../../../../packages/runtime/pluginHost/src/pluginSecurity";
-import { piHome } from "../../../../../packages/agents/main/src/core/hostPaths";
-import { registerPiBridgeIpc } from "../host/piBridge";
+import { hashPluginContent } from "../../../platform/extensions/node/pluginHost/pluginSecurity";
+import { ninsorAgentHome } from "../../../platform/agent/node/host/core/hostPaths";
+import { registerNinsorBridgeIpc } from "../host/ninsorAgentBridge";
 import { registerPluginHashIpc } from "../host/plugins/pluginHash";
 import { registerAgentIpc } from "../host/ipc/agent";
 import {
@@ -42,6 +42,7 @@ import { registerMemoryIpc } from "./memory";
 import { registerMiscIpc } from "./misc";
 import { registerNetworkIpc } from "./network";
 import { registerRepoMapIpc } from "./repomap";
+import { registerMediaLibraryIpc } from "./mediaLibrary";
 import { registerStorageIpc } from "./storage";
 import { registerTerminalPanelIpc } from "./terminalPanel";
 import { registerWorktreesIpc } from "./worktrees";
@@ -76,7 +77,7 @@ const STALE_HANDLERS: readonly string[] = [
 	"experts_default_root", "experts_list_roots", "experts_load", "experts_thumbnail", "experts_image_bytes", "experts_read_agent_prompt", "experts_link_agents", "pi_set_session_expert", "pi_clear_session_expert", "workbuddy_import_preview", "workbuddy_import_confirm", "workbuddy_import_status", "workbuddy_import_rollback",
 	"permission_list", "permission_save", "permission:get-scope", "permission:set-scope", "agent:runtime-config-get", "agent:runtime-config-update",
 	"policy:get", "policy:save", "notify-channels:list", "notify-channels:save", "notify:dispatch", "knowledge-sources:list", "knowledge-sources:save", "storage-sources:list", "storage-sources:save",
-	"plugins_list", "plugins_action", "marketplace_list", "marketplace_action",
+	"plugins_list", "plugins_action", "marketplace_list", "marketplace_action", "library:list", "library:read", "library:remove",
 	"dialog:open", "dialog:save", "dialog:ask", "dialog:confirm", "dialog:message",
 	"clipboard:read-text", "clipboard:write-text",
 	"window:minimize", "window:toggle-maximize", "window:close", "window:is-maximized", "window:set-titlebar-overlay", "window:edit",
@@ -128,7 +129,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		const data = snapshot.data;
 		let emailInboxItems: typeof data.inbox = [];
 		try {
-			const { emailHandlers } = await import("@app/capability-email");
+			const { emailHandlers } = await import("@app/capabilityEmail");
 			const replyZero = await emailHandlers.replyZero({ limit: 50 });
 			const inboxReceipts = new Map((await emailHandlers.inboxReceipts()).map((receipt) => [`${receipt.accountId}:${receipt.threadId}`, receipt]));
 			emailInboxItems = replyZero.needsReply.map((item) => ({
@@ -163,6 +164,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 
 	registerCasdoorIpc(getWindow);
 	registerStorageIpc(getWindow);
+	registerMediaLibraryIpc();
 	registerEmailIpc(getWindow);
 	registerCollaborationIpc(getWindow);
 	registerHarnessIpc(getWindow);
@@ -174,9 +176,9 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	const getActiveRoot = () => slotManager.getActiveCwd() ?? null;
 	const getActiveCwdString = () => slotManager.getActiveCwd() ?? "";
 	const resolveTrusted = async (cwd: string) => {
-		const mod = await import("@app/folder-trust");
+		const mod = await import("@app/folderTrust");
 		if (!mod.getFolderTrustStore()) {
-			mod.mountFolderTrust({ storagePath: join(piHome(), "folder-trust.json") });
+			mod.mountFolderTrust({ storagePath: join(ninsorAgentHome(), "folder-trust.json") });
 		}
 		return mod.folderTrustHandlers.isTrusted(cwd);
 	};
@@ -197,7 +199,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 	registerDiagnosticsIpc(getWindow);
 	registerDataDirIpc();
 	registerAgentPathsIpc();
-	registerPiBridgeIpc();
+	registerNinsorBridgeIpc();
 
 	await Promise.all([
 		import("./voice").then(({ registerVoiceIpc }) => registerVoiceIpc(getWindow)),
@@ -213,10 +215,10 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		}),
 		Promise.all([
 			import("./editorAi"),
-			import("../../../../../packages/agents/brain/src/modelAdapter"),
-			import("../../../../../packages/agents/brain/src/observability/sessionMetrics"),
-		]).then(([{ registerEditorAiIpcChannel }, { createPiModelInvoker }, { recordSessionUsageSample }]) => {
-			const scopedInvoker = createPiModelInvoker({
+			import("../../../platform/agent/node/endpoint/modelAdapter"),
+			import("../../../platform/agent/node/brain/observability/sessionMetrics"),
+		]).then(([{ registerEditorAiIpcChannel }, { createNinsorModelInvoker }, { recordSessionUsageSample }]) => {
+			const scopedInvoker = createNinsorModelInvoker({
 				getModelRuntime: () => (slotManager.hasBuiltinActive() ? agentHost.getModelRuntime() : null),
 			});
 			registerEditorAiIpcChannel(

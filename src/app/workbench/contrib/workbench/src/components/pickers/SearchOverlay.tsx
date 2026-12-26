@@ -14,15 +14,15 @@ import debounce from "lodash/debounce";
 import { format } from "date-fns";
 import { Search, X, Clock, FileText, CalendarDays, ListTodo, FolderKanban, Inbox, Terminal } from "lucide-react";
 import { Command } from "cmdk";
-import { Modal, Skeleton } from "@app/ui-primitives";
-import { useLocale } from "@app/ui-locale/client";
+import { Modal, Skeleton } from "@app/primitives";
+import { useLocale } from "@app/locale/client";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { calendarList, collaborationSnapshot, sessionSearch, tasksListForSession } from "@app/ui-contract/pi-client";
-import { useProjectsStore, type ProjectMeta } from "@app/ui-state/projects-store";
+import { calendarList, collaborationSnapshot, sessionSearch, tasksListForSession } from "@app/contract/ninsorAgentClient";
+import { useProjectsStore, type ProjectMeta } from "@app/state/projectsStore";
 import { searchStoredKnowledge } from "@/lib/files/knowledgeBaseRuntime";
-import type { SearchHit, SessionSummary, SessionTask } from "@app/shared-types";
-import type { CalendarEvent, CollaborationSnapshot } from "@app/ui-contract/pi-client";
-import type { KbEntry } from "@app/files-kb";
+import type { SearchHit, SessionSummary, SessionTask } from "@app/sharedTypes";
+import type { CalendarEvent, CollaborationSnapshot } from "@app/contract/ninsorAgentClient";
+import type { KbEntry } from "@app/filesKb";
 import {
   filterPluginCommands,
   parseSlashQuery,

@@ -3,9 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createEvent, type BuddyEvent, type BuddyIdentity } from "@app/collaboration-protocol";
-import type { ApprovalRequest, OrganizationCoordinator } from "@app/collaboration-coordinator";
-import type { RoomScope } from "@app/collaboration-room";
+import { createEvent, type BuddyEvent, type BuddyIdentity } from "@app/collaborationProtocol";
+import type { ApprovalRequest, OrganizationCoordinator } from "@app/collaborationCoordinator";
+import type { RoomScope } from "@app/collaborationRoom";
 import { randomUUID } from "node:crypto";
 import type { ProposeTaskInput, ProposeTaskResult, SideEffectIntent, TaskContract } from "./collaborationTypes";
 

@@ -8,7 +8,7 @@ import { localize } from "@app/nls";
 import type { FileTreeContextMenuItem } from "./FileTree";
 import { FileTree } from "./FileTree";
 import type { TreeNode } from "../lib/treeUtils";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 export interface LazyFileTreeEntry {
    

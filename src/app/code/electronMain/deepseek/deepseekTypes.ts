@@ -6,8 +6,8 @@
 import type { Context } from "@app/cordis";
 import type { Model } from "@earendil-works/pi-ai";
 
-export type PiRuntime = {
-  getSession: () => PiSession | null;
+export type NinsorAgentRuntime = {
+  getSession: () => NinsorAgentSession | null;
   getModel: () => Model<any> | undefined;
   prompt: (text: string) => Promise<void>;
   abort: () => Promise<void>;
@@ -92,17 +92,17 @@ export type AgentHostRuntime = {
     model?: string;
     maxTokens?: number;
     seed?: readonly unknown[];
-    toolHooks?: DeepSeekPiToolHooks;
+    toolHooks?: DeepSeekNinsorToolHooks;
     signal?: AbortSignal;
-  }) => Promise<DeepSeekPiAgentRuntime>;
+  }) => Promise<DeepSeekNinsorAgentRuntime>;
   resumeAgent?: (options: {
     sessionId: string;
     provider?: string;
     model?: string;
     maxTokens?: number;
-    toolHooks?: DeepSeekPiToolHooks;
+    toolHooks?: DeepSeekNinsorToolHooks;
     signal?: AbortSignal;
-  }) => Promise<DeepSeekPiAgentRuntime>;
+  }) => Promise<DeepSeekNinsorAgentRuntime>;
 };
 
 export const DEEPSEEK_REPAIR_CUSTOM_TYPE = "deepseek/session-repair";
@@ -126,20 +126,20 @@ export type DeepSeekToolExecution = {
 
 export type DeepSeekToolDecision = { kind: "allow" } | { kind: "reject"; message?: string };
 
-export type DeepSeekPiToolHooks = {
+export type DeepSeekNinsorToolHooks = {
   preExecute?: (execution: DeepSeekToolExecution) => Promise<DeepSeekToolDecision>;
   execute?: (execution: DeepSeekToolExecution, next: () => Promise<unknown>) => Promise<unknown>;
   postExecute?: (execution: DeepSeekToolExecution, result: unknown) => Promise<unknown>;
   result?: (execution: DeepSeekToolExecution, result: unknown) => Promise<void> | void;
 };
 
-export type DeepSeekPiAgentRuntime = {
+export type DeepSeekNinsorAgentRuntime = {
   sessionId: string;
   cwd?: string;
   modelId?: string;
   setModel?: (provider: string, model: string) => Promise<void>;
   setToolAgent?: (agent: unknown) => void;
-  setToolHooks?: (hooks: DeepSeekPiToolHooks | undefined) => void;
+  setToolHooks?: (hooks: DeepSeekNinsorToolHooks | undefined) => void;
   messages: unknown[];
   isStreaming: boolean;
   prompt: (text: string) => Promise<void>;
@@ -160,7 +160,7 @@ export type WorkspaceAuthorizationSnapshot = {
   sessionIds: readonly string[];
 };
 
-export type PiSession = {
+export type NinsorAgentSession = {
   sessionId: string;
   cwd?: string;
   model?: Model<any>;

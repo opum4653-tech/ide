@@ -3,10 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createRpcId, isReplayableRpcMethod, rpcError, rpcRequestFingerprint, rpcValue, type ClientRequest } from "@app/plugin-host";
+import { createRpcId, isReplayableRpcMethod, rpcError, rpcRequestFingerprint, rpcValue, type ClientRequest } from "@app/pluginHost";
 import { LRUCache } from "lru-cache";
 import pRetry, { AbortError } from "p-retry";
-import { hashLifecycleSecret, lifecycleEvent } from "@app/core-session/lifecycle";
+import { hashLifecycleSecret, lifecycleEvent } from "@app/coreSession/lifecycle";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 import { hashHarnessRecoveryClaim, issueHarnessRecoveryClaim, verifyHarnessRecoveryClaim, verifyHarnessRecoveryClaimWithKeys } from "./harnessRecoveryToken";
 import {
@@ -172,7 +172,7 @@ export class HarnessRpcLedger {
   ): Promise<ReturnType<typeof rpcValue> | ReturnType<typeof rpcError>> {
     await this.rpcCacheReady;
     try {
-      const { validateRpcRequestPayload } = await import("@app/plugin-host");
+      const { validateRpcRequestPayload } = await import("@app/pluginHost");
       validateRpcRequestPayload(message.method, message.payload);
     } catch (error) {
       return rpcError(error, "bad-request");

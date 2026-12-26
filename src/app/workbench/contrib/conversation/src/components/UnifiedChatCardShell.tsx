@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Spinner } from "@app/ui-primitives";
-import { useThemeSnapshot } from "@app/ui-theme/client";
-import type { ToolCallView } from "@app/ui-state/session-store";
+import { Spinner } from "@app/primitives";
+import { useThemeSnapshot } from "@app/theme/client";
+import type { ToolCallView } from "@app/state/sessionStore";
 import { formatDurationMs } from "@/lib/ui/duration";
 import { ChevronRight, Folder } from "lucide-react";
 import { ConversationMarkdown } from "./conversationSlots";

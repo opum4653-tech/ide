@@ -3,10 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { NormalizedAgentEvent } from "@app/platform-agent/common";
-import type { PermissionRequest } from "@app/shared-types";
-import { usePermissionStore } from "@app/ui-state/permission-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import type { NormalizedAgentEvent } from "@app/platformAgent/common";
+import type { PermissionRequest } from "@app/sharedTypes";
+import { usePermissionStore } from "@app/state/permissionStore";
+import { useSessionStore } from "@app/state/sessionStore";
 
 /**
  * Translates normalized external-slot events (`app://agent-slot-event`) into Workbench store

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, X } from "lucide-react";
 import { matchesQuery, extractPlainText } from "@/lib/files/extractText";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 
 interface FindBarProps {
    

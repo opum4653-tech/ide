@@ -6,7 +6,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 import { RightPlanPanel } from "../RightPlanPanel";
 
 afterEach(() => {

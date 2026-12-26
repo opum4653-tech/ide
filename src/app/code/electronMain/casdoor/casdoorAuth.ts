@@ -26,7 +26,7 @@ import {
   type CasdoorResourceAuthorizationRequest,
   type OidcConfig,
   type TokenResponse,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 import { casdoorAudit } from "./casdoorAudit";
 import {
   buildDefaultCasdoorConfig,

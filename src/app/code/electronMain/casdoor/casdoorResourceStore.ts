@@ -15,7 +15,7 @@ import {
   type CasdoorResourceRecord,
   type CasdoorResourceType,
   type CasdoorTenantPolicy,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 import { casdoorAuth } from "./casdoorAuth";
 import { casdoorAudit } from "./casdoorAudit";
 import { isWebhookSubscribed } from "./casdoorManagement";

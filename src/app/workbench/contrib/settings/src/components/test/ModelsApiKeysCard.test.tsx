@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   providersDeleteModel: vi.fn(),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   providersBenchmark: mocks.providersBenchmark,
   providersSaveProvider: mocks.providersSaveProvider,
   providersSaveModel: mocks.providersSaveModel,

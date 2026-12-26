@@ -8,10 +8,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { invoke } from "@app/platform/electron-api";
+import { invoke } from "@app/platform/electronApi";
 import { GlobalContextMenu } from "../GlobalContextMenu";
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   invoke: vi.fn(async (channel: string) => {
     if (channel === "clipboard:read-text") return "pasted-snippet";
     return undefined;

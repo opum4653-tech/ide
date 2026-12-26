@@ -6,12 +6,12 @@
 import { useEffect, useState } from "react";
 import { Copy, ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button } from "@app/ui-primitives";
-import { useLocale } from "@app/ui-locale/client";
-import { APP_BRAND_NAME, APP_VERSION } from "@app/platform/app-version";
-import { invoke as electronInvoke } from "@app/platform/electron-api";
-import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
-import { setToast } from "@app/ui-state/toast-store";
+import { Button } from "@app/primitives";
+import { useLocale } from "@app/locale/client";
+import { APP_BRAND_NAME, APP_VERSION } from "@app/platform/appVersion";
+import { invoke as electronInvoke } from "@app/platform/electronApi";
+import { useAgentPaths } from "@app/shared/useAgentPaths";
+import { setToast } from "@app/state/toastStore";
 
 interface AutoUpdateState {
   status: "idle" | "checking" | "available" | "not-available" | "downloading" | "downloaded" | "error";

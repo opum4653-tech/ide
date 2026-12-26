@@ -5,19 +5,19 @@
 
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { listPlugins } from "../../pi/piResources";
-import { isPathWithin } from "../../../../../../../packages/agents/main/src/core/hostPaths";
-import type { PiExtensionStatus } from "../../pi/piExtensions";
-import type { AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import { listPlugins } from "../../ninsorAgent/ninsorAgentResources";
+import { isPathWithin } from "../../../../../platform/agent/node/host/core/hostPaths";
+import type { NinsorAgentExtensionStatus } from "../../ninsorAgent/ninsorAgentExtensions";
+import type { AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
 
-export async function syncMarketplacePiExtensionStatuses(
+export async function syncMarketplaceNinsorExtensionStatuses(
   state: AgentHostState,
   listPluginsFn: (cwd?: string | null) => Promise<Awaited<ReturnType<typeof listPlugins>>> = listPlugins,
 ): Promise<void> {
   const plugins = await listPluginsFn(state.cwd);
   const marketplaceRoots = new Set(plugins.map((plugin) => resolve(plugin.root)));
-  const profileRoots = new Set([...state.profilePackagePaths, ...state.profilePiPackagePaths].map((path) => resolve(path)));
-  state.piExtensionStatuses = state.piExtensionStatuses.map((status) => {
+  const profileRoots = new Set([...state.profilePackagePaths, ...state.profileNinsorPackagePaths].map((path) => resolve(path)));
+  state.ninsorAgentExtensionStatuses = state.ninsorAgentExtensionStatuses.map((status) => {
     const root = status.sourceBaseDir ? resolve(status.sourceBaseDir) : undefined;
     const plugin = plugins.find((entry) => root === resolve(entry.root) || (status.source ? isPathWithin(entry.root, status.source) : false));
     if (!plugin) return status;
@@ -38,7 +38,7 @@ export async function syncMarketplacePiExtensionStatuses(
         error: undefined,
       };
     }
-    const nextStatus: PiExtensionStatus = {
+    const nextStatus: NinsorAgentExtensionStatus = {
       ...status,
       managed: true,
       packageName: plugin.name,
@@ -71,8 +71,8 @@ export async function syncMarketplacePiExtensionStatuses(
     }),
   );
   for (const { plugin, packageRoot, hasExtensions } of extensionsPresence) {
-    if (!hasExtensions || state.piExtensionStatuses.some((status) => status.sourceBaseDir && resolve(status.sourceBaseDir) === packageRoot)) continue;
-    state.piExtensionStatuses.push({
+    if (!hasExtensions || state.ninsorAgentExtensionStatuses.some((status) => status.sourceBaseDir && resolve(status.sourceBaseDir) === packageRoot)) continue;
+    state.ninsorAgentExtensionStatuses.push({
       id: plugin.id ?? plugin.name,
       name: plugin.name,
       kind: "pi",

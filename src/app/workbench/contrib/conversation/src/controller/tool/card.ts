@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ToolCallView } from "@app/ui-state/session-store";
+import type { ToolCallView } from "@app/state/sessionStore";
 import { normalizeTerminalInvocation } from "../terminalInvocation";
 import {
   basenameShort,

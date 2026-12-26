@@ -5,9 +5,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { invoke } from "@app/platform/electron-api";
-import { useLocale } from "@app/ui-locale/client";
-import { Skeleton } from "@app/ui-primitives";
+import { invoke } from "@app/platform/electronApi";
+import { useLocale } from "@app/locale/client";
+import { Skeleton } from "@app/primitives";
 import type { GitStatusEntry, GitStatusState } from "../controller/useGitStatus";
 
 export interface GitLogEntry {

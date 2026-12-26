@@ -44,11 +44,11 @@ export function ThemePreview({ tokens, heading, className }: ThemePreviewProps) 
                 height: 32,
                 borderRadius: 6,
                 background: `var(--preview-${token.id})`,
-                border: "1px solid var(--wb-border-default)",
+                border: "var(--wb-card-border)",
               }}
             />
             <small style={{ fontFamily: "monospace" }}>{token.id}</small>
-            <small style={{ color: "var(--wb-text-muted, #888)" }}>{token.label}</small>
+            <small style={{ color: "var(--wb-text-weak)" }}>{token.label}</small>
           </li>
         ))}
       </ul>

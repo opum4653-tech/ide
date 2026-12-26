@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback } from "react";
-import { useShortcut } from "@app/ui-shell";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import { useShortcut } from "@app/shell";
+import type { ChatMessage } from "@app/state/sessionStore";
 import { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "../../controller/personaMarkers";
 
 function messagePlainText(message: ChatMessage): string {

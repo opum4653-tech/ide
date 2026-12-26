@@ -9,11 +9,11 @@ import {
   updateUnifiedPluginManifest,
   type ProfilePackageInfo,
   type UnifiedPluginSurfaceKind,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 import {
   discoverRendererPluginManifest as discoverRendererPluginManifestFn,
 } from "./rendererManifest";
-import { type AgentHostState, type PiExtensionStatus } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState, type NinsorAgentExtensionStatus } from "../../../../../platform/agent/node/host/core/stateShape";
 
 let state: AgentHostState | null = null;
  
@@ -42,28 +42,28 @@ export async function profilePackages(): Promise<ProfilePackageInfo[]> {
   const profile = await readAppProfile(state.profileOptions);
   const bundleNames = new Set(profile.bundles);
   const rendererEntries = await discoverRendererPluginManifestImpl(state);
-  const piByPackage = new Map<string, PiExtensionStatus[]>();
-  for (const extension of state.piExtensionStatuses) {
+  const ninsorAgentByPackage = new Map<string, NinsorAgentExtensionStatus[]>();
+  for (const extension of state.ninsorAgentExtensionStatuses) {
     if (!extension.packageName) continue;
-    const rows = piByPackage.get(extension.packageName) ?? [];
+    const rows = ninsorAgentByPackage.get(extension.packageName) ?? [];
     rows.push(extension);
-    piByPackage.set(extension.packageName, rows);
+    ninsorAgentByPackage.set(extension.packageName, rows);
   }
   return packages.map((entry) => {
     const loaded: UnifiedPluginSurfaceKind[] = [
       ...(entry.bundle && bundleNames.has(entry.name) ? ["bundle" as const] : []),
-      ...(entry.pi && (piByPackage.get(entry.name) ?? []).some((extension) => extension.state === "loaded") ? ["pi" as const] : []),
+      ...(entry.pi && (ninsorAgentByPackage.get(entry.name) ?? []).some((extension) => extension.state === "loaded") ? ["pi" as const] : []),
       ...(entry.client && rendererEntries.some((renderer) => renderer.moduleId === entry.name && !renderer.disabled) ? ["renderer" as const] : []),
       ...(entry.remote && state!.profileRemoteContributions.has(entry.name) ? ["remote" as const] : []),
       ...(entry.typert && state!.profileTypertContributions.has(entry.name) ? ["typert" as const] : []),
       ...(entry.cordis && state!.deepSeekCordisSnapshot?.plugins.some((plugin) => plugin.name === entry.name && plugin.state === "active") ? ["cordis" as const] : []),
     ];
-    const piFailed = (piByPackage.get(entry.name) ?? []).some((extension) => extension.state === "failed");
+    const ninsorAgentFailed = (ninsorAgentByPackage.get(entry.name) ?? []).some((extension) => extension.state === "failed");
     return {
       ...entry,
       manifest: updateUnifiedPluginManifest(entry.manifest, {
         loaded,
-        health: piFailed || entry.health === "degraded" ? "degraded" : "healthy",
+        health: ninsorAgentFailed || entry.health === "degraded" ? "degraded" : "healthy",
       }),
     };
   });

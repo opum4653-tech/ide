@@ -5,14 +5,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, FileCheck, GitBranch, Home, Inbox, ListTodo, MessageCircle, MoreHorizontal, ShieldCheck, Users } from "lucide-react";
-import { Menu, MenuContent, MenuItem, MenuPortal, MenuTrigger, Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
+import { Menu, MenuContent, MenuItem, MenuPortal, MenuTrigger, Tabs, TabsList, TabsTrigger } from "@app/primitives";
 import {
   ASSISTANT_TAB_LABEL_BY_SECTION,
   ASSISTANT_TAB_ROUTE_BY_SECTION,
   assistantWorkspaceSectionFromRoute,
   type AssistantWorkspaceSection,
-} from "@app/ui-shared";
-import type { AssistantRendererContributionPayload, RendererContribution } from "@app/renderer-host";
+} from "@app/shared";
+import type { AssistantRendererContributionPayload, RendererContribution } from "@app/rendererHost";
 
 export interface AssistantTopTabItem {
   id: string;
@@ -314,4 +314,4 @@ function AssistantTabMenu({
   );
 }
 
-export { ASSISTANT_TAB_SECTIONS, ASSISTANT_TAB_ROUTE_BY_SECTION } from "@app/ui-shared";
+export { ASSISTANT_TAB_SECTIONS, ASSISTANT_TAB_ROUTE_BY_SECTION } from "@app/shared";

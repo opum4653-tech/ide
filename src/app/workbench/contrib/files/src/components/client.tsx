@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { CloudStoragePanel } from "./CloudStoragePanel";
 import { KnowledgeBasePanel } from "./KnowledgeBasePanel";
 import { MyFilesPanel } from "./MyFilesPanel";
@@ -17,7 +17,7 @@ const PANELS = [
 export function apply(ctx: UiRuntimeContext): () => void {
   const disposers = PANELS.map((p) =>
     ctx.slots.register(
-      { name: p.name, kind: "single", scope: "root", registrant: "@app/ui-files" },
+      { name: p.name, kind: "single", scope: "root", registrant: "@app/files" },
       p.component as never
     )
   );

@@ -7,21 +7,21 @@ import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import type { LucideIcon } from "lucide-react";
 import { localize } from "@app/nls";
 
-import { pushHistory, type InputHistory } from "@app/ui-contract/input-history";
+import { pushHistory, type InputHistory } from "@app/contract/inputHistory";
 import {
   NATIVE_PI_COMMANDS,
   matchPluginSlashCommand,
   runPluginCommand,
   type PluginCommandPayload,
-} from "@app/ui-workbench";
+} from "@app/workbench";
 import {
   askSideQuestion,
-  piBackgroundDetach,
-  piBackgroundList,
-  piBackgroundRead,
-  piSetPermissionMode,
-} from "@app/ui-contract/pi-client";
-import { useSessionStore } from "@app/ui-state/session-store";
+  ninsorAgentBackgroundDetach,
+  ninsorAgentBackgroundList,
+  ninsorAgentBackgroundRead,
+  ninsorAgentSetPermissionMode,
+} from "@app/contract/ninsorAgentClient";
+import { useSessionStore } from "@app/state/sessionStore";
 import { useSessionSignalStore } from "../../controller/sessionSignalStore";
 
 import type { ImageAttachment } from "./types";
@@ -135,7 +135,7 @@ export async function send(deps: SendDeps): Promise<void> {
         return;
       }
       try {
-        await piBackgroundDetach(sid);
+        await ninsorAgentBackgroundDetach(sid);
         deps.onToast?.("Session keeps running in the background. Open it again from Background in the status bar or with /background open <id>.");
       } catch (e) {
         deps.onToast?.(`Background failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -145,7 +145,7 @@ export async function send(deps: SendDeps): Promise<void> {
     }
     try {
       if (arg === "list") {
-        const list = await piBackgroundList();
+        const list = await ninsorAgentBackgroundList();
         deps.onToast?.(
           list.length
             ? list.map((item) => `${item.state}${item.unread ? " (new)" : ""}: ${item.title} [${item.sessionId}]`).join("\n")
@@ -153,12 +153,12 @@ export async function send(deps: SendDeps): Promise<void> {
         );
       } else if (arg.startsWith("open ")) {
         const targetId = arg.slice(5).trim();
-        const list = await piBackgroundList();
+        const list = await ninsorAgentBackgroundList();
         const found = list.find((item) => item.sessionId === targetId);
         if (!found) {
           deps.onToast?.(`Background session not found: ${targetId}`);
         } else {
-          await piBackgroundRead(found.sessionId).catch(() => undefined);
+          await ninsorAgentBackgroundRead(found.sessionId).catch(() => undefined);
           window.dispatchEvent(
             new CustomEvent("app:background-open-session", { detail: { sessionId: found.sessionId, cwd: found.cwd } }),
           );
@@ -180,7 +180,7 @@ export async function send(deps: SendDeps): Promise<void> {
     const sid = useSessionStore.getState().sessionId;
     useSessionStore.getState().setPlanMode(false);
     if (sid) {
-      void piSetPermissionMode(sid, "agent").catch(() => undefined);
+      void ninsorAgentSetPermissionMode(sid, "agent").catch(() => undefined);
     }
     deps.updateText("");
     deps.setCursorPos(0);

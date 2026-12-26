@@ -14,14 +14,14 @@ import {
   WbFileSlideIcon,
   SparklesIcon,
   CheckIcon,
-  RefreshCwIcon, WarningOutlineIcon } from "@app/ui-primitives/icons";
+  RefreshCwIcon, WarningOutlineIcon } from "@app/primitives/icons";
 import {
   agentsList,
   mcpList,
   skillsList,
-} from "@app/ui-contract/pi-client";
-import { Select, Skeleton } from "@app/ui-primitives";
-import type { AgentEntry, McpServerEntry, SkillInfo } from "@app/shared-types";
+} from "@app/contract/ninsorAgentClient";
+import { Select, Skeleton } from "@app/primitives";
+import type { AgentEntry, McpServerEntry, SkillInfo } from "@app/sharedTypes";
 
 interface Scene {
   key: string;

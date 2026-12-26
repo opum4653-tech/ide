@@ -4,35 +4,36 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { lazy, Suspense, useCallback, useMemo } from "react";
-import { AgentToolIcon } from "@app/ui-primitives/icons";
-import { Skeleton } from "@app/ui-primitives";
-import { assistantWorkspaceSectionFromRoute } from "@app/ui-shared";
-import { invoke } from "@app/platform/electron-api";
+import { AgentToolIcon } from "@app/primitives/icons";
+import { Skeleton } from "@app/primitives";
+import { assistantWorkspaceSectionFromRoute } from "@app/shared";
+import { invoke } from "@app/platform/electronApi";
 import { product } from "@app/product";
 import { useRendererContributions } from "@/lib/runtime/rendererPluginRuntime";
 import { useSlotComponent } from "@/app/slotBridge";
-import type { AgentEntry } from "@app/shared-types";
-import type { ModelOption } from "@app/ui-workbench";
-import type { ProjectMeta } from "@app/ui-state/projects-store";
+import type { AgentEntry } from "@app/sharedTypes";
+import type { ModelOption } from "@app/workbench";
+import type { ProjectMeta } from "@app/state/projectsStore";
+import type { SendContentPart } from "@app/conversation";
 
-const MemoryPanelLazy = lazy(() => import("@app/ui-memory").then((m) => ({ default: m.MemoryPanel })));
-const LocalAssistantView = lazy(() => import("@app/ui-workbench").then((m) => ({ default: m.LocalAssistantView })));
-const AssistantWorkspacePanel = lazy(() => import("@app/ui-workbench").then((m) => ({ default: m.AssistantWorkspacePanel })));
-const AssistantExtensionPanel = lazy(() => import("@app/ui-workbench").then((m) => ({ default: m.AssistantExtensionPanel })));
-const ProjectsPanel = lazy(() => import("@app/ui-collaboration").then((m) => ({ default: m.ProjectsPanel })));
+const MemoryPanelLazy = lazy(() => import("@app/memory").then((m) => ({ default: m.MemoryPanel })));
+const LocalAssistantView = lazy(() => import("@app/workbench").then((m) => ({ default: m.LocalAssistantView })));
+const AssistantWorkspacePanel = lazy(() => import("@app/workbench").then((m) => ({ default: m.AssistantWorkspacePanel })));
+const AssistantExtensionPanel = lazy(() => import("@app/workbench").then((m) => ({ default: m.AssistantExtensionPanel })));
+const ProjectsPanel = lazy(() => import("@app/collaboration").then((m) => ({ default: m.ProjectsPanel })));
 
-import { ProjectTemplatesPanel } from "@app/ui-home";
+import { ProjectTemplatesPanel } from "@app/home";
 
-const MyFilesPanel = lazy(() => import("@app/ui-files").then((m) => ({ default: m.MyFilesPanel })));
-const KnowledgeBasePanel = lazy(() => import("@app/ui-files").then((m) => ({ default: m.KnowledgeBasePanel })));
-const CloudStoragePanel = lazy(() => import("@app/ui-files").then((m) => ({ default: m.CloudStoragePanel })));
-const DiscoverPanel = lazy(() => import("@app/ui-mcp").then((m) => ({ default: m.DiscoverPanel })));
-const CustomizePageLazy = lazy(() => import("@app/ui-mcp").then((m) => ({ default: m.CustomizePage })));
-const NotifyChannelsPanel = lazy(() => import("@app/ui-mcp").then((m) => ({ default: m.NotifyChannelsPanel })));
-const UsageQuotaPanel = lazy(() => import("@app/ui-billing").then((m) => ({ default: m.UsageQuotaPanel })));
-const PolicySettingsPanel = lazy(() => import("@app/ui-settings").then((m) => ({ default: m.PolicySettingsPanel })));
+const MyFilesPanel = lazy(() => import("@app/files").then((m) => ({ default: m.MyFilesPanel })));
+const KnowledgeBasePanel = lazy(() => import("@app/files").then((m) => ({ default: m.KnowledgeBasePanel })));
+const CloudStoragePanel = lazy(() => import("@app/files").then((m) => ({ default: m.CloudStoragePanel })));
+const DiscoverPanel = lazy(() => import("@app/mcp").then((m) => ({ default: m.DiscoverPanel })));
+const CustomizePageLazy = lazy(() => import("@app/mcp").then((m) => ({ default: m.CustomizePage })));
+const NotifyChannelsPanel = lazy(() => import("@app/mcp").then((m) => ({ default: m.NotifyChannelsPanel })));
+const UsageQuotaPanel = lazy(() => import("@app/billing").then((m) => ({ default: m.UsageQuotaPanel })));
+const PolicySettingsPanel = lazy(() => import("@app/settings").then((m) => ({ default: m.PolicySettingsPanel })));
  
-const LibraryPage = lazy(() => import("@app/ui-library").then((m) => ({ default: m.LibraryPage })));
+const LibraryPage = lazy(() => import("@app/library").then((m) => ({ default: m.LibraryPage })));
 
 interface PlaceholderPageProps {
   label: string;
@@ -56,7 +57,7 @@ interface PlaceholderPageProps {
    
   onSend?: (text: string) => void;
 
-  onSendContent?: (content: Array<{ type: "text"; text: string } | { type: "image"; mediaType: string; data: string; name?: string }>) => void | Promise<void>;
+  onSendContent?: (content: SendContentPart[]) => void | Promise<void>;
    
   streaming?: boolean;
    
@@ -163,6 +164,8 @@ function PlaceholderPageInner({
         onNavigate={onNavigate}
         onGoHome={onGoHome}
         onSend={onSend}
+        onSendContent={onSendContent}
+        onToast={onToast}
         streaming={streaming}
         apiReady={apiReady}
         onOpenSettings={onOpenSettings}
@@ -195,6 +198,8 @@ function PlaceholderPageInner({
       <AssistantHomePanel
         onNavigate={onNavigate}
         onSend={onSend}
+        onSendContent={onSendContent}
+        onToast={onToast}
         streaming={streaming}
         apiReady={apiReady}
         onOpenSettings={onOpenSettings}
@@ -213,6 +218,8 @@ function PlaceholderPageInner({
       <AssistantHomePanel
         onNavigate={onNavigate}
         onSend={onSend}
+        onSendContent={onSendContent}
+        onToast={onToast}
         streaming={streaming}
         apiReady={apiReady}
         onOpenSettings={onOpenSettings}
@@ -268,7 +275,20 @@ function PlaceholderPageInner({
     );
   }
 
-  if (label === "More" || label === "Library") {
+  if (label === "Library") {
+    return (
+      <LibrarySlot
+        initialSection="media"
+        cwd={cwd}
+        sessionId={sessionId}
+        onToast={onToast}
+        onLaunch={onLaunch}
+        onOpenKnowledge={openKnowledgeEntry}
+      />
+    );
+  }
+
+  if (label === "More") {
     return (
       <LibrarySlot
         initialSection="my-files"
@@ -366,6 +386,8 @@ function PlaceholderPageInner({
 
 function AssistantHomePanel({
   onSend,
+  onSendContent,
+  onToast,
   streaming,
   apiReady,
   onOpenSettings,
@@ -375,7 +397,7 @@ function AssistantHomePanel({
   onModelChange,
   autoModelMode,
   onAutoModelModeChange,
-}: Pick<PlaceholderPageProps, "onNavigate" | "onSend" | "streaming" | "apiReady" | "onOpenSettings" | "onPlaceholder" | "modelId" | "models" | "onModelChange" | "autoModelMode" | "onAutoModelModeChange">) {
+}: Pick<PlaceholderPageProps, "onNavigate" | "onSend" | "onSendContent" | "onToast" | "streaming" | "apiReady" | "onOpenSettings" | "onPlaceholder" | "modelId" | "models" | "onModelChange" | "autoModelMode" | "onAutoModelModeChange">) {
   return (
     <div className="assistant-home">
       <header className="assistant-home__header">
@@ -386,6 +408,8 @@ function AssistantHomePanel({
       </header>
       <LocalAssistantView
         onSend={onSend ?? (() => {})}
+        onSendContent={onSendContent}
+        onToast={onToast}
         streaming={streaming ?? false}
         apiReady={apiReady ?? true}
         onOpenSettings={onOpenSettings}
@@ -402,6 +426,8 @@ function AssistantHomePanel({
 
 function AssistantLocalWorkspace({
   onSend,
+  onSendContent,
+  onToast,
   streaming,
   apiReady,
   onOpenSettings,
@@ -411,7 +437,7 @@ function AssistantLocalWorkspace({
   onModelChange,
   autoModelMode,
   onAutoModelModeChange,
-}: Pick<PlaceholderPageProps, "onNavigate" | "onGoHome" | "onSend" | "streaming" | "apiReady" | "onOpenSettings" | "onPlaceholder" | "modelId" | "models" | "onModelChange" | "autoModelMode" | "onAutoModelModeChange">) {
+}: Pick<PlaceholderPageProps, "onNavigate" | "onGoHome" | "onSend" | "onSendContent" | "onToast" | "streaming" | "apiReady" | "onOpenSettings" | "onPlaceholder" | "modelId" | "models" | "onModelChange" | "autoModelMode" | "onAutoModelModeChange">) {
   return (
     <div className="assistant-workspace assistant-workspace--local">
       <header className="assistant-workspace__header">
@@ -421,6 +447,8 @@ function AssistantLocalWorkspace({
       </header>
       <LocalAssistantView
         onSend={onSend ?? (() => {})}
+        onSendContent={onSendContent}
+        onToast={onToast}
         streaming={streaming ?? false}
         apiReady={apiReady ?? true}
         showHeader={false}

@@ -6,7 +6,7 @@
 import { memo, useMemo } from "react";
 import { localize } from "@app/nls";
 import { useExtensionAuditPanel } from "@/hooks/useExtensionAuditPanel";
-import type { ExtensionAuditDecision } from "@app/agent-rpc/extension-audit-event-parser";
+import type { ExtensionAuditDecision } from "@app/agentRpc/extensionAuditEventParser";
 
 export interface ExtensionAuditPanelProps {
 

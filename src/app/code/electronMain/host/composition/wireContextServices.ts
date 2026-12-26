@@ -5,9 +5,9 @@
 
 import type { Context } from "@app/cordis";
 import type { ModelRuntime, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import type { TeamRunner } from "@app/team-team";
-import type { HarnessSubagentEntry } from "../../../../../../packages/agents/main/subagents/common/src/types";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import type { TeamRunner } from "@app/teamTeam";
+import type { HarnessSubagentEntry } from "../../../../platform/agent/node/subagents/common/types";
 import { createTerminalService, type TerminalRuntime } from "../../deepseek/terminalRuntime";
 import { SandboxPolicyService, SandboxRuntime, SubprocessRuntime } from "../../deepseek/subprocessRuntime";
 import { DefaultHookShellRunner } from "../core/agentHooks";
@@ -33,7 +33,7 @@ import { sessionInfo, sessionUsage } from "../sessions/sessionStore";
 import { captureFileSnapshot } from "../sessions/rewindSnapshot";
 import { listWorkspaces } from "../permissions/workbenchScope";
 import { runMcpAuthorization } from "../plugins/mcpRuntime";
-import * as piResources from "../pi/piResources";
+import * as ninsorAgentResources from "../ninsorAgent/ninsorAgentResources";
 
 export interface WireContextServicesDeps {
    
@@ -43,8 +43,8 @@ export interface WireContextServicesDeps {
   context: Context;
    
   modelRuntime: ModelRuntime;
-  piRuntime: AgentHostState["session"] extends never ? never : unknown;
-  piSession: unknown;
+  ninsorAgentRuntime: AgentHostState["session"] extends never ? never : unknown;
+  ninsorAgentSession: unknown;
    
   jobs: {
     register: (job: { id: string; sessionId?: string; [k: string]: unknown }) => () => void;
@@ -63,7 +63,7 @@ export interface WireContextServicesDeps {
   loadSession: (...args: unknown[]) => Promise<unknown>;
   listSessions: (...args: unknown[]) => Promise<unknown>;
    
-  listAllPiSessions: () => Promise<unknown[]>;
+  listAllNinsorSessions: () => Promise<unknown[]>;
   listPersistedSessionHeadersImpl: () => unknown[];
    
   appendPersistedSessionEntriesImpl: (...args: unknown[]) => Promise<unknown>;
@@ -81,7 +81,7 @@ export interface WireContextServicesDeps {
 }
 
 export function wireContextServices(deps: WireContextServicesDeps): void {
-  const { context, state, cwd, modelRuntime, piRuntime, piSession, jobs } = deps;
+  const { context, state, cwd, modelRuntime, ninsorAgentRuntime, ninsorAgentSession, jobs } = deps;
 
   context.provide("jobs", jobs);
 
@@ -100,7 +100,7 @@ export function wireContextServices(deps: WireContextServicesDeps): void {
     newSession: deps.newSession,
     loadSession: deps.loadSession,
     listSessions: deps.listSessions,
-    listAllSessions: deps.listAllPiSessions,
+    listAllSessions: deps.listAllNinsorSessions,
     listSessionInfos: listPersistedSessionInfosImpl,
     listSessionHeaders: deps.listPersistedSessionHeadersImpl,
     readSessionHeader: readPersistedSessionHeaderImpl,
@@ -125,9 +125,9 @@ export function wireContextServices(deps: WireContextServicesDeps): void {
     jobs,
   });
 
-  context.provide("pi", piRuntime);
-  context.provide("piAgent", piRuntime);
-  context.provide("piSession", piSession);
+  context.provide("pi", ninsorAgentRuntime);
+  context.provide("ninsorAgentAgent", ninsorAgentRuntime);
+  context.provide("ninsorAgentSession", ninsorAgentSession);
   const terminalRuntime: TerminalRuntime = createTerminalService();
   state.terminalRuntime = terminalRuntime;
   context.provide("terminals", terminalRuntime);
@@ -146,22 +146,22 @@ export function wireContextServices(deps: WireContextServicesDeps): void {
   context.provide("toolRegistry", state.toolRegistry);
   context.provide("mcpResources", {
     getCwd: () => state.cwd,
-    readConfig: (requestedCwd?: string | null) => piResources.mcpConfigRead(requestedCwd ?? state.cwd),
-    readCredential: (serverName: string, requestedCwd?: string | null) => piResources.mcpAuthCredential(serverName, requestedCwd ?? state.cwd),
-    saveCredential: (serverName: string, credential: { accessToken: string; refreshToken?: string; tokenType?: string; expiresAt?: string }) => piResources.mcpAuthStoreCredential(serverName, {
+    readConfig: (requestedCwd?: string | null) => ninsorAgentResources.mcpConfigRead(requestedCwd ?? state.cwd),
+    readCredential: (serverName: string, requestedCwd?: string | null) => ninsorAgentResources.mcpAuthCredential(serverName, requestedCwd ?? state.cwd),
+    saveCredential: (serverName: string, credential: { accessToken: string; refreshToken?: string; tokenType?: string; expiresAt?: string }) => ninsorAgentResources.mcpAuthStoreCredential(serverName, {
       ...credential,
       ...(credential.expiresAt ? { expiresIn: Math.max(0, Math.floor((Date.parse(credential.expiresAt) - Date.now()) / 1000)) } : {}),
     }),
     authorize: (serverName: string, signal?: AbortSignal) => runMcpAuthorization(state, serverName, signal),
   });
-  context.provide("piResources", {
+  context.provide("ninsorAgentResources", {
     getCwd: () => state.cwd,
-    listSkills: (requestedCwd?: string | null) => piResources.listSkills(requestedCwd ?? state.cwd),
-    readSkill: (name: string, requestedCwd?: string | null) => piResources.readSkill(name, requestedCwd ?? state.cwd),
-    listAgentPresets: (requestedCwd?: string | null) => piResources.listAgentPresets(requestedCwd ?? state.cwd),
-    readAgentPreset: (id: string, requestedCwd?: string | null) => piResources.readAgentPreset(id, requestedCwd ?? state.cwd),
-    readAgentPresetDefaults: () => piResources.readAgentPresetDefaults(),
-    writeAgentPresetDefault: (id?: string) => piResources.writeAgentPresetDefault(id),
+    listSkills: (requestedCwd?: string | null) => ninsorAgentResources.listSkills(requestedCwd ?? state.cwd),
+    readSkill: (name: string, requestedCwd?: string | null) => ninsorAgentResources.readSkill(name, requestedCwd ?? state.cwd),
+    listAgentPresets: (requestedCwd?: string | null) => ninsorAgentResources.listAgentPresets(requestedCwd ?? state.cwd),
+    readAgentPreset: (id: string, requestedCwd?: string | null) => ninsorAgentResources.readAgentPreset(id, requestedCwd ?? state.cwd),
+    readAgentPresetDefaults: () => ninsorAgentResources.readAgentPresetDefaults(),
+    writeAgentPresetDefault: (id?: string) => ninsorAgentResources.writeAgentPresetDefault(id),
   });
   context.provide("teamRunner", deps.createTeamRunner(modelRuntime, cwd, () => state.model));
   context.provide("collaborationRuntimeBridge", deps.appCorePlugin.collaborationRuntimeBridge());

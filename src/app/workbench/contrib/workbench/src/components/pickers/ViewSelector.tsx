@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import { DropdownMenu } from "@app/ui-primitives";
+import { DropdownMenu } from "@app/primitives";
 import type { WorkspaceView } from "@/lib/ui/useUnifiedTabs";
 import {
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
   ChevronDownIcon,
-} from "@app/ui-primitives/icons";
+} from "@app/primitives/icons";
 
 export interface ViewDef {
   value: WorkspaceView;

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 
 export interface RecentProjectItem {
   cwd: string;

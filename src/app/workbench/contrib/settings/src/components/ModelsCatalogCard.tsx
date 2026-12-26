@@ -5,14 +5,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Gauge, RefreshCw, Search, Trash2 } from "lucide-react";
-import { Switch } from "@app/ui-primitives";
+import { Switch } from "@app/primitives";
 import {
   providersBenchmark,
   providersToggleModel,
   type ModelEntry,
   type ModelProviderEntry,
   type ProviderBenchmarkResult,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 interface ModelsCatalogCardProps {
   providers: ModelProviderEntry[];

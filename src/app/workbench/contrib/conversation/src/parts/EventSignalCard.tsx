@@ -5,7 +5,7 @@
 
 import { memo, useEffect, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, Lightbulb, Webhook, X } from "lucide-react";
-import { useLiveStatusStore, type LiveSessionSignal } from "@app/ui-state/live-status-store";
+import { useLiveStatusStore, type LiveSessionSignal } from "@app/state/liveStatusStore";
 import { useSessionSignalStore, type SessionSignalNotice } from "../controller/sessionSignalStore";
 
 const EMPTY_SIGNALS: LiveSessionSignal[] = [];

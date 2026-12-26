@@ -12,13 +12,13 @@ import { buildSessionEventSubscriber } from "./handleSessionEvent";
 import { resolveRoleModel } from "./modelRouting";
 import type { ProvideRpcUiContextDeps } from "./provideRpcUiContext";
 import { provideRpcUiContext } from "./provideRpcUiContext";
-import { readAgentDefaults } from "../piResources/config";
+import { readAgentDefaults } from "../ninsorAgentResources/config";
 import { normalizeRuntimeModelReasoning, type ModelLikeForReasoning } from "../context/modelReasoning";
 import { warmWorkspaceIndexes } from "../search/warmup";
 import { buildSessionBaseToolsOverride } from "../workspace/remoteExecution";
-import { getAgentRuntimeConfig, onAgentRuntimeConfigChange } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig, onAgentRuntimeConfigChange } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
 
-import { type AgentHostState, type PiPromptContentPart } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState, type NinsorAgentPromptContentPart } from "../../../../platform/agent/node/host/core/stateShape";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
 
 export interface InitSessionDeps {
@@ -33,22 +33,22 @@ export interface InitSessionDeps {
    
   emitPluginEvent: any;
   emitRendererEvent: any;
-  emitPiSessionEvent: any;
+  emitNinsorSessionEvent: any;
   captureFileSnapshot: any;
    
   sessionPresetSelection: any;
   mountConfiguredAgentPreset: any;
   startProfileWatchers: any;
-  refreshMarketplacePiResourcePaths: any;
-  configurePiExtensions: any;
-  reportPiExtensionErrors: any;
-  syncMarketplacePiExtensionStatuses: any;
+  refreshMarketplaceNinsorResourcePaths: any;
+  configureNinsorExtensions: any;
+  reportNinsorExtensionErrors: any;
+  syncMarketplaceNinsorExtensionStatuses: any;
    
-  nativePiResourcePaths: any;
+  nativeNinsorResourcePaths: any;
    
-  persistPiSessionHeaderImpl: any;
+  persistNinsorSessionHeaderImpl: any;
    
-  piSessionRuntime: any;
+  ninsorAgentSessionRuntime: any;
    
   publicQueueItems: any;
    
@@ -56,11 +56,11 @@ export interface InitSessionDeps {
   canonicalEventNamespace: any;
    
   createAppRpcUiContext: any;
-  piGeneration?: number;
+  ninsorAgentGeneration?: number;
   questionAnswer: any;
    
-  piHome: () => string;
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentHome: () => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
    
   createTeamRunner: any;}
 
@@ -74,25 +74,25 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     sessionPath,
     emitPluginEvent,
     emitRendererEvent,
-    emitPiSessionEvent,
+    emitNinsorSessionEvent,
     captureFileSnapshot,
     sessionPresetSelection,
     mountConfiguredAgentPreset,
     startProfileWatchers,
-    refreshMarketplacePiResourcePaths,
-    configurePiExtensions,
-    reportPiExtensionErrors,
-    syncMarketplacePiExtensionStatuses,
-    nativePiResourcePaths,
-    persistPiSessionHeaderImpl,
-    piSessionRuntime,
+    refreshMarketplaceNinsorResourcePaths,
+    configureNinsorExtensions,
+    reportNinsorExtensionErrors,
+    syncMarketplaceNinsorExtensionStatuses,
+    nativeNinsorResourcePaths,
+    persistNinsorSessionHeaderImpl,
+    ninsorAgentSessionRuntime,
     publicQueueItems,
     eventNamespace,
     canonicalEventNamespace,
     createAppRpcUiContext,
     questionAnswer,
-    piHome,
-    piSessionDir,
+    ninsorAgentHome,
+    ninsorAgentSessionDir,
     createTeamRunner,
   } = deps;
 
@@ -100,45 +100,45 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
   const mountedPresetId = await mountConfiguredAgentPreset(cwd, context, loader, persistedPresetId);
 
   await startProfileWatchers();
-  await refreshMarketplacePiResourcePaths();
-  configurePiExtensions(state.profilePiExtensions);
+  await refreshMarketplaceNinsorResourcePaths();
+  configureNinsorExtensions(state.profileNinsorExtensions);
 
-  const piResourceLoader = new DefaultResourceLoader({
+  const ninsorAgentResourceLoader = new DefaultResourceLoader({
     cwd,
-    agentDir: piHome(),
-    ...nativePiResourcePaths(),
-    additionalExtensionPaths: state.piExtensionPaths,
-    extensionFactories: state.piExtensionFactories,
+    agentDir: ninsorAgentHome(),
+    ...nativeNinsorResourcePaths(),
+    additionalExtensionPaths: state.ninsorAgentExtensionPaths,
+    extensionFactories: state.ninsorAgentExtensionFactories,
     agentsFilesOverride: (base) => ({
-      agentsFiles: [...base.agentsFiles, ...state.piMarketplaceAgentFiles.map((file) => ({ ...file }))],
+      agentsFiles: [...base.agentsFiles, ...state.ninsorAgentMarketplaceAgentFiles.map((file) => ({ ...file }))],
     }),
     systemPromptOverride: () => `You are ${product.nameShort}, an AI coding assistant in ${cwd}.`,
   });
 
   let session: AgentSession;
   try {
-    await piResourceLoader.reload();
-    state.piResourceLoader = piResourceLoader;
+    await ninsorAgentResourceLoader.reload();
+    state.ninsorAgentResourceLoader = ninsorAgentResourceLoader;
 
     const sessionManager = sessionPath
       ? SessionManager.open(sessionPath, undefined, cwd)
-      : SessionManager.create(cwd, piSessionDir(cwd));
+      : SessionManager.create(cwd, ninsorAgentSessionDir(cwd));
     const targetSessionId = sessionManager.getSessionId?.() ?? "";
     const baseToolsOverride = buildSessionBaseToolsOverride(targetSessionId, cwd);
 
-    session = await piSessionRuntime.create({
+    session = await ninsorAgentSessionRuntime.create({
       cwd,
-      agentDir: piHome(),
+      agentDir: ninsorAgentHome(),
       modelRuntime: modelRuntime ?? undefined,
       sessionManager,
 
-      settingsManager: SettingsManager.create(cwd, piHome()),
-      resourceLoader: piResourceLoader,
+      settingsManager: SettingsManager.create(cwd, ninsorAgentHome()),
+      resourceLoader: ninsorAgentResourceLoader,
       baseToolsOverride: baseToolsOverride as never,
     });
     if (!sessionPath) {
-      await persistPiSessionHeaderImpl(session);
-      const { invalidateSessionsCache } = await import("../../../../../../packages/agents/main/src/core/cache");
+      await persistNinsorSessionHeaderImpl(session);
+      const { invalidateSessionsCache } = await import("../../../../platform/agent/node/host/core/cache");
       invalidateSessionsCache();
     }
   } catch (error) {
@@ -147,8 +147,8 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     throw error;
   }
 
-  reportPiExtensionErrors();
-  await syncMarketplacePiExtensionStatuses(state);
+  reportNinsorExtensionErrors();
+  await syncMarketplaceNinsorExtensionStatuses(state);
 
   state.session = session;
   normalizeRuntimeModelReasoning(session.model as unknown as ModelLikeForReasoning);
@@ -183,8 +183,8 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
   }
   state.queueMirror = [];
   context.provide("teamRunner", createTeamRunner(modelRuntime as ModelRuntime, cwd, () => state.model));
-  context.provide("piSessionRaw", session);
-  context.provide("piExtensionApi", session);
+  context.provide("ninsorAgentSessionRaw", session);
+  context.provide("ninsorAgentExtensionApi", session);
 
   const uiContext = provideRpcUiContext({
     context,
@@ -194,10 +194,10 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     emitRendererEvent,
     questionAnswer,
     createAppRpcUiContext,
-    piGeneration: state.piGeneration,
+    ninsorAgentGeneration: state.ninsorAgentGeneration,
   });
 
-  for (const entry of piResourceLoader.getExtensions().runtime.pendingProviderRegistrations ?? []) {
+  for (const entry of ninsorAgentResourceLoader.getExtensions().runtime.pendingProviderRegistrations ?? []) {
     state.providerRegistry.set(entry.name, {
       id: entry.name,
       source: "pi-extension",
@@ -220,7 +220,7 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     captureFileSnapshot,
     emitPluginEvent,
     emitRendererEvent,
-    emitPiSessionEvent,
+    emitNinsorSessionEvent,
     eventNamespace,
     canonicalEventNamespace,
   } as unknown as HandleSessionEventDeps);
@@ -237,7 +237,7 @@ export async function initSession(deps: InitSessionDeps): Promise<string> {
     }
   });
 
-  const unsubscribeSessionRuntime = piSessionRuntime.subscribe(
+  const unsubscribeSessionRuntime = ninsorAgentSessionRuntime.subscribe(
     handler as unknown as (event: unknown, session: AgentSession) => void,
   );
   state.sessionUnsubscribe = () => {

@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { closeStorage, openStorage, type CodebaseChunkInput, type OpenStorageResult } from "@app/storage";
 import { afterEach, describe, expect, it } from "vitest";
-import { createBrainStorageFromDriver } from "../../../../../../../packages/agents/brain/src/runtimeStore";
+import { createBrainStorageFromDriver } from "../../../../../platform/agent/node/brain/runtimeStore";
 import { resolveCanonicalRootIdentity } from "../../search/rootIdentity";
 import { resetUnifiedSearchEngineForTests } from "../../search/searchEngine";
 import {
@@ -17,7 +17,7 @@ import {
   getTsProgramCacheStats,
   resetTsProgramsCache,
   setMaxTsProgramsForTest,
-} from "../../../../../../../packages/agents/tools/src/ast/symbols/program";
+} from "../../../../../platform/agent/node/tools/ast/symbols/program";
 import { querySemanticCodeChunks } from "../chunkIndex";
 import { computeTextEmbedding, getActiveEmbeddingProfile } from "../codebaseEmbeddings";
 import { CodebaseIndexer } from "../codebaseIndexer";

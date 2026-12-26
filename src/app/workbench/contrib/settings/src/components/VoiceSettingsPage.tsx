@@ -5,19 +5,19 @@
 
 import { useEffect, useState } from "react";
 import { Plus, RefreshCw, Volume2, X } from "lucide-react";
-import { Button, Select, Switch } from "@app/ui-primitives";
+import { Button, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   playStatusChime,
   speakAssistantReply,
   type ChimeEventKind,
-} from "@app/ui-conversation";
+} from "@app/conversation";
 import {
   agentRuntimeConfigUpdate,
   useAgentRuntimeConfig,
   type AgentRuntimeConfigPatch,
-} from "@app/ui-contract/pi-client";
-import { setToast } from "@app/ui-state/toast-store";
+} from "@app/contract/ninsorAgentClient";
+import { setToast } from "@app/state/toastStore";
 
 interface DeviceOption {
   id: string;

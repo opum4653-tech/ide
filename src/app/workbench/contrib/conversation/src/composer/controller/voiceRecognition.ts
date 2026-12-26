@@ -4,12 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { getNLSLanguage, localize } from "@app/nls";
-import { invoke, listen } from "@app/platform/electron-api";
+import { invoke, listen } from "@app/platform/electronApi";
 import {
   registerAsrProvider,
   createWebSpeechAsrProvider,
   getActiveAsr,
-} from "@app/agent-rpc/voice-contract";
+} from "@app/agentRpc/voiceContract";
 
 export interface SpeechRecognitionResultLike {
   isFinal: boolean;

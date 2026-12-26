@@ -52,53 +52,28 @@ function ErrorFallbackView({
   if (compact) {
     return (
       <div
-        className="error-boundary error-boundary--compact"
+        className="wb-error-surface wb-error-surface--compact"
         role="alert"
         aria-live="assertive"
-        style={{
-          padding: "16px",
-          margin: "12px",
-          border: "1px solid var(--wb-border)",
-          borderRadius: "8px",
-          background: "var(--wb-bg-secondary)",
-          fontFamily: "var(--wb-font-sans)",
-          color: "var(--wb-text-primary)",
-        }}
       >
-        <div style={{ fontSize: "var(--wb-font-size-md)", fontWeight: 600, margin: "0 0 6px" }}>
+        <div className="wb-error-surface__title">
           {title ?? "An error occurred in this view"}
         </div>
-        <div style={{ fontSize: "var(--wb-font-size-sm)", lineHeight: 1.5, margin: "0 0 8px", color: "var(--wb-text-secondary)" }}>
+        <div className="wb-error-surface__detail">
           {error.message?.slice(0, 160) ?? "Unknown error"}
         </div>
-        <div style={{ display: "flex", gap: "8px" }}>
+        <div className="wb-error-surface__actions">
           <button
             type="button"
+            className="wb-error-surface__btn"
             onClick={resetErrorBoundary}
-            style={{
-              padding: "4px 12px",
-              border: "1px solid var(--wb-border)",
-              borderRadius: "4px",
-              background: "var(--wb-bg-primary)",
-              color: "var(--wb-text-primary)",
-              cursor: "pointer",
-              fontSize: "var(--wb-font-size-sm)",
-            }}
           >
             Retry
           </button>
           <button
             type="button"
+            className="wb-error-surface__btn wb-error-surface__btn--primary"
             onClick={handleReload}
-            style={{
-              padding: "4px 12px",
-              border: "1px solid var(--wb-border)",
-              borderRadius: "4px",
-              background: "var(--wb-bg-primary)",
-              color: "var(--wb-text-primary)",
-              cursor: "pointer",
-              fontSize: "var(--wb-font-size-sm)",
-            }}
           >
             Reload App
           </button>
@@ -109,83 +84,40 @@ function ErrorFallbackView({
 
   return (
     <div
-      className="error-boundary"
+      className="wb-error-surface wb-error-surface--full"
       role="alert"
       aria-live="assertive"
-      style={{
-        padding: "32px",
-        maxWidth: "720px",
-        margin: "48px auto",
-        fontFamily: "var(--wb-font-sans)",
-        color: "var(--wb-text-primary)",
-        background: "var(--wb-bg-primary)",
-        borderRadius: "12px",
-        border: "1px solid var(--wb-border)",
-      }}
     >
-      <h1 style={{ fontSize: "var(--wb-font-size-lg)", margin: "0 0 12px" }}>
+      <h1 className="wb-error-surface__title">
         {title ?? "Something went wrong"}
       </h1>
-      <p style={{ margin: "0 0 16px", lineHeight: 1.6, color: "var(--wb-text-secondary)" }}>
+      <p className="wb-error-surface__detail">
         An unexpected render error occurred in the workbench. You can return home or reload the application.
       </p>
-      <details
-        open
-        style={{
-          margin: "12px 0",
-          padding: "12px",
-          background: "var(--wb-bg-secondary)",
-          borderRadius: "6px",
-          fontSize: "var(--wb-font-size-sm)",
-        }}
-      >
-        <summary style={{ cursor: "pointer", fontWeight: 500 }}>
+      <details open className="wb-error-surface__details">
+        <summary className="wb-error-surface__summary">
           Error details
         </summary>
-        <pre
-          style={{
-            margin: "8px 0 0",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-            fontFamily: "var(--wb-font-mono)",
-            fontSize: "var(--wb-font-size-xs)",
-          }}
-        >
+        <pre className="wb-error-surface__pre">
           {error.message}
           {"\n\n"}
           {error.stack?.split("\n").slice(0, 8).join("\n")}
         </pre>
       </details>
-      <div style={{ display: "flex", gap: "8px" }}>
+      <div className="wb-error-surface__actions">
         {showReset !== false && (
           <button
             type="button"
+            className="wb-error-surface__btn"
             onClick={resetErrorBoundary}
-            style={{
-              padding: "8px 16px",
-              border: "1px solid var(--wb-border)",
-              borderRadius: "6px",
-              background: "var(--wb-bg-secondary)",
-              color: "var(--wb-text-primary)",
-              cursor: "pointer",
-              fontSize: "var(--wb-font-size-sm)",
-            }}
           >
             Return Home
           </button>
         )}
         <button
           type="button"
+          className="wb-error-surface__btn wb-error-surface__btn--primary"
           onClick={handleReload}
-          style={{
-            padding: "8px 16px",
-            border: "1px solid var(--wb-border)",
-            borderRadius: "6px",
-            background: "var(--wb-bg-secondary)",
-            color: "var(--wb-text-primary)",
-            cursor: "pointer",
-            fontSize: "var(--wb-font-size-sm)",
-          }}
         >
           Reload
         </button>

@@ -5,8 +5,8 @@
 
 import { memo, useState } from "react";
 import { KeyRound, Lock, X } from "lucide-react";
-import { Button } from "@app/ui-primitives";
-import { submitSessionSecret } from "@app/ui-contract/pi-client";
+import { Button } from "@app/primitives";
+import { submitSessionSecret } from "@app/contract/ninsorAgentClient";
 import { useSessionSignalStore } from "../controller/sessionSignalStore";
 
 export interface SecretRequestCardProps {

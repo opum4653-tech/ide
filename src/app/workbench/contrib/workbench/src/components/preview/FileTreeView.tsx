@@ -5,10 +5,10 @@
 
 import { useCallback } from "react";
 import type { ComponentType } from "react";
-import { invoke } from "@app/platform/electron-api";
-import { listDir } from "@app/ui-contract/pi-client";
-import { LazyFileTree } from "@app/ui-files-tree";
-import type { LazyFileTreeEntry } from "@app/ui-files-tree";
+import { invoke } from "@app/platform/electronApi";
+import { listDir } from "@app/contract/ninsorAgentClient";
+import { LazyFileTree } from "@app/filesTree";
+import type { LazyFileTreeEntry } from "@app/filesTree";
 
 export interface FileTreeViewProps {
    

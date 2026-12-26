@@ -67,7 +67,7 @@
 .ob-editor-content blockquote {
   margin: 0 0 0.75em;
   padding: 0.2em 0 0.2em 0.9em;
-  border-left: 1px solid var(--wb-border-default);
+  border-left: var(--wb-divider);
   color: var(--wb-fg-secondary, inherit);
 }
 
@@ -102,7 +102,7 @@
 
 .ob-editor-content hr {
   border: 0;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
   margin: 1.2em 0;
 }
 
@@ -116,7 +116,7 @@
 
 .ob-editor-content th,
 .ob-editor-content td {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   padding: 6px 8px;
   vertical-align: top;
   position: relative;

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { invoke, listen } from "@app/platform/electron-api";
+import { invoke, listen } from "@app/platform/electronApi";
 import {
   DEFAULT_AGENT_RUNTIME_CONFIG,
   normalizeAgentRuntimeConfig,

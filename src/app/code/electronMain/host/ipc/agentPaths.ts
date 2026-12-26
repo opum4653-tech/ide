@@ -6,7 +6,7 @@
 import { ipcMain } from "electron";
 import { homedir } from "node:os";
 
-import { agentHome, isPiAgentDirPinnedByUs, userAgentsHome } from "@app/storage";
+import { agentHome, isNinsorAgentDirPinnedByUs, userAgentsHome } from "@app/storage";
 
 export interface AgentPathsSnapshot {
    
@@ -29,9 +29,9 @@ export interface AgentPathsSnapshot {
    
   fromEnv: boolean;
 
-  piAgentDir: string;
+  ninsorAgentAgentDir: string;
    
-  piAgentDirPinnedByUs: boolean;
+  ninsorAgentAgentDirPinnedByUs: boolean;
 }
 
 function toDisplay(value: string, home: string): string {
@@ -48,7 +48,7 @@ export function describeAgentPaths(): AgentPathsSnapshot {
 
   const fromEnv = Boolean(process.env.APP_AGENT_DIR)
     || Boolean(process.env.APP_USER_AGENTS_DIR)
-    || (Boolean(process.env.PI_CODING_AGENT_DIR) && !isPiAgentDirPinnedByUs());
+    || (Boolean(process.env.PI_CODING_AGENT_DIR) && !isNinsorAgentDirPinnedByUs());
   return {
     home,
     homeDisplay: toDisplay(home, userHome),
@@ -64,8 +64,8 @@ export function describeAgentPaths(): AgentPathsSnapshot {
      
     plugins: join("plugins"),
     fromEnv,
-    piAgentDir: process.env.PI_CODING_AGENT_DIR ?? "",
-    piAgentDirPinnedByUs: isPiAgentDirPinnedByUs(),
+    ninsorAgentAgentDir: process.env.PI_CODING_AGENT_DIR ?? "",
+    ninsorAgentAgentDirPinnedByUs: isNinsorAgentDirPinnedByUs(),
   };
 }
 

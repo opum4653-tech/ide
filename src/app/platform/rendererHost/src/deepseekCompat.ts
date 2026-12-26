@@ -5,8 +5,8 @@
 
 import { Context, type Context as ContextType } from "@app/cordis";
 import { AppService } from "@app/cordis";
-import { parseRemoteCodec, serializeRemoteContribution, validateRemoteCodec, type RemoteCodec } from "@app/plugin-host/remote-codec";
-import { asRpcResult, createRpcId, isReplayableRpcMethod, rpcError as contractRpcError, rpcValue as contractRpcValue, type RpcResult as ContractRpcResult } from "@app/plugin-host/rpc-contract";
+import { parseRemoteCodec, serializeRemoteContribution, validateRemoteCodec, type RemoteCodec } from "@app/pluginHost/remoteCodec";
+import { asRpcResult, createRpcId, isReplayableRpcMethod, rpcError as contractRpcError, rpcValue as contractRpcValue, type RpcResult as ContractRpcResult } from "@app/pluginHost/rpcContract";
 import { ClientModuleSystem } from "./clientModules";
 import { ConnectionController, type ConnectionState } from "./connectionController";
 import type { HarnessTransport } from "./harnessTransport";

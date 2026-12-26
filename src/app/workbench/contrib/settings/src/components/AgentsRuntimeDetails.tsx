@@ -4,27 +4,27 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { HardDrive, RefreshCw, Shield } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Skeleton } from "@app/ui-primitives";
-import { microkernelSnapshot, useSlotComponents, type MicrokernelSnapshot } from "@app/ui-runtime/client";
-import { AppPluginPanel, PluginsPanel, ResourceCatalogPanel } from "@app/ui-mcp";
-import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
+import { Button, Skeleton } from "@app/primitives";
+import { microkernelSnapshot, useSlotComponents, type MicrokernelSnapshot } from "@app/runtime/client";
+import { AppPluginPanel, PluginsPanel, ResourceCatalogPanel } from "@app/mcp";
+import { useAgentPaths } from "@app/shared/useAgentPaths";
 import {
   agentsList,
   commandsList,
   mcpList,
   permissionList,
   skillsList,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import type {
   AgentEntry,
   McpServerEntry,
   PermissionRule,
   SkillInfo,
   SlashCommand,
-} from "@app/shared-types";
+} from "@app/sharedTypes";
 import type { AgentsSubTab } from "../controller/settingsNav";
 import { AuditSettingsPanel } from "./AuditSettingsPanel";
 import { DiagnosticsSettingsPanel } from "./DiagnosticsSettingsPanel";
@@ -50,7 +50,7 @@ function scopeLabel(scope: string): string {
   }
 }
 
-export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab }) {
+export function AgentsRuntimeDetails({ activeTab, query = "" }: { activeTab: AgentsSubTab; query?: string }) {
   const agentPaths = useAgentPaths();
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [servers, setServers] = useState<McpServerEntry[]>([]);
@@ -101,9 +101,21 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
     void reload();
   }, [reload, mcpVersion, pluginsVersion, commandsVersion, agentsVersion]);
 
+  const q = query.trim().toLowerCase();
+  const matches = (...parts: Array<string | undefined>) => !q || parts.join(" ").toLowerCase().includes(q);
+  const visibleSkills = skills.filter((s) => matches(s.displayName, s.name, s.scope));
+  const visibleServers = servers.filter((s) => matches(s.name, s.transport, s.source));
+  const visibleAssistants = assistants.filter((a) => matches(a.name, a.description, a.scope));
+  const visibleRules = rules.filter((r) => matches(r.action, r.tool, r.pattern));
+
   if (activeTab === "plugins") {
     return (
       <div className="settings-enterprise-stack">
+        {q && (
+          <p className="settings-hint" data-testid="agents-runtime-search-hint">
+            {localize("settings.agent.searchPluginsHint", "Search applies to the capabilities, audit, and diagnostics lists. Browse plugins below.")}
+          </p>
+        )}
         <PluginsImpl />
         <AppPluginImpl />
         <ResourceCatalogImpl />
@@ -121,12 +133,12 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
               <span>{localize("settings.security.configuredRules", "Configured Permission Rules")}</span>
             </div>
             <div className="settings-row__control">
-              {loading ? <Skeleton width={60} height={13} /> : localize("settings.security.ruleCount", "{0} rules", rules.length)}
+              {loading ? <Skeleton width={60} height={13} /> : localize("settings.security.ruleCount", "{0} rules", visibleRules.length)}
             </div>
           </div>
-          {rules.length > 0 && (
+          {visibleRules.length > 0 && (
             <ul className="rules-list">
-              {rules.map((r, i) => (
+              {visibleRules.map((r, i) => (
                 <li key={i} className={`rules-list__item rules-list__item--${r.action}`}>
                   <span className="rules-list__action">{r.action}</span>
                   <span className="rules-list__tool">{r.tool}</span>
@@ -142,7 +154,8 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
   }
 
   if (activeTab === "diagnostics") {
-    const shownSlots = microkernel ? (expandedSlots ? microkernel.slots : microkernel.slots.slice(0, 8)) : [];
+    const matchedSlots = microkernel ? microkernel.slots.filter((slot) => matches(slot.name, slot.kind)) : [];
+    const shownSlots = microkernel ? (q || expandedSlots ? matchedSlots : matchedSlots.slice(0, 8)) : [];
     return (
       <div className="settings-enterprise-stack">
         <DiagnosticsSettingsPanel />
@@ -179,8 +192,8 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
     );
   }
 
-  const enabledSkills = skills.filter((s) => s.enabled);
-  const enabledServers = servers.filter((s) => s.enabled);
+  const enabledSkills = visibleSkills.filter((s) => s.enabled);
+  const enabledServers = visibleServers.filter((s) => s.enabled);
 
   return (
     <div className="settings-enterprise-stack" data-testid="agents-capabilities-panel">
@@ -215,14 +228,14 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
 
           <details className="agent-section" open>
             <summary className="agent-section__title">
-              {localize("settings.agent.skillsHeading", "Skills ({0})", skills.length)}
+              {localize("settings.agent.skillsHeading", "Skills ({0})", visibleSkills.length)}
             </summary>
             <div className="agent-section__body">
-              {skills.length === 0 ? (
+              {visibleSkills.length === 0 ? (
                 <p className="settings-hint">{localize("settings.agent.noSkillsHint", "No skills registered.")}</p>
               ) : (
                 <ul className="agent-list">
-                  {skills.map((s) => (
+                  {visibleSkills.map((s) => (
                     <li key={s.name + (s.path ?? "")} className={`agent-list__item ${s.enabled ? "" : "agent-list__item--muted"}`}>
                       <span className="agent-list__name">{s.displayName ?? s.name}</span>
                       {s.scope && <span className="agent-list__badge">{scopeLabel(s.scope)}</span>}
@@ -238,16 +251,16 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
 
           <details className="agent-section">
             <summary className="agent-section__title">
-              {localize("settings.agent.mcpConnectorsHeading", "MCP Connectors ({0})", servers.length)}
+              {localize("settings.agent.mcpConnectorsHeading", "MCP Connectors ({0})", visibleServers.length)}
             </summary>
             <div className="agent-section__body">
-              {servers.length === 0 ? (
+              {visibleServers.length === 0 ? (
                 <p className="settings-hint">
                   {localize("settings.agent.noMcpPrefix", "No MCP connectors configured yet. Edit")} <code>{agentPaths.mcpConfig}</code>.
                 </p>
               ) : (
                 <ul className="agent-list">
-                  {servers.map((s) => (
+                  {visibleServers.map((s) => (
                     <li key={s.name} className={`agent-list__item ${s.enabled ? "" : "agent-list__item--muted"}`}>
                       <span className="agent-list__name">{s.name}</span>
                       {s.transport && <span className="agent-list__badge">{s.transport}</span>}
@@ -264,16 +277,16 @@ export function AgentsRuntimeDetails({ activeTab }: { activeTab: AgentsSubTab })
 
           <details className="agent-section">
             <summary className="agent-section__title">
-              {localize("settings.assistant.configuredCount", "Configured Assistants ({0})", assistants.length)}
+              {localize("settings.assistant.configuredCount", "Configured Assistants ({0})", visibleAssistants.length)}
             </summary>
             <div className="agent-section__body">
-              {assistants.length === 0 ? (
+              {visibleAssistants.length === 0 ? (
                 <p className="settings-hint">
                   {localize("settings.assistant.nonePrefix", "No custom assistants found under")} <code>{agentPaths.agents}/</code>.
                 </p>
               ) : (
                 <ul className="agent-list">
-                  {assistants.map((a) => (
+                  {visibleAssistants.map((a) => (
                     <li key={a.path} className="agent-list__item">
                       <span className="agent-list__name">{a.name}</span>
                       <span className="agent-list__badge">{a.scope === "user" ? "User" : "Project"}</span>

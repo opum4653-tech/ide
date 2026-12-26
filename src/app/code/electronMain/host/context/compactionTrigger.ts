@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
 import { getBackgroundSummarizer } from "./compaction";
 import { formatWorkingMemoryBlock, getWorkingMemorySnapshot } from "./sessionTracker";
 
@@ -65,8 +65,8 @@ export async function awaitPreparedCompactionDigest(cwd: string, sessionId?: str
   return summarizer.consumeAndReset()?.summary;
 }
 
-export function registerCompactionTrigger(pi: ExtensionAPI, baseCwd: string): void {
-  pi.on("message_end", (event, ctx) => {
+export function registerCompactionTrigger(ninsorAgent: ExtensionAPI, baseCwd: string): void {
+  ninsorAgent.on("message_end", (event, ctx) => {
     const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
     const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)?.sessionManager?.getSessionId?.();
     const msg = (event as { message?: { usage?: { input?: number; promptTokens?: number; totalTokens?: number } } }).message;

@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode } from "react";
-import { PermissionInlineCard } from "@app/ui-dialogs";
-import { selectPermissionForSession, usePermissionStore } from "@app/ui-state/permission-store";
+import { PermissionInlineCard } from "@app/dialogs";
+import { selectPermissionForSession, usePermissionStore } from "@app/state/permissionStore";
 import { ConversationApprovals } from "../../components/conversationApprovals";
 import { ConversationComposer } from "../../components/conversationSlots";
-import { PiReloadFailureBanner } from "../../components/PiReloadFailureBanner";
+import { NinsorAgentReloadFailureBanner } from "../../components/NinsorAgentReloadFailureBanner";
 import { QuestionInlineCard } from "../../components/QuestionInlineCard";
 import { QueuedMessages } from "../../composer/components/QueuedMessages";
 import { Composer, type ComposerProps } from "../../components/Composer";
@@ -18,7 +18,7 @@ import { BtwSideCard } from "../../parts/BtwSideCard";
 import { SecretRequestCard } from "../../parts/SecretRequestCard";
 import { EventSignalCard } from "../../parts/EventSignalCard";
 import { PlanProposalCard } from "../../parts/PlanProposalCard";
-import type { ChatMessage, UserContentPart } from "@app/ui-state/session-store";
+import type { ChatMessage, UserContentPart } from "@app/state/sessionStore";
 
 export type ChatViewFooterProps = {
   sessionId: string | null;
@@ -102,7 +102,7 @@ export function ChatViewFooter(props: ChatViewFooterProps) {
           </div>
         )}
       </div>
-      <PiReloadFailureBanner />
+      <NinsorAgentReloadFailureBanner />
       {props.sessionId && !props.readOnlySubagent && (
         <QueuedMessages
           sessionId={props.sessionId}

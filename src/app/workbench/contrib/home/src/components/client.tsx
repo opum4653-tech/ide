@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode } from "react";
-import type { SlotMap, UiRuntimeContext } from "@app/ui-slots";
+import type { SlotMap, UiRuntimeContext } from "@app/slots";
 
 export interface HomeProviderProps {
   children: ReactNode;
@@ -14,13 +14,13 @@ export function HomeProvider({ children }: HomeProviderProps) {
   return <>{children}</>;
 }
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
     /**
      * @deprecated Use `home` (single, session-maybe) — that is what the shell renders.
      *
      * The full landing page uses the `home` slot (consumed by `AppShell`, with
-     * `@app/ui-settings` registering `HomePage` as the default implementation).
+     * `@app/settings` registering `HomePage` as the default implementation).
      * `home.page` describes the same UI surface with no consumers in this repo,
      * kept only to avoid breaking external plugin type references.
      */

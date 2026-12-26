@@ -9,9 +9,9 @@ import {
   clampCanvasWidth,
   useCanvasStore,
   type CanvasTab,
-} from "@app/ui-state/canvas-store";
-import { useT } from "@app/ui-locale/client";
-import { Skeleton, Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
+} from "@app/state/canvasStore";
+import { useT } from "@app/locale/client";
+import { Skeleton, Tabs, TabsList, TabsTrigger } from "@app/primitives";
 
 const CanvasSandboxFrame = lazy(() =>
   import("./CanvasSandboxFrame").then((m) => ({ default: m.CanvasSandboxFrame })),

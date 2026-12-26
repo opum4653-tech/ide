@@ -9,9 +9,9 @@ import {
   normalizeWorkspacePath,
   projectGroupKey,
 } from "../workspaceGrouping";
-import type { SessionSummary } from "@app/shared-types";
-import type { ProjectMeta } from "@app/ui-state/projects-store";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import type { SessionSummary } from "@app/sharedTypes";
+import type { ProjectMeta } from "@app/state/projectsStore";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 
 function makeProject(partial: Partial<ProjectMeta> & { id: string; name: string }): ProjectMeta {
   return {

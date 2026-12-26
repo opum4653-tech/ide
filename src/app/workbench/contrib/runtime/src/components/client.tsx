@@ -19,12 +19,12 @@ import {
   RendererPluginLoader,
   type RendererPlugin,
   type RendererPluginEntry,
-} from "@app/renderer-host";
+} from "@app/rendererHost";
 import { Context as CordisContext } from "@app/cordis";
-import { ThemeProvider, getOrCreateThemeService } from "@app/ui-theme/client";
-import { I18nProvider, getOrCreateLocaleService } from "@app/ui-locale/client";
+import { ThemeProvider, getOrCreateThemeService } from "@app/theme/client";
+import { I18nProvider, getOrCreateLocaleService } from "@app/locale/client";
 import type { SessionRecord, WorkspaceRecord, Observable, UiRuntime } from "../controller/index";
-import type { UiPlugin, SlotCoreLike, UiRuntimeContext, SlotKind, SlotScope } from "@app/ui-slots";
+import type { UiPlugin, SlotCoreLike, UiRuntimeContext, SlotKind, SlotScope } from "@app/slots";
 import { BUILTIN_UI_APPLIES } from "../controller/builtinApplies";
 import { serializeBuiltinUiSlotTrack } from "../controller/slotPluginManifest";
 import { createSlotCore, type SlotCoreHandle, type SlotEntry } from "../controller/slotCore";
@@ -577,7 +577,7 @@ export function installPluginSdkBridge(options: PluginSdkBridgeOptions = {}): ()
         scope: detail.scope === "session" ? "session" : "root",
         id: kind === "keyed" ? undefined : id,
         key: kind === "keyed" ? id : undefined,
-        registrant: "@app/plugin-sdk",
+        registrant: "@app/pluginSdk",
         payload: detail.payload,
       },
        
@@ -608,7 +608,7 @@ export function installPluginSdkBridge(options: PluginSdkBridgeOptions = {}): ()
         kind: "list",
         scope: "root",
         id: `command::${detail.id}`,
-        registrant: "@app/plugin-sdk",
+        registrant: "@app/pluginSdk",
         payload: detail,
       },
       null,

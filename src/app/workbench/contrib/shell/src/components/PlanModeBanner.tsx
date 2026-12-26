@@ -5,8 +5,8 @@
 
 import { memo } from "react";
 import { localize } from "@app/nls";
-import { CheckIcon, CloseIcon, TaskListIcon } from "@app/ui-primitives/icons";
-import type { Plan, PlanEntry, PlanEntryStatus } from "@app/shared-types";
+import { CheckIcon, CloseIcon, TaskListIcon } from "@app/primitives/icons";
+import type { Plan, PlanEntry, PlanEntryStatus } from "@app/sharedTypes";
 
 interface PlanModeBannerProps {
   plan: Plan | null | undefined;

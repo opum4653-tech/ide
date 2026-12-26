@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EditToolIcon } from "@app/ui-primitives/icons";
+import { EditToolIcon } from "@app/primitives/icons";
 import { product } from "@app/product";
 import { TopbarStatusChip, type TopbarStatusTone } from "./TopbarStatusChip";
 

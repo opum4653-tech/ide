@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 
-import { invoke } from "@app/platform/electron-api";
-import { useLocale } from "@app/ui-locale/client";
+import { invoke } from "@app/platform/electronApi";
+import { useLocale } from "@app/locale/client";
 
 export interface ArtifactVersion {
   toolCallId: string;

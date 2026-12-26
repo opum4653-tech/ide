@@ -21,7 +21,7 @@ if (typeof process !== "undefined" && Array.isArray(process.argv)) {
 import {
   AGENT_BRIDGE_EVENT_CHANNELS,
   AGENT_BRIDGE_INVOKE_CHANNELS,
-} from "@app/platform-agent/common";
+} from "@app/platformAgent/common";
 import {
   BROWSER_INVOKE_CHANNELS,
   CHANNEL_ALIASES,
@@ -134,7 +134,7 @@ const allowedInvokeChannels = new Set([
    
   "extension:needs-review-state", "extension:approve-needs-review", "extension:reject-needs-review",
   "connectors_load", "connectors_read_mcp_config", "experts_default_root", "experts_image_bytes", "experts_link_agents", "experts_list_roots", "experts_load", "experts_read_agent_prompt",
-  "experts_thumbnail", "marketplace_action", "marketplace_list", "pi_clear_session_expert", "pi_set_session_expert", "plugins_action", "plugins_list",
+  "experts_thumbnail", "library:list", "library:read", "library:remove", "marketplace_action", "marketplace_list", "pi_clear_session_expert", "pi_set_session_expert", "plugins_action", "plugins_list",
    
   "export_text_file", "list_dir", "open_url", "shell:open-external", "shellfs:browse-directory", "shellfs:export-text", "shellfs:import-file", "shellfs:list-dir",
   "shellfs:mkdir", "shellfs:open-path", "shellfs:open-url", "shellfs:read-file-base64", "shellfs:read-text", "shellfs:remove", "shellfs:reveal", "shellfs:stat",
@@ -413,7 +413,7 @@ const api = {
   },
 
   events: {
-    openPiStream: async (handler: (payload: unknown) => void) => {
+    openNinsorStream: async (handler: (payload: unknown) => void) => {
       let active = true;
       let port: MessagePort | null = null;
       const onPort = (event: Electron.IpcRendererEvent) => {

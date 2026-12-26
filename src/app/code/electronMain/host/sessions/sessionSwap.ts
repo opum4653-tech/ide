@@ -4,21 +4,21 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { SessionManager, type AgentSession } from "@earendil-works/pi-coding-agent";
-import { generateTraceId } from "@app/logging-shared";
+import { generateTraceId } from "@app/loggingShared";
 import {
   hostReceived as hostReceivedLog,
   hostDispatched as hostDispatchedLog,
   hostFailed as hostFailedLog,
-} from "../../../../../../packages/agents/main/src/agentHostLog";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+} from "../../../../platform/agent/node/host/agentHostLog";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 let state: AgentHostState | null = null;
 
 let initializeImpl: (opts?: { cwd?: string; sessionPath?: string; force?: boolean }) => Promise<void> = async () => undefined;
 let rebindSessionImpl: (sessionPath: string, cwd: string) => Promise<void> = async () => undefined;
-let persistPiSessionHeaderImpl: (session: AgentSession) => Promise<void> = async () => undefined;
+let persistNinsorSessionHeaderImpl: (session: AgentSession) => Promise<void> = async () => undefined;
 let setModelImpl: (modelId: string) => Promise<unknown> = async () => undefined;
-let piSessionDirImpl: (cwd: string) => string = () => "";
+let ninsorAgentSessionDirImpl: (cwd: string) => string = () => "";
 let newSessionQueue: Promise<void> = Promise.resolve();
 
 function runSerializedNewSession<T>(op: () => Promise<T>): Promise<T> {
@@ -34,29 +34,29 @@ export interface InstallSessionSwapDeps {
    
   rebindSession: (sessionPath: string, cwd: string) => Promise<void>;
    
-  persistPiSessionHeader: (session: AgentSession) => Promise<void>;
+  persistNinsorSessionHeader: (session: AgentSession) => Promise<void>;
    
   setModel: (modelId: string) => Promise<unknown>;
    
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
 }
 
 export function installSessionSwap(deps: InstallSessionSwapDeps): void {
   if (deps.state) state = deps.state;
   if (deps.initialize) initializeImpl = deps.initialize;
   if (deps.rebindSession) rebindSessionImpl = deps.rebindSession;
-  if (deps.persistPiSessionHeader) persistPiSessionHeaderImpl = deps.persistPiSessionHeader;
+  if (deps.persistNinsorSessionHeader) persistNinsorSessionHeaderImpl = deps.persistNinsorSessionHeader;
   if (deps.setModel) setModelImpl = deps.setModel;
-  if (deps.piSessionDir) piSessionDirImpl = deps.piSessionDir;
+  if (deps.ninsorAgentSessionDir) ninsorAgentSessionDirImpl = deps.ninsorAgentSessionDir;
 }
 
 export function __resetSessionSwapForTest(): void {
   state = null;
   initializeImpl = async () => undefined;
   rebindSessionImpl = async () => undefined;
-  persistPiSessionHeaderImpl = async () => undefined;
+  persistNinsorSessionHeaderImpl = async () => undefined;
   setModelImpl = async () => undefined;
-  piSessionDirImpl = () => "";
+  ninsorAgentSessionDirImpl = () => "";
   newSessionQueue = Promise.resolve();
 }
 
@@ -82,7 +82,7 @@ export async function newSession(
     const result = await runSerializedNewSession(async (): Promise<NewSessionResult> => {
       await initializeImpl({ cwd });
 
-      const newManager = SessionManager.create(cwd, piSessionDirImpl(cwd));
+      const newManager = SessionManager.create(cwd, ninsorAgentSessionDirImpl(cwd));
       const newSessionPath = newManager.getSessionFile();
       if (!newSessionPath) {
         throw new Error("SessionManager.create did not return a session file path");
@@ -92,7 +92,7 @@ export async function newSession(
 
       const session = hostState.session;
       if (session) {
-        await persistPiSessionHeaderImpl(session);
+        await persistNinsorSessionHeaderImpl(session);
         const mountedPresetId = hostState.presetSessionRuntime?.id;
         if (mountedPresetId) {
           try {

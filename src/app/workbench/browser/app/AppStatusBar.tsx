@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ComponentType } from "react";
-import { StatusBar, type StatusBarProps } from "@app/ui-shell";
+import { StatusBar, type StatusBarProps } from "@app/shell";
 import { useSlotComponent } from "./slotBridge";
 import type { AppShellRuntime } from "./types";
 

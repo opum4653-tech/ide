@@ -5,10 +5,10 @@
 
 import { Folder, FolderOpen, GitBranch, Settings, Terminal } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { TitleBar } from "@app/ui-shell";
-import { Button } from "@app/ui-primitives";
+import { TitleBar } from "@app/shell";
+import { Button } from "@app/primitives";
 import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
-import { openOne } from "@app/platform/electron-api";
+import { openOne } from "@app/platform/electronApi";
 import { IS_MACOS } from "@app/platform/platform";
 import { localize } from "@app/nls";
 import logoMarkUrl from "@/assets/appLogo.svg";
@@ -25,7 +25,7 @@ import { mergeRecentProjects } from "./startupHistory";
 import { useSessionsStore } from "../stores/sessionsStore";
 
 const SettingsPanel = lazy(() =>
-  import("@app/ui-settings").then((m) => ({ default: m.SettingsPanel })),
+  import("@app/settings").then((m) => ({ default: m.SettingsPanel })),
 );
 
 

@@ -5,9 +5,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
-import { confirm } from "@app/platform/electron-api";
-import { useSessionStore, type ChatMessage } from "@app/ui-state/session-store";
-import { rewindExecute, rewindPoints } from "@app/ui-contract/pi-client";
+import { confirm } from "@app/platform/electronApi";
+import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
+import { rewindExecute, rewindPoints } from "@app/contract/ninsorAgentClient";
  
 import {
   buildPromptIndexMap,

@@ -5,8 +5,8 @@
 
 import { ipcMain } from "electron";
 
-import { agentTemplate, deleteAgent, getAgent, listAgents, readAgentDefaults, saveAgent, writeAgentDefaults } from "../pi/piResources";
-import type { AgentDefaults } from "../pi/piResources";
+import { agentTemplate, deleteAgent, getAgent, listAgents, readAgentDefaults, saveAgent, writeAgentDefaults } from "../ninsorAgent/ninsorAgentResources";
+import type { AgentDefaults } from "../ninsorAgent/ninsorAgentResources";
 import { emitRendererEvent } from "./agentHostProxy";
 import {
   absolutePath,

@@ -32,7 +32,7 @@
   padding: 6px 8px 4px 10px;
   border-radius: var(--wb-radius, 6px);
   background: var(--wb-card-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   color: var(--wb-text-strong);
   box-shadow: var(--wb-card-shadow);
   pointer-events: auto;

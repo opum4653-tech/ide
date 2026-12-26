@@ -3,15 +3,15 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Select } from "@app/ui-primitives";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { Select } from "@app/primitives";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 import type {
   AgentRuntimeConfig,
   AgentRuntimeConfigPatch,
   ChatTextSize,
   NewMessageBehavior,
   QueuedManualBehavior,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { SettingsToggleRow as ToggleRow } from "./SettingsToggleRow";
 
 interface AgentsConversationCardProps {

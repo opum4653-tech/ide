@@ -10,15 +10,15 @@ import {
   type Model,
 } from "@earendil-works/pi-ai";
 import { ModelRegistry, type ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { readAgentDefaults } from "../piResources/config";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { readAgentDefaults } from "../ninsorAgentResources/config";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
 import {
   enforceEnterpriseModelPolicy,
   formatQualifiedModelId,
   LOCAL_ONLY_PROVIDERS,
-} from "../../../../../../packages/agents/main/src/core/billingPolicy";
+} from "../../../../platform/agent/node/host/core/billingPolicy";
 import { readProviderMetaMap, type ProviderMetaEntry } from ".";
-import { parseRetryAfterHeaderMs } from "../../../../../../packages/agents/brain/src/processors/escapeDrift";
+import { parseRetryAfterHeaderMs } from "../../../../platform/agent/node/brain/processors/escapeDrift";
 
 export type PromptFailureCategory = "abort" | "context_overflow" | "transient_provider" | "fatal";
 

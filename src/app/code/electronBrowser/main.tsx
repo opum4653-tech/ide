@@ -12,17 +12,17 @@ import ReactDOM from "react-dom/client";
 import App from "@/App";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GlobalContextMenu } from "@/components/GlobalContextMenu";
-import { SkeletonTheme } from "@app/ui-primitives";
+import { SkeletonTheme } from "@app/primitives";
 
-import "@app/ui-theme/styles";
-import { initializeThemeSync } from "@app/ui-theme/client";
+import "@app/theme/styles";
+import { initializeThemeSync } from "@app/theme/client";
 
 initializeThemeSync();
 import { startRendererPluginEventBridge } from "@/lib/runtime/rendererPluginRuntime";
-import { installPluginSdkBridge } from "@app/ui-runtime/client";
+import { installPluginSdkBridge } from "@app/runtime/client";
 import { localize } from "@app/nls";
-import { setToast } from "@app/ui-state/toast-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { setToast } from "@app/state/toastStore";
+import { useSessionStore } from "@app/state/sessionStore";
 
 import "@/styles/globals.css";
 

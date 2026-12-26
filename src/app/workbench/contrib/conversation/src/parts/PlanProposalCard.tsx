@@ -5,9 +5,9 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, FileText, MessageSquarePlus, X } from "lucide-react";
-import { piApprovePlan, piRejectPlan, piRevisePlan } from "@app/ui-contract/pi-client";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { useThemeSnapshot } from "@app/ui-theme/client";
+import { ninsorAgentApprovePlan, ninsorAgentRejectPlan, ninsorAgentRevisePlan } from "@app/contract/ninsorAgentClient";
+import { useSessionStore } from "@app/state/sessionStore";
+import { useThemeSnapshot } from "@app/theme/client";
 import { ConversationMarkdown } from "../components/conversationSlots";
 
 function openPathInEditor(path: string): void {
@@ -49,7 +49,7 @@ export function PlanProposalCard({ sessionId }: PlanProposalCardProps) {
     try {
       updatePlanProposalStatus(sessionId, "approved");
       setPlanMode(false);
-      await piApprovePlan(sessionId, proposal.planId);
+      await ninsorAgentApprovePlan(sessionId, proposal.planId);
     } catch (err) {
       updatePlanProposalStatus(sessionId, "awaiting_approval");
       setError(err instanceof Error ? err.message : String(err));
@@ -67,7 +67,7 @@ export function PlanProposalCard({ sessionId }: PlanProposalCardProps) {
       updatePlanProposalStatus(sessionId, "revision_requested");
       setRevising(false);
       setFeedback("");
-      await piRevisePlan(sessionId, trimmed, proposal.planId);
+      await ninsorAgentRevisePlan(sessionId, trimmed, proposal.planId);
     } catch (err) {
       updatePlanProposalStatus(sessionId, "awaiting_approval");
       setError(err instanceof Error ? err.message : String(err));
@@ -80,7 +80,7 @@ export function PlanProposalCard({ sessionId }: PlanProposalCardProps) {
     if (busy) return;
     setBusy(true);
     try {
-      await piRejectPlan(sessionId, proposal.planId);
+      await ninsorAgentRejectPlan(sessionId, proposal.planId);
       updatePlanProposalStatus(sessionId, "rejected");
     } finally {
       setBusy(false);

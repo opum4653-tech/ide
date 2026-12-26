@@ -10,20 +10,20 @@ import {
   useProjectsStore,
   type ProjectMeta,
   type RefItem,
-} from "@app/ui-state/projects-store";
+} from "@app/state/projectsStore";
 import {
   ConfigRow,
   RefPickerDialog,
   useLiveProjectPickerOptions,
-} from "@app/ui-shared";
-import { ActivityTab, PlanTab, TaskTab, AssetsTab } from "@app/ui-shared";
+} from "@app/shared";
+import { ActivityTab, PlanTab, TaskTab, AssetsTab } from "@app/shared";
 import { ProjectCollaborationTab } from "./ProjectCollaborationTab";
-import { ModalShell, ProjectInputDialog } from "@app/ui-dialogs";
-import { Composer } from "@app/ui-conversation";
+import { ModalShell, ProjectInputDialog } from "@app/dialogs";
+import { Composer } from "@app/conversation";
 import { RendererContributionView } from "./RendererContributionView";
 import type { ModelOption } from "../pickers/ModelSelector";
 import { useRendererContributions } from "@/lib/runtime/rendererPluginRuntime";
-import { FolderIcon } from "@app/ui-primitives/icons";
+import { FolderIcon } from "@app/primitives/icons";
 import { casdoorOpenMembershipManagement } from "@/lib/casdoor/casdoorClient";
 
 type TabKey = "activity" | "plan" | "task" | "collaboration" | "asset" | `plugin:${string}`;

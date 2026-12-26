@@ -3,19 +3,19 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 import type { Context } from "@app/cordis";
-import type { RendererPlugin } from "@app/renderer-host";
-import type { SlotCoreLike, UiPlugin } from "@app/ui-slots";
+import type { RendererPlugin } from "@app/rendererHost";
+import type { SlotCoreLike, UiPlugin } from "@app/slots";
 
-export type { SlotCoreLike, UiPlugin, UiRuntimeContext } from "@app/ui-slots";
+export type { SlotCoreLike, UiPlugin, UiRuntimeContext } from "@app/slots";
 export type {
   RendererPlugin,
   RendererPluginEntry,
   RendererPluginStatus,
   HarnessTransport,
   ClientModuleSystem,
-} from "@app/renderer-host";
+} from "@app/rendererHost";
 
 export interface SessionRecord {
   id: string;
@@ -58,7 +58,7 @@ declare module "@app/cordis" {
   }
 }
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "plugin.command": {

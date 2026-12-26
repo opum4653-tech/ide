@@ -5,11 +5,11 @@
 
 import { useCallback, useState } from "react";
 import { ClipboardList, Paperclip, Plug, Wand2, Plus, X } from "lucide-react";
-import { DropdownMenu } from "@app/ui-primitives";
-import { openPaths } from "@app/platform/electron-api";
+import { DropdownMenu } from "@app/primitives";
+import { openPaths } from "@app/platform/electronApi";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import type { HomeModeId } from "@app/ui-shared";
-import type { AgentEntry } from "@app/shared-types";
+import type { HomeModeId } from "@app/shared";
+import type { AgentEntry } from "@app/sharedTypes";
 
 interface ChatRailProps {
 

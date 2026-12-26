@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { InstallHostModuleDomainInput, InstallHostModuleDepsWithDomains } from "./installHostModules";
-import { ensureDefaultPiPackages, type PluginStatus, type PluginBundle } from "@app/plugin-host";
+import { ensureDefaultNinsorPackages, type PluginStatus, type PluginBundle } from "@app/pluginHost";
 import type { InitPipelineDeps } from "./initPipeline";
 import { bootstrapSessionEventLog } from "./sessionEventLog";
 import { bootstrapModelRuntime } from "./modelRuntime";
@@ -15,7 +15,7 @@ import { setupProfileOptions } from "./profileOptionsSetup";
 import { initProfile } from "./initProfile";
 import { initPluginLoader } from "./initPluginLoader";
 import { initDeepSeek } from "./initDeepseek";
-import { initPiUserExtensions, type PiUserExtensionLoadResult } from "./initPiUserExtensions";
+import { initNinsorUserExtensions, type NinsorAgentUserExtensionLoadResult } from "./initNinsorUserExtensions";
 import { computeActiveAdapterIds } from "./computeActiveAdapterIds";
 import { injectSystemPromptSections } from "./injectSystemPromptSections";
 import { initSession } from "./initSession";
@@ -26,84 +26,84 @@ import {
   steer as steerImpl,
   followUp as followUpImpl,
   abort as abortImpl,
-} from "../../../../../../packages/agents/main/src/agentPrompt";
+} from "../../../../platform/agent/node/host/agentPrompt";
 import {
   getModel as getModelImpl,
   setModel as setModelImpl,
-} from "../../../../../../packages/agents/main/src/agentModel";
+} from "../../../../platform/agent/node/host/agentModel";
 import {
   loadSession as loadSessionImpl,
   listPersistedSessionHeaders as listPersistedSessionHeadersImpl,
   appendPersistedSessionEntries as appendPersistedSessionEntriesImpl,
   appendLifecycleSessionEntry as appendLifecycleSessionEntryImpl,
-  persistPiSessionHeader as persistPiSessionHeaderImpl,
+  persistNinsorSessionHeader as persistNinsorSessionHeaderImpl,
 } from "../sessions/sessionStore";
 import { listSessions as listSessionsImpl } from "../sessions/sessionMetadata";
-import { listAllPiSessions as listAllPiSessionsImpl } from "../plugins/piRuntimeFactories";
+import { listAllNinsorSessions as listAllNinsorSessionsImpl } from "../plugins/ninsorAgentRuntimeFactories";
 import {
   reserveDeepSeekPreparation as reserveDeepSeekPreparationImpl,
   reserveDeepSeekAgent as reserveDeepSeekAgentImpl,
   createDeepSeekAgent as createDeepSeekAgentImpl,
   resumeDeepSeekAgent as resumeDeepSeekAgentImpl,
 } from "../providers/deepseek/agentRuntime";
-import { createTeamRunner as createTeamRunnerImpl } from "../../../../../../packages/agents/main/subagents/orchestration/src/team";
+import { createTeamRunner as createTeamRunnerImpl } from "../../../../platform/agent/node/subagents/orchestration/team";
 import {
   listSubagentChildren as listSubagentChildrenImpl,
   listRunningTasks as listRunningTasksImpl,
   killTask as killTaskImpl,
-} from "../../../../../../packages/agents/main/subagents/common/src/runtime";
-import { listCommands as listCommandsImpl } from "../../../../../../packages/agents/main/src/core/harnessCursors";
+} from "../../../../platform/agent/node/subagents/common/runtime";
+import { listCommands as listCommandsImpl } from "../../../../platform/agent/node/host/core/harnessCursors";
 import { listPluginInventory as listPluginInventoryImpl } from "../plugins/pluginMutations";
-import { syncMarketplacePiExtensionStatuses as syncMarketplacePiExtensionStatusesImpl } from "../plugins/profile/marketplaceStatus";
+import { syncMarketplaceNinsorExtensionStatuses as syncMarketplaceNinsorExtensionStatusesImpl } from "../plugins/profile/marketplaceStatus";
 import {
-  nativePiResourcePaths as nativePiResourcePathsImpl,
-  refreshMarketplacePiResourcePaths as refreshMarketplacePiResourcePathsImpl,
-  setProfilePiResourcePaths as setProfilePiResourcePathsImpl,
+  nativeNinsorResourcePaths as nativeNinsorResourcePathsImpl,
+  refreshMarketplaceNinsorResourcePaths as refreshMarketplaceNinsorResourcePathsImpl,
+  setProfileNinsorResourcePaths as setProfileNinsorResourcePathsImpl,
 } from "../plugins/profile/resourcePaths";
 import {
   createToolRegistry as createToolRegistryImpl,
-  createPiRuntime as createPiRuntimeImpl,
-  createPiSessionFacade as createPiSessionFacadeImpl,
-} from "../plugins/piRuntimeFactories";
-import { refreshPiExtensions as refreshPiExtensionsImpl } from "../plugins/piRuntimeRefresh";
+  createNinsorRuntime as createNinsorRuntimeImpl,
+  createNinsorSessionFacade as createNinsorSessionFacadeImpl,
+} from "../plugins/ninsorAgentRuntimeFactories";
+import { refreshNinsorExtensions as refreshNinsorExtensionsImpl } from "../plugins/ninsorAgentRuntimeRefresh";
 import { startProfileWatchers as startProfileWatchersImpl } from "../plugins/profile/watchers";
 import { profileResourceWatchPaths as profileResourceWatchPathsImpl } from "../plugins/profile/paths";
 import { scheduleProfileReload as scheduleProfileReloadImpl } from "../plugins/profileReloadTransaction";
-import { configurePiExtensions as configurePiExtensionsImpl } from "../plugins/piExtensionConfigure";
+import { configureNinsorExtensions as configureNinsorExtensionsImpl } from "../plugins/ninsorAgentExtensionConfigure";
 import { captureFileSnapshot as captureFileSnapshotImpl } from "../sessions/rewindSnapshot";
-import { sessionPresetSelection as sessionPresetSelectionImpl } from "../../../../../../packages/agents/main/src/presetHelpers";
+import { sessionPresetSelection as sessionPresetSelectionImpl } from "../../../../platform/agent/node/host/presetHelpers";
 import { publicQueueItems as publicQueueItemsImpl } from "../sessions/sessionQueueItems";
-import { questionAnswer as questionAnswerImpl } from "../../../../../../packages/agents/main/src/core/dshBridgeHelpers";
+import { questionAnswer as questionAnswerImpl } from "../../../../platform/agent/node/host/core/dshBridgeHelpers";
 
 import { newSession as newSessionImpl } from "../sessions/sessionSwap";
-import { mountConfiguredAgentPreset } from "../../../../../../packages/agents/main/src/agentPresetRuntime";
+import { mountConfiguredAgentPreset } from "../../../../platform/agent/node/host/agentPresetRuntime";
 import { reconcileProfileArtifacts } from "../plugins/profileArtifactReconciler";
-import { describeCompatibilityAdapterCommandsMarkdown } from "../pi/piExtensions";
-import { createAppRpcUiContext } from "../pi/piRpcUiContext";
-import { emitPiSessionEvent } from "../pi/piEventBridge";
+import { describeCompatibilityAdapterCommandsMarkdown } from "../ninsorAgent/ninsorAgentExtensions";
+import { createAppRpcUiContext } from "../ninsorAgent/ninsorAgentRpcUiContext";
+import { emitNinsorSessionEvent } from "../ninsorAgent/ninsorAgentEventBridge";
 import { remoteServiceContext, transitionDshGoal, listDshFileReferences } from "../permissions/workbenchScope";
 import { eventNamespace, canonicalEventNamespace } from "../plugins/pluginEventBus";
-import { appCapabilityPluginIndex } from "@app/bundle-base";
-import * as piResources from "../pi/piResources";
+import { appCapabilityPluginIndex } from "@app/bundleBase";
+import * as ninsorAgentResources from "../ninsorAgent/ninsorAgentResources";
 
 export interface InitPipelineClosures {
   state: AgentHostState;
   cwd: string;
-  piHome: () => string;
+  ninsorAgentHome: () => string;
   isPathWithin: (root: string, candidate: string) => boolean;
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
   emitPluginEvent: (type: string, payload: unknown) => void;
   emitRendererEvent: (channel: string, payload: unknown) => void;
-  piSessionRuntime: unknown;
+  ninsorAgentSessionRuntime: unknown;
   getMicrokernelHostDeps: () => InstallHostModuleDepsWithDomains;
   installMicrokernelHost: (deps: InstallHostModuleDomainInput) => void;
   appCorePlugin: unknown;
   baseUrl: string;
-  reportPiExtensionErrors: (...args: any[]) => any;
+  reportNinsorExtensionErrors: (...args: any[]) => any;
   listPlugins: () => PluginStatus[];
 }
 
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import type { Context } from "@app/cordis";
 import type { ElectronHarnessPluginLoader } from "../plugins/profile/loader";
 
@@ -119,9 +119,9 @@ export function buildInitPipelineDeps(
   return {
     state: closures.state,
     cwd: () => closures.cwd,
-    piHome: closures.piHome,
+    ninsorAgentHome: closures.ninsorAgentHome,
     isPathWithin: closures.isPathWithin,
-    piSessionDir: closures.piSessionDir,
+    ninsorAgentSessionDir: closures.ninsorAgentSessionDir,
     emitPluginEvent: closures.emitPluginEvent,
     emitRendererEvent: closures.emitRendererEvent,
     getMicrokernelHostDeps: closures.getMicrokernelHostDeps,
@@ -129,21 +129,21 @@ export function buildInitPipelineDeps(
     bootstrapSessionEventLog,
     bootstrapModelRuntime,
     createToolRegistry: createToolRegistryImpl,
-    createPiRuntime: createPiRuntimeImpl,
-    createPiSessionFacade: createPiSessionFacadeImpl,
-    refreshPiExtensions: refreshPiExtensionsImpl,
+    createNinsorRuntime: createNinsorRuntimeImpl,
+    createNinsorSessionFacade: createNinsorSessionFacadeImpl,
+    refreshNinsorExtensions: refreshNinsorExtensionsImpl,
     createJobsRegistry,
     wireContextServices,
     wireForwardedEvents,
     setupProfileOptions,
-    ensureDefaultPiPackages,
+    ensureDefaultNinsorPackages,
     initProfile,
     initPluginLoader,
     initDeepSeek: (deps: { state: AgentHostState; context: Context; loader: ElectronHarnessPluginLoader; profileBundle: PluginBundle | undefined; baseUrl: string; emitPluginEvent: (type: string, payload: unknown) => void }) =>
       initDeepSeek(deps),
 
-    initPiUserExtensions: (deps: { state: AgentHostState; cwd: string; emitPluginEvent: (type: string, payload: unknown) => void }): Promise<PiUserExtensionLoadResult> =>
-      initPiUserExtensions(deps),
+    initNinsorUserExtensions: (deps: { state: AgentHostState; cwd: string; emitPluginEvent: (type: string, payload: unknown) => void }): Promise<NinsorAgentUserExtensionLoadResult> =>
+      initNinsorUserExtensions(deps),
     computeActiveAdapterIds,
     injectSystemPromptSections,
     initSession,
@@ -156,7 +156,7 @@ export function buildInitPipelineDeps(
     newSession: newSessionImpl,
     loadSession: loadSessionImpl,
     listSessions: listSessionsImpl,
-    listAllPiSessions: listAllPiSessionsImpl,
+    listAllNinsorSessions: listAllNinsorSessionsImpl,
     listPersistedSessionHeadersImpl,
     appendPersistedSessionEntriesImpl,
     appendLifecycleSessionEntryImpl,
@@ -178,28 +178,28 @@ export function buildInitPipelineDeps(
     appCapabilityPluginIndex,
     baseUrl: closures.baseUrl,
     describeCompatibilityAdapterCommandsMarkdown,
-    emitPiSessionEvent,
+    emitNinsorSessionEvent,
     captureFileSnapshot: captureFileSnapshotImpl,
     sessionPresetSelection: sessionPresetSelectionImpl,
     mountConfiguredAgentPreset,
-    startProfileWatchers: () => startProfileWatchersImpl(closures.state, scheduleProfileReloadImpl, () => profileResourceWatchPathsImpl(closures.state.profileOptions, closures.state.profilePackagePaths, closures.piHome)),
-    refreshMarketplacePiResourcePaths: refreshMarketplacePiResourcePathsImpl,
-    configurePiExtensions: configurePiExtensionsImpl,
-    reportPiExtensionErrors: closures.reportPiExtensionErrors,
+    startProfileWatchers: () => startProfileWatchersImpl(closures.state, scheduleProfileReloadImpl, () => profileResourceWatchPathsImpl(closures.state.profileOptions, closures.state.profilePackagePaths, closures.ninsorAgentHome)),
+    refreshMarketplaceNinsorResourcePaths: refreshMarketplaceNinsorResourcePathsImpl,
+    configureNinsorExtensions: configureNinsorExtensionsImpl,
+    reportNinsorExtensionErrors: closures.reportNinsorExtensionErrors,
 
-    syncMarketplacePiExtensionStatuses: ((...args: unknown[]) => (syncMarketplacePiExtensionStatusesImpl as (...a: unknown[]) => unknown)(...(args as Parameters<typeof syncMarketplacePiExtensionStatusesImpl>))),
-    nativePiResourcePaths: nativePiResourcePathsImpl,
-    persistPiSessionHeaderImpl,
-    piSessionRuntime: closures.piSessionRuntime,
+    syncMarketplaceNinsorExtensionStatuses: ((...args: unknown[]) => (syncMarketplaceNinsorExtensionStatusesImpl as (...a: unknown[]) => unknown)(...(args as Parameters<typeof syncMarketplaceNinsorExtensionStatusesImpl>))),
+    nativeNinsorResourcePaths: nativeNinsorResourcePathsImpl,
+    persistNinsorSessionHeaderImpl,
+    ninsorAgentSessionRuntime: closures.ninsorAgentSessionRuntime,
     publicQueueItems: publicQueueItemsImpl,
     eventNamespace,
     canonicalEventNamespace,
     createAppRpcUiContext,
     questionAnswer: questionAnswerImpl,
-    piResources,
-    refreshPiExtensionsFn: refreshPiExtensionsImpl,
+    ninsorAgentResources,
+    refreshNinsorExtensionsFn: refreshNinsorExtensionsImpl,
     sessionPath: opts.sessionPath,
-    setProfilePiResourcePaths: setProfilePiResourcePathsImpl,
+    setProfileNinsorResourcePaths: setProfileNinsorResourcePathsImpl,
     reconcileProfileArtifacts,
     emitPluginReadyEvent: (payload: { count: number }) => closures.emitPluginEvent("plugin/ready", payload),
   } as unknown as InitPipelineDeps;

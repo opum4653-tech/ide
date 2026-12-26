@@ -16,16 +16,16 @@ const { mockConfirm, mockRewindExecute, mockRewindPoints } = vi.hoisted(() => ({
   mockRewindPoints: vi.fn().mockResolvedValue([{ promptIndex: 0, timestamp: 1 }]),
 }));
 
-vi.mock("@app/platform/electron-api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@app/platform/electron-api")>();
+vi.mock("@app/platform/electronApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@app/platform/electronApi")>();
   return {
     ...actual,
     confirm: (...args: unknown[]) => mockConfirm(...args),
   };
 });
 
-vi.mock("@app/ui-contract/pi-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@app/ui-contract/pi-client")>();
+vi.mock("@app/contract/ninsorAgentClient", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@app/contract/ninsorAgentClient")>();
   return {
     ...actual,
     rewindExecute: (...args: unknown[]) => mockRewindExecute(...args),
@@ -33,7 +33,7 @@ vi.mock("@app/ui-contract/pi-client", async (importOriginal) => {
   };
 });
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   FilePreview: ({ filename }: { filename: string }) => <div>{filename}</div>,
 }));
 

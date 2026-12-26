@@ -11,17 +11,17 @@ import { formatBranchSummaryText as formatBranchSummaryTextExport } from "../wor
 
 import { readFile, writeFile, stat } from "node:fs/promises";
 
-import { generateTraceId } from "@app/logging-shared";
-import { lifecycleEntry, lifecycleEvent, lifecycleRevisionFromEntries, APP_LIFECYCLE_CUSTOM_TYPE, type AppLifecycleEvent } from "@app/core-session/lifecycle";
-import { hostReceived as hostReceivedLog, hostDispatched as hostDispatchedLog, hostFailed as hostFailedLog } from "../../../../../../packages/agents/main/src/agentHostLog";
+import { generateTraceId } from "@app/loggingShared";
+import { lifecycleEntry, lifecycleEvent, lifecycleRevisionFromEntries, APP_LIFECYCLE_CUSTOM_TYPE, type AppLifecycleEvent } from "@app/coreSession/lifecycle";
+import { hostReceived as hostReceivedLog, hostDispatched as hostDispatchedLog, hostFailed as hostFailedLog } from "../../../../platform/agent/node/host/agentHostLog";
 
-import { piSessionDir as _piSessionDir, defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
+import { ninsorAgentSessionDir as _piSessionDir, defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
 import type { DeleteSessionResult } from "../composition/agentHostTypes";
 
 let state: AgentHostState = createDefaultAgentHostState();
-let piSessionDir: (cwd: string) => string = (cwd) => "";
+let ninsorAgentSessionDir: (cwd: string) => string = (cwd) => "";
 let emitPluginEvent: (type: string, payload: unknown) => void = () => undefined;
 let emitRendererEvent: (channel: string, payload: unknown) => void = () => undefined;
 let enqueueLifecycle: <T>(op: () => Promise<T>) => Promise<T> = async (op) => op();
@@ -29,13 +29,13 @@ let initialize: (opts?: { cwd?: string; sessionPath?: string; force?: boolean })
 let rebindSession: (sessionPath: string, cwd: string) => Promise<void> = async () => undefined;
 let dispose: () => Promise<void> = async () => undefined;
 let lifecycleAppendQueues: Map<string, Promise<void>> = new Map();
-let listAllPiSessions: <T = unknown>() => any = async () => [];
+let listAllNinsorSessions: <T = unknown>() => any = async () => [];
 let persistedSessionPath: (id: string | undefined) => Promise<string | undefined> = async () => undefined;
-let piRuntimeCoordinator: { reload: (reason: string) => Promise<void> } = { reload: async () => undefined };
+let ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void> } = { reload: async () => undefined };
 
 export function installSessionStore(deps: {
   state: AgentHostState;
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
   emitPluginEvent: (type: string, payload: unknown) => void;
   emitRendererEvent: (channel: string, payload: unknown) => void;
   enqueueLifecycle: <T>(op: () => Promise<T>) => Promise<T>;
@@ -43,12 +43,12 @@ export function installSessionStore(deps: {
   rebindSession: (sessionPath: string, cwd: string) => Promise<void>;
   dispose: () => Promise<void>;
   lifecycleAppendQueues: Map<string, Promise<void>>;
-  listAllPiSessions: <T = unknown>() => any;
+  listAllNinsorSessions: <T = unknown>() => any;
   persistedSessionPath: (id: string | undefined) => Promise<string | undefined>;
-  piRuntimeCoordinator: { reload: (reason: string) => Promise<void> };
+  ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void> };
 }): void {
   if (deps.state) state = deps.state;
-  if (deps.piSessionDir) piSessionDir = deps.piSessionDir;
+  if (deps.ninsorAgentSessionDir) ninsorAgentSessionDir = deps.ninsorAgentSessionDir;
   if (deps.emitPluginEvent) emitPluginEvent = deps.emitPluginEvent;
   if (deps.emitRendererEvent) emitRendererEvent = deps.emitRendererEvent;
   if (deps.enqueueLifecycle) enqueueLifecycle = deps.enqueueLifecycle;
@@ -56,9 +56,9 @@ export function installSessionStore(deps: {
   if (deps.rebindSession) rebindSession = deps.rebindSession;
   if (deps.dispose) dispose = deps.dispose;
   if (deps.lifecycleAppendQueues) lifecycleAppendQueues = deps.lifecycleAppendQueues;
-  listAllPiSessions = deps.listAllPiSessions as any;
+  listAllNinsorSessions = deps.listAllNinsorSessions as any;
   if (deps.persistedSessionPath) persistedSessionPath = deps.persistedSessionPath;
-  if (deps.piRuntimeCoordinator) piRuntimeCoordinator = deps.piRuntimeCoordinator;
+  if (deps.ninsorAgentRuntimeCoordinator) ninsorAgentRuntimeCoordinator = deps.ninsorAgentRuntimeCoordinator;
 }
 import { clearSessionFileDecisions, restoreFileSnapshots } from "./rewindSnapshot";
 
@@ -69,16 +69,16 @@ async function loadSession(sessionId: string, cwd: string, options?: { traceId?:
   try {
     let session: { id: string; path: string; cwd?: string } | undefined;
     if (sessionCwd) {
-      const scoped = await SessionManager.list(sessionCwd, piSessionDir(sessionCwd)).catch(() => []);
+      const scoped = await SessionManager.list(sessionCwd, ninsorAgentSessionDir(sessionCwd)).catch(() => []);
       session = scoped.find((entry) => entry.id === sessionId);
     }
     if (!session) {
-      let sessions = await listAllPiSessions();
+      let sessions = await listAllNinsorSessions();
       session = sessions.find((entry: any) => entry.id === sessionId);
       if (!session) {
-        const { invalidateSessionsCache } = await import("../../../../../../packages/agents/main/src/core/cache");
+        const { invalidateSessionsCache } = await import("../../../../platform/agent/node/host/core/cache");
         invalidateSessionsCache();
-        sessions = await listAllPiSessions();
+        sessions = await listAllNinsorSessions();
         session = sessions.find((entry: any) => entry.id === sessionId);
       }
     }
@@ -190,7 +190,7 @@ async function rewindSession(sessionId: string, targetPromptIndex: number, mode 
   } else {
     manager.resetLeaf();
   }
-  await piRuntimeCoordinator.reload("session-rewind");
+  await ninsorAgentRuntimeCoordinator.reload("session-rewind");
   emitPluginEvent("session/rewound", {
     sessionId,
     targetPromptIndex,
@@ -210,18 +210,18 @@ function formatBranchSummaryText(
 }
 
 async function renameSession(sessionId: string, title: string, cwd: string): Promise<void> {
-  const { invalidateSessionsCache } = await import("../../../../../../packages/agents/main/src/core/cache");
+  const { invalidateSessionsCache } = await import("../../../../platform/agent/node/host/core/cache");
   let entry: { id: string; path: string } | undefined;
   if (cwd) {
-    const sessions = await SessionManager.list(cwd, piSessionDir(cwd)).catch(() => []);
+    const sessions = await SessionManager.list(cwd, ninsorAgentSessionDir(cwd)).catch(() => []);
     entry = sessions.find((item) => item.id === sessionId);
   }
   if (!entry) {
-    let all = await listAllPiSessions().catch(() => []);
+    let all = await listAllNinsorSessions().catch(() => []);
     entry = all.find((item: { id?: string; path?: string }) => item.id === sessionId);
     if (!entry) {
       invalidateSessionsCache();
-      all = await listAllPiSessions().catch(() => []);
+      all = await listAllNinsorSessions().catch(() => []);
       entry = all.find((item: { id?: string; path?: string }) => item.id === sessionId);
     }
   }
@@ -235,7 +235,7 @@ async function renameSession(sessionId: string, title: string, cwd: string): Pro
 }
 
 async function deleteSession(sessionId: string, cwd: string): Promise<DeleteSessionResult> {
-  const { invalidateSessionsCache } = await import("../../../../../../packages/agents/main/src/core/cache");
+  const { invalidateSessionsCache } = await import("../../../../platform/agent/node/host/core/cache");
   // A stale cached list used to make delete a silent no-op; drop it before resolving paths.
   invalidateSessionsCache();
 
@@ -252,12 +252,12 @@ async function deleteSession(sessionId: string, cwd: string): Promise<DeleteSess
       await dispose();
     }
     if (cwd) {
-      const sessions = await SessionManager.list(cwd, piSessionDir(cwd)).catch(() => []);
+      const sessions = await SessionManager.list(cwd, ninsorAgentSessionDir(cwd)).catch(() => []);
       for (const item of sessions) {
         if (item.id === sessionId && item.path) candidatePaths.add(item.path);
       }
     }
-    const all = await listAllPiSessions().catch(() => []);
+    const all = await listAllNinsorSessions().catch(() => []);
     for (const item of all) {
       if (item.id === sessionId && item.path) candidatePaths.add(item.path);
     }
@@ -361,7 +361,7 @@ export type PersistedSessionInfo = PersistedSessionHeader & {
 };
 
 async function listPersistedSessionInfos(): Promise<PersistedSessionInfo[]> {
-	const sessions = await listAllPiSessions();
+	const sessions = await listAllNinsorSessions();
 	const idsByPath = new Map(sessions.map((session: any) => [session.path, session.id]));
 	return sessions.map((session: any) => ({
 		id: session.id,
@@ -583,7 +583,7 @@ async function appendLifecycleSessionEntry(sessionId: string, event: AppLifecycl
 
 async function createPersistedSession(meta: { id: string; cwd?: string; parentSession?: string }): Promise<{ sessionId: string; sessionFile?: string; cwd: string }> {
 	const cwd = meta.cwd ?? state.cwd ?? defaultAgentWorkspaceDir();
-	const manager = SessionManager.create(cwd, piSessionDir(cwd), {
+	const manager = SessionManager.create(cwd, ninsorAgentSessionDir(cwd), {
 		id: meta.id,
 		...(meta.parentSession ? { parentSession: meta.parentSession } : {}),
 	});
@@ -594,7 +594,7 @@ async function createPersistedSession(meta: { id: string; cwd?: string; parentSe
 	};
 }
 
-async function persistPiSessionHeader(session: AgentSession): Promise<void> {
+async function persistNinsorSessionHeader(session: AgentSession): Promise<void> {
   const manager = session.sessionManager;
   const sessionFile = manager.getSessionFile();
   const header = manager.getHeader();
@@ -628,5 +628,5 @@ export {
   appendPersistedSessionEntry,
   appendLifecycleSessionEntry,
   createPersistedSession,
-  persistPiSessionHeader,
+  persistNinsorSessionHeader,
 };

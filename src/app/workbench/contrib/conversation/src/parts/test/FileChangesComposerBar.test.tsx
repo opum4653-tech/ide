@@ -7,8 +7,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ChatMessage } from "@app/ui-state/session-store";
-import { useFileReviewStore } from "@app/ui-state/file-review-store";
+import type { ChatMessage } from "@app/state/sessionStore";
+import { useFileReviewStore } from "@app/state/fileReviewStore";
 
 import { FileChangesComposerBar } from "../FileChangesComposerBar";
 
@@ -71,7 +71,7 @@ const mockClient = vi.hoisted(() => {
   };
 });
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   rewindExecute: mockClient.rewindExecute,
   rewindPoints: vi.fn(async () => []),
   sessionKeepFile: mockClient.sessionKeepFile,

@@ -1,0 +1,14 @@
+{
+  "extends": "../../../../build/tsconfigPackageBase.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": []
+  },
+  "include": [
+    "common/agent/**/*.ts",
+    "common/contracts/**/*.ts",
+    "common/tools/**/*.ts",
+    "common/routerIntent.ts",
+    "common/utilIndex.ts"
+  ]
+}

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, RefreshCw, Search } from "lucide-react";
-import { Spinner } from "@app/ui-primitives";
+import { Spinner } from "@app/primitives";
 import { localize } from "@app/nls";
 import {
   casdoorIntrospectToken,

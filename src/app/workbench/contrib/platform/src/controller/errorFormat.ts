@@ -15,7 +15,7 @@ interface PromptUsage {
   modelUsage?: Record<string, unknown>;
 }
 
-interface PiErrorData {
+interface NinsorAgentErrorData {
   message?: string;
   promptUsage?: PromptUsage;
   [key: string]: unknown;
@@ -38,10 +38,10 @@ function rustDebugToJson(s: string): string {
     ;
 }
 
-function tryParsePiError(raw: string): {
+function tryParseNinsorError(raw: string): {
   code?: number;
   message?: string;
-  data?: PiErrorData;
+  data?: NinsorAgentErrorData;
 } | null {
 
   try {
@@ -57,7 +57,7 @@ function tryParsePiError(raw: string): {
 
   if (!codeMatch && !msgMatch) return null;
 
-  let data: PiErrorData | undefined;
+  let data: NinsorAgentErrorData | undefined;
   const dataStart = raw.indexOf("data: Some(");
   if (dataStart >= 0) {
      
@@ -114,7 +114,7 @@ function fmtDuration(ms?: number): string {
   return rs > 0 ? `${m}m ${rs}s` : `${m}m`;
 }
 
-export function formatPiError(raw: string): string | null {
+export function formatNinsorError(raw: string): string | null {
 
   let cleaned = raw.replace(
     /^Error invoking remote method '[^']+':\s*/i,
@@ -123,7 +123,7 @@ export function formatPiError(raw: string): string | null {
    
   cleaned = cleaned.replace(/^(Error:\s*)+/i, "");
 
-  const parsed = tryParsePiError(cleaned);
+  const parsed = tryParseNinsorError(cleaned);
 
   if (!parsed) {
     const lower = cleaned.toLowerCase();
@@ -251,7 +251,7 @@ export function formatPiError(raw: string): string | null {
 
 export function friendlyError(e: unknown): string {
   const raw = String(e);
-  const formatted = formatPiError(raw);
+  const formatted = formatNinsorError(raw);
   if (formatted) return formatted;
 
   const stripped = raw.replace(/^Error invoking remote method '[^']+':\s*/i, "");

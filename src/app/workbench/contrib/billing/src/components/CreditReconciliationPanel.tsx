@@ -5,12 +5,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { BarChart3, RefreshCw } from "lucide-react";
 import { casdoorExportCreditReconciliation, casdoorGetCreditReconciliation, casdoorStatus } from "@/lib/casdoor/casdoorClient";
-import { invoke } from "@app/platform/electron-api";
-import { exportTextFile } from "@app/ui-contract/pi-client";
-import type { CasdoorReconciliationBucket, CasdoorReconciliationReport } from "@app/auth-casdoor";
+import { invoke } from "@app/platform/electronApi";
+import { exportTextFile } from "@app/contract/ninsorAgentClient";
+import type { CasdoorReconciliationBucket, CasdoorReconciliationReport } from "@app/authCasdoor";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return <div className="settings-section"><h2 className="settings-section__title">{title}</h2>{desc && <p className="settings-section__desc">{desc}</p>}<div className="settings-section__body">{children}</div></div>;

@@ -17,14 +17,14 @@ import {
 	type BuddyRoomMember,
 	type CapabilityProvider,
 	type FederatedRoomGrant,
-} from "@app/collaboration-protocol";
+} from "@app/collaborationProtocol";
 import {
 	OrganizationCoordinator,
 	type ApprovalRequest,
 	type DelegationGrant,
 	type OrganizationMember,
 	type TaskControlProjection,
-} from "@app/collaboration-coordinator";
+} from "@app/collaborationCoordinator";
 import {
 	agentCardKeyRef,
 	createEd25519AgentCardVerifier,
@@ -50,9 +50,9 @@ import {
 	type ServiceBid,
 	type ServiceOffer,
 	type ServiceProposal,
-} from "@app/collaboration-network";
-import { InboxProjection, type InboxCursor } from "@app/collaboration-inbox";
-import { InMemoryRoomStore, type RoomScope } from "@app/collaboration-room";
+} from "@app/collaborationNetwork";
+import { InboxProjection, type InboxCursor } from "@app/collaborationInbox";
+import { InMemoryRoomStore, type RoomScope } from "@app/collaborationRoom";
 import { createPublicKey, randomUUID, type KeyLike } from "node:crypto";
 import { dirname, join } from "node:path";
 import {
@@ -228,7 +228,7 @@ export class CollaborationRuntime {
 			directoryAdapter: new JsonAgentDirectoryAdapter(join(dirname(this.storagePath), "agent-directory.json")),
 		});
 		const localRevocationAwareRelay = this.localRelay && "applyLocalRevocations" in this.localRelay
-			? this.localRelay as CollaborationRelayPort & { applyLocalRevocations: (records: readonly import("@app/collaboration-network").RelayRevocationRecord[]) => void }
+			? this.localRelay as CollaborationRelayPort & { applyLocalRevocations: (records: readonly import("@app/collaborationNetwork").RelayRevocationRecord[]) => void }
 			: undefined;
 		localRevocationAwareRelay?.applyLocalRevocations(this.network.snapshot().authorityRevocations);
 		const remoteRelay = this.localRelay && "syncAuthorityState" in this.localRelay

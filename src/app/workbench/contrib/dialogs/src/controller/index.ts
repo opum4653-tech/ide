@@ -3,11 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 
 export type { SlotMap };
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
      
     "overlay.folder-trust": { kind: "single"; scope: "root" };
@@ -27,6 +27,9 @@ export { GlobalWarningDialog, type GlobalWarningDialogProps } from "./global";
 export { FeedbackDialog } from "../components/FeedbackDialog";
 
 export { FolderTrustDialog } from "../components/FolderTrustDialog";
+
+export { ImagePreviewModal } from "../components/ImagePreviewModal";
+export type { ImagePreviewItem, ImagePreviewModalProps } from "../components/ImagePreviewModal";
 
 export { ModalIcon } from "../components/ModalIcon";
 

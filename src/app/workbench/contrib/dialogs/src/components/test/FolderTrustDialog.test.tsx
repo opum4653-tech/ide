@@ -11,7 +11,7 @@ const { folderTrustRespondMock } = vi.hoisted(() => ({
   folderTrustRespondMock: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   folderTrustRespond: folderTrustRespondMock,
 }));
 

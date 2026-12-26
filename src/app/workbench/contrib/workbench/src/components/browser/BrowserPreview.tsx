@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, FolderOpen, Globe, RefreshCw } from "lucide-react";
-import { Select } from "@app/ui-primitives";
+import { Select } from "@app/primitives";
 import {
   browserRpc,
   resolveBrowserInput,

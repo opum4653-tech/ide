@@ -14,10 +14,10 @@ import {
   type PluginPatch,
   type PluginProfile,
   type AppPluginManifest,
-} from "@app/plugin-host";
-import { createAppProfile } from "@app/bundle-base";
+} from "@app/pluginHost";
+import { createAppProfile } from "@app/bundleBase";
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import { deepSeekCoreRuntimeEntries, syncDeepSeekCordisRuntime } from "../providers/deepseek/cordisRuntime";
 import { readOverridePatches } from "../plugins/profile/overridePatches";
 import { composeHostRunnerEntries } from "../providers/deepseek/hostRunnerEntries";
@@ -76,7 +76,7 @@ export function profileEntriesFromManifests(
 export async function initDeepSeek(deps: InitDeepSeekDeps): Promise<void> {
   const { state, loader, profileBundle, emitPluginEvent } = deps;
 
-  state.piExtensionOverrides = state.piExtensionOverrides ?? {};
+  state.ninsorAgentExtensionOverrides = state.ninsorAgentExtensionOverrides ?? {};
   let storedLayers: PluginPatch[][] = [];
   if (state.pluginState) {
     try {
@@ -115,7 +115,30 @@ export async function initDeepSeek(deps: InitDeepSeekDeps): Promise<void> {
   };
 
   try {
-    await loader.loadProfile(userOnlyProfile);
+    // A user or marketplace plugin may need a service this host does not provide.
+    // Skip those entries and keep the rest of the profile loadable.
+    let profile = userOnlyProfile;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await loader.loadProfile(profile);
+        break;
+      } catch (error) {
+        const message = String(error);
+        const unresolved = /unresolved inject dependencies for (.+)$/u.exec(message);
+        if (!unresolved || attempt >= 16) throw error;
+        const blocked = new Set(
+          unresolved[1]
+            .split("; ")
+            .map((part) => part.split(" <- ")[0]?.trim() ?? "")
+            .filter(Boolean),
+        );
+        const composed = composePluginPatches(profile.entries, profile.patches ?? []);
+        const kept = composed.filter((entry) => !blocked.has(String(entry.id ?? "")));
+        if (kept.length === composed.length) throw error;
+        emitPluginEvent("plugin/skipped", { ids: [...blocked], error: message });
+        profile = { entries: kept, patches: [] };
+      }
+    }
     state.activePluginProfile = fullProfile;
     await syncDeepSeekCordisRuntime(
       deepSeekCoreRuntimeEntries(composePluginPatches(fullProfile.entries, fullProfile.patches ?? [])),

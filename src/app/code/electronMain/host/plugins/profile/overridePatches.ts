@@ -6,25 +6,25 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseCordisPatch, patchRowsToApp, type PluginPatch } from "@app/plugin-host";
+import { parseCordisPatch, patchRowsToApp, type PluginPatch } from "@app/pluginHost";
 
-import { piHome as _piHome } from "../../../../../../../packages/agents/main/src/core/hostPaths";
+import { ninsorAgentHome as _piHome } from "../../../../../platform/agent/node/host/core/hostPaths";
 
-let piHome: () => string;
+let ninsorAgentHome: () => string;
 let emitPluginEvent: (type: string, payload: unknown) => void;
 
 export function installOverridePatches(deps: {
-  piHome: () => string;
+  ninsorAgentHome: () => string;
   emitPluginEvent: (type: string, payload: unknown) => void;
 }): void {
-  if (deps.piHome) piHome = deps.piHome;
+  if (deps.ninsorAgentHome) ninsorAgentHome = deps.ninsorAgentHome;
   if (deps.emitPluginEvent) emitPluginEvent = deps.emitPluginEvent;
 }
 
 export const OVERRIDE_PATCH_FILE = "app.overrides.patch.yml" as const;
 
 async function overridePatchPath(): Promise<string | null> {
-  const candidate = join(piHome(), OVERRIDE_PATCH_FILE);
+  const candidate = join(ninsorAgentHome(), OVERRIDE_PATCH_FILE);
   try {
     const stats = await stat(candidate);
     return stats.isFile() ? candidate : null;
@@ -49,7 +49,7 @@ async function readOverridePatches(): Promise<PluginPatch[][] | undefined> {
   try {
     const parsed = parseCordisPatch(source);
     const scope = {
-      dshHomePath: (sub: string) => join(piHome(), sub),
+      dshHomePath: (sub: string) => join(ninsorAgentHome(), sub),
 
       process: {
         platform: process.platform,

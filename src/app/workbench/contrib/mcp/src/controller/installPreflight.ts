@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-  findPiPackageCatalogEntry,
+  findNinsorPackageCatalogEntry,
   type MarketplacePluginEntry,
   type MarketplaceScanResult,
-  type PiPackageCatalogEntry,
-} from "@app/shared-types";
+  type NinsorAgentPackageCatalogEntry,
+} from "@app/sharedTypes";
 
 export type PreflightLevel = "info" | "warning" | "danger";
 
@@ -66,7 +66,7 @@ export function resolvePreflightAction(plugin: MarketplacePluginEntry): Prefligh
 export function buildInstallPreflight(
   source: MarketplaceScanResult,
   plugin: MarketplacePluginEntry,
-  options?: { catalogEntry?: PiPackageCatalogEntry | null },
+  options?: { catalogEntry?: NinsorAgentPackageCatalogEntry | null },
 ): InstallPreflight {
   const sourceKind = sourceKindOf(source);
   const action = resolvePreflightAction(plugin);
@@ -165,7 +165,7 @@ export function buildInstallPreflight(
     });
   }
 
-  const catalog = options?.catalogEntry ?? findPiPackageCatalogEntry(plugin.name);
+  const catalog = options?.catalogEntry ?? findNinsorPackageCatalogEntry(plugin.name);
   const takeover = catalog && catalog.passthrough
     ? { capability: catalog.capability, capabilityLabel: catalog.capabilityLabel, owner: catalog.owner }
     : null;

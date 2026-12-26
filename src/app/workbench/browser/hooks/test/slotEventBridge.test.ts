@@ -6,9 +6,9 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { sessionEntriesToChatMessages } from "@app/ui-contract/pi-client";
-import { usePermissionStore } from "@app/ui-state/permission-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { sessionEntriesToChatMessages } from "@app/contract/ninsorAgentClient";
+import { usePermissionStore } from "@app/state/permissionStore";
+import { useSessionStore } from "@app/state/sessionStore";
 import { applySlotNormalizedEvent } from "../slotEventBridge";
 
 describe("External slot NormalizedAgentEvent bridge & history retry dedupe", () => {

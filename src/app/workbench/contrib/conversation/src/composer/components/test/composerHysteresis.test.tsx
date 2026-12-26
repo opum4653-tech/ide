@@ -7,7 +7,7 @@
 import { createRef } from "react";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { McpEndpointCard } from "@app/ui-shared";
+import { McpEndpointCard } from "@app/shared";
 import { ActionButtons } from "../ActionButtons";
 import { shouldHideComposerSend, useAdaptiveComposerLayout } from "../../controller/composerAdaptive";
 

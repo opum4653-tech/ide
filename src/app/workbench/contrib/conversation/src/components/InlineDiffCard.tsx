@@ -4,17 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { Spinner } from "@app/ui-primitives";
+import { Spinner } from "@app/primitives";
 import { ChevronRight, FileDiff, Undo2 } from "lucide-react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import { aggregateFileChanges } from "@/lib/files/fileChanges";
-import { sessionUndoFile } from "@app/ui-contract/pi-client";
-import { useSessionStore, type ToolCallView } from "@app/ui-state/session-store";
+import { sessionUndoFile } from "@app/contract/ninsorAgentClient";
+import { useSessionStore, type ToolCallView } from "@app/state/sessionStore";
 import {
   isToolCallUndone,
   normalizeReviewPath,
   useFileReviewStore,
-} from "@app/ui-state/file-review-store";
+} from "@app/state/fileReviewStore";
 import { extractInlineDiffEntries, type InlineDiffEntry } from "../controller/streamingDiff";
 
 export interface InlineDiffCardProps {

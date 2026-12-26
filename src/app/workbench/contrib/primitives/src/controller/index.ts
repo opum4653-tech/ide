@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 export { Button } from "../components/Button";
-import type { SlotMap } from "@app/ui-slots";
-declare module "@app/ui-slots" {
+import type { SlotMap } from "@app/slots";
+declare module "@app/slots" {
   interface SlotMap {
 
     "notifications": { kind: "list"; scope: "root" };

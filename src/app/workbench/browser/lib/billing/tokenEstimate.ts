@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { countTokens } from "@app/base";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 
 export function estimateTextTokens(text: string): number {
   return countTokens(text);

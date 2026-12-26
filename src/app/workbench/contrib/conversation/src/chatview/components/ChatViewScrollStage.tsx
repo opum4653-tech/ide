@@ -4,14 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ReactNode, RefCallback } from "react";
-import { useT } from "@app/ui-locale/client";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import { useT } from "@app/locale/client";
+import type { ChatMessage } from "@app/state/sessionStore";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
 import { ConversationBody } from "../../components/conversationSlots";
 import { ConversationViewOutlet } from "../../components/conversationView";
 import { FileChangesPanel } from "../../components/FileChangesPanel";
-import { TeamStatusView } from "@app/ui-workbench";
-import { SubagentPanel } from "@app/ui-collaboration";
+import { TeamStatusView } from "@app/workbench";
+import { SubagentPanel } from "@app/collaboration";
 import { TurnMinimap } from "./TurnMinimap";
 
 type SubagentPanelProps = {

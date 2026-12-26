@@ -5,8 +5,8 @@
 
 import { useState } from "react";
 import { localize } from "@app/nls";
-import { PracticeCases, SceneTabs } from "@app/ui-home";
-import type { HomeModeId } from "@app/ui-shared";
+import { PracticeCases, SceneTabs } from "@app/home";
+import type { HomeModeId } from "@app/shared";
 import {
   LIBRARY_SECTION_IDS,
   defineLibrarySection,

@@ -9,8 +9,8 @@ import {
   validateAppPluginManifest,
   type AppPluginManifest,
   type SerializedSlotTrack,
-} from "@app/plugin-host/plugin-manifest";
-import type { UiPlugin } from "@app/ui-slots";
+} from "@app/pluginHost/pluginManifest";
+import type { UiPlugin } from "@app/slots";
 
 export interface BuiltinUiPluginSlotTrack {
 

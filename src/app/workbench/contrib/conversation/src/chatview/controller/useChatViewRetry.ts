@@ -5,9 +5,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
-import type { ChatMessage } from "@app/ui-state/session-store";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { rewindExecute, rewindPoints } from "@app/ui-contract/pi-client";
+import type { ChatMessage } from "@app/state/sessionStore";
+import { useSessionStore } from "@app/state/sessionStore";
+import { rewindExecute, rewindPoints } from "@app/contract/ninsorAgentClient";
 
 export type UseChatViewRetryParams = {
   sessionId: string | null | undefined;

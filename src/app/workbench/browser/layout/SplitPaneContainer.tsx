@@ -16,8 +16,8 @@ import {
 import { createPortal } from "react-dom";
 import { SplitView } from "monaco-editor/esm/vs/base/browser/ui/splitview/splitview";
 import { Event as MonacoEvent } from "monaco-editor/esm/vs/base/common/event";
-import { ChatView } from "@app/ui-conversation";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { ChatView } from "@app/conversation";
+import { useSessionStore } from "@app/state/sessionStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TruncationBanner } from "@/components/TruncationBanner";
@@ -40,7 +40,7 @@ import {
 } from "./splitPaneController";
 
 const HomePage = lazy(() =>
-  import("@app/ui-settings").then((m) => ({ default: m.HomePage })),
+  import("@app/settings").then((m) => ({ default: m.HomePage })),
 );
 
 function ConversationSurface(props: React.ComponentProps<typeof ChatView>) {
@@ -208,6 +208,11 @@ function SplitLeafView({
               <HomeSurface
                 draftKey={leaf.draftKey}
                 onSend={(text) => runtime.handleSendNewForPane(leaf.paneId, text)}
+                onSendContent={(content) => {
+                  const textPart = content.find((part) => part.type === "text");
+                  return runtime.handleSendNewForPane(leaf.paneId, textPart?.text ?? "", content);
+                }}
+                onToast={runtime.showToast}
                 streaming={false}
                 apiReady={runtime.apiReady}
                 onOpenSettings={() => runtime.openSettings()}

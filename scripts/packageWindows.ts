@@ -29,6 +29,30 @@ interface RootPackageJson {
   overrides?: Record<string, unknown>;
 }
 
+interface ProductManifest {
+  nameShort: string;
+  nameLong: string;
+  applicationName: string;
+  appId: string;
+  urlProtocol: string;
+  version: string;
+}
+
+function readProductManifest(): ProductManifest {
+  const productPath = join(repoRoot, "product.json");
+  return JSON.parse(readFileSync(productPath, "utf8")) as ProductManifest;
+}
+
+function stageCliShims(product: ProductManifest): void {
+  const binDir = join(stageDir, "bin");
+  mkdirSync(binDir, { recursive: true });
+  const exeName = `${product.nameShort}.exe`;
+  const cmdShim = `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\n"%~dp0..\\${exeName}" %*\r\nendlocal\r\n`;
+  writeFileSync(join(binDir, `${product.applicationName}.cmd`), cmdShim, "utf8");
+  const shShim = `#!/usr/bin/env sh\nBIN_DIR="$(cd "$(dirname "$0")" && pwd)"\nunset ELECTRON_RUN_AS_NODE\nexec "$BIN_DIR/../${exeName}" "$@"\n`;
+  writeFileSync(join(binDir, product.applicationName), shShim, "utf8");
+}
+
 function log(msg: string): void {
   console.log(`[packageWindows] ${msg}`);
 }
@@ -66,9 +90,11 @@ function copyNativeBinaries(srcRoot: string, dstRoot: string, relPkg: string): v
   walk(srcPkg, dstPkg);
 }
 
-function verifyRuntimePayload(pkg: RootPackageJson): void {
+function verifyRuntimePayload(pkg: RootPackageJson, exeFileName: string, appBinName: string): void {
   const requiredFiles = [
-    join(stageDir, "Ninsor.exe"),
+    join(stageDir, exeFileName),
+    join(stageDir, "bin", `${appBinName}.cmd`),
+    join(stageDir, "bin", appBinName),
     join(appDir, "package.json"),
     join(appDir, "dist", "main", "bootstrap.js"),
     join(appDir, "dist", "main", "index.js"),
@@ -229,7 +255,9 @@ async function main(): Promise<void> {
   }
 
   const rootPkg = JSON.parse(readFileSync(pkgPath, "utf8")) as RootPackageJson;
+  const productManifest = readProductManifest();
   const version = rootPkg.version;
+  const exeFileName = `${productManifest.nameShort}.exe`;
 
   log(`Staging flat VS Code-style payload for Ninsor ${version}...`);
   rmSync(stageDir, { recursive: true, force: true });
@@ -242,29 +270,29 @@ async function main(): Promise<void> {
     rmSync(defaultAppAsar, { force: true });
   }
   const electronExe = join(stageDir, "electron.exe");
-  const targetExe = join(stageDir, "Ninsor.exe");
+  const targetExe = join(stageDir, exeFileName);
   if (existsSync(electronExe)) {
     renameSync(electronExe, targetExe);
   }
+  stageCliShims(productManifest);
 
   // Embed Ninsor icon & Windows version metadata directly onto Ninsor.exe (matching VS Code).
   const iconPath = join(repoRoot, "build", "icon.ico");
   if (existsSync(targetExe) && existsSync(iconPath)) {
     try {
-      const rceditMod = await import("rcedit");
-      const rceditFn = rceditMod.rcedit ?? rceditMod.default;
+      const { rcedit: rceditFn } = await import("rcedit");
       await rceditFn(targetExe, {
         icon: iconPath,
         "version-string": {
-          CompanyName: "Ninsor contributors",
-          FileDescription: "Ninsor",
-          ProductName: "Ninsor",
-          OriginalFilename: "Ninsor.exe",
+          CompanyName: `${productManifest.nameShort} contributors`,
+          FileDescription: productManifest.nameLong,
+          ProductName: productManifest.nameLong,
+          OriginalFilename: exeFileName,
         },
         "file-version": version,
         "product-version": version,
       });
-      log("Embedded Ninsor icon and version metadata into Ninsor.exe");
+      log(`Embedded icon and version metadata into ${exeFileName}`);
     } catch (err) {
       log(`Warning: rcedit failed (${err instanceof Error ? err.message : String(err)})`);
     }
@@ -326,7 +354,7 @@ async function main(): Promise<void> {
   }
 
   // 6. Verify payload integrity, prune non-runtime junk, then pack node_modules like VS Code.
-  verifyRuntimePayload(rootPkg);
+  verifyRuntimePayload(rootPkg, exeFileName, productManifest.applicationName);
   const pruned = pruneNodeModules(appDir);
   log(`Pruned ${pruned} non-runtime files/dirs from resources/app/node_modules`);
   await packNodeModulesAsar(appDir);
@@ -343,12 +371,26 @@ async function main(): Promise<void> {
   }
   const issPath = join(repoRoot, "build", "win", "setup.iss");
   log(`Compiling Inno Setup installer via ${iscc}...`);
-  execFileSync(iscc, [`/DAppVersion=${version}`, issPath], {
-    cwd: repoRoot,
-    stdio: "inherit",
-  });
+  execFileSync(
+    iscc,
+    [
+      `/DAppVersion=${version}`,
+      `/DNameShort=${productManifest.nameShort}`,
+      `/DNameLong=${productManifest.nameLong}`,
+      `/DApplicationName=${productManifest.applicationName}`,
+      `/DExeBasename=${productManifest.nameShort}`,
+      `/DAppUserId=${productManifest.appId}`,
+      `/DUrlProtocol=${productManifest.urlProtocol}`,
+      `/DRegValueName=${productManifest.nameShort}`,
+      issPath,
+    ],
+    {
+      cwd: repoRoot,
+      stdio: "inherit",
+    },
+  );
 
-  const installerPath = join(outDir, `Ninsor-${version}-setup.exe`);
+  const installerPath = join(outDir, `${productManifest.nameShort}-${version}-setup.exe`);
   if (!existsSync(installerPath)) {
     throw new Error(`Expected installer not found: ${installerPath}`);
   }

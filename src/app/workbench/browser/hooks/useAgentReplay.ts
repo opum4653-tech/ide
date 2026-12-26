@@ -10,18 +10,18 @@ import {
   agentSessionMessages,
   attachEventLogSurface,
   detachEventLogSurface,
-  dispatchPiEvent,
+  dispatchNinsorEvent,
   eventLogReplay,
   multiSurfaceSessionAcquire,
   multiSurfaceSessionRelease,
   restoreDocument,
   sessionEntriesToChatMessages,
-  subscribePiEvents,
-  type PiEventDelivery,
+  subscribeNinsorEvents,
+  type NinsorAgentEventDelivery,
   type SurfaceEventLogReplayResponse,
-} from "@app/ui-contract/pi-client";
-import { createPiEventReplayCoordinator, detectReplayCoverageGap } from "@/lib/agent/piEventReplay";
-import { useSessionStore } from "@app/ui-state/session-store";
+} from "@app/contract/ninsorAgentClient";
+import { createNinsorEventReplayCoordinator, detectReplayCoverageGap } from "@/lib/agent/ninsorAgentEventReplay";
+import { useSessionStore } from "@app/state/sessionStore";
 import type { TruncationInfo } from "@/components/TruncationBanner";
 
 export function useAgentReplay(appLogger: { warn: (msg: string, meta?: Record<string, unknown>) => void }) {
@@ -49,8 +49,8 @@ export function useAgentReplay(appLogger: { warn: (msg: string, meta?: Record<st
   const multiSurfaceSessionRef = useRef<string | undefined>(undefined);
   const eventLogCursorRef = useRef<string | undefined>(undefined);
   const replaySurfaceRef = useRef<string | undefined>(undefined);
-  const piUnlistenRef = useRef<(() => void) | null>(null);
-  const piReplayRef = useRef(createPiEventReplayCoordinator());
+  const ninsorAgentUnlistenRef = useRef<(() => void) | null>(null);
+  const ninsorAgentReplayRef = useRef(createNinsorEventReplayCoordinator());
 
   const replayEvents = useCallback(async (surfaceId = multiSurfaceIdRef.current, sinceEventId = eventLogCursorRef.current) => {
     const sessionId = useSessionStore.getState().sessionId;
@@ -135,17 +135,17 @@ export function useAgentReplay(appLogger: { warn: (msg: string, meta?: Record<st
     };
   }, [activeSessionId, replayEvents]);
 
-  const gateLivePiEvent = useCallback((delivery: PiEventDelivery): boolean => {
-    return piReplayRef.current.acceptLive(delivery.payload, delivery.dispatch);
+  const gateLiveNinsorEvent = useCallback((delivery: NinsorAgentEventDelivery): boolean => {
+    return ninsorAgentReplayRef.current.acceptLive(delivery.payload, delivery.dispatch);
   }, []);
 
-  const replayMissedPiEvents = useCallback(async (handlers: Parameters<typeof subscribePiEvents>[0]): Promise<void> => {
+  const replayMissedNinsorEvents = useCallback(async (handlers: Parameters<typeof subscribeNinsorEvents>[0]): Promise<void> => {
     const sessionId = useSessionStore.getState().sessionId;
     if (!sessionId || sessionId.startsWith("__pending_")) {
-      piReplayRef.current.finish([]);
+      ninsorAgentReplayRef.current.finish([]);
       return;
     }
-    const fromSequence = piReplayRef.current.cursor();
+    const fromSequence = ninsorAgentReplayRef.current.cursor();
     try {
       const result = await agentEventLogReplay(sessionId, fromSequence, 2000);
       const gap = detectReplayCoverageGap(fromSequence, result.entries, result.cursor);
@@ -162,7 +162,7 @@ export function useAgentReplay(appLogger: { warn: (msg: string, meta?: Record<st
           const { messages: history } = sessionEntriesToChatMessages(entries);
           useSessionStore.getState().loadHistoryMessages(
             sessionId,
-            history as unknown as import("@app/ui-state/session-store").ChatMessage[],
+            history as unknown as import("@app/state/sessionStore").ChatMessage[],
           );
         } catch (historyError) {
           appLogger.warn("pi.replay.gap.history-failed", {
@@ -177,15 +177,15 @@ export function useAgentReplay(appLogger: { warn: (msg: string, meta?: Record<st
         .map((entry) => ({
           sequence: entry.sequence,
           dispatch: () =>
-            dispatchPiEvent(
+            dispatchNinsorEvent(
               handlers,
               entry.type.slice("renderer/".length),
               entry.payload,
             ),
         }));
-      piReplayRef.current.finish(replayed);
+      ninsorAgentReplayRef.current.finish(replayed);
     } catch (error) {
-      piReplayRef.current.fail();
+      ninsorAgentReplayRef.current.fail();
       appLogger.warn("pi.replay.failed", {
         msg: "pi.replay.failed",
         sessionId,
@@ -197,15 +197,15 @@ export function useAgentReplay(appLogger: { warn: (msg: string, meta?: Record<st
 
   return {
     activeSessionId,
-    piUnlistenRef,
-    piReplayRef,
+    ninsorAgentUnlistenRef,
+    ninsorAgentReplayRef,
     replayEvents,
     advanceSince,
     reconnect,
     truncations,
     dismissTruncation,
     restoreTruncation,
-    gateLivePiEvent,
-    replayMissedPiEvents,
+    gateLiveNinsorEvent,
+    replayMissedNinsorEvents,
   };
 }

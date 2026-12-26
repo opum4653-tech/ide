@@ -14,7 +14,7 @@ NinIDE follows a strict multi-process Electron + VS Code-inspired layered archit
 3. **Runtime & Shared Packages (`packages/`)**:
    - Modular TypeScript workspace packages (`@app/*`) shared across Main, Agent Host, and Renderer.
 4. **Renderer & VS Code-Aligned UI (`src/app/{base,platform,editor,workbench}/`)**:
-   - React + TypeScript workbench layered into `base/`, `platform/`, `editor/`, `workbench/browser/` shell + hooks + stores + token styles, and `workbench/contrib/` UI packages (`@app/ui-*`).
+   - React + TypeScript workbench layered into `base/`, `platform/`, `editor/`, `workbench/browser/` shell + hooks + stores + token styles, and `workbench/contrib/` UI modules (`@app/*`).
    - **Strict UI & Chat Card Rules (`docs/uiRules.md` & `docs/chatAndAgentSystem.md`):** ALL Chat Page cards, Sub-Agent cards, Browser controls, borders, radii, scrollbars, dialogs, and theme tokens MUST strictly obey [`docs/uiRules.md`](./uiRules.md) and [`docs/chatAndAgentSystem.md`](./chatAndAgentSystem.md) (`UnifiedChatCard` + `globals.css` tokens only — zero ad-hoc card wrappers, custom borders, or separate visual designs).
 
 ---
@@ -84,7 +84,7 @@ src/app/
 └── workbench/
     ├── common/      # Shared theme contract
     ├── services/    # Theme services (`themes/`)
-    ├── contrib/     # 35 modular UI domain packages (`@app/ui-*`), each structured as `src/{controller,components,styles,types}/`
+    ├── contrib/     # 32 modular UI domain folders (`@app/*`), each structured as `src/{controller,components,styles,types}/`
     │   ├── conversation/  # ChatView, Composer, UnifiedChatCard, InlineDiffCard, TurnMinimap
     │   ├── workbench/     # Organized into `src/components/{browser,preview,pickers,workspace}/`
     │   ├── dialogs/       # ConfirmDialog, FolderTrustDialog, ModalShell (@radix-ui/react-dialog)
@@ -130,16 +130,14 @@ src/app/
 
 ---
 
-## 4. Strict Brand-Agnostic Naming & Centralized Product Identity Rule (MANDATORY)
+## 4. Strict Plain, Hyphen-Free & Brand-Agnostic Naming Rule (MANDATORY)
 
-Following Microsoft VS Code's source architecture:
+Following Microsoft VS Code's source architecture (`src/vs/`):
 
-1. **Responsibility-Based Names Only (No Brand Names in Files, Folders, or Packages):**
-   - Every **new** file name, folder name, package name, and internal symbol MUST reflect its engineering responsibility (`agent/`, `brain/`, `sandbox/`, `workbench/`, `storage/`, `paths.ts`, `terminal.ts`, `settings.ts`) — **NEVER** embed a product/brand name (e.g. `ninide`, `NinIDE`, or any future brand) in file names, folder names, or package names.
+1. **Zero Hyphens, Underscores, Digits, or Brand Names in Folders, Files & Aliases (STRICT):**
+   - **NEVER** use hyphens (`-`), underscores (`_`), numbers (`0-9`), extra dots (`.`), or product/brand names inside **ANY** folder name, file name, or `@app/*` TypeScript path alias (`build/tsconfigPackageBase.json`). Always use plain VS Code camelCase reflecting engineering responsibility (`agent/`, `brain/`, `files/`, `filesTree/`, `fileUtils.ts`, `settings.ts`, `@app/platform/files/fileUtils`). Only standard tooling extensions (`package.json`, `.test.ts`, `.test.tsx`, `.d.ts`, `.module.css`) are exempt from the single-dot rule.
 2. **Single Source of Truth for Brand Metadata (`product.json`):**
    - All brand identity values (`nameShort`, `nameLong`, `applicationName`, `dataFolderName`, `win32MutexName`, icons, protocols, and UI display branding) MUST live exclusively in the centralized product manifest ([`product.json`](../product.json) / central product service) and be rendered/resolved from there — never hardcoded across individual source files or documentation filenames.
-3. **Legacy Paths Policy:**
-   - Pre-existing legacy directories/packages (such as `src/app/` and `@app/*`) are preserved as-is to avoid disruptive mass renames; only minimal, surgical updates are permitted on existing structures, while **all new files, folders, and packages** must strictly obey this brand-agnostic naming rule.
 
 ---
 

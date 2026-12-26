@@ -6,10 +6,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import WebSocket, { WebSocketServer } from "ws";
-import { createRpcId, parseRpcMessage, rpcError, rpcValue, type ClientRequest, type ClientResponse } from "@app/plugin-host";
-import { attachRemoteRelayWebSocket } from "@app/collaboration-network";
+import { createRpcId, parseRpcMessage, rpcError, rpcValue, type ClientRequest, type ClientResponse } from "@app/pluginHost";
+import { attachRemoteRelayWebSocket } from "@app/collaborationNetwork";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
-import { cleanupSessionScratchDir } from "../../../../../packages/agents/tools/src/fs/workspace/scratchWorkspace";
+import { cleanupSessionScratchDir } from "../../../platform/agent/node/tools/fs/workspace/scratchWorkspace";
 import { harnessRpcIdentity } from "./harnessRpcStore";
 import { HarnessRpcLedger } from "./harnessRecovery";
 import { HarnessStreamHub } from "./harnessStreams";

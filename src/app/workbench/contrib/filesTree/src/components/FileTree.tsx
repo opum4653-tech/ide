@@ -16,7 +16,7 @@ import {
   type TreeNode,
   type TreeNodeId,
 } from "../lib/treeUtils";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { FileTreeRow } from "./FileTreeRow";
 import styles from "../styles/FileTree.module.css";
 

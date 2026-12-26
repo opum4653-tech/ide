@@ -14,4 +14,4 @@ export {
   type ClientModuleFactory,
   type ClientModuleRecord,
   type ClientModuleSystemOptions,
-} from "@app/renderer-host";
+} from "@app/rendererHost";

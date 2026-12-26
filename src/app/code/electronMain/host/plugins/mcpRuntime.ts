@@ -7,9 +7,9 @@ import { openExternalUrlViaBridge } from "../../agentSlot/workerBridge";
 
 import { authorizeMcpServer } from "../../mcp/mcpAuthorization";
 import { projectMcpCapabilityGovernance } from "../../mcp/mcpCapabilityGovernance";
-import * as piResources from "../pi/piResources";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import * as ninsorAgentResources from "../ninsorAgent/ninsorAgentResources";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 export async function reloadMcp(state: AgentHostState): Promise<void> {
   const service = state.context?.get("mcpClient") as { reload?: () => Promise<void> } | undefined;
@@ -21,11 +21,11 @@ export async function runMcpAuthorization(
   serverName: string,
   signal?: AbortSignal,
 ): Promise<{ status: "authenticated" } | { status: "setup_required" | "cancelled" | "failed"; error: string }> {
-  const config = await piResources.mcpConfigRead(state.cwd);
+  const config = await ninsorAgentResources.mcpConfigRead(state.cwd);
   const server = config.mcpServers?.[serverName];
   if (!server) return { status: "failed", error: `MCP server not found: ${serverName}` };
-  if (await piResources.mcpAuthCredential(serverName, state.cwd)) {
-    await piResources.mcpAuthMark(serverName, "authenticated");
+  if (await ninsorAgentResources.mcpAuthCredential(serverName, state.cwd)) {
+    await ninsorAgentResources.mcpAuthMark(serverName, "authenticated");
     await reloadMcp(state);
     return { status: "authenticated" };
   }
@@ -36,10 +36,10 @@ export async function runMcpAuthorization(
     signal,
   });
   if (result.status !== "authenticated") {
-    await piResources.mcpAuthMark(serverName, result.status === "cancelled" ? "pending" : "failed", result.error);
+    await ninsorAgentResources.mcpAuthMark(serverName, result.status === "cancelled" ? "pending" : "failed", result.error);
     return { status: result.status, error: result.error };
   }
-  await piResources.mcpAuthStoreCredential(serverName, result);
+  await ninsorAgentResources.mcpAuthStoreCredential(serverName, result);
   await reloadMcp(state);
   return { status: "authenticated" };
 }

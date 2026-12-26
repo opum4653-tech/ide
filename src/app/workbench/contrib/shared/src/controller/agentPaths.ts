@@ -25,9 +25,9 @@ export interface AgentPathsSnapshot {
   plugins: string;
   fromEnv: boolean;
 
-  piAgentDir?: string;
+  ninsorAgentAgentDir?: string;
    
-  piAgentDirPinnedByUs?: boolean;
+  ninsorAgentAgentDirPinnedByUs?: boolean;
 }
 
 function joinDisplay(base: string, ...segments: string[]): string {
@@ -93,8 +93,8 @@ export async function resolveAgentPathsSnapshot(): Promise<AgentPathsSnapshot | 
         agentsDisplay: "",
         fromEnv: false,
 
-        piAgentDir: "",
-        piAgentDirPinnedByUs: false,
+        ninsorAgentAgentDir: "",
+        ninsorAgentAgentDirPinnedByUs: false,
       };
       return cachedSnapshot;
     } catch {

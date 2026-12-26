@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { product } from "@app/product";
-import { resetAgentRuntimeConfigCacheForTest } from "../../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { resetAgentRuntimeConfigCacheForTest } from "../../../../../platform/agent/node/host/core/agentRuntimeConfig";
 import { resetExecutionScopeCacheForTest } from "../../core/executionScope";
 import { loadDeclarativeHooks, runDeclarativeHooks } from "../declarativeHooks";
 

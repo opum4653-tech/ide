@@ -8,7 +8,7 @@ import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { lstat, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { LRUCache } from "lru-cache";
-import { isUnsafePathSyntax, isWithinRoot, resolveRealPath } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
+import { isUnsafePathSyntax, isWithinRoot, resolveRealPath } from "../../../../platform/agent/node/tools/fs/workspace/paths";
 
 export interface CanonicalRootIdentity {
   /** Verified canonical filesystem path for confinement and OS I/O (never a hash). */

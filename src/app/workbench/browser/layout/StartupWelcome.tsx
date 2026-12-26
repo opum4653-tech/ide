@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import { Button } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { Button } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 import { localize } from "@app/nls";
 import { product } from "@app/product";
 import { StartupBrandHeader } from "./StartupBrandHeader";

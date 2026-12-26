@@ -9,7 +9,7 @@ import { promises as fs } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { piHome } from "../../../../../packages/agents/main/src/core/hostPaths";
+import { ninsorAgentHome } from "../../../platform/agent/node/host/core/hostPaths";
 import { wrapIpcHandler } from "./wrap";
 import { optionalString, recordValue, requiredString } from "./validation";
 
@@ -46,7 +46,7 @@ function sanitizeId(raw: string): string {
 }
 
 function checkpointsDir(sessionId: string): string {
-  return join(piHome(), "checkpoints", sanitizeId(sessionId));
+  return join(ninsorAgentHome(), "checkpoints", sanitizeId(sessionId));
 }
 
 async function runGitSafe(cwd: string, args: string[]): Promise<string | null> {

@@ -6,7 +6,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { BuddyCapability } from "@app/collaboration-protocol";
+import type { BuddyCapability } from "@app/collaborationProtocol";
 
 export interface McpServerAdapterOptions {
   serverName: string;

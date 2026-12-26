@@ -8,7 +8,7 @@ import {
   getAgentClient,
   getElectronBridgeStatus,
   isElectronBridgeUnavailable,
-} from "@app/platform/electron-api";
+} from "@app/platform/electronApi";
 
 interface BridgeHealthState {
   available: boolean;

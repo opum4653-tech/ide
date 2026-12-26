@@ -125,7 +125,7 @@ export interface AgentBridgeApi {
   pluginSnapshot(): Promise<unknown>;
   pluginReadiness(): Promise<unknown>;
   deepSeekCordisSnapshot(): Promise<unknown>;
-  deepSeekPiDescribe(): Promise<unknown>;
+  deepSeekNinsorDescribe(): Promise<unknown>;
   listPresets(cwd?: string): Promise<unknown>;
   currentPreset(): Promise<unknown>;
   selectPreset(id: string): Promise<unknown>;
@@ -149,7 +149,7 @@ export interface AgentBridgeApi {
   resetPluginState(id: string): Promise<unknown>;
   profilePackages(): Promise<unknown>;
   installProfilePackage(source: string): Promise<unknown>;
-  installDefaultPiPackages(options?: { force?: boolean }): Promise<unknown>;
+  installDefaultNinsorPackages(options?: { force?: boolean }): Promise<unknown>;
   removeProfilePackage(name: string): Promise<unknown>;
   rendererPluginEntries(): Promise<unknown>;
   brainGoalStatus?(threadId?: string): Promise<BrainGoalView | null>;
@@ -171,5 +171,5 @@ export interface AgentBridgeApi {
   onEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
   onAgentEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
   onPluginEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
-  onPiTelemetryEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
+  onNinsorTelemetryEvent(handler: (event: unknown) => void): AgentBridgeUnlisten;
 }

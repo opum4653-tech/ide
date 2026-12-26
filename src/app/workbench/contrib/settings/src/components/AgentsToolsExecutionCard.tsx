@@ -15,14 +15,14 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from "@app/ui-primitives";
+} from "@app/primitives";
 import type {
   AgentAllowlists,
   AgentRunMode,
   AgentRuntimeConfig,
   AgentRuntimeConfigPatch,
   ReadAccessScope,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { SettingsToggleRow as ToggleRow } from "./SettingsToggleRow";
 
 interface AgentsToolsExecutionCardProps {

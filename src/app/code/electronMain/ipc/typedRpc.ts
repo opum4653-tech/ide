@@ -7,11 +7,12 @@ import { clipboard, dialog } from "electron";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { product } from "@app/product";
-import { validateRpcRequestPayload, type ClientRequest } from "@app/plugin-host";
+import { validateRpcRequestPayload, type ClientRequest } from "@app/pluginHost";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 import { remoteRequestFromHarnessRequest } from "../harness/harnessRemoteRequest";
 import { describeTypertCatalog } from "../host/presets/typertCatalog";
 import { paginateHistoryEntries as paginateHistory } from "../host/sessions/pagination";
+import { captureMediaParts } from "../session/mediaLibrary";
 import {
 	addSkill,
 	forkSession,
@@ -23,7 +24,7 @@ import {
 	removeSkill,
 	searchSessions,
 	toggleSkill,
-} from "../host/pi/piResources";
+} from "../host/ninsorAgent/ninsorAgentResources";
 import { agentHost, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import {
 	dispatchCapabilityCollaboration,
@@ -53,7 +54,7 @@ function rpcPayload(value: unknown): RecordValue {
 }
 
 async function harnessDirectoryListing(requestedPath?: string): Promise<{ path: string; home: string; crumbs: Array<{ name: string; path: string; hidden: false }>; entries: Array<{ name: string; path: string; hidden: boolean }>; truncated: boolean }> {
-	const { shellFsHandlers } = await import("@app/fs-fs-local");
+	const { shellFsHandlers } = await import("@app/fsFsLocal");
 	const home = homedir();
 	const path = requestedPath === undefined ? home : absolutePath(requestedPath, "path");
 	const rows = await shellFsHandlers.listDir(path, home, 2001);
@@ -86,13 +87,13 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		case "host.listDirectory":
 			return harnessDirectoryListing(typeof payload.path === "string" ? payload.path : undefined);
 		case "host.createDirectory": {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const name = requiredString(payload.name, "name");
 			if (name === "." || name === ".." || /[\\/]/.test(name)) throw new Error("name must be a single path segment");
 			return { path: await shellFsHandlers.makeDirectory(name, absolutePath(payload.path, "path")) };
 		}
 		case "host.openPath": {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			await shellFsHandlers.openPath(requiredString(payload.path, "path"), homedir());
 			return { opened: true };
 		}
@@ -111,7 +112,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			await agentHost.waitUntilReady();
 			return agentHost.deepSeekCordisSnapshot();
 		case "deepseek-pi.describe":
-			return agentHost.deepSeekPiBridgeDescription();
+			return agentHost.deepSeekNinsorBridgeDescription();
 		case "deepseek-cordis.invoke":
 			return agentHost.invokeDeepSeekCordis({
 				service: requiredString(payload.service, "service"),
@@ -180,9 +181,9 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			});
 		}
 		case "agent.extensions-reload":
-			return agentHost.reloadPiExtensions();
+			return agentHost.reloadNinsorExtensions();
 		case "pi.extensions.reload":
-			return { extensions: await agentHost.reloadPiExtensions() };
+			return { extensions: await agentHost.reloadNinsorExtensions() };
 		case "session.history": {
 			const sessionId = requiredString(payload.sessionId, "sessionId");
 			const beforeSeq = typeof payload.beforeSeq === "number" ? payload.beforeSeq : undefined;
@@ -237,6 +238,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			const content = Array.isArray(payload.content)
 				? payload.content as Array<{ type: "text" | "image"; text?: string; mediaType?: string; data?: string; name?: string }>
 				: [{ type: "text" as const, text: requiredString(payload.text, "text") }];
+			void captureMediaParts(content, "upload", sessionId);
 			const result = await agentHost.promptContent(
 				content.map((part) => part.type === "text"
 					? { type: "text", text: requiredString(part.text, "content.text") }
@@ -338,7 +340,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 		}
 		case "capability.teams": {
 			const action = enumValue(payload.action, "action", ["create", "status", "delete"] as const);
-			const { teamToolsHandlers } = await import("@app/team-team");
+			const { teamToolsHandlers } = await import("@app/teamTeam");
 			if (action === "create") return teamToolsHandlers.create(requiredString(payload.goal, "goal"), payload.size === undefined ? "small" : enumValue(payload.size, "size", ["small", "medium", "large"] as const));
 			const id = requiredString(payload.id, "id");
 			return action === "status" ? teamToolsHandlers.status(id) : teamToolsHandlers.delete(id);

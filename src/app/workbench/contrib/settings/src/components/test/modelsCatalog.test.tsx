@@ -20,7 +20,7 @@ const benchmarkMock = vi.fn(async (providerId: string, modelId?: string) => ({
   checkedAt: new Date().toISOString(),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   providersToggleModel: (providerId: string, modelId: string, enabled: boolean) =>
     toggleMock(providerId, modelId, enabled),
   providersBenchmark: (providerId: string, modelId?: string) =>

@@ -6,7 +6,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { wrapIpcHandler } from "./wrap";
 import { optionalCwd, recordValue, requiredString } from "./validation";
-import { listManagedWorktrees, pruneWorktreesByPolicy, removeWorktreeAtPath } from "../../../../../packages/agents/tools/src/git/branch/worktrees";
+import { listManagedWorktrees, pruneWorktreesByPolicy, removeWorktreeAtPath } from "../../../platform/agent/node/tools/git/branch/worktrees";
 
 function isWithinRoot(root: string | null, cwd: string): boolean {
   if (!root) return false;

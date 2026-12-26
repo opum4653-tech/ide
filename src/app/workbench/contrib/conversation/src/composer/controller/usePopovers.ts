@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { useAgentRuntimeConfig, type AppWorkspaceHit } from "@app/ui-contract/pi-client";
+import { useAgentRuntimeConfig, type AppWorkspaceHit } from "@app/contract/ninsorAgentClient";
 
 type WorkspaceHit = AppWorkspaceHit;
 

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { forwardRef, useImperativeHandle } from "react";
-import { TourModal, useTourController } from "@app/ui-onboarding";
+import { TourModal, useTourController } from "@app/onboarding";
 
 export interface TourModalHostHandle {
    

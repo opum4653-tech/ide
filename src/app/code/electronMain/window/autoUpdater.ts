@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { app, BrowserWindow, ipcMain, shell } from "electron";
-import { createMainLogger, type MainLogger } from "@app/logging-main";
+import { createMainLogger, type MainLogger } from "@app/loggingMain";
 
 export interface AutoUpdaterOptions {
   autoDownload?: boolean;

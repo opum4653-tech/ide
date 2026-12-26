@@ -16,7 +16,7 @@ export { ResourceCatalogPanel } from "../components/ResourceCatalogPanel";
 export { CustomizePage } from "../components/CustomizePage";
 export type { CustomizePageProps, CustomizeTab } from "../components/CustomizePage";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "placeholder.discover": { kind: "single"; scope: "root" };

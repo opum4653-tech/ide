@@ -161,8 +161,8 @@ export function applyAnthropicCacheControl(payload: unknown, hints?: ProviderReq
   return p;
 }
 
-export function registerPromptCacheControl(pi: ExtensionAPI): void {
-  pi.on("before_provider_request", (event, ctx) => {
+export function registerPromptCacheControl(ninsorAgent: ExtensionAPI): void {
+  ninsorAgent.on("before_provider_request", (event, ctx) => {
     const raw = (event as { payload?: unknown }).payload;
     if (!raw) return undefined;
     const model = ctx?.model as { api?: unknown; baseUrl?: unknown; compat?: unknown } | undefined;

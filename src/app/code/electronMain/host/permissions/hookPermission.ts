@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { resolvePermissionAction } from "@app/auth-permission";
+import { resolvePermissionAction } from "@app/authPermission";
 import { agentPermissionBridge } from "../bridges/agentPermissionBridge";
 import {
   evaluateExecutionScope,
@@ -11,16 +11,16 @@ import {
   extractTargetPathsFromToolRequest,
   getSessionExecutionScope,
 } from "../core/executionScope";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy } from "../../../../../../packages/agents/main/src/core/agentRuntimePolicy";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../../../../platform/agent/node/host/core/agentRuntimePolicy";
 import { isProtectedDataPath } from "@app/storage";
-import { isToolReadonly } from "../../../../../../packages/agents/tools/src/common/toolSafety";
+import { isToolReadonly } from "../../../../platform/agent/node/tools/common/toolSafety";
 import { clearBackgroundWaitingApproval, markBackgroundWaitingApproval } from "../sessions/backgroundRegistry";
 type HookPermissionDecision = any;
 type HookPermissionRequest = any;
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
 
 function modeGate(
   mode: string | undefined,

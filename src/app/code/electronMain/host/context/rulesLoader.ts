@@ -11,7 +11,7 @@ import { minimatch } from "minimatch";
 import { parseFrontmatter, stripFrontmatter } from "@earendil-works/pi-coding-agent";
 import { product } from "@app/product";
 import { rulesDir as getGlobalRulesDir } from "@app/storage";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
 
 export interface ScopedRuleDoc {
   source: string;
@@ -147,7 +147,7 @@ export async function loadWorkspaceRules(
     await appendRulesFromDirectory(nestedDir, includeThirdParty, seenFiles, candidates);
   }
   const globalRules = getGlobalRulesDir();
-  const { listMarketplaceRuleDirs } = await import("../piResources/marketplacePlugins");
+  const { listMarketplaceRuleDirs } = await import("../ninsorAgentResources/marketplacePlugins");
   const pluginRuleDirs = await listMarketplaceRuleDirs(baseCwd).catch(() => []);
   for (const ruleRoot of [globalRules, ...pluginRuleDirs]) {
     if (existsSync(ruleRoot)) {

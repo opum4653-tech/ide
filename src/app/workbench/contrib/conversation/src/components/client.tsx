@@ -3,11 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { ChatView } from "./ChatView";
 import { ConversationContentView, ConversationResultView } from "./conversationView";
 
-const REGISTRANT = "@app/ui-conversation";
+const REGISTRANT = "@app/conversation";
 
 export function apply(ctx: UiRuntimeContext): () => void {
   const disposers = [

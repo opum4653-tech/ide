@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { invoke, save } from "@app/platform/electron-api";
-import { isBrainArtifactPath, readBrainArtifact } from "@app/ui-contract/pi-client";
-import { detectPath } from "@app/ui-markdown/components";
-import type { MarkdownConfig, PathType } from "@app/ui-markdown/components/types";
+import { invoke, save } from "@app/platform/electronApi";
+import { isBrainArtifactPath, readBrainArtifact } from "@app/contract/ninsorAgentClient";
+import { detectPath } from "@app/markdown/components";
+import type { MarkdownConfig, PathType } from "@app/markdown/components/types";
 
 export type MarkdownHostOptions = {
   cwd?: string;

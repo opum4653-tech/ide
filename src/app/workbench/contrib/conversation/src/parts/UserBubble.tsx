@@ -10,10 +10,11 @@ import Clock3 from "lucide-react/dist/esm/icons/clock-3";
 import Undo2 from "lucide-react/dist/esm/icons/undo-2";
 import Square from "lucide-react/dist/esm/icons/square";
 import { Composer, type ComposerProps } from "../components/Composer";
-import { FilePreview } from "@app/ui-workbench";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import { FilePreview } from "@app/workbench";
+import type { ChatMessage } from "@app/state/sessionStore";
 import { formatRelativeTime } from "@/lib/ui/duration";
 import { CopyIconButton } from "./CopyIconButton";
+import { isImageAttachment, MessageImageGallery } from "./ImageAttachmentCard";
 
 function toPreviewDataUrl(mediaType: string, data: string): string {
   if (data.startsWith("data:")) return data;
@@ -106,11 +107,14 @@ export function UserBubble({
     setEditing(false);
   };
 
+  const imageParts = fileParts.filter((p) => isImageAttachment(p));
+  const nonImageParts = fileParts.filter((p) => !isImageAttachment(p));
+
   return (
     <div className={editing ? "msg msg--user msg--user-editing" : "msg msg--user"}>
       <div>
-        {null}
-        {fileParts.map((p, i) => (
+        {imageParts.length > 0 && <MessageImageGallery images={imageParts} />}
+        {nonImageParts.map((p, i) => (
           <FilePreview
             key={`f-${i}`}
             filename={p.name || "attachment"}

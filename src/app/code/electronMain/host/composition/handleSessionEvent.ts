@@ -4,18 +4,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { startProgress, finishProgress } from "../workspace/progressRuns";
-import { syncSessionTasksFromTool } from "../../../../../../packages/agents/main/src/core/taskService";
+import { syncSessionTasksFromTool } from "../../../../platform/agent/node/host/core/taskService";
 import { extractThinkingBlock } from "../context/thinkingState";
 import { InlineThinkStreamSplitter, stripInlineThinkBlocks } from "../context/inlineThinkSplitter";
 import { recordAgentActivity } from "../../runtime/stallWatchdog";
 import { recordDiagnostic } from "../../diagnostics/flightRecorder";
 import { clampStreamingToolOutput } from "../../session/streamingOutput";
-import { beginTraceSpan, resolveTraceContext, type BrainTraceSpanHandle } from "../../../../../../packages/agents/brain/src/observability/trace";
-import { recordSessionUsageSample } from "../../../../../../packages/agents/brain/src/observability/sessionMetrics";
-import { recordSessionTurnTelemetry } from "../../../../../../packages/agents/brain/src/observability/turnTelemetry";
+import { beginTraceSpan, resolveTraceContext, type BrainTraceSpanHandle } from "../../../../platform/agent/node/brain/observability/trace";
+import { recordSessionUsageSample } from "../../../../platform/agent/node/brain/observability/sessionMetrics";
+import { recordSessionTurnTelemetry } from "../../../../platform/agent/node/brain/observability/turnTelemetry";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { isTransientProviderErrorMessage } from "../providers/failoverPolicy";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
 import {
   consumeMessageEndText,
   recordAgentEndOutcome,
@@ -25,6 +25,7 @@ import {
 } from "./pendingContinuation";
 import { clearActiveRetryStatus, clearTurnErrorEmitted, emitRetryStatusStart, markTurnErrorEmitted } from "./retryStatus";
 import { recordModelStreamActivity } from "./streamWatchdog";
+import { captureGeneratedMedia } from "../../session/mediaLibrary";
 
 const pendingFileSnapshots = new Map<string, Promise<void>>();
 const inlineThinkSplitters = new Map<string, InlineThinkStreamSplitter>();
@@ -45,7 +46,7 @@ function sanitizeToolSpanName(toolName: string): string {
 }
 
 function flushDeltaBatch(_sessionId: string): void {
-  // Stream framing happens once at the MessagePort transport boundary (piStreamTransport).
+  // Stream framing happens once at the MessagePort transport boundary (ninsorAgentStreamTransport).
 }
 
 function enqueueDeltaBatch(
@@ -100,7 +101,7 @@ export interface HandleSessionEventDeps {
    
   emitRendererEvent: (channel: string, payload: unknown) => void;
    
-  emitPiSessionEvent: (
+  emitNinsorSessionEvent: (
     context: HandleSessionEventDeps["context"],
     session: AgentSession,
     event: unknown,
@@ -113,7 +114,7 @@ export interface HandleSessionEventDeps {
   canonicalEventNamespace: (rawType: string) => string | null;
 }
 
-interface PiSessionEventLike {
+interface NinsorAgentSessionEventLike {
   type?: string;
   message?: unknown;
   toolCallId?: string;
@@ -160,11 +161,11 @@ interface PiSessionEventLike {
 export function handleSessionEvent(
   deps: HandleSessionEventDeps,
   activeSession: AgentSession,
-  event: PiSessionEventLike,
+  event: NinsorAgentSessionEventLike,
 ): void {
   const {
     state, context, publicQueueItems, captureFileSnapshot,
-    emitPluginEvent, emitRendererEvent, emitPiSessionEvent,
+    emitPluginEvent, emitRendererEvent, emitNinsorSessionEvent,
     eventNamespace, canonicalEventNamespace,
   } = deps;
 
@@ -200,6 +201,7 @@ export function handleSessionEvent(
       contentTypes: contentSummary,
     });
     if (m?.role === "assistant") {
+      captureGeneratedMedia(m.content, session.sessionId);
       flushDeltaBatch(session.sessionId);
       const rawCombinedText = Array.isArray(m.content)
         ? m.content
@@ -234,7 +236,7 @@ export function handleSessionEvent(
     });
   } else if (event.type === "auto_retry_start") {
     flushDeltaBatch(session.sessionId);
-    const ev = event as PiSessionEventLike & {
+    const ev = event as NinsorAgentSessionEventLike & {
       attempt?: number;
       maxAttempts?: number;
       delayMs?: number;
@@ -376,6 +378,7 @@ export function handleSessionEvent(
       });
     }
     if (!event.isError) {
+      captureGeneratedMedia((event as { result?: unknown }).result, session.sessionId);
       const endedToolName = String(event.toolName ?? job?.kind ?? "");
       const details = (event as { result?: { details?: Record<string, unknown> } }).result?.details;
       if (endedToolName === "taskManage") {
@@ -697,7 +700,7 @@ export function handleSessionEvent(
     }
   }
 
-  emitPiSessionEvent(context, session, sessionEvent, undefined, (eventName: string, error: unknown) => {
+  emitNinsorSessionEvent(context, session, sessionEvent, undefined, (eventName: string, error: unknown) => {
     emitPluginEvent("agent/error", {
       sessionId: session.sessionId,
       operation: "event-dispatch",
@@ -794,6 +797,6 @@ export function handleSessionEvent(
 
 export function buildSessionEventSubscriber(
   deps: HandleSessionEventDeps,
-): (event: PiSessionEventLike, session: AgentSession) => void {
+): (event: NinsorAgentSessionEventLike, session: AgentSession) => void {
   return (event, session) => handleSessionEvent(deps, session, event);
 }

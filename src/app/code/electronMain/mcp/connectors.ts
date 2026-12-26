@@ -8,7 +8,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { access, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, relative, resolve, isAbsolute } from "node:path";
-import type { ConnectorCatalog, ConnectorItem, TokenField, TokenSchema, ConnectorCliStatus, ConnectorCliAuthResult } from "@app/shared-types";
+import type { ConnectorCatalog, ConnectorItem, TokenField, TokenSchema, ConnectorCliStatus, ConnectorCliAuthResult } from "@app/sharedTypes";
 
 type JsonObject = Record<string, unknown>;
 type PlatformCommand = Record<string, string>;

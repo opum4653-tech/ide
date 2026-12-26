@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/ui-primitives";
+import { Modal } from "@app/primitives";
 import type { InstallPreflight, PreflightItem, PreflightLevel } from "../controller/installPreflight";
 import styles from "../styles/InstallPreflightDialog.module.css";
 

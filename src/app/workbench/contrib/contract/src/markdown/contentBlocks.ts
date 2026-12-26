@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import type { AgentEntry } from "@app/shared-types";
+import type { AgentEntry } from "@app/sharedTypes";
 
 export type ContentBlock =
   | { id: string; kind: "text"; text: string }

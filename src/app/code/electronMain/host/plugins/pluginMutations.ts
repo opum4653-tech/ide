@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type AgentHostState, } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
+import { type AgentHostState, } from "../../../../platform/agent/node/host/core/stateShape";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
 
 let state: AgentHostState = createDefaultAgentHostState();
 let emitPluginEvent: (type: string, payload: unknown) => void = () => undefined;
@@ -12,20 +12,20 @@ let isPathWithin: (parent: string, child: string) => boolean = () => false;
 let profileArtifactModuleUrl: (id: string) => string = (id) => id;
 let profilePackages: () => any = async () => [];
 let pluginLifecycleQueue: { enqueue: (...args: any[]) => any } = { enqueue: () => undefined };
-let piRuntimeCoordinator: { reload: (reason: string) => Promise<void> } = { reload: async () => undefined };
-let setProfilePiResourcePaths: (...args: unknown[]) => unknown = () => undefined;
-let refreshMarketplacePiResourcePaths: (...args: unknown[]) => unknown = () => undefined;
+let ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void> } = { reload: async () => undefined };
+let setProfileNinsorResourcePaths: (...args: unknown[]) => unknown = () => undefined;
+let refreshMarketplaceNinsorResourcePaths: (...args: unknown[]) => unknown = () => undefined;
 let refreshHookConfigs: (...args: unknown[]) => unknown = () => undefined;
-let syncMarketplacePiExtensionStatuses: (...args: unknown[]) => unknown = () => undefined;
+let syncMarketplaceNinsorExtensionStatuses: (...args: unknown[]) => unknown = () => undefined;
 let startProfileWatchers: (...args: unknown[]) => unknown = () => undefined;
 let readOverridePatches: (...args: any[]) => any = async () => [];
 let runtimeProfileBundle: (...args: any[]) => any = () => undefined;
 let reconcileProfileArtifacts: (...args: any[]) => any = async () => undefined;
-let configurePiExtensions: (...args: unknown[]) => unknown = () => undefined;
-let reportPiExtensionErrors: (...args: unknown[]) => unknown = () => undefined;
+let configureNinsorExtensions: (...args: unknown[]) => unknown = () => undefined;
+let reportNinsorExtensionErrors: (...args: unknown[]) => unknown = () => undefined;
 let captureReloadableContextServices: (...args: unknown[]) => unknown = () => undefined;
 let restoreCapturedContextServices: (...args: unknown[]) => unknown = () => undefined;
-let rollbackPiProfile: (...args: unknown[]) => unknown = async () => undefined;
+let rollbackNinsorProfile: (...args: unknown[]) => unknown = async () => undefined;
 let scheduleProfileReload: () => void = () => undefined;
 let artifactPackageJsonByName: (...args: unknown[]) => unknown = () => undefined;
 let discoverRendererPluginManifest: (...args: any[]) => any = async () => [];
@@ -37,20 +37,20 @@ export function installPluginMutations(deps: {
 	profileArtifactModuleUrl: (id: string) => string;
 	profilePackages: () => any;
 	pluginLifecycleQueue: { enqueue: (...args: any[]) => any };
-	piRuntimeCoordinator: { reload: (reason: string) => Promise<void> };
-	setProfilePiResourcePaths: (...args: unknown[]) => unknown;
-	refreshMarketplacePiResourcePaths: (...args: unknown[]) => unknown;
+	ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void> };
+	setProfileNinsorResourcePaths: (...args: unknown[]) => unknown;
+	refreshMarketplaceNinsorResourcePaths: (...args: unknown[]) => unknown;
 	refreshHookConfigs: (...args: unknown[]) => unknown;
-	syncMarketplacePiExtensionStatuses: (...args: unknown[]) => unknown;
+	syncMarketplaceNinsorExtensionStatuses: (...args: unknown[]) => unknown;
 	startProfileWatchers: (...args: unknown[]) => unknown;
 	readOverridePatches: (...args: any[]) => any;
 	runtimeProfileBundle: (...args: any[]) => any;
 	reconcileProfileArtifacts: (...args: any[]) => any;
-	configurePiExtensions: (...args: unknown[]) => unknown;
-	reportPiExtensionErrors: (...args: unknown[]) => unknown;
+	configureNinsorExtensions: (...args: unknown[]) => unknown;
+	reportNinsorExtensionErrors: (...args: unknown[]) => unknown;
 	captureReloadableContextServices: (...args: unknown[]) => unknown;
 	restoreCapturedContextServices: (...args: unknown[]) => unknown;
-	rollbackPiProfile: (...args: unknown[]) => unknown;
+	rollbackNinsorProfile: (...args: unknown[]) => unknown;
 	scheduleProfileReload: () => void;
 	artifactPackageJsonByName: (...args: unknown[]) => unknown;
 	discoverRendererPluginManifest: (...args: any[]) => any;
@@ -61,26 +61,26 @@ export function installPluginMutations(deps: {
 	if (deps.profileArtifactModuleUrl) profileArtifactModuleUrl = deps.profileArtifactModuleUrl;
 	if (deps.profilePackages) profilePackages = deps.profilePackages;
 	if (deps.pluginLifecycleQueue) pluginLifecycleQueue = deps.pluginLifecycleQueue;
-	if (deps.piRuntimeCoordinator) piRuntimeCoordinator = deps.piRuntimeCoordinator;
-	if (deps.setProfilePiResourcePaths) setProfilePiResourcePaths = deps.setProfilePiResourcePaths;
-	if (deps.refreshMarketplacePiResourcePaths) refreshMarketplacePiResourcePaths = deps.refreshMarketplacePiResourcePaths;
+	if (deps.ninsorAgentRuntimeCoordinator) ninsorAgentRuntimeCoordinator = deps.ninsorAgentRuntimeCoordinator;
+	if (deps.setProfileNinsorResourcePaths) setProfileNinsorResourcePaths = deps.setProfileNinsorResourcePaths;
+	if (deps.refreshMarketplaceNinsorResourcePaths) refreshMarketplaceNinsorResourcePaths = deps.refreshMarketplaceNinsorResourcePaths;
 	if (deps.refreshHookConfigs) refreshHookConfigs = deps.refreshHookConfigs;
-	if (deps.syncMarketplacePiExtensionStatuses) syncMarketplacePiExtensionStatuses = deps.syncMarketplacePiExtensionStatuses;
+	if (deps.syncMarketplaceNinsorExtensionStatuses) syncMarketplaceNinsorExtensionStatuses = deps.syncMarketplaceNinsorExtensionStatuses;
 	if (deps.startProfileWatchers) startProfileWatchers = deps.startProfileWatchers;
 	if (deps.readOverridePatches) readOverridePatches = deps.readOverridePatches;
 	if (deps.runtimeProfileBundle) runtimeProfileBundle = deps.runtimeProfileBundle;
 	if (deps.reconcileProfileArtifacts) reconcileProfileArtifacts = deps.reconcileProfileArtifacts;
-	if (deps.configurePiExtensions) configurePiExtensions = deps.configurePiExtensions;
-	if (deps.reportPiExtensionErrors) reportPiExtensionErrors = deps.reportPiExtensionErrors;
+	if (deps.configureNinsorExtensions) configureNinsorExtensions = deps.configureNinsorExtensions;
+	if (deps.reportNinsorExtensionErrors) reportNinsorExtensionErrors = deps.reportNinsorExtensionErrors;
 	if (deps.captureReloadableContextServices) captureReloadableContextServices = deps.captureReloadableContextServices;
 	if (deps.restoreCapturedContextServices) restoreCapturedContextServices = deps.restoreCapturedContextServices;
-	if (deps.rollbackPiProfile) rollbackPiProfile = deps.rollbackPiProfile;
+	if (deps.rollbackNinsorProfile) rollbackNinsorProfile = deps.rollbackNinsorProfile;
 	if (deps.scheduleProfileReload) scheduleProfileReload = deps.scheduleProfileReload;
 	if (deps.artifactPackageJsonByName) artifactPackageJsonByName = deps.artifactPackageJsonByName;
 	if (deps.discoverRendererPluginManifest) discoverRendererPluginManifest = deps.discoverRendererPluginManifest;
 }
-import * as piResources from "../pi/piResources";
-import { providerCatalog } from "../../../../../../packages/agents/main/src/agentModel";
+import * as ninsorAgentResources from "../ninsorAgent/ninsorAgentResources";
+import { providerCatalog } from "../../../../platform/agent/node/host/agentModel";
 import {
   composePluginPatches,
   installProfilePackage,
@@ -91,22 +91,22 @@ import {
   type PluginStatus,
   type ProfilePackageInfo,
   type RendererPluginManifestEntry,
-} from "@app/plugin-host";
-import { createAppProfile } from "@app/bundle-base";
+} from "@app/pluginHost";
+import { createAppProfile } from "@app/bundleBase";
 import { createProfileArtifactResolvers } from "../workspace/profileArtifactResolution";
-import { appDeepSeekRendererEntries } from "@app/bundle-base";
-import { capturePiProfileSnapshot } from "./profile/snapshot";
+import { appDeepSeekRendererEntries } from "@app/bundleBase";
+import { captureNinsorProfileSnapshot } from "./profile/snapshot";
 import {
   markPluginTransactionRolledBack,
   type PluginTransactionContext,
 } from "./pluginLifecycle";
-import type { PiExtensionStatus } from "../pi/piExtensions";
+import type { NinsorAgentExtensionStatus } from "../ninsorAgent/ninsorAgentExtensions";
 import { captureDeepSeekCapabilityServices, restoreDeepSeekCapabilityServices } from "../permissions/workbenchScope";
 import { syncDeepSeekCordisRuntime, deepSeekCoreRuntimeEntries } from "../providers/deepseek/cordisRuntime";
 import { reloadMcp } from "./mcpRuntime";
 import { drainActiveHookProcesses } from "../core/agentHooks";
 type ProviderInventoryEntry = any;
-import type { ProviderRegistrySource } from "../../../../../../packages/agents/main/src/agentHostProviderRegistry";
+import type { ProviderRegistrySource } from "../../../../platform/agent/node/host/agentHostProviderRegistry";
 
 import { reloadProfile } from "./surface/reloadProfile";
 export { reloadProfile };
@@ -144,7 +144,7 @@ export async function refreshStoredPluginLayers(updateActiveProfile = false): Pr
 
 export async function listPluginInventory(): Promise<{
   entries: PluginStatus[];
-  piExtensions: PiExtensionStatus[];
+  ninsorAgentExtensions: NinsorAgentExtensionStatus[];
   renderers: RendererPluginManifestEntry[];
   packages: ProfilePackageInfo[];
   providers: ProviderInventoryEntry[];
@@ -163,7 +163,7 @@ export async function listPluginInventory(): Promise<{
   }));
   return {
     entries: state.loader?.list() ?? [],
-    piExtensions: state.piExtensionStatuses.map((status) => ({ ...status })),
+    ninsorAgentExtensions: state.ninsorAgentExtensionStatuses.map((status) => ({ ...status })),
     renderers: await discoverRendererPluginManifest(),
     packages: state.profileOptions ? await profilePackages() : [],
     providers,
@@ -176,43 +176,43 @@ export async function listPluginInventory(): Promise<{
 
 export async function setPluginEnabledInternal(id: string, enabled: boolean, transaction?: PluginTransactionContext): Promise<PluginStatus | null> {
 
-  const { listPlugins, setPluginEnabled } = await import("../piResources/marketplace");
+  const { listPlugins, setPluginEnabled } = await import("../ninsorAgentResources/marketplace");
   const marketplacePlugins = await listPlugins(state.cwd);
   const marketplacePlugin = marketplacePlugins.find((plugin) => plugin.id === id || plugin.name === id || (
-    state.piExtensionStatuses.find((entry) => entry.id === id)?.source !== undefined
-    && isPathWithin(plugin.root, state.piExtensionStatuses.find((entry) => entry.id === id)!.source!)
+    state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id)?.source !== undefined
+    && isPathWithin(plugin.root, state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id)!.source!)
   ));
   if (marketplacePlugin) {
     const previousEnabled = marketplacePlugin.enabled;
     await setPluginEnabled(marketplacePlugin.name, enabled);
     try {
       transaction?.phase("pi", "marketplace-plugin");
-      await reloadPiExtensionsInternal(transaction);
+      await reloadNinsorExtensionsInternal(transaction);
     } catch (error) {
       try {
-        await piResources.setPluginEnabled(marketplacePlugin.name, previousEnabled);
+        await ninsorAgentResources.setPluginEnabled(marketplacePlugin.name, previousEnabled);
         transaction?.phase("rollback", "marketplace-plugin");
-        await reloadPiExtensionsInternal(transaction);
+        await reloadNinsorExtensionsInternal(transaction);
       } catch (rollbackError) {
         throw new AggregateError([error, rollbackError], `app-agent: marketplace plugin rollback failed for ${marketplacePlugin.name}`);
       }
       throw error;
     }
-    return state.piExtensionStatuses.find((entry) => entry.source?.startsWith(marketplacePlugin.root) || entry.id === marketplacePlugin.name) ?? null;
+    return state.ninsorAgentExtensionStatuses.find((entry) => entry.source?.startsWith(marketplacePlugin.root) || entry.id === marketplacePlugin.name) ?? null;
   }
-  const piExtension = state.piExtensionStatuses.find((entry) => entry.id === id);
-  if (piExtension) {
-    if (piExtension.managed === false) throw new Error(`app-agent: Pi extension ${id} is auto-discovered and cannot be overridden from the profile panel`);
+  const ninsorAgentExtension = state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id);
+  if (ninsorAgentExtension) {
+    if (ninsorAgentExtension.managed === false) throw new Error(`app-agent: Pi extension ${id} is auto-discovered and cannot be overridden from the profile panel`);
     if (!state.pluginState) throw new Error("app-agent: plugin state store not initialized");
-    const snapshot = await state.pluginState.patchPiExtension(id, { enabled });
-    state.piExtensionOverrides = snapshot.piExtensions ?? {};
-    configurePiExtensions(state.profilePiExtensions);
+    const snapshot = await state.pluginState.patchNinsorExtension(id, { enabled });
+    state.ninsorAgentExtensionOverrides = snapshot.ninsorAgentExtensions ?? {};
+    configureNinsorExtensions(state.profileNinsorExtensions);
     if (state.session) {
       transaction?.phase("pi", "pi-resource-loader");
-      await piRuntimeCoordinator.reload(`plugin-enable:${id}`);
-      reportPiExtensionErrors();
+      await ninsorAgentRuntimeCoordinator.reload(`plugin-enable:${id}`);
+      reportNinsorExtensionErrors();
     }
-    return state.piExtensionStatuses.find((entry) => entry.id === id) ?? null;
+    return state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id) ?? null;
   }
   if (!state.loader) throw new Error("app-agent: plugin host not initialized");
   const captured = captureDeepSeekCapabilityServices();
@@ -227,24 +227,24 @@ export async function setPluginEnabledInternal(id: string, enabled: boolean, tra
 
 export async function reloadPluginInternal(id: string, transaction?: PluginTransactionContext): Promise<PluginStatus | null> {
 
-  const { listPlugins } = await import("../piResources/marketplace");
+  const { listPlugins } = await import("../ninsorAgentResources/marketplace");
   const marketplacePlugins = await listPlugins(state.cwd);
   const marketplacePlugin = marketplacePlugins.find((plugin) => plugin.id === id || plugin.name === id || (
-    state.piExtensionStatuses.find((entry) => entry.id === id)?.source !== undefined
-    && isPathWithin(plugin.root, state.piExtensionStatuses.find((entry) => entry.id === id)!.source!)
+    state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id)?.source !== undefined
+    && isPathWithin(plugin.root, state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id)!.source!)
   ));
   if (marketplacePlugin) {
     transaction?.phase("pi", "marketplace-plugin");
-    await reloadPiExtensionsInternal(transaction);
-    return state.piExtensionStatuses.find((entry) => entry.source?.startsWith(marketplacePlugin.root) || entry.id === marketplacePlugin.name) ?? null;
+    await reloadNinsorExtensionsInternal(transaction);
+    return state.ninsorAgentExtensionStatuses.find((entry) => entry.source?.startsWith(marketplacePlugin.root) || entry.id === marketplacePlugin.name) ?? null;
   }
-  if (state.piExtensionStatuses.some((entry) => entry.id === id)) {
+  if (state.ninsorAgentExtensionStatuses.some((entry) => entry.id === id)) {
     if (!state.session) throw new Error("app-agent: Pi session is not initialized");
     transaction?.phase("pi", "pi-resource-loader");
-    await piRuntimeCoordinator.reload(`plugin-reload:${id}`);
-    reportPiExtensionErrors();
-    await syncMarketplacePiExtensionStatuses(state);
-    return state.piExtensionStatuses.find((entry) => entry.id === id) ?? null;
+    await ninsorAgentRuntimeCoordinator.reload(`plugin-reload:${id}`);
+    reportNinsorExtensionErrors();
+    await syncMarketplaceNinsorExtensionStatuses(state);
+    return state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id) ?? null;
   }
   if (!state.loader) throw new Error("app-agent: plugin host not initialized");
   const captured = captureDeepSeekCapabilityServices();
@@ -254,25 +254,25 @@ export async function reloadPluginInternal(id: string, transaction?: PluginTrans
   return state.loader.list().find((entry) => entry.id === id) ?? null;
 }
 
-export async function reloadPiExtensionsInternal(transaction?: PluginTransactionContext): Promise<PiExtensionStatus[]> {
-  if (!state.piResourceLoader) throw new Error("app-agent: Pi resource loader is not initialized");
-  const previous = capturePiProfileSnapshot();
+export async function reloadNinsorExtensionsInternal(transaction?: PluginTransactionContext): Promise<NinsorAgentExtensionStatus[]> {
+  if (!state.ninsorAgentResourceLoader) throw new Error("app-agent: Pi resource loader is not initialized");
+  const previous = captureNinsorProfileSnapshot();
   const capturedCapabilities = captureDeepSeekCapabilityServices();
   const capturedServices = captureReloadableContextServices();
   try {
     transaction?.phase("prepare", "pi-profile");
     await drainActiveHookProcesses();
-    await refreshMarketplacePiResourcePaths();
+    await refreshMarketplaceNinsorResourcePaths();
     const materialized = state.profileOptions ? await materializeAppProfile(state.profileOptions) : null;
     if (materialized) {
       const runtimeBundle = await runtimeProfileBundle(materialized.bundle);
       state.profilePackageJson = materialized.profile.packageJson;
       state.profilePackagePaths.splice(0, state.profilePackagePaths.length, ...materialized.profile.packagePaths);
       state.profileBundle = runtimeBundle as any;
-      state.profilePiExtensions = materialized.profile.piExtensions;
-      state.profilePiPackagePaths.splice(0, state.profilePiPackagePaths.length, ...materialized.profile.piPackagePaths);
-      setProfilePiResourcePaths(materialized.profile.piResourcePaths);
-      configurePiExtensions(materialized.profile.piExtensions);
+      state.profileNinsorExtensions = materialized.profile.ninsorAgentExtensions;
+      state.profileNinsorPackagePaths.splice(0, state.profileNinsorPackagePaths.length, ...materialized.profile.ninsorAgentPackagePaths);
+      setProfileNinsorResourcePaths(materialized.profile.ninsorAgentResourcePaths);
+      configureNinsorExtensions(materialized.profile.ninsorAgentExtensions);
       await startProfileWatchers();
       const baseProfile = state.baseProfile ?? createAppProfile();
       const overrideLayers = await readOverridePatches();
@@ -302,7 +302,7 @@ export async function reloadPiExtensionsInternal(transaction?: PluginTransaction
       });
       await refreshHookConfigs();
     } else {
-      configurePiExtensions(state.profilePiExtensions);
+      configureNinsorExtensions(state.profileNinsorExtensions);
       const activeProfile = state.activePluginProfile;
       if (activeProfile) {
         await syncDeepSeekCordisRuntime(deepSeekCoreRuntimeEntries(composePluginPatches(
@@ -312,23 +312,23 @@ export async function reloadPiExtensionsInternal(transaction?: PluginTransaction
       }
     }
     transaction?.phase("pi", "pi-resource-loader");
-    await piRuntimeCoordinator.reload("pi-extensions");
+    await ninsorAgentRuntimeCoordinator.reload("pi-extensions");
     transaction?.phase("mcp", "mcp");
     await reloadMcp(state);
     transaction?.receipt("mcp");
     await restoreDeepSeekCapabilityServices(capturedCapabilities);
     restoreCapturedContextServices(capturedServices);
-    reportPiExtensionErrors();
-    transaction?.receipt("pi", { extensions: state.piExtensionStatuses.filter((entry) => entry.state === "loaded").length });
-    await syncMarketplacePiExtensionStatuses(state);
+    reportNinsorExtensionErrors();
+    transaction?.receipt("pi", { extensions: state.ninsorAgentExtensionStatuses.filter((entry) => entry.state === "loaded").length });
+    await syncMarketplaceNinsorExtensionStatuses(state);
     emitPluginEvent("pi/extensions-reloaded", {
-      extensions: state.piExtensionStatuses.map((extension) => ({ ...extension })),
+      extensions: state.ninsorAgentExtensionStatuses.map((extension) => ({ ...extension })),
     });
-    return state.piExtensionStatuses.map((extension) => ({ ...extension }));
+    return state.ninsorAgentExtensionStatuses.map((extension) => ({ ...extension }));
   } catch (error) {
     try {
       transaction?.phase("rollback", "pi-profile");
-      await rollbackPiProfile(previous, capturedServices, capturedCapabilities);
+      await rollbackNinsorProfile(previous, capturedServices, capturedCapabilities);
       emitPluginEvent("pi/extensions-reload-failed", { error: String(error), rolledBack: true });
     } catch (rollbackError) {
       emitPluginEvent("pi/extensions-reload-failed", { error: String(error), rolledBack: false, rollbackError: String(rollbackError) });
@@ -339,20 +339,20 @@ export async function reloadPiExtensionsInternal(transaction?: PluginTransaction
 }
 
 export async function updatePluginConfigInternal(id: string, config: unknown, transaction?: PluginTransactionContext): Promise<PluginStatus | null> {
-  const piExtension = state.piExtensionStatuses.find((entry) => entry.id === id);
-  if (piExtension) {
-    if (piExtension.managed === false) throw new Error(`app-agent: Pi extension ${id} is auto-discovered and cannot be overridden from the profile panel`);
+  const ninsorAgentExtension = state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id);
+  if (ninsorAgentExtension) {
+    if (ninsorAgentExtension.managed === false) throw new Error(`app-agent: Pi extension ${id} is auto-discovered and cannot be overridden from the profile panel`);
     if (!state.pluginState) throw new Error("app-agent: plugin state store not initialized");
-    const snapshot = await state.pluginState.patchPiExtension(id, { config });
-    state.piExtensionOverrides = snapshot.piExtensions ?? {};
-    configurePiExtensions(state.profilePiExtensions);
+    const snapshot = await state.pluginState.patchNinsorExtension(id, { config });
+    state.ninsorAgentExtensionOverrides = snapshot.ninsorAgentExtensions ?? {};
+    configureNinsorExtensions(state.profileNinsorExtensions);
     if (state.session) {
       transaction?.phase("pi", "pi-resource-loader");
-      await piRuntimeCoordinator.reload(`plugin-config:${id}`);
-    reportPiExtensionErrors();
-    await syncMarketplacePiExtensionStatuses(state);
+      await ninsorAgentRuntimeCoordinator.reload(`plugin-config:${id}`);
+    reportNinsorExtensionErrors();
+    await syncMarketplaceNinsorExtensionStatuses(state);
     }
-    return state.piExtensionStatuses.find((entry) => entry.id === id) ?? null;
+    return state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id) ?? null;
   }
   if (!state.loader) throw new Error("app-agent: plugin host not initialized");
   const captured = captureDeepSeekCapabilityServices();
@@ -367,15 +367,15 @@ export async function updatePluginConfigInternal(id: string, config: unknown, tr
 
 export async function resetPluginStateInternal(id: string, transaction?: PluginTransactionContext) {
   if (!state.pluginState) throw new Error("app-agent: plugin state store not initialized");
-  if (state.piExtensionStatuses.some((entry) => entry.id === id)) {
-    if (state.piExtensionStatuses.find((entry) => entry.id === id)?.managed === false) return state.pluginState.read();
-    const snapshot = await state.pluginState.resetPiExtension(id);
-    state.piExtensionOverrides = snapshot.piExtensions ?? {};
-    configurePiExtensions(state.profilePiExtensions);
+  if (state.ninsorAgentExtensionStatuses.some((entry) => entry.id === id)) {
+    if (state.ninsorAgentExtensionStatuses.find((entry) => entry.id === id)?.managed === false) return state.pluginState.read();
+    const snapshot = await state.pluginState.resetNinsorExtension(id);
+    state.ninsorAgentExtensionOverrides = snapshot.ninsorAgentExtensions ?? {};
+    configureNinsorExtensions(state.profileNinsorExtensions);
     if (state.session) {
       transaction?.phase("pi", "pi-resource-loader");
-      await piRuntimeCoordinator.reload(`plugin-reset:${id}`);
-      reportPiExtensionErrors();
+      await ninsorAgentRuntimeCoordinator.reload(`plugin-reset:${id}`);
+      reportNinsorExtensionErrors();
     }
     return snapshot;
   }
@@ -414,22 +414,22 @@ export function reloadPlugin(id: string): Promise<PluginStatus | null> {
 export async function updateExtensionPolicy(policy: { allowlistPackageNames?: readonly string[]; denylistPackageNames?: readonly string[] }): Promise<{ ok: true; policy: { allowlistPackageNames: string[]; denylistPackageNames: string[] } }> {
   if (!state) throw new Error("plugin-mutations: not installed");
   const normalize = (values: readonly string[] | undefined) => [...new Set((values ?? []).filter((value): value is string => typeof value === "string" && value.trim().length > 0).map((value) => value.trim()))];
-  state.piExtensionPolicy = {
+  state.ninsorAgentExtensionPolicy = {
     allowlistPackageNames: normalize(policy.allowlistPackageNames),
     denylistPackageNames: normalize(policy.denylistPackageNames),
   };
-  await reloadPiExtensionsInternal();
-  emitPluginEvent("pi/extension-policy-reloaded", { policy: state.piExtensionPolicy, generatedAt: new Date().toISOString() });
-  return { ok: true, policy: { ...state.piExtensionPolicy } };
+  await reloadNinsorExtensionsInternal();
+  emitPluginEvent("pi/extension-policy-reloaded", { policy: state.ninsorAgentExtensionPolicy, generatedAt: new Date().toISOString() });
+  return { ok: true, policy: { ...state.ninsorAgentExtensionPolicy } };
 }
 
-export function reloadPiExtensions(): Promise<PiExtensionStatus[]> {
-  return pluginLifecycleQueue.enqueue("pi-reload", "all", (transaction: any) => reloadPiExtensionsInternal(transaction));
+export function reloadNinsorExtensions(): Promise<NinsorAgentExtensionStatus[]> {
+  return pluginLifecycleQueue.enqueue("pi-reload", "all", (transaction: any) => reloadNinsorExtensionsInternal(transaction));
 }
 
-export async function reloadPiRuntime(reason = "internal-reload"): Promise<void> {
-  await piRuntimeCoordinator.reload(reason);
-  reportPiExtensionErrors();
+export async function reloadNinsorRuntime(reason = "internal-reload"): Promise<void> {
+  await ninsorAgentRuntimeCoordinator.reload(reason);
+  reportNinsorExtensionErrors();
 }
 
 export function updatePluginConfig(id: string, config: unknown): Promise<PluginStatus | null> {
@@ -449,7 +449,7 @@ export function enqueuePluginStateTransaction<T>(
     const before = await state.pluginState?.read() ?? {
       updatedAt: new Date(0).toISOString(),
       overrides: {},
-      piExtensions: {},
+      ninsorAgentExtensions: {},
     };
     const activeProfileBefore = state.activePluginProfile;
     try {
@@ -459,18 +459,18 @@ export function enqueuePluginStateTransaction<T>(
       if (!state.pluginState) throw error;
       try {
         await state.pluginState.write(before);
-        state.piExtensionOverrides = before.piExtensions ?? {};
+        state.ninsorAgentExtensionOverrides = before.ninsorAgentExtensions ?? {};
         await refreshStoredPluginLayers();
         if (state.loader && activeProfileBefore) {
           transaction.phase("rollback", "plugin-state");
           await state.loader.replaceProfile(activeProfileBefore);
           state.activePluginProfile = activeProfileBefore;
         }
-        configurePiExtensions(state.profilePiExtensions);
+        configureNinsorExtensions(state.profileNinsorExtensions);
         if (state.session) {
-          await piRuntimeCoordinator.reload(`plugin-rollback:${operation.name || "state"}`);
+          await ninsorAgentRuntimeCoordinator.reload(`plugin-rollback:${operation.name || "state"}`);
           await restoreDeepSeekCapabilityServices();
-          reportPiExtensionErrors();
+          reportNinsorExtensionErrors();
         }
       } catch (rollbackError) {
         throw new AggregateError([error, rollbackError], "app-agent: plugin state rollback failed");
@@ -480,4 +480,4 @@ export function enqueuePluginStateTransaction<T>(
   });
 }
 
-export { ensureDefaultPiPackages } from "@app/plugin-host";
+export { ensureDefaultNinsorPackages } from "@app/pluginHost";

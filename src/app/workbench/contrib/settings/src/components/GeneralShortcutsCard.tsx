@@ -6,11 +6,11 @@
 import { useEffect, useState } from "react";
 import { Folder, HardDrive, RefreshCw, Trash2 } from "lucide-react";
 import { localize } from "@app/nls";
-import { useLocale } from "@app/ui-locale/client";
-import { useAgentPaths } from "@app/ui-shared/use-agent-paths";
-import { confirm, invoke } from "@app/platform/electron-api";
-import { Button, Skeleton } from "@app/ui-primitives";
-import { setToast } from "@app/ui-state/toast-store";
+import { useLocale } from "@app/locale/client";
+import { useAgentPaths } from "@app/shared/useAgentPaths";
+import { confirm, invoke } from "@app/platform/electronApi";
+import { Button, Skeleton } from "@app/primitives";
+import { setToast } from "@app/state/toastStore";
 export function GeneralDataDrawer({
   onOpenDataDirPicker,
 }: {
@@ -113,20 +113,20 @@ export function GeneralDataDrawer({
 
       <div className="settings-group__meta-row">
         <span className="settings-group__meta-label">
-          <Folder size={14} /> {localize("settings.data.piDataDir", "Pi Data Directory")}
+          <Folder size={14} /> {localize("settings.data.ninsorAgentDataDir", "Pi Data Directory")}
         </span>
         <span className="settings-group__meta-value">
           <code>{agentPaths.home}</code>
         </span>
       </div>
 
-      {agentPaths.resolved && agentPaths.piAgentDir && agentPaths.piAgentDir !== agentPaths.home ? (
+      {agentPaths.resolved && agentPaths.ninsorAgentAgentDir && agentPaths.ninsorAgentAgentDir !== agentPaths.home ? (
         <div className="settings-group__meta-row">
           <span className="settings-group__meta-label">
-            <Folder size={14} /> {localize("settings.data.piEngineActualDir", "Pi Engine Actual Directory")}
+            <Folder size={14} /> {localize("settings.data.ninsorAgentEngineActualDir", "Pi Engine Actual Directory")}
           </span>
           <span className="settings-group__meta-value">
-            <code className="settings-code--warn">{agentPaths.piAgentDir}</code>
+            <code className="settings-code--warn">{agentPaths.ninsorAgentAgentDir}</code>
           </span>
         </div>
       ) : null}

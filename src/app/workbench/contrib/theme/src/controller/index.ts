@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 import type { ThemeName, ThemeDefinition, ThemeType } from "./themes";
 import type { ThemeMode, ThemePreference, ThemeService } from "./themeStore";
 
@@ -59,7 +59,7 @@ export {
 } from "../components/ThemeStudio";
 export type { ThemeStudioProps, CustomTheme, OkLChValue } from "../components/ThemeStudio";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface UiRuntimeContext {
 
     theme: ThemeService;

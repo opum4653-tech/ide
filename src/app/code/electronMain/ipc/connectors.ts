@@ -8,9 +8,9 @@ import { wrapIpcHandler } from "./wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import { slotManager } from "../agentSlot/slotManager";
-import { defaultAgentWorkspaceDir } from "../../../../../packages/agents/main/src/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../platform/agent/node/host/core/hostPaths";
 import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../mcp/connectors";
-import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readPiResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/pi/piResources";
+import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readNinsorResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/ninsorAgent/ninsorAgentResources";
 import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../mcp/workbuddyImport";
 
 import {
@@ -23,7 +23,7 @@ import {
 	emailSearchPayload,
 	emailTagMutationPayload,
 	enumValue,
-	fromPiPermissionMode,
+	fromNinsorPermissionMode,
 	httpUrl,
 	memoryScope,
 	modelId,
@@ -46,7 +46,7 @@ import {
 	saveDialogOptions,
 	stringValue,
 	throwWorkspaceIpcError,
-	toPiPermissionMode,
+	toNinsorPermissionMode,
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";
@@ -217,13 +217,13 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			const input = recordValue(args, "expert thumbnail payload");
 			const root = input.root === undefined || input.root === null ? await expertDefaultRoot(resolvePassiveCwd()) : absolutePath(input.root, "root");
 			if (!root) throw new Error("expert asset root is unavailable");
-			return readPiResourceImage(absolutePath(input.path, "path"), [root]);
+			return readNinsorResourceImage(absolutePath(input.path, "path"), [root]);
 		});
 		wrapIpcHandler("experts_image_bytes", async (_e, args: unknown) => {
 			const input = recordValue(args, "expert image payload");
 			const root = input.root === undefined || input.root === null ? await expertDefaultRoot(resolvePassiveCwd()) : absolutePath(input.root, "root");
 			if (!root) throw new Error("expert asset root is unavailable");
-			return readPiResourceImage(absolutePath(input.path, "path"), [root]);
+			return readNinsorResourceImage(absolutePath(input.path, "path"), [root]);
 		});
 		wrapIpcHandler("experts_read_agent_prompt", async (_e, args: unknown) => {
 			const input = recordValue(args, "expert prompt payload");
@@ -255,7 +255,7 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			const maxPages = safeOpts.maxPages;
 			const force = safeOpts.force === true;
 
-			const { marketplaceScan } = await import("../host/piResources/marketplace");
+			const { marketplaceScan } = await import("../host/ninsorAgentResources/marketplace");
 			return marketplaceScan({
 				...(force ? { force: true } : {}),
 				...(typeof maxPages === "number" && Number.isInteger(maxPages) && maxPages > 0
@@ -276,11 +276,21 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			if (action.url !== undefined) normalized.url = requiredString(action.url, "url");
 			if (action.pluginRelativePath !== undefined) normalized.pluginRelativePath = requiredString(action.pluginRelativePath, "pluginRelativePath");
 
-			const { marketplaceAction } = await import("../host/piResources/marketplace");
+			const { marketplaceAction } = await import("../host/ninsorAgentResources/marketplace");
 			const result = await marketplaceAction(normalized);
 			if (normalizedType === "install" || normalizedType === "update" || normalizedType === "uninstall") {
-				await agentHost.reloadPiExtensions();
-				await agentHost.reloadMcp();
+				// The package operation already succeeded on disk. A reload failure must not
+				// be reported as an install failure; MCP server reload still runs below.
+				try {
+					await agentHost.reloadNinsorExtensions();
+				} catch (error) {
+					console.warn(`[marketplace] reloadNinsorExtensions after ${normalizedType} failed: ${error instanceof Error ? error.message : String(error)}`);
+				}
+				try {
+					await agentHost.reloadMcp();
+				} catch (error) {
+					console.warn(`[marketplace] reloadMcp after ${normalizedType} failed: ${error instanceof Error ? error.message : String(error)}`);
+				}
 			}
 			return result;
 		});

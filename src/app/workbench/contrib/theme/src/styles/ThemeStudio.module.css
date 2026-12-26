@@ -17,7 +17,7 @@
   padding: 12px;
   background: var(--wb-bg-elevated);
   color: var(--wb-fg-primary);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-lg);
   width: 100%;
   max-width: 520px;
@@ -49,7 +49,7 @@
   border-radius: var(--wb-radius-sm);
   font-size: var(--wb-font-size-xs);
   cursor: pointer;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: transparent;
   color: var(--wb-fg-secondary);
   transition: all 120ms ease;
@@ -94,7 +94,7 @@
 .select {
   padding: 4px 8px;
   border-radius: var(--wb-radius-sm);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   background: var(--wb-bg-primary);
   color: var(--wb-fg-primary);
   font-size: var(--wb-font-size-sm);
@@ -184,7 +184,7 @@
   padding: 6px 10px;
   border-radius: var(--wb-radius-sm, 4px);
   background: var(--wb-bg-elevated, color-mix(in srgb, var(--wb-bg-tertiary, #1f2937) 80%, transparent));
-  border-left: 1px solid var(--wb-border-default);
+  border-left: var(--wb-divider);
   color: var(--wb-fg-primary);
   font-size: var(--wb-font-size-sm);
   line-height: 1.5;
@@ -196,7 +196,7 @@
   padding: 6px 10px;
   border-radius: var(--wb-radius-sm, 4px);
   background: var(--wb-bg-elevated, color-mix(in srgb, var(--wb-bg-tertiary, #1f2937) 80%, transparent));
-  border-left: 1px solid var(--wb-border-default);
+  border-left: var(--wb-divider);
   color: var(--wb-fg-primary);
   font-size: var(--wb-font-size-sm);
   line-height: 1.5;

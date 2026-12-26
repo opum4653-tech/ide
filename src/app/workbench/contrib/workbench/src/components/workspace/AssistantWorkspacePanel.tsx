@@ -6,23 +6,23 @@
 import { AssistantCalendarPanel } from "./AssistantCalendarPanel";
 import { CalendarDays, ChevronRight, FileCheck, GitBranch, Inbox, ListTodo, ShieldCheck, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { useProjectsStore } from "@app/ui-state/projects-store";
+import { useProjectsStore } from "@app/state/projectsStore";
 import { assistantFacade, type CollaborationSnapshot } from "@/lib/agent/assistantFacade";
-import { collaborationAddOrganizationMember, collaborationGrantDelegation, collaborationRegisterNetworkPeer, collaborationRemoveOrganizationMember } from "@app/ui-contract/pi-client";
+import { collaborationAddOrganizationMember, collaborationGrantDelegation, collaborationRegisterNetworkPeer, collaborationRemoveOrganizationMember } from "@app/contract/ninsorAgentClient";
 import { RendererContributionView } from "./RendererContributionView";
-import { Select, Skeleton } from "@app/ui-primitives";
-import { ConfirmDialog } from "@app/ui-dialogs";
+import { Select, Skeleton } from "@app/primitives";
+import { ConfirmDialog } from "@app/dialogs";
 import { RecoveryList } from "./RecoveryList";
 import { WorkflowBlackboard } from "./WorkflowBlackboard";
 import { BuddyDirectory } from "./BuddyDirectory";
-import type { RendererContribution } from "@app/renderer-host";
-import type { AssistantWorkspaceSection } from "@app/ui-shared";
+import type { RendererContribution } from "@app/rendererHost";
+import type { AssistantWorkspaceSection } from "@app/shared";
 
 const AssistantsPanel = lazy(() =>
-  import("@app/ui-settings").then((m) => ({ default: m.AssistantsPanel })),
+  import("@app/settings").then((m) => ({ default: m.AssistantsPanel })),
 );
 
-export type { AssistantWorkspaceSection } from "@app/ui-shared";
+export type { AssistantWorkspaceSection } from "@app/shared";
 
 export interface AssistantWorkspacePanelProps {
   section: AssistantWorkspaceSection;
@@ -46,7 +46,7 @@ const SECTION_META: Record<AssistantWorkspaceSection, { title: string; descripti
 
 const SECTION_ICON = { inbox: Inbox, calendar: CalendarDays, tasks: ListTodo, workflows: GitBranch, rooms: Users, buddies: Users, network: Users, capabilities: ShieldCheck, evidence: FileCheck, recovery: ShieldCheck } as const;
 
-export { assistantWorkspaceSectionFromRoute } from "@app/ui-shared";
+export { assistantWorkspaceSectionFromRoute } from "@app/shared";
 
 export function AssistantExtensionPanel({ contribution, onToast }: { contribution: RendererContribution; onToast?: (message: string) => void; onGoHome?: () => void; onNavigate?: (label: string) => void }) {
   const payload = contribution.payload;

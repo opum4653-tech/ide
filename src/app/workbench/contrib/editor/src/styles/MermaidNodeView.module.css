@@ -13,7 +13,7 @@
 .node {
   margin: 10px 0;
   border-radius: var(--wb-radius-lg, 12px);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--wb-bg-secondary, rgba(128, 128, 128, 0.06));
   overflow: hidden;
 }
@@ -32,7 +32,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
 }
 
 .badge {
@@ -96,7 +96,7 @@
   line-height: 1.5;
   padding: 8px;
   border-radius: var(--wb-radius-sm, 6px);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   background: var(--wb-bg-primary, #ffffff);
   color: var(--wb-fg-primary, inherit);
 }

@@ -5,13 +5,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, GitFork, Plus, Trash2, XCircle } from "lucide-react";
-import { Spinner } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { Spinner } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { TasksPanel } from "@/components/shared/TasksPanel";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
-import { useSubagentStore } from "@app/ui-state/subagent-store";
+import { useSessionStore } from "@app/state/sessionStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { useSubagentStore } from "@app/state/subagentStore";
 
 interface TaskItem {
   id: string;

@@ -5,7 +5,7 @@
 
 import { memo } from "react";
 import { localize } from "@app/nls";
-import type { ProviderId } from "@app/shared-types";
+import type { ProviderId } from "@app/sharedTypes";
 import { ClockIcon } from "../icons";
 
 export type ConnectionState = "connected" | "reconnecting" | "disconnected" | "unknown";

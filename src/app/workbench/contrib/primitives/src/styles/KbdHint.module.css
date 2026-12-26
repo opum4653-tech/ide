@@ -23,7 +23,7 @@
   font-weight: 500;
   color: var(--wb-text-secondary);
   background: var(--wb-bg-surface, rgba(0, 0, 0, 0.04));
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   border-bottom-width: 1px;
   border-radius: 4px;
   line-height: 1;

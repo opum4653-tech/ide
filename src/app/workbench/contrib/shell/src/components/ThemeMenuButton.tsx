@@ -5,7 +5,7 @@
 
 import { Sparkles } from "lucide-react";
 import { localize } from "@app/nls";
-import { ThemePicker } from "@app/ui-theme/components";
+import { ThemePicker } from "@app/theme/components";
 import { ThemeBoundary } from "./ThemeBoundary";
 import styles from "../styles/ThemeMenuButton.module.css";
 

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { z } from "zod"
-import type { ArtifactDescriptor, ArtifactKind } from "@app/collaboration-evidence"
+import type { ArtifactDescriptor, ArtifactKind } from "@app/collaborationEvidence"
 
 export type ArtifactViewStatus = "ready" | "loading" | "failed" | "unavailable"
 

@@ -64,7 +64,7 @@ import type {
   UiRequestResolveResult,
   UpsertExpertResult,
   DeepSeekCordisSnapshotInfo,
-  DeepSeekPiBridgeDescription,
+  DeepSeekNinsorBridgeDescription,
   RendererPluginBootGraph,
   RendererPluginEntry,
   WorkspaceInfo,
@@ -91,7 +91,7 @@ export interface AgentHostFacade {
   onPluginEvent: (handler: (event: SessionEventRecord & { eventVersion: 1 }) => void) => () => void;
 
   pluginEventLogCursor: (query?: { sessionId?: string }) => Promise<unknown>;
-  reloadPiExtensions: () => Promise<unknown>;
+  reloadNinsorExtensions: () => Promise<unknown>;
 
   prompt: (text: string, options?: { traceId?: TraceId; sessionId?: SessionId; signal?: AbortSignal }) => Promise<PromptDispatchResult>;
   promptContent: (
@@ -151,14 +151,14 @@ export interface AgentHostFacade {
   reloadPlugin: (id: string) => Promise<MutationAck>;
    
   updateExtensionPolicy: (policy: { allowlistPackageNames?: readonly string[]; denylistPackageNames?: readonly string[] }) => Promise<{ ok: true; policy: { allowlistPackageNames: string[]; denylistPackageNames: string[] } }>;
-  reloadPiRuntime: (reason?: string) => Promise<MutationAck>;
+  reloadNinsorRuntime: (reason?: string) => Promise<MutationAck>;
   updatePluginConfig: (id: string, config: unknown) => Promise<MutationAck>;
   getStoredPluginState: (id?: string) => unknown;
   resetPluginState: (id: string) => Promise<MutationAck>;
   getToolRegistry: () => { registerTool: (tool: ToolDefinition) => () => void; list: () => ToolDefinition[] } | null;
 
   profilePackages: () => Promise<ReadonlyArray<ProfilePackageEntry>>;
-  installDefaultPiPackages: (options?: { force?: boolean }) => Promise<MutationAck>;
+  installDefaultNinsorPackages: (options?: { force?: boolean }) => Promise<MutationAck>;
   installProfileBundle: (spec: string) => Promise<ProfileBundleInstallResult>;
   removeProfileBundle: (name: string) => Promise<MutationAck>;
   listRendererPluginEntries: () => Promise<ReadonlyArray<RendererPluginEntry>>;
@@ -225,7 +225,7 @@ export interface AgentHostFacade {
   unregisterRemote: (packageName: unknown) => MutationAck;
   invokeRemote: (request: unknown) => Promise<RemoteDispatchResult>;
   deepSeekCordisSnapshot: () => DeepSeekCordisSnapshotInfo;
-  deepSeekPiBridgeDescription: () => DeepSeekPiBridgeDescription;
+  deepSeekNinsorBridgeDescription: () => DeepSeekNinsorBridgeDescription;
   invokeDeepSeekCordis: (invocation: unknown) => Promise<RemoteDispatchResult>;
   invokeConnection: (method: string, payload: unknown, request?: unknown) => Promise<RemoteDispatchResult>;
 

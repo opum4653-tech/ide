@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { loadMermaid } from "../lib/mermaidLoader";
 import styles from "../styles/MermaidNodeView.module.css";
 

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { confirmGateAllows } from "../permissions/hookPermission";
 import type { AgentSession, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import type { AgentHostPendingUiRequest } from "../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostPendingUiRequest } from "../../../../platform/agent/node/host/core/stateShape";
 
 export interface ProvideRpcUiContextDeps {
    
@@ -28,7 +28,7 @@ export interface ProvideRpcUiContextDeps {
   questionAnswer: (value: unknown, fallback?: string) => string | undefined;
 
   createAppRpcUiContext: (args: unknown) => unknown;
-  piGeneration?: number;
+  ninsorAgentGeneration?: number;
 }
 
 function makeRequestId(sessionId: string, kind: string): string {
@@ -38,7 +38,7 @@ function makeRequestId(sessionId: string, kind: string): string {
 export function provideRpcUiContext(deps: ProvideRpcUiContextDeps): ExtensionUIContext {
   const { context, session, state, emitPluginEvent, emitRendererEvent, questionAnswer, createAppRpcUiContext } = deps;
 
-  const generation = deps.piGeneration;
+  const generation = deps.ninsorAgentGeneration;
 
   const uiContext = (createAppRpcUiContext as any)({
     sessionId: session.sessionId,
@@ -122,6 +122,6 @@ export function provideRpcUiContext(deps: ProvideRpcUiContextDeps): ExtensionUIC
     },
   });
 
-  context.provide("piUi", uiContext);
+  context.provide("ninsorAgentUi", uiContext);
   return uiContext as any;
 }

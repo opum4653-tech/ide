@@ -16,7 +16,7 @@ import {
 	type BuddyRoomMember,
 	type BuddySideEffectIntent,
 	type FederatedRoomGrant,
-} from "@app/collaboration-protocol";
+} from "@app/collaborationProtocol";
 import type {
 	ApprovalRequest,
 	DelegationGrant,
@@ -24,14 +24,14 @@ import type {
 	OrganizationRole,
 	TaskControlProjection,
 	TaskProjection,
-} from "@app/collaboration-coordinator";
+} from "@app/collaborationCoordinator";
 import type {
 	NetworkSnapshot,
 	NetworkTrustRootProjection,
 	RelaySyncSchedulerSnapshot,
-} from "@app/collaboration-network";
-import type { BuddyInboxItem } from "@app/collaboration-inbox";
-import type { RoomScope } from "@app/collaboration-room";
+} from "@app/collaborationNetwork";
+import type { BuddyInboxItem } from "@app/collaborationInbox";
+import type { RoomScope } from "@app/collaborationRoom";
 
 export type CollaborationTaskProjection = TaskProjection;
 
@@ -386,7 +386,7 @@ export interface OrganizationRoomMemberInput {
 
 export interface RegisterNetworkPeerInput {
 	identity: BuddyIdentity;
-	capabilities: import("@app/collaboration-protocol").BuddyCapability[];
+	capabilities: import("@app/collaborationProtocol").BuddyCapability[];
 	agentCard?: BuddyAgentCard;
 }
 

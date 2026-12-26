@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCanvasStore, type CanvasTabKind } from "@app/ui-state/canvas-store";
+import { useCanvasStore, type CanvasTabKind } from "@app/state/canvasStore";
 
 const EXT_KIND: Record<string, CanvasTabKind> = {
   md: "markdown",

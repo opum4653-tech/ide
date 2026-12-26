@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { MessagePart, ToolCallView } from "@app/ui-state/session-store";
+import type { MessagePart, ToolCallView } from "@app/state/sessionStore";
 
 export type ToolCallCluster =
   | { kind: "parallel"; toolCallIds: string[]; toolCalls: ToolCallView[] }

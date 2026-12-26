@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { webContents, type BrowserWindow, type WebContents } from "electron";
-import { createMainLogger } from "@app/logging-main";
+import { createMainLogger } from "@app/loggingMain";
 
 const moduleLogger = createMainLogger({ name: "pi-bridge-send-safe" });
 

@@ -14,7 +14,7 @@ import {
   recordValue,
   requiredString,
 } from "../../ipc/validation";
-import { getBrainController, getBrainStorage, toGoalView } from "../../../../../../packages/agents/brain/src";
+import { getBrainController, getBrainStorage, toGoalView } from "../../../../platform/agent/node/brain";
 
 import { countTextTokens } from "../context/tokenCount";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
@@ -260,7 +260,7 @@ export function registerBrainIpc(deps: AgentHostIpcDeps): void {
       };
       return forwardOrLocal("triggerDream", payload, async () => {
         const brain = await resolveBrain();
-        const { runMemoryReflectionConsolidation } = await import("../../../../../../packages/agents/brain/src/memory/reflectionJob");
+        const { runMemoryReflectionConsolidation } = await import("../../../../platform/agent/node/brain/memory/reflectionJob");
         const activeSession = deps.agentHost.getSession();
         const cwd = payload.cwd || (activeSession as { cwd?: string } | undefined)?.cwd || process.cwd();
         const threadId = resolveThreadId(deps, payload.threadId);

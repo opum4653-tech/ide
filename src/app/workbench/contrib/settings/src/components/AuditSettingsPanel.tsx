@@ -8,12 +8,12 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AuditCenter,
   type AuditEvent as CenterEvent,
-} from "@app/ui-audit-center";
+} from "@app/auditCenter";
 import { auditClear, auditExport, auditList } from "@/lib/audit/auditClient";
-import { confirm, save } from "@app/platform/electron-api";
+import { confirm, save } from "@app/platform/electronApi";
 
-import { setToast } from "@app/ui-state/toast-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { setToast } from "@app/state/toastStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 type SettingsAuditEvent = import("@/lib/audit/auditClient").AuditEvent;
 

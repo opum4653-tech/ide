@@ -4,15 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import {
   rewindExecute,
   rewindPoints,
   sessionFork,
-} from "@app/ui-contract/pi-client";
-import type { RewindPoint } from "@app/shared-types";
+} from "@app/contract/ninsorAgentClient";
+import type { RewindPoint } from "@app/sharedTypes";
 import { ChevronDown, Clock, GitBranch } from "lucide-react";
-import { confirm } from "@app/platform/electron-api";
+import { confirm } from "@app/platform/electronApi";
 
 type RewindMode = "conversation" | "files" | "all";
 

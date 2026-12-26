@@ -18,6 +18,6 @@
   gap: 2px;
   padding: 4px;
   border-radius: var(--wb-radius-md, 8px);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--wb-bg-elevated, var(--wb-bg-primary, #ffffff));
 }

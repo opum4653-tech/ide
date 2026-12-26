@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
-import { inspectExtension } from "../../../../../../packages/agents/main/subagents/browser/src/extensionInspect";
+import { inspectExtension } from "../../../../platform/agent/node/subagents/browser/extensionInspect";
 import { BrowserBridgeServer } from "../external/bridgeServer";
 import { DEFAULT_BRIDGE_PORT, DEFAULT_BRIDGE_TOKEN, loadBridgeConfig, saveBridgeConfig } from "../external/bridgeStore";
 

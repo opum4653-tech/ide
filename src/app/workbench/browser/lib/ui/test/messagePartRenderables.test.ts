@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it } from "vitest";
-import type { MessagePart } from "@app/ui-state/session-store";
+import type { MessagePart } from "@app/state/sessionStore";
 import { buildPartRenderables } from "../messagePartRenderables";
 
 describe("OpenHands-parity activity grouping (buildPartRenderables)", () => {

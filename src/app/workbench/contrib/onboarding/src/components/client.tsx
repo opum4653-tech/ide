@@ -22,7 +22,7 @@ import {
 import { ONBOARDING_STORAGE_KEY } from "../lib/onboardingReducer";
 import { markTourSeen, TOUR_STORAGE_KEY } from "../tour/controller/tourSteps";
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 
 function isOnboardingFinished(): boolean {
   if (typeof window === "undefined") return false;
@@ -140,7 +140,7 @@ function WhatsNewCardSurface(props: Record<string, unknown>) {
 }
 
 export function apply(ctx: UiRuntimeContext): () => void {
-  const registrant = "@app/ui-onboarding";
+  const registrant = "@app/onboarding";
   const disposers: Array<() => void> = [
     ctx.slots.register(
       { name: "onboarding.wizard", kind: "single", scope: "root", registrant },

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { skillsList, agentsList, agentToolsList, type AgentToolDescriptor } from "@app/ui-contract/pi-client";
+import { skillsList, agentsList, agentToolsList, type AgentToolDescriptor } from "@app/contract/ninsorAgentClient";
 import { CONNECTOR_LIST } from "../parts/connectorsCatalog";
 import {
   Menu,
@@ -16,11 +16,11 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
-} from "@app/ui-primitives";
-import { HOME_MODES, type HomeModeId } from "@app/ui-shared";
+} from "@app/primitives";
+import { HOME_MODES, type HomeModeId } from "@app/shared";
 import { Bot, Paperclip, Plug, Plus, ChevronRight, Sparkles, Wand2, Image as ImageIcon, Wrench } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { AgentEntry, SkillInfo } from "@app/shared-types";
+import type { AgentEntry, SkillInfo } from "@app/sharedTypes";
 
 interface InputAddMenuProps {
   onPickFiles: () => void;
@@ -90,11 +90,23 @@ export function InputAddMenu({
             aria-label="Add"
           >
             <MenuGroup className="iam-group">
-              <MenuItem className="iam-item" onSelect={() => onPickFiles()}>
+              <MenuItem
+                className="iam-item"
+                onSelect={() => {
+                  setOpen(false);
+                  window.requestAnimationFrame(() => onPickFiles());
+                }}
+              >
                 <span className="iam-item__icon"><Paperclip size={16} /></span>
                 <span className="iam-item__label">Add files</span>
               </MenuItem>
-              <MenuItem className="iam-item" onSelect={() => onPickImages?.()}>
+              <MenuItem
+                className="iam-item"
+                onSelect={() => {
+                  setOpen(false);
+                  window.requestAnimationFrame(() => onPickImages?.());
+                }}
+              >
                 <span className="iam-item__icon"><ImageIcon size={16} /></span>
                 <span className="iam-item__label">Add images</span>
               </MenuItem>
@@ -110,7 +122,7 @@ export function InputAddMenu({
                   <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} collisionPadding={8}>
+                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {HOME_MODES.map((m) => (
                         <MenuItem key={m.id} className="iam-sub-item" onSelect={() => onSelectMode?.(m.id)}>
@@ -130,7 +142,7 @@ export function InputAddMenu({
                   <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} collisionPadding={8}>
+                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {experts.length > 0 ? (
                         experts.map((e) => (
@@ -157,7 +169,7 @@ export function InputAddMenu({
                   <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} collisionPadding={8}>
+                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {skills.length > 0 ? (
                         skills.map((s) => (
@@ -184,7 +196,7 @@ export function InputAddMenu({
                   <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} collisionPadding={8}>
+                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {CONNECTOR_LIST.slice(0, 8).map((c) => (
                         <MenuItem key={c.id} className="iam-sub-item" onSelect={() => onNavigateConnectors?.()}>
@@ -213,7 +225,7 @@ export function InputAddMenu({
                   <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} collisionPadding={8}>
+                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {tools.length > 0 ? (
                         tools.map((t) => (
@@ -227,7 +239,7 @@ export function InputAddMenu({
                             <span className="iam-sub-text">
                               <span className="iam-sub-name">{t.label || t.name}</span>
                               <span className="iam-sub-desc">
-                                {t.piPackageHint ? `${t.piPackageHint}` : "app adapter"}
+                                {t.ninsorAgentPackageHint ? `${t.ninsorAgentPackageHint}` : "app adapter"}
                                 {t.description ? ` · ${t.description.slice(0, 36)}` : ""}
                               </span>
                             </span>

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { LRUCache } from "lru-cache";
 import { beginDiagnosticSpan, endDiagnosticSpan } from "../../diagnostics/flightRecorder";
 import { buildRepoMapInWorker } from "../../worker/computeWorkerHost";
-import { peekBrainStorage } from "../../../../../../packages/agents/brain/src/runtimeStore";
+import { peekBrainStorage } from "../../../../platform/agent/node/brain/runtimeStore";
 import { resolveCanonicalRootIdentity } from "../search/rootIdentity";
 import { getCodebaseIndexer, type ImpactAnalysisReport } from "./codebaseIndexer";
 

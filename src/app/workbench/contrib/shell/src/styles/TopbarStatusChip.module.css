@@ -17,7 +17,7 @@
   flex: none;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-full, 9999px);
   background: var(--wb-bg-tertiary, transparent);
   color: var(--wb-fg-secondary);

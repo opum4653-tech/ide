@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { sessionKeepFile, sessionUndoFile } from "@app/ui-contract/pi-client";
-import { useFileReviewStore } from "@app/ui-state/file-review-store";
+import { sessionKeepFile, sessionUndoFile } from "@app/contract/ninsorAgentClient";
+import { useFileReviewStore } from "@app/state/fileReviewStore";
 import type { FileChange } from "@/lib/files/fileChanges";
 
 function waitStepCadence(ms = 80): Promise<void> {

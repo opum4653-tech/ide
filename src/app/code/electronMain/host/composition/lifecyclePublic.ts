@@ -3,27 +3,27 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { boundEventPayload } from "@app/plugin-host";
+import { boundEventPayload } from "@app/pluginHost";
 import { casdoorAuth } from "../../casdoor/casdoorAuth";
 import { createWorkerCasdoorAuthAdapter, getWorkerMainBridge } from "../../agentSlot/workerBridge";
-import { disposeInternal } from "../../../../../../packages/agents/main/src/core/disposeInternal";
-import { init as initImpl } from "../../../../../../packages/agents/main/src/core/initOrchestration";
+import { disposeInternal } from "../../../../platform/agent/node/host/core/disposeInternal";
+import { init as initImpl } from "../../../../platform/agent/node/host/core/initOrchestration";
 import { rebindSession as rebindSessionImpl } from "../sessions/sessionRebind";
-import { resolveUiRequest as resolveUiRequestImpl } from "../../../../../../packages/agents/main/src/core/uiRequestResolver";
-import { telemetrySink as telemetrySinkImpl } from "../../../../../../packages/agents/main/src/core/telemetrySink";
+import { resolveUiRequest as resolveUiRequestImpl } from "../../../../platform/agent/node/host/core/uiRequestResolver";
+import { telemetrySink as telemetrySinkImpl } from "../../../../platform/agent/node/host/core/telemetrySink";
 import {
   assistantMessageText as assistantMessageTextImpl,
   createTeamRunner as createTeamRunnerImpl,
-} from "../../../../../../packages/agents/main/subagents/orchestration/src/team";
+} from "../../../../platform/agent/node/subagents/orchestration/team";
 import {
   __registerDefaultRendererEventEmitter,
   __registerDefaultState,
   __registerDefaultCasdoorStatus,
 } from "../permissions/workbenchScopeSync";
-import { __registerDefaultState as __registerDefaultDshState } from "../../../../../../packages/agents/main/src/core/dshBridgeHelpers";
-import type { AppTelemetrySink } from "../pi/piTelemetryBridge";
+import { __registerDefaultState as __registerDefaultDshState } from "../../../../platform/agent/node/host/core/dshBridgeHelpers";
+import type { AppTelemetrySink } from "../ninsorAgent/ninsorAgentTelemetryBridge";
 import type { SessionEventRecord } from "../../session/sessionEventLog";
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 let rendererEventEmitter: ((channel: string, payload: unknown) => void) | null = null;
 let lifecycleState: AgentHostState | null = null;

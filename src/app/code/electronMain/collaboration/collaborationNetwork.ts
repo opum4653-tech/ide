@@ -12,8 +12,8 @@ import {
 	type BuddyTaskEnvelope,
 	type CapabilityProvider,
 	type FederatedRoomGrant,
-} from "@app/collaboration-protocol";
-import { OrganizationTaskExecutor, type TaskVerifier } from "@app/collaboration-coordinator";
+} from "@app/collaborationProtocol";
+import { OrganizationTaskExecutor, type TaskVerifier } from "@app/collaborationCoordinator";
 import {
 	issueEd25519FederatedRoomGrant,
 	issueFederatedRoomGrant,
@@ -25,8 +25,8 @@ import {
 	type FederatedRoomGrantExpectation,
 	type LocalRelayEndpoint,
 	type RelayOutboxRetryResult,
-} from "@app/collaboration-network";
-import type { RoomScope } from "@app/collaboration-room";
+} from "@app/collaborationNetwork";
+import type { RoomScope } from "@app/collaborationRoom";
 import { randomUUID, type KeyLike } from "node:crypto";
 import {
 	collaborationRoomId,

@@ -5,9 +5,9 @@
 
 import type { ServerResponse } from "node:http";
 import type WebSocket from "ws";
-import type { rpcError, rpcValue, ClientRequest } from "@app/plugin-host";
-import type { RemoteRelayServer } from "@app/collaboration-network";
-import type { AppLifecycleEvent } from "@app/core-session/lifecycle";
+import type { rpcError, rpcValue, ClientRequest } from "@app/pluginHost";
+import type { RemoteRelayServer } from "@app/collaborationNetwork";
+import type { AppLifecycleEvent } from "@app/coreSession/lifecycle";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 
 export type HarnessServerAgent = {

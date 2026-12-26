@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { LRUCache } from "lru-cache";
-import { INITIAL_STREAMING_STATE } from "@app/agent-rpc/stream/streaming-message";
-import { IDLE_PHASE } from "@app/agent-rpc/stream/agent-phase";
+import { INITIAL_STREAMING_STATE } from "@app/agentRpc/stream/streamingMessage";
+import { IDLE_PHASE } from "@app/agentRpc/stream/agentPhase";
 import type { SessionSlice, UiSessionState } from "./types";
 
 export const MAX_INACTIVE_SESSION_SNAPSHOTS = 24;

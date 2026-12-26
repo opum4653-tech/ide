@@ -5,9 +5,9 @@
 
 import { ipcMain } from "electron";
 
-import { generateTraceId } from "@app/logging-shared";
+import { generateTraceId } from "@app/loggingShared";
 
-import { hostReceived, hostDispatched, hostFailed } from "../../../../../../packages/agents/main/src/agentHostLog";
+import { hostReceived, hostDispatched, hostFailed } from "../../../../platform/agent/node/host/agentHostLog";
 import { assertMainFrameSender } from "../../ipc/senderValidation";
 import {
   absolutePath,
@@ -61,7 +61,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     try {
-      return agentHost.sessionInfo(requiredString(recordValue(args, "session info payload").sessionId, "session id"));
+      return await agentHost.sessionInfo(requiredString(recordValue(args, "session info payload").sessionId, "session id"));
     } catch (error) {
       if (error instanceof Error && /^Pi session is not loaded:/u.test(error.message)) return null;
       throw error;
@@ -77,7 +77,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     try {
-      return agentHost.sessionUsage(requiredString(recordValue(args, "session usage payload").sessionId, "session id"));
+      return await agentHost.sessionUsage(requiredString(recordValue(args, "session usage payload").sessionId, "session id"));
     } catch (error) {
       if (error instanceof Error && /^Pi session is not loaded:/u.test(error.message)) return null;
       throw error;
@@ -90,7 +90,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("prompt_history", async (_e, args?: unknown) => {
     const input = args === undefined || args === null ? {} : recordValue(args, "prompt history payload");
      
-    const { readPromptHistory } = await import("../piResources/memory");
+    const { readPromptHistory } = await import("../ninsorAgentResources/memory");
     return readPromptHistory(optionalFiniteInteger(input.limit, "limit", 100, 1, 500));
   });
   ipcMain.handle("session_search", async (_e, args: { query: string; cwd?: string | null; limit?: number | null }) => {
@@ -100,7 +100,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     const cwd = input.cwd === null || input.cwd === undefined ? undefined : absolutePath(input.cwd, "cwd");
     const limit = optionalFiniteInteger(input.limit, "limit", 50, 1, 200);
 
-    const { searchSessions } = await import("../piResources/memory");
+    const { searchSessions } = await import("../ninsorAgentResources/memory");
     return searchSessions(query, cwd, limit);
   });
   ipcMain.handle("session_fork", async (_e, args: { sessionId: string; cwd?: string | null }) => {
@@ -108,7 +108,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     const input = recordValue(args, "session fork payload");
     const sessionId = requiredString(input.sessionId, "session id");
     const cwd = input.cwd === null || input.cwd === undefined ? undefined : absolutePath(input.cwd, "cwd");
-    const { forkSession, forkSessionFromFile } = await import("../piResources/memory");
+    const { forkSession, forkSessionFromFile } = await import("../ninsorAgentResources/memory");
     try {
       const sessionFileResult = await agentHost.sessionFile(sessionId);
       return await forkSessionFromFile(sessionFileResult.path ?? "", cwd);
@@ -117,7 +117,7 @@ export function registerSessionMiscIpc(deps: AgentHostIpcDeps): void {
     }
   });
   ipcMain.handle("rewind_points", async (_e, args: { sessionId: string }) => {
-    const { rewindPoints } = await import("../piResources/memory");
+    const { rewindPoints } = await import("../ninsorAgentResources/memory");
     const sessionFileResult = await agentHost.sessionFile(requiredString(recordValue(args, "rewind points payload").sessionId, "session id"));
 
     if (!sessionFileResult.path) return [];

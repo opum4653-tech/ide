@@ -13,7 +13,7 @@ import {
   normalizeTerminalInvocation,
   unwrapToolOutputText,
 } from "../toolInvocation";
-import type { ToolCallView } from "@app/ui-state/session-store";
+import type { ToolCallView } from "@app/state/sessionStore";
 
 describe("toolInvocation", () => {
   it("recognizes terminal tool kinds consistently", () => {

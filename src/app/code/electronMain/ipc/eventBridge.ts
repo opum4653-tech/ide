@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
-import { createRpcId, parseRpcMessage, rpcError, rpcValue, RpcId, serverResponse } from "@app/plugin-host";
+import { createRpcId, parseRpcMessage, rpcError, rpcValue, RpcId, serverResponse } from "@app/pluginHost";
 import { sendSafe } from "../collaboration/sendSafe";
-import { createPiStreamTransport } from "../host/core/piStreamTransport";
+import { createNinsorStreamTransport } from "../host/core/ninsorAgentStreamTransport";
 import { buildToolDiffContents } from "../host/sessions/diffBuilder";
 import { getCachedToolBeforeSnapshots } from "../host/sessions/rewindSnapshot";
 import { clampStreamingToolOutput } from "../session/streamingOutput";
@@ -105,7 +105,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 		pendingServerRequests.set(rpcId, { method, timer });
 		sendSafe(win, "dsh://rpc", { type: "server-request", rpcId, method, payload });
 	};
-	const piStream = createPiStreamTransport({
+	const ninsorAgentStream = createNinsorStreamTransport({
 		onPostError: (events) => {
 			const win = getWindow();
 			if (!win || win.isDestroyed()) return;
@@ -120,12 +120,12 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 		}
 		const win = getWindow();
 		if (!win || win.isDestroyed()) return { attached: false };
-		piStream.attach(win);
+		ninsorAgentStream.attach(win);
 		return { attached: true };
 	});
 	if (process.env.APP_STREAM_SMOKE === "1") {
 		ipcMain.handle("stream-smoke:publish", (_event, payload) => {
-			piStream.publish(payload);
+			ninsorAgentStream.publish(payload);
 			return { ok: true };
 		});
 	}
@@ -195,9 +195,9 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 			const win = getWindow();
 			if (!win || win.isDestroyed()) return;
 			const sessionId = (event as { sessionId?: string }).sessionId ?? agentHost.getSession()?.sessionId ?? "";
-			const emitPiUpdate = (payloadToSend: unknown) => {
-				if (piStream.isAttached()) {
-					piStream.publish(payloadToSend);
+			const emitNinsorUpdate = (payloadToSend: unknown) => {
+				if (ninsorAgentStream.isAttached()) {
+					ninsorAgentStream.publish(payloadToSend);
 				} else {
 					sendSafe(win, "pi://update", payloadToSend);
 				}
@@ -209,7 +209,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				if (startToolName === "setFocus") {
 					const rawFocus = (payload.args as { focus?: unknown } | undefined)?.focus;
 					if (typeof rawFocus === "string" && rawFocus.trim()) {
-						emitPiUpdate({ sessionId, type: "focus_update", focus: rawFocus.trim() });
+						emitNinsorUpdate({ sessionId, type: "focus_update", focus: rawFocus.trim() });
 					}
 					return;
 				}
@@ -217,10 +217,10 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				if (typeof payload.toolCallId === "string") {
 					activeToolMeta.set(payload.toolCallId, { toolName: startToolName, args: payload.args, startedAt });
 				}
-				emitPiUpdate({ sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [], startedAt });
+				emitNinsorUpdate({ sessionId, type: "tool_call", toolCallId: payload.toolCallId, title: payload.toolName, kind: payload.toolName, status: "in_progress", rawInput: payload.args, content: [], startedAt });
 			}
 			if (payload.type === "tool_execution_update") {
-				emitPiUpdate({
+				emitNinsorUpdate({
 					sessionId,
 					type: "tool_call_update",
 					toolCallId: payload.toolCallId,
@@ -238,7 +238,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				if (toolName === "setFocus") {
 					const focusText = typeof details.focus === "string" ? details.focus.trim() : "";
 					if (focusText) {
-						emitPiUpdate({ sessionId, type: "focus_update", focus: focusText });
+						emitNinsorUpdate({ sessionId, type: "focus_update", focus: focusText });
 					}
 					return;
 				}
@@ -325,7 +325,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 					...(durationMs !== undefined ? { durationMs } : {}),
 					...(Object.keys(metaUpdate).length > 0 ? { update: metaUpdate } : {}),
 				};
-				emitPiUpdate(update);
+				emitNinsorUpdate(update);
 			}
 		});
 		const unsubPluginEvent = agentHost.onPluginEvent((event: any) => {
@@ -366,13 +366,13 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 			}
 			const win = getWindow();
 			if (channel === "pi://update") {
-				if (piStream.isAttached()) {
-					piStream.publish(payload);
+				if (ninsorAgentStream.isAttached()) {
+					ninsorAgentStream.publish(payload);
 				} else if (win) {
 					sendSafe(win, channel, payload);
 				}
 			} else {
-				piStream.flush();
+				ninsorAgentStream.flush();
 				if (win) sendSafe(win, channel, payload);
 			}
 		});
@@ -381,7 +381,7 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 			if (typeof unsubPluginEvent === "function") unsubPluginEvent();
 			unbindRendererEmitter();
 			workspaceWatcher.dispose();
-			piStream.close();
+			ninsorAgentStream.close();
 			agentHostListenersBound = false;
 		};
 		workspaceWatcher.watch(agentHost.getCwd());

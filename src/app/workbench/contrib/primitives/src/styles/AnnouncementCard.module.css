@@ -17,7 +17,7 @@
   overflow-y: auto;
   border-radius: var(--wb-menu-radius, 12px);
   background: var(--wb-card-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   box-shadow: var(--wb-card-shadow);
   color: var(--wb-text-strong);
 }

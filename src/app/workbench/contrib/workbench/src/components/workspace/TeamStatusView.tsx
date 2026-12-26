@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { localize } from "@app/nls";
 import { Users } from "lucide-react";
 import { deriveTeams, teamStats } from "@/lib/agent/teamDerive";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 
 interface TeamStatusViewProps {
   messages?: ChatMessage[];

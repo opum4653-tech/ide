@@ -9,7 +9,7 @@ export interface InjectSystemPromptSectionsDeps {
 
   context: { get: (key: string) => unknown };
 
-  piResources: { readWorkspaceInstructions: (cwd: string) => Promise<string | undefined> };
+  ninsorAgentResources: { readWorkspaceInstructions: (cwd: string) => Promise<string | undefined> };
 
   describeCompatibilityAdapterCommandsMarkdown: (adapterIds: string[]) => string | undefined | null;
 
@@ -33,7 +33,7 @@ export async function injectSystemPromptSections(
   let adaptersInjected = false;
 
   try {
-    const workspaceInstructions = await deps.piResources.readWorkspaceInstructions(deps.cwd);
+    const workspaceInstructions = await deps.ninsorAgentResources.readWorkspaceInstructions(deps.cwd);
     if (typeof workspaceInstructions === "string" && workspaceInstructions.trim().length > 0) {
       registerSection({
         name: "workspace-instructions",

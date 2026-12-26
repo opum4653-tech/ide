@@ -3,19 +3,19 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import type { AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
 import {
   refreshStoredPluginLayers as refreshStoredPluginLayersImpl,
   listPluginInventory as listPluginInventoryImpl,
   setPluginEnabledInternal as setPluginEnabledInternalImpl,
   reloadPluginInternal as reloadPluginInternalImpl,
-  reloadPiExtensionsInternal as reloadPiExtensionsInternalImpl,
+  reloadNinsorExtensionsInternal as reloadNinsorExtensionsInternalImpl,
   updatePluginConfigInternal as updatePluginConfigInternalImpl,
   resetPluginStateInternal as resetPluginStateInternalImpl,
   setPluginEnabled as setPluginEnabledImpl,
   reloadPlugin as reloadPluginImpl,
-  reloadPiExtensions as reloadPiExtensionsImpl,
-  reloadPiRuntime as reloadPiRuntimeImpl,
+  reloadNinsorExtensions as reloadNinsorExtensionsImpl,
+  reloadNinsorRuntime as reloadNinsorRuntimeImpl,
   updatePluginConfig as updatePluginConfigImpl,
   resetPluginState as resetPluginStateImpl,
   enqueuePluginStateTransaction as enqueuePluginStateTransactionImpl,
@@ -32,15 +32,15 @@ export function buildPluginLifecycleFacade(_state: AgentHostState) {
       setPluginEnabledInternalImpl(id, enabled, transaction),
     reloadPluginInternal: (id: string, transaction?: any) =>
       reloadPluginInternalImpl(id, transaction),
-    reloadPiExtensionsInternal: (transaction?: any) => reloadPiExtensionsInternalImpl(transaction),
+    reloadNinsorExtensionsInternal: (transaction?: any) => reloadNinsorExtensionsInternalImpl(transaction),
     updatePluginConfigInternal: (id: string, config: unknown, transaction?: any) =>
       updatePluginConfigInternalImpl(id, config, transaction),
     resetPluginStateInternal: (id: string, transaction?: any) =>
       resetPluginStateInternalImpl(id, transaction),
     setPluginEnabled: (id: string, enabled: boolean) => setPluginEnabledImpl(id, enabled),
     reloadPlugin: (id: string) => reloadPluginImpl(id),
-    reloadPiExtensions: () => reloadPiExtensionsImpl(),
-    reloadPiRuntime: (reason = "internal-reload") => reloadPiRuntimeImpl(reason),
+    reloadNinsorExtensions: () => reloadNinsorExtensionsImpl(),
+    reloadNinsorRuntime: (reason = "internal-reload") => reloadNinsorRuntimeImpl(reason),
     updatePluginConfig: (id: string, config: unknown) => updatePluginConfigImpl(id, config),
     resetPluginState: (id: string) => resetPluginStateImpl(id),
     enqueuePluginStateTransaction: <T>(

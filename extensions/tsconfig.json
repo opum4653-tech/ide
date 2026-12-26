@@ -1,0 +1,16 @@
+{
+  "extends": "../build/tsconfigPackageBase.json",
+  "include": [
+    "catalog.ts",
+    "index.ts",
+    "autocomplete/**/*",
+    "debugloop/**/*",
+    "diffreview/**/*",
+    "inlineedit/**/*",
+    "worktreerace/**/*"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**"
+  ]
+}

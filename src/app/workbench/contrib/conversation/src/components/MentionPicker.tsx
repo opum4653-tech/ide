@@ -7,14 +7,14 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import path from "path-browserify";
 import { Command } from "cmdk";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
   queryContextMentions,
   workspaceSearch,
   type ContextMentionHit,
   type AppWorkspaceHit,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 type MentionEntry = (AppWorkspaceHit | ContextMentionHit) & { detail?: string };
 

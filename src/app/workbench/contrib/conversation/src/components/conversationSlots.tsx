@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ComponentType, ReactNode, RefObject } from "react";
-import { useSlotComponents } from "@app/ui-runtime/client";
-import { Markdown, type MarkdownConfig, type MarkdownTheme } from "@app/ui-markdown";
+import { useSlotComponents } from "@app/runtime/client";
+import { Markdown, type MarkdownConfig, type MarkdownTheme } from "@app/markdown";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
 import type { ComposerProps } from "./Composer";
 

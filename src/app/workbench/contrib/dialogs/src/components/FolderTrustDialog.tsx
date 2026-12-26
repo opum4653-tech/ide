@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { folderTrustRespond } from "@app/ui-contract/pi-client";
+import { folderTrustRespond } from "@app/contract/ninsorAgentClient";
 import { localize } from "@app/nls";
 import { ModalShell } from "./ModalShell";
 

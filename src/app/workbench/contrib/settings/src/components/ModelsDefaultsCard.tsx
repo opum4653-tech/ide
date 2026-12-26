@@ -5,16 +5,16 @@
 
 import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { Select } from "@app/ui-primitives";
+import { Select } from "@app/primitives";
 import {
   agentsDefaultsGet,
   agentsDefaultsSave,
   flattenModels,
   providersList,
   type ModelOptionRow,
-} from "@app/ui-contract/pi-client";
-import type { AgentDefaults } from "@app/shared-types";
-import { setToast } from "@app/ui-state/toast-store";
+} from "@app/contract/ninsorAgentClient";
+import type { AgentDefaults } from "@app/sharedTypes";
+import { setToast } from "@app/state/toastStore";
 
 export function ModelsDefaultsCard() {
   const [models, setModels] = useState<ModelOptionRow[]>([]);
@@ -72,7 +72,7 @@ export function ModelsDefaultsCard() {
             disabled={saving}
             onValueChange={(val) => void handleDefaultChange(val)}
           >
-            <option value="">{localize("settings.assistant.piBuiltinDefault", "Server / Pi Auto Default")}</option>
+            <option value="">{localize("settings.assistant.ninsorAgentBuiltinDefault", "Server / Pi Auto Default")}</option>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label} ({m.id})

@@ -7,16 +7,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   agentOnPluginEvent,
   agentPluginEvents,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import {
   createExtensionAuditAccumulator,
   type ExtensionAuditAccumulator,
   type ExtensionAuditPluginEvent,
-} from "@app/agent-rpc/extension-audit-accumulator";
+} from "@app/agentRpc/extensionAuditAccumulator";
 import type {
   ExtensionAuditReport,
   ExtensionAuditSummary,
-} from "@app/agent-rpc/extension-audit-event-parser";
+} from "@app/agentRpc/extensionAuditEventParser";
 
 export interface UseExtensionAuditPanelResult {
   reports: ExtensionAuditReport[];

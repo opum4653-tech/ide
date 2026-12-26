@@ -5,8 +5,8 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { relative } from "node:path";
-import { resolveActiveCwd, resolveToolPath } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
-import { registerGuardedTool } from "../../../../../../packages/agents/tools/src/common/toolSafety";
+import { resolveActiveCwd, resolveToolPath } from "../../../../platform/agent/node/tools/fs/workspace/paths";
+import { registerGuardedTool } from "../../../../platform/agent/node/tools/common/toolSafety";
 import { getUnifiedSearchEngine } from "./searchEngine";
 
 function normalizeSearchSubPath(root: string, rawPath: unknown): string | undefined {
@@ -36,13 +36,13 @@ const MUTATING_FILE_TOOLS = new Set([
  * (replacing runtime GitHub binary downloads) plus a tool-result live-overlay hook
  * so every file mutation is immediately visible to Search Brain queries.
  */
-export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void {
+export function registerFastSearchTools(ninsorAgent: ExtensionAPI, baseCwd: string): void {
   const engine = getUnifiedSearchEngine();
 
   // Warm the lightweight path + trigram index asynchronously without blocking startup
   void engine.startBackgroundIndexing(resolveActiveCwd(baseCwd)).catch(() => undefined);
 
-  registerGuardedTool(pi, {
+  registerGuardedTool(ninsorAgent, {
     name: "grep",
     label: "grep",
     description:
@@ -115,7 +115,7 @@ export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void
     },
   });
 
-  registerGuardedTool(pi, {
+  registerGuardedTool(ninsorAgent, {
     name: "find",
     label: "find",
     description:
@@ -156,8 +156,8 @@ export function registerFastSearchTools(pi: ExtensionAPI, baseCwd: string): void
     },
   });
 
-  if (typeof pi.on === "function") {
-    pi.on("tool_result", (event, ctx) => {
+  if (typeof ninsorAgent.on === "function") {
+    ninsorAgent.on("tool_result", (event, ctx) => {
       const root = resolveActiveCwd(baseCwd, ctx);
       const ev = event as { toolName?: unknown; input?: Record<string, unknown> };
       const toolName = String(ev.toolName ?? "");

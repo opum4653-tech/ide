@@ -6,11 +6,11 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 import type { ActivityGroupCluster } from "@/lib/ui/timelineUtils";
 import { ToolGroupCard } from "../UnifiedChatCard";
 
-vi.mock("@app/ui-theme/client", () => ({
+vi.mock("@app/theme/client", () => ({
   useThemeSnapshot: (sel: (s: { current: () => "light" | "dark" }) => unknown) =>
     sel({ current: () => "dark" }),
 }));

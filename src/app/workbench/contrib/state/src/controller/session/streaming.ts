@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { INITIAL_STREAMING_STATE, streamReducer } from "@app/agent-rpc/stream/streaming-message";
-import type { ToolCallContent } from "@app/shared-types";
+import { INITIAL_STREAMING_STATE, streamReducer } from "@app/agentRpc/stream/streamingMessage";
+import type { ToolCallContent } from "@app/sharedTypes";
 import {
   findFinalisableAssistant,
   flushStreamingBuffer,

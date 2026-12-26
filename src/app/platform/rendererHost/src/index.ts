@@ -476,7 +476,7 @@ export class RendererPluginLoader {
         await this.reconcile(profile.entries);
         return;
       }
-      const { composePluginPatches } = await import("@app/plugin-host/renderer-patch");
+      const { composePluginPatches } = await import("@app/pluginHost/rendererPatch");
       const composed = composePluginPatches(profile.entries, profile.patches as never[][]);
       await this.reconcile(composed.map((entry) => ({
       id: entry.id,
@@ -495,7 +495,7 @@ export class RendererPluginLoader {
 
   async loadCordisPatch(source: string, scope: Record<string, unknown> = {}): Promise<void> {
     await this.mutate(async () => {
-      const { composePluginPatches, parseCordisPatch, patchRowsToApp } = await import("@app/plugin-host/renderer-patch");
+      const { composePluginPatches, parseCordisPatch, patchRowsToApp } = await import("@app/pluginHost/rendererPatch");
       const parsed = parseCordisPatch(source);
       const expressionScope = { ...scope, ctx: this.context };
       const layers = parsed.layers.map((layer) => patchRowsToApp(layer.rows, expressionScope));

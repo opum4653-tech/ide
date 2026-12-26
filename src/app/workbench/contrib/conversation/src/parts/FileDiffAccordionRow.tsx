@@ -15,12 +15,12 @@ import {
   History,
   Undo2,
 } from "lucide-react";
-import { Spinner } from "@app/ui-primitives";
-import { MonacoCodePreview, MonacoDiffView } from "@app/ui-workbench";
-import { getEditorDiffData, getGitFileDiffContent } from "@app/ui-contract/pi-client";
-import { codeLanguage } from "@app/platform/files/file-kind";
+import { Spinner } from "@app/primitives";
+import { MonacoCodePreview, MonacoDiffView } from "@app/workbench";
+import { getEditorDiffData, getGitFileDiffContent } from "@app/contract/ninsorAgentClient";
+import { codeLanguage } from "@app/platform/files/fileKind";
 import { FileIcon } from "@/lib/files/fileIcons";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 import { changeStatus, type FileChange } from "@/lib/files/fileChanges";
 import { extractInlineDiffEntries } from "../controller/streamingDiff";
 

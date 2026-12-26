@@ -6,17 +6,17 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { invoke } from "@app/platform/electron-api";
-import { TitleBar } from "@app/ui-shell";
+import { invoke } from "@app/platform/electronApi";
+import { TitleBar } from "@app/shell";
 import { StartupBrandHeader } from "../StartupBrandHeader";
 import { StartupSetup } from "../StartupSetup";
 import { StartupWelcome } from "../StartupWelcome";
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   invoke: vi.fn(async () => undefined),
 }));
-vi.mock("@app/ui-locale/client", () => ({ LanguagePicker: () => null }));
-vi.mock("@app/ui-theme/client", () => ({ ThemePicker: () => null }));
+vi.mock("@app/locale/client", () => ({ LanguagePicker: () => null }));
+vi.mock("@app/theme/client", () => ({ ThemePicker: () => null }));
 
 afterEach(cleanup);
 

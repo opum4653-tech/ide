@@ -5,14 +5,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { useProjectsStore, PLAN_COLUMNS, type PlanStatus, type AssetItem } from "@app/ui-state/projects-store";
-import { Select } from "@app/ui-primitives";
-import { SearchIcon } from "@app/ui-primitives/icons";
+import { useProjectsStore, PLAN_COLUMNS, type PlanStatus, type AssetItem } from "@app/state/projectsStore";
+import { Select } from "@app/primitives";
+import { SearchIcon } from "@app/primitives/icons";
 import { FileIcon } from "@/lib/files/fileIcons";
-import { openPaths, openOne, invoke } from "@app/platform/electron-api";
-import { collaborationSnapshot } from "@app/ui-contract/pi-client";
-import { ProjectInputDialog } from "@app/ui-dialogs";
-import { PromptDialog } from "@app/ui-dialogs";
+import { openPaths, openOne, invoke } from "@app/platform/electronApi";
+import { collaborationSnapshot } from "@app/contract/ninsorAgentClient";
+import { ProjectInputDialog } from "@app/dialogs";
+import { PromptDialog } from "@app/dialogs";
 
 function relativeActivityTime(iso: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button } from "@app/ui-primitives";
+import { Button } from "@app/primitives";
 import {
   DEFAULT_SHORTCUTS,
   getSavedShortcuts,

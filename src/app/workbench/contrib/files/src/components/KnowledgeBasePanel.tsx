@@ -6,10 +6,10 @@
 import { useEffect, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { localize } from "@app/nls";
-import { invoke, openOne } from "@app/platform/electron-api";
-import { Skeleton } from "@app/ui-primitives";
-import { searchKb, listKbProvidersWithStats, registerKbProvider, unregisterKbProvider, rebuildAllKbProviders, type KbEntry, type KbIndexStats } from "@app/files-kb/renderer";
-import { createLocalKbProvider } from "@app/files-kb/renderer";
+import { invoke, openOne } from "@app/platform/electronApi";
+import { Skeleton } from "@app/primitives";
+import { searchKb, listKbProvidersWithStats, registerKbProvider, unregisterKbProvider, rebuildAllKbProviders, type KbEntry, type KbIndexStats } from "@app/filesKb/renderer";
+import { createLocalKbProvider } from "@app/filesKb/renderer";
 import { createElectronDirectoryReader, isElectronAvailable } from "@/lib/files/electronKbReader";
 
 interface KnowledgeBasePanelProps {

@@ -5,7 +5,7 @@
 
 import { memo } from "react";
 import { MessageCircleQuestion, X } from "lucide-react";
-import { Spinner } from "@app/ui-primitives";
+import { Spinner } from "@app/primitives";
 import { useSessionSignalStore } from "../controller/sessionSignalStore";
 
 function BtwSideCardInner({ sessionId }: { sessionId: string | null }) {

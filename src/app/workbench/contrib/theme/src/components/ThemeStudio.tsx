@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { localize } from "@app/nls";
-import { Select } from "@app/ui-primitives";
+import { Select } from "@app/primitives";
 import { useTheme } from "./client";
 import styles from "../styles/ThemeStudio.module.css";
 

@@ -12,11 +12,11 @@ import type {
   AgentSessionSummary,
   IAgentRuntimeProvider,
   NormalizedAgentEvent,
-} from "@app/platform-agent/common";
+} from "@app/platformAgent/common";
 import { BUILTIN_AGENT_PROVIDER_DESCRIPTOR, type BuiltinProviderExtras } from "../../agentSlot/slotManager";
 import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "../../agentSlot/workerClient";
 import { agentHost, ensureAgentHostLoaded } from "../ipc/agentHostProxy";
-import { getToolAccessLevel } from "../../../../../../packages/agents/tools/src/common/toolSafety";
+import { getToolAccessLevel } from "../../../../platform/agent/node/tools/common/toolSafety";
 
 export interface NativeAgentProvider extends IAgentRuntimeProvider, BuiltinProviderExtras {}
 

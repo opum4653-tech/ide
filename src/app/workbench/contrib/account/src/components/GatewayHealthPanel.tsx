@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, RefreshCw, AlertTriangle } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import {
   casdoorGatewayHealth,
   casdoorTenantHealth,
@@ -15,7 +15,7 @@ import {
 import type {
   CasdoorGatewayHealth,
   CasdoorTenantHealth,
-} from "@app/auth-casdoor/renderer";
+} from "@app/authCasdoor/renderer";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
@@ -150,7 +150,7 @@ export function GatewayHealthPanel() {
             </h3>
           </div>
           <p className="settings-hint" data-testid="gateway-health-gateway-unconfigured">
-            <AlertTriangle size={12} /> {localize("account.gateway.gatewayUnconfigured", "Gateway is not configured: enter your Resource Gateway instance URL in baseUrl for @app/auth-casdoor (resource-backend) first.")}
+            <AlertTriangle size={12} /> {localize("account.gateway.gatewayUnconfigured", "Gateway is not configured: enter your Resource Gateway instance URL in baseUrl for @app/authCasdoor (resource-backend) first.")}
           </p>
         </div>
       ) : gateway ? (

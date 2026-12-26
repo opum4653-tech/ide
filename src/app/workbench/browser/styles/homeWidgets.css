@@ -36,7 +36,7 @@
   gap: 4px;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 999px;
   background: var(--wb-bg-elevated);
   color: var(--wb-text-strong);
@@ -90,7 +90,7 @@
   gap: 4px;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 999px;
   background: var(--wb-bg-elevated);
   color: var(--wb-text-strong);
@@ -113,7 +113,7 @@
 }
 .home-overview-section {
   padding: 12px 14px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 12px;
   background: var(--wb-bg-elevated);
 }

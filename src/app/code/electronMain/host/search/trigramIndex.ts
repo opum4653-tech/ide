@@ -11,8 +11,8 @@ import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 import type { SqliteDriver } from "@app/storage";
 
-import { peekBrainStorage } from "../../../../../../packages/agents/brain/src/runtimeStore";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
+import { peekBrainStorage } from "../../../../platform/agent/node/brain/runtimeStore";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
 import type { BinaryBloomFilter } from "./bloomFilter";
 import {
   acquireReaderPin,

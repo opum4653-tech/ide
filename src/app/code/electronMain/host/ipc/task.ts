@@ -14,7 +14,7 @@ import {
 import { slotManager } from "../../agentSlot/slotManager";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { ensureAgentHostLoaded } from "./agentHostProxy";
-import { getSharedTaskService, resetSharedTaskServiceForTests, type TaskService } from "../../../../../../packages/agents/main/src/core/taskService";
+import { getSharedTaskService, resetSharedTaskServiceForTests, type TaskService } from "../../../../platform/agent/node/host/core/taskService";
 
 function isSlotDisabled(): boolean {
   return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";

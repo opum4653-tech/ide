@@ -6,14 +6,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Laptop, RefreshCw, Trash2, Users } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import {
   casdoorListSessions,
   casdoorUnregisterSession,
   casdoorStatus,
 } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorSessionBinding, CasdoorSessionKind } from "@/lib/casdoor/casdoorClient";
-import { confirm } from "@app/platform/electron-api";
+import { confirm } from "@app/platform/electronApi";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (

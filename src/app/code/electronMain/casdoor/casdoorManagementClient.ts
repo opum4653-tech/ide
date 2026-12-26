@@ -5,7 +5,7 @@
 
 import { casdoorAuth } from "./casdoorAuth";
 import { casdoorAudit } from "./casdoorAudit";
-import type { CasdoorTenantPermission } from "@app/auth-casdoor";
+import type { CasdoorTenantPermission } from "@app/authCasdoor";
 
 export const MANAGEMENT_TIMEOUT_MS = 15_000;
 

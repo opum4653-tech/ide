@@ -12,13 +12,13 @@ import {
   AccordionTrigger,
   Select,
   Switch,
-} from "@app/ui-primitives";
+} from "@app/primitives";
 import {
   providersBenchmark,
   providersSaveProvider,
   type ModelEntry,
   type ModelProviderEntry,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { useAutoSaveSetting } from "../controller/useAutoSaveSetting";
 import { ProviderModelFields } from "./ProviderModelFields";
 

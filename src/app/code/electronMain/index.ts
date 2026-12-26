@@ -28,8 +28,8 @@ if (process.platform === "win32") {
   app.commandLine.appendSwitch("disable-gpu-sandbox");
   app.commandLine.appendSwitch("disable-direct-composition-video-overlays");
 }
-import { createMainLogger } from "@app/logging-main";
-import { generateTraceId } from "@app/logging-shared";
+import { createMainLogger } from "@app/loggingMain";
+import { generateTraceId } from "@app/loggingShared";
 import { product } from "@app/product";
 
 import { existsSync, mkdirSync } from "node:fs";
@@ -50,17 +50,17 @@ import { perfTraceMark } from "./observability/perfTrace";
 import { createMainWindow as buildMainWindow } from "./window/mainWindow";
 import { installAppMenu } from "./window/appMenu";
 import { installAutoUpdater, type AutoUpdaterHandle } from "./window/autoUpdater";
-import { agentHome, pinPiAgentDirEnv, isPiAgentDirPinnedByUs } from "@app/storage";
+import { agentHome, pinNinsorAgentDirEnv, isNinsorAgentDirPinnedByUs } from "@app/storage";
 import { slotManager } from "./agentSlot/slotManager";
 
-let agentHost: typeof import("../../../../packages/agents/main/src/agentHost").agentHost | null = null;
+let agentHost: typeof import("../../platform/agent/node/host/agentHost").agentHost | null = null;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
 
 app.setName(product.nameShort);
 
-pinPiAgentDirEnv();
+pinNinsorAgentDirEnv();
 
 let mainLogger: ReturnType<typeof createMainLogger> | null = null;
 function ensureMainLogger(): ReturnType<typeof createMainLogger> {
@@ -90,7 +90,7 @@ function ensureMainLogger(): ReturnType<typeof createMainLogger> {
       logsDir: filePath ? filePath.slice(0, filePath.lastIndexOf("/")) : null,
 
       agentHome: agentHome(),
-      piAgentDirPinnedByUs: isPiAgentDirPinnedByUs(),
+      ninsorAgentAgentDirPinnedByUs: isNinsorAgentDirPinnedByUs(),
     },
     "app main started",
   );
@@ -291,15 +291,15 @@ async function bootBackgroundServices(): Promise<void> {
     if (shouldUseAgentWorkerProcess()) {
       const workerClient = getAgentWorkerClient();
       const workerProxy = createWorkerAgentHostProxy(workerClient);
-      agentHost = workerProxy as unknown as typeof import("../../../../packages/agents/main/src/agentHost").agentHost;
+      agentHost = workerProxy as unknown as typeof import("../../platform/agent/node/host/agentHost").agentHost;
       bindAgentHost(agentHost);
       bindRendererEventEmitterFn(((cb: (channel: string, payload: unknown) => void) =>
-        workerClient.setRendererEmitter(cb)) as unknown as typeof import("../../../../packages/agents/main/src/agentHost").bindRendererEventEmitter);
+        workerClient.setRendererEmitter(cb)) as unknown as typeof import("../../platform/agent/node/host/agentHost").bindRendererEventEmitter);
       void workerClient.ensureStarted().catch((err) => {
         console.error("[app] failed to start agent worker process:", err);
       });
     } else {
-      const mod = await import("../../../../packages/agents/main/src/agentHost");
+      const mod = await import("../../platform/agent/node/host/agentHost");
       agentHost = mod.agentHost;
       bindAgentHost(agentHost);
       bindRendererEventEmitterFn(mod.bindRendererEventEmitter);

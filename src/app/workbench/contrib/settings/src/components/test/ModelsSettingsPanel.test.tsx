@@ -18,11 +18,11 @@ vi.mock("@app/nls", () => ({
   localize: (_key: string, fallback: string) => fallback,
 }));
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   confirm: vi.fn(async () => true),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   flattenModels: () => [],
   internalReload: mocks.internalReload,
   providersDeleteModel: vi.fn(),

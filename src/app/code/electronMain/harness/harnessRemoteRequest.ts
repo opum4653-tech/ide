@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ClientRequest } from "@app/plugin-host";
+import type { ClientRequest } from "@app/pluginHost";
 
 export function remoteRequestFromHarnessRequest(request: Pick<ClientRequest, "method" | "payload">): Record<string, unknown> {
 	if (!request.payload || typeof request.payload !== "object" || Array.isArray(request.payload)) {

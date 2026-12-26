@@ -42,494 +42,502 @@
       "@/*": [
         "../src/app/workbench/browser/*"
       ],
-      "@app/auth-casdoor": [
-        "../packages/auth/casdoor/src/index.ts"
+      "@app/authCasdoor": [
+        "../src/app/platform/authentication/node/index.ts"
       ],
-      "@app/capability-email/renderer": [
-        "../packages/capability/email/src/renderer/index.ts"
+      "@app/capabilityEmail/renderer": [
+        "../src/app/platform/email/browser/index.ts"
       ],
-      "@app/files-kb/renderer": [
-        "../packages/shared/filesKb/src/renderer/index.ts"
+      "@app/filesKb/renderer": [
+        "../src/app/platform/files/browser/index.ts"
       ],
-      "@app/auth-casdoor/renderer": [
-        "../packages/auth/casdoor/src/renderer/index.ts"
+      "@app/authCasdoor/renderer": [
+        "../src/app/platform/authentication/browser/index.ts"
       ],
-      "@app/auth-permission": [
-        "../packages/auth/permission/src/index.ts"
+      "@app/authPermission": [
+        "../src/app/platform/authentication/common/permission.ts"
       ],
       "@app/base": [
         "../src/app/base/index.ts"
       ],
-      "@app/bundle-base": [
-        "../packages/bundle/base/src/index.ts"
+      "@app/bundleBase": [
+        "../src/app/platform/extensions/common/bundle/index.ts"
       ],
-      "@app/capability-authorization": [
-        "../packages/capability/authorization/src/index.ts"
+      "@app/capabilityAuthorization": [
+        "../src/app/platform/authentication/node/authorizationService.ts"
       ],
-      "@app/capability-calendar": [
-        "../packages/capability/calendar/src/index.ts"
+      "@app/capabilityCalendar": [
+        "../src/app/platform/calendar/node/index.ts"
       ],
-      "@app/capability-email": [
-        "../packages/capability/email/src/index.ts"
+      "@app/capabilityEmail": [
+        "../src/app/platform/email/node/index.ts"
       ],
-      "@app/capability-mcp-client": [
-        "../packages/capability/mcpClient/src/index.ts"
+      "@app/capabilityMcpClient": [
+        "../src/app/platform/mcp/node/index.ts"
       ],
-      "@app/collaboration-coordinator": [
-        "../packages/collaboration/coordinator/src/index.ts"
+      "@app/collaborationCoordinator": [
+        "../src/app/platform/collaboration/common/coordinator/index.ts"
       ],
-      "@app/collaboration-evidence": [
-        "../packages/collaboration/evidence/src/index.ts"
+      "@app/collaborationEvidence": [
+        "../src/app/platform/collaboration/common/evidence/index.ts"
       ],
-      "@app/collaboration-inbox": [
-        "../packages/collaboration/inbox/src/index.ts"
+      "@app/collaborationInbox": [
+        "../src/app/platform/collaboration/common/inbox.ts"
       ],
-      "@app/collaboration-policy": [
-        "../packages/collaboration/policy/src/index.ts"
+      "@app/collaborationPolicy": [
+        "../src/app/platform/collaboration/common/policy.ts"
       ],
-      "@app/collaboration-protocol": [
-        "../packages/collaboration/protocol/src/index.ts"
+      "@app/collaborationProtocol": [
+        "../src/app/platform/collaboration/common/protocol.ts"
       ],
-      "@app/collaboration-room": [
-        "../packages/collaboration/room/src/index.ts"
+      "@app/collaborationRoom": [
+        "../src/app/platform/collaboration/common/room.ts"
       ],
-      "@app/collaboration-task": [
-        "../packages/collaboration/task/src/index.ts"
+      "@app/collaborationTask": [
+        "../src/app/platform/collaboration/common/task.ts"
       ],
       "@app/cordis": [
-        "../packages/runtime/cordis/src/index.ts"
+        "../src/app/platform/extensions/common/cordis.ts"
       ],
-      "@app/dsh-core": [
-        "../packages/runtime/dshCore/src/index.ts"
+      "@app/dshCore": [
+        "../src/app/platform/agent/node/host/dsh/index.ts"
       ],
-      "@app/dsh-core/state": [
-        "../packages/runtime/dshCore/src/state.ts"
+      "@app/dshCore/state": [
+        "../src/app/platform/agent/node/host/dsh/state.ts"
       ],
-      "@app/dsh-core/goals": [
-        "../packages/runtime/dshCore/src/goals.ts"
+      "@app/dshCore/goals": [
+        "../src/app/platform/agent/node/host/dsh/goals.ts"
       ],
-      "@app/dsh-core/message-feedback": [
-        "../packages/runtime/dshCore/src/messageFeedback.ts"
+      "@app/dshCore/messageFeedback": [
+        "../src/app/platform/agent/node/host/dsh/messageFeedback.ts"
       ],
-      "@app/core-session": [
-        "../packages/core/session/src/index.ts"
+      "@app/coreSession": [
+        "../src/app/platform/sessions/common/index.ts"
       ],
-      "@app/logging-shared": [
-        "../packages/shared/loggingShared/src/index.ts"
+      "@app/loggingShared": [
+        "../src/app/platform/log/common/index.ts"
       ],
-      "@app/logging-main": [
-        "../packages/core/loggingMain/src/index.ts"
+      "@app/loggingMain": [
+        "../src/app/platform/log/node/index.ts"
       ],
-      "@app/logging-renderer": [
-        "../packages/core/loggingRenderer/src/index.ts"
+      "@app/loggingRenderer": [
+        "../src/app/platform/log/browser/index.ts"
       ],
-      "@app/files-kb": [
-        "../packages/shared/filesKb/src/index.ts"
+      "@app/filesKb": [
+        "../src/app/platform/files/node/index.ts"
       ],
-      "@app/fs-fs-local": [
-        "../packages/fs/local/src/index.ts"
+      "@app/fsFsLocal": [
+        "../src/app/platform/files/node/localFs.ts"
       ],
-      "@app/plugin-host": [
-        "../packages/runtime/pluginHost/src/index.ts"
+      "@app/pluginHost": [
+        "../src/app/platform/extensions/common/pluginHost/index.ts"
       ],
-      "@app/plugin-host/remote-codec": [
-        "../packages/runtime/pluginHost/src/remoteCodec.ts"
+      "@app/pluginHost/remoteCodec": [
+        "../src/app/platform/extensions/common/pluginHost/remoteCodec.ts"
       ],
-      "@app/plugin-host/plugin-manifest": [
-        "../packages/runtime/pluginHost/src/appPluginManifest.ts"
+      "@app/pluginHost/pluginManifest": [
+        "../src/app/platform/extensions/common/pluginHost/appPluginManifest.ts"
       ],
-      "@app/plugin-sdk": [
-        "../packages/runtime/pluginSdk/src/index.ts"
+      "@app/pluginSdk": [
+        "../src/app/platform/extensions/common/pluginSdk/index.ts"
       ],
       "@app/product": [
         "../src/app/platform/product/common/product.ts"
       ],
-      "@app/renderer-host": [
+      "@app/rendererHost": [
         "../src/app/platform/rendererHost/src/index.ts"
       ],
-      "@app/shared-types": [
-        "../packages/shared/types/src/index.ts"
+      "@app/sharedTypes": [
+        "../src/app/platform/types/common/index.ts"
       ],
       "@app/storage": [
-        "../packages/runtime/storage/src/index.ts"
+        "../src/app/platform/storage/node/index.ts"
       ],
       "@app/sdk": [
-        "../packages/runtime/sdk/src/index.ts"
+        "../src/app/platform/agent/node/sdk/index.ts"
       ],
-      "@app/team-team": [
-        "../packages/agents/main/subagents/team/src/service.ts"
+      "@app/teamTeam": [
+        "../src/app/platform/agent/node/subagents/team/service.ts"
       ],
-      "@app/ui-account": [
+      "@app/account": [
         "../src/app/workbench/contrib/account/src/controller/index.ts"
       ],
-      "@app/ui-audit-center": [
+      "@app/auditCenter": [
         "../src/app/workbench/contrib/auditCenter/src/controller/index.ts"
       ],
-      "@app/ui-account/client": [
+      "@app/account/client": [
         "../src/app/workbench/contrib/account/src/components/client.tsx"
       ],
-      "@app/ui-account/invariant": [
+      "@app/account/invariant": [
         "../src/app/workbench/contrib/account/src/controller/invariant.ts"
       ],
-      "@app/ui-billing": [
+      "@app/billing": [
         "../src/app/workbench/contrib/billing/src/controller/index.ts"
       ],
-      "@app/ui-billing/client": [
+      "@app/billing/client": [
         "../src/app/workbench/contrib/billing/src/components/client.tsx"
       ],
-      "@app/ui-billing/invariant": [
+      "@app/billing/invariant": [
         "../src/app/workbench/contrib/billing/src/controller/invariant.ts"
       ],
-      "@app/ui-collaboration": [
+      "@app/collaboration": [
         "../src/app/workbench/contrib/collaboration/src/controller/index.ts"
       ],
-      "@app/ui-collaboration/client": [
+      "@app/collaboration/client": [
         "../src/app/workbench/contrib/collaboration/src/components/client.tsx"
       ],
-      "@app/ui-collaboration/invariant": [
+      "@app/collaboration/invariant": [
         "../src/app/workbench/contrib/collaboration/src/controller/invariant.ts"
       ],
-      "@app/ui-conversation": [
+      "@app/conversation": [
         "../src/app/workbench/contrib/conversation/src/controller/index.ts"
       ],
-      "@app/ui-conversation/client": [
+      "@app/conversation/client": [
         "../src/app/workbench/contrib/conversation/src/components/client.tsx"
       ],
-      "@app/ui-conversation/invariant": [
+      "@app/conversation/invariant": [
         "../src/app/workbench/contrib/conversation/src/controller/invariant.ts"
       ],
-      "@app/ui-dialogs": [
+      "@app/dialogs": [
         "../src/app/workbench/contrib/dialogs/src/controller/index.ts"
       ],
-      "@app/ui-dialogs/client": [
+      "@app/dialogs/client": [
         "../src/app/workbench/contrib/dialogs/src/components/client.tsx"
       ],
-      "@app/ui-dialogs/invariant": [
+      "@app/dialogs/invariant": [
         "../src/app/workbench/contrib/dialogs/src/controller/invariant.ts"
       ],
-      "@app/ui-experts": [
+      "@app/experts": [
         "../src/app/workbench/contrib/experts/src/controller/index.ts"
       ],
-      "@app/ui-experts/client": [
+      "@app/experts/client": [
         "../src/app/workbench/contrib/experts/src/components/client.tsx"
       ],
-      "@app/ui-experts/first-screen": [
+      "@app/experts/firstScreen": [
         "../src/app/workbench/contrib/experts/src/controller/firstScreen.ts"
       ],
-      "@app/ui-experts/invariant": [
+      "@app/experts/invariant": [
         "../src/app/workbench/contrib/experts/src/controller/invariant.ts"
       ],
-      "@app/ui-files": [
+      "@app/files": [
         "../src/app/workbench/contrib/files/src/controller/index.ts"
       ],
-      "@app/ui-files/client": [
+      "@app/files/client": [
         "../src/app/workbench/contrib/files/src/components/client.tsx"
       ],
-      "@app/ui-files/invariant": [
+      "@app/files/invariant": [
         "../src/app/workbench/contrib/files/src/controller/invariant.ts"
       ],
-      "@app/ui-home": [
+      "@app/home": [
         "../src/app/workbench/contrib/home/src/controller/index.ts"
       ],
-      "@app/ui-home/client": [
+      "@app/home/client": [
         "../src/app/workbench/contrib/home/src/components/client.tsx"
       ],
-      "@app/ui-home/invariant": [
+      "@app/home/invariant": [
         "../src/app/workbench/contrib/home/src/controller/invariant.ts"
       ],
-      "@app/ui-layout": [
+      "@app/layout": [
         "../src/app/workbench/contrib/layout/src/controller/index.ts"
       ],
-      "@app/ui-layout/client": [
+      "@app/layout/client": [
         "../src/app/workbench/contrib/layout/src/components/client.tsx"
       ],
-      "@app/ui-layout/invariant": [
+      "@app/layout/invariant": [
         "../src/app/workbench/contrib/layout/src/controller/invariant.ts"
       ],
-      "@app/ui-locale": [
+      "@app/locale": [
         "../src/app/workbench/contrib/locale/src/controller/index.ts"
       ],
-      "@app/ui-locale/client": [
+      "@app/locale/client": [
         "../src/app/workbench/contrib/locale/src/components/client.tsx"
       ],
-      "@app/ui-locale/invariant": [
+      "@app/locale/invariant": [
         "../src/app/workbench/contrib/locale/src/controller/invariant.ts"
       ],
-      "@app/ui-markdown": [
+      "@app/markdown": [
         "../src/app/workbench/contrib/markdown/src/controller/index.ts"
       ],
-      "@app/ui-markdown/client": [
+      "@app/markdown/client": [
         "../src/app/workbench/contrib/markdown/src/components/client.tsx"
       ],
-      "@app/ui-markdown/components": [
+      "@app/markdown/components": [
         "../src/app/workbench/contrib/markdown/src/controller/components.ts"
       ],
-      "@app/ui-markdown/components/CodeBlockActions": [
+      "@app/markdown/components/CodeBlockActions": [
         "../src/app/workbench/contrib/markdown/src/components/CodeBlockActions.tsx"
       ],
-      "@app/ui-markdown/components/Markdown": [
+      "@app/markdown/components/Markdown": [
         "../src/app/workbench/contrib/markdown/src/components/Markdown.tsx"
       ],
-      "@app/ui-markdown/components/MarkdownInlineCode": [
+      "@app/markdown/components/MarkdownInlineCode": [
         "../src/app/workbench/contrib/markdown/src/components/MarkdownInlineCode.tsx"
       ],
-      "@app/ui-markdown/components/MarkdownPre": [
+      "@app/markdown/components/MarkdownPre": [
         "../src/app/workbench/contrib/markdown/src/components/MarkdownPre.tsx"
       ],
-      "@app/ui-markdown/components/MarkdownPreMermaid": [
+      "@app/markdown/components/MarkdownPreMermaid": [
         "../src/app/workbench/contrib/markdown/src/components/MarkdownPreMermaid.tsx"
       ],
-      "@app/ui-markdown/components/preprocess": [
+      "@app/markdown/components/preprocess": [
         "../src/app/workbench/contrib/markdown/src/controller/preprocess.ts"
       ],
-      "@app/ui-markdown/components/types": [
+      "@app/markdown/components/types": [
         "../src/app/workbench/contrib/markdown/src/controller/types.ts"
       ],
-      "@app/ui-markdown/invariant": [
+      "@app/markdown/invariant": [
         "../src/app/workbench/contrib/markdown/src/controller/invariant.ts"
       ],
-      "@app/ui-mcp": [
+      "@app/mcp": [
         "../src/app/workbench/contrib/mcp/src/controller/index.ts"
       ],
-      "@app/ui-mcp/client": [
+      "@app/mcp/client": [
         "../src/app/workbench/contrib/mcp/src/components/client.tsx"
       ],
-      "@app/ui-mcp/invariant": [
+      "@app/mcp/invariant": [
         "../src/app/workbench/contrib/mcp/src/controller/invariant.ts"
       ],
-      "@app/ui-modules": [
+      "@app/modules": [
         "../src/app/workbench/contrib/modules/src/controller/index.ts"
       ],
-      "@app/ui-modules/client": [
+      "@app/modules/client": [
         "../src/app/workbench/contrib/modules/src/controller/client.ts"
       ],
-      "@app/ui-modules/invariant": [
+      "@app/modules/invariant": [
         "../src/app/workbench/contrib/modules/src/controller/invariant.ts"
       ],
-      "@app/ui-primitives": [
+      "@app/primitives": [
         "../src/app/workbench/contrib/primitives/src/controller/index.ts"
       ],
-      "@app/ui-primitives/client": [
+      "@app/primitives/client": [
         "../src/app/workbench/contrib/primitives/src/controller/client.ts"
       ],
-      "@app/ui-primitives/icons": [
+      "@app/primitives/icons": [
         "../src/app/workbench/contrib/primitives/src/icons/index.ts"
       ],
-      "@app/ui-primitives/invariant": [
+      "@app/primitives/invariant": [
         "../src/app/workbench/contrib/primitives/src/controller/invariant.ts"
       ],
-      "@app/ui-runtime": [
+      "@app/runtime": [
         "../src/app/workbench/contrib/runtime/src/controller/index.ts"
       ],
-      "@app/ui-runtime/client": [
+      "@app/runtime/client": [
         "../src/app/workbench/contrib/runtime/src/components/client.tsx"
       ],
-      "@app/ui-runtime/invariant": [
+      "@app/runtime/invariant": [
         "../src/app/workbench/contrib/runtime/src/controller/invariant.ts"
       ],
-      "@app/ui-settings": [
+      "@app/settings": [
         "../src/app/workbench/contrib/settings/src/controller/index.ts"
       ],
-      "@app/ui-settings-models": [
+      "@app/settingsModels": [
         "../src/app/workbench/contrib/settingsModels/src/controller/index.ts"
       ],
-      "@app/ui-settings-models/client": [
+      "@app/settingsModels/client": [
         "../src/app/workbench/contrib/settingsModels/src/components/client.tsx"
       ],
-      "@app/ui-settings-models/invariant": [
+      "@app/settingsModels/invariant": [
         "../src/app/workbench/contrib/settingsModels/src/controller/invariant.ts"
       ],
-      "@app/ui-settings/client": [
+      "@app/settings/client": [
         "../src/app/workbench/contrib/settings/src/components/client.tsx"
       ],
-      "@app/ui-settings/invariant": [
+      "@app/settings/invariant": [
         "../src/app/workbench/contrib/settings/src/controller/invariant.ts"
       ],
-      "@app/ui-shared": [
+      "@app/shared": [
         "../src/app/workbench/contrib/shared/src/controller/index.ts"
       ],
-      "@app/ui-shared/client": [
+      "@app/shared/client": [
         "../src/app/workbench/contrib/shared/src/components/client.tsx"
       ],
-      "@app/ui-shared/invariant": [
+      "@app/shared/invariant": [
         "../src/app/workbench/contrib/shared/src/controller/invariant.ts"
       ],
-      "@app/ui-shell": [
+      "@app/shell": [
         "../src/app/workbench/contrib/shell/src/controller/index.ts"
       ],
-      "@app/ui-shell/client": [
+      "@app/shell/client": [
         "../src/app/workbench/contrib/shell/src/components/client.tsx"
       ],
-      "@app/ui-shell/invariant": [
+      "@app/shell/invariant": [
         "../src/app/workbench/contrib/shell/src/controller/invariant.ts"
       ],
-      "@app/ui-sidebar": [
+      "@app/sidebar": [
         "../src/app/workbench/contrib/sidebar/src/controller/index.ts"
       ],
-      "@app/ui-sidebar/client": [
+      "@app/sidebar/client": [
         "../src/app/workbench/contrib/sidebar/src/components/client.tsx"
       ],
-      "@app/ui-sidebar/invariant": [
+      "@app/sidebar/invariant": [
         "../src/app/workbench/contrib/sidebar/src/controller/invariant.ts"
       ],
-      "@app/ui-slots": [
+      "@app/slots": [
         "../src/app/workbench/contrib/slots/src/controller/index.ts"
       ],
-      "@app/ui-slots/client": [
+      "@app/slots/client": [
         "../src/app/workbench/contrib/slots/src/controller/client.ts"
       ],
-      "@app/ui-slots/invariant": [
+      "@app/slots/invariant": [
         "../src/app/workbench/contrib/slots/src/controller/invariant.ts"
       ],
-      "@app/ui-theme": [
+      "@app/theme": [
         "../src/app/workbench/contrib/theme/src/controller/index.ts"
       ],
-      "@app/ui-theme/client": [
+      "@app/theme/client": [
         "../src/app/workbench/contrib/theme/src/components/client.tsx"
       ],
-      "@app/ui-theme/invariant": [
+      "@app/theme/invariant": [
         "../src/app/workbench/contrib/theme/src/controller/invariant.ts"
       ],
-      "@app/ui-theme/styles": [
+      "@app/theme/styles": [
         "../src/app/workbench/contrib/theme/src/styles/index.css"
       ],
-      "@app/ui-workbench": [
+      "@app/workbench": [
         "../src/app/workbench/contrib/workbench/src/controller/index.ts"
       ],
-      "@app/ui-workbench/client": [
+      "@app/workbench/client": [
         "../src/app/workbench/contrib/workbench/src/components/client.tsx"
       ],
-      "@app/ui-workbench/invariant": [
+      "@app/workbench/invariant": [
         "../src/app/workbench/contrib/workbench/src/controller/invariant.ts"
       ],
-      "@app/ui-files-tree": ["../src/app/workbench/contrib/filesTree/src/controller/index.ts"],
-      "@app/ui-files-tree/client": ["../src/app/workbench/contrib/filesTree/src/components/client.tsx"],
-      "@app/ui-files-tree/components": ["../src/app/workbench/contrib/filesTree/src/controller/components.ts"],
-      "@app/ui-files-tree/components/FileTree": ["../src/app/workbench/contrib/filesTree/src/components/FileTree.tsx"],
-      "@app/ui-files-tree/invariant": ["../src/app/workbench/contrib/filesTree/src/controller/invariant.ts"],
-      "@app/ui-files-tree/lib/tree-utils": ["../src/app/workbench/contrib/filesTree/src/lib/treeUtils.ts"],
-      "@app/ui-theme/components": ["../src/app/workbench/contrib/theme/src/controller/components.ts"],
-      "@app/ui-theme/components/ThemeCard": ["../src/app/workbench/contrib/theme/src/components/ThemeCard.tsx"],
-      "@app/ui-theme/components/ThemeInitializer": ["../src/app/workbench/contrib/theme/src/components/ThemeInitializer.tsx"],
-      "@app/ui-theme/components/ThemePicker": ["../src/app/workbench/contrib/theme/src/components/ThemePicker.tsx"],
-      "@app/ui-editor": ["../src/app/workbench/contrib/editor/src/controller/index.ts"],
-      "@app/ui-editor/client": ["../src/app/workbench/contrib/editor/src/components/client.tsx"],
-      "@app/ui-editor/components": ["../src/app/workbench/contrib/editor/src/controller/components.ts"],
-      "@app/ui-editor/components/TiptapEditor": ["../src/app/workbench/contrib/editor/src/components/TiptapEditor.tsx"],
-      "@app/ui-editor/extensions": ["../src/app/workbench/contrib/editor/src/extensions/index.ts"],
-      "@app/ui-editor/invariant": ["../src/app/workbench/contrib/editor/src/controller/invariant.ts"],
-      "@app/ui-editor/lib/markdown-bridge": ["../src/app/workbench/contrib/editor/src/lib/markdownBridge.ts"],
-      "@app/ui-editor/lib/mention": ["../src/app/workbench/contrib/editor/src/lib/mention.ts"],
-      "@app/ui-editor/lib/slash-command": ["../src/app/workbench/contrib/editor/src/lib/slashCommand.ts"],
-      "@app/ui-editor/styles": ["../src/app/workbench/contrib/editor/src/styles/index.css"],
-      "@app/ui-modules/components": ["../src/app/workbench/contrib/modules/src/controller/components.ts"],
-      "@app/ui-onboarding": ["../src/app/workbench/contrib/onboarding/src/controller/index.ts"],
-      "@app/ui-onboarding/client": ["../src/app/workbench/contrib/onboarding/src/components/client.tsx"],
-      "@app/ui-onboarding/components": ["../src/app/workbench/contrib/onboarding/src/controller/components.ts"],
-      "@app/ui-onboarding/components/DataDirPrompt": ["../src/app/workbench/contrib/onboarding/src/components/DataDirPrompt.tsx"],
-      "@app/ui-onboarding/components/FeedbackPopup": ["../src/app/workbench/contrib/onboarding/src/components/FeedbackPopup.tsx"],
-      "@app/ui-onboarding/components/OnboardingWizard": ["../src/app/workbench/contrib/onboarding/src/components/OnboardingWizard.tsx"],
-      "@app/ui-onboarding/components/WhatsNewCard": ["../src/app/workbench/contrib/onboarding/src/components/WhatsNewCard.tsx"],
-      "@app/ui-onboarding/invariant": ["../src/app/workbench/contrib/onboarding/src/controller/invariant.ts"],
-      "@app/ui-onboarding/lib/onboarding-reducer": ["../src/app/workbench/contrib/onboarding/src/lib/onboardingReducer.ts"],
-      "@app/ui-onboarding/tour/tour-steps": ["../src/app/workbench/contrib/onboarding/src/tour/controller/tourSteps.ts"],
-      "@app/ui-onboarding/tour/TourModal": ["../src/app/workbench/contrib/onboarding/src/tour/components/TourModal.tsx"],
-      "@app/ui-onboarding/tour/TourSpotlight": ["../src/app/workbench/contrib/onboarding/src/tour/components/TourSpotlight.tsx"],
-      "@app/ui-files-tree/components/LazyFileTree": ["../src/app/workbench/contrib/filesTree/src/components/LazyFileTree.tsx"],
-      "@app/ui-library": ["../src/app/workbench/contrib/library/src/controller/index.ts"],
-      "@app/ui-library/client": ["../src/app/workbench/contrib/library/src/components/client.tsx"],
-      "@app/ui-library/invariant": ["../src/app/workbench/contrib/library/src/controller/invariant.ts"],
-      "@app/ui-shared/agent-paths": ["../src/app/workbench/contrib/shared/src/controller/agentPaths.ts"],
-      "@app/ui-shared/use-agent-paths": ["../src/app/workbench/contrib/shared/src/controller/useAgentPaths.ts"],
-      "@app/agent-rpc": ["../src/app/workbench/contrib/agentRpc/src/controller/index.ts"],
+      "@app/filesTree": ["../src/app/workbench/contrib/filesTree/src/controller/index.ts"],
+      "@app/filesTree/client": ["../src/app/workbench/contrib/filesTree/src/components/client.tsx"],
+      "@app/filesTree/components": ["../src/app/workbench/contrib/filesTree/src/controller/components.ts"],
+      "@app/filesTree/components/FileTree": ["../src/app/workbench/contrib/filesTree/src/components/FileTree.tsx"],
+      "@app/filesTree/invariant": ["../src/app/workbench/contrib/filesTree/src/controller/invariant.ts"],
+      "@app/filesTree/lib/treeUtils": ["../src/app/workbench/contrib/filesTree/src/lib/treeUtils.ts"],
+      "@app/theme/components": ["../src/app/workbench/contrib/theme/src/controller/components.ts"],
+      "@app/theme/components/ThemeCard": ["../src/app/workbench/contrib/theme/src/components/ThemeCard.tsx"],
+      "@app/theme/components/ThemeInitializer": ["../src/app/workbench/contrib/theme/src/components/ThemeInitializer.tsx"],
+      "@app/theme/components/ThemePicker": ["../src/app/workbench/contrib/theme/src/components/ThemePicker.tsx"],
+      "@app/editor": ["../src/app/workbench/contrib/editor/src/controller/index.ts"],
+      "@app/editor/client": ["../src/app/workbench/contrib/editor/src/components/client.tsx"],
+      "@app/editor/components": ["../src/app/workbench/contrib/editor/src/controller/components.ts"],
+      "@app/editor/components/TiptapEditor": ["../src/app/workbench/contrib/editor/src/components/TiptapEditor.tsx"],
+      "@app/editor/extensions": ["../src/app/workbench/contrib/editor/src/extensions/index.ts"],
+      "@app/editor/invariant": ["../src/app/workbench/contrib/editor/src/controller/invariant.ts"],
+      "@app/editor/lib/markdownBridge": ["../src/app/workbench/contrib/editor/src/lib/markdownBridge.ts"],
+      "@app/editor/lib/mention": ["../src/app/workbench/contrib/editor/src/lib/mention.ts"],
+      "@app/editor/lib/slashCommand": ["../src/app/workbench/contrib/editor/src/lib/slashCommand.ts"],
+      "@app/editor/styles": ["../src/app/workbench/contrib/editor/src/styles/index.css"],
+      "@app/modules/components": ["../src/app/workbench/contrib/modules/src/controller/components.ts"],
+      "@app/onboarding": ["../src/app/workbench/contrib/onboarding/src/controller/index.ts"],
+      "@app/onboarding/client": ["../src/app/workbench/contrib/onboarding/src/components/client.tsx"],
+      "@app/onboarding/components": ["../src/app/workbench/contrib/onboarding/src/controller/components.ts"],
+      "@app/onboarding/components/DataDirPrompt": ["../src/app/workbench/contrib/onboarding/src/components/DataDirPrompt.tsx"],
+      "@app/onboarding/components/FeedbackPopup": ["../src/app/workbench/contrib/onboarding/src/components/FeedbackPopup.tsx"],
+      "@app/onboarding/components/OnboardingWizard": ["../src/app/workbench/contrib/onboarding/src/components/OnboardingWizard.tsx"],
+      "@app/onboarding/components/WhatsNewCard": ["../src/app/workbench/contrib/onboarding/src/components/WhatsNewCard.tsx"],
+      "@app/onboarding/invariant": ["../src/app/workbench/contrib/onboarding/src/controller/invariant.ts"],
+      "@app/onboarding/lib/onboardingReducer": ["../src/app/workbench/contrib/onboarding/src/lib/onboardingReducer.ts"],
+      "@app/onboarding/tour/tourSteps": ["../src/app/workbench/contrib/onboarding/src/tour/controller/tourSteps.ts"],
+      "@app/onboarding/tour/TourModal": ["../src/app/workbench/contrib/onboarding/src/tour/components/TourModal.tsx"],
+      "@app/onboarding/tour/TourSpotlight": ["../src/app/workbench/contrib/onboarding/src/tour/components/TourSpotlight.tsx"],
+      "@app/filesTree/components/LazyFileTree": ["../src/app/workbench/contrib/filesTree/src/components/LazyFileTree.tsx"],
+      "@app/library": ["../src/app/workbench/contrib/library/src/controller/index.ts"],
+      "@app/library/client": ["../src/app/workbench/contrib/library/src/components/client.tsx"],
+      "@app/library/invariant": ["../src/app/workbench/contrib/library/src/controller/invariant.ts"],
+      "@app/shared/agentPaths": ["../src/app/workbench/contrib/shared/src/controller/agentPaths.ts"],
+      "@app/shared/useAgentPaths": ["../src/app/workbench/contrib/shared/src/controller/useAgentPaths.ts"],
+      "@app/agentRpc": ["../src/app/workbench/contrib/agentRpc/src/controller/index.ts"],
       "@app/platform": ["../src/app/workbench/contrib/platform/src/controller/index.ts"],
-      "@app/platform-agent": ["../src/app/platform/agent/browser/index.ts"],
-      "@app/platform-agent/browser": ["../src/app/platform/agent/browser/index.ts"],
-      "@app/platform-agent/common": ["../src/app/platform/agent/common/index.ts"],
-      "@app/ui-contract": ["../src/app/workbench/contrib/contract/src/controller/index.ts"],
-      "@app/ui-state": ["../src/app/workbench/contrib/state/src/controller/index.ts"],
-      "@app/agent-rpc/extension-audit-accumulator": ["../src/app/workbench/contrib/agentRpc/src/controller/extensionAuditAccumulator.ts"],
-      "@app/agent-rpc/extension-audit-event-parser": ["../src/app/workbench/contrib/agentRpc/src/controller/extensionAuditEventParser.ts"],
-      "@app/agent-rpc/navigation/market-tab": ["../src/app/workbench/contrib/agentRpc/src/navigation/marketTab.ts"],
-      "@app/agent-rpc/stream/agent-phase": ["../src/app/workbench/contrib/agentRpc/src/stream/agentPhase.ts"],
-      "@app/agent-rpc/stream/streaming-message": ["../src/app/workbench/contrib/agentRpc/src/stream/streamingMessage.ts"],
-      "@app/agent-rpc/voice-contract": ["../src/app/workbench/contrib/agentRpc/src/controller/voiceContract.ts"],
-      "@app/platform/billing/usage-quota": ["../src/app/workbench/contrib/platform/src/billing/usageQuota.ts"],
-      "@app/platform/browser-preview": ["../src/app/workbench/contrib/platform/src/controller/browserPreview.ts"],
-      "@app/platform/error-format": ["../src/app/workbench/contrib/platform/src/controller/errorFormat.ts"],
-      "@app/platform/files/cloud-storage": ["../src/app/workbench/contrib/platform/src/files/cloudStorage.ts"],
-      "@app/platform/files/drop-utils": ["../src/app/workbench/contrib/platform/src/files/dropUtils.ts"],
-      "@app/platform/files/file-kind": ["../src/app/workbench/contrib/platform/src/files/fileKind.ts"],
-      "@app/platform/files/file-utils": ["../src/app/workbench/contrib/platform/src/files/fileUtils.ts"],
-      "@app/platform/files/unified-diff": ["../src/app/workbench/contrib/platform/src/files/unifiedDiff.ts"],
-      "@app/platform/loading-tips": ["../src/app/workbench/contrib/platform/src/controller/loadingTips.ts"],
+      "@app/platformAgent": ["../src/app/platform/agent/browser/index.ts"],
+      "@app/platformAgent/browser": ["../src/app/platform/agent/browser/index.ts"],
+      "@app/platformAgent/common": ["../src/app/platform/agent/common/index.ts"],
+      "@app/contract": ["../src/app/workbench/contrib/contract/src/controller/index.ts"],
+      "@app/state": ["../src/app/workbench/contrib/state/src/controller/index.ts"],
+      "@app/agentRpc/extensionAuditAccumulator": ["../src/app/workbench/contrib/agentRpc/src/controller/extensionAuditAccumulator.ts"],
+      "@app/agentRpc/extensionAuditEventParser": ["../src/app/workbench/contrib/agentRpc/src/controller/extensionAuditEventParser.ts"],
+      "@app/agentRpc/navigation/marketTab": ["../src/app/workbench/contrib/agentRpc/src/navigation/marketTab.ts"],
+      "@app/agentRpc/stream/agentPhase": ["../src/app/workbench/contrib/agentRpc/src/stream/agentPhase.ts"],
+      "@app/agentRpc/stream/streamingMessage": ["../src/app/workbench/contrib/agentRpc/src/stream/streamingMessage.ts"],
+      "@app/agentRpc/voiceContract": ["../src/app/workbench/contrib/agentRpc/src/controller/voiceContract.ts"],
+      "@app/platform/billing/usageQuota": ["../src/app/workbench/contrib/platform/src/billing/usageQuota.ts"],
+      "@app/platform/browserPreview": ["../src/app/workbench/contrib/platform/src/controller/browserPreview.ts"],
+      "@app/platform/errorFormat": ["../src/app/workbench/contrib/platform/src/controller/errorFormat.ts"],
+      "@app/platform/files/cloudStorage": ["../src/app/workbench/contrib/platform/src/files/cloudStorage.ts"],
+      "@app/platform/files/dropUtils": ["../src/app/workbench/contrib/platform/src/files/dropUtils.ts"],
+      "@app/platform/files/fileKind": ["../src/app/workbench/contrib/platform/src/files/fileKind.ts"],
+      "@app/platform/files/fileUtils": ["../src/app/workbench/contrib/platform/src/files/fileUtils.ts"],
+      "@app/platform/files/unifiedDiff": ["../src/app/workbench/contrib/platform/src/files/unifiedDiff.ts"],
+      "@app/platform/loadingTips": ["../src/app/workbench/contrib/platform/src/controller/loadingTips.ts"],
       "@app/platform/platform": ["../src/app/workbench/contrib/platform/src/controller/platform.ts"],
-      "@app/platform/security/command-risk": ["../src/app/workbench/contrib/platform/src/security/commandRisk.ts"],
-      "@app/platform/security/policy-engine": ["../src/app/workbench/contrib/platform/src/security/policyEngine.ts"],
-      "@app/platform/security/sandbox-guard": ["../src/app/workbench/contrib/platform/src/security/sandboxGuard.ts"],
-      "@app/ui-contract/input-history": ["../src/app/workbench/contrib/contract/src/controller/inputHistory.ts"],
-      "@app/ui-contract/markdown/content-blocks": ["../src/app/workbench/contrib/contract/src/markdown/contentBlocks.ts"],
-      "@app/ui-contract/plan-utils": ["../src/app/workbench/contrib/contract/src/controller/planUtils.ts"],
-      "@app/ui-contract/yield-state": ["../src/app/workbench/contrib/contract/src/controller/yieldState.ts"],
-      "@app/ui-contract/pi-client": ["../src/app/workbench/contrib/contract/src/controller/piClient.ts"],
-      "@app/ui-contract/pi-client-email": ["../src/app/workbench/contrib/contract/src/controller/piClientEmail.ts"],
-      "@app/ui-contract/pi-client-collaboration": ["../src/app/workbench/contrib/contract/src/controller/piClientCollaboration.ts"],
-      "@app/ui-contract/pi-client-providers": ["../src/app/workbench/contrib/contract/src/controller/piClientProviders.ts"],
-      "@app/ui-contract/progress-runs": ["../src/app/workbench/contrib/contract/src/controller/progressRuns.ts"],
-      "@app/ui-contract/pi-bridge-client": ["../src/app/workbench/contrib/contract/src/controller/piBridgeClient.ts"],
-      "@app/ui-primitives/ErrorBoundary": ["../src/app/workbench/contrib/primitives/src/components/ErrorBoundary.tsx"],
-      "@app/ui-primitives/StatusIndicator": ["../src/app/workbench/contrib/primitives/src/components/StatusIndicator.tsx"],
-      "@app/ui-state/canvas-store": ["../src/app/workbench/contrib/state/src/controller/canvasStore.ts"],
-      "@app/ui-state/feedback-store": ["../src/app/workbench/contrib/state/src/controller/feedbackStore.ts"],
-      "@app/ui-state/file-review-store": ["../src/app/workbench/contrib/state/src/controller/fileReviewStore.ts"],
-      "@app/ui-state/global-confirm-store": ["../src/app/workbench/contrib/state/src/controller/globalConfirmStore.ts"],
-      "@app/ui-state/pending-expert-store": ["../src/app/workbench/contrib/state/src/controller/pendingExpertStore.ts"],
-      "@app/ui-state/permission-store": ["../src/app/workbench/contrib/state/src/controller/permissionStore.ts"],
-      "@app/ui-state/projects-store": ["../src/app/workbench/contrib/state/src/controller/projectsStore.ts"],
-      "@app/ui-state/question-store": ["../src/app/workbench/contrib/state/src/controller/questionStore.ts"],
-      "@app/ui-state/subagent-store": ["../src/app/workbench/contrib/state/src/controller/subagentStore.ts"],
-      "@app/ui-state/toast-store": ["../src/app/workbench/contrib/state/src/controller/toastStore.ts"],
-      "@app/ui-state/announcement-store": ["../src/app/workbench/contrib/state/src/controller/announcementStore.ts"],
-      "@app/platform/app-version": ["../src/app/workbench/contrib/platform/src/controller/appVersion.ts"],
-      "@app/platform/electron-api": ["../src/app/workbench/contrib/platform/src/controller/electronApi.ts"],
-      "@app/ui-state/session-store": ["../src/app/workbench/contrib/state/src/controller/sessionStore.ts"],
-      "@app/ui-state/live-status-store": ["../src/app/workbench/contrib/state/src/controller/liveStatusStore.ts"],
-      "@app/core-session/lifecycle": ["../packages/core/session/src/lifecycle.ts"],
-      "@app/folder-trust": ["../packages/capability/folderTrust/src/index.ts"],
-      "@app/ui-contract/memory-client": ["../src/app/workbench/contrib/contract/src/controller/memoryClient.ts"],
-      "@app/ui-memory": ["../src/app/workbench/contrib/memory/src/controller/index.ts"],
+      "@app/platform/security/commandRisk": ["../src/app/workbench/contrib/platform/src/security/commandRisk.ts"],
+      "@app/platform/security/policyEngine": ["../src/app/workbench/contrib/platform/src/security/policyEngine.ts"],
+      "@app/platform/security/sandboxGuard": ["../src/app/workbench/contrib/platform/src/security/sandboxGuard.ts"],
+      "@app/contract/inputHistory": ["../src/app/workbench/contrib/contract/src/controller/inputHistory.ts"],
+      "@app/contract/markdown/contentBlocks": ["../src/app/workbench/contrib/contract/src/markdown/contentBlocks.ts"],
+      "@app/contract/planUtils": ["../src/app/workbench/contrib/contract/src/controller/planUtils.ts"],
+      "@app/contract/yieldState": ["../src/app/workbench/contrib/contract/src/controller/yieldState.ts"],
+      "@app/contract/ninsorAgentClient": ["../src/app/workbench/contrib/contract/src/controller/ninsorAgentClient.ts"],
+      "@app/contract/ninsorAgentClientEmail": ["../src/app/workbench/contrib/contract/src/controller/ninsorAgentClientEmail.ts"],
+      "@app/contract/ninsorAgentClientCollaboration": ["../src/app/workbench/contrib/contract/src/controller/ninsorAgentClientCollaboration.ts"],
+      "@app/contract/ninsorAgentClientProviders": ["../src/app/workbench/contrib/contract/src/controller/ninsorAgentClientProviders.ts"],
+      "@app/contract/progressRuns": ["../src/app/workbench/contrib/contract/src/controller/progressRuns.ts"],
+      "@app/contract/piBridgeClient": ["../src/app/workbench/contrib/contract/src/controller/ninsorAgentBridgeClient.ts"],
+      "@app/primitives/ErrorBoundary": ["../src/app/workbench/contrib/primitives/src/components/ErrorBoundary.tsx"],
+      "@app/primitives/StatusIndicator": ["../src/app/workbench/contrib/primitives/src/components/StatusIndicator.tsx"],
+      "@app/state/canvasStore": ["../src/app/workbench/contrib/state/src/controller/canvasStore.ts"],
+      "@app/state/feedbackStore": ["../src/app/workbench/contrib/state/src/controller/feedbackStore.ts"],
+      "@app/state/fileReviewStore": ["../src/app/workbench/contrib/state/src/controller/fileReviewStore.ts"],
+      "@app/state/globalConfirmStore": ["../src/app/workbench/contrib/state/src/controller/globalConfirmStore.ts"],
+      "@app/state/pendingExpertStore": ["../src/app/workbench/contrib/state/src/controller/pendingExpertStore.ts"],
+      "@app/state/permissionStore": ["../src/app/workbench/contrib/state/src/controller/permissionStore.ts"],
+      "@app/state/projectsStore": ["../src/app/workbench/contrib/state/src/controller/projectsStore.ts"],
+      "@app/state/questionStore": ["../src/app/workbench/contrib/state/src/controller/questionStore.ts"],
+      "@app/state/subagentStore": ["../src/app/workbench/contrib/state/src/controller/subagentStore.ts"],
+      "@app/state/toastStore": ["../src/app/workbench/contrib/state/src/controller/toastStore.ts"],
+      "@app/state/announcementStore": ["../src/app/workbench/contrib/state/src/controller/announcementStore.ts"],
+      "@app/platform/appVersion": ["../src/app/workbench/contrib/platform/src/controller/appVersion.ts"],
+      "@app/platform/electronApi": ["../src/app/workbench/contrib/platform/src/controller/electronApi.ts"],
+      "@app/state/sessionStore": ["../src/app/workbench/contrib/state/src/controller/sessionStore.ts"],
+      "@app/state/liveStatusStore": ["../src/app/workbench/contrib/state/src/controller/liveStatusStore.ts"],
+      "@app/coreSession/lifecycle": ["../src/app/platform/sessions/common/lifecycle.ts"],
+      "@app/folderTrust": ["../src/app/platform/workspaceTrust/node/index.ts"],
+      "@app/contract/memoryClient": ["../src/app/workbench/contrib/contract/src/controller/memoryClient.ts"],
+      "@app/memory": ["../src/app/workbench/contrib/memory/src/controller/index.ts"],
       "@app/editor/WorkspaceEditorPane": ["../src/app/editor/WorkspaceEditorPane.tsx"],
       "@app/editor/workspaceTabsController": ["../src/app/editor/workspaceTabsController.ts"],
       "@app/nls": ["../src/app/nls.ts"],
       "@app/nls/messages": ["../src/app/nlsMessages.ts"],
       "@app/terminal/TerminalViewHost": ["../src/app/workbench/contrib/terminal/components/TerminalViewHost.tsx"],
       "@app/terminal/terminalInstance": ["../src/app/workbench/contrib/terminal/browser/terminalInstance.ts"],
-      "@app/bundle-base/renderer": ["../packages/bundle/base/src/renderer.ts"],
-      "@app/collaboration-network": ["../packages/collaboration/network/src/index.ts"],
-      "@app/core-session/session-tree": ["../packages/core/session/src/sessionTree.ts"],
-      "@app/plugin-host/renderer-patch": ["../packages/runtime/pluginHost/src/rendererPatch.ts"],
-      "@app/plugin-host/yaml-patch": ["../packages/runtime/pluginHost/src/yamlPatch.ts"],
-      "@app/plugin-host/js-expr": ["../packages/runtime/pluginHost/src/jsExpr.ts"],
-      "@app/plugin-host/bundle-manifest": ["../packages/runtime/pluginHost/src/bundleManifest.ts"],
-      "@app/plugin-host/persistence": ["../packages/runtime/pluginHost/src/persistence.ts"],
-      "@app/plugin-host/rpc-contract": ["../packages/runtime/pluginHost/src/rpcContract.ts"],
-      "@app/plugin-host/plugin-security": ["../packages/runtime/pluginHost/src/pluginSecurity.ts"],
-      "@app/plugin-sdk/manifest": ["../packages/runtime/pluginSdk/src/manifest.ts"],
-      "@app/plugin-sdk/serializer": ["../packages/runtime/pluginSdk/src/serializer.ts"],
-      "@app/plugin-sdk/types": ["../packages/runtime/pluginSdk/src/types.ts"],
-      "@app/plugin-sdk/schema": ["../packages/runtime/pluginSdk/src/schema.ts"],
-      "@app/team-team/pi": ["../packages/agents/main/subagents/team/src/pi.ts"],
-      "@app/agents/team": ["../packages/agents/main/subagents/team/src/index.ts"],
-      "@app/agents/team/tools": ["../packages/agents/main/subagents/team/src/teamTools.ts"],
+      "@app/bundleBase/renderer": ["../src/app/platform/extensions/common/bundle/renderer.ts"],
+      "@app/collaborationNetwork": ["../src/app/platform/collaboration/node/network/index.ts"],
+      "@app/coreSession/sessionTree": ["../src/app/platform/sessions/common/sessionTree.ts"],
+      "@app/pluginHost/rendererPatch": ["../src/app/platform/extensions/common/pluginHost/rendererPatch.ts"],
+      "@app/pluginHost/yamlPatch": ["../src/app/platform/extensions/common/pluginHost/yamlPatch.ts"],
+      "@app/pluginHost/jsExpr": ["../src/app/platform/extensions/common/pluginHost/jsExpr.ts"],
+      "@app/pluginHost/bundleManifest": ["../src/app/platform/extensions/common/pluginHost/bundleManifest.ts"],
+      "@app/pluginHost/persistence": ["../src/app/platform/extensions/node/pluginHost/persistence.ts"],
+      "@app/pluginHost/rpcContract": ["../src/app/platform/extensions/common/pluginHost/rpcContract.ts"],
+      "@app/pluginHost/pluginSecurity": ["../src/app/platform/extensions/node/pluginHost/pluginSecurity.ts"],
+      "@app/pluginSdk/manifest": ["../src/app/platform/extensions/common/pluginSdk/manifest.ts"],
+      "@app/pluginSdk/serializer": ["../src/app/platform/extensions/common/pluginSdk/serializer.ts"],
+      "@app/pluginSdk/types": ["../src/app/platform/extensions/common/pluginSdk/types.ts"],
+      "@app/team/ninsorAgent": ["../src/app/platform/agent/node/subagents/team/ninsorAgent.ts"],
+      "@app/agents": ["../src/app/platform/agent/node/index.ts"],
+      "@app/agents/common": ["../src/app/platform/agent/common/utilIndex.ts"],
+      "@app/agents/util": ["../src/app/platform/agent/common/utilIndex.ts"],
+      "@app/agents/platform": ["../src/app/platform/agent/node/platformIndex.ts"],
+      "@app/agents/node": ["../src/app/platform/agent/node/extensionIndex.ts"],
+      "@app/agents/extension": ["../src/app/platform/agent/node/extensionIndex.ts"],
+      "@app/agents/team": ["../src/app/platform/agent/node/subagents/team/runtimeIndex.ts"],
+      "@app/agents/team/tools": ["../src/app/platform/agent/node/subagents/team/teamTools.ts"],
       "@app/base/lifecycle": ["../src/app/base/common/lifecycle.ts"],
       "@app/base/layout": ["../src/app/base/common/layout.ts"],
-      "@app/ui-state/project-analysis-store": ["../src/app/workbench/contrib/state/src/controller/projectAnalysisStore.ts"],
-      "@app/extensions": ["../packages/extensions/index.ts"],
-      "@app/agent": ["../packages/agents/main/src/portable/src/index.ts"],
-      "@app/agent/*": ["../packages/agents/main/src/portable/src/*"],
-      "@app/agents/handoff": ["../packages/agents/main/subagents/handoff/src/index.ts"],
-      "@app/agents/handoff/detector": ["../packages/agents/main/subagents/handoff/src/detector.ts"],
-      "@app/agents/handoff/importer": ["../packages/agents/main/subagents/handoff/src/importer.ts"]
+      "@app/state/projectAnalysisStore": ["../src/app/workbench/contrib/state/src/controller/projectAnalysisStore.ts"],
+      "@app/extensions": ["../extensions/index.ts"],
+      "@app/agent": ["../src/app/platform/agent/node/agent/index.ts"],
+      "@app/agent/protocol": ["../src/app/platform/agent/common/agent/protocol.ts"],
+      "@app/agent/intent": ["../src/app/platform/agent/common/agent/intent.ts"],
+      "@app/agent/telemetry": ["../src/app/platform/agent/common/agent/telemetry.ts"],
+      "@app/agent/*": ["../src/app/platform/agent/node/agent/*"],
+      "@app/agents/handoff": ["../src/app/platform/agent/node/subagents/handoff/runtimeIndex.ts"],
+      "@app/agents/handoff/detector": ["../src/app/platform/agent/node/subagents/handoff/detector.ts"],
+      "@app/agents/handoff/importer": ["../src/app/platform/agent/node/subagents/handoff/importer.ts"]
             }
   }
 }

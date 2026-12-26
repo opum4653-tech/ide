@@ -5,8 +5,8 @@
 
 import { memo, useState, useCallback } from "react";
 import { Check, Circle, LoaderCircle, X } from "lucide-react";
-import type { SessionSummary } from "@app/shared-types";
-import { useSubagentStore, type SubagentRuntime } from "@app/ui-state/subagent-store";
+import type { SessionSummary } from "@app/sharedTypes";
+import { useSubagentStore, type SubagentRuntime } from "@app/state/subagentStore";
 import {
   subagentStatusClass,
   formatSubagentDuration,

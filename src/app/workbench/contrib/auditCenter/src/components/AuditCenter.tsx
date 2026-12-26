@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { localize } from "@app/nls";
 
 import { AuditFiltersBar } from "./AuditFiltersBar.js";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { AuditStats } from "./AuditStats.js";
 import {
   EMPTY_FILTERS,

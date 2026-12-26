@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface MarketplacePriorityToastInput {
-  piPriorityEnabled?: boolean;
-  piPriorityEnabledBefore?: boolean;
+  ninsorAgentPriorityEnabled?: boolean;
+  ninsorAgentPriorityEnabledBefore?: boolean;
   capability?: string;
 }
 
@@ -23,19 +23,19 @@ export function describeMarketplaceResult(
     return fallback("Updated");
   }
   if (verb === "install") {
-    if (result.piPriorityEnabled && result.capability) {
+    if (result.ninsorAgentPriorityEnabled && result.capability) {
       return `✓ ${pluginName} installed. App will prioritize the native implementation (capability: ${result.capability}). Cordis compatibility layer disabled automatically; takes effect next session.`;
     }
     return fallback("Installed");
   }
   if (verb === "update") {
-    if (result.piPriorityEnabled && result.capability) {
+    if (result.ninsorAgentPriorityEnabled && result.capability) {
       return `✓ ${pluginName} updated. App will continue prioritizing the native implementation (capability: ${result.capability}). Cordis compatibility layer remains disabled.`;
     }
     return fallback("Updated");
   }
    
-  if (result.piPriorityEnabledBefore && result.capability) {
+  if (result.ninsorAgentPriorityEnabledBefore && result.capability) {
     return `✓ ${pluginName} uninstalled. Native priority override removed and built-in App fallback (capability: ${result.capability}) restored.`;
   }
   return fallback("Uninstalled");

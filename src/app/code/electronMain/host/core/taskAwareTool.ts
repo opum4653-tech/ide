@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ToolDefinition, ToolExecutionMode } from "@earendil-works/pi-coding-agent";
-import { getSharedResourceLockManager } from "../../../../../../packages/agents/main/src/core/resourceLocks";
+import { getSharedResourceLockManager } from "../../../../platform/agent/node/host/core/resourceLocks";
 
 export type TaskSignalLookup = (toolCallId: string) => AbortSignal | undefined;
 export type HarnessToolDefinition = ToolDefinition & {
@@ -23,7 +23,7 @@ export type HarnessToolFailureCode =
   | "TOOL_REJECTED"
   | "INVALID_TOOL_OUTPUT";
 
-type PiToolResult = Awaited<ReturnType<ToolDefinition["execute"]>>;
+type NinsorAgentToolResult = Awaited<ReturnType<ToolDefinition["execute"]>>;
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -43,20 +43,20 @@ function textFromFeedback(value: unknown): string {
   return text || "tool execution blocked by plugin";
 }
 
-export function harnessToolErrorResult(code: HarnessToolFailureCode, message: string): PiToolResult {
+export function harnessToolErrorResult(code: HarnessToolFailureCode, message: string): NinsorAgentToolResult {
   const name = code === "ABORTED" || code === "ABORTED_BEFORE_DISPATCH" ? "AbortError" : "HarnessToolError";
   return {
     content: [{ type: "text", text: `Error: ${message}` }],
     details: { name, code, message },
     isError: true,
-  } as PiToolResult;
+  } as NinsorAgentToolResult;
 }
 
-export function harnessToolFailureResult(error: unknown, fallbackCode: HarnessToolFailureCode = "TOOL_FAILURE"): PiToolResult {
+export function harnessToolFailureResult(error: unknown, fallbackCode: HarnessToolFailureCode = "TOOL_FAILURE"): NinsorAgentToolResult {
   return harnessToolErrorResult(fallbackCode, errorMessage(error));
 }
 
-export function normalizeHarnessToolResult(value: unknown): PiToolResult {
+export function normalizeHarnessToolResult(value: unknown): NinsorAgentToolResult {
   if (!value || typeof value !== "object") return harnessToolErrorResult("INVALID_TOOL_OUTPUT", "tool returned an invalid result");
   const candidate = value as Record<string, unknown>;
   if (!Array.isArray(candidate.content) || candidate.content.some((part) => !part || typeof part !== "object" || typeof (part as Record<string, unknown>).type !== "string")) {
@@ -65,10 +65,10 @@ export function normalizeHarnessToolResult(value: unknown): PiToolResult {
   if (candidate.isError !== undefined && typeof candidate.isError !== "boolean") {
     return harnessToolErrorResult("INVALID_TOOL_OUTPUT", "tool returned an invalid isError flag");
   }
-  return value as PiToolResult;
+  return value as NinsorAgentToolResult;
 }
 
-export function normalizeHarnessPostResult(value: unknown, prior?: unknown): PiToolResult {
+export function normalizeHarnessPostResult(value: unknown, prior?: unknown): NinsorAgentToolResult {
   if (value === undefined) return normalizeHarnessToolResult(prior);
   if (value && typeof value === "object" && (value as Record<string, unknown>).kind === "block") {
     const decision = value as Record<string, unknown>;
@@ -77,7 +77,7 @@ export function normalizeHarnessPostResult(value: unknown, prior?: unknown): PiT
   if (value && typeof value === "object" && (value as Record<string, unknown>).kind === "accept") {
     const decision = value as Record<string, unknown>;
     const accepted = normalizeHarnessToolResult(prior);
-    if (Array.isArray(decision.content)) return { ...accepted, content: decision.content } as PiToolResult;
+    if (Array.isArray(decision.content)) return { ...accepted, content: decision.content } as NinsorAgentToolResult;
     return accepted;
   }
   return normalizeHarnessToolResult(value);

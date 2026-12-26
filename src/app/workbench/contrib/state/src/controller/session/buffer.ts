@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { streamReducer } from "@app/agent-rpc/stream/streaming-message";
-import { IDLE_PHASE } from "@app/agent-rpc/stream/agent-phase";
+import { streamReducer } from "@app/agentRpc/stream/streamingMessage";
+import { IDLE_PHASE } from "@app/agentRpc/stream/agentPhase";
 import { withSetValue } from "./snapshots";
 import type { ChatMessage, MessagePart, SessionStoreSetter, UiSessionState, UserContentPart } from "./types";
 

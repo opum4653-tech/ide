@@ -8,7 +8,7 @@ import os from "node:os";
 import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDefaultAgentHostState } from "../../../../../../../packages/agents/main/src/core/defaultState";
+import { createDefaultAgentHostState } from "../../../../../platform/agent/node/host/core/defaultState";
 import {
   installModelConfig,
   parseProviderMetaMap,
@@ -31,7 +31,7 @@ describe("provider metadata import", () => {
     const state = createDefaultAgentHostState();
     const refresh = vi.fn(async () => undefined);
     state.modelRuntime = { refresh } as unknown as ModelRuntime;
-    installModelConfig({ state, piHome: () => dir });
+    installModelConfig({ state, ninsorAgentHome: () => dir });
 
     const providerMeta = {
       openai: { enabled: false, label: "Personal OpenAI" },

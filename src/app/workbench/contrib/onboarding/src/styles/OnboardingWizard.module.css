@@ -17,7 +17,7 @@
   flex-direction: column;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
   color: var(--wb-fg-primary);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-xl, 16px);
   overflow: hidden;
 }
@@ -130,7 +130,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 18px 16px;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
 }
 
 .footerRight {
@@ -164,7 +164,7 @@
 }
 
 .ghost {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: transparent;
   color: var(--wb-fg-secondary);
 }

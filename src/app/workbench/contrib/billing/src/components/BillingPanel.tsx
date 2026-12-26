@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { CreditCard, RefreshCw, ShoppingCart, Undo2, XCircle } from "lucide-react";
 import {
   casdoorListBillingPlans,
@@ -18,8 +18,8 @@ import {
   casdoorTenantHealth,
   casdoorGetSelectedCreditWalletId,
 } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorBillingOrder, CasdoorBillingOrderStatus, CasdoorBillingPlan, CasdoorBillingSubscription } from "@app/auth-casdoor";
-import type { CasdoorTenantHealth } from "@app/auth-casdoor";
+import type { CasdoorBillingOrder, CasdoorBillingOrderStatus, CasdoorBillingPlan, CasdoorBillingSubscription } from "@app/authCasdoor";
+import type { CasdoorTenantHealth } from "@app/authCasdoor";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (

@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import debounce from "lodash/debounce";
 import path from "path-browserify";
 import { RefreshCw, Search } from "lucide-react";
-import { invoke } from "@app/platform/electron-api";
+import { invoke } from "@app/platform/electronApi";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { useSessionStore } from "@app/state/sessionStore";
 
 interface SymbolEntry {
   file: string;

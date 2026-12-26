@@ -8,10 +8,10 @@ import WebSocket from "ws";
 import { runForkedWorker } from "../../../../bootstrapFork";
 import { localize } from "../../../nls";
 import { CollaborationRuntime } from "./collaborationRuntime";
-import { OrganizationCapabilityProvider } from "@app/collaboration-coordinator";
-import type { BuddyCapability, BuddyIdentity, BuddyScope } from "@app/collaboration-protocol";
-import { RemoteRelayTransport, createResilientWebSocketRemoteRelayWire, type RemoteRelayCredential } from "@app/collaboration-network";
-import type { RoomScope } from "@app/collaboration-room";
+import { OrganizationCapabilityProvider } from "@app/collaborationCoordinator";
+import type { BuddyCapability, BuddyIdentity, BuddyScope } from "@app/collaborationProtocol";
+import { RemoteRelayTransport, createResilientWebSocketRemoteRelayWire, type RemoteRelayCredential } from "@app/collaborationNetwork";
+import type { RoomScope } from "@app/collaborationRoom";
 
 type WorkerConfig = {
   role: "requester" | "provider";

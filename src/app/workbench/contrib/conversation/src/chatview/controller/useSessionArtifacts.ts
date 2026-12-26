@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { invoke } from "@app/platform/electron-api";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import { invoke } from "@app/platform/electronApi";
+import type { ChatMessage } from "@app/state/sessionStore";
 import { collectSessionArtifacts, type SessionArtifact } from "@/lib/agent/sessionArtifacts";
 
 interface SnapshotArtifactEntry {

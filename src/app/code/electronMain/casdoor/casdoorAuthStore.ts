@@ -11,7 +11,7 @@ import {
   buildCasdoorTenantContext,
   type CasdoorIdentity,
   type OidcConfig,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 
 const CASDOOR_PROFILES = {
   dev: {

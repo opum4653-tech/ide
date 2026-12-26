@@ -6,17 +6,17 @@
 import { useEffect, useState } from "react";
 import { parsePatch } from "diff";
 import { Check, Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
-import { MonacoCodePreview, MonacoDiffView } from "@app/ui-workbench";
-import { MarkdownWidget } from "@app/ui-markdown";
+import { MonacoCodePreview, MonacoDiffView } from "@app/workbench";
+import { MarkdownWidget } from "@app/markdown";
 import {
   isBrainArtifactPath,
   requestEditorInlineCompletion,
   runEditorInlineEdit,
   setEditorTelemetry,
   useAgentRuntimeConfig,
-} from "@app/ui-contract/pi-client";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { codeLanguage, detectPreviewKind } from "@app/platform/files/file-kind";
+} from "@app/contract/ninsorAgentClient";
+import { useSessionStore } from "@app/state/sessionStore";
+import { codeLanguage, detectPreviewKind } from "@app/platform/files/fileKind";
 import { ArtifactPlanBar } from "./ArtifactPlanBar";
 import { MarkdownFilePreview } from "./MarkdownFilePreview";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";

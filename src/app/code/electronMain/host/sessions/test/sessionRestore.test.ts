@@ -7,9 +7,9 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { invalidateSessionsCache } from "../../../../../../../packages/agents/main/src/core/cache";
-import { createDefaultAgentHostState } from "../../../../../../../packages/agents/main/src/core/defaultState";
-import { installPiRuntimeFactories, listAllPiSessions } from "../../plugins/piRuntimeFactories";
+import { invalidateSessionsCache } from "../../../../../platform/agent/node/host/core/cache";
+import { createDefaultAgentHostState } from "../../../../../platform/agent/node/host/core/defaultState";
+import { installNinsorRuntimeFactories, listAllNinsorSessions } from "../../plugins/ninsorAgentRuntimeFactories";
 import { __resetSessionSwapForTest, installSessionSwap, newSession } from "../sessionSwap";
 
 describe("session restart restoration discovery", () => {
@@ -60,9 +60,9 @@ describe("session restart restoration discovery", () => {
 
     process.env.APP_AGENT_DIR = agentDir;
     invalidateSessionsCache();
-    installPiRuntimeFactories({
+    installNinsorRuntimeFactories({
       state: createDefaultAgentHostState(),
-      piHome: () => agentDir,
+      ninsorAgentHome: () => agentDir,
       getSession: () => null,
       getModel: () => null,
       prompt: async () => undefined,
@@ -73,7 +73,7 @@ describe("session restart restoration discovery", () => {
       onEvent: () => undefined,
     });
 
-    const listed = await listAllPiSessions();
+    const listed = await listAllNinsorSessions();
     const match = listed.find((s) => s.id === sessionId);
     expect(match).toBeDefined();
     expect(match?.path).toBe(sessionFile);
@@ -91,7 +91,7 @@ describe("session restart restoration discovery", () => {
     installSessionSwap({
       state: hostState,
       initialize: async () => undefined,
-      piSessionDir: () => sessionsDir,
+      ninsorAgentSessionDir: () => sessionsDir,
       rebindSession: async (sessionPath) => {
         const id = `sess-${++seq}`;
         await new Promise((r) => setTimeout(r, 15));
@@ -101,7 +101,7 @@ describe("session restart restoration discovery", () => {
           sessionManager: { appendCustomEntry: () => undefined },
         } as never;
       },
-      persistPiSessionHeader: async () => {
+      persistNinsorSessionHeader: async () => {
         await new Promise((r) => setTimeout(r, 20));
       },
       setModel: async () => undefined,

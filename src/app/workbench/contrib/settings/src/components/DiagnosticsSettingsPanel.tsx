@@ -11,9 +11,9 @@ import {
   fetchDiagnosticsSummary,
   openDiagnosticsFolder,
   type DiagnosticsSummaryResponse,
-} from "@app/platform/electron-api";
-import { setToast } from "@app/ui-state/toast-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/platform/electronApi";
+import { setToast } from "@app/state/toastStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { RefreshCw, Copy, Download, FolderOpen, Trash2 } from "lucide-react";
 
 export function DiagnosticsSettingsPanel() {
@@ -140,7 +140,7 @@ export function DiagnosticsSettingsPanel() {
             style={{
               maxHeight: 160,
               overflowY: "auto",
-              border: "1px solid var(--wb-border-subtle)",
+              border: "var(--wb-card-border)",
               borderRadius: "var(--wb-radius-md, 6px)",
               background: "var(--wb-card-bg)",
               padding: "8px 10px",
@@ -149,7 +149,7 @@ export function DiagnosticsSettingsPanel() {
             }}
           >
             {summary.incidents.slice(0, 12).map((inc) => (
-              <div key={inc.id} style={{ padding: "4px 0", borderBottom: "1px solid var(--wb-border-subtle)" }}>
+              <div key={inc.id} style={{ padding: "4px 0", borderBottom: "var(--wb-divider)" }}>
                 <div style={{ fontWeight: 600, color: "var(--wb-text-strong)" }}>
                   [{inc.kind}] {inc.summary}
                 </div>
@@ -188,10 +188,10 @@ export function DiagnosticsSettingsPanel() {
             padding: "10px 12px",
             maxHeight: 280,
             overflow: "auto",
-            border: "1px solid var(--wb-border-subtle)",
+            border: "var(--wb-card-border)",
             borderRadius: "var(--wb-radius-md, 6px)",
             background: "var(--wb-card-bg)",
-            color: "var(--wb-text-primary)",
+            color: "var(--wb-text-strong)",
             fontSize: "var(--wb-font-size-xs)",
             lineHeight: 1.5,
             whiteSpace: "pre-wrap",

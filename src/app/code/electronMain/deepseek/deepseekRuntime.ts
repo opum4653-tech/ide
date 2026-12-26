@@ -3,14 +3,14 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { HarnessPlugin } from "@app/plugin-host";
+import type { HarnessPlugin } from "@app/pluginHost";
 import type {
   DeepSeekConnectionAuthority,
   DeepSeekConnectionDispatchContext,
   DeepSeekConnectionHandler,
   DeepSeekConnectionHandlerOptions,
-  DeepSeekPiAgentRuntime,
-  DeepSeekPiToolHooks,
+  DeepSeekNinsorAgentRuntime,
+  DeepSeekNinsorToolHooks,
   DeepSeekToolDecision,
   DeepSeekToolExecution,
   DeepSeekTypertRegistryChange,
@@ -48,8 +48,8 @@ export type {
   DeepSeekConnectionDispatchContext,
   DeepSeekConnectionHandler,
   DeepSeekConnectionHandlerOptions,
-  DeepSeekPiAgentRuntime,
-  DeepSeekPiToolHooks,
+  DeepSeekNinsorAgentRuntime,
+  DeepSeekNinsorToolHooks,
   DeepSeekToolDecision,
   DeepSeekToolExecution,
   DeepSeekTypertRegistryChange,

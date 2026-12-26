@@ -5,8 +5,8 @@
 
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
-import { scrubSecretsFromText } from "../../../../../../packages/agents/tools/src/guard/security/secretScrubber";
-import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import { scrubSecretsFromText } from "../../../../platform/agent/node/tools/guard/security/secretScrubber";
+import { defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
 import { resolveStatusLineConfig, type StatusLineConfig } from "./statusLineConfig";
 
 export interface StatusLineInputPayload {

@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { useSlotComponents } from "@app/ui-runtime/client";
+import { useSlotComponents } from "@app/runtime/client";
 import {
   readPolicySectionMeta,
   type PolicySectionComponent,
@@ -21,11 +21,11 @@ import {
   deserializePolicySet,
   type PolicyRule,
   type PolicySet,
-} from "@app/platform/security/policy-engine";
-import { Select } from "@app/ui-primitives";
-import { CheckIcon, XCloseIcon } from "@app/ui-primitives/icons";
-import { invoke } from "@app/platform/electron-api";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/platform/security/policyEngine";
+import { Select } from "@app/primitives";
+import { CheckIcon, XCloseIcon } from "@app/primitives/icons";
+import { invoke } from "@app/platform/electronApi";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 const POLICY_KEY = "app.policy";
 

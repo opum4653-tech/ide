@@ -15,12 +15,12 @@ import {
   requiredBoolean,
   requiredString,
 } from "../../ipc/validation";
-import { parseAgentEventLogQuery } from "@app/platform-agent/common";
+import { parseAgentEventLogQuery } from "@app/platformAgent/common";
 import { slotManager } from "../../agentSlot/slotManager";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { getNeedsReviewGate } from "../permissions/needsReviewSingleton";
 import { summarizeNeedsReviewState } from "../permissions/needsReviewGate";
-import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../pi/piResources";
+import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../ninsorAgent/ninsorAgentResources";
 
 function isSlotDisabled(): boolean {
   return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
@@ -86,7 +86,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
         label: tool.label,
         description: tool.description,
         source: isAppOrigin ? "app" : "pi",
-        piPackageHint: isAppOrigin ? null : name,
+        ninsorAgentPackageHint: isAppOrigin ? null : name,
       };
     });
   });
@@ -178,7 +178,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   wrapIpcHandler("agent:plugin-reload", async (_e, args: { id: string }) => {
     return agentHost.reloadPlugin(requiredString(recordValue(args, "plugin-reload payload").id, "plugin id"));
   });
-  wrapIpcHandler("agent:extensions-reload", async () => agentHost.reloadPiExtensions());
+  wrapIpcHandler("agent:extensions-reload", async () => agentHost.reloadNinsorExtensions());
 
   const confirmExtensionPolicy = async (allowlist: string[], denylist: string[]) => {
     await confirmDangerousAction({
@@ -238,7 +238,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   });
   wrapIpcHandler("plugins_list", async () => {
      
-    const { listPlugins } = await import("../piResources/marketplace");
+    const { listPlugins } = await import("../ninsorAgentResources/marketplace");
     return { plugins: await listPlugins(agentHost.getCwd()) };
   });
   wrapIpcHandler("plugins_action", async (_e, args: unknown) => {
@@ -246,24 +246,24 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
     const action = recordValue(input.action, "action");
     const pluginName = requiredString(action.pluginName, "pluginName");
     if (action.type === "enable" || action.type === "disable") {
-      const { setPluginEnabled } = await import("../piResources/marketplace");
+      const { setPluginEnabled } = await import("../ninsorAgentResources/marketplace");
       await setPluginEnabled(pluginName, action.type === "enable");
       const res = await agentHost.setPluginEnabled(pluginName, action.type === "enable");
-      await agentHost.reloadPiExtensions().catch(() => undefined);
+      await agentHost.reloadNinsorExtensions().catch(() => undefined);
       await agentHost.reloadMcp().catch(() => undefined);
       return res;
     }
     if (action.type === "uninstall") {
-      const { listPlugins } = await import("../piResources/marketplace");
+      const { listPlugins } = await import("../ninsorAgentResources/marketplace");
       const matched = (await listPlugins(agentHost.getCwd())).find((p) => p.name === pluginName || p.id === pluginName);
       if (matched) {
-        const { removeManagedPackage } = await import("../piResources/marketplaceManaged");
+        const { removeManagedPackage } = await import("../ninsorAgentResources/marketplaceManaged");
         await removeManagedPackage(matched.root).catch(async () => {
           const { rm } = await import("node:fs/promises");
           await rm(matched.root, { recursive: true, force: true });
         });
       }
-      await agentHost.reloadPiExtensions().catch(() => undefined);
+      await agentHost.reloadNinsorExtensions().catch(() => undefined);
       await agentHost.reloadMcp().catch(() => undefined);
       return { ok: true };
     }
@@ -283,7 +283,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
       return { ok: true, id, state: gate.gate({ id }), summary: summarizeNeedsReviewState(gate.snapshot()) };
     }
     gate.approve(id);
-    await agentHost.reloadPiExtensions();
+    await agentHost.reloadNinsorExtensions();
     return { ok: true, id, state: "allow", summary: summarizeNeedsReviewState(gate.snapshot()) };
   });
   wrapIpcHandler("extension:reject-needs-review", async (_e, args: unknown) => {
@@ -294,7 +294,7 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
       return { ok: true, id, state: gate.gate({ id }), summary: summarizeNeedsReviewState(gate.snapshot()) };
     }
     gate.reject(id);
-    await agentHost.reloadPiExtensions();
+    await agentHost.reloadNinsorExtensions();
     return { ok: true, id, state: "deny", summary: summarizeNeedsReviewState(gate.snapshot()) };
   });
 }

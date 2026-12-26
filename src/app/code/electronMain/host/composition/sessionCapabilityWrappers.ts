@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import type { AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import { defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
 import {
   compactSession,
   setAutoCompactionEnabled,
@@ -18,15 +18,15 @@ import {
   forkSession,
   getSessionTree,
   getCompactionSettings,
-} from "../plugins/piSessionCapabilities";
+} from "../plugins/ninsorAgentSessionCapabilities";
 
 export interface SessionCapabilityDeps {
   state: AgentHostState;
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
 }
 
 export function buildSessionCapabilityWrappers(deps: SessionCapabilityDeps) {
-  const ctx = () => ({ state: deps.state, cwd: () => deps.state.cwd ?? defaultAgentWorkspaceDir(), piSessionDir: deps.piSessionDir });
+  const ctx = () => ({ state: deps.state, cwd: () => deps.state.cwd ?? defaultAgentWorkspaceDir(), ninsorAgentSessionDir: deps.ninsorAgentSessionDir });
   return {
     compact: (customInstructions?: string, sessionId?: string) => compactSession(ctx(), customInstructions, sessionId),
     setAutoCompaction: (enabled: boolean, sessionId?: string) => setAutoCompactionEnabled(ctx(), enabled, sessionId),

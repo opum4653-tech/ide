@@ -23,7 +23,7 @@ export function workbenchScopeKey(identity: WorkbenchScopeIdentity): string {
   return `tenant-${encodeScopePart(tenantId)}-subject-${encodeScopePart(subject)}`;
 }
 
-export function workbenchPiHome(
+export function workbenchNinsorHome(
   identity: WorkbenchScopeIdentity,
   userDataRoot: string,
   legacyRoot: string,

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import escapeRegExp from "lodash/escapeRegExp";
-import type { ChatMessage, ToolCallView } from "@app/ui-state/session-store";
+import type { ChatMessage, ToolCallView } from "@app/state/sessionStore";
 
 export function extractPlainText(message: ChatMessage): string {
   const segs: string[] = [];

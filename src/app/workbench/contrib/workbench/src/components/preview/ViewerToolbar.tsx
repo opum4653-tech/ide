@@ -9,13 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import { localize } from "@app/nls";
-import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
+import { DropdownMenu, DropdownMenuDivider } from "@app/primitives";
 import {
   DownloadIcon,
   MoreDotsIcon,
   OpenExternalIcon,
   RefreshCwIcon,
-} from "@app/ui-primitives/icons";
+} from "@app/primitives/icons";
 import { cx } from "../../controller/cx";
 import {
   CopyIcon,

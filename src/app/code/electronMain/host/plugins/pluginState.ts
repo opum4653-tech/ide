@@ -4,12 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { pluginReadinessSnapshot } from "./pluginEventBus";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 type SessionEventRecord = any;
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
 
 import { getActiveHarnessServer } from "../../harness/harnessServer";
-import { createPluginSnapshot, type PluginSnapshot, type PluginSnapshotPackageInput } from "@app/plugin-host";
+import { createPluginSnapshot, type PluginSnapshot, type PluginSnapshotPackageInput } from "@app/pluginHost";
 
 let state: AgentHostState = createDefaultAgentHostState();
 let profilePackages: () => Promise<unknown[]> = async () => [];

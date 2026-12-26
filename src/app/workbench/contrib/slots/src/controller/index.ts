@@ -8,7 +8,7 @@ export type SlotScope = "root" | "session-maybe" | "session";
 
 export interface SlotMap {}
 
-export type PiExtensionUISlotKey =
+export type NinsorAgentExtensionUISlotKey =
   | "pi-ui-notify"
   | "pi-ui-select"
   | "pi-ui-confirm"

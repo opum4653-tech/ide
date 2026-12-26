@@ -5,7 +5,7 @@
 
 import { join, resolve } from "node:path";
 
-import { defaultAppProfileHome, type AppProfileOptions } from "@app/plugin-host";
+import { defaultAppProfileHome, type AppProfileOptions } from "@app/pluginHost";
 
 export interface ResolvedProfileOptions {
    

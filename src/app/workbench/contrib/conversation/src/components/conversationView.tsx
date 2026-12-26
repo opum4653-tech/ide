@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo, type ComponentType, type ReactNode, type RefObject } from "react";
-import { Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
-import { useSlotEntries } from "@app/ui-runtime/client";
+import { Tabs, TabsList, TabsTrigger } from "@app/primitives";
+import { useSlotEntries } from "@app/runtime/client";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
 
 export type ConversationViewProps = {

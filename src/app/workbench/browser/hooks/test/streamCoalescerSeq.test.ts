@@ -6,8 +6,8 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearSessionTurnCancelled, markSessionTurnCancelled, useSessionStore } from "@app/ui-state/session-store";
-import { buildPiEventHandlers } from "../agentEventHandlers";
+import { clearSessionTurnCancelled, markSessionTurnCancelled, useSessionStore } from "@app/state/sessionStore";
+import { buildNinsorEventHandlers } from "../agentEventHandlers";
 import { applyStreamBatch } from "../agentStreamCoalescer";
 
 describe("applyStreamBatch stale sessionSequence guard & cross-session isolation", () => {
@@ -128,10 +128,10 @@ describe("applyStreamBatch stale sessionSequence guard & cross-session isolation
     expect(st.erroredSessionIds.has("sess-b")).toBe(false);
   });
 
-  it("caps completedTurnSeqBySessionRef at 512 entries via buildPiEventHandlers onComplete/onTurnError", () => {
+  it("caps completedTurnSeqBySessionRef at 512 entries via buildNinsorEventHandlers onComplete/onTurnError", () => {
     const completedTurnSeqBySessionRef = { current: new Map<string, number>() };
     const noop = vi.fn();
-    const handlers = buildPiEventHandlers({
+    const handlers = buildNinsorEventHandlers({
       streamDebug: false,
       appLogger: { info: noop, warn: noop, error: noop },
       updateCoalescerRef: { current: null },

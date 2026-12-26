@@ -35,7 +35,7 @@ export function registerProfileIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("agent:profile-install-default-pi", async (_e, args: unknown) => {
     const input = recordValue(args, "profile install default pi payload") as { force?: unknown } | Record<string, unknown>;
     const force = (input as { force?: unknown }).force === true;
-    return agentHost.installDefaultPiPackages({ force });
+    return agentHost.installDefaultNinsorPackages({ force });
   });
   ipcMain.handle("agent:profile-remove", async (_e, args: unknown) => {
     const input = recordValue(args, "profile remove payload");

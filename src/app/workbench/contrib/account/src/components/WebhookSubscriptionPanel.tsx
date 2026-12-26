@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SquareCheck, RefreshCw, Save, Webhook } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import {
   casdoorListWebhookSubscriptions,
   casdoorUpdateWebhookSubscriptions,

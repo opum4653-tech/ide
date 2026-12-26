@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it } from "vitest";
-import type { ToolCallView } from "@app/ui-state/session-store";
+import type { ToolCallView } from "@app/state/sessionStore";
 import { extractInlineDiffEntries } from "../streamingDiff";
 
 describe("streamingDiff", () => {

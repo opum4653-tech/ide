@@ -1,10 +1,18 @@
 /*---------------------------------------------------------------------------------------------
  *  Copyright (c) Microsoft Corporation. All rights reserved.
  *  Adapted from VS Code's src/vs/workbench/contrib/terminal/browser/terminalTabsList.ts at
- *  3c3f56db86a4034c108ae3642c8a58173d31b1ae.
+ *  3c3f56db86a4034c108ae3642c8a58173d31b1ae (modified: uses the official ListWidget and
+ *  ActionBar with NinIDE's terminal service contract).
  *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/app/base/LICENSE.txt.
  *--------------------------------------------------------------------------------------------*/
 
+import { Action } from "monaco-editor/esm/vs/base/common/actions";
+import { ActionBar } from "monaco-editor/esm/vs/base/browser/ui/actionbar/actionbar";
+import {
+  List,
+  type IListRenderer,
+  type IListVirtualDelegate,
+} from "monaco-editor/esm/vs/base/browser/ui/list/listWidget";
 import { Disposable } from "../../../../base/common/lifecycle.js";
 import { TitleEventSource } from "../../../../platform/terminal/common/terminal.js";
 import type { ITerminalInstance, ITerminalService } from "./terminal.js";
@@ -19,8 +27,19 @@ export const enum TerminalTabsListSizes {
   MaximumWidth = 500,
 }
 
+interface TabTemplate {
+  entry: HTMLElement;
+  leftPart: HTMLElement;
+  splitGlyph: HTMLElement;
+  icon: HTMLElement;
+  name: HTMLElement;
+  actions: HTMLElement;
+  actionBar: ActionBar;
+  renameInput?: HTMLInputElement;
+}
+
 export class TerminalTabList extends Disposable {
-  private readonly _rowsContainer: HTMLElement;
+  private readonly _list: List<ITerminalInstance>;
   private _renamingInstanceId: number | undefined;
   private _hasText = true;
 
@@ -32,13 +51,35 @@ export class TerminalTabList extends Disposable {
     this._container.setAttribute("role", "listbox");
     this._container.setAttribute("aria-label", "Terminal Tabs");
 
-    this._rowsContainer = document.createElement("div");
-    this._rowsContainer.className = "monaco-list";
-    this._container.appendChild(this._rowsContainer);
+    const delegate: IListVirtualDelegate<ITerminalInstance> = {
+      getHeight: () => TerminalTabsListSizes.TabHeight,
+      getTemplateId: () => "terminal.tabs",
+    };
+    const renderer = this._createRenderer();
+    this._list = this._register(
+      new List("TerminalTabsList", this._container, delegate, [renderer], {
+        identityProvider: { getId: (instance: ITerminalInstance) => String(instance.instanceId) },
+        multipleSelectionSupport: false,
+        keyboardSupport: true,
+        mouseSupport: true,
+        accessibilityProvider: {
+          getAriaLabel: (instance: ITerminalInstance) => instance.title || "Terminal",
+          getWidgetAriaLabel: () => "Terminal Tabs",
+        },
+      }),
+    );
 
     this._register(this._terminalService.onDidChangeInstances(() => this.refresh()));
     this._register(this._terminalService.onDidChangeActiveInstance(() => this.refresh()));
     this._register(this._terminalService.onDidChangeGroups(() => this.refresh()));
+    this._register(
+      this._list.onDidChangeSelection((event) => {
+        const instance = event.elements[0];
+        if (!instance || instance === this._terminalService.activeInstance) return;
+        this._terminalService.setActiveInstance(instance);
+        instance.focus(true);
+      }),
+    );
 
     this.refresh();
   }
@@ -48,156 +89,139 @@ export class TerminalTabList extends Disposable {
   }
 
   setHasText(hasText: boolean): void {
+    if (this._hasText === hasText) return;
     this._hasText = hasText;
     this.refresh();
   }
 
   layout(): void {
     const width = this._container.clientWidth;
+    const height = this._container.clientHeight;
     if (width > 0) {
       this._hasText = width >= TerminalTabsListSizes.MidpointViewWidth;
     }
+    this._list.layout(height > 0 ? height : undefined, width > 0 ? width : undefined);
   }
 
   refresh(): void {
-    const active = this._terminalService.activeInstance;
-    const rows: HTMLElement[] = [];
-
+    const instances: ITerminalInstance[] = [];
     for (const group of this._terminalService.groups) {
-      const groupInstances = group.terminalInstances;
-      groupInstances.forEach((instance, idxInGroup) => {
-        const isFirst = idxInGroup === 0;
-        const isLast = idxInGroup === groupInstances.length - 1;
-        const isSplit = groupInstances.length > 1;
-        rows.push(
-          this._renderRow(instance, instance === active, isSplit, isFirst, isLast),
+      instances.push(...group.terminalInstances);
+    }
+    this._list.splice(0, this._list.length, instances);
+    const active = this._terminalService.activeInstance;
+    const activeIndex = active ? instances.indexOf(active) : -1;
+    if (activeIndex >= 0) {
+      this._list.setFocus([activeIndex]);
+      this._list.setSelection([activeIndex]);
+    }
+    this.layout();
+  }
+
+  private _splitGlyphFor(instance: ITerminalInstance): string {
+    const group = this._terminalService.groups.find((g) => g.terminalInstances.includes(instance));
+    if (!group || group.terminalInstances.length <= 1) return "";
+    const idx = group.terminalInstances.indexOf(instance);
+    if (idx === 0) return "┌";
+    if (idx === group.terminalInstances.length - 1) return "└";
+    return "├";
+  }
+
+  private _createRenderer(): IListRenderer<ITerminalInstance, TabTemplate> {
+    return {
+      templateId: "terminal.tabs",
+      renderTemplate: (container): TabTemplate => {
+        container.classList.add("terminal-tabs-entry");
+        const label = document.createElement("div");
+        label.className = "monaco-icon-label";
+        const leftPart = document.createElement("div");
+        leftPart.className = "monaco-icon-label-container";
+        const splitGlyph = document.createElement("span");
+        splitGlyph.className = "terminal-split-annotation";
+        const icon = document.createElement("span");
+        icon.className = "codicon";
+        const name = document.createElement("span");
+        name.className = "monaco-icon-name-container";
+        leftPart.append(splitGlyph, icon, name);
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const actionBar = new ActionBar(actions);
+        label.append(leftPart, actions);
+        container.appendChild(label);
+        return { entry: container, leftPart, splitGlyph, icon, name, actions, actionBar };
+      },
+      renderElement: (instance, _index, template): void => {
+        const isActive = instance === this._terminalService.activeInstance;
+        template.entry.classList.toggle("is-active", isActive);
+        template.entry.setAttribute("aria-selected", String(isActive));
+        const glyph = this._splitGlyphFor(instance);
+        template.splitGlyph.textContent = glyph;
+        template.splitGlyph.style.display = glyph ? "" : "none";
+        template.icon.className = `codicon codicon-${instance.icon || "terminal"}`;
+        template.name.textContent = this._hasText ? instance.title || "Terminal" : "";
+        template.name.style.display = this._hasText ? "" : "none";
+
+        if (template.renameInput) {
+          template.renameInput.remove();
+          template.renameInput = undefined;
+        }
+        if (this._renamingInstanceId === instance.instanceId) {
+          const input = document.createElement("input");
+          input.type = "text";
+          input.value = instance.title;
+          input.className = "terminal-rename-input";
+          const commit = () => {
+            const next = input.value.trim();
+            this._renamingInstanceId = undefined;
+            if (next) instance.rename(next, TitleEventSource.Api);
+            this.refresh();
+          };
+          input.addEventListener("blur", commit);
+          input.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") commit();
+            if (ev.key === "Escape") {
+              this._renamingInstanceId = undefined;
+              this.refresh();
+            }
+          });
+          template.leftPart.appendChild(input);
+          template.renameInput = input;
+          requestAnimationFrame(() => {
+            input.focus();
+            input.select();
+          });
+        }
+
+        template.actionBar.clear();
+        template.actionBar.push(
+          new Action("terminal.tabs.split", "Split Terminal", "codicon codicon-split-horizontal", true, () => {
+            void this._terminalService.splitInstance(instance);
+          }),
+          { icon: true, label: false },
         );
-      });
-    }
+        template.actionBar.push(
+          new Action("terminal.tabs.kill", "Kill Terminal", "codicon codicon-trash", true, () => {
+            this._terminalService.safeDisposeTerminalInstance(instance);
+          }),
+          { icon: true, label: false },
+        );
 
-    this._rowsContainer.replaceChildren(...rows);
-  }
-
-  private _renderRow(
-    instance: ITerminalInstance,
-    isActive: boolean,
-    isSplit: boolean,
-    isFirst: boolean,
-    isLast: boolean,
-  ): HTMLElement {
-    const row = document.createElement("div");
-    row.className =
-      "monaco-list-row" + (isActive ? " selected focused" : "");
-    row.style.height = `${TerminalTabsListSizes.TabHeight}px`;
-    row.setAttribute("role", "option");
-    row.setAttribute("aria-selected", String(isActive));
-
-    const entry = document.createElement("div");
-    entry.className =
-      "terminal-tabs-entry" + (isActive ? " is-active" : "");
-
-    const label = document.createElement("div");
-    label.className = "monaco-icon-label";
-    label.style.display = "flex";
-    label.style.alignItems = "center";
-    label.style.justifyContent = "space-between";
-    label.style.height = "100%";
-    label.style.gap = "4px";
-
-    const leftPart = document.createElement("div");
-    leftPart.className = "monaco-icon-label-container";
-    leftPart.style.display = "flex";
-    leftPart.style.alignItems = "center";
-    leftPart.style.minWidth = "0";
-    leftPart.style.flex = "1";
-    leftPart.style.gap = "5px";
-
-    if (isSplit) {
-      const splitGlyph = document.createElement("span");
-      splitGlyph.className = "terminal-split-annotation";
-      splitGlyph.textContent = isFirst ? "┌" : isLast ? "└" : "├";
-      leftPart.appendChild(splitGlyph);
-    }
-
-    const icon = document.createElement("span");
-    icon.className = `codicon codicon-${instance.icon || "terminal"}`;
-    icon.style.flexShrink = "0";
-    leftPart.appendChild(icon);
-
-    if (this._renamingInstanceId === instance.instanceId) {
-      const input = document.createElement("input");
-      input.type = "text";
-      input.value = instance.title;
-      input.className = "terminal-rename-input";
-      const commitRename = () => {
-        const next = input.value.trim();
-        this._renamingInstanceId = undefined;
-        if (next) {
-          instance.rename(next, TitleEventSource.Api);
-        }
-        this.refresh();
-      };
-      input.addEventListener("blur", commitRename);
-      input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") commitRename();
-        if (ev.key === "Escape") {
-          this._renamingInstanceId = undefined;
+        template.entry.ondblclick = (ev) => {
+          ev.stopPropagation();
+          this._renamingInstanceId = instance.instanceId;
           this.refresh();
-        }
-      });
-      leftPart.appendChild(input);
-      requestAnimationFrame(() => {
-        input.focus();
-        input.select();
-      });
-    } else if (this._hasText) {
-      const nameSpan = document.createElement("span");
-      nameSpan.className = "monaco-icon-name-container";
-      nameSpan.textContent = instance.title || "Terminal";
-      nameSpan.style.overflow = "hidden";
-      nameSpan.style.textOverflow = "ellipsis";
-      nameSpan.style.whiteSpace = "nowrap";
-      leftPart.appendChild(nameSpan);
-    }
-
-    const actions = document.createElement("div");
-    actions.className = "actions monaco-action-bar";
-
-    const splitBtn = document.createElement("button");
-    splitBtn.type = "button";
-    splitBtn.className = "action-label codicon codicon-split-horizontal";
-    splitBtn.title = "Split Terminal";
-    splitBtn.setAttribute("aria-label", "Split Terminal");
-    splitBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      void this._terminalService.splitInstance(instance);
-    });
-
-    const killBtn = document.createElement("button");
-    killBtn.type = "button";
-    killBtn.className = "action-label codicon codicon-trash";
-    killBtn.title = "Kill Terminal";
-    killBtn.setAttribute("aria-label", "Kill Terminal");
-    killBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      this._terminalService.safeDisposeTerminalInstance(instance);
-    });
-
-    actions.append(splitBtn, killBtn);
-    label.append(leftPart, actions);
-    entry.appendChild(label);
-    row.appendChild(entry);
-
-    row.addEventListener("click", () => {
-      this._terminalService.setActiveInstance(instance);
-      instance.focus(true);
-    });
-    row.addEventListener("dblclick", (ev) => {
-      ev.stopPropagation();
-      this._renamingInstanceId = instance.instanceId;
-      this.refresh();
-    });
-
-    return row;
+        };
+      },
+      disposeElement: (_instance, _index, template): void => {
+        template.renameInput?.remove();
+        template.renameInput = undefined;
+        template.actionBar.clear();
+      },
+      disposeTemplate: (template): void => {
+        template.actionBar.clear();
+        template.actionBar.dispose();
+      },
+    };
   }
+
 }

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createRendererLogger } from "@app/logging-renderer";
+import { createRendererLogger } from "@app/loggingRenderer";
 import { useSessionsStore } from "@/stores/sessionsStore";
 
 export { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "@/lib/agent/personaMarkers";

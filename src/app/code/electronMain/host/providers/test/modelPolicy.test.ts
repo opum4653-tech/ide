@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { casdoorAuth, _resetCasdoorAuthForTests } from "../../../casdoor/casdoorAuth";
 import { casdoorResources } from "../../../casdoor/casdoorResources";
-import { createDefaultAgentHostState } from "../../../../../../../packages/agents/main/src/core/defaultState";
+import { createDefaultAgentHostState } from "../../../../../platform/agent/node/host/core/defaultState";
 import { installModelConfig, readModelsConfig, saveModel, saveProvider } from "..";
 import {
   ALLOWED_USER_BYOK_KINDS,
@@ -88,7 +88,7 @@ describe("Global multi-provider and server model governance", () => {
       removeRuntimeApiKey: vi.fn(async () => undefined),
       refresh: vi.fn(async () => undefined),
     } as unknown as ModelRuntime;
-    installModelConfig({ state, piHome: () => dir });
+    installModelConfig({ state, ninsorAgentHome: () => dir });
 
     // Keyless local OpenAI-compatible server must not set authHeader=true (avoids Pi 'authHeader requires a resolved API key' crash)
     await saveProvider({
@@ -151,7 +151,7 @@ describe("Global multi-provider and server model governance", () => {
       },
     } as unknown as ModelRuntime;
 
-    installServerCatalog({ state, piHome: () => dir });
+    installServerCatalog({ state, ninsorAgentHome: () => dir });
     process.env.APP_SERVER_MODELS_URL = "https://models.app.example/v1/models";
 
     const fakeFetch: typeof fetch = async () =>
@@ -232,8 +232,8 @@ describe("Global multi-provider and server model governance", () => {
     });
 
     state.providerRegistry.clear();
-    installModelConfig({ state, piHome: () => dir });
-    installServerCatalog({ state, piHome: () => dir });
+    installModelConfig({ state, ninsorAgentHome: () => dir });
+    installServerCatalog({ state, ninsorAgentHome: () => dir });
 
     const result = await syncServerModelsCatalog();
     expect(result.ok).toBe(true);

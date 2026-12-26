@@ -4,23 +4,23 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useState, type ReactNode } from "react";
-import { save as saveDialog } from "@app/platform/electron-api";
-import { DropdownMenu } from "@app/ui-primitives";
+import { save as saveDialog } from "@app/platform/electronApi";
+import { DropdownMenu } from "@app/primitives";
 import {
   MoreDotsIcon,
   PinFilledIcon,
   ArchiveIcon,
   EditToolIcon,
   FileTextIcon,
-} from "@app/ui-primitives/icons";
-import { useSlotComponents } from "@app/ui-runtime/client";
+} from "@app/primitives/icons";
+import { useSlotComponents } from "@app/runtime/client";
 import { useShortcut } from "../controller/useShortcut";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 import {
   exportTextFile,
-  piSetSessionPinned,
-  piSetSessionArchived,
-} from "@app/ui-contract/pi-client";
+  ninsorAgentSetSessionPinned,
+  ninsorAgentSetSessionArchived,
+} from "@app/contract/ninsorAgentClient";
 import { buildSessionMarkdown, sanitizeFilename } from "@/lib/files/exportMarkdown";
 import { ShortcutHint } from "./ShortcutHint";
 import { TOPBAR_ACTION_SHORTCUTS } from "../controller/topbarShortcuts";
@@ -108,7 +108,7 @@ export function TopbarActions({
     }
     setBusy(true);
     try {
-      await piSetSessionPinned(sessionId, !pinned);
+      await ninsorAgentSetSessionPinned(sessionId, !pinned);
       onToast?.(pinned ? "Session unpinned." : "Session pinned.");
       onSessionsChanged?.({ pinned: !pinned });
     } catch (e) {
@@ -126,7 +126,7 @@ export function TopbarActions({
     }
     setBusy(true);
     try {
-      await piSetSessionArchived(sessionId, true);
+      await ninsorAgentSetSessionArchived(sessionId, true);
       onToast?.("Session archived. You can find it using the sidebar filters.");
       onSessionsChanged?.({ archived: true });
     } catch (e) {

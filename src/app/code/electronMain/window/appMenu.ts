@@ -6,7 +6,7 @@
 import { app, BrowserWindow, Menu, shell, dialog } from "electron";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
-import { APP_BRAND_NAME } from "@app/platform/app-version";
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 import { createZoomController, getZoomController } from "./zoom";
 import { buildDebugReportText, clearIncidentReports } from "../diagnostics/incidentWriter";
 import { clearDiagnosticsLogFile, getFlightRecorderLogsDir } from "../diagnostics/flightRecorder";

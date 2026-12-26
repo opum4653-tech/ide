@@ -6,23 +6,23 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { localize } from "@app/nls";
 import {
-  piListSessions,
-  piListWorkspaces,
+  ninsorAgentListSessions,
+  ninsorAgentListWorkspaces,
   type WorkspaceInfo,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import {
   fetchDiagnosticsReportText,
   getElectronBridgeStatus,
   installRendererDiagnosticWatchdogs,
   listenSafe,
   type DiagnosticsIncidentItem,
-} from "@app/platform/electron-api";
-import { getStoredThemeName, type useTheme } from "@app/ui-theme/client";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/platform/electronApi";
+import { getStoredThemeName, type useTheme } from "@app/theme/client";
+import { useSessionStore } from "@app/state/sessionStore";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { casdoorStatus, type CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorLifecycleEvent } from "@app/auth-casdoor";
+import type { CasdoorLifecycleEvent } from "@app/authCasdoor";
 import type { getRendererPluginRuntime } from "@/lib/runtime/rendererPluginRuntime";
 import type { SettingsSection, ToastOptions } from "./types";
 
@@ -187,8 +187,8 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
       sessionsStore.setState({ independent: [], workspaces: [], workspaceSessions: {}, currentSessionId: null, drafts: {}, expanded: {} });
       setWorkspaces([]);
       try {
-        const listPromise = cwdRef.current.trim() ? piListSessions(cwdRef.current) : Promise.resolve([]);
-        const [independent, ws] = await Promise.all([listPromise, piListWorkspaces()]);
+        const listPromise = cwdRef.current.trim() ? ninsorAgentListSessions(cwdRef.current) : Promise.resolve([]);
+        const [independent, ws] = await Promise.all([listPromise, ninsorAgentListWorkspaces()]);
         if (disposed) return;
         sessionsStore.getState().setIndependent(independent);
         sessionsStore.getState().setWorkspaces(ws);
@@ -265,7 +265,7 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
     void listenSafe<{ reason?: string; path?: string }>("app://workspaces-changed", async (event) => {
       if (disposed) return;
       try {
-        const ws = await piListWorkspaces();
+        const ws = await ninsorAgentListWorkspaces();
         if (disposed) return;
         sessionsStore.getState().setWorkspaces(ws);
         setWorkspaces(ws);
@@ -295,8 +295,8 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
       sessionsStore.setState({ independent: [], workspaces: [], workspaceSessions: {}, currentSessionId: null, drafts: {}, expanded: {} });
       setWorkspaces([]);
       try {
-        const listPromise = cwdRef.current.trim() ? piListSessions(cwdRef.current) : Promise.resolve([]);
-        const [independent, ws] = await Promise.all([listPromise, piListWorkspaces()]);
+        const listPromise = cwdRef.current.trim() ? ninsorAgentListSessions(cwdRef.current) : Promise.resolve([]);
+        const [independent, ws] = await Promise.all([listPromise, ninsorAgentListWorkspaces()]);
         if (disposed) return;
         sessionsStore.getState().setIndependent(independent);
         sessionsStore.getState().setWorkspaces(ws);

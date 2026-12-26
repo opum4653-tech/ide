@@ -9,7 +9,7 @@ declare module "*.css" {
   const css: string;
   export default css;
 }
-declare module "@app/ui-theme/styles" {
+declare module "@app/theme/styles" {
   const css: string;
   export default css;
 }

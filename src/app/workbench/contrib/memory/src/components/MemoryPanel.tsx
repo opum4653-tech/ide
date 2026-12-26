@@ -4,15 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DeleteIcon, EditToolIcon, SearchIcon } from "@app/ui-primitives/icons";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { DeleteIcon, EditToolIcon, SearchIcon } from "@app/primitives/icons";
+import { Select, Skeleton } from "@app/primitives";
 import {
   createMemoryClient,
   type AppMemoryEntry,
   type AppMemoryScope,
-} from "@app/ui-contract/memory-client";
-import { useLocale } from "@app/ui-locale/client";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+} from "@app/contract/memoryClient";
+import { useLocale } from "@app/locale/client";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 export interface MemoryPanelProps {
    

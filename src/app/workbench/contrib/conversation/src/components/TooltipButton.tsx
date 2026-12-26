@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Tooltip } from "@app/ui-primitives";
+import { Tooltip } from "@app/primitives";
 
 export interface TooltipButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title"> {

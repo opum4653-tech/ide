@@ -167,7 +167,7 @@
 .menuShortcut {
   flex: none;
   padding: 1px 4px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 3px;
   background: var(--wb-bg-secondary);
   color: var(--wb-fg-tertiary);

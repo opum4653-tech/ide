@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { LibraryPage } from "./LibraryPage";
 import { LIBRARY_SECTIONS } from "../sections/controller";
 
@@ -14,7 +14,7 @@ export function apply(ctx: UiRuntimeContext): () => void {
         name: "placeholder.library",
         kind: "single",
         scope: "root",
-        registrant: "@app/ui-library",
+        registrant: "@app/library",
       },
       LibraryPage as never,
     ),
@@ -28,7 +28,7 @@ export function apply(ctx: UiRuntimeContext): () => void {
           kind: "list",
           scope: "root",
           id: Section.librarySection.id,
-          registrant: "@app/ui-library",
+          registrant: "@app/library",
         },
         Section as never,
       ),

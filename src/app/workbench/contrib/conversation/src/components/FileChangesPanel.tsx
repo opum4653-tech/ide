@@ -5,14 +5,14 @@
 
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
-import { ModalShell } from "@app/ui-dialogs";
-import { MonacoDiffView } from "@app/ui-workbench";
-import { getEditorDiffData, sessionUndoFile, type EditorDiffData } from "@app/ui-contract/pi-client";
+import { ModalShell } from "@app/dialogs";
+import { MonacoDiffView } from "@app/workbench";
+import { getEditorDiffData, sessionUndoFile, type EditorDiffData } from "@app/contract/ninsorAgentClient";
 import { FileIcon } from "@/lib/files/fileIcons";
-import { codeLanguage } from "@app/platform/files/file-kind";
+import { codeLanguage } from "@app/platform/files/fileKind";
 import { aggregateFileChanges, changeStatus } from "@/lib/files/fileChanges";
-import type { ChatMessage } from "@app/ui-state/session-store";
-import { findDecisionForFile, useFileReviewStore } from "@app/ui-state/file-review-store";
+import type { ChatMessage } from "@app/state/sessionStore";
+import { findDecisionForFile, useFileReviewStore } from "@app/state/fileReviewStore";
 
 interface FileChangesPanelProps {
   messages: ChatMessage[];
@@ -120,7 +120,7 @@ export function FileChangesPanel({ messages, sessionId, cwd }: FileChangesPanelP
                   style={{
                     padding: "2px 6px",
                     borderRadius: "var(--wb-radius-sm)",
-                    border: "1px solid var(--wb-border-default)",
+                    border: "var(--wb-button-border)",
                     background: "var(--wb-bg-tertiary)",
                     color: "var(--wb-text-strong)",
                     fontSize: "var(--wb-font-size-xs)",
@@ -136,7 +136,7 @@ export function FileChangesPanel({ messages, sessionId, cwd }: FileChangesPanelP
                   style={{
                     padding: "2px 6px",
                     borderRadius: "var(--wb-radius-sm)",
-                    border: "1px solid var(--wb-border-default)",
+                    border: "var(--wb-button-border)",
                     background: "transparent",
                     color: reverted ? "var(--wb-text-light)" : "var(--wb-text-strong)",
                     fontSize: "var(--wb-font-size-xs)",

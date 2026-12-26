@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ToolCallView } from "@app/ui-state/session-store";
-import { formatRetryStatusLabel, type AgentPhase } from "@app/agent-rpc/stream/agent-phase";
+import type { ToolCallView } from "@app/state/sessionStore";
+import { formatRetryStatusLabel, type AgentPhase } from "@app/agentRpc/stream/agentPhase";
 import { extractCommandString, isTerminalToolKind } from "../terminalInvocation";
 import { extractTargetFromRawInput, formatToolCardPresentation, formatToolGroupPresentation } from "./card";
 import { basenameShort, classifyToolCategory, truncateLabel } from "./categories";

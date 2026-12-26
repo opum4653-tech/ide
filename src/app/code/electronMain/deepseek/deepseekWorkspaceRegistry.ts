@@ -8,7 +8,7 @@ import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/prom
 import { dirname, join } from "node:path";
 import { AppService, type Context } from "@app/cordis";
 import { agentHome } from "@app/storage";
-import { defaultAgentWorkspaceDir } from "../../../../../packages/agents/main/src/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../platform/agent/node/host/core/hostPaths";
 import type { AgentHostRuntime, WorkspaceAuthorizationSnapshot } from "./deepseekTypes";
 import { SessionQueryError } from "./deepseekQueryHelpers";
 

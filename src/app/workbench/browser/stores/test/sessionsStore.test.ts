@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { beforeEach, describe, expect, it } from "vitest";
-import type { SessionSummary } from "@app/shared-types";
+import type { SessionSummary } from "@app/sharedTypes";
 
 import { useSessionsStore } from "../sessionsStore";
 

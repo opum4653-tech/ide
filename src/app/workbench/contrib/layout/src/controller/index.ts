@@ -6,7 +6,7 @@
 export { AppFrame } from "../client/AppFrame";
 export type { AppFrameProps } from "../client/AppFrame";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
      
     "sidebar": {

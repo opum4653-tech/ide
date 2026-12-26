@@ -6,7 +6,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
-import { readPolicyConfig } from "../host/pi/piResources";
+import { readPolicyConfig } from "../host/ninsorAgent/ninsorAgentResources";
 import {
 	WorkspaceInvalidPathError,
 	WorkspaceMoveInvalidError,
@@ -338,6 +338,7 @@ export function openDialogOptions(value: unknown): Electron.OpenDialogOptions {
 		: optionalStringArray(input.properties, "properties") as Electron.OpenDialogOptions["properties"];
 	const normalizedProperties = new Set(properties);
 	if (input.directory === true) normalizedProperties.add("openDirectory");
+	else normalizedProperties.add("openFile");
 	if (input.multiple === true) normalizedProperties.add("multiSelections");
 	if (input.canCreateDirectories === true) normalizedProperties.add("createDirectory");
 	properties = [...normalizedProperties] as Electron.OpenDialogOptions["properties"];
@@ -363,14 +364,14 @@ export function saveDialogOptions(value: unknown): Electron.SaveDialogOptions {
 }
 
 export function publicPermissionMode(value: unknown, label = "permission mode"): PublicPermissionMode {
-		return enumValue(fromPiPermissionMode(value), label, permissionModes);
+		return enumValue(fromNinsorPermissionMode(value), label, permissionModes);
 }
 
-export function toPiPermissionMode(mode: PublicPermissionMode): PublicPermissionMode {
+export function toNinsorPermissionMode(mode: PublicPermissionMode): PublicPermissionMode {
 		return mode;
 }
 
-export function fromPiPermissionMode(mode: unknown): PublicPermissionMode {
+export function fromNinsorPermissionMode(mode: unknown): PublicPermissionMode {
 		switch (mode) {
 			case "agent":
 			case "plan":

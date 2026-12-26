@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type IpcMainInvokeEvent } from "electron";
-import { createMainLogger } from "@app/logging-main";
+import { createMainLogger } from "@app/loggingMain";
 import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../diagnostics/flightRecorder";
 
 const log = createMainLogger({ name: "ipc-wrap" });

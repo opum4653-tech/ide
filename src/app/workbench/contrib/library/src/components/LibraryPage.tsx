@@ -4,17 +4,19 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { Search } from "lucide-react";
 import { localize } from "@app/nls";
-import { Tabs, TabsList, TabsTrigger } from "@app/ui-primitives";
-import { useSlotComponents } from "@app/ui-runtime/client";
+import { Tabs, TabsList, TabsTrigger } from "@app/primitives";
+import { useSlotComponents } from "@app/runtime/client";
 import {
   CloudToolIcon,
   InspirationIcon,
   LibraryIcon,
   MoreMenuImaKnowledgeIcon,
   MyFilesIconV2,
-} from "@app/ui-primitives/icons";
-import type { IconComponentProps } from "@app/ui-primitives/icons";
+} from "@app/primitives/icons";
+import type { IconComponentProps } from "@app/primitives/icons";
+import { MediaGallery } from "./MediaGallery";
 import styles from "../styles/LibraryPage.module.css";
 import {
   readLibrarySectionMeta,
@@ -24,6 +26,8 @@ import {
 } from "../controller/sectionContract";
 
 type SectionIconComponent = ComponentType<Omit<IconComponentProps, "ref">>;
+
+const MEDIA_TAB_ID = "media";
 
 const SECTION_ICONS: Record<LibrarySectionIconId, SectionIconComponent> = {
   files: MyFilesIconV2,
@@ -61,65 +65,112 @@ export function LibraryPage({
     );
   }, [entries]);
 
-  const [activeId, setActiveId] = useState<string | undefined>(initialSection);
+  const knownSection = (id?: string): string =>
+    id && (id === MEDIA_TAB_ID || sections.some((s) => s.librarySection.id === id)) ? id : MEDIA_TAB_ID;
+
+  const [activeId, setActiveId] = useState<string>(() => knownSection(initialSection));
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (initialSection) setActiveId(initialSection);
+    if (initialSection) setActiveId(knownSection(initialSection));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSection]);
 
-  const ActiveSection =
-    sections.find((s) => s.librarySection.id === activeId) ?? sections[0];
+  const ActiveSection = sections.find((s) => s.librarySection.id === activeId);
 
   return (
     <Tabs
       className={styles.root}
       data-testid="library-page"
-      orientation="vertical"
-      value={ActiveSection?.librarySection.id ?? ""}
+      value={activeId}
       onValueChange={setActiveId}
     >
-      <TabsList className={styles.rail} aria-label={localize("library.page.sectionsAria", "Library sections")}>
-        <span className={styles.railTitle}>{localize("library.page.title", "Library")}</span>
-        {sections.map((Section) => {
-          const meta = Section.librarySection;
-          const isActive = meta.id === ActiveSection?.librarySection.id;
-          return (
-            <TabsTrigger
-              key={meta.id}
-              value={meta.id}
-              className={styles.railItem + (isActive ? " " + styles.railItemActive : "")}
-              data-testid={`library-rail-${meta.id}`}
-              data-active={isActive ? "true" : "false"}
-              title={meta.hint ?? meta.label}
+      <div className={styles.scrollArea}>
+        <div className={styles.container}>
+          <div className={styles.topBar}>
+            <TabsList
+              className={styles.tabs}
+              aria-label={localize("library.page.sectionsAria", "Library sections")}
             >
-              <span className={styles.railIcon} aria-hidden="true">
-                <SectionIcon id={meta.icon} />
-              </span>
-              <span className={styles.railLabel}>{meta.label}</span>
-            </TabsTrigger>
-          );
-        })}
-      </TabsList>
-      <div
-        className={styles.content}
-        role="tabpanel"
-        data-testid="library-content"
-        data-section={ActiveSection?.librarySection.id ?? ""}
-      >
-        {ActiveSection ? (
-          <div className="placeholder-page placeholder-page--panel">
-            <ActiveSection
-              active
-              cwd={cwd}
-              sessionId={sessionId}
-              onToast={onToast}
-              onLaunch={onLaunch}
-              onOpenKnowledge={onOpenKnowledge}
-            />
+              <TabsTrigger
+                value={MEDIA_TAB_ID}
+                className={activeId === MEDIA_TAB_ID ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+                data-testid="library-rail-media"
+                data-active={activeId === MEDIA_TAB_ID ? "true" : "false"}
+              >
+                <span className={styles.tabIcon} aria-hidden="true">
+                  <LibraryIcon size="sm" />
+                </span>
+                <span>{localize("library.page.mediaTab", "Media")}</span>
+              </TabsTrigger>
+              {sections.map((Section) => {
+                const meta = Section.librarySection;
+                const isActive = meta.id === activeId;
+                return (
+                  <TabsTrigger
+                    key={meta.id}
+                    value={meta.id}
+                    className={isActive ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+                    data-testid={`library-rail-${meta.id}`}
+                    data-active={isActive ? "true" : "false"}
+                    title={meta.hint ?? meta.label}
+                  >
+                    <span className={styles.tabIcon} aria-hidden="true">
+                      <SectionIcon id={meta.icon} />
+                    </span>
+                    <span>{meta.label}</span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
           </div>
-        ) : (
-          <p className={styles.empty}>{localize("library.empty", "No library sections available.")}</p>
-        )}
+
+          <div className={styles.heroRow}>
+            <div className={styles.heroText}>
+              <h2 className={styles.heroTitle}>
+                {localize("library.page.title", "Library")}
+              </h2>
+              <p className={styles.heroSubtitle}>
+                {localize(
+                  "library.page.subtitle",
+                  "Browse media, files, and knowledge saved across your workspace",
+                )}
+              </p>
+            </div>
+            <div className={styles.searchBox}>
+              <Search size={15} className={styles.searchIcon} aria-hidden="true" />
+              <input
+                type="text"
+                className={styles.searchInput}
+                placeholder={localize("library.page.searchPlaceholder", "Search")}
+                aria-label={localize("library.page.searchAria", "Search library")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                data-testid="library-search"
+              />
+            </div>
+          </div>
+
+          <div
+            className={styles.content}
+            role="tabpanel"
+            data-testid="library-content"
+            data-section={activeId}
+          >
+            {ActiveSection ? (
+              <ActiveSection
+                active
+                cwd={cwd}
+                sessionId={sessionId}
+                onToast={onToast}
+                onLaunch={onLaunch}
+                onOpenKnowledge={onOpenKnowledge}
+              />
+            ) : (
+              <MediaGallery query={query} onToast={onToast} />
+            )}
+          </div>
+        </div>
       </div>
     </Tabs>
   );

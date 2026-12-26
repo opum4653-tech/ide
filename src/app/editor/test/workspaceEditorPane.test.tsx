@@ -12,13 +12,13 @@ afterEach(() => {
   cleanup();
 });
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   invoke: vi.fn(async () => ""),
   save: vi.fn(),
   listenSafe: vi.fn(async () => () => {}),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   brainArtifactDisplayTitle: (p: string, t?: string) => t || p.split(/[\\/]/).pop() || p,
   getEditorDiffData: vi.fn(),
   getGitFileDiffContent: vi.fn(),
@@ -26,8 +26,8 @@ vi.mock("@app/ui-contract/pi-client", () => ({
   classifyBrainDocument: () => "artifact",
   readBrainArtifact: vi.fn(),
   saveBrainArtifact: vi.fn(),
-  piApprovePlan: vi.fn(),
-  piRevisePlan: vi.fn(),
+  ninsorAgentApprovePlan: vi.fn(),
+  ninsorAgentRevisePlan: vi.fn(),
   requestEditorInlineCompletion: vi.fn(async () => null),
   runEditorInlineEdit: vi.fn(async () => ({ originalContent: "", modifiedContent: "" })),
   setEditorTelemetry: vi.fn(async () => {}),
@@ -38,7 +38,7 @@ vi.mock("@app/ui-contract/pi-client", () => ({
   }),
 }));
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   MonacoCodePreview: ({ language, value }: { language?: string; value: string }) => (
     <div data-testid="monaco-code-preview-stub" data-language={language}>
       {value}
@@ -47,7 +47,7 @@ vi.mock("@app/ui-workbench", () => ({
   MonacoDiffView: () => <div data-testid="monaco-diff-stub" />,
 }));
 
-vi.mock("@app/ui-markdown", () => ({
+vi.mock("@app/markdown", () => ({
   Markdown: ({
     children,
     documentMode,

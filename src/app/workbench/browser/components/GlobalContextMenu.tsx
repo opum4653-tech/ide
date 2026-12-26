@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as RadixDropdownMenu from "@radix-ui/react-dropdown-menu";
-import { invoke } from "@app/platform/electron-api";
+import { invoke } from "@app/platform/electronApi";
 
 type CapturedTarget =
   | {

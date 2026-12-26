@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { localize } from "@app/nls";
-import { Modal, Skeleton } from "@app/ui-primitives";
+import { Modal, Skeleton } from "@app/primitives";
 import {
   AssistantIcon,
   AddCircleIcon,
@@ -23,15 +23,15 @@ import {
   ChatBubbleIcon,
   ChevronLeftIcon,
   MoreDotsIcon,
-} from "@app/ui-primitives/icons";
+} from "@app/primitives/icons";
 import {
   agentsDelete,
   agentsList,
   agentsSave,
   agentsTemplate,
-} from "@app/ui-contract/pi-client";
-import type { AgentEntry } from "@app/shared-types";
-import { confirm } from "@app/platform/electron-api";
+} from "@app/contract/ninsorAgentClient";
+import type { AgentEntry } from "@app/sharedTypes";
+import { confirm } from "@app/platform/electronApi";
 
 const AVATAR_PRESETS: { bg: string }[] = [
   { bg: "#FF6B9D" },
@@ -675,7 +675,7 @@ function ColleagueAvatar({
   const initial = (name || "?").charAt(0).toUpperCase();
   const presetIndex = (index ?? 0) - 1;
   const preset = presetIndex >= 0 && presetIndex < AVATAR_PRESETS.length ? AVATAR_PRESETS[presetIndex] : null;
-  const bg = overrideColor ?? preset?.bg ?? "#888";
+  const bg = overrideColor ?? preset?.bg ?? "var(--wb-bg-tertiary)";
   return (
     <div className="colleague-avatar" style={{ width: size, height: size }}>
       <div

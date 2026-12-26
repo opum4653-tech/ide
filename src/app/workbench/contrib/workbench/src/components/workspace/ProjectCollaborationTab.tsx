@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
 import { assistantFacade, type CollaborationSnapshot } from "@/lib/agent/assistantFacade";
 import { selectProjectCollaboration } from "@/lib/collaboration/collaborationProjection";
-import { useProjectsStore } from "@app/ui-state/projects-store";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { useProjectsStore } from "@app/state/projectsStore";
+import { Select, Skeleton } from "@app/primitives";
 
 type CollaborationMode = "personal" | "organization" | "network";
 

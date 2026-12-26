@@ -3,9 +3,9 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import * as piResources from "../../pi/piResources";
+import * as ninsorAgentResources from "../../ninsorAgent/ninsorAgentResources";
 import { discoverHookConfigs } from "../../core/agentHooks";
-import { type AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
 
 let state: AgentHostState | null = null;
 let isPathWithinImpl: (root: string, candidate: string) => boolean = () => false;
@@ -38,65 +38,65 @@ export interface ProfileResourcePaths {
   themes: readonly string[];
 }
 
-export function setProfilePiResourcePaths(paths: ProfileResourcePaths): void {
+export function setProfileNinsorResourcePaths(paths: ProfileResourcePaths): void {
   if (!state) throw new Error("profile/resource-paths: not installed");
-  state.profilePiResourcePaths.extensions.splice(0, state.profilePiResourcePaths.extensions.length, ...paths.extensions);
-  state.profilePiResourcePaths.skills.splice(0, state.profilePiResourcePaths.skills.length, ...paths.skills);
-  state.profilePiResourcePaths.prompts.splice(0, state.profilePiResourcePaths.prompts.length, ...paths.prompts);
-  state.profilePiResourcePaths.themes.splice(0, state.profilePiResourcePaths.themes.length, ...paths.themes);
-  syncPiNativeResourcePaths();
+  state.profileNinsorResourcePaths.extensions.splice(0, state.profileNinsorResourcePaths.extensions.length, ...paths.extensions);
+  state.profileNinsorResourcePaths.skills.splice(0, state.profileNinsorResourcePaths.skills.length, ...paths.skills);
+  state.profileNinsorResourcePaths.prompts.splice(0, state.profileNinsorResourcePaths.prompts.length, ...paths.prompts);
+  state.profileNinsorResourcePaths.themes.splice(0, state.profileNinsorResourcePaths.themes.length, ...paths.themes);
+  syncNinsorNativeResourcePaths();
 }
 
-export async function refreshMarketplacePiResourcePaths(): Promise<void> {
+export async function refreshMarketplaceNinsorResourcePaths(): Promise<void> {
   if (!state) throw new Error("profile/resource-paths: not installed");
-  const resources = await piResources.listPiPluginResourcePaths(state.cwd);
-  const agentFiles = await piResources.listPiPluginAgentFiles(state.cwd);
+  const resources = await ninsorAgentResources.listNinsorPluginResourcePaths(state.cwd);
+  const agentFiles = await ninsorAgentResources.listNinsorPluginAgentFiles(state.cwd);
   const next = {
     extensions: resources.flatMap((entry) => entry.extensions),
     skills: resources.flatMap((entry) => entry.skills),
     prompts: resources.flatMap((entry) => entry.prompts),
     themes: resources.flatMap((entry) => entry.themes),
   };
-  state.piMarketplaceResourcePaths.extensions.splice(0, state.piMarketplaceResourcePaths.extensions.length, ...new Set(next.extensions));
-  state.piMarketplaceResourcePaths.skills.splice(0, state.piMarketplaceResourcePaths.skills.length, ...new Set(next.skills));
-  state.piMarketplaceResourcePaths.prompts.splice(0, state.piMarketplaceResourcePaths.prompts.length, ...new Set(next.prompts));
-  state.piMarketplaceResourcePaths.themes.splice(0, state.piMarketplaceResourcePaths.themes.length, ...new Set(next.themes));
-  state.piMarketplaceAgentFiles.splice(0, state.piMarketplaceAgentFiles.length, ...agentFiles.map(({ path, content }) => ({ path, content })));
-  syncPiNativeResourcePaths();
-  await refreshPiHookConfigs();
+  state.ninsorAgentMarketplaceResourcePaths.extensions.splice(0, state.ninsorAgentMarketplaceResourcePaths.extensions.length, ...new Set(next.extensions));
+  state.ninsorAgentMarketplaceResourcePaths.skills.splice(0, state.ninsorAgentMarketplaceResourcePaths.skills.length, ...new Set(next.skills));
+  state.ninsorAgentMarketplaceResourcePaths.prompts.splice(0, state.ninsorAgentMarketplaceResourcePaths.prompts.length, ...new Set(next.prompts));
+  state.ninsorAgentMarketplaceResourcePaths.themes.splice(0, state.ninsorAgentMarketplaceResourcePaths.themes.length, ...new Set(next.themes));
+  state.ninsorAgentMarketplaceAgentFiles.splice(0, state.ninsorAgentMarketplaceAgentFiles.length, ...agentFiles.map(({ path, content }) => ({ path, content })));
+  syncNinsorNativeResourcePaths();
+  await refreshNinsorHookConfigs();
 }
 
-export async function refreshPiHookConfigs(): Promise<void> {
+export async function refreshNinsorHookConfigs(): Promise<void> {
   if (!state) throw new Error("profile/resource-paths: not installed");
-  const resources = await piResources.listPiPluginResourcePaths(state.cwd);
+  const resources = await ninsorAgentResources.listNinsorPluginResourcePaths(state.cwd);
   const configs = await discoverHookConfigs([
-    ...state.profilePiPackagePaths,
+    ...state.profileNinsorPackagePaths,
     ...resources.map((entry) => entry.plugin.root),
   ]);
   state.hookConfigs.splice(0, state.hookConfigs.length, ...configs);
 }
 
-function syncPiNativeResourcePaths(): void {
+function syncNinsorNativeResourcePaths(): void {
   if (!state) return;
   const merge = (profilePaths: readonly string[], marketplacePaths: readonly string[]) => [...new Set([...profilePaths, ...marketplacePaths])];
-  const profilePackageRoots = state.profilePiPackagePaths;
+  const profilePackageRoots = state.profileNinsorPackagePaths;
   const omitAutoDiscovered = (resourcePaths: readonly string[]) => resourcePaths.filter((path) =>
     !profilePackageRoots.some((packageRoot) => isPathWithinImpl(packageRoot, path)));
-  state.piNativeResourcePaths.skills.splice(0, state.piNativeResourcePaths.skills.length, ...merge(state.profilePiResourcePaths.skills, state.piMarketplaceResourcePaths.skills));
-  state.piNativeResourcePaths.prompts.splice(0, state.piNativeResourcePaths.prompts.length, ...merge(omitAutoDiscovered(state.profilePiResourcePaths.prompts), state.piMarketplaceResourcePaths.prompts));
-  state.piNativeResourcePaths.themes.splice(0, state.piNativeResourcePaths.themes.length, ...merge(omitAutoDiscovered(state.profilePiResourcePaths.themes), state.piMarketplaceResourcePaths.themes));
+  state.ninsorAgentNativeResourcePaths.skills.splice(0, state.ninsorAgentNativeResourcePaths.skills.length, ...merge(state.profileNinsorResourcePaths.skills, state.ninsorAgentMarketplaceResourcePaths.skills));
+  state.ninsorAgentNativeResourcePaths.prompts.splice(0, state.ninsorAgentNativeResourcePaths.prompts.length, ...merge(omitAutoDiscovered(state.profileNinsorResourcePaths.prompts), state.ninsorAgentMarketplaceResourcePaths.prompts));
+  state.ninsorAgentNativeResourcePaths.themes.splice(0, state.ninsorAgentNativeResourcePaths.themes.length, ...merge(omitAutoDiscovered(state.profileNinsorResourcePaths.themes), state.ninsorAgentMarketplaceResourcePaths.themes));
 }
 
-export function nativePiResourcePaths(): {
+export function nativeNinsorResourcePaths(): {
   additionalSkillPaths: string[];
   additionalPromptTemplatePaths: string[];
   additionalThemePaths: string[];
 } {
   if (!state) throw new Error("profile/resource-paths: not installed");
   return {
-    additionalSkillPaths: state.piNativeResourcePaths.skills,
-    additionalPromptTemplatePaths: state.piNativeResourcePaths.prompts,
-    additionalThemePaths: state.piNativeResourcePaths.themes,
+    additionalSkillPaths: state.ninsorAgentNativeResourcePaths.skills,
+    additionalPromptTemplatePaths: state.ninsorAgentNativeResourcePaths.prompts,
+    additionalThemePaths: state.ninsorAgentNativeResourcePaths.themes,
   };
 }
 

@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
-import { ChevronRightIcon } from "@app/ui-primitives/icons";
+import { ChevronRightIcon } from "@app/primitives/icons";
 import { cx } from "../../controller/cx";
 import styles from "../../styles/ArtifactBreadcrumb.module.css";
 

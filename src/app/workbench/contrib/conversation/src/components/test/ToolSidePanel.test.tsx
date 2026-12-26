@@ -6,7 +6,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ToolCallView } from "@app/ui-state/session-store";
+import type { ToolCallView } from "@app/state/sessionStore";
 import { ToolSidePanel } from "../ToolSidePanel";
 import { resolvePanelLayout, resolvePanelMode } from "../../controller/toolSidePanelLayout";
 
@@ -15,7 +15,7 @@ vi.mock("../conversationSlots", () => ({
   ConversationMarkdown: ({ text }: { text: string }) => <div>{text}</div>,
 }));
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   ViewSelector: () => null,
   defaultViews: () => [{ id: "artifacts", label: "Artifacts" }],
   ArtifactTabsBar: () => null,

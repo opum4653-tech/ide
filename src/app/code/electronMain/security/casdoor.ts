@@ -6,7 +6,7 @@
 import { app, type BrowserWindow } from "electron";
 import { casdoorAuth } from "../casdoor/casdoorAuth";
 import { workbenchScopeKey } from "./workbenchScope";
-import type { CasdoorLifecycleEvent, CasdoorLifecycleKind } from "@app/auth-casdoor";
+import type { CasdoorLifecycleEvent, CasdoorLifecycleKind } from "@app/authCasdoor";
 
 export interface CasdoorSecurityDeps {
   getMainWindow: () => BrowserWindow | null;

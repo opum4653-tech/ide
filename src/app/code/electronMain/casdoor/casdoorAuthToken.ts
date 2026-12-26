@@ -18,7 +18,7 @@ import {
   type CasdoorIdentity,
   type CasdoorLoginCapabilities,
   type TokenResponse,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 import {
   NETWORK_TIMEOUT_MS,
   parseHttpUrl,

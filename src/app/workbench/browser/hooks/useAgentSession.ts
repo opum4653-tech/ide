@@ -10,21 +10,21 @@ import {
   type MutableRefObject,
 } from "react";
 import { LRUCache } from "lru-cache";
-import type { SessionUpdate } from "@app/shared-types";
+import type { SessionUpdate } from "@app/sharedTypes";
 import {
-  subscribePiEvents,
-  piCancel,
+  subscribeNinsorEvents,
+  ninsorAgentCancel,
   type SurfaceEventLogReplayResponse,
-} from "@app/ui-contract/pi-client";
-import { isElectronBridgeUnavailable, recordRendererDiagnostic } from "@app/platform/electron-api";
-import { useSessionStore } from "@app/ui-state/session-store";
-import { usePermissionStore } from "@app/ui-state/permission-store";
-import { useQuestionStore } from "@app/ui-state/question-store";
+} from "@app/contract/ninsorAgentClient";
+import { isElectronBridgeUnavailable, recordRendererDiagnostic } from "@app/platform/electronApi";
+import { useSessionStore } from "@app/state/sessionStore";
+import { usePermissionStore } from "@app/state/permissionStore";
+import { useQuestionStore } from "@app/state/questionStore";
 import { createUpdateCoalescer, type UpdateCoalescer } from "@/lib/stream/updateCoalescer";
-import { createRendererLogger } from "@app/logging-renderer";
+import { createRendererLogger } from "@app/loggingRenderer";
 import { useAgentReplay } from "./useAgentReplay";
 import { acceptTextShape, applyStreamBatch } from "./agentStreamCoalescer";
-import { buildPiEventHandlers } from "./agentEventHandlers";
+import { buildNinsorEventHandlers } from "./agentEventHandlers";
 
 export { acceptTextShape };
 
@@ -103,16 +103,16 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
 
   const {
     activeSessionId,
-    piUnlistenRef,
-    piReplayRef,
+    ninsorAgentUnlistenRef,
+    ninsorAgentReplayRef,
     replayEvents,
     advanceSince,
     reconnect,
     truncations,
     dismissTruncation,
     restoreTruncation,
-    gateLivePiEvent,
-    replayMissedPiEvents,
+    gateLiveNinsorEvent,
+    replayMissedNinsorEvents,
   } = useAgentReplay(appLogger);
 
   const setToastRef = useRef(setToast);
@@ -143,8 +143,8 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     }
   }, [activeSessionId, clearStreamingWatchdog]);
 
-  const buildHandlersRef = useRef<() => Parameters<typeof subscribePiEvents>[0]>(() =>
-    buildPiEventHandlers({
+  const buildHandlersRef = useRef<() => Parameters<typeof subscribeNinsorEvents>[0]>(() =>
+    buildNinsorEventHandlers({
       streamDebug: STREAM_DEBUG,
       appLogger,
       updateCoalescerRef,
@@ -173,15 +173,15 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
     try {
       const handlers = buildHandlersRef.current();
       if (!handlers) return false;
-      const unlisten = await subscribePiEvents(handlers, { eventGate: gateLivePiEvent });
+      const unlisten = await subscribeNinsorEvents(handlers, { eventGate: gateLiveNinsorEvent });
       if (isCancelled?.()) {
         try { unlisten(); } catch {}
         return false;
       }
-      piUnlistenRef.current?.();
-      piUnlistenRef.current = () => {
+      ninsorAgentUnlistenRef.current?.();
+      ninsorAgentUnlistenRef.current = () => {
         try { unlisten(); } catch {}
-        piUnlistenRef.current = null;
+        ninsorAgentUnlistenRef.current = null;
       };
       return true;
     } catch (err) {
@@ -195,7 +195,7 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
       }
       throw err;
     }
-  }, [notifyBridgeUnavailable, gateLivePiEvent, piUnlistenRef]);
+  }, [notifyBridgeUnavailable, gateLiveNinsorEvent, ninsorAgentUnlistenRef]);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,13 +222,13 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
         const sid = store.sessionId;
         if (sid && !sid.startsWith("__pending_")) {
           try {
-            void piCancel(sid);
+            void ninsorAgentCancel(sid);
           } catch {}
         }
       }
       clearStreamingWatchdog();
-      try { piUnlistenRef.current?.(); } catch {}
-      piUnlistenRef.current = null;
+      try { ninsorAgentUnlistenRef.current?.(); } catch {}
+      ninsorAgentUnlistenRef.current = null;
       updateCoalescerRef.current?.dispose();
       updateCoalescerRef.current = null;
     };
@@ -236,26 +236,26 @@ export function useAgentSession(options: UseAgentSessionOptions): UseAgentSessio
   }, []);
 
   const resubscribe = useCallback(async (): Promise<void> => {
-    try { piUnlistenRef.current?.(); } catch {}
-    piUnlistenRef.current = null;
-    piReplayRef.current.begin();
+    try { ninsorAgentUnlistenRef.current?.(); } catch {}
+    ninsorAgentUnlistenRef.current = null;
+    ninsorAgentReplayRef.current.begin();
     try {
       const handlers = buildHandlersRef.current();
       if (!handlers) {
-        piReplayRef.current.fail();
+        ninsorAgentReplayRef.current.fail();
         return;
       }
-      const unlisten = await subscribePiEvents(handlers, { eventGate: gateLivePiEvent });
-      piUnlistenRef.current = () => {
+      const unlisten = await subscribeNinsorEvents(handlers, { eventGate: gateLiveNinsorEvent });
+      ninsorAgentUnlistenRef.current = () => {
         try { unlisten(); } catch {}
-        piUnlistenRef.current = null;
+        ninsorAgentUnlistenRef.current = null;
       };
-      await replayMissedPiEvents(handlers);
+      await replayMissedNinsorEvents(handlers);
     } catch (e) {
-      piReplayRef.current.fail();
+      ninsorAgentReplayRef.current.fail();
       appLogger.warn("pi.resubscribe.failed", { msg: "pi.resubscribe.failed", err: String(e) });
     }
-  }, [gateLivePiEvent, piReplayRef, piUnlistenRef, replayMissedPiEvents]);
+  }, [gateLiveNinsorEvent, ninsorAgentReplayRef, ninsorAgentUnlistenRef, replayMissedNinsorEvents]);
 
   void cwdRef;
 

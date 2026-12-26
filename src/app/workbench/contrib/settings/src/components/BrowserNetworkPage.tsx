@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import { Button, Modal, Select, Switch } from "@app/ui-primitives";
+import { Button, Modal, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -16,8 +16,8 @@ import {
   type HttpCompatibilityMode,
   type NetworkDiagnosticsReport,
   type RequiredDomainEntry,
-} from "@app/ui-contract/pi-client";
-import { setToast } from "@app/ui-state/toast-store";
+} from "@app/contract/ninsorAgentClient";
+import { setToast } from "@app/state/toastStore";
 
 export function BrowserNetworkPage() {
   const config = useAgentRuntimeConfig();

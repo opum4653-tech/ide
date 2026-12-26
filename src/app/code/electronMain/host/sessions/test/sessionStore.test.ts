@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createDefaultAgentHostState } from "../../../../../../../packages/agents/main/src/core/defaultState";
+import { createDefaultAgentHostState } from "../../../../../platform/agent/node/host/core/defaultState";
 import { deleteSession, installSessionStore, loadSession } from "../sessionStore";
 
 describe("hostModules sessionStore loadSession", () => {
@@ -51,7 +51,7 @@ describe("hostModules sessionStore loadSession", () => {
 
     installSessionStore({
       state,
-      piSessionDir: (cwd) => cwd,
+      ninsorAgentSessionDir: (cwd) => cwd,
       emitPluginEvent: vi.fn(),
       emitRendererEvent,
       enqueueLifecycle: async (op) => op(),
@@ -59,11 +59,11 @@ describe("hostModules sessionStore loadSession", () => {
       rebindSession,
       dispose: async () => undefined,
       lifecycleAppendQueues: new Map(),
-      listAllPiSessions: async () => [
+      listAllNinsorSessions: async () => [
         { id: "sess-hist", path: "/tmp/sess-hist.jsonl", cwd: "/repo/a" },
       ],
       persistedSessionPath: async () => "/tmp/sess-hist.jsonl",
-      piRuntimeCoordinator: { reload: async () => undefined },
+      ninsorAgentRuntimeCoordinator: { reload: async () => undefined },
     });
 
     await loadSession("sess-hist", "/repo/a");
@@ -74,7 +74,7 @@ describe("hostModules sessionStore loadSession", () => {
     expect(emitRendererEvent).not.toHaveBeenCalled();
   });
 
-  it("deleteSession unlinks persisted file across listAllPiSessions and detaches from workspaceRegistry", async () => {
+  it("deleteSession unlinks persisted file across listAllNinsorSessions and detaches from workspaceRegistry", async () => {
     const dir = mkdtempSync(join(tmpdir(), "app-del-test-"));
     const sessionFile = join(dir, "sess-del.jsonl");
     writeFileSync(sessionFile, '{"type":"session","id":"sess-del"}\n', "utf8");
@@ -94,7 +94,7 @@ describe("hostModules sessionStore loadSession", () => {
 
     installSessionStore({
       state,
-      piSessionDir: () => dir,
+      ninsorAgentSessionDir: () => dir,
       emitPluginEvent: vi.fn(),
       emitRendererEvent: vi.fn(),
       enqueueLifecycle: async (op) => op(),
@@ -102,11 +102,11 @@ describe("hostModules sessionStore loadSession", () => {
       rebindSession: async () => undefined,
       dispose: async () => undefined,
       lifecycleAppendQueues: new Map(),
-      listAllPiSessions: async () => [
+      listAllNinsorSessions: async () => [
         { id: "sess-del", path: sessionFile, cwd: "/other/cwd" },
       ],
       persistedSessionPath: async () => sessionFile,
-      piRuntimeCoordinator: { reload: async () => undefined },
+      ninsorAgentRuntimeCoordinator: { reload: async () => undefined },
     });
 
     const result = await deleteSession("sess-del", "");

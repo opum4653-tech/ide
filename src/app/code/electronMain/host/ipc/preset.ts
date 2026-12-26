@@ -5,7 +5,7 @@
 
 import { ipcMain } from "electron";
 
-import { writeAgentPresetDefault } from "../pi/piResources";
+import { writeAgentPresetDefault } from "../ninsorAgent/ninsorAgentResources";
 import {
   absolutePath,
   recordValue,

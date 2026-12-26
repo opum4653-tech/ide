@@ -7,12 +7,12 @@ import { lazy, useCallback, useMemo, useState, type ComponentType } from "react"
 import { localize } from "@app/nls";
 
 import { auditRecord } from "@/lib/audit/auditClient";
-import { APP_VERSION } from "@app/platform/app-version";
+import { APP_VERSION } from "@app/platform/appVersion";
 
 import { useSlotComponent } from "./slotBridge";
 
 const FeedbackPopup = lazy(() =>
-  import("@app/ui-onboarding").then((m) => ({ default: m.FeedbackPopup })),
+  import("@app/onboarding").then((m) => ({ default: m.FeedbackPopup })),
 );
 
 export interface FeedbackGateProps {

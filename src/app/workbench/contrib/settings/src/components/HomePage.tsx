@@ -5,10 +5,10 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight, FolderGit2, Layers, Sparkles, Terminal } from "lucide-react";
-import { Composer } from "@app/ui-conversation";
-import { RendererSlotView, type ModelOption, type ThinkingLevel } from "@app/ui-workbench";
-import type { AgentEntry } from "@app/shared-types";
-import type { HomeModeId } from "@app/ui-shared";
+import { Composer, type SendContentPart } from "@app/conversation";
+import { RendererSlotView, type ModelOption, type ThinkingLevel } from "@app/workbench";
+import type { AgentEntry } from "@app/sharedTypes";
+import type { HomeModeId } from "@app/shared";
 import logoMarkUrl from "@/assets/appLogo.svg";
 import { product } from "@app/product";
 import {
@@ -18,13 +18,15 @@ import {
   onThinkingLevelUpdate,
   permissionModeSet,
   type WorkspaceInfo,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import { useRendererSlot } from "@/lib/runtime/rendererPluginRuntime";
 import { useHomePageController } from "../controller/homeController";
 import { HandoffModal } from "./HandoffModal";
 
 export function HomePage({
   onSend,
+  onSendContent,
+  onToast,
   streaming,
   apiReady,
   onOpenSettings,
@@ -43,6 +45,8 @@ export function HomePage({
   draftKey: draftKeyProp,
 }: {
   onSend: (text: string) => void;
+  onSendContent?: (content: SendContentPart[]) => void | Promise<void>;
+  onToast?: (msg: string) => void;
   streaming: boolean;
   apiReady: boolean;
   onOpenSettings: () => void;
@@ -81,6 +85,14 @@ export function HomePage({
       void permissionModeSet("agent").catch(() => undefined);
     }
     onSend(text);
+  };
+  const handleHomeSendContent = (content: SendContentPart[]) => {
+    if (interactionMode === "task") {
+      void permissionModeSet("agent").catch(() => undefined);
+    }
+    if (onSendContent) return onSendContent(content);
+    const textPart = content.find((part) => part.type === "text");
+    onSend(textPart?.text ?? "");
   };
   void fillComposer;
 
@@ -173,6 +185,8 @@ export function HomePage({
           <Composer
             streaming={streaming}
             onSend={handleHomeSend}
+            onSendContent={handleHomeSendContent}
+            onToast={onToast}
             onCancel={() => {}}
             apiReady={apiReady}
             onOpenSettings={onOpenSettings}

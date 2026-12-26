@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Button } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
+import { Button } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
 
 interface StatusLineStateResponse {
   config?: { command?: string; padding?: number; refreshInterval?: number };

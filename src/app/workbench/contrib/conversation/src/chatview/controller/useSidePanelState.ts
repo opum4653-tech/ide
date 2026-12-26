@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState, type MutableRefObject } from "react";
-import type { ChatMessage, ToolCallView } from "@app/ui-state/session-store";
-import { useCanvasStore } from "@app/ui-state/canvas-store";
+import type { ChatMessage, ToolCallView } from "@app/state/sessionStore";
+import { useCanvasStore } from "@app/state/canvasStore";
 import { findToolCall, type SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import type { ToolSidePanelMode } from "../../components/ToolSidePanel";
 

@@ -5,10 +5,22 @@ description: Use when implementing or redesigning NinIDE’s React/TypeScript de
 
 # NinIDE desktop UI workflow
 
-## 1. Discover before editing
+## 1. Discover and review theme/card standards before editing
 
-- Read the root `AGENTS.md`, this handbook, the applicable user preferences,
-  and `src/ninide/workbench/contrib/AGENTS.md` for UI package work.
+- Read the root `AGENTS.md`, `.agents/AGENTS.md`, the applicable user
+  preferences, and `src/app/workbench/contrib/AGENTS.md` for UI package work.
+- **Mandatory Style & Card System Review:** Before creating or modifying any
+  component, card, modal, or stylesheet, read
+  `src/app/workbench/browser/styles/globals.css`, `tokens.css`, `modals.css`,
+  `dropdown.css`, `settings.css`, and `messages.css` so new work matches:
+  - Day Mode & Dark Mode adaptive tokens (`--wb-bg-*`, `--wb-card-bg`,
+    `--wb-card-hover-bg`, `--wb-text-*`, never hardcoded single-theme blacks/whites).
+  - Borderless cards & buttons (`--wb-card-border`, `--wb-button-border`) and
+    single-source HiDPI hairline dividers (`--wb-divider*`).
+  - Frameless titlebar clearance (`top: var(--ob-titlebar-height, 32px)`) for
+    fullscreen overlays, lightboxes, and top toolbars so `- □ ×` never covers
+    interactive controls.
+  - Zero `!important` dialog/card overrides across feature CSS files.
 - Trace the actual route, sidebar/header composition, page component, styles,
   theme tokens, localization, and neighboring tests. Do not infer the owning
   component from a screenshot alone.

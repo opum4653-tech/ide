@@ -19,7 +19,7 @@ import {
   type AgentBridgeTransport,
   type AgentInitResult,
   type AgentSessionResult,
-} from "@app/platform-agent/common";
+} from "@app/platformAgent/common";
 
 export function createAgentBridge(transport: AgentBridgeTransport): AgentBridgeApi {
   const { invoke, listen } = transport;
@@ -54,7 +54,7 @@ export function createAgentBridge(transport: AgentBridgeTransport): AgentBridgeA
     pluginSnapshot: () => invoke("agent:plugin-snapshot"),
     pluginReadiness: () => invoke("agent:plugin-readiness"),
     deepSeekCordisSnapshot: () => invoke("agent:deepseek-cordis-snapshot"),
-    deepSeekPiDescribe: () => invoke("agent:deepseek-pi-describe"),
+    deepSeekNinsorDescribe: () => invoke("agent:deepseek-pi-describe"),
     listPresets: (cwd) => invoke("agent:presets-list", parseOptionalString(cwd, "cwd")),
     currentPreset: () => invoke("agent:preset-current"),
     selectPreset: (id) => invoke("agent:preset-select", { id: parseRequiredString(id, "id") }),
@@ -80,7 +80,7 @@ export function createAgentBridge(transport: AgentBridgeTransport): AgentBridgeA
     profilePackages: () => invoke("agent:profile-packages"),
     installProfilePackage: (source) =>
       invoke("agent:profile-install", { source: parseRequiredString(source, "source") }),
-    installDefaultPiPackages: (options) => {
+    installDefaultNinsorPackages: (options) => {
       const force = parseOptionalBoolean(options?.force, "force");
       return invoke("agent:profile-install-default-pi", force === undefined ? {} : { force });
     },
@@ -136,6 +136,6 @@ export function createAgentBridge(transport: AgentBridgeTransport): AgentBridgeA
     onEvent: (handler) => listen("pi://event", handler),
     onAgentEvent: (handler) => listen("app://agent-event", handler),
     onPluginEvent: (handler) => listen("app://plugin-event", handler),
-    onPiTelemetryEvent: (handler) => listen("pi://telemetry", handler),
+    onNinsorTelemetryEvent: (handler) => listen("pi://telemetry", handler),
   } satisfies AgentBridgeApi;
 }

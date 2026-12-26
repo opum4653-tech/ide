@@ -28,12 +28,12 @@ import {
   useChatViewGlobalShortcuts,
   useChatViewShortcuts,
 } from "../chatview/controller/useChatViewShortcuts";
-import { useSessionStore, type ChatMessage } from "@app/ui-state/session-store";
-import { Skeleton, Spinner } from "@app/ui-primitives";
+import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
+import { Skeleton, Spinner } from "@app/primitives";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
-import { useAgentRuntimeConfig, type WorkspaceInfo } from "@app/ui-contract/pi-client";
+import { useAgentRuntimeConfig, type WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 import { playStatusChime } from "../composer/controller/chimes";
-import { useT } from "@app/ui-locale/client";
+import { useT } from "@app/locale/client";
 import type { ComposerProps } from "./Composer";
 import { PlanPanel } from "../parts/PlanPanel";
 import { SessionTasksPanel } from "../parts/SessionTasksPanel";
@@ -42,8 +42,8 @@ import { TerminalPanel } from "../chatview/components/TerminalPanel";
 import { useChatShortcuts } from "../chatview/controller/useChatShortcuts";
 import { ToolSidePanel } from "./ToolSidePanel";
 import { FindBar } from "./FindBar";
-import { useSlotComponents } from "@app/ui-runtime/client";
-import { SubagentPanel } from "@app/ui-collaboration";
+import { useSlotComponents } from "@app/runtime/client";
+import { SubagentPanel } from "@app/collaboration";
 import {
   VirtualizedMessageList,
   shouldUseVirtualList,
@@ -51,11 +51,11 @@ import {
 } from "./VirtualizedMessageList";
 import { LoadingRow } from "./LoadingRow";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
-import { useSubagentStore } from "@app/ui-state/subagent-store";
-import { useQuestionStore } from "@app/ui-state/question-store";
-import { usePermissionStore } from "@app/ui-state/permission-store";
-import type { ModelOption } from "@app/ui-workbench";
-import type { AgentEntry } from "@app/shared-types";
+import { useSubagentStore } from "@app/state/subagentStore";
+import { useQuestionStore } from "@app/state/questionStore";
+import { usePermissionStore } from "@app/state/permissionStore";
+import type { ModelOption } from "@app/workbench";
+import type { AgentEntry } from "@app/sharedTypes";
 
 export { messagesEqual };
 

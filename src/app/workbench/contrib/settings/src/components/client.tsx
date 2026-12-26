@@ -3,32 +3,32 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
-import { LanguagePicker } from "@app/ui-locale/client";
-import { ThemePicker } from "@app/ui-theme/client";
+import type { UiRuntimeContext } from "@app/slots";
+import { LanguagePicker } from "@app/locale/client";
+import { ThemePicker } from "@app/theme/client";
 import { HomePage } from "./HomePage";
 import { SettingsPanel } from "./SettingsPanel";
 import { EXTENSION_POLICY_SECTIONS } from "../policy/controller/sections";
 
 export function apply(ctx: UiRuntimeContext): () => void {
   const disposeHome = ctx.slots.register(
-    { name: "home", kind: "single", scope: "session-maybe", registrant: "@app/ui-settings" },
+    { name: "home", kind: "single", scope: "session-maybe", registrant: "@app/settings" },
     HomePage as never
   );
   const disposeSettings = ctx.slots.register(
-    { name: "shell.overlay", kind: "list", scope: "root", id: "settings", registrant: "@app/ui-settings" },
+    { name: "shell.overlay", kind: "list", scope: "root", id: "settings", registrant: "@app/settings" },
     SettingsPanel as never
   );
   const disposeNamedSettings = ctx.slots.register(
-    { name: "overlay.settings", kind: "single", scope: "root", registrant: "@app/ui-settings" },
+    { name: "overlay.settings", kind: "single", scope: "root", registrant: "@app/settings" },
     SettingsPanel as never
   );
   const disposeThemeRow = ctx.slots.register(
-    { name: "settings.appearance.theme", kind: "single", scope: "root", registrant: "@app/ui-settings" },
+    { name: "settings.appearance.theme", kind: "single", scope: "root", registrant: "@app/settings" },
     ThemePicker as never
   );
   const disposeLanguageRow = ctx.slots.register(
-    { name: "settings.appearance.language", kind: "single", scope: "root", registrant: "@app/ui-settings" },
+    { name: "settings.appearance.language", kind: "single", scope: "root", registrant: "@app/settings" },
     LanguagePicker as never
   );
 
@@ -39,7 +39,7 @@ export function apply(ctx: UiRuntimeContext): () => void {
         kind: "list",
         scope: "root",
         id: Section.policySection.id,
-        registrant: "@app/ui-settings",
+        registrant: "@app/settings",
       },
       Section as never,
     ),

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { isAnalyzeToolName } from "@app/agent-rpc/stream/agent-phase";
+import { isAnalyzeToolName } from "@app/agentRpc/stream/agentPhase";
 import { isTerminalToolKind } from "../terminalInvocation";
 import type { ToolCardCategory, ToolLineRange } from "./types";
 

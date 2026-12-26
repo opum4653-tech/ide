@@ -5,9 +5,9 @@
 
 import type { Model } from "@earendil-works/pi-ai";
 import { ModelRegistry, type ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { LOCAL_ONLY_PROVIDERS } from "../../../../../../packages/agents/main/src/core/billingPolicy";
-import { readAgentDefaults, type AutoModeStrategy } from "../piResources/config";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { LOCAL_ONLY_PROVIDERS } from "../../../../platform/agent/node/host/core/billingPolicy";
+import { readAgentDefaults, type AutoModeStrategy } from "../ninsorAgentResources/config";
 import { readProviderMetaMap, type ProviderMetaEntry } from "../providers";
 
 export function isLocalModelProvider(provider?: string): boolean {

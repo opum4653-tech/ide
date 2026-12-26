@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   marketplaceList: vi.fn(async () => ({
     sources: [
       {
@@ -38,42 +38,66 @@ vi.mock("@app/ui-contract/pi-client", () => ({
   marketplaceAction: vi.fn(async () => ({ ok: true })),
   pluginsList: vi.fn(async () => ({ plugins: [] })),
   pluginsAction: vi.fn(async () => ({ ok: true })),
-  reloadPiExtensions: vi.fn(async () => []),
+  reloadNinsorExtensions: vi.fn(async () => []),
   mcpList: vi.fn(async () => []),
   mcpToggle: vi.fn(async () => undefined),
   mcpDelete: vi.fn(async () => undefined),
   mcpAuthTrigger: vi.fn(async () => ({ status: "authenticated" })),
+  skillsList: vi.fn(async () => []),
+  skillsAdd: vi.fn(async () => undefined),
+  skillsRemove: vi.fn(async () => undefined),
+  skillsToggle: vi.fn(async () => undefined),
 }));
 
-vi.mock("@app/ui-shared/use-agent-paths", () => ({
+vi.mock("@app/shared/useAgentPaths", () => ({
   useAgentPaths: () => ({ plugins: "C:\\Users\\Test\\.ninsor\\plugins" }),
 }));
 
+import { APP_BRAND_NAME } from "@app/platform/appVersion";
 import { CustomizePage } from "../CustomizePage";
 
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 
 describe("CustomizePage & MarketplacePanel", () => {
-  it("opens official 3-dot DropdownMenu and switches Marketplace, Installed Plugins, and MCP Servers", async () => {
+  it("renders dynamic brand hero, top pill tabs, and preserved 3-dot DropdownMenu", async () => {
     render(<CustomizePage />);
+    expect(screen.getByText(`Customize ${APP_BRAND_NAME}`)).toBeTruthy();
+    expect(
+      screen.getByText(`Add apps, skills, and plugins so ${APP_BRAND_NAME} can work smarter for you`),
+    ).toBeTruthy();
+    expect(screen.queryByText(/· Marketplace/i)).toBeNull();
+    expect(screen.getByPlaceholderText("Search")).toBeTruthy();
+
+    expect(screen.getByTestId("customize-tab-discover")).toBeTruthy();
+    expect(screen.getByTestId("customize-tab-connectors")).toBeTruthy();
+    expect(screen.getByTestId("customize-tab-skills")).toBeTruthy();
+    expect(await screen.findByTestId("discover-section-popular")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("customize-tab-connectors"));
+    expect(await screen.findByText(/No MCP servers configured/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("customize-tab-skills"));
+    expect(await screen.findByText(/No skills installed yet/i)).toBeTruthy();
+
     const menuBtn = screen.getByTestId("customize-sections-menu");
     fireEvent.click(menuBtn);
-    expect(screen.getByRole("menuitemradio", { name: "Marketplace" })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "Discover" })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "Connectors" })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "Skills" })).toBeTruthy();
     expect(screen.getByRole("menuitemradio", { name: "Installed Plugins" })).toBeTruthy();
-    expect(screen.getByRole("menuitemradio", { name: "MCP Servers" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Installed Plugins" }));
     expect(await screen.findByText(/No plugins installed/i)).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId("customize-sections-menu"));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "MCP Servers" }));
-    expect(await screen.findByText(/No MCP servers configured/i)).toBeTruthy();
   });
 
-  it("uses @app/ui-primitives Select (no raw <select>) and token-only CSS in CustomizePage", () => {
+  it("uses @app/primitives Select (no raw <select>), APP_BRAND_NAME, and token-only CSS", () => {
     const mpSrc = readFileSync(join(HERE, "MarketplacePanel.tsx"), "utf8");
     expect(mpSrc).not.toMatch(/<select[\s>]/);
     expect(mpSrc).toMatch(/from\s+"@app\/ui-primitives"/);
+
+    const cpSrc = readFileSync(join(HERE, "CustomizePage.tsx"), "utf8");
+    expect(cpSrc).toContain("APP_BRAND_NAME");
+    expect(cpSrc).not.toMatch(/\bGemini\b/);
 
     const cssSrc = readFileSync(join(HERE, "CustomizePage.module.css"), "utf8");
     expect(cssSrc).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -89,7 +113,7 @@ describe("CustomizePage & MarketplacePanel", () => {
 
   it("shows spinning loader while marketplace sources are loading", async () => {
     cleanup();
-    const { marketplaceList } = await import("@app/ui-contract/pi-client");
+    const { marketplaceList } = await import("@app/contract/ninsorAgentClient");
     vi.mocked(marketplaceList).mockImplementationOnce(() => new Promise<never>(() => {}));
     render(<CustomizePage />);
     expect(screen.getByTestId("marketplace-loading-spinner")).toBeTruthy();

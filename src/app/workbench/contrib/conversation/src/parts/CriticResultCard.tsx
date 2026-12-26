@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import type { CriticGateVerdict } from "@app/platform-agent/common";
+import type { CriticGateVerdict } from "@app/platformAgent/common";
 
 export interface CriticResultCardProps {
   verdict: CriticGateVerdict;

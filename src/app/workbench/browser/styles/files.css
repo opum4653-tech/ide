@@ -87,7 +87,7 @@
   gap: 4px;
   height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   background: var(--wb-bg-primary);
   color: var(--wb-text-medium);
@@ -108,7 +108,7 @@
   display: flex;
   flex-direction: column;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 10px;
 }
 .myfiles-filter-option {
@@ -177,7 +177,7 @@
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   background: var(--wb-bg-primary);
   color: var(--wb-text-medium);
@@ -232,7 +232,7 @@
 .myfiles-empty-btn {
   height: 30px;
   padding: 0 14px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   background: var(--wb-bg-primary);
   color: var(--wb-text-strong);
@@ -246,7 +246,7 @@
 .myfiles-table {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 10px;
   overflow: hidden;
   background: var(--wb-bg-primary);
@@ -262,14 +262,14 @@
 .myfiles-table-head {
   height: 32px;
   background: var(--wb-bg-secondary);
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
   color: var(--wb-text-tertiary);
   font-size: var(--wb-font-size-xs);
   font-weight: 500;
 }
 .myfiles-row {
   height: 38px;
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
   font-size: var(--wb-font-size-base);
   color: var(--wb-text-medium);
   transition: background var(--wb-duration-fast, 120ms) ease;

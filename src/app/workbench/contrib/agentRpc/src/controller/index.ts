@@ -3,4 +3,4 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export const AGENT_RPC_PACKAGE = "@app/agent-rpc" as const;
+export const AGENT_RPC_PACKAGE = "@app/agentRpc" as const;

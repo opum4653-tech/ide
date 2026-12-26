@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type * as AgentHostModule from "../../../../../../packages/agents/main/src/agentHost";
+import type * as AgentHostModule from "../../../../platform/agent/node/host/agentHost";
 
 import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "../../agentSlot/workerClient";
 import { createWorkerAgentHostProxy } from "../../agentSlot/workerAgentProxy";
@@ -47,7 +47,7 @@ export function ensureAgentHostLoaded(): Promise<typeof AgentHostModule.agentHos
   }
   if (_agentHostLoadPromise) return _agentHostLoadPromise;
   _agentHostLoadPromise = (async () => {
-    const mod = await import("../../../../../../packages/agents/main/src/agentHost");
+    const mod = await import("../../../../platform/agent/node/host/agentHost");
     _agentHostBinding = mod.agentHost;
     _agentHostModule = mod;
     if (!_bindRendererEventEmitter) _bindRendererEventEmitter = mod.bindRendererEventEmitter;

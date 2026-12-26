@@ -13,38 +13,38 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 const TIER_BY_PACKAGE = {
    
   "@app/cordis": 0,
-  "@app/renderer-host": 0,
-  "@app/plugin-host": 0,
-  "@app/plugin-sdk": 0,
+  "@app/rendererHost": 0,
+  "@app/pluginHost": 0,
+  "@app/pluginSdk": 0,
   "@app/storage": 0,
-  "@app/logging-main": 0,
-  "@app/logging-renderer": 0,
-  "@app/logging-shared": 0,
-  "@app/shared-types": 0,
+  "@app/loggingMain": 0,
+  "@app/loggingRenderer": 0,
+  "@app/loggingShared": 0,
+  "@app/sharedTypes": 0,
 
-  "@app/auth-casdoor": 1,
-  "@app/auth-permission": 1,
-  "@app/files-kb": 1,
-  "@app/team-team": 1,
-  "@app/collaboration-coordinator": 1,
-  "@app/collaboration-inbox": 1,
-  "@app/collaboration-evidence": 1,
-  "@app/collaboration-network": 1,
-  "@app/collaboration-policy": 1,
-  "@app/collaboration-protocol": 1,
-  "@app/collaboration-room": 1,
-  "@app/collaboration-task": 1,
-  "@app/fs-fs-local": 1,
-  "@app/capability-authorization": 1,
-  "@app/capability-calendar": 1,
-  "@app/capability-email": 1,
-  "@app/capability-mcp-client": 1,
-  "@app/capability-plan": 1,
-  "@app/capability-folder-trust": 1,
-  "@app/bundle-base": 1,
-  "@app/core-session": 1,
+  "@app/authCasdoor": 1,
+  "@app/authPermission": 1,
+  "@app/filesKb": 1,
+  "@app/teamTeam": 1,
+  "@app/collaborationCoordinator": 1,
+  "@app/collaborationInbox": 1,
+  "@app/collaborationEvidence": 1,
+  "@app/collaborationNetwork": 1,
+  "@app/collaborationPolicy": 1,
+  "@app/collaborationProtocol": 1,
+  "@app/collaborationRoom": 1,
+  "@app/collaborationTask": 1,
+  "@app/fsFsLocal": 1,
+  "@app/capabilityAuthorization": 1,
+  "@app/capabilityCalendar": 1,
+  "@app/capabilityEmail": 1,
+  "@app/capabilityMcpClient": 1,
+  "@app/capabilityPlan": 1,
+  "@app/capabilityFolderTrust": 1,
+  "@app/bundleBase": 1,
+  "@app/coreSession": 1,
 
-  "@app/agent-rpc": 3,
+  "@app/agentRpc": 3,
   "@app/platform": 3,
 };
 
@@ -52,6 +52,8 @@ const uiDir = join(repoRoot, "src/app/workbench/contrib");
 if (existsSync(uiDir)) {
   for (const ent of readdirSync(uiDir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
+    const kebab = ent.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+    TIER_BY_PACKAGE["@app/" + kebab] = 3;
     const pkgPath = join(uiDir, ent.name, "package.json");
     if (!existsSync(pkgPath)) continue;
     try {
@@ -94,7 +96,45 @@ function* walkSrc(dir) {
   }
 }
 
-function fileToPackage(file) {
+function fileToPackage(rawFile) {
+  const file = rawFile.replace(/\\/g, "/");
+  if (file.includes("/src/app/platform/extensions/common/cordis.ts")) return "@app/cordis";
+  if (file.includes("/src/app/platform/extensions/common/pluginSdk/")) return "@app/pluginSdk";
+  if (file.includes("/src/app/platform/extensions/common/pluginHost/") || file.includes("/src/app/platform/extensions/node/pluginHost/")) return "@app/pluginHost";
+  if (file.includes("/src/app/platform/extensions/common/bundle/")) return "@app/bundleBase";
+  if (file.includes("/src/app/platform/rendererHost/")) return "@app/rendererHost";
+  if (file.includes("/src/app/platform/storage/")) return "@app/storage";
+  if (file.includes("/src/app/platform/log/common/")) return "@app/loggingShared";
+  if (file.includes("/src/app/platform/log/browser/")) return "@app/loggingRenderer";
+  if (file.includes("/src/app/platform/log/node/")) return "@app/loggingMain";
+  if (file.includes("/src/app/platform/types/")) return "@app/sharedTypes";
+  if (file.includes("/src/app/platform/authentication/common/permission")) return "@app/authPermission";
+  if (file.includes("/src/app/platform/authentication/node/authorization")) return "@app/capabilityAuthorization";
+  if (file.includes("/src/app/platform/authentication/")) return "@app/authCasdoor";
+  if (file.includes("/src/app/platform/files/")) return "@app/filesKb";
+  if (file.includes("/src/app/platform/workspaceTrust/")) return "@app/capabilityFolderTrust";
+  if (file.includes("/src/app/platform/mcp/")) return "@app/capabilityMcpClient";
+  if (file.includes("/src/app/platform/calendar/")) return "@app/capabilityCalendar";
+  if (file.includes("/src/app/platform/email/")) return "@app/capabilityEmail";
+  if (file.includes("/src/app/platform/sessions/")) return "@app/coreSession";
+  if (file.includes("/src/app/platform/collaboration/common/protocol.ts")) return "@app/collaborationProtocol";
+  if (file.includes("/src/app/platform/collaboration/common/inbox.ts")) return "@app/collaborationInbox";
+  if (file.includes("/src/app/platform/collaboration/common/policy.ts")) return "@app/collaborationPolicy";
+  if (file.includes("/src/app/platform/collaboration/common/room.ts")) return "@app/collaborationRoom";
+  if (file.includes("/src/app/platform/collaboration/common/task.ts")) return "@app/collaborationTask";
+  if (file.includes("/src/app/platform/collaboration/common/evidence/")) return "@app/collaborationEvidence";
+  if (file.includes("/src/app/platform/collaboration/common/coordinator/")) return "@app/collaborationCoordinator";
+  if (file.includes("/src/app/platform/collaboration/node/network/")) return "@app/collaborationNetwork";
+  const uiMatch = file.match(/\/src\/app\/workbench\/contrib\/([^/]+)\/src\//);
+  if (uiMatch) {
+    const pkgPath = join(uiDir, uiMatch[1], "package.json");
+    if (existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+        if (typeof pkg.name === "string") return pkg.name;
+      } catch {}
+    }
+  }
   const m = file.match(/packages\/[^/]+\/([^/]+)\/src\//);
   if (m) {
     return "@app/" + m[1].replace(/^app-/, "");
@@ -127,12 +167,32 @@ let scannedFiles = 0;
 
 for (const file of walkSrc(repoRoot)) {
   scannedFiles++;
+  const normFile = file.replace(/\\/g, "/");
+  const text = readFileSync(file, "utf8");
+
+  if (normFile.includes("/src/app/workbench/") && !/\.test\.tsx?$/.test(normFile)) {
+    text.split("\n").forEach((line, i) => {
+      const importMatch = line.match(/(?:from|import)\s+['"]([^'"]+)['"]/);
+      if (!importMatch) return;
+      const spec = importMatch[1];
+      if (/^node:|electronMain/.test(spec)) {
+        violations.push({
+          file: normFile.replace(repoRoot.replace(/\\/g, "/") + "/", ""),
+          line: i + 1,
+          from: "workbench (Browser)",
+          to: spec,
+          text: line.trim(),
+          isTypeOnly: isTypeOnlyLine(line),
+        });
+      }
+    });
+  }
+
   const fromPkg = fileToPackage(file);
   if (!fromPkg) continue;
   const fromTier = TIER_BY_PACKAGE[fromPkg];
   if (fromTier === undefined) continue;
 
-  const text = readFileSync(file, "utf8");
   text.split("\n").forEach((line, i) => {
     const importMatch = line.match(/(?:from|import)\s+['"]([^'"]+)['"]/);
     if (!importMatch) return;

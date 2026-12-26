@@ -6,7 +6,7 @@
 import type {
   DeepSeekCordisInvocation,
   DeepSeekCordisRuntimeSnapshot,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 
 export type BridgeContext = {
   get?: (key: string) => unknown;
@@ -52,7 +52,7 @@ export function deepSeekCordisSnapshot(
   return source ? structuredClone(source) : null;
 }
 
-export function deepSeekPiBridgeDescription<P, C>(protocol: P, capabilities: C): {
+export function deepSeekNinsorBridgeDescription<P, C>(protocol: P, capabilities: C): {
   protocol: P;
   runtime: "pi";
   capabilities: C;

@@ -5,9 +5,9 @@
 
 /// <reference path="../../types/monacoScrollableElement.d.ts" />
 
-import { permissionModeGet, permissionModeSet } from "@app/ui-contract/pi-client";
+import { permissionModeGet, permissionModeSet } from "@app/contract/ninsorAgentClient";
 import { useT } from "@/lib/platform/localization";
-import { DropdownMenu } from "@app/ui-primitives";
+import { DropdownMenu } from "@app/primitives";
 import { Bug, Check, ChevronDown, Infinity as InfinityIcon, ListTodo, MessageSquare, type LucideIcon } from "lucide-react";
 import {
   useCallback,
@@ -23,8 +23,8 @@ import {
 import { createPortal } from "react-dom";
 import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
 
-import type { PermissionMode } from "@app/ui-contract/pi-client";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import type { PermissionMode } from "@app/contract/ninsorAgentClient";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 const MODE_IDS: readonly PermissionMode[] = [
   "agent",

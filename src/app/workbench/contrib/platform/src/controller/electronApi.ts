@@ -3,10 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { PendingRpcChannel } from "@app/plugin-host/rpc-contract";
-import { createAgentClient, type AgentClient } from "@app/platform-agent/browser";
-import type { AgentBridgeApi } from "@app/platform-agent/common";
-import { createRendererLogger, type RendererLogger } from "@app/logging-renderer";
+import { PendingRpcChannel } from "@app/pluginHost/rpcContract";
+import { createAgentClient, type AgentClient } from "@app/platformAgent/browser";
+import type { AgentBridgeApi } from "@app/platformAgent/common";
+import { createRendererLogger, type RendererLogger } from "@app/loggingRenderer";
 import { recordRendererDiagnostic } from "./diagnosticsRecorder";
 
 export * from "./diagnosticsRecorder";
@@ -36,7 +36,7 @@ export interface ElectronWindowApi {
     writeText: (text: string) => Promise<void>;
   };
   events: {
-    openPiStream: (handler: (payload: unknown) => void) => Promise<UnlistenFn | null>;
+    openNinsorStream: (handler: (payload: unknown) => void) => Promise<UnlistenFn | null>;
     on: (channel: string, handler: (payload: unknown) => void) => UnlistenFn;
   };
   dialog: {
@@ -316,10 +316,10 @@ export async function listen<T = unknown>(
   return getApi().events.on(channel, (payload) => handler({ type: channel, payload: payload as T }));
 }
 
-export async function openPiStream(handler: (payload: unknown) => void): Promise<UnlistenFn | null> {
+export async function openNinsorStream(handler: (payload: unknown) => void): Promise<UnlistenFn | null> {
   const api = getApi();
-  if (!api.events || typeof api.events.openPiStream !== "function") return null;
-  return api.events.openPiStream(handler);
+  if (!api.events || typeof api.events.openNinsorStream !== "function") return null;
+  return api.events.openNinsorStream(handler);
 }
 
 export async function openPaths(options: Record<string, unknown> = {}): Promise<string[]> {
@@ -346,7 +346,7 @@ export async function save(options: Record<string, unknown> = {}): Promise<strin
 }
 
 export async function confirm(message: string, options?: { tone?: "info" | "warning" | "danger" | "neutral"; description?: string; confirmLabel?: string; cancelLabel?: string }): Promise<boolean> {
-  const { useGlobalConfirmStore } = await import("@app/ui-state/global-confirm-store");
+  const { useGlobalConfirmStore } = await import("@app/state/globalConfirmStore");
   return useGlobalConfirmStore.getState().show({
     title: message,
     ...(options?.tone === undefined ? {} : { tone: options.tone }),

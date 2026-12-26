@@ -5,7 +5,7 @@
 
 import { memo, useState } from "react";
 import { ChevronDown, HelpCircle, Clock3 } from "lucide-react";
-import { useQuestionStore } from "@app/ui-state/question-store";
+import { useQuestionStore } from "@app/state/questionStore";
 import { QuestionInlineCard } from "../components/QuestionInlineCard";
 
 export type InlineApprovalHintProps = {

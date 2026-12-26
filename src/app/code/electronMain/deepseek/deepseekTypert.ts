@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AppService, type Context } from "@app/cordis";
-import type { TypertHostContribution } from "@app/plugin-host";
+import type { TypertHostContribution } from "@app/pluginHost";
 import type {
   DeepSeekHostContextProvider,
   DeepSeekLookupDefinition,

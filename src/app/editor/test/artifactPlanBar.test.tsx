@@ -7,17 +7,17 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ArtifactPlanBar } from "../ArtifactPlanBar";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { useSessionStore } from "@app/state/sessionStore";
 
 const approveSpy = vi.fn().mockResolvedValue({ ok: true });
 const reviseSpy = vi.fn().mockResolvedValue({ ok: true });
 
-vi.mock("@app/ui-contract/pi-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@app/ui-contract/pi-client")>();
+vi.mock("@app/contract/ninsorAgentClient", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@app/contract/ninsorAgentClient")>();
   return {
     ...actual,
-    piApprovePlan: (...args: unknown[]) => approveSpy(...args),
-    piRevisePlan: (...args: unknown[]) => reviseSpy(...args),
+    ninsorAgentApprovePlan: (...args: unknown[]) => approveSpy(...args),
+    ninsorAgentRevisePlan: (...args: unknown[]) => reviseSpy(...args),
   };
 });
 
@@ -43,7 +43,7 @@ describe("ArtifactPlanBar Review and Proceed workflow", () => {
     });
   });
 
-  it("renders Review dropdown + Proceed button and dispatches piApprovePlan and piRevisePlan", async () => {
+  it("renders Review dropdown + Proceed button and dispatches ninsorAgentApprovePlan and ninsorAgentRevisePlan", async () => {
     const onToast = vi.fn();
     const { getByTestId, getByLabelText } = render(
       <ArtifactPlanBar

@@ -9,7 +9,7 @@ import {
   type CasdoorAuthorizationDecision,
   type CasdoorAuthorizationRequirement,
   type CasdoorResourceAuthorizationRequest,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 import { casdoorAudit } from "./casdoorAudit";
 import { fetchCasdoorWithTimeout } from "./casdoorAuthToken";
 import type { CasdoorAuthConfig, CasdoorSessionView } from "./casdoorAuthStore";

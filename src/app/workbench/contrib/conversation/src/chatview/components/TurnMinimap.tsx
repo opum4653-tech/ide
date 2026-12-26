@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import { DropdownMenu, DropdownMenuDivider } from "@app/primitives";
+import type { ChatMessage } from "@app/state/sessionStore";
 
 function extractPreview(msg: ChatMessage): string {
   const raw = Array.isArray(msg.parts)

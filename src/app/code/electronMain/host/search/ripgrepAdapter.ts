@@ -11,8 +11,8 @@ import { extname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import ignore, { type Ignore } from "ignore";
 import { killProcessTree } from "../../deepseek/processTree";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { isWithinRoot, loadWorkspaceIgnore, resolveRealPath } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { isWithinRoot, loadWorkspaceIgnore, resolveRealPath } from "../../../../platform/agent/node/tools/fs/workspace/paths";
 import type { GrepMatchLine } from "./types";
 
 export const HARD_SKIP_DIRS = new Set([

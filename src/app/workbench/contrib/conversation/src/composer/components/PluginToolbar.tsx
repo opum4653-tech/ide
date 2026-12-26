@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { RendererSlotView } from "@app/ui-workbench";
+import { RendererSlotView } from "@app/workbench";
 
 export interface PluginToolbarContribution {
   id: string;

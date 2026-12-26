@@ -6,13 +6,13 @@
 import { randomUUID } from "node:crypto";
 import { DisposableStore, toDisposable, type IDisposable } from "@app/base";
 import { AppService, type Context } from "@app/cordis";
-import { defaultAgentWorkspaceDir } from "../../../../../packages/agents/main/src/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../platform/agent/node/host/core/hostPaths";
 import {
 	DEEPSEEK_REPAIR_CUSTOM_TYPE,
 	type AgentHostRuntime,
 	type DeepSeekRepairMarker,
-	type PiRuntime,
-	type PiSession,
+	type NinsorAgentRuntime,
+	type NinsorAgentSession,
 	type RuntimeContext,
 	type SessionFacade,
 } from "./deepseekTypes";
@@ -160,7 +160,7 @@ export class DeepSeekSessionPreparation implements IDisposable {
 	[Symbol.dispose](): void { this.dispose(); }
 }
 
-function piEntryTime(entry: Record<string, unknown>, fallback: number): number {
+function ninsorAgentEntryTime(entry: Record<string, unknown>, fallback: number): number {
 	if (typeof entry.timestamp === "number" && Number.isSafeInteger(entry.timestamp)) return entry.timestamp;
 	if (typeof entry.timestamp === "string") {
 		const parsed = Date.parse(entry.timestamp);
@@ -173,13 +173,13 @@ function deepSeekEventType(value: unknown): string {
 	return typeof value === "string" && /^[a-z][a-z0-9_./-]*$/u.test(value) ? value : "pi/custom";
 }
 
-export function projectPiPersistenceEntries(entries: readonly unknown[]): DeepSeekSessionEvent[] {
+export function projectNinsorPersistenceEntries(entries: readonly unknown[]): DeepSeekSessionEvent[] {
 	const projected: DeepSeekSessionEvent[] = [];
 	for (const raw of entries) {
 		if (!raw || typeof raw !== "object") continue;
 		const entry = raw as Record<string, unknown>;
 		const index = projected.length;
-		const time = piEntryTime(entry, Date.now());
+		const time = ninsorAgentEntryTime(entry, Date.now());
 		if (entry.type === "custom" && entry.customType === "deepseek/session-header") continue;
 		if (entry.type === "custom" && entry.customType === DEEPSEEK_REPAIR_CUSTOM_TYPE) continue;
 		if (entry.type === "custom" && entry.customType === "deepseek/session-event" && entry.data && typeof entry.data === "object" && !Array.isArray(entry.data)) {
@@ -230,7 +230,7 @@ export function pendingDeepSeekRepair(entries: readonly unknown[]): DeepSeekRepa
 
 type DeepSeekRepairCall = { step: number; callSeq?: number };
 
-export function interruptedPiTurnClosers(events: readonly DeepSeekSessionEvent[]): DeepSeekSessionEvent[] {
+export function interruptedNinsorTurnClosers(events: readonly DeepSeekSessionEvent[]): DeepSeekSessionEvent[] {
 	let openTurn: number | null = null;
 	let openStep: number | null = null;
 	const pendingCalls = new Map<string, DeepSeekRepairCall>();
@@ -305,18 +305,18 @@ export function interruptedPiTurnClosers(events: readonly DeepSeekSessionEvent[]
 	return closers;
 }
 
-function sessionFacade(pi: PiSession): SessionFacade {
+function sessionFacade(ninsorAgent: NinsorAgentSession): SessionFacade {
 	return Object.defineProperties({
-		id: pi.sessionId,
-		sessionId: pi.sessionId,
-		cwd: pi.cwd,
-		messages: pi.messages,
+		id: ninsorAgent.sessionId,
+		sessionId: ninsorAgent.sessionId,
+		cwd: ninsorAgent.cwd,
+		messages: ninsorAgent.messages,
 	} as SessionFacade, {
-		prompt: { configurable: true, value: (text: string) => pi.prompt(text) },
-		steer: { configurable: true, value: (text: string) => pi.steer(text) },
-		followUp: { configurable: true, value: (text: string) => pi.followUp(text) },
-		abort: { configurable: true, value: () => pi.abort() },
-		subscribe: { configurable: true, value: (listener: (event: unknown) => void) => pi.subscribe(listener) },
+		prompt: { configurable: true, value: (text: string) => ninsorAgent.prompt(text) },
+		steer: { configurable: true, value: (text: string) => ninsorAgent.steer(text) },
+		followUp: { configurable: true, value: (text: string) => ninsorAgent.followUp(text) },
+		abort: { configurable: true, value: () => ninsorAgent.abort() },
+		subscribe: { configurable: true, value: (listener: (event: unknown) => void) => ninsorAgent.subscribe(listener) },
 	}) as SessionFacade;
 }
 
@@ -370,9 +370,9 @@ export class DeepSeekSessionService extends AppService {
 		if (harness) return harness;
 		const live = id ? this.liveSessions.get(id) : undefined;
 		if (live) return live;
-		const pi = (this.context.get("pi") as PiRuntime | undefined)?.getSession();
-		if (!pi || (id && id !== pi.sessionId)) return undefined;
-		return sessionFacade(pi);
+		const ninsorAgent = (this.context.get("pi") as NinsorAgentRuntime | undefined)?.getSession();
+		if (!ninsorAgent || (id && id !== ninsorAgent.sessionId)) return undefined;
+		return sessionFacade(ninsorAgent);
 	}
 
 	async create(cwd?: string): Promise<{ sessionId?: string; sessionFile?: string; cwd: string }> {

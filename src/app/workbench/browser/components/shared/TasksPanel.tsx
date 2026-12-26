@@ -24,10 +24,10 @@ import {
   DeleteIcon,
   RefreshCwIcon,
   CheckIcon,
-} from "@app/ui-primitives/icons";
-import { Skeleton } from "@app/ui-primitives";
-import { taskKill, tasksList } from "@app/ui-contract/pi-client";
-import type { RunningTask } from "@app/shared-types";
+} from "@app/primitives/icons";
+import { Skeleton } from "@app/primitives";
+import { taskKill, tasksList } from "@app/contract/ninsorAgentClient";
+import type { RunningTask } from "@app/sharedTypes";
 
 /** A fast `tasks_list` must never produce a visible card: wait before showing a skeleton. */
 const LOADING_REVEAL_DELAY_MS = 250;

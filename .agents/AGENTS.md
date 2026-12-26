@@ -40,6 +40,33 @@ the current implementation before changing or describing behavior.
 - For design work, inspect the existing page and relevant screenshot first.
   State the page’s purpose, hierarchy, and interaction before editing; verify
   the finished UI at the relevant window size when tooling allows.
+- **Mandatory Pre-Creation Theme, Card & Style Review (STRICT):** Before
+  creating or modifying ANY UI component, card, modal, lightbox, menu, or
+  stylesheet, every agent MUST first read and review
+  `src/app/workbench/browser/styles/globals.css`, `tokens.css`, `modals.css`,
+  `dropdown.css`, `settings.css`, and `messages.css` to enforce:
+  1. **Day Mode & Dark Mode Theme Parity:** Never hardcode black/white or
+     single-theme colors on backdrops, overlays, lightboxes, cards, badges, or
+     buttons. Derive all surfaces and foregrounds from semantic theme tokens
+     (`--wb-bg-primary`, `--wb-bg-secondary`, `--wb-card-bg`,
+     `--wb-card-hover-bg`, `--wb-bg-hover`, `--wb-text-strong`,
+     `--wb-text-medium`, `--wb-text-weak`, `--wb-overlay-backdrop`) and verify
+     both Day Mode and Dark Mode.
+  2. **Borderless Cards/Buttons & Uniform Dividers:** Cards MUST use
+     `var(--wb-card-border)` (`none`), `var(--wb-card-bg)`, and
+     `var(--wb-card-hover-bg)` on hover; buttons MUST use
+     `var(--wb-button-border)` (`none`); internal separators MUST use the
+     single-source hairline tokens (`--wb-divider`, `--wb-divider-thickness`,
+     `--wb-divider-scale`). Keep `--wb-input-border` intact when styling inputs
+     outside card/button rules.
+  3. **Frameless Titlebar Clearance (`--ob-titlebar-height: 32px`):** Any
+     fullscreen overlay, lightbox, or top toolbar MUST offset
+     `top: var(--ob-titlebar-height, 32px)` (or stay clear of the top-right
+     Windows `titleBarOverlay` `- □ ×` region) so OS window controls never
+     cover modal buttons (`Close`, `Zoom`, `Download`, etc.).
+  4. **Zero `!important` Dialog/Component Overrides:** Never put modal geometry
+     or `!important` hacks in unrelated stylesheets (`prose.css`, etc.); style
+     all dialogs cleanly in `modals.css` and menus in `dropdown.css`.
 - All global warning, confirmation, and modal dialogs MUST come from the single
   `@app/ui-dialogs` package (`GlobalWarningDialog` / `ConfirmDialog` /
   `ModalShell` backed by `@app/ui-primitives` `Modal` / `@radix-ui/react-dialog`).
@@ -147,11 +174,13 @@ the current implementation before changing or describing behavior.
   provider preset tables is STRICTLY FORBIDDEN. Always use the
   `@earendil-works/pi-coding-agent` library (`ModelRuntime`, `AuthStorage`,
   `ModelRegistry`, `ModelConfig`) directly.
-- Microsoft / VS Code Plain Naming Rule (MANDATORY):
+- Microsoft / VS Code Plain & Hyphen-Free Naming Rule (MANDATORY):
   - NEVER use hyphens (`-`), underscores (`_`), numbers (`0-9`), or extra dots
-    (`.`) inside any file name or folder name (only the single extension dot
-    is permitted, except mandatory tooling formats like `package.json`,
-    `.test.ts`, `.d.ts`, or `.module.css`).
+    (`.`) inside ANY folder name, file name, OR TypeScript `@app/*` module alias
+    in `build/tsconfigPackageBase.json` (use plain camelCase e.g. `fileUtils`,
+    `filesTree`, `ninsorAgentClient`; only the single extension dot is permitted,
+    except mandatory tooling formats like `package.json`, `.test.ts`, `.d.ts`,
+    or `.module.css`).
   - Use plain, official, simple Microsoft VS Code-style names directly
     reflecting the engineering responsibility (`paths.ts`, `inspect.ts`,
     `terminal.ts`, `editor.ts`, `settings.ts`, `common/`, `browser/`).

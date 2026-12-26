@@ -9,19 +9,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceEditorPane } from "../WorkspaceEditorPane";
 import type { WorkspaceEditorTab } from "../workspaceTabsController";
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   MonacoCodePreview: () => <div data-testid="mock-monaco-code" />,
   MonacoDiffView: () => <div data-testid="mock-monaco-diff" />,
 }));
 
-vi.mock("@app/ui-markdown", () => ({
+vi.mock("@app/markdown", () => ({
   Markdown: ({ children }: { children: string }) => <div data-testid="mock-markdown-preview">{children}</div>,
   MarkdownWidget: ({ html, title }: { html: string; title?: string }) => (
     <div data-testid="mock-markdown-widget" data-title={title}>{html}</div>
   ),
 }));
 
-vi.mock("@app/ui-contract/pi-client", () => ({
+vi.mock("@app/contract/ninsorAgentClient", () => ({
   brainArtifactDisplayTitle: (path: string, explicit?: string) => {
     const base = path.replace(/\\/g, "/").split("/").pop()?.toLowerCase() ?? "";
     if (base === "implementation_plan.md" || base === "plan.md") return "Implementation Plan";
@@ -37,8 +37,8 @@ vi.mock("@app/ui-contract/pi-client", () => ({
     return "artifact";
   },
   isBrainArtifactPath: (path: string) => /\/brain\/[^/]+\/.+$/.test(path.replace(/\\/g, "/").toLowerCase()),
-  piApprovePlan: vi.fn().mockResolvedValue({ ok: true }),
-  piRevisePlan: vi.fn().mockResolvedValue({ ok: true }),
+  ninsorAgentApprovePlan: vi.fn().mockResolvedValue({ ok: true }),
+  ninsorAgentRevisePlan: vi.fn().mockResolvedValue({ ok: true }),
   readBrainArtifact: vi.fn(),
   saveBrainArtifact: vi.fn(),
   getEditorDiffData: vi.fn(),

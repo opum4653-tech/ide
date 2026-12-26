@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 import type { LibraryPageProps, LibrarySectionProps } from "./sectionContract";
 
 export type { SlotMap };
@@ -28,7 +28,7 @@ export {
   MyFilesSection,
 } from "../sections/controller";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "placeholder.library": {

@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invalidateSessionsCache } from "../../../../../../packages/agents/main/src/core/cache";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { invalidateSessionsCache } from "../../../../platform/agent/node/host/core/cache";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 import { warmWorkspaceIndexes } from "../search/warmup";
 import { buildSessionBaseToolsOverride } from "../workspace/remoteExecution";
 
@@ -68,7 +68,7 @@ export async function rebindSession(sessionPath: string, cwd: string): Promise<v
 
   const context = state.context;
   const modelRuntime = state.modelRuntime;
-  const resourceLoader = state.piResourceLoader;
+  const resourceLoader = state.ninsorAgentResourceLoader;
 
   if (!state.session || !context || !modelRuntime || !resourceLoader) {
     await initializeImpl({ cwd, sessionPath });
@@ -103,8 +103,8 @@ export async function rebindSession(sessionPath: string, cwd: string): Promise<v
   state.session = session;
   state.model = session.model;
   state.queueMirror = [];
-  context.provide("piSessionRaw", session);
-  context.provide("piExtensionApi", session);
+  context.provide("ninsorAgentSessionRaw", session);
+  context.provide("ninsorAgentExtensionApi", session);
 
   const uiContext = provideRpcUiContextImpl({
     context,

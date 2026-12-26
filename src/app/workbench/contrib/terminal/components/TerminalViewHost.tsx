@@ -6,7 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState } from "react";
-import { useAgentRuntimeConfig } from "@app/ui-contract/pi-client";
+import { useAgentRuntimeConfig } from "@app/contract/ninsorAgentClient";
 import { getTerminalService } from "../browser/terminalService.js";
 import { TerminalTabbedView } from "../browser/terminalTabbedView.js";
 
@@ -93,7 +93,7 @@ export function TerminalViewHost({ open, cwd, onClose }: TerminalViewHostProps) 
             padding: "4px 10px",
             fontSize: "var(--wb-font-size-xs)",
             color: "var(--wb-text-weak)",
-            borderBottom: "1px solid var(--wb-border-default)",
+            borderBottom: "var(--wb-divider)",
             background: "var(--wb-bg-elevated)",
           }}
         >

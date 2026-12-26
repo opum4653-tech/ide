@@ -7,12 +7,12 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PermissionInlineCard, assessPermissionRisk } from "../PermissionDialog";
-import { usePermissionStore } from "@app/ui-state/permission-store";
+import { usePermissionStore } from "@app/state/permissionStore";
 
 const resolvePermSpy = vi.fn().mockResolvedValue({ ok: true });
 
-vi.mock("@app/ui-contract/pi-client", () => ({
-  piResolvePermission: (...args: unknown[]) => resolvePermSpy(...args),
+vi.mock("@app/contract/ninsorAgentClient", () => ({
+  ninsorAgentResolvePermission: (...args: unknown[]) => resolvePermSpy(...args),
 }));
 
 beforeEach(() => {

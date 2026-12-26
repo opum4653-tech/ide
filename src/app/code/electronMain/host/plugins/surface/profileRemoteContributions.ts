@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { RemoteContribution } from "../../../../../../../packages/agents/main/src/core/stateShape";
+import type { RemoteContribution } from "../../../../../platform/agent/node/host/core/stateShape";
 
 export function listProfileRemoteContributions(
   state: { profileRemoteContributions: Map<string, RemoteContribution> },

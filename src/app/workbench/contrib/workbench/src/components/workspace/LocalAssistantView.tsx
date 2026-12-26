@@ -3,14 +3,16 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Composer } from "@app/ui-conversation";
-import { SettingsIcon } from "@app/ui-primitives/icons";
-import type { ModelOption } from "@app/ui-workbench";
+import { Composer, type SendContentPart } from "@app/conversation";
+import { SettingsIcon } from "@app/primitives/icons";
+import type { ModelOption } from "@app/workbench";
 import { useSessionsStore, ASSISTANT_DRAFT_KEY } from "@/stores/sessionsStore";
 import { product } from "@app/product";
 
 export function LocalAssistantView({
   onSend,
+  onSendContent,
+  onToast,
   streaming,
   apiReady,
   showHeader = true,
@@ -23,6 +25,8 @@ export function LocalAssistantView({
   onAutoModelModeChange,
 }: {
   onSend: (text: string) => void;
+  onSendContent?: (content: SendContentPart[]) => void | Promise<void>;
+  onToast?: (msg: string) => void;
   streaming: boolean;
   apiReady: boolean;
   showHeader?: boolean;
@@ -66,6 +70,8 @@ export function LocalAssistantView({
         <Composer
           streaming={streaming}
           onSend={onSend}
+          onSendContent={onSendContent}
+          onToast={onToast}
           onCancel={() => {}}
           apiReady={apiReady}
           onOpenSettings={onOpenSettings}

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus } from "@app/shared-types";
+import type { Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus } from "@app/sharedTypes";
 
 export function reorderPlan(plan: Plan, from: number, to: number): Plan {
   const entries = [...plan.entries];

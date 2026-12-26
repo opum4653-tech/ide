@@ -7,7 +7,7 @@ import { ipcMain, type BrowserWindow } from "electron";
 import { confirmDangerousAction } from "./nativeConfirm";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { readStorageSources, writeStorageSources } from "../host/pi/piResources";
+import { readStorageSources, writeStorageSources } from "../host/ninsorAgent/ninsorAgentResources";
 import {
   rendererList,
   rendererRead,
@@ -26,7 +26,7 @@ import {
 	emailSearchPayload,
 	emailTagMutationPayload,
 	enumValue,
-	fromPiPermissionMode,
+	fromNinsorPermissionMode,
 	httpUrl,
 	memoryScope,
 	modelId,
@@ -49,7 +49,7 @@ import {
 	saveDialogOptions,
 	stringValue,
 	throwWorkspaceIpcError,
-	toPiPermissionMode,
+	toNinsorPermissionMode,
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";

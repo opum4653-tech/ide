@@ -6,7 +6,7 @@
 import type { Context } from "@app/cordis";
 import { bindCapabilityEventBridge } from "../core/capabilityEventBridge";
 import { clonePayload } from "../plugins/pluginEventBus";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 export const FORWARDED_REMOTE_EVENTS = [
   "agent-preset/selected",

@@ -217,8 +217,8 @@ const surfaceEventTypes = new Set(["user/message", "assistant/message", "tool/re
 export function projectSurfaceEvents(events: SessionQueryEventRecord[]): SessionQueryEventRecord[] {
   const canonical = events.some((event) => event.surfaceOp !== undefined);
   if (!canonical) {
-    const hasPiEntries = events.some((event) => event.type === "message" || event.type === "compaction" || event.type === "branch_summary" || event.type === "custom");
-    return events.map((event) => ({ ...event, surface: hasPiEntries ? event.type === "message" ? "current" : "log-only" : "current" }));
+    const hasNinsorEntries = events.some((event) => event.type === "message" || event.type === "compaction" || event.type === "branch_summary" || event.type === "custom");
+    return events.map((event) => ({ ...event, surface: hasNinsorEntries ? event.type === "message" ? "current" : "log-only" : "current" }));
   }
 
   const nodes: number[] = [];
@@ -262,7 +262,7 @@ export function projectSurfaceEvents(events: SessionQueryEventRecord[]): Session
   }));
 }
 
-export function projectPiBranchSurface(
+export function projectNinsorBranchSurface(
   events: SessionQueryEventRecord[],
   entries: readonly { id?: unknown; parentId?: unknown; type?: unknown; firstKeptEntryId?: unknown; fromId?: unknown }[],
 ): SessionQueryEventRecord[] {

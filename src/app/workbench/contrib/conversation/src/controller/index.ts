@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
  
 import type { ComposerProps as ComposerOwnProps } from "../components/Composer";
 import type {
@@ -38,8 +38,9 @@ export type { ExtensionStatusBarProps, ExtensionStatus, ExtensionStatusEntry } f
 export { ExtensionWidgets, widgetBodyText } from "../components/ExtensionWidgets";
 export type { ExtensionWidgetsProps, ExtensionWidget, ExtensionWidgetAction } from "../components/ExtensionWidgets";
 export { Composer } from "../components/Composer";
-export { PiReloadFailureBanner } from "../components/PiReloadFailureBanner";
-export type { PiReloadFailureState } from "../components/PiReloadFailureBanner";
+export type { SendContentPart } from "../composer/controller/send";
+export { NinsorAgentReloadFailureBanner } from "../components/NinsorAgentReloadFailureBanner";
+export type { NinsorAgentReloadFailureState } from "../components/NinsorAgentReloadFailureBanner";
 export { FileChangesPanel } from "../components/FileChangesPanel";
 export {
   SessionChangesReviewPanel,
@@ -144,7 +145,7 @@ export {
 } from "@/lib/ui/timelineUtils";
 export type { ToolCallCluster } from "@/lib/ui/timelineUtils";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
      
     "conversation.body": {

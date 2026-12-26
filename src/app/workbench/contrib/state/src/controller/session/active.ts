@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { INITIAL_STREAMING_STATE } from "@app/agent-rpc/stream/streaming-message";
-import { IDLE_PHASE, phaseReducer } from "@app/agent-rpc/stream/agent-phase";
+import { INITIAL_STREAMING_STATE } from "@app/agentRpc/stream/streamingMessage";
+import { IDLE_PHASE, phaseReducer } from "@app/agentRpc/stream/agentPhase";
 import {
   buildOptimisticBubble,
   cleanupOrphanHistory,

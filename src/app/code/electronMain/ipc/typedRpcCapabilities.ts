@@ -48,7 +48,7 @@ export async function dispatchCapabilitySnapshot(payload: RecordValue): Promise<
 		tasks: { sessionId, source: "pi-native", note: "todo list is owned by pi's @juicesharp/rpiv-todo when installed; otherwise the bundled pi todo tool." },
 		mcp: mcp.map((entry: { serverName?: string; status?: string; toolCount?: number }) => ({ serverName: entry.serverName, status: entry.status, toolCount: entry.toolCount })),
 		plugins: plugins.map((entry: { id?: string; enabled?: boolean; status?: string }) => ({ id: entry.id, enabled: entry.enabled, status: entry.status })),
-		resources: { extensions: (pluginInventory as any)?.piExtensions?.length, skills: resources.skills?.length ?? 0, prompts: resources.prompts?.length ?? 0, themes: resources.themes?.length ?? 0, diagnostics: Object.keys(resources.diagnostics ?? {}).length },
+		resources: { extensions: (pluginInventory as any)?.ninsorAgentExtensions?.length, skills: resources.skills?.length ?? 0, prompts: resources.prompts?.length ?? 0, themes: resources.themes?.length ?? 0, diagnostics: Object.keys(resources.diagnostics ?? {}).length },
 		commands: Array.isArray(commands) ? commands.length : 0,
 		contextReady: Boolean(context),
 		pluginReadiness: readiness,
@@ -61,7 +61,7 @@ export async function dispatchCapabilityEmail(payload: RecordValue, source: "ren
 		if (harness && confirmed !== true) throw Object.assign(new Error(`${operation} requires confirmation`), { code: "confirmation_required" });
 	};
 	const action = enumValue(payload.action, "action", ["provider-diagnostics", "accounts", "rules", "save-rule", "delete-rule", "run-rule", "run-scheduled-rules", "sync", "sync-states", "triage", "prepare-processing-plan", "confirm-processing-plan", "execute-processing-plan", "cancel-processing-plan", "processing-plans", "threads", "threads-page", "reply-zero", "action-center-query", "contact-projection", "ack-inbox", "digest", "thread", "drafts", "scheduled-sends", "pending-sends", "prepare-schedule-send", "schedule-send", "cancel-scheduled-send", "cancel-pending-send", "labels", "workspace-tags", "update-workspace-tags", "update", "unsubscribe", "sender-policy", "share-thread", "create-reminder", "move-to-project", "attachments", "attachment-download", "create-draft", "prepare-send", "queue-send", "send-draft", "audit", "analyses", "save-analysis", "review-analysis", "link-analysis", "create-reminders-from-analysis", "registry-list", "registry-readiness", "registry-set-enabled", "registry-reauthorize", "registry-register", "registry-remove", "registry-diagnostics"] as const);
-	const { emailHandlers } = await import("@app/capability-email");
+	const { emailHandlers } = await import("@app/capabilityEmail");
 	if (action === "provider-diagnostics") return emailHandlers.providerDiagnostics();
 	if (action === "accounts") return emailHandlers.accounts();
 	if (action === "rules") return emailHandlers.rules();

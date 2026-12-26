@@ -4,15 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { useSessionStore, type UserContentPart } from "@app/ui-state/session-store";
+import { useSessionStore, type UserContentPart } from "@app/state/sessionStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { usePendingExpertStore } from "@app/ui-state/pending-expert-store";
-import { useProjectsStore } from "@app/ui-state/projects-store";
-import { piSend, piSendContent, piSetSessionExpert } from "@app/ui-contract/pi-client";
-import { friendlyError } from "@app/platform/error-format";
+import { usePendingExpertStore } from "@app/state/pendingExpertStore";
+import { useProjectsStore } from "@app/state/projectsStore";
+import { ninsorAgentSend, ninsorAgentSendContent, ninsorAgentSetSessionExpert } from "@app/contract/ninsorAgentClient";
+import { friendlyError } from "@app/platform/errorFormat";
 import { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "@/lib/agent/personaMarkers";
 import { useSplitPaneStore } from "@/layout/splitPaneController";
-import type { AgentEntry } from "@app/shared-types";
+import type { AgentEntry } from "@app/sharedTypes";
 
 export class PlaceholderNeverResolvedError extends Error {
   constructor(message = localize("session.notReady", "Session creation is still in progress. Please try again in a moment.")) {
@@ -84,7 +84,7 @@ export async function newSessionFlow(args: NewSessionFlowArgs): Promise<{ realId
 
   if (deps.persona) {
     textForPi = `${EXPERT_PERSONA_BEGIN}\n${deps.persona.prompt}\n${EXPERT_PERSONA_END}\n\n${textForPi}`;
-    await piSetSessionExpert(
+    await ninsorAgentSetSessionExpert(
       realId,
       deps.persona.expertId,
       deps.persona.name,
@@ -130,8 +130,8 @@ export async function newSessionFlow(args: NewSessionFlowArgs): Promise<{ realId
       })()
     : undefined;
   await (contentForPi
-    ? piSendContent(realId, contentForPi, { autoMode: args.autoModelMode })
-    : piSend(realId, textForPi, { autoMode: args.autoModelMode }));
+    ? ninsorAgentSendContent(realId, contentForPi, { autoMode: args.autoModelMode })
+    : ninsorAgentSend(realId, textForPi, { autoMode: args.autoModelMode }));
   return { realId };
 }
 

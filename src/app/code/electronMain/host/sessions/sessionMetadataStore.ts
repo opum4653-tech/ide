@@ -9,8 +9,8 @@ import { join } from "node:path";
 
 import { applyPendingStorageRestoreSync, openStorageSync, SettingsStore, agentHome } from "@app/storage";
 
-import { bumpCacheEpoch } from "../../../../../../packages/agents/main/src/core/cache";
-import { piHome } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import { bumpCacheEpoch } from "../../../../platform/agent/node/host/core/cache";
+import { ninsorAgentHome } from "../../../../platform/agent/node/host/core/hostPaths";
 
 const NAMESPACE = "session-metadata";
 const KEY_PINNED = "pinned";
@@ -33,14 +33,14 @@ export interface SessionMetadataSnapshot {
 let cachedStore: SessionMetadataStore | null = null;
 
 function defaultDatabasePath(): string {
-  return join(piHome(), "app.sqlite");
+  return join(ninsorAgentHome(), "app.sqlite");
 }
 
 function defaultLegacyJsonPath(): string {
-  return join(piHome(), LEGACY_JSON_FILE);
+  return join(ninsorAgentHome(), LEGACY_JSON_FILE);
 }
 
-function defaultPiHome(): string {
+function defaultNinsorHome(): string {
   return agentHome();
 }
 
@@ -276,5 +276,5 @@ export async function __writeLegacyJsonForTest(snapshot: {
 export const __testInternals = {
   defaultDatabasePath,
   defaultLegacyJsonPath,
-  defaultPiHome,
+  defaultNinsorHome,
 };

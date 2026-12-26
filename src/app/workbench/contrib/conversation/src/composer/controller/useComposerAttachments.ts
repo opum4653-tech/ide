@@ -4,13 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { getCurrentWebview } from "@app/platform/electron-api";
+import { getCurrentWebview } from "@app/platform/electronApi";
 import {
   collectDroppedPaths,
   isDragDrop,
   isDragHovering,
   type DragDropEvent,
-} from "@app/platform/files/drop-utils";
+} from "@app/platform/files/dropUtils";
 import { pickFiles as pickComposerFiles, pickImages as pickComposerImages, readImageFile as readComposerImageFile, readImagePath } from "./sendPayload";
 
 const DROPPED_IMAGE_RE = /\.(png|jpe?g|webp|gif)$/i;

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { DropdownMenu, DropdownMenuDivider } from "@app/ui-primitives";
+import { DropdownMenu, DropdownMenuDivider } from "@app/primitives";
 
 import type { SplitDirection } from "./splitPaneController";
 

@@ -22,7 +22,7 @@ import { ChevronDown, ChevronUp, GripVertical, Pause, Play, Send, X } from "luci
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useMessageQueueStore, type QueueItem } from "@/stores/messageQueueStore";
-import type { UserContentPart } from "@app/ui-state/session-store";
+import type { UserContentPart } from "@app/state/sessionStore";
 
 import { useRowPanelNav } from "../../chatview/controller/useRowPanelNav";
 

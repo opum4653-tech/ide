@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from "@app/nls";
-import { invoke } from "@app/platform/electron-api";
+import { invoke } from "@app/platform/electronApi";
 import { createElectronDirectoryReader } from "@/lib/files/electronKbReader";
-import { createLocalKbProvider } from "@app/files-kb";
-import { registerKbProvider, searchKb, unregisterKbProvider, type KbEntry } from "@app/files-kb";
+import { createLocalKbProvider } from "@app/filesKb";
+import { registerKbProvider, searchKb, unregisterKbProvider, type KbEntry } from "@app/filesKb";
 
 let loadedRootsKey = "";
 let loadedProviderIds: string[] = [];

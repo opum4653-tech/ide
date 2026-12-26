@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { AccountLinkingPanel } from "./AccountLinkingPanel";
 import { GatewayHealthPanel } from "./GatewayHealthPanel";
 import { SessionManagementPanel } from "./SessionManagementPanel";
@@ -44,7 +44,7 @@ export function apply(ctx: UiRuntimeContext): () => void {
           kind: "keyed",
           key: p.key,
           scope: "root",
-          registrant: "@app/ui-account",
+          registrant: "@app/account",
         },
         p.component as never
       )
@@ -56,7 +56,7 @@ export function apply(ctx: UiRuntimeContext): () => void {
           name: p.legacySlot,
           kind: "single",
           scope: "root",
-          registrant: "@app/ui-account",
+          registrant: "@app/account",
         },
         p.component as never
       )

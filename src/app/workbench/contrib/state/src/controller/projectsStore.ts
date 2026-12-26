@@ -5,8 +5,8 @@
 
 import { create } from "zustand";
 import debounce from "lodash/debounce";
-import type { CasdoorResourceRecord } from "@app/auth-casdoor";
-import type { BuddyExecutionRef } from "@app/collaboration-protocol";
+import type { CasdoorResourceRecord } from "@app/authCasdoor";
+import type { BuddyExecutionRef } from "@app/collaborationProtocol";
 
 export interface RefItem {
   id: string;

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { loadPdfJs } from "../../controller/pdfjsLoader";
 
 const MAX_INITIAL_PAGES = 3;

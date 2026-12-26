@@ -101,8 +101,8 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
-  border: 1px solid var(--wb-border-default);
-  border-radius: 12px;
+  border: var(--wb-card-border);
+  border-radius: var(--wb-menu-radius, 12px);
   font-size: var(--wb-font-size-base, 13px);
   animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
@@ -115,7 +115,7 @@
 .slash-commands__header {
   flex: none;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
   background: var(--wb-bg-secondary);
   color: var(--wb-text-tertiary);
   font-size: var(--wb-font-size-xs);
@@ -181,7 +181,7 @@
 
   padding: 1px 6px;
   border-radius: 999px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-button-border);
   background: var(--wb-bg-tertiary);
   color: var(--wb-text-medium);
   font-family: var(--wb-font-sans, system-ui), sans-serif;
@@ -225,8 +225,7 @@
   padding: 0 0 12px;
   overflow: hidden;
   box-sizing: border-box;
-  border: 1px solid var(--wb-border-default);
-  border-bottom: 0;
+  border: var(--wb-card-border);
   border-radius: var(--wb-composer-radius, 14px) var(--wb-composer-radius, 14px) 0 0;
   background: var(--wb-bg-secondary, var(--wb-bg-primary));
   color: var(--wb-text-medium);
@@ -264,7 +263,7 @@
   color: var(--wb-text-strong);
 }
 .composer-queued--open .composer-queued__head {
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
 }
 .composer-queued__meta {
   min-width: 0;

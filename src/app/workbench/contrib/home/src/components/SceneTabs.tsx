@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo } from "react";
-import type { HomeModeId } from "@app/ui-shared";
+import type { HomeModeId } from "@app/shared";
 import { useT } from "@/lib/platform/localization";
-import { AnimatedTabs } from "@app/ui-primitives";
+import { AnimatedTabs } from "@app/primitives";
 
 interface SceneTabsProps {
   activeMode: HomeModeId;

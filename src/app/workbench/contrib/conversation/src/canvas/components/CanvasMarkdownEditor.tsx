@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Markdown } from "@app/ui-markdown";
-import type { CanvasTab } from "@app/ui-state/canvas-store";
+import { Markdown } from "@app/markdown";
+import type { CanvasTab } from "@app/state/canvasStore";
 
 export interface CanvasMarkdownEditorProps {
   tab: CanvasTab;

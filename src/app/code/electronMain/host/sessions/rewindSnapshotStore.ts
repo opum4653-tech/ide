@@ -6,7 +6,7 @@
 import { readFile, rename } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { RewindBlobStore } from "@app/storage";
-import { piHome } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import { ninsorAgentHome } from "../../../../platform/agent/node/host/core/hostPaths";
 
 export interface FileSnapshot {
   toolCallId: string;
@@ -43,7 +43,7 @@ export interface RewindSnapshotFile {
 const migratedLegacyPaths = new Set<string>();
 
 export async function legacyRewindSnapshotPath(): Promise<string> {
-  return join(piHome(), "app-rewind-snapshots.json");
+  return join(ninsorAgentHome(), "app-rewind-snapshots.json");
 }
 
 export function toSnapshotPathKey(filePath: string): string {

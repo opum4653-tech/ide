@@ -10,8 +10,8 @@ import {
   selectQuestionForSession,
   type QuestionItem,
   type QuestionOption,
-} from "@app/ui-state/question-store";
-import { piResolveQuestion } from "@app/ui-contract/pi-client";
+} from "@app/state/questionStore";
+import { ninsorAgentResolveQuestion } from "@app/contract/ninsorAgentClient";
 
 export function normalizeQuestionOption(opt: string | QuestionOption): QuestionOption {
   if (typeof opt === "string") return { label: opt };
@@ -96,7 +96,7 @@ function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
         outcome: "answered",
         ...(summary ? { summary } : {}),
       });
-      await piResolveQuestion(head.requestId, {
+      await ninsorAgentResolveQuestion(head.requestId, {
         answers,
         annotations: Object.keys(annotations).length ? annotations : undefined,
       });
@@ -117,7 +117,7 @@ function QuestionInlineCardInner({ sessionId }: { sessionId: string | null }) {
         title: head.title || "Assistant question",
         outcome: "dismissed",
       });
-      await piResolveQuestion(head.requestId, { cancelled: true });
+      await ninsorAgentResolveQuestion(head.requestId, { cancelled: true });
     } catch (e) {
       console.error("cancel question failed", e);
     } finally {

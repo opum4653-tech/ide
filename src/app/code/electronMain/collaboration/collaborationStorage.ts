@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { BuddyEvent } from "@app/collaboration-protocol";
-import type { InboxCursor } from "@app/collaboration-inbox";
+import type { BuddyEvent } from "@app/collaborationProtocol";
+import type { InboxCursor } from "@app/collaborationInbox";
 import { createPrivateKey, generateKeyPairSync, randomBytes, type KeyLike } from "node:crypto";
 import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";

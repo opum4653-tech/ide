@@ -13,10 +13,10 @@ import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
 import { slotManager } from "../agentSlot/slotManager";
-import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/pi/piResources";
-import type { AppSubagentsConfig } from "../host/pi/piResources";
+import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/ninsorAgent/ninsorAgentResources";
+import type { AppSubagentsConfig } from "../host/ninsorAgent/ninsorAgentResources";
 import { dispatchMainNotifications } from "../window/notifications";
-import { defaultAgentWorkspaceDir, piHome } from "../../../../../packages/agents/main/src/core/hostPaths";
+import { defaultAgentWorkspaceDir, ninsorAgentHome } from "../../../platform/agent/node/host/core/hostPaths";
 import { casdoorAuth } from "../casdoor/casdoorAuth";
 import {
 	absolutePath,
@@ -28,7 +28,7 @@ import {
 	emailSearchPayload,
 	emailTagMutationPayload,
 	enumValue,
-	fromPiPermissionMode,
+	fromNinsorPermissionMode,
 	httpUrl,
 	modelId,
 	normalizePromptContent,
@@ -50,7 +50,7 @@ import {
 	saveDialogOptions,
 	stringValue,
 	throwWorkspaceIpcError,
-	toPiPermissionMode,
+	toNinsorPermissionMode,
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";
@@ -193,11 +193,11 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			};
 		});
 
-		let folderTrustModule: typeof import("@app/folder-trust") | null = null;
+		let folderTrustModule: typeof import("@app/folderTrust") | null = null;
 		const folderTrust = async () => {
-			folderTrustModule ??= await import("@app/folder-trust");
+			folderTrustModule ??= await import("@app/folderTrust");
 			if (!folderTrustModule.getFolderTrustStore()) {
-				folderTrustModule.mountFolderTrust({ storagePath: join(piHome(), "folder-trust.json") });
+				folderTrustModule.mountFolderTrust({ storagePath: join(ninsorAgentHome(), "folder-trust.json") });
 			}
 			return folderTrustModule.folderTrustHandlers;
 		};
@@ -284,38 +284,38 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("teams:create", async (_e, args: unknown) => {
 			const input = recordValue(args, "team create payload");
-			const { teamToolsHandlers } = await import("@app/team-team");
+			const { teamToolsHandlers } = await import("@app/teamTeam");
 			return teamToolsHandlers.create(requiredString(input.goal, "goal"), input.size === undefined ? "medium" : enumValue(input.size, "size", ["small", "medium", "large"] as const));
 		});
 		wrapIpcHandler("teams:status", async (_e, teamId: unknown) => {
-			const { teamToolsHandlers } = await import("@app/team-team");
+			const { teamToolsHandlers } = await import("@app/teamTeam");
 			return teamToolsHandlers.status(requiredString(teamId, "teamId"));
 		});
 		wrapIpcHandler("teams:delete", async (_e, teamId: unknown) => {
-			const { teamToolsHandlers } = await import("@app/team-team");
+			const { teamToolsHandlers } = await import("@app/teamTeam");
 			return teamToolsHandlers.delete(requiredString(teamId, "teamId"));
 		});
 		wrapIpcHandler("shellfs:open-url", async (_e, url: string) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			return shellFsHandlers.openUrl(httpUrl(url, "url"));
 		});
 		wrapIpcHandler("shellfs:open-path", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "open path payload");
 			return shellFsHandlers.openPath(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:reveal", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "reveal payload");
 			return shellFsHandlers.reveal(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:stat", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "stat payload");
 			return shellFsHandlers.stat(requiredString(input.path, "path"), resolveOptionalSafeCwd(input));
 		});
 		wrapIpcHandler("shellfs:read-text", async (_e, args: { path: string; cwd?: string; maxBytes?: number }) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "read text payload");
 			const pathValue = requiredString(input.path, "path");
 			const maxBytes = input.maxBytes === undefined || input.maxBytes === null
@@ -339,13 +339,24 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			return shellFsHandlers.readTextFile(pathValue, cwd, maxBytes);
 		});
 		wrapIpcHandler("shellfs:read-file-base64", async (_e, args: { path: string; cwd?: string; maxBytes?: number }) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "read file payload");
+			const pathValue = requiredString(input.path, "path");
+			const maxBytes = optionalFiniteInteger(input.maxBytes, "maxBytes", 20 * 1024 * 1024, 1, 50 * 1024 * 1024);
+			if (isApprovedOpenPath(pathValue)) {
+				const resolved = resolve(pathValue);
+				const st = await fs.stat(resolved, { throwIfNoEntry: false });
+				if (!st) throw new Error(`File does not exist: ${resolved}`);
+				if (!st.isFile()) throw new Error(`Not a file: ${resolved}`);
+				if (st.size > maxBytes) throw new Error(`file exceeds maxBytes (${maxBytes})`);
+				const data = await fs.readFile(resolved);
+				return data.toString("base64");
+			}
 			const cwd = resolveOptionalSafeCwd(input);
-			return shellFsHandlers.readFileBase64(requiredString(input.path, "path"), cwd, optionalFiniteInteger(input.maxBytes, "maxBytes", 20 * 1024 * 1024, 1, 50 * 1024 * 1024));
+			return shellFsHandlers.readFileBase64(pathValue, cwd, maxBytes);
 		});
 		wrapIpcHandler("shellfs:write-text", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "write text payload");
 			const pathValue = requiredString(input.path, "path");
 			const content = stringValue(input.content, "content");
@@ -358,7 +369,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			return shellFsHandlers.writeTextFile(pathValue, content, await resolveWriteRoot(rootCandidate));
 		});
 		wrapIpcHandler("shellfs:export-text", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "export text payload");
 			return shellFsHandlers.exportTextFile(requireApprovedSavePath(absolutePath(input.path, "path")), stringValue(input.content, "content"));
 		});
@@ -396,23 +407,23 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			);
 		});
 		wrapIpcHandler("shellfs:mkdir", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "make directory payload");
 			return shellFsHandlers.makeDirectory(requiredString(input.path, "path"), await resolveWriteRoot(input.workspaceRoot));
 		});
 		wrapIpcHandler("shellfs:list-dir", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "list directory payload");
 			return shellFsHandlers.listDir(requiredString(input.path, "path"), resolvedCwd(input, resolvePassiveCwd), optionalFiniteInteger(input.maxEntries, "maxEntries", 2000, 1, 10000));
 		});
 		wrapIpcHandler("shellfs:browse-directory", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			if (typeof args === "string") return shellFsHandlers.browseDirectory(requiredString(args, "path"), resolvePassiveCwd());
 			const input = recordValue(args, "browse directory payload");
 			return shellFsHandlers.browseDirectory(requiredString(input.path, "path"), resolvedCwd(input, resolvePassiveCwd));
 		});
 		wrapIpcHandler("list_dir", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "list directory payload");
 			return shellFsHandlers.listDir(requiredString(input.path, "path"), resolvedCwd(input, resolvePassiveCwd), optionalFiniteInteger(input.maxEntries, "maxEntries", 2000, 1, 10000));
 		});
@@ -421,7 +432,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			await shell.openExternal(url);
 		});
 		wrapIpcHandler("export_text_file", async (_e, args: unknown) => {
-			const { shellFsHandlers } = await import("@app/fs-fs-local");
+			const { shellFsHandlers } = await import("@app/fsFsLocal");
 			const input = recordValue(args, "export text payload");
 			return shellFsHandlers.exportTextFile(requireApprovedSavePath(absolutePath(input.path, "path")), stringValue(input.content, "content"));
 		});
@@ -440,7 +451,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 
 		wrapIpcHandler("calendar:list", async (_e, args?: { from?: string; to?: string; roomId?: string; contextRef?: string }) => {
 			const input = args === undefined ? {} : recordValue(args, "calendar list payload");
-			const { calendarHandlers } = await import("@app/capability-calendar");
+			const { calendarHandlers } = await import("@app/capabilityCalendar");
 			return calendarHandlers.list({
 				...(input.from === undefined ? {} : { from: requiredString(input.from, "from") }),
 				...(input.to === undefined ? {} : { to: requiredString(input.to, "to") }),
@@ -450,7 +461,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("calendar:create", async (_e, args: unknown) => {
 			const input = recordValue(args, "calendar create payload");
-			const { calendarHandlers } = await import("@app/capability-calendar");
+			const { calendarHandlers } = await import("@app/capabilityCalendar");
 			return calendarHandlers.create({
 				title: requiredString(input.title, "title"),
 				start: requiredString(input.start, "start"),
@@ -468,7 +479,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("calendar:update", async (_e, args: unknown) => {
 			const input = recordValue(args, "calendar update payload");
 			const patch = recordValue(input.patch, "calendar update patch");
-			const { calendarHandlers } = await import("@app/capability-calendar");
+			const { calendarHandlers } = await import("@app/capabilityCalendar");
 			return calendarHandlers.update(requiredString(input.id, "id"), {
 				...(patch.title === undefined ? {} : { title: requiredString(patch.title, "patch.title") }),
 				...(patch.start === undefined ? {} : { start: requiredString(patch.start, "patch.start") }),
@@ -483,7 +494,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			});
 		});
 		wrapIpcHandler("calendar:delete", async (_e, id: string) => {
-			const { calendarHandlers } = await import("@app/capability-calendar");
+			const { calendarHandlers } = await import("@app/capabilityCalendar");
 			return calendarHandlers.remove(requiredString(id, "id"));
 		});
 		wrapIpcHandler("permission:list", async () => {
@@ -499,16 +510,16 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		wrapIpcHandler("permission:mode-get", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
-			return fromPiPermissionMode(await permissionHandlers.readMode());
+			return fromNinsorPermissionMode(await permissionHandlers.readMode());
 		});
 		wrapIpcHandler("permission:mode-set", async (_e, mode: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
-			return permissionHandlers.writeMode(toPiPermissionMode(publicPermissionMode(mode)));
+			return permissionHandlers.writeMode(toNinsorPermissionMode(publicPermissionMode(mode)));
 		});
 		wrapIpcHandler("settings:export-bundle", async () => {
-			const { readAgentDefaults } = await import("../host/pi/piResources");
-			const { getAgentRuntimeConfig } = await import("../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+			const { readAgentDefaults } = await import("../host/ninsorAgent/ninsorAgentResources");
+			const { getAgentRuntimeConfig } = await import("../../../platform/agent/node/host/core/agentRuntimeConfig");
 			const { readProviderMetaMap } = await import("../host/providers");
 			const [defaults, runtimeConfig, providerMeta] = await Promise.all([
 				readAgentDefaults(),
@@ -525,8 +536,8 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("settings:import-bundle", async (_e, args: unknown) => {
 			const input = recordValue(args, "settings import payload");
-			const { writeAgentDefaults } = await import("../host/pi/piResources");
-			const { updateAgentRuntimeConfig } = await import("../../../../../packages/agents/main/src/core/agentRuntimeConfig");
+			const { writeAgentDefaults } = await import("../host/ninsorAgent/ninsorAgentResources");
+			const { updateAgentRuntimeConfig } = await import("../../../platform/agent/node/host/core/agentRuntimeConfig");
 			const { emitRendererEvent } = await import("../host/ipc/agentHostProxy");
 			const providerMeta = Object.prototype.hasOwnProperty.call(input, "providerMeta")
 				? (await import("../host/providers")).parseProviderMetaMap(input.providerMeta)

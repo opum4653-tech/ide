@@ -10,7 +10,7 @@ import type {
   AgentBridgeEventChannel,
   AgentBridgeInvokeChannel,
   AgentBridgeTransport,
-} from "@app/platform-agent/common";
+} from "@app/platformAgent/common";
 
 describe("createAgentBridge", () => {
   it("routes calls through the injected transport with structured payloads", async () => {

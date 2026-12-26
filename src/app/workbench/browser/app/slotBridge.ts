@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useSlotComponents, useSlotEntries, useSlotPayloads } from "@app/ui-runtime/client";
-import type { SlotEntry } from "@app/ui-runtime/client";
+import { useSlotComponents, useSlotEntries, useSlotPayloads } from "@app/runtime/client";
+import type { SlotEntry } from "@app/runtime/client";
 
 /**
  * Resolve the first implementation of a workbench slot.

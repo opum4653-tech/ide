@@ -5,15 +5,15 @@
 
 import { ipcMain } from "electron";
 
-import { generateTraceId } from "@app/logging-shared";
-import { resolveDisabledAgentInitResult } from "@app/platform-agent/common";
+import { generateTraceId } from "@app/loggingShared";
+import { resolveDisabledAgentInitResult } from "@app/platformAgent/common";
 import { slotManager } from "../../agentSlot/slotManager";
 
 import {
   hostDispatched,
   hostFailed,
   hostReceived,
-} from "../../../../../../packages/agents/main/src/agentHostLog";
+} from "../../../../platform/agent/node/host/agentHostLog";
 import {
   absolutePath,
   optionalString,

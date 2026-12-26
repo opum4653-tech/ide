@@ -277,7 +277,7 @@
   right: 0;
   width: 160px;
   background: var(--atm-popover-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 16px;
   padding: 8px;
   z-index: 100;
@@ -625,7 +625,7 @@
   right: 0;
   min-width: 128px;
   background: var(--atm-popover-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   padding: 4px;
   z-index: 100;
@@ -818,7 +818,7 @@
 .atm-modal-input {
   width: 100%;
   height: 32px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   background: var(--atm-surface);
   color: var(--atm-text-primary);
   border-radius: 8px;
@@ -839,7 +839,7 @@
   right: 0;
   z-index: 100;
   background: var(--atm-popover-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-input-border);
   border-radius: 8px;
   max-height: 240px;
   overflow-y: auto;
@@ -937,7 +937,7 @@
   max-height: 280px;
   overflow-y: auto;
   background: var(--atm-popover-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   padding: 4px;
   z-index: 100;
@@ -989,7 +989,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   padding: 0 10px 0 12px;
   font-size: var(--wb-font-size-base);
@@ -1011,7 +1011,7 @@
 .atm-custom-select-dropdown {
   max-height: 220px;
   overflow-y: auto;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   background: var(--atm-popover-bg);
   padding: 6px;
@@ -1048,7 +1048,7 @@
   flex-wrap: nowrap;
   gap: 4px;
   padding: 4px 28px 4px 8px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   background: var(--atm-surface);
   color: var(--atm-text-primary);
@@ -1118,7 +1118,7 @@
 .atm-monthday-picker-dropdown {
   max-height: 180px;
   overflow-y: auto;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   background: var(--atm-popover-bg);
   padding: 6px;
@@ -1131,7 +1131,7 @@
   min-width: 40px;
   height: 30px;
   border-radius: 6px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--atm-surface-soft);
   color: var(--atm-text-secondary);
   font-size: var(--wb-font-size-sm);
@@ -1160,7 +1160,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 0 12px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 6px;
   background: var(--atm-surface);
   color: var(--atm-text-primary);
@@ -1175,7 +1175,7 @@
 .atm-time-picker-icon { color: var(--atm-text-tertiary); }
 .atm-time-picker-dropdown {
   border-radius: 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--atm-popover-bg);
   padding: 12px;
   overflow-y: auto;
@@ -1214,7 +1214,7 @@
   height: 32px;
   padding: 5px 16px;
   border-radius: 0;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--atm-surface);
   color: var(--atm-text-secondary);
   font-size: var(--wb-font-size-md);
@@ -1262,7 +1262,7 @@
   gap: 12px;
   padding: 0 12px;
   border-radius: 6px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--atm-surface);
   cursor: pointer;
   transition: border-color 0.15s ease;
@@ -1300,7 +1300,7 @@
 .atm-validity-clear:hover:not(:disabled) { background: var(--atm-surface-hover); color: var(--atm-text-primary); }
 .atm-validity-dropdown {
   border-radius: 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--atm-popover-bg);
   padding: 16px;
   overflow-y: auto;
@@ -1367,7 +1367,7 @@
 .atm-validity-calendar-footer {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1443,7 +1443,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-left: 1px solid var(--wb-border-default);
+  border-left: var(--wb-divider);
 }
 .atm-detail-run-history-header {
   display: flex;
@@ -1538,7 +1538,7 @@
   justify-content: space-between;
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 6px;
   background: var(--atm-surface);
   cursor: pointer;
@@ -1578,7 +1578,7 @@
   z-index: 100;
   margin-top: 4px;
   background: var(--atm-popover-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 6px;
   max-height: 280px;
   display: flex;
@@ -1612,7 +1612,7 @@
   font-size: var(--wb-font-size-sm);
   color: var(--atm-text-secondary);
   cursor: pointer;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
   transition: background-color 0.12s ease;
 
   width: 100%;
@@ -1654,7 +1654,7 @@
   width: 360px;
   max-width: calc(100vw - 48px);
   background: var(--atm-popover-bg);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 8px;
   padding: 4px;
   z-index: 100;
@@ -1673,7 +1673,7 @@
   text-align: left;
 }
 .automation-permission-picker__item:hover { background: var(--atm-surface-hover); }
-.automation-permission-picker__item--divider { border-top: 1px solid var(--wb-border-default); }
+.automation-permission-picker__item--divider { border-top: var(--wb-divider); }
 .automation-permission-picker__check-col {
   display: inline-flex;
   align-items: center;
@@ -1754,9 +1754,9 @@
 .atm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .atm-btn--primary { background: var(--atm-primary-btn-bg); color: var(--atm-primary-btn-text); border-color: var(--wb-border-default); }
 .atm-btn--primary:hover:not(:disabled) { background: var(--atm-primary-btn-hover-bg); border-color: var(--wb-border-default); }
-.atm-btn--secondary { background: var(--atm-secondary-btn-bg); color: var(--atm-secondary-btn-text); border: 1px solid var(--wb-border-default); }
+.atm-btn--secondary { background: var(--atm-secondary-btn-bg); color: var(--atm-secondary-btn-text); border: var(--wb-card-border); }
 .atm-btn--secondary:hover:not(:disabled) { background: var(--atm-secondary-btn-hover-bg); }
-.atm-btn--danger { background: var(--atm-result-failed-bg); color: var(--atm-result-failed-text); border: 1px solid var(--wb-border-default); }
+.atm-btn--danger { background: var(--atm-result-failed-bg); color: var(--atm-result-failed-text); border: var(--wb-card-border); }
 .atm-btn--danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--atm-result-failed-bg) 85%, var(--atm-result-failed-text) 15%);
   border-color: var(--wb-border-default);
@@ -1792,7 +1792,7 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 4px;
   background: var(--atm-surface, #fff);
   color: var(--atm-primary-btn-text, #fff);
@@ -1810,7 +1810,7 @@
   gap: 12px;
   padding: 12px 16px;
   background: linear-gradient(180deg, rgba(124, 58, 237, 0.10), rgba(124, 58, 237, 0.04));
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
   font-size: var(--wb-font-size-base);
   line-height: 1.5;
   color: var(--atm-text-primary);
@@ -1843,7 +1843,7 @@
 .atm-migration-banner__btn {
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: transparent;
   color: var(--wb-accent);
   cursor: pointer;
@@ -1922,7 +1922,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: 12px;
   background: var(--atm-surface, var(--wb-bg-primary));
   color: var(--atm-text-primary, var(--wb-text-strong));

@@ -11,7 +11,7 @@ import { join } from "node:path";
  * Shared path/ignore re-export helper so search/ modules import storage & fs helpers cleanly.
  */
 export { dataRoot } from "@app/storage";
-export { loadWorkspaceIgnore } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
+export { loadWorkspaceIgnore } from "../../../../platform/agent/node/tools/fs/workspace/paths";
 import { BinaryBloomFilter } from "./bloomFilter";
 import { atomicWriteWithFsync, sha256Hex } from "./generationStore";
 

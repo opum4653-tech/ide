@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/ui-primitives";
+import { Modal } from "@app/primitives";
 import { TiptapEditor } from "./TiptapEditor";
 import { htmlToMarkdown } from "../lib/markdownBridge";
 

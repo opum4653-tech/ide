@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useSlotPayloads } from "@app/ui-runtime/client";
+import { useSlotPayloads } from "@app/runtime/client";
 import type { EditorToolbarAction } from "./toolbarActions";
 import type { EditorSlashCommandContribution } from "./slashCommand";
 import type { EditorMentionSource } from "./mention";

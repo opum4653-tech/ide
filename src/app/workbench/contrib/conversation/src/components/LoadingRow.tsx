@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { ReadingIndicator, Spinner } from "@app/ui-primitives";
-import { isMemoryRecallPhase, phaseLabel, type AgentPhase } from "@app/agent-rpc/stream/agent-phase";
-import { useSessionStore } from "@app/ui-state/session-store";
+import { ReadingIndicator, Spinner } from "@app/primitives";
+import { isMemoryRecallPhase, phaseLabel, type AgentPhase } from "@app/agentRpc/stream/agentPhase";
+import { useSessionStore } from "@app/state/sessionStore";
 import { formatCompactElapsed } from "../controller/toolInvocation";
 
 /**

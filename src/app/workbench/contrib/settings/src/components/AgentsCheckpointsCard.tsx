@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Select, Switch } from "@app/ui-primitives";
-import type { AgentRuntimeConfig, AgentRuntimeConfigPatch } from "@app/ui-contract/pi-client";
+import { Select, Switch } from "@app/primitives";
+import type { AgentRuntimeConfig, AgentRuntimeConfigPatch } from "@app/contract/ninsorAgentClient";
 
 interface AgentsCheckpointsCardProps {
   config: AgentRuntimeConfig;

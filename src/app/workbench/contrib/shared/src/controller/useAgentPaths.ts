@@ -36,7 +36,7 @@ export interface AgentPaths {
    
   fromEnv: boolean;
 
-  piAgentDir: string;
+  ninsorAgentAgentDir: string;
    
   resolved: boolean;
 }
@@ -55,7 +55,7 @@ function deriveFallback(home: string, resolved: boolean, fromEnv = false): Agent
     plugins: pluginsDisplayFrom(home),
     fromEnv,
      
-    piAgentDir: "",
+    ninsorAgentAgentDir: "",
     resolved,
   };
 }
@@ -79,7 +79,7 @@ function fromSnapshot(snapshot: AgentPathsSnapshot): AgentPaths {
     extensions: extensionInstallDisplayFrom(home),
     plugins: pluginsDisplayFrom(home),
     fromEnv: snapshot.fromEnv,
-    piAgentDir: snapshot.piAgentDir ?? "",
+    ninsorAgentAgentDir: snapshot.ninsorAgentAgentDir ?? "",
     resolved: true,
   };
 }

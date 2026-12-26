@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Switch } from "@app/ui-primitives";
+import { Switch } from "@app/primitives";
 
 export interface SettingsToggleRowProps {
   title: string;

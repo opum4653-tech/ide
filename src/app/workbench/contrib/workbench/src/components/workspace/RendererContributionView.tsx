@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as React from "react";
-import type { RendererContribution } from "@app/renderer-host";
+import type { RendererContribution } from "@app/rendererHost";
 import type { RendererSlotEntry } from "@/lib/runtime/rendererPluginRuntime";
 
 type RendererContributionViewProps = {

@@ -7,7 +7,7 @@ export { CloudStoragePanel } from "../components/CloudStoragePanel";
 export { KnowledgeBasePanel } from "../components/KnowledgeBasePanel";
 export { MyFilesPanel } from "../components/MyFilesPanel";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "placeholder.my-files": { kind: "single"; scope: "root" };

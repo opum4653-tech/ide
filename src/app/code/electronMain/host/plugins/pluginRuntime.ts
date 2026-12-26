@@ -7,9 +7,9 @@ import {
   composeRendererPluginBootGraph,
   type RendererPluginBootGraph,
   type RendererPluginManifestEntry,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 export type DiscoverRendererPluginManifest = () => Promise<RendererPluginManifestEntry[]>;
 

@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { extensionPolicyGet, extensionPolicySave } from "@app/ui-contract/pi-client";
+import { extensionPolicyGet, extensionPolicySave } from "@app/contract/ninsorAgentClient";
 
 export interface ExtensionPolicyEditorProps {
    

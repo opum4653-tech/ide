@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { join } from "node:path";
-import type { PluginBundle, PluginEntryOptions } from "@app/plugin-host";
+import type { PluginBundle, PluginEntryOptions } from "@app/pluginHost";
 import type { SandboxPolicyService, SandboxRuntime, SubprocessRuntime } from "../../../deepseek/subprocessRuntime";
 
 export const DEEPSEEK_EXECUTION_PACKAGES = new Set([
@@ -76,13 +76,13 @@ export function allowDeepSeekCordisInvocation(service: string, method: string): 
 
 export function normalizeDeepSeekRuntimeEntry<T extends { id: string; name: string; config?: unknown }>(
 	entry: T,
-	piHomeDir: string,
+	ninsorAgentHomeDir: string,
 ): T {
 	if (entry.name === "@deepseek-ai/cordis-plugin-hmr" && (!entry.config || typeof entry.config !== "object" || !("root" in entry.config))) {
 		return { ...entry, config: { root: ["."] } };
 	}
 	if (entry.name === "@deepseek-ai/dsh-session-persistence-jsonl" && (!entry.config || typeof entry.config !== "object" || !("root" in entry.config))) {
-		return { ...entry, config: { root: join(piHomeDir, "sessions") } };
+		return { ...entry, config: { root: join(ninsorAgentHomeDir, "sessions") } };
 	}
 	if ((entry.id === "tool-fs-search" || entry.id === "app-dsh-tool-fs-search")
 		&& (!entry.config || typeof entry.config !== "object" || !("sampleOverCapGlobResults" in entry.config))) {
@@ -104,26 +104,26 @@ export function normalizeDeepSeekRuntimeEntry<T extends { id: string; name: stri
 
 export function deepSeekCoreRuntimeEntries(
 	profileEntries: readonly { id: string; name: string; config?: unknown; disabled?: boolean }[] = [],
-	piHomeDir: string,
+	ninsorAgentHomeDir: string,
 ): Array<{ id: string; name: string; config?: unknown; disabled?: boolean }> {
 	const coreIds = new Set(["typert", "systemPrompt", "llm", "session", "agent", "tools", "subagent", "web"]);
 	const extra = profileEntries
 		.filter((entry) => !coreIds.has(entry.id) && !isDeepSeekCorePackage(entry.name))
 		.filter((entry) => entry.name.startsWith("@deepseek-ai/") || entry.name.startsWith("@cordisjs/"))
-		.map((entry) => normalizeDeepSeekRuntimeEntry({ ...entry }, piHomeDir));
+		.map((entry) => normalizeDeepSeekRuntimeEntry({ ...entry }, ninsorAgentHomeDir));
 	const merged = new Map<string, { id: string; name: string; config?: unknown; disabled?: boolean }>();
 	for (const entry of extra) merged.set(entry.id, entry);
 	return [...merged.values()];
 }
 
-export function filterPublishedCoreBundle(bundle: PluginBundle, piHomeDir: string): PluginBundle {
+export function filterPublishedCoreBundle(bundle: PluginBundle, ninsorAgentHomeDir: string): PluginBundle {
 	const coreIds = new Set(["typert", "systemPrompt", "llm", "session", "agent", "tools", "subagent", "web"]);
 	const normalizeEntry = (entry: PluginEntryOptions): PluginEntryOptions => {
 		if (entry.id === "hmr" && (!entry.config || typeof entry.config !== "object" || !("root" in entry.config))) {
 			return { ...entry, config: { root: ["."] } };
 		}
 		if (entry.id === "session-persistence-jsonl" && (!entry.config || typeof entry.config !== "object" || !("root" in entry.config))) {
-			return { ...entry, config: { root: join(piHomeDir, "sessions") } };
+			return { ...entry, config: { root: join(ninsorAgentHomeDir, "sessions") } };
 		}
 		if ((entry.id === "tool-fs-search" || entry.id === "app-dsh-tool-fs-search")
 			&& (!entry.config || typeof entry.config !== "object" || !("sampleOverCapGlobResults" in entry.config))) {
@@ -143,7 +143,7 @@ export function filterPublishedCoreBundle(bundle: PluginBundle, piHomeDir: strin
 			return [];
 		}
 		if (patch.id === "hmr" && patch.config === undefined) return [{ ...patch, config: { root: ["."] } }];
-		if (patch.id === "session-persistence-jsonl" && patch.config === undefined) return [{ ...patch, config: { root: join(piHomeDir, "sessions") } }];
+		if (patch.id === "session-persistence-jsonl" && patch.config === undefined) return [{ ...patch, config: { root: join(ninsorAgentHomeDir, "sessions") } }];
 		if (patch.id === "tool-fs-search" && patch.config === undefined) return [{ ...patch, config: { sampleOverCapGlobResults: false } }];
 		if (patch.id === "tool-subagent" && patch.config === undefined) {
 			return [{ ...patch, config: { provider: "spawn", toolName: "subagent", backgroundMode: "continuable" } }];

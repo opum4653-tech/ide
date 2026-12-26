@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { invoke } from "@app/platform/electron-api";
-import { useLiveStatusStore } from "@app/ui-state/live-status-store";
+import { invoke } from "@app/platform/electronApi";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 
 export function useTrustStatus(cwd?: string): boolean {
   const [cwdTrusted, setCwdTrusted] = useState(false);

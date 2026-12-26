@@ -7,8 +7,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useComposerAttachments } from "../composer/controller/useComposerAttachments";
 import { MentionPicker } from "./MentionPicker";
 import { AudioLines, ChevronDown, Mic, type LucideIcon } from "lucide-react";
-import type { ElectronWindowApi } from "@app/platform/electron-api";
-import { Spinner } from "@app/ui-primitives";
+import type { ElectronWindowApi } from "@app/platform/electronApi";
+import { Spinner } from "@app/primitives";
 import { product } from "@app/product";
 import {
   ModelSelector,
@@ -16,20 +16,20 @@ import {
   SlashCommands,
   type ModelOption,
   type ThinkingLevel,
-} from "@app/ui-workbench";
+} from "@app/workbench";
 import { ThumbImg } from "../parts/ThumbImg";
 import { ContextUsagePill } from "./ContextUsagePill";
 import { estimateSendCost } from "@/lib/billing/tokenEstimate";
 import {
   blocks,
   assemblePrompt,
-} from "@app/ui-contract/markdown/content-blocks";
+} from "@app/contract/markdown/contentBlocks";
 import {
   createInputHistory,
   type InputHistory,
-} from "@app/ui-contract/input-history";
+} from "@app/contract/inputHistory";
 import { InputAddMenu } from "./InputAddMenu";
-import { useAgentRuntimeConfig } from "@app/ui-contract/pi-client";
+import { useAgentRuntimeConfig } from "@app/contract/ninsorAgentClient";
 
 import { toggleVoice as toggleVoiceImpl, type VoiceRecognition } from "../composer/controller/voiceRecognition";
 import { playStatusChime } from "../composer/controller/chimes";
@@ -54,8 +54,8 @@ import {
 import { ComposerSceneTag } from "../composer/components/ComposerSceneTag";
 import { ComposerMetaRow } from "../composer/components/ComposerMetaRow";
 
-import type { AgentEntry } from "@app/shared-types";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import type { AgentEntry } from "@app/sharedTypes";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 
 export type ImageAttachment = {
   id: string;
@@ -394,7 +394,7 @@ export function ComposerInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, streaming, disabled, apiReady, setText, updateText, enqueue, send]);
 
-  const pickFiles = async () => pickFilesImpl(setAttachments);
+  const pickFiles = async () => pickFilesImpl(setAttachments, onToast);
   const pickImages = async () => pickImagesImpl(setImages, onToast);
 
   const ph = (label: string) => onPlaceholder?.(label);

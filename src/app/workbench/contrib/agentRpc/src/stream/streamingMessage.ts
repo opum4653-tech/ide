@@ -10,7 +10,7 @@ import type {
   ToolCallStatus,
   ToolCallUpdate,
   ToolCallDeltaUpdate,
-} from "@app/shared-types";
+} from "@app/sharedTypes";
 
 export interface ToolCallPart {
   kind: "tool_call";

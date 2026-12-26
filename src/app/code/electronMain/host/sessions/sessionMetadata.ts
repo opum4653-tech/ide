@@ -10,35 +10,35 @@ import { join, resolve } from "node:path";
 
 import { SessionMetadataStore, type SessionMetadataSnapshot } from "./sessionMetadataStore";
 
-import { cachedListSessions, invalidateSessionsCache } from "../../../../../../packages/agents/main/src/core/cache";
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
+import { cachedListSessions, invalidateSessionsCache } from "../../../../platform/agent/node/host/core/cache";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
 
 let state: AgentHostState = createDefaultAgentHostState();
-let piHome: () => string = () => agentHome();
-let piSessionDir: (cwd: string) => string = (cwd) => "";
+let ninsorAgentHome: () => string = () => agentHome();
+let ninsorAgentSessionDir: (cwd: string) => string = (cwd) => "";
 let emitPluginEvent: (type: string, payload: unknown) => void = () => undefined;
-let listAllPiSessions: <T = unknown>() => any = async () => [];
+let listAllNinsorSessions: <T = unknown>() => any = async () => [];
 let workspaceRegistry: () => unknown = () => undefined;
 let metadataStore = new SessionMetadataStore();
 
 export function installSessionMetadata(deps: {
   state: AgentHostState;
-  piHome: () => string;
-  piSessionDir: (cwd: string) => string;
+  ninsorAgentHome: () => string;
+  ninsorAgentSessionDir: (cwd: string) => string;
   emitPluginEvent: (type: string, payload: unknown) => void;
-  listAllPiSessions: () => Promise<unknown>;
+  listAllNinsorSessions: () => Promise<unknown>;
   workspaceRegistry: () => unknown;
 }): void {
   if (deps.state) state = deps.state;
-  if (deps.piHome) piHome = deps.piHome;
-  if (deps.piSessionDir) piSessionDir = deps.piSessionDir;
+  if (deps.ninsorAgentHome) ninsorAgentHome = deps.ninsorAgentHome;
+  if (deps.ninsorAgentSessionDir) ninsorAgentSessionDir = deps.ninsorAgentSessionDir;
   if (deps.emitPluginEvent) emitPluginEvent = deps.emitPluginEvent;
-  listAllPiSessions = deps.listAllPiSessions as any;
+  listAllNinsorSessions = deps.listAllNinsorSessions as any;
   if (deps.workspaceRegistry) workspaceRegistry = deps.workspaceRegistry;
   metadataStore = new SessionMetadataStore({
-    databasePath: join(deps.piHome(), "app.sqlite"),
-    legacyJsonPath: join(deps.piHome(), "app-state.json"),
+    databasePath: join(deps.ninsorAgentHome(), "app.sqlite"),
+    legacyJsonPath: join(deps.ninsorAgentHome(), "app-state.json"),
   });
 }
 
@@ -274,8 +274,8 @@ async function loadSessionsImpl(cwd: string) {
   const pinned = new Set(metadata.pinned);
   const archived = new Set(metadata.archived);
   const registryArchived = new Set((state.context?.get("workspaceRegistry") as { archivedSessionIds?: readonly string[] } | undefined)?.archivedSessionIds ?? []);
-  const scopedSessions = await scanSessionDir(piSessionDir(cwd));
-  const allSessions = await listAllPiSessions();
+  const scopedSessions = await scanSessionDir(ninsorAgentSessionDir(cwd));
+  const allSessions = await listAllNinsorSessions();
   const sessions = [...new Map([
     ...scopedSessions,
     ...allSessions.filter((entry: any) => resolve(entry.cwd ?? cwd) === resolve(cwd)),
@@ -345,10 +345,10 @@ async function clearSessionMetadata(): Promise<void> {
 
 async function ensureKnownSessionId(sessionId: string): Promise<void> {
   if (state.session?.sessionId === sessionId) return;
-  let sessions = await listAllPiSessions();
+  let sessions = await listAllNinsorSessions();
   if (sessions.some((entry: { id?: string }) => entry.id === sessionId)) return;
   invalidateSessionsCache();
-  sessions = await listAllPiSessions();
+  sessions = await listAllNinsorSessions();
   if (!sessions.some((entry: { id?: string }) => entry.id === sessionId)) {
     throw new Error(`Pi session not found: ${sessionId}`);
   }
@@ -366,7 +366,7 @@ async function setSessionArchived(sessionId: string, archived: boolean): Promise
 }
 
 async function setAllArchived(archived: boolean): Promise<{ updated: number }> {
-  const sessions = await listAllPiSessions();
+  const sessions = await listAllNinsorSessions();
   const knownIds = new Set<string>(sessions.map((entry: any) => entry.id));
   const result = { updated: 0 };
   await updateSessionMetadata("__bulk__", (metadata) => {

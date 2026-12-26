@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo, useState } from "react";
-import { Markdown } from "@app/ui-markdown";
+import { Markdown } from "@app/markdown";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
 
 function readDocumentThemeMode(): "light" | "dark" {
@@ -21,7 +21,7 @@ export interface MarkdownFilePreviewProps {
 }
 
 /**
- * Renders workspace Markdown files as formatted GitHub-style documents using the canonical `@app/ui-markdown` pipeline.
+ * Renders workspace Markdown files as formatted GitHub-style documents using the canonical `@app/markdown` pipeline.
  */
 export function MarkdownFilePreview({ path, content, cwd, onToast }: MarkdownFilePreviewProps) {
   const [theme, setTheme] = useState<"light" | "dark">(readDocumentThemeMode);

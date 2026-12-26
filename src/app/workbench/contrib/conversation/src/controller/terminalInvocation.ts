@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { CommandOutputContent } from "@app/shared-types";
-import type { ToolCallView } from "@app/ui-state/session-store";
+import type { CommandOutputContent } from "@app/sharedTypes";
+import type { ToolCallView } from "@app/state/sessionStore";
 
 export type ShellLanguage = "bash" | "powershell" | "sh";
 

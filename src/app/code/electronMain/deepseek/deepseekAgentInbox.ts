@@ -5,7 +5,7 @@
 
 import { randomUUID } from "node:crypto";
 import { symbols, type Context } from "@app/cordis";
-import { hashLifecycleSecret, lifecycleEntry, lifecycleEvent, lifecycleRevisionFromEntries, APP_LIFECYCLE_CUSTOM_TYPE } from "@app/core-session/lifecycle";
+import { hashLifecycleSecret, lifecycleEntry, lifecycleEvent, lifecycleRevisionFromEntries, APP_LIFECYCLE_CUSTOM_TYPE } from "@app/coreSession/lifecycle";
 import type {
   DeepSeekAgentEventEntry,
   DeepSeekAgentOptions,
@@ -15,7 +15,7 @@ import type {
   DeepSeekInboxEntry,
   DeepSeekInboxMessage,
   DeepSeekInboxTarget,
-  DeepSeekPiAgentRuntime,
+  DeepSeekNinsorAgentRuntime,
   DeepSeekToolExecution,
 } from "./deepseekTypes";
 
@@ -75,7 +75,7 @@ export function createInboxMessage(message: unknown): DeepSeekInboxMessage {
   };
 }
 
-export function createAgentInbox(source: DeepSeekPiAgentRuntime): {
+export function createAgentInbox(source: DeepSeekNinsorAgentRuntime): {
   nextTurn: DeepSeekInboxMessage[];
   nextStep: DeepSeekInboxMessage[];
   hasPending: boolean;
@@ -176,7 +176,7 @@ export function createAgentInbox(source: DeepSeekPiAgentRuntime): {
   return { nextTurn: state.nextTurn, nextStep: state.nextStep, get hasPending() { return state.nextTurn.length > 0 || state.nextStep.length > 0; }, clear, append, prepend, replace, remove, claim };
 }
 
-export function restoreAgentCoordinates(source: DeepSeekPiAgentRuntime): { turn: number; step: number } {
+export function restoreAgentCoordinates(source: DeepSeekNinsorAgentRuntime): { turn: number; step: number } {
   let turn = 0;
   let step = 0;
   for (const entry of source.getEntries?.() ?? []) {
@@ -192,7 +192,7 @@ export function restoreAgentCoordinates(source: DeepSeekPiAgentRuntime): { turn:
   return { turn, step };
 }
 
-export function restoreAgentRequest(source: DeepSeekPiAgentRuntime): DeepSeekAgentOptions | undefined {
+export function restoreAgentRequest(source: DeepSeekNinsorAgentRuntime): DeepSeekAgentOptions | undefined {
   let restored: DeepSeekAgentOptions | undefined;
   for (const entry of source.getEntries?.() ?? []) {
     if (!entry || typeof entry !== "object" || (entry as DeepSeekAgentRequestEntry).type !== "custom") continue;
@@ -213,7 +213,7 @@ export type AgentSetupTransaction = {
   lifecycleSource?: "startup" | "resume";
 };
 
-export function restoreAgentSetupTransaction(source: DeepSeekPiAgentRuntime): AgentSetupTransaction | undefined {
+export function restoreAgentSetupTransaction(source: DeepSeekNinsorAgentRuntime): AgentSetupTransaction | undefined {
   let latest: AgentSetupTransaction | undefined;
   for (const entry of source.getEntries?.() ?? []) {
     if (!entry || typeof entry !== "object" || (entry as DeepSeekAgentSetupEntry).type !== "custom") continue;
@@ -233,7 +233,7 @@ export function restoreAgentSetupTransaction(source: DeepSeekPiAgentRuntime): Ag
 }
 
 export function appendAgentSetupTransaction(
-  source: DeepSeekPiAgentRuntime,
+  source: DeepSeekNinsorAgentRuntime,
   operation: AgentSetupTransaction["operation"],
   lifecycleSource: "startup" | "resume",
   revision: number,
@@ -253,7 +253,7 @@ export function appendAgentSetupTransaction(
   })));
 }
 
-export function appendAgentLeaseLifecycle(source: DeepSeekPiAgentRuntime, phase: "begin" | "renew" | "release", token: string): void {
+export function appendAgentLeaseLifecycle(source: DeepSeekNinsorAgentRuntime, phase: "begin" | "renew" | "release", token: string): void {
   const revision = lifecycleRevisionFromEntries(source.getEntries?.() ?? []) + 1;
   source.appendCustomEntry?.(APP_LIFECYCLE_CUSTOM_TYPE, lifecycleEntry(lifecycleEvent({
     operation: "agent-lease",
@@ -274,7 +274,7 @@ export function normalizedAgentOptions(options: DeepSeekAgentOptions): DeepSeekA
   return { ...options, maxRetries };
 }
 
-export function persistAgentRequestError(source: DeepSeekPiAgentRuntime, data: Record<string, unknown>): void {
+export function persistAgentRequestError(source: DeepSeekNinsorAgentRuntime, data: Record<string, unknown>): void {
   source.appendCustomEntry?.("deepseek/agent-request-error", jsonAgentValue({ version: 1, ...data }));
 }
 

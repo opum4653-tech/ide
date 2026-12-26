@@ -5,13 +5,13 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
-import { SparklesIcon, ShieldCheckIcon } from "@app/ui-primitives/icons";
+import { SparklesIcon, ShieldCheckIcon } from "@app/primitives/icons";
 import {
-  piSetThinkingLevel,
-  piSetPermissionMode,
+  ninsorAgentSetThinkingLevel,
+  ninsorAgentSetPermissionMode,
   type AppThinkingLevel,
   type AppPermissionMode,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 const THINKING_OPTIONS: ReadonlyArray<{ value: AppThinkingLevel; label: string; title: string }> = [
   { value: "off", label: "Off", title: "Disable deep thinking" },
@@ -69,7 +69,7 @@ export const SessionControls = memo(function SessionControls({
       setBusy("thinking");
       setThinking(next);  
       try {
-        const res = await piSetThinkingLevel(sessionId, next);
+        const res = await ninsorAgentSetThinkingLevel(sessionId, next);
         const applied = res?.level ?? next;
         setThinking(applied);
         onToast?.(localize("shell.sessionControls.thinkingSwitched", "Thinking level switched to {0}", applied));
@@ -90,7 +90,7 @@ export const SessionControls = memo(function SessionControls({
       setBusy("permission");
       setPerm(next);
       try {
-        await piSetPermissionMode(sessionId, next);
+        await ninsorAgentSetPermissionMode(sessionId, next);
         onToast?.(localize("shell.sessionControls.permissionSwitched", "Permission mode switched to {0}", next));
       } catch (e) {
         if (ticket === reqRef.current) setPerm(perm);

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 import type { LazyFileTreeEntry } from "../components/LazyFileTree";
 
 export type { SlotMap };
@@ -34,7 +34,7 @@ export {
 } from "../lib/treeUtils";
 export type { TreeNode, TreeNodeId } from "../lib/treeUtils";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "files.tree": {

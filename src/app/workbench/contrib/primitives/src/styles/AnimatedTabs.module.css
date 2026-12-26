@@ -18,7 +18,7 @@
   padding: 4px;
   background: var(--wb-bg-surface, rgba(0, 0, 0, 0.03));
   border-radius: 10px;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
 }
 .ob-tabs--sm { padding: 2px; gap: 2px; border-radius: 8px; }
 .ob-tabs__btn {

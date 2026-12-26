@@ -3,14 +3,14 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Search, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { TitleBar } from "@app/ui-shell";
-import { Sidebar, SidebarHeader, SidebarHeaderActions } from "@app/ui-sidebar";
-import { SessionChangesReviewPanel } from "@app/ui-conversation";
+import { TitleBar } from "@app/shell";
+import { Sidebar, SidebarHeaderActions } from "@app/sidebar";
+import { SessionChangesReviewPanel } from "@app/conversation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { Resizable } from "@app/ui-primitives";
-import { folderTrustIsTrusted, setEditorTelemetry } from "@app/ui-contract/pi-client";
+import { Resizable } from "@app/primitives";
+import { folderTrustIsTrusted, setEditorTelemetry } from "@app/contract/ninsorAgentClient";
 import { IS_MACOS } from "@app/platform/platform";
 import { useSlotComponent } from "../app/slotBridge";
 import { RightSidebar } from "./RightSidebar";
@@ -40,12 +40,6 @@ function SidebarSurface(props: React.ComponentProps<typeof Sidebar>) {
       handleClassName="app__sidebar-handle"
       handleLabel="Drag to resize sidebar"
     >
-      {IS_MACOS && (
-        <SidebarHeader
-          onToggleCollapse={props.onToggleCollapse}
-          showActions
-        />
-      )}
       <Component {...props} />
     </Resizable>
   );
@@ -296,7 +290,7 @@ export const IDELayout = memo(function IDELayout({
   const tourHostRef = useRef<TourModalHostHandle>(null);
   const replayTour = useCallback(() => {
     if (typeof window === "undefined") return;
-    void import("@app/ui-onboarding")
+    void import("@app/onboarding")
       .then((m) => {
         m.clearOnboardingState(window.localStorage);
         m.resetTour(window.localStorage);
@@ -332,15 +326,6 @@ export const IDELayout = memo(function IDELayout({
           onNavigateForward={runtime.navigateForward}
           actions={
             <>
-              <button
-                type="button"
-                className="titlebar__settings-button"
-                aria-label="Search"
-                title="Search (Ctrl+K)"
-                onClick={() => setSearchOpen(true)}
-              >
-                <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
               <button
                 type="button"
                 className="titlebar__settings-button"
@@ -400,6 +385,7 @@ export const IDELayout = memo(function IDELayout({
             onNewSession={handleNewSession}
             onSelect={handleSelectSession}
             onNavigate={handleNavigate}
+            onOpenSearch={() => setSearchOpen(true)}
             onOpenSettings={() => openSettings()}
             onOpenSettingsSection={(section: string) => openSettings(section as SettingsSection)}
             onOpenProject={handleOpenProjectFromSidebar}

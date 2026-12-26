@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createElement, type ReactNode } from "react";
-import type { ChildrenDecl, SlotCoreLike, SlotKind, SlotScope } from "@app/ui-slots";
+import type { ChildrenDecl, SlotCoreLike, SlotKind, SlotScope } from "@app/slots";
 
 export interface SlotRegistrationOptions {
   name: string;

@@ -6,7 +6,7 @@
 export { ProjectsPanel } from "../components/ProjectsPanel";
 export { SubagentPanel } from "../components/SubagentPanel";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "placeholder.projects": { kind: "single"; scope: "root" };

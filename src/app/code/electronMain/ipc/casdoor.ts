@@ -10,7 +10,7 @@ import { casdoorAuth } from "../casdoor/casdoorAuth";
 import { casdoorAudit } from "../casdoor/casdoorAudit";
 import { casdoorResources } from "../casdoor/casdoorResources";
 import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor/weknoraClient";
-import { hasCasdoorCapability } from "@app/auth-casdoor";
+import { hasCasdoorCapability } from "@app/authCasdoor";
 import {
 	listCasdoorGroups,
 	listCasdoorOrganizations,

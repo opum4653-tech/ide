@@ -5,7 +5,7 @@
 
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { RpcId } from "@app/plugin-host";
+import { RpcId } from "@app/pluginHost";
 import { issueHarnessResumeToken, type HarnessResumeCursor } from "./harnessResumeToken";
 import { harnessRpcIdentity } from "./harnessRpcStore";
 import { isBenignSocketClose } from "./harnessServerBenignError";

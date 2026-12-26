@@ -6,7 +6,7 @@
 import { type ReactNode } from "react";
 import { X } from "lucide-react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/ui-primitives";
+import { Modal } from "@app/primitives";
 import styles from "../styles/UpdateDialog.module.css";
 
 export type UpdateDialogState = "idle" | "downloading" | "ready" | "error";

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 
 export type { SlotMap };
 
@@ -80,7 +80,7 @@ export type {
   TourStorageLike,
 } from "../tour/controller/tourSteps";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
      
     "onboarding.wizard": {

@@ -5,22 +5,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
-import { AddIcon, SearchIcon, MoreDotsIcon } from "@app/ui-primitives/icons";
-import { Select, Skeleton } from "@app/ui-primitives";
+import { AddIcon, SearchIcon, MoreDotsIcon } from "@app/primitives/icons";
+import { Select, Skeleton } from "@app/primitives";
 import heroImg from "@/assets/landingHero.png";
-import { useProjectsStore, type ProjectMeta, type RefItem } from "@app/ui-state/projects-store";
+import { useProjectsStore, type ProjectMeta, type RefItem } from "@app/state/projectsStore";
 import {
   TEMPLATE_OPTIONS,
   getTemplate,
   ConfigRow,
   RefPickerDialog,
   useLiveProjectPickerOptions,
-} from "@app/ui-shared";
-import { ProjectDetailView, type ModelOption } from "@app/ui-workbench";
+} from "@app/shared";
+import { ProjectDetailView, type ModelOption } from "@app/workbench";
 import { casdoorCreateResource, casdoorDeleteResource, casdoorListResources, casdoorStatus, casdoorUpdateResource } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
-import { confirm, listen, openOne } from "@app/platform/electron-api";
-import { ModalShell, ProjectConfirmDialog, ProjectInputDialog } from "@app/ui-dialogs";
+import { confirm, listen, openOne } from "@app/platform/electronApi";
+import { ModalShell, ProjectConfirmDialog, ProjectInputDialog } from "@app/dialogs";
 
 interface ProjectsPanelProps {
   cwd?: string;

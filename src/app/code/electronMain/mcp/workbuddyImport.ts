@@ -58,7 +58,7 @@ interface ImportJournal {
 
 const previews = new Map<string, WorkBuddyImportPreview>();
 
-function piRoot(): string {
+function ninsorAgentRoot(): string {
 	return agentHome();
 }
 
@@ -67,7 +67,7 @@ export function workbuddyDefaultRoot(): string {
 }
 
 function importRoot(): string {
-	return join(piRoot(), "app-workbuddy-imports");
+	return join(ninsorAgentRoot(), "app-workbuddy-imports");
 }
 
 function safeName(value: string, label: string): string {
@@ -152,7 +152,7 @@ function compareVersion(left: string, right: string): number {
 }
 
 async function existingManifest(pluginId: string): Promise<Record<string, unknown> | undefined> {
-	const path = join(piRoot(), "workbuddy-experts", pluginId, "plugin.json");
+	const path = join(ninsorAgentRoot(), "workbuddy-experts", pluginId, "plugin.json");
 	return readFile(path, "utf8").then((raw) => JSON.parse(raw) as Record<string, unknown>).catch(() => undefined);
 }
 
@@ -267,7 +267,7 @@ export async function confirmWorkBuddyImport(previewToken: string): Promise<Work
 	if (!preview || Date.now() - preview.createdAt > PREVIEW_TTL_MS) throw new Error("import preview expired");
 	if (preview.errors.length || preview.disposition === "blocked" || preview.disposition === "downgrade" || preview.disposition === "conflict") throw new Error(`import cannot be confirmed: ${preview.disposition}`);
 	const importId = `${preview.pluginId}-${preview.versionName.replace(/[^A-Za-z0-9._-]/g, "_")}`;
-	const destination = join(piRoot(), "workbuddy-experts", preview.pluginId);
+	const destination = join(ninsorAgentRoot(), "workbuddy-experts", preview.pluginId);
 	const journal = await readFile(await journalPath(importId), "utf8").then((raw) => JSON.parse(raw) as ImportJournal).catch(() => undefined);
 	if (journal?.status === "installed") return { version: 1, importId, pluginId: preview.pluginId, status: "already-installed", installedFiles: journal.files, expertRoot: destination, autoActivated: false };
 	const staging = join(importRoot(), `${importId}.${randomUUID()}.staging`);
@@ -315,7 +315,7 @@ export async function confirmWorkBuddyImport(previewToken: string): Promise<Work
 			throw error;
 		}
 		destinationCommitted = true;
-		const expertRoot = join(piRoot(), "workbuddy-experts");
+		const expertRoot = join(ninsorAgentRoot(), "workbuddy-experts");
 		const centerPath = join(expertRoot, "_meta", "_expert_center.json");
 		centerBefore = await readFile(centerPath, "utf8").catch(() => undefined);
 		const center = await readFile(centerPath, "utf8").then((raw) => JSON.parse(raw) as Record<string, unknown>).catch(() => ({ categories: [], experts: [] }));
@@ -332,7 +332,7 @@ export async function confirmWorkBuddyImport(previewToken: string): Promise<Work
 		if (destinationCommitted) {
 			await rm(destination, { recursive: true, force: true });
 			if (backupPath) await rename(backupPath, destination).catch(() => undefined);
-			const centerPath = join(piRoot(), "workbuddy-experts", "_meta", "_expert_center.json");
+			const centerPath = join(ninsorAgentRoot(), "workbuddy-experts", "_meta", "_expert_center.json");
 			if (centerBefore === undefined) await rm(centerPath, { force: true }).catch(() => undefined);
 			else await writeFile(centerPath, centerBefore, { mode: 0o600 }).catch(() => undefined);
 		}
@@ -348,9 +348,9 @@ export async function rollbackWorkBuddyImport(importId: string): Promise<WorkBud
 	const safeImportId = safeName(importId, "importId");
 	const journal = await getWorkBuddyImportStatus(safeImportId);
 	if (!journal) throw new Error("import journal not found");
-	await rm(join(piRoot(), "workbuddy-experts", journal.pluginId), { recursive: true, force: true });
-	if (journal.backupPath) await rename(journal.backupPath, join(piRoot(), "workbuddy-experts", journal.pluginId));
-	const centerPath = join(piRoot(), "workbuddy-experts", "_meta", "_expert_center.json");
+	await rm(join(ninsorAgentRoot(), "workbuddy-experts", journal.pluginId), { recursive: true, force: true });
+	if (journal.backupPath) await rename(journal.backupPath, join(ninsorAgentRoot(), "workbuddy-experts", journal.pluginId));
+	const centerPath = join(ninsorAgentRoot(), "workbuddy-experts", "_meta", "_expert_center.json");
 	const center = await readFile(centerPath, "utf8").then((raw) => JSON.parse(raw) as Record<string, unknown>).catch(() => undefined);
 	if (center && Array.isArray(center.experts)) {
 		center.experts = center.experts.filter((item) => !(item && typeof item === "object" && (item as Record<string, unknown>).plugin === journal.pluginId));
@@ -358,5 +358,5 @@ export async function rollbackWorkBuddyImport(importId: string): Promise<WorkBud
 	}
 	const next = { ...journal, status: "rolled-back" as const };
 	await writeFile(await journalPath(safeImportId), `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-	return { version: 1, importId: safeImportId, pluginId: journal.pluginId, status: "rolled-back", installedFiles: journal.files, expertRoot: join(piRoot(), "workbuddy-experts", journal.pluginId), autoActivated: false };
+	return { version: 1, importId: safeImportId, pluginId: journal.pluginId, status: "rolled-back", installedFiles: journal.files, expertRoot: join(ninsorAgentRoot(), "workbuddy-experts", journal.pluginId), autoActivated: false };
 }

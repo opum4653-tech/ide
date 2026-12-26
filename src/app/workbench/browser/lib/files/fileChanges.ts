@@ -3,14 +3,14 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ChatMessage } from "@app/ui-state/session-store";
-import type { DiffContent } from "@app/shared-types";
-import { extOf } from "@app/platform/files/drop-utils";
+import type { ChatMessage } from "@app/state/sessionStore";
+import type { DiffContent } from "@app/sharedTypes";
+import { extOf } from "@app/platform/files/dropUtils";
 import {
   computeUnifiedDiff,
   parsePatchToDiffLines,
   summarizeDiff,
-} from "@app/platform/files/unified-diff";
+} from "@app/platform/files/unifiedDiff";
 
 export interface FileChange {
    

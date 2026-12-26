@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import { cx } from "../../controller/cx";
 import { decodeDataUrl, toArrayBuffer } from "../../controller/officePreview";
 import { loadPptxPreview, type PptxPreviewer } from "../../controller/officePreviewLoader";

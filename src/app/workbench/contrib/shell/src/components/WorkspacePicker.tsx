@@ -5,9 +5,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Check, Folder, FolderOpen, Search } from "lucide-react";
-import { DropdownMenu, DropdownMenuDivider, Skeleton } from "@app/ui-primitives";
-import { openOne } from "@app/platform/electron-api";
-import type { WorkspaceInfo } from "@app/ui-contract/pi-client";
+import { DropdownMenu, DropdownMenuDivider, Skeleton } from "@app/primitives";
+import { openOne } from "@app/platform/electronApi";
+import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 
 export function WorkspacePicker({
   cwd,

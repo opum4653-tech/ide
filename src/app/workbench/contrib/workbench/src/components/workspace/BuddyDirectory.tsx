@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo } from "react";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 import type { CollaborationSnapshot } from "@/lib/agent/assistantFacade";
 
 type TrustLevel = "local" | "org" | "known_peer" | "public";

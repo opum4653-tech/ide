@@ -9,9 +9,9 @@ import {
   rendererStorageRead,
   rendererStorageRemove,
   rendererStorageWrite,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
-import type { UserContentPart } from "@app/ui-state/session-store";
+import type { UserContentPart } from "@app/state/sessionStore";
 
 export interface QueueItem {
    

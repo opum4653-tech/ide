@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { CanvasTab } from "@app/ui-state/canvas-store";
-import { useT } from "@app/ui-locale/client";
+import type { CanvasTab } from "@app/state/canvasStore";
+import { useT } from "@app/locale/client";
 
 export interface CanvasFilePreviewProps {
   tab: CanvasTab;

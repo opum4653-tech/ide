@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { invoke, listenSafe } from "@app/platform/electron-api";
+import { invoke, listenSafe } from "@app/platform/electronApi";
 import styles from "../styles/StatusBar.module.css";
 import { BackgroundSessionsMenu } from "./BackgroundSessionsMenu";
 

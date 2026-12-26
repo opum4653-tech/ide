@@ -4,17 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import type { DiffContent } from "@app/shared-types";
-import { DropdownMenu } from "@app/ui-primitives";
-import { checkCommandRisk, riskLabel } from "@app/platform/security/command-risk";
-import type { PrecheckResult } from "@app/platform/security/sandbox-guard";
+import type { DiffContent } from "@app/sharedTypes";
+import { DropdownMenu } from "@app/primitives";
+import { checkCommandRisk, riskLabel } from "@app/platform/security/commandRisk";
+import type { PrecheckResult } from "@app/platform/security/sandboxGuard";
 import {
   computeUnifiedDiff,
   hunksToUnifiedLines,
   parsePatchToDiffLines,
   summarizeDiff,
   type DiffLine,
-} from "@app/platform/files/unified-diff";
+} from "@app/platform/files/unifiedDiff";
 import { AlertTriangle, Check, ChevronDown, Shield, X } from "lucide-react";
 import type { NormalizedTerminalInvocation } from "../controller/toolInvocation";
 import { AnsiText } from "./AnsiText";

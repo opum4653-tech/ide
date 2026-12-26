@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { Toast } from "../components/Toast";
 
 // The official skeleton stylesheet is anchored here because this module is always
@@ -14,7 +14,7 @@ import "react-loading-skeleton/dist/skeleton.css";
 
 export function apply(ctx: UiRuntimeContext): () => void {
   const dispose = ctx.slots.register(
-    { name: "notifications", kind: "list", scope: "root", registrant: "@app/ui-primitives" },
+    { name: "notifications", kind: "list", scope: "root", registrant: "@app/primitives" },
     Toast as never
   );
   return dispose;

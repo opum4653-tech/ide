@@ -9,7 +9,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import lockfile from "proper-lockfile";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { RpcResult } from "@app/plugin-host";
+import type { RpcResult } from "@app/pluginHost";
 
 export type PersistedHarnessRpcEntry = {
 	rpcId: string;

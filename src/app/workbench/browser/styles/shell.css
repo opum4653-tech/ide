@@ -21,6 +21,8 @@
   --app-right-sidebar-width: 320px;
   --app-chat-card-width: var(--wb-composer-max-width, 768px);
 
+  /* Base frame color: one token shared by the titlebar, body gutter, sidebar and
+   * right sidebar. The workspace panel is a card layered on top of it. */
   background: var(--app-shell-chrome-bg);
   color: var(--wb-text-strong);
 }
@@ -34,6 +36,7 @@
   min-height: 0;
   position: relative;
   overflow: hidden;
+  background: var(--app-shell-chrome-bg);
 }
 
 .app__body-row {
@@ -133,23 +136,14 @@
   overflow: hidden;
   isolation: auto;
   contain: none;
+  /* Workspace card: separated from the base frame by surface color only (no border, no shadow). */
   margin: 0 8px 8px;
   background: var(--wb-bg-primary);
-  border: 1.5px solid var(--wb-border-default);
+  border: 0;
   border-radius: var(--wb-menu-radius, 12px);
   box-shadow: none;
   clip-path: none;
   box-sizing: border-box;
-}
-
-.app__workspace-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 20;
-  box-shadow: inset 0 2px 10px color-mix(in srgb, var(--wb-palette-black-100) 10%, transparent);
 }
 
 .app__workspace-panel .app__main,
@@ -185,7 +179,9 @@
 
 .app__body>.vscode-terminal-host-shell {
   flex: 0 0 auto;
-  margin: 0 8px 8px;
+  /* Full-bleed bottom panel: left and right edges meet the frame, like the titlebar. */
+  margin: 0;
+  width: 100%;
 }
 
 .app__right-sidebar {
@@ -366,7 +362,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--wb-border-default);
+  border-bottom: var(--wb-divider);
 }
 
 .app__right-changes-branch {
@@ -444,7 +440,7 @@
   min-width: 0;
   padding: 8px 12px 12px;
   box-sizing: border-box;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
 }
 
 .app__right-sidebar-project .workspace-picker {
@@ -1015,9 +1011,6 @@
     margin: 0 4px 4px;
   }
 
-  .app__body>.vscode-terminal-host-shell {
-    margin: 0 4px 4px;
-  }
 
   .workspace-editor-tab {
     min-width: 96px;

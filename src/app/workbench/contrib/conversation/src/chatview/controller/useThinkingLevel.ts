@@ -9,9 +9,9 @@ import {
   agentsDefaultsSave,
   onDefaultsChanged,
   onThinkingLevelUpdate,
-  piSetThinkingLevel,
-} from "@app/ui-contract/pi-client";
-import type { ThinkingLevel } from "@app/ui-workbench";
+  ninsorAgentSetThinkingLevel,
+} from "@app/contract/ninsorAgentClient";
+import type { ThinkingLevel } from "@app/workbench";
 
 function isThinkingLevel(value: string | null): value is ThinkingLevel {
   return (
@@ -104,7 +104,7 @@ export function useThinkingLevel(
           .catch(() => undefined);
         return;
       }
-      void piSetThinkingLevel(sessionId, next)
+      void ninsorAgentSetThinkingLevel(sessionId, next)
         .then((res) => {
           const applied = res?.level ?? next;
           setThinkingLevel(applied);

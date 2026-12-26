@@ -236,16 +236,19 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 
 .wb-composer,
 .startup-cursor__card,
-.models-settings-panel__card,
-.models-settings-panel__empty,
-.settings-section__body,
-.settings-section__card,
-.settings-card,
 .project-card2,
 .pd-task-item {
   border: var(--wb-card-border);
   border-radius: var(--wb-radius-lg, 8px);
   box-shadow: var(--wb-card-shadow);
+}
+
+.settings-section__body,
+.settings-section__card,
+.settings-card {
+  border: none;
+  border-radius: var(--wb-radius-lg, 8px);
+  box-shadow: none;
 }
 
 .wb-composer {
@@ -325,8 +328,22 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   --wb-home-bg-primary: var(--vscode-editor-background);
   --wb-home-bg-secondary: var(--vscode-sideBar-background);
   --wb-card-bg: var(--wb-sidebar-bg);
-  --wb-card-border: 1px solid var(--wb-border-default);
+  --wb-card-hover-bg: color-mix(in srgb, var(--wb-text-strong) 4%, var(--wb-card-bg));
+  --wb-card-border: none;
+  --wb-button-border: none;
+  --wb-input-border: 1px solid var(--wb-border-default);
+  --wb-image-card-radius: 12px;
+  --wb-image-thumb-size: 60px;
+  --wb-image-lightbox-bg: color-mix(in srgb, var(--wb-bg-primary) 92%, transparent);
+  --wb-image-lightbox-control-bg: var(--wb-card-bg);
+  --wb-image-lightbox-control-hover-bg: var(--wb-bg-hover);
+  --wb-image-lightbox-control-fg: var(--wb-text-strong);
+  --wb-divider-thickness: 1px;
+  --wb-divider-scale: 1;
+  --wb-divider-color: var(--wb-border-default);
+  --wb-divider: var(--wb-divider-thickness) solid var(--wb-divider-color);
   --wb-bg-hover: var(--vscode-list-hoverBackground);
+  --wb-hover-bg: var(--wb-bg-hover);
   --wb-bg-active: var(--wb-bg-hover);
   --wb-color-bg-primary-default: var(--vscode-sideBar-background);
   --wb-color-bg-primary-hover: var(--vscode-list-hoverBackground);
@@ -507,4 +524,13 @@ body[data-theme="dark"],
   border: 0 !important;
   outline: none !important;
   box-shadow: none !important;
+}
+
+/* Placed after :root defaults so HiDPI hairline scaling always wins the cascade. */
+@media (min-resolution: 1.2dppx) {
+  :root,
+  .monaco-workbench {
+    --wb-divider-thickness: 1px;
+    --wb-divider-scale: 0.5;
+  }
 }

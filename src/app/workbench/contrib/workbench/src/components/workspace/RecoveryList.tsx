@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
-import { Skeleton, Spinner } from "@app/ui-primitives";
+import { Skeleton, Spinner } from "@app/primitives";
 import {
   harnessRecoveryClaim,
   harnessRecoveryList,
@@ -13,7 +13,7 @@ import {
   harnessRecoveryStatus,
   type HarnessRecoveryClaim,
   type HarnessRecoveryIntent,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 
 interface RecoveryListProps {
   onToast?: (message: string) => void;

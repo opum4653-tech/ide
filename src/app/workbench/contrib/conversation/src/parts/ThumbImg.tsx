@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LRUCache } from "lru-cache";
-import { expertsThumbnail } from "@app/ui-contract/pi-client";
+import { expertsThumbnail } from "@app/contract/ninsorAgentClient";
 import { LetterAvatar } from "./LetterAvatar";
 
 const cache = new LRUCache<string, string>({ max: 256 });

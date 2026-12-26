@@ -8,42 +8,42 @@ import { localize } from "@app/nls";
 import {
   agentSessionMessages,
   folderTrustIsTrusted,
-  piBackgroundDetach,
-  piBackgroundRead,
-  piCancel,
-  piCreateWorkspace,
-  piListSessions,
-  piListWorkspaceRegistry,
-  piLoadSession,
-  piRenameSession,
-  piSend,
-  piSendContent,
-  piSetModel,
+  ninsorAgentBackgroundDetach,
+  ninsorAgentBackgroundRead,
+  ninsorAgentCancel,
+  ninsorAgentCreateWorkspace,
+  ninsorAgentListSessions,
+  ninsorAgentListWorkspaceRegistry,
+  ninsorAgentLoadSession,
+  ninsorAgentRenameSession,
+  ninsorAgentSend,
+  ninsorAgentSendContent,
+  ninsorAgentSetModel,
   sessionEntriesToChatMessages,
   sessionFileDecisions,
   type InitResult,
   type WorkspaceInfo,
-} from "@app/ui-contract/pi-client";
-import { invoke, isElectronBridgeUnavailable } from "@app/platform/electron-api";
-import { friendlyError } from "@app/platform/error-format";
-import { withTrace, generateTrace } from "@app/logging-renderer";
+} from "@app/contract/ninsorAgentClient";
+import { invoke, isElectronBridgeUnavailable } from "@app/platform/electronApi";
+import { friendlyError } from "@app/platform/errorFormat";
+import { withTrace, generateTrace } from "@app/loggingRenderer";
 import {
   markSessionTurnCancelled,
   useSessionStore,
   type UserContentPart,
-} from "@app/ui-state/session-store";
-import { useFileReviewStore } from "@app/ui-state/file-review-store";
+} from "@app/state/sessionStore";
+import { useFileReviewStore } from "@app/state/fileReviewStore";
 import { useSessionsStore } from "@/stores/sessionsStore";
-import { useFeedbackStore } from "@app/ui-state/feedback-store";
-import { usePendingExpertStore } from "@app/ui-state/pending-expert-store";
-import { useProjectsStore, type ProjectMeta } from "@app/ui-state/projects-store";
+import { useFeedbackStore } from "@app/state/feedbackStore";
+import { usePendingExpertStore } from "@app/state/pendingExpertStore";
+import { useProjectsStore, type ProjectMeta } from "@app/state/projectsStore";
 import type { useOptimisticNewSession } from "@/hooks/useOptimisticNewSession";
 import { composeDiscoverBody, newSessionFlow } from "@/lib/agent/newSessionFlow";
 import { abandonInFlightStream } from "@/lib/agent/abandonStream";
 import { findPaneBySessionId, useSplitPaneStore } from "@/layout/splitPaneController";
 import { reportEvent } from "@/lib/telemetry/telemetryContract";
-import { clearRequestedMarketTab, requestMarketTab } from "@app/agent-rpc/navigation/market-tab";
-import type { AgentEntry } from "@app/shared-types";
+import { clearRequestedMarketTab, requestMarketTab } from "@app/agentRpc/navigation/marketTab";
+import type { AgentEntry } from "@app/sharedTypes";
 import type { UseAgentSessionReturn } from "@/hooks/useAgentSession";
 import {
   ACTIVE_SESSION_STORAGE_KEY,
@@ -233,7 +233,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
             label: text.slice(0, 60),
           }).catch(() => undefined);
         }
-        await piSend(targetSessionId, text, { traceId, autoMode: autoModelMode });
+        await ninsorAgentSend(targetSessionId, text, { traceId, autoMode: autoModelMode });
       } catch (e) {
         if (sessionStore.getState().sessionId === targetSessionId) {
           sessionStore.getState().setError(friendlyError(e));
@@ -293,7 +293,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
             label: (textForLog || "Attachment turn").slice(0, 60),
           }).catch(() => undefined);
         }
-        await piSendContent(targetSessionId, content, { traceId, mode: "queue", autoMode: autoModelMode });
+        await ninsorAgentSendContent(targetSessionId, content, { traceId, mode: "queue", autoMode: autoModelMode });
       } catch (e) {
         if (sessionStore.getState().sessionId === targetSessionId) {
           sessionStore.getState().setError(friendlyError(e));
@@ -327,7 +327,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     async (targetSessionId: string) => {
       markSessionTurnCancelled(targetSessionId);
       try {
-        await piCancel(targetSessionId);
+        await ninsorAgentCancel(targetSessionId);
       } catch (e) {
         if (sessionStore.getState().sessionId === targetSessionId) {
           sessionStore.getState().setError(friendlyError(e));
@@ -351,7 +351,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     async (newTitle: string) => {
       if (!currentEntry) return;
       try {
-        await piRenameSession(currentEntry.sessionId, newTitle, currentEntry.cwd);
+        await ninsorAgentRenameSession(currentEntry.sessionId, newTitle, currentEntry.cwd);
         sessionsStore.getState().upsert({ sessionId: currentEntry.sessionId, title: newTitle });
       } catch (e) {
         showToast(localize("session.renameFailed", "Rename failed: {0}", String(e).replace(/^Error:\s*/, "")));
@@ -366,7 +366,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       setAutoModelMode(false);
       setCurrentModelId(modelId);
       if (!currentSessionId) return;
-      const trySet = () => piSetModel(currentSessionId, modelId);
+      const trySet = () => ninsorAgentSetModel(currentSessionId, modelId);
       try {
         await trySet();
       } catch (e) {
@@ -377,7 +377,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
         }
         if (/unknown session/i.test(msg)) {
           try {
-            await piLoadSession(currentSessionId, currentEntry?.cwd ?? cwdRef.current);
+            await ninsorAgentLoadSession(currentSessionId, currentEntry?.cwd ?? cwdRef.current);
             await trySet();
             return;
           } catch (e2) {
@@ -395,14 +395,14 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     async (enabled: boolean) => {
       if (enabled === autoModelMode) return;
       if (!enabled && currentSessionId && currentModelId) {
-        const trySet = () => piSetModel(currentSessionId, currentModelId);
+        const trySet = () => ninsorAgentSetModel(currentSessionId, currentModelId);
         try {
           await trySet();
         } catch (error) {
           const message = String(error);
           if (/unknown session/i.test(message)) {
             try {
-              await piLoadSession(currentSessionId, currentEntry?.cwd ?? cwdRef.current);
+              await ninsorAgentLoadSession(currentSessionId, currentEntry?.cwd ?? cwdRef.current);
               await trySet();
             } catch (retryError) {
               showToast(localize("model.switchFailed", "Model switch failed: {0}", String(retryError).replace(/^Error:\s*/, "")));
@@ -425,7 +425,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       setSwitchingWorkspace(newCwd);
       setSelectedWorkspaceCwd(newCwd);
       try {
-        const created = await piCreateWorkspace(newCwd);
+        const created = await ninsorAgentCreateWorkspace(newCwd);
         const selectedCwd = created?.workspace?.cwd ?? created?.workspace?.path ?? newCwd;
         cwdRef.current = selectedCwd;
         setSelectedWorkspaceCwd(selectedCwd);
@@ -448,8 +448,8 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
           })
           .catch(() => undefined);
         const [registry, wsSessions] = await Promise.all([
-          piListWorkspaceRegistry(),
-          piListSessions(selectedCwd).catch(() => null),
+          ninsorAgentListWorkspaceRegistry(),
+          ninsorAgentListSessions(selectedCwd).catch(() => null),
         ]);
         sessionsStore.getState().setWorkspaces(registry.items);
         setWorkspaces(registry.items);
@@ -470,7 +470,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     const previousId = store.sessionId;
     if (!previousId || previousId === nextSessionId) return;
     if (store.streaming || store.runningSessionIds.has(previousId)) {
-      void piBackgroundDetach(previousId).catch(() => undefined);
+      void ninsorAgentBackgroundDetach(previousId).catch(() => undefined);
     }
   }, [sessionStore]);
 
@@ -507,7 +507,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
   const handleSelectSession = useCallback(
     async (sessionId: string, sessionCwd?: string) => {
       detachRunningForeground(sessionId);
-      void piBackgroundRead(sessionId).catch(() => undefined);
+      void ninsorAgentBackgroundRead(sessionId).catch(() => undefined);
       setPlaceholderView(null);
       if (sessionCwd && sessionCwd.trim()) {
         const neutralNorm = (init?.cwd ?? "").trim().replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
@@ -523,7 +523,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       const isLiveRunning = sessionStore.getState().runningSessionIds.has(sessionId);
       sessionStore.getState().setSession(sessionId);
       if (isLiveRunning && sessionStore.getState().messages.length > 0) {
-        void piLoadSession(sessionId, sessionCwd ?? "").catch(() => undefined);
+        void ninsorAgentLoadSession(sessionId, sessionCwd ?? "").catch(() => undefined);
         return;
       }
       sessionStore.getState().setHistoryLoading(sessionId, true);
@@ -533,10 +533,10 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
           : sessionFileDecisions(sessionId, sessionCwd)
               .then((res) => useFileReviewStore.getState().hydrateSession(sessionId, res.decisions))
               .catch(() => useFileReviewStore.getState().hydrateSession(sessionId, []));
-        await piLoadSession(sessionId, sessionCwd ?? "");
+        await ninsorAgentLoadSession(sessionId, sessionCwd ?? "");
         const [entries] = await Promise.all([agentSessionMessages(sessionId), decisionsPromise]);
         const { messages: history } = sessionEntriesToChatMessages(entries);
-        useSessionStore.getState().loadHistoryMessages(sessionId, history as unknown as import("@app/ui-state/session-store").ChatMessage[]);
+        useSessionStore.getState().loadHistoryMessages(sessionId, history as unknown as import("@app/state/sessionStore").ChatMessage[]);
       } catch (e) {
         if (sessionStore.getState().sessionId === sessionId) {
           sessionStore.getState().setError(friendlyError(e));
@@ -553,10 +553,10 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
     if (!id) return;
     sessionStore.getState().setHistoryLoading(id, true);
     try {
-      await piLoadSession(id, cwdRef.current);
+      await ninsorAgentLoadSession(id, cwdRef.current);
       const entries = await agentSessionMessages(id);
       const { messages: history } = sessionEntriesToChatMessages(entries);
-      useSessionStore.getState().loadHistoryMessages(id, history as unknown as import("@app/ui-state/session-store").ChatMessage[]);
+      useSessionStore.getState().loadHistoryMessages(id, history as unknown as import("@app/state/sessionStore").ChatMessage[]);
     } catch (e) {
       sessionStore.getState().setError(friendlyError(e));
     } finally {
@@ -574,7 +574,7 @@ export function useShellSessionActions(deps: UseShellSessionActionsDeps) {
       sessionStore.getState().setSession(newId);
       useSplitPaneStore.getState().syncExternalSession(newId);
       if (oldId && oldId !== newId) useFeedbackStore.getState().renameSession(oldId, newId);
-      void piLoadSession(newId, cwd).catch((e) => sessionStore.getState().setError(friendlyError(e)));
+      void ninsorAgentLoadSession(newId, cwd).catch((e) => sessionStore.getState().setError(friendlyError(e)));
     },
     [cwdRef, sessionStore, sessionsStore, setPlaceholderView],
   );

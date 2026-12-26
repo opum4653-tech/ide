@@ -29,7 +29,7 @@
   max-height: min(72vh, 640px);
   padding: 18px 20px 16px;
   box-sizing: border-box;
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   border-radius: var(--wb-radius-lg, 10px);
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
   color: var(--wb-fg-primary);
@@ -180,7 +180,7 @@
 }
 
 .btnGhost {
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: transparent;
   color: var(--wb-fg-secondary);
 }

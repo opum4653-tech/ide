@@ -4,21 +4,21 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Select, Switch } from "@app/ui-primitives";
+import { Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   agentsDefaultsGet,
   agentsDefaultsSave,
   onDefaultsChanged,
   type ModelOptionRow,
-} from "@app/ui-contract/pi-client";
+} from "@app/contract/ninsorAgentClient";
 import type {
   AgentDefaults,
   AutoModeStrategy,
   PromptCachingMode,
   ThinkingLevelName,
-} from "@app/shared-types";
-import { setToast } from "@app/ui-state/toast-store";
+} from "@app/sharedTypes";
+import { setToast } from "@app/state/toastStore";
 
 interface ModelsRoutingCardProps {
   enabledModels: ModelOptionRow[];

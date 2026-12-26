@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { SlotMap } from "@app/ui-slots";
+import type { SlotMap } from "@app/slots";
 import type { PolicySectionProps } from "../policy/controller/sectionContract";
 export type { SlotMap };
 
@@ -63,7 +63,7 @@ export { VoiceSettingsPage } from "../components/VoiceSettingsPage";
 export * from "./settingsPreferences";
 export * from "./settingsNav";
 
-declare module "@app/ui-slots" {
+declare module "@app/slots" {
   interface SlotMap {
 
     "overlay.settings": { kind: "single"; scope: "root" };

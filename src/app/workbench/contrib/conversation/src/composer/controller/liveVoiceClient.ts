@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { invoke, listen } from "@app/platform/electron-api";
-import type { LiveVoiceProvider } from "@app/ui-contract/pi-client";
+import { invoke, listen } from "@app/platform/electronApi";
+import type { LiveVoiceProvider } from "@app/contract/ninsorAgentClient";
 
 export type LiveVoiceSessionStatus = "idle" | "connecting" | "connected" | "error" | "ended";
 

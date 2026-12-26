@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { lazy, Suspense, type MutableRefObject, type RefObject } from "react";
-import { SearchOverlay } from "@app/ui-workbench";
+import { SearchOverlay } from "@app/workbench";
 import { useSlotComponent } from "../app/slotBridge";
 import { CustomCommandModal } from "../app/CustomCommandModal";
 import type { AppShellRuntime } from "../app/types";
@@ -14,10 +14,10 @@ const TourModalHost = lazy(() =>
   import("../app/TourModalHost").then((m) => ({ default: m.TourModalHost })),
 );
 const FolderTrustDialog = lazy(() =>
-  import("@app/ui-dialogs").then((m) => ({ default: m.FolderTrustDialog })),
+  import("@app/dialogs").then((m) => ({ default: m.FolderTrustDialog })),
 );
 const CasdoorSignInDialog = lazy(() =>
-  import("@app/ui-dialogs").then((m) => ({ default: m.CasdoorSignInDialog })),
+  import("@app/dialogs").then((m) => ({ default: m.CasdoorSignInDialog })),
 );
 
 function SearchSurface(props: React.ComponentProps<typeof SearchOverlay>) {

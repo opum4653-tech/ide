@@ -6,16 +6,16 @@
 
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSessionStore, type ChatMessage } from "@app/ui-state/session-store";
+import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
 import { MessageItem } from "../MessageItem";
 
-vi.mock("@app/ui-workbench", () => ({
+vi.mock("@app/workbench", () => ({
   MonacoDiffView: () => null,
   MonacoCodePreview: () => null,
   RendererContributionView: () => null,
   RendererSlotView: () => null,
 }));
-vi.mock("@app/ui-theme/client", () => ({
+vi.mock("@app/theme/client", () => ({
   useThemeSnapshot: (selector: (s: { current: () => { id: string; isDark: boolean } }) => unknown) =>
     selector({ current: () => ({ id: "light", isDark: false }) }),
 }));

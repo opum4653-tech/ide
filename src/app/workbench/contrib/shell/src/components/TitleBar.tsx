@@ -5,8 +5,8 @@
 
 import { ArrowLeft, ArrowRight, Menu } from "lucide-react";
 import logoMarkUrl from "@/assets/appLogo.svg";
-import { getCurrentWindow, invoke, openOne } from "@app/platform/electron-api";
-import { piCreateWorkspace, piListWorkspaces } from "@app/ui-contract/pi-client";
+import { getCurrentWindow, invoke, openOne } from "@app/platform/electronApi";
+import { ninsorAgentCreateWorkspace, ninsorAgentListWorkspaces } from "@app/contract/ninsorAgentClient";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import {
   AnchorAlignment,
@@ -311,8 +311,8 @@ export function TitleBar({
         case "openFolder":
           void openOne({ directory: true, title: "Open Folder" }).then(async (picked) => {
             if (!picked) return;
-            await piCreateWorkspace(picked).catch(() => null);
-            const ws = await piListWorkspaces().catch(() => null);
+            await ninsorAgentCreateWorkspace(picked).catch(() => null);
+            const ws = await ninsorAgentListWorkspaces().catch(() => null);
             if (ws) useSessionsStore.getState().setWorkspaces(ws);
             useSessionsStore.getState().setExpanded(picked, true);
             onSelectWorkspace?.(picked);
@@ -321,8 +321,8 @@ export function TitleBar({
         case "addFolder":
           void openOne({ directory: true, title: "Add Folder to Workspace" }).then(async (picked) => {
             if (!picked) return;
-            await piCreateWorkspace(picked).catch(() => null);
-            const ws = await piListWorkspaces().catch(() => null);
+            await ninsorAgentCreateWorkspace(picked).catch(() => null);
+            const ws = await ninsorAgentListWorkspaces().catch(() => null);
             if (ws) useSessionsStore.getState().setWorkspaces(ws);
             useSessionsStore.getState().setExpanded(picked, true);
           });

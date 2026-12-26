@@ -4,11 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { DropdownMenu } from "@app/ui-primitives";
-import { invoke } from "@app/platform/electron-api";
-import { piSessionInfo, piSessionUsage, agentOnPluginEvent } from "@app/ui-contract/pi-client";
-import { useSessionStore } from "@app/ui-state/session-store";
-import type { ContextInfo, SessionUsage } from "@app/shared-types";
+import { DropdownMenu } from "@app/primitives";
+import { invoke } from "@app/platform/electronApi";
+import { ninsorAgentSessionInfo, ninsorAgentSessionUsage, agentOnPluginEvent } from "@app/contract/ninsorAgentClient";
+import { useSessionStore } from "@app/state/sessionStore";
+import type { ContextInfo, SessionUsage } from "@app/sharedTypes";
 
 interface Snapshot {
   ctx: ContextInfo;
@@ -79,11 +79,11 @@ export function ContextUsagePill({ sessionId, onRefreshSignal }: { sessionId: st
   const refresh = useCallback(async () => {
     if (!sessionId || sessionId.startsWith("__pending_")) return;
     try {
-      const info = await piSessionInfo(sessionId);
+      const info = await ninsorAgentSessionInfo(sessionId);
       if (info?.context?.total) {
         let usage: SessionUsage | undefined;
         try {
-          const fetchedUsage = await piSessionUsage(sessionId);
+          const fetchedUsage = await ninsorAgentSessionUsage(sessionId);
           if (fetchedUsage) usage = fetchedUsage;
         } catch {   }
         setSnap({ ctx: info.context, usage });

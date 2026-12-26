@@ -5,8 +5,8 @@
 
 import { isAbsolute, join, resolve } from "node:path";
 import { agentHome, openStorageSync, SettingsStore } from "@app/storage";
-import { isUnsafePathSyntax, isWithinRoot } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
-import { isToolReadonly } from "../../../../../../packages/agents/tools/src/common/toolSafety";
+import { isUnsafePathSyntax, isWithinRoot } from "../../../../platform/agent/node/tools/fs/workspace/paths";
+import { isToolReadonly } from "../../../../platform/agent/node/tools/common/toolSafety";
 
 export type ExecutionScope =
   | "full_access"

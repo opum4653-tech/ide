@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ArrowUp, Plus, Square } from "lucide-react";
-import { Spinner } from "@app/ui-primitives";
+import { Spinner } from "@app/primitives";
 
 export interface ActionButtonsProps {
    

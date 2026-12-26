@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { UiRuntimeContext } from "@app/ui-slots";
+import type { UiRuntimeContext } from "@app/slots";
 import { CasdoorSignInDialog } from "./CasdoorSignInDialog";
 import { FolderTrustDialog } from "./FolderTrustDialog";
 
@@ -12,26 +12,26 @@ export function apply(ctx: UiRuntimeContext): () => void {
 
   disposers.push(
     ctx.slots.register(
-      { name: "shell.overlay", kind: "list", scope: "root", id: "sign-in", registrant: "@app/ui-dialogs/sign-in" },
+      { name: "shell.overlay", kind: "list", scope: "root", id: "sign-in", registrant: "@app/dialogs/sign-in" },
       CasdoorSignInDialog as never
     )
   );
   disposers.push(
     ctx.slots.register(
-      { name: "overlay.sign-in", kind: "single", scope: "root", registrant: "@app/ui-dialogs/sign-in" },
+      { name: "overlay.sign-in", kind: "single", scope: "root", registrant: "@app/dialogs/sign-in" },
       CasdoorSignInDialog as never
     )
   );
 
   disposers.push(
     ctx.slots.register(
-      { name: "shell.overlay", kind: "list", scope: "root", id: "folder-trust", registrant: "@app/ui-dialogs/folder-trust" },
+      { name: "shell.overlay", kind: "list", scope: "root", id: "folder-trust", registrant: "@app/dialogs/folder-trust" },
       FolderTrustDialog as never
     )
   );
   disposers.push(
     ctx.slots.register(
-      { name: "overlay.folder-trust", kind: "single", scope: "root", registrant: "@app/ui-dialogs/folder-trust" },
+      { name: "overlay.folder-trust", kind: "single", scope: "root", registrant: "@app/dialogs/folder-trust" },
       FolderTrustDialog as never
     )
   );

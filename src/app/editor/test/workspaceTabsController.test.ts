@@ -11,7 +11,7 @@ const { invokeMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(async () => "line1\nline2\nline3\nline4\n"),
 }));
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   invoke: invokeMock,
 }));
 

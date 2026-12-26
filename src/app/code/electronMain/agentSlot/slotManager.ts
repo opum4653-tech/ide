@@ -13,7 +13,7 @@ import {
   type AgentSlotSnapshot,
   type IAgentRuntimeProvider,
   type NormalizedAgentEvent,
-} from "@app/platform-agent/common";
+} from "@app/platformAgent/common";
 
 export const BUILTIN_AGENT_PROVIDER_DESCRIPTOR: AgentProviderDescriptor = {
   id: "builtin",

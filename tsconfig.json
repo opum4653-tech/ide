@@ -6,7 +6,7 @@
 //   2. ./build/tsconfigPackageBase.json                       — shared workspace aliases
 //   3. ./src/app/workbench/contrib/tsconfig.base.client.json — UI aggregate project base
 //   4. ./tsconfig.json (this file)                            — root App and Vite config typecheck
-//   5. ./packages/*/tsconfig.json                             — per-package extends
+//   5. ./extensions/*/tsconfig.json                           — built-in extensions projects
 // =====================================================================
 {
   "extends": "./build/tsconfigPackageBase.json",

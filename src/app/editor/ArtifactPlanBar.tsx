@@ -5,15 +5,15 @@
 
 import { useCallback, useState } from "react";
 import { Check, ChevronDown, FileText, MessageSquarePlus, RefreshCw, Send, X } from "lucide-react";
-import { Button, DropdownMenu } from "@app/ui-primitives";
+import { Button, DropdownMenu } from "@app/primitives";
 import {
   brainArtifactDisplayTitle,
   classifyBrainDocument,
   isBrainArtifactPath,
-  piApprovePlan,
-  piRevisePlan,
-} from "@app/ui-contract/pi-client";
-import { useSessionStore } from "@app/ui-state/session-store";
+  ninsorAgentApprovePlan,
+  ninsorAgentRevisePlan,
+} from "@app/contract/ninsorAgentClient";
+import { useSessionStore } from "@app/state/sessionStore";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
 
 interface ArtifactPlanBarProps {
@@ -51,7 +51,7 @@ export function ArtifactPlanBar({
     if (!sessionId || busy) return;
     setBusy("proceed");
     try {
-      await piApprovePlan(sessionId, proposal?.planId);
+      await ninsorAgentApprovePlan(sessionId, proposal?.planId);
       updatePlanProposalStatus(sessionId, "approved");
       setActiveTab(null);
       onToast?.("Plan approved — starting implementation");
@@ -67,7 +67,7 @@ export function ArtifactPlanBar({
     if (!sessionId || !trimmed || busy) return;
     setBusy("review");
     try {
-      await piRevisePlan(sessionId, trimmed, proposal?.planId);
+      await ninsorAgentRevisePlan(sessionId, trimmed, proposal?.planId);
       updatePlanProposalStatus(sessionId, "revision_requested");
       setComment("");
       setReviewOpen(false);

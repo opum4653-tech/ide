@@ -6,12 +6,12 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { peekBrainStorage } from "../../../../../../packages/agents/brain/src/runtimeStore";
+import { peekBrainStorage } from "../../../../platform/agent/node/brain/runtimeStore";
 import { resolveCanonicalRootIdentity } from "../search/rootIdentity";
 import { getUnifiedSearchEngine } from "../search/searchEngine";
 import { getCodebaseIndexer } from "./codebaseIndexer";
-import { resolveActiveCwd } from "../../../../../../packages/agents/tools/src/fs/workspace/paths";
-import { registerGuardedTool } from "../../../../../../packages/agents/tools/src/common/toolSafety";
+import { resolveActiveCwd } from "../../../../platform/agent/node/tools/fs/workspace/paths";
+import { registerGuardedTool } from "../../../../platform/agent/node/tools/common/toolSafety";
 
 const CODE_EXT_RE = /\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|java|kt|c|cpp|h|hpp|css|md)$/i;
 const CHUNK_LINES = 32;
@@ -187,8 +187,8 @@ export async function querySemanticCodeChunks(
   return scored.slice(0, maxChunks);
 }
 
-export function registerCodebaseSearchTool(pi: ExtensionAPI, baseCwd: string): void {
-  registerGuardedTool(pi, {
+export function registerCodebaseSearchTool(ninsorAgent: ExtensionAPI, baseCwd: string): void {
+  registerGuardedTool(ninsorAgent, {
     name: "codebaseSearch",
     label: "Semantic codebase chunk search",
     description:

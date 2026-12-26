@@ -8,7 +8,7 @@ import ChevronRight from "lucide-react/dist/esm/icons/chevron-right";
 import Copy from "lucide-react/dist/esm/icons/copy";
 import { useCallback, useState } from "react";
 import { localize } from "@app/nls";
-import { formatPiError } from "@app/platform/error-format";
+import { formatNinsorError } from "@app/platform/errorFormat";
 
 export interface TurnErrorInfo {
   message: string;
@@ -66,7 +66,7 @@ export function TurnErrorCard({
   const dismissed = controlledDismissed ?? localDismissed;
 
   const raw = error.message.trim();
-  const formatted = formatPiError(raw);
+  const formatted = formatNinsorError(raw);
   const display = formatted && formatted !== raw ? formatted : raw;
   const code = error.code;
   const firstLine = (display.split(/\r?\n/)[0] || titleFor(error)).trim();

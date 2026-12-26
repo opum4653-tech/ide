@@ -16,7 +16,7 @@ import {
 	emailSearchPayload,
 	emailTagMutationPayload,
 	enumValue,
-	fromPiPermissionMode,
+	fromNinsorPermissionMode,
 	httpUrl,
 	memoryScope,
 	modelId,
@@ -39,7 +39,7 @@ import {
 	saveDialogOptions,
 	stringValue,
 	throwWorkspaceIpcError,
-	toPiPermissionMode,
+	toNinsorPermissionMode,
 	writeAllowedRoot,
 	type RecordValue,
 } from "./validation";
@@ -330,8 +330,8 @@ export function registerCollaborationIpc(getWindow: () => BrowserWindow | null):
 					trustLevel: enumValue(identity.trustLevel, "identity.trustLevel", ["local", "org", "known_peer", "public"] as const),
 					status: enumValue(identity.status, "identity.status", ["offline", "idle", "working", "paused"] as const),
 				},
-					capabilities: capabilities as import("@app/collaboration-protocol").BuddyCapability[],
-					agentCard: input.agentCard === undefined ? undefined : input.agentCard as import("@app/collaboration-protocol").BuddyAgentCard,
+					capabilities: capabilities as import("@app/collaborationProtocol").BuddyCapability[],
+					agentCard: input.agentCard === undefined ? undefined : input.agentCard as import("@app/collaborationProtocol").BuddyAgentCard,
 			});
 		});
 		wrapIpcHandler("collaboration:network-trust", async (_e, args?: unknown) => {

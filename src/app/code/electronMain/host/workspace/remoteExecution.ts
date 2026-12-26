@@ -5,7 +5,7 @@
 
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { readDirectoryListing, resolveReadCandidatePath } from "../../../../../../packages/agents/tools/src/fs/read/readDirectory";
+import { readDirectoryListing, resolveReadCandidatePath } from "../../../../platform/agent/node/tools/fs/read/readDirectory";
 import {
   createCodingTools,
   createFindTool,

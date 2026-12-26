@@ -15,13 +15,13 @@ import { useSessionSignalStore } from "../../controller/sessionSignalStore";
 
 const secretSpy = vi.fn().mockResolvedValue({ ok: true, key: "OPENAI_API_KEY", encrypted: true });
 
-vi.mock("@app/platform/electron-api", () => ({
+vi.mock("@app/platform/electronApi", () => ({
   listen: vi.fn().mockResolvedValue(() => undefined),
   invoke: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock("@app/ui-contract/pi-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@app/ui-contract/pi-client")>();
+vi.mock("@app/contract/ninsorAgentClient", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@app/contract/ninsorAgentClient")>();
   return {
     ...actual,
     submitSessionSecret: (...args: unknown[]) => secretSpy(...args),

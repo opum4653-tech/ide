@@ -461,7 +461,7 @@ const ownerTokens = new WeakMap<object, Map<string, Owner>>();
 export function terminalOwner(ctx: { get: (key: string) => unknown; root?: object }): Owner {
   const explicit = ctx.get("terminalOwner");
   if (explicit && typeof explicit === "object") return explicit as Owner;
-  const sessionId = (ctx.get("piSession") as { sessionId?: unknown } | undefined)?.sessionId;
+  const sessionId = (ctx.get("ninsorAgentSession") as { sessionId?: unknown } | undefined)?.sessionId;
   if (typeof sessionId === "string" && sessionId) {
     const root = ctx.root ?? ctx;
     let tokens = ownerTokens.get(root);

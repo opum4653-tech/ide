@@ -5,17 +5,17 @@
 
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import { LRUCache } from "lru-cache";
-import { useSessionStore, type ToolCallView } from "@app/ui-state/session-store";
-import { usePermissionStore, selectPermissionForSession } from "@app/ui-state/permission-store";
-import { piResolvePermission } from "@app/ui-contract/pi-client";
-import { checkCommandRisk } from "@app/platform/security/command-risk";
-import { precheckCommand } from "@app/platform/security/sandbox-guard";
+import { useSessionStore, type ToolCallView } from "@app/state/sessionStore";
+import { usePermissionStore, selectPermissionForSession } from "@app/state/permissionStore";
+import { ninsorAgentResolvePermission } from "@app/contract/ninsorAgentClient";
+import { checkCommandRisk } from "@app/platform/security/commandRisk";
+import { precheckCommand } from "@app/platform/security/sandboxGuard";
 import { extractInlineDiffEntries, isEditDiffToolKind } from "../controller/streamingDiff";
 import { InlineDiffCard } from "./InlineDiffCard";
-import { isMemoryRecallToolName } from "@app/agent-rpc/stream/agent-phase";
-import { ReadingIndicator, Spinner } from "@app/ui-primitives";
+import { isMemoryRecallToolName } from "@app/agentRpc/stream/agentPhase";
+import { ReadingIndicator, Spinner } from "@app/primitives";
 import { LoadingRow } from "./LoadingRow";
-import { useThemeSnapshot } from "@app/ui-theme/client";
+import { useThemeSnapshot } from "@app/theme/client";
 import type { ActivityGroupCluster } from "@/lib/ui/timelineUtils";
 import { ConversationMarkdown } from "./conversationSlots";
 import {
@@ -175,7 +175,7 @@ function ToolCallCardInner({
       const opt =
         options.find((o) => (o.kind as string) === optionKind || o.optionId === optionKind) ??
         options.find((o) => (cancelled ? o.kind === "deny" : o.kind.startsWith("allow")));
-      await piResolvePermission(requestId, { optionId: opt?.optionId ?? optionKind, cancelled });
+      await ninsorAgentResolvePermission(requestId, { optionId: opt?.optionId ?? optionKind, cancelled });
       dismissPermission(requestId, reqSid);
     } catch (err) {
       console.error("[UnifiedChatCard] inline permission failed", err);

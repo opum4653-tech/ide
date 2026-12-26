@@ -12,20 +12,20 @@ import lockfile from "proper-lockfile";
 import { SessionManager, createAgentSession, type DefaultResourceLoader, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Model } from "@earendil-works/pi-ai";
 
-import type { AgentHostState } from "../../../../../../../packages/agents/main/src/core/stateShape";
-import { defaultAgentWorkspaceDir } from "../../../../../../../packages/agents/main/src/core/hostPaths";
+import type { AgentHostState } from "../../../../../platform/agent/node/host/core/stateShape";
+import { defaultAgentWorkspaceDir } from "../../../../../platform/agent/node/host/core/hostPaths";
 
-import { createMainLogger, type MainLogger } from "@app/logging-main";
+import { createMainLogger, type MainLogger } from "@app/loggingMain";
 let _logger: MainLogger | null = null;
 function log(): MainLogger {
   _logger ??= createMainLogger({ serviceName: "app-deepseek-agent" });
   return _logger;
 }
 
-let listAllPiSessions: <T = unknown>() => any = async () => [];
+let listAllNinsorSessions: <T = unknown>() => any = async () => [];
 let persistedSessionPath: (id: string | undefined) => Promise<string | undefined> = async () => undefined;
-let piHome: () => string = () => agentHome();
-let piSessionDir: (cwd: string) => string = (cwd) => "";
+let ninsorAgentHome: () => string = () => agentHome();
+let ninsorAgentSessionDir: (cwd: string) => string = (cwd) => "";
 let state: AgentHostState;
 let createSubagentResourceLoader:
 	(cwd: string) => Promise<{ getSystemPrompt(): string } | undefined> = async () => undefined;
@@ -40,10 +40,10 @@ export type ContinuableSubagentRecord = NonNullable<
 >;
 
 export function installDeepSeekAgentRuntime(deps: {
-	listAllPiSessions: <T = unknown>() => any;
+	listAllNinsorSessions: <T = unknown>() => any;
 	persistedSessionPath: (id: string | undefined) => Promise<string | undefined>;
-	piHome: () => string;
-	piSessionDir: (cwd: string) => string;
+	ninsorAgentHome: () => string;
+	ninsorAgentSessionDir: (cwd: string) => string;
 	state: AgentHostState;
 	createSubagentResourceLoader: (
 		cwd: string,
@@ -54,17 +54,17 @@ export function installDeepSeekAgentRuntime(deps: {
 		signalFor: (toolCallId: string) => AbortSignal | undefined,
 	) => unknown;
 }): void {
-	listAllPiSessions = deps.listAllPiSessions as any;
+	listAllNinsorSessions = deps.listAllNinsorSessions as any;
 	if (deps.persistedSessionPath) persistedSessionPath = deps.persistedSessionPath;
-	if (deps.piHome) piHome = deps.piHome;
-	if (deps.piSessionDir) piSessionDir = deps.piSessionDir;
+	if (deps.ninsorAgentHome) ninsorAgentHome = deps.ninsorAgentHome;
+	if (deps.ninsorAgentSessionDir) ninsorAgentSessionDir = deps.ninsorAgentSessionDir;
 	if (deps.state) state = deps.state;
 	if (deps.createSubagentResourceLoader) createSubagentResourceLoader = deps.createSubagentResourceLoader;
 	if (deps.modelFacingPresetTools) modelFacingPresetTools = deps.modelFacingPresetTools;
 	createTaskAwareToolLocal = deps.createTaskAwareTool ?? (() => undefined);
 }
 import { createTaskAwareTool, harnessToolErrorResult, harnessToolFailureResult, normalizeHarnessPostResult } from "../../core/taskAwareTool";
-import type { DeepSeekPiAgentRuntime, DeepSeekPiToolHooks, DeepSeekToolDecision, DeepSeekToolExecution } from "../../../deepseek/deepseekRuntime";
+import type { DeepSeekNinsorAgentRuntime, DeepSeekNinsorToolHooks, DeepSeekToolDecision, DeepSeekToolExecution } from "../../../deepseek/deepseekRuntime";
 
 const AGENT_RESERVATION_TTL_MS = 120_000;
 
@@ -106,7 +106,7 @@ async function acquireProperLockLease(
 
 async function reserveDeepSeekAgent(sessionId: string, operation: "create" | "resume"): Promise<{ token: string; heartbeatMs: number; renew: () => Promise<void>; release: () => Promise<void> }> {
   if (!sessionId || !/^[A-Za-z0-9._:-]+$/u.test(sessionId)) throw new Error("dsh-agent-loop: invalid session id for reservation");
-  const root = join(piHome(), "app-agent-reservations");
+  const root = join(ninsorAgentHome(), "app-agent-reservations");
   await mkdir(root, { recursive: true });
   const targetPath = join(root, `${encodeURIComponent(sessionId)}.lease`);
   return acquireProperLockLease(
@@ -130,7 +130,7 @@ async function reserveDeepSeekPreparation(sessionId: string): Promise<{ token: s
   );
 }
 
-function createDeepSeekHookedTool(tool: ToolDefinition, getHooks?: () => DeepSeekPiToolHooks | undefined, getAgent?: () => unknown): ToolDefinition {
+function createDeepSeekHookedTool(tool: ToolDefinition, getHooks?: () => DeepSeekNinsorToolHooks | undefined, getAgent?: () => unknown): ToolDefinition {
   if (!getHooks) return tool;
   return {
     ...tool,
@@ -203,25 +203,25 @@ async function createDeepSeekAgentRuntime(options: {
   model?: string;
   maxTokens?: number;
   seed?: readonly unknown[];
-  toolHooks?: DeepSeekPiToolHooks;
+  toolHooks?: DeepSeekNinsorToolHooks;
   signal?: AbortSignal;
   resume?: boolean;
-}): Promise<DeepSeekPiAgentRuntime> {
+}): Promise<DeepSeekNinsorAgentRuntime> {
   if (state.deepSeekAgents.has(options.sessionId)) throw new Error(`dsh-agent-loop: agent "${options.sessionId}" is already live`);
   const modelRuntime = state.modelRuntime;
   const selectedModel = deepSeekAgentOptionsModel(options.provider, options.model);
   if (!modelRuntime || !selectedModel) throw new Error("dsh-agent-loop: Pi model runtime is unavailable");
   const model = deepSeekAgentModel(selectedModel, options.maxTokens);
   let currentAgent: unknown;
-  const toolHooksRef: { current?: DeepSeekPiToolHooks } = {};
+  const toolHooksRef: { current?: DeepSeekNinsorToolHooks } = {};
   options.signal?.throwIfAborted();
   const cwd = options.cwd ?? state.cwd ?? defaultAgentWorkspaceDir();
-  const sessions = await listAllPiSessions();
+  const sessions = await listAllNinsorSessions();
   const persisted = sessions.find((entry: any) => entry.id === options.sessionId);
   if (options.resume && !persisted) throw new Error(`dsh-agent-loop: persisted session not found: ${options.sessionId}`);
   const sessionManager = persisted
     ? SessionManager.open(persisted.path, undefined, cwd)
-    : SessionManager.create(cwd, piSessionDir(cwd), {
+    : SessionManager.create(cwd, ninsorAgentSessionDir(cwd), {
         id: options.sessionId,
         ...(options.parentSession ? { parentSession: options.parentSession } : {}),
       });
@@ -233,7 +233,7 @@ async function createDeepSeekAgentRuntime(options: {
   const customToolNames = customTools.map((tool: any) => tool.name);
   const created = await (createAgentSession as any)({
     cwd,
-    agentDir: piHome(),
+    agentDir: ninsorAgentHome(),
     model,
     modelRuntime,
     sessionManager,
@@ -265,7 +265,7 @@ async function createDeepSeekAgentRuntime(options: {
     ...(options.provider ? { provider: options.provider } : {}),
     ...(options.model ? { model: options.model } : {}),
   });
-  const runtime: DeepSeekPiAgentRuntime = {
+  const runtime: DeepSeekNinsorAgentRuntime = {
     sessionId: session.sessionId,
     cwd,
     get modelId() { return `${session.model?.provider ?? model.provider}/${session.model?.id ?? model.id}`; },
@@ -304,11 +304,11 @@ async function createDeepSeekAgentRuntime(options: {
   return runtime;
 }
 
-async function createDeepSeekAgent(options: Parameters<typeof createDeepSeekAgentRuntime>[0]): Promise<DeepSeekPiAgentRuntime> {
+async function createDeepSeekAgent(options: Parameters<typeof createDeepSeekAgentRuntime>[0]): Promise<DeepSeekNinsorAgentRuntime> {
   return createDeepSeekAgentRuntime({ ...options, resume: false });
 }
 
-async function resumeDeepSeekAgent(options: Parameters<typeof createDeepSeekAgentRuntime>[0]): Promise<DeepSeekPiAgentRuntime> {
+async function resumeDeepSeekAgent(options: Parameters<typeof createDeepSeekAgentRuntime>[0]): Promise<DeepSeekNinsorAgentRuntime> {
   return createDeepSeekAgentRuntime({ ...options, resume: true });
 }
 
@@ -330,7 +330,7 @@ export async function ensureContinuableSubagent(
     }
     return live as ContinuableSubagentRecord;
   }
-  const sessions = await listAllPiSessions();
+  const sessions = await listAllNinsorSessions();
   const sessionInfo = sessions.find((entry: { id?: string }) => entry.id === childSessionId);
   const parent = sessionInfo
     ? sessions.find((entry: { path?: string }) => entry.path === sessionInfo.parentSessionPath)
@@ -382,7 +382,7 @@ export async function ensureContinuableSubagent(
     : undefined;
   const { session } = await createAgentSession({
     cwd: sessionInfo.cwd,
-    agentDir: piHome(),
+    agentDir: ninsorAgentHome(),
     model,
     modelRuntime,
     sessionManager: manager,

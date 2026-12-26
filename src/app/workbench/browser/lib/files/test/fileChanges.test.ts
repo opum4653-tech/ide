@@ -7,10 +7,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 import { aggregateFileChanges } from "../fileChanges";
 import { clusterToolCalls } from "../../ui/messagePartRenderables";
-import { sessionEntriesToChatMessages } from "@app/ui-contract/pi-client";
+import { sessionEntriesToChatMessages } from "@app/contract/ninsorAgentClient";
 
 describe("fileChanges & inline diff timeline integration", () => {
   it("computes real diff line deltas instead of total file line count when hunks are absent", () => {

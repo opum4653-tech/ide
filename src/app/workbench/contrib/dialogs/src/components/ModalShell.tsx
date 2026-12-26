@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Modal } from "@app/ui-primitives";
+import { Modal } from "@app/primitives";
 
 export type ModalTone = "info" | "warning" | "danger" | "neutral";
 

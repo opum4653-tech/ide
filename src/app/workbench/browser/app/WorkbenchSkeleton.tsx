@@ -7,13 +7,13 @@
  *  File: src/features/app/WorkbenchSkeleton.tsx
  *  Role: Layout-matched loading skeleton for the main workbench pane.
  *  Consumers: src/features/app/AppShell.tsx (MainContent while `init` is still resolving).
- *  Integration: Shimmer comes from `react-loading-skeleton` via `@app/ui-primitives`.
+ *  Integration: Shimmer comes from `react-loading-skeleton` via `@app/primitives`.
  *               The real sidebar renders its own loading state in `.app__sidebar-shell`, so
  *               this skeleton only fills `.app__main` (stage + composer) without a duplicate sidebar.
  *--------------------------------------------------------------------------------------------*/
 
 import { memo } from "react";
-import { Skeleton } from "@app/ui-primitives";
+import { Skeleton } from "@app/primitives";
 
 export const WorkbenchSkeleton = memo(function WorkbenchSkeleton() {
   return (

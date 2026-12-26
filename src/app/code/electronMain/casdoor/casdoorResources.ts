@@ -18,7 +18,7 @@ import {
   type CasdoorResourceUpdateInput,
   type CasdoorSessionKind,
   type CasdoorTenantPolicyPatch,
-} from "@app/auth-casdoor";
+} from "@app/authCasdoor";
 import { casdoorAuth } from "./casdoorAuth";
 import {
   activeContext,

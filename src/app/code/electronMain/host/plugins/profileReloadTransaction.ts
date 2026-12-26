@@ -3,8 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { type PiProfileSnapshot } from "./profile/snapshot";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import { type NinsorAgentProfileSnapshot } from "./profile/snapshot";
 
 export const RELOAD_DEBOUNCE_MS = 100;
 
@@ -18,13 +18,13 @@ let pluginLifecycleQueue: {
     operation: (transaction: any) => Promise<T>,
   ) => Promise<T>;
 } | null = null;
-let piRuntimeCoordinator: { reload: (reason: string) => Promise<void> } | null = null;
+let ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void> } | null = null;
 let emitPluginEvent: (type: string, payload: unknown) => void = () => undefined;
 
-let capturePiProfileSnapshotImpl: () => PiProfileSnapshot = () => {
+let captureNinsorProfileSnapshotImpl: () => NinsorAgentProfileSnapshot = () => {
   throw new Error("profile-reload-transaction: installProfileReloadTransaction() not called");
 };
-let restorePiProfileSnapshotImpl: (snapshot: PiProfileSnapshot) => void = () => undefined;
+let restoreNinsorProfileSnapshotImpl: (snapshot: NinsorAgentProfileSnapshot) => void = () => undefined;
 let captureReloadableContextServicesImpl: () => Map<string, unknown> = () => new Map();
 let restoreCapturedContextServicesImpl: (captured: Map<string, unknown>) => void = () => undefined;
 let captureDeepSeekCapabilityServicesImpl: () => Map<string, unknown> = () => new Map();
@@ -46,16 +46,16 @@ let deepSeekCoreRuntimeEntriesImpl: (patches: readonly any[]) => any[] = () => [
 let reconcileProfileArtifactsImpl: () => Promise<void> = async () => undefined;
 let refreshHookConfigsImpl: () => Promise<void> = async () => undefined;
 let reloadMcpImpl: () => Promise<void> = async () => undefined;
-let reportPiExtensionErrorsImpl: () => void = () => undefined;
+let reportNinsorExtensionErrorsImpl: () => void = () => undefined;
 let readOverridePatchesImpl: () => Promise<readonly any[] | undefined> = async () => [];
-let setProfilePiResourcePathsImpl: (paths: {
+let setProfileNinsorResourcePathsImpl: (paths: {
   extensions: string[];
   skills: string[];
   prompts: string[];
   themes: string[];
 }) => void = () => undefined;
 let startProfileWatchersImpl: () => Promise<void> = async () => undefined;
-let configurePiExtensionsImpl: (specs: readonly any[]) => void = () => undefined;
+let configureNinsorExtensionsImpl: (specs: readonly any[]) => void = () => undefined;
 
 export interface InstallProfileReloadTransactionDeps {
   state: AgentHostState;
@@ -66,11 +66,11 @@ export interface InstallProfileReloadTransactionDeps {
       operation: (transaction: any) => Promise<T>,
     ) => Promise<T>;
   };
-  piRuntimeCoordinator: { reload: (reason: string) => Promise<void> };
+  ninsorAgentRuntimeCoordinator: { reload: (reason: string) => Promise<void> };
   emitPluginEvent: (type: string, payload: unknown) => void;
 
-  capturePiProfileSnapshot: () => PiProfileSnapshot;
-  restorePiProfileSnapshot: (snapshot: PiProfileSnapshot) => void;
+  captureNinsorProfileSnapshot: () => NinsorAgentProfileSnapshot;
+  restoreNinsorProfileSnapshot: (snapshot: NinsorAgentProfileSnapshot) => void;
   captureReloadableContextServices: () => Map<string, unknown>;
   restoreCapturedContextServices: (captured: Map<string, unknown>) => void;
   captureDeepSeekCapabilityServices: () => Map<string, unknown>;
@@ -84,16 +84,16 @@ export interface InstallProfileReloadTransactionDeps {
   reconcileProfileArtifacts: () => Promise<void>;
   refreshHookConfigs: () => Promise<void>;
   reloadMcp: () => Promise<void>;
-  reportPiExtensionErrors: () => void;
+  reportNinsorExtensionErrors: () => void;
   readOverridePatches: () => Promise<readonly any[] | undefined>;
-  setProfilePiResourcePaths: (paths: {
+  setProfileNinsorResourcePaths: (paths: {
     extensions: string[];
     skills: string[];
     prompts: string[];
     themes: string[];
   }) => void;
   startProfileWatchers: () => Promise<void>;
-  configurePiExtensions: (specs: readonly any[]) => void;
+  configureNinsorExtensions: (specs: readonly any[]) => void;
 }
 
 export function installProfileReloadTransaction(
@@ -101,10 +101,10 @@ export function installProfileReloadTransaction(
 ): void {
   if (deps.state) state = deps.state;
   if (deps.pluginLifecycleQueue) pluginLifecycleQueue = deps.pluginLifecycleQueue;
-  if (deps.piRuntimeCoordinator) piRuntimeCoordinator = deps.piRuntimeCoordinator;
+  if (deps.ninsorAgentRuntimeCoordinator) ninsorAgentRuntimeCoordinator = deps.ninsorAgentRuntimeCoordinator;
   if (deps.emitPluginEvent) emitPluginEvent = deps.emitPluginEvent;
-  if (deps.capturePiProfileSnapshot) capturePiProfileSnapshotImpl = deps.capturePiProfileSnapshot;
-  if (deps.restorePiProfileSnapshot) restorePiProfileSnapshotImpl = deps.restorePiProfileSnapshot;
+  if (deps.captureNinsorProfileSnapshot) captureNinsorProfileSnapshotImpl = deps.captureNinsorProfileSnapshot;
+  if (deps.restoreNinsorProfileSnapshot) restoreNinsorProfileSnapshotImpl = deps.restoreNinsorProfileSnapshot;
   if (deps.captureReloadableContextServices) captureReloadableContextServicesImpl = deps.captureReloadableContextServices;
   if (deps.restoreCapturedContextServices) restoreCapturedContextServicesImpl = deps.restoreCapturedContextServices;
   if (deps.captureDeepSeekCapabilityServices) captureDeepSeekCapabilityServicesImpl = deps.captureDeepSeekCapabilityServices;
@@ -118,27 +118,27 @@ export function installProfileReloadTransaction(
   if (deps.reconcileProfileArtifacts) reconcileProfileArtifactsImpl = deps.reconcileProfileArtifacts;
   if (deps.refreshHookConfigs) refreshHookConfigsImpl = deps.refreshHookConfigs;
   if (deps.reloadMcp) reloadMcpImpl = deps.reloadMcp;
-  if (deps.reportPiExtensionErrors) reportPiExtensionErrorsImpl = deps.reportPiExtensionErrors;
+  if (deps.reportNinsorExtensionErrors) reportNinsorExtensionErrorsImpl = deps.reportNinsorExtensionErrors;
   if (deps.readOverridePatches) readOverridePatchesImpl = deps.readOverridePatches;
-  if (deps.setProfilePiResourcePaths) setProfilePiResourcePathsImpl = deps.setProfilePiResourcePaths;
+  if (deps.setProfileNinsorResourcePaths) setProfileNinsorResourcePathsImpl = deps.setProfileNinsorResourcePaths;
   if (deps.startProfileWatchers) startProfileWatchersImpl = deps.startProfileWatchers;
-  if (deps.configurePiExtensions) configurePiExtensionsImpl = deps.configurePiExtensions;
+  if (deps.configureNinsorExtensions) configureNinsorExtensionsImpl = deps.configureNinsorExtensions;
 }
 
 export function __resetProfileReloadTransactionForTest(): void {
   state = null;
   pluginLifecycleQueue = null;
-  piRuntimeCoordinator = null;
+  ninsorAgentRuntimeCoordinator = null;
   emitPluginEvent = () => undefined;
 }
 
-export async function rollbackPiProfile(
-  snapshot: PiProfileSnapshot,
+export async function rollbackNinsorProfile(
+  snapshot: NinsorAgentProfileSnapshot,
   capturedServices: Map<string, unknown> = new Map(),
   capturedCapabilities?: Map<string, unknown>,
 ): Promise<void> {
   if (!state) throw new Error("profile-reload-transaction: not installed");
-  restorePiProfileSnapshotImpl(snapshot);
+  restoreNinsorProfileSnapshotImpl(snapshot);
   await startProfileWatchersImpl();
   if (snapshot.activePluginProfile) {
     await state.loader?.replaceProfile(snapshot.activePluginProfile);
@@ -153,7 +153,7 @@ export async function rollbackPiProfile(
     ),
   );
   await reconcileProfileArtifactsImpl();
-  await piRuntimeCoordinator!.reload("profile-rollback");
+  await ninsorAgentRuntimeCoordinator!.reload("profile-rollback");
   await reloadMcpImpl();
   if (capturedCapabilities === undefined) {
     await restoreDeepSeekCapabilityServicesImpl();
@@ -161,7 +161,7 @@ export async function rollbackPiProfile(
     await restoreDeepSeekCapabilityServicesImpl(capturedCapabilities);
   }
   restoreCapturedContextServicesImpl(capturedServices);
-  reportPiExtensionErrorsImpl();
+  reportNinsorExtensionErrorsImpl();
 }
 
 export function scheduleProfileReload(): void {
@@ -175,12 +175,12 @@ export function scheduleProfileReload(): void {
       "profile-reload",
       "profile",
       async (transaction) => {
-        const previous = capturePiProfileSnapshotImpl();
+        const previous = captureNinsorProfileSnapshotImpl();
         const capturedServices = captureReloadableContextServicesImpl();
         const capturedCapabilities = captureDeepSeekCapabilityServicesImpl();
         try {
           const pluginTransactionId = typeof transaction.transactionId === "string" ? transaction.transactionId : undefined;
-          const piGenerationBefore = state!.piGeneration;
+          const ninsorAgentGenerationBefore = state!.ninsorAgentGeneration;
           transaction.phase("prepare", "profile");
           const materialized = state!.profileOptions
             ? await materializeAppProfileImpl(state!.profileOptions)
@@ -198,14 +198,14 @@ export function scheduleProfileReload(): void {
             );
           }
           if (materialized) {
-            state!.profilePiExtensions = materialized.profile.piExtensions;
-            state!.profilePiPackagePaths.splice(
+            state!.profileNinsorExtensions = materialized.profile.ninsorAgentExtensions;
+            state!.profileNinsorPackagePaths.splice(
               0,
-              state!.profilePiPackagePaths.length,
-              ...materialized.profile.piPackagePaths,
+              state!.profileNinsorPackagePaths.length,
+              ...materialized.profile.ninsorAgentPackagePaths,
             );
-            setProfilePiResourcePathsImpl(materialized.profile.piResourcePaths);
-            configurePiExtensionsImpl(materialized.profile.piExtensions);
+            setProfileNinsorResourcePathsImpl(materialized.profile.ninsorAgentResourcePaths);
+            configureNinsorExtensionsImpl(materialized.profile.ninsorAgentExtensions);
             await startProfileWatchersImpl();
           }
 
@@ -258,14 +258,14 @@ export function scheduleProfileReload(): void {
           });
           await refreshHookConfigsImpl();
 
-          if (state!.session && state!.piResourceLoader) {
+          if (state!.session && state!.ninsorAgentResourceLoader) {
             transaction.phase("pi", "pi-resource-loader");
-            await piRuntimeCoordinator!.reload("profile-reload");
+            await ninsorAgentRuntimeCoordinator!.reload("profile-reload");
             transaction.receipt("pi", {
-              generation: state!.piGeneration,
-              previousGeneration: piGenerationBefore,
+              generation: state!.ninsorAgentGeneration,
+              previousGeneration: ninsorAgentGenerationBefore,
               ...(pluginTransactionId ? { transactionId: pluginTransactionId } : {}),
-              extensions: state!.piExtensionStatuses.filter(
+              extensions: state!.ninsorAgentExtensionStatuses.filter(
                 (entry) => entry.state === "loaded",
               ).length,
             });
@@ -274,12 +274,12 @@ export function scheduleProfileReload(): void {
             transaction.receipt("mcp");
             await restoreDeepSeekCapabilityServicesImpl(capturedCapabilities);
             restoreCapturedContextServicesImpl(capturedServices);
-            reportPiExtensionErrorsImpl();
+            reportNinsorExtensionErrorsImpl();
           }
 
           transaction.phase("renderer", "renderer-module-graph");
           transaction.receipt("rollback-previous", {
-            piEntries: previous.piExtensionStatuses.length,
+            ninsorAgentEntries: previous.ninsorAgentExtensionStatuses.length,
             capturedServices: capturedServices.size,
           });
           await transaction.awaitSurfaceReceipt(
@@ -289,15 +289,15 @@ export function scheduleProfileReload(): void {
 
           emitPluginEvent("profile/reloaded", {
             name: materialized?.profile.name ?? "desktop",
-            piExtensions:
-              materialized?.profile.piExtensions.map(
+            ninsorAgentExtensions:
+              materialized?.profile.ninsorAgentExtensions.map(
                 (extension: any) => extension.id,
               ) ?? [],
           });
         } catch (error) {
           try {
             transaction.phase("rollback", "profile");
-            await rollbackPiProfile(previous, capturedServices, capturedCapabilities);
+            await rollbackNinsorProfile(previous, capturedServices, capturedCapabilities);
             emitPluginEvent("profile/reload-failed", {
               error: String(error),
               rolledBack: true,

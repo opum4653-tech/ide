@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createRpcId } from "@app/plugin-host";
+import { createRpcId } from "@app/pluginHost";
 import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
 import { verifyHarnessResumeToken } from "./harnessResumeToken";
 import type {

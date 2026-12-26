@@ -7,7 +7,7 @@ import { resolve, join } from "node:path";
 import {
   defaultAppProfileHome,
   type AppProfileOptions,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 
 import { discoverProfilePackageJsons } from "../../workspace/profileArtifactResolution";
 
@@ -15,7 +15,7 @@ const OVERRIDE_PATCH_FILE = "cordis.patch.yml";
 
 export function profilePatchPaths(
   profileOptions: AppProfileOptions | null | undefined,
-  piHome: () => string,
+  ninsorAgentHome: () => string,
 ): string[] {
   const paths = new Set<string>();
   if (profileOptions) {
@@ -35,7 +35,7 @@ export function profilePatchPaths(
       ),
     );
   }
-  paths.add(join(piHome(), OVERRIDE_PATCH_FILE));
+  paths.add(join(ninsorAgentHome(), OVERRIDE_PATCH_FILE));
   return [...paths];
 }
 
@@ -52,9 +52,9 @@ export function packageRootForLoaderSpecifier(
 export function profileResourceWatchPaths(
   profileOptions: AppProfileOptions | null | undefined,
   profilePackagePaths: readonly string[],
-  piHome: () => string,
+  ninsorAgentHome: () => string,
 ): string[] {
-  const paths = new Set(profilePatchPaths(profileOptions, piHome));
+  const paths = new Set(profilePatchPaths(profileOptions, ninsorAgentHome));
   if (profileOptions) {
     const profileDir = profileOptions.profileDir
       ? resolve(profileOptions.profileDir)
@@ -71,7 +71,7 @@ export function profileResourceWatchPaths(
 
 export async function marketplaceArtifactPackagePaths(cwd: string | null): Promise<string[]> {
 
-  const { listPlugins } = await import("../../piResources/marketplace");
+  const { listPlugins } = await import("../../ninsorAgentResources/marketplace");
   const plugins = await listPlugins(cwd);
   return plugins.filter((plugin) => plugin.enabled).map((plugin) => plugin.root);
 }

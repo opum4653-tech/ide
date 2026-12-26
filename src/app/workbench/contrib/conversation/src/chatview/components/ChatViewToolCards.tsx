@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { X } from "lucide-react";
-import { FileTreeView } from "@app/ui-workbench";
+import { FileTreeView } from "@app/workbench";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import { PlanPanel } from "../../parts/PlanPanel";
 import { SessionTasksPanel } from "../../parts/SessionTasksPanel";

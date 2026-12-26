@@ -11,16 +11,16 @@ import {
   type HookDialect,
   type HookOutput,
   type HookPoint,
-} from "@app/plugin-host";
+} from "@app/pluginHost";
 import {
   extractTargetPathFromToolRequest,
   getSessionExecutionScope,
 } from "./executionScope";
-import { getAgentRuntimeConfig } from "../../../../../../packages/agents/main/src/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy } from "../../../../../../packages/agents/main/src/core/agentRuntimePolicy";
-import { enforceEnterpriseMcpPolicy } from "../../../../../../packages/agents/main/src/core/billingPolicy";
-import { analyzeShellCommandAst } from "../../../../../../packages/agents/tools/src/guard/security/shellAstGuard";
-import { isToolReadonly } from "../../../../../../packages/agents/tools/src/common/toolSafety";
+import { getAgentRuntimeConfig } from "../../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../../../../platform/agent/node/host/core/agentRuntimePolicy";
+import { enforceEnterpriseMcpPolicy } from "../../../../platform/agent/node/host/core/billingPolicy";
+import { analyzeShellCommandAst } from "../../../../platform/agent/node/tools/guard/security/shellAstGuard";
+import { isToolReadonly } from "../../../../platform/agent/node/tools/common/toolSafety";
 import {
   hookRecord,
   type HookRuntimeConfig,
@@ -214,8 +214,8 @@ export function runHookPoint(
   return runPoint(configs, point, query, payload, executionContext, emit, shellRunner);
 }
 
-export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeConfig[], emit: HookRuntimeEmitter, options: HookRuntimeOptions = {}): ExtensionFactory {
-  return (pi) => {
+export function createNinsorHooksExtension(getConfigs: () => readonly HookRuntimeConfig[], emit: HookRuntimeEmitter, options: HookRuntimeOptions = {}): ExtensionFactory {
+  return (ninsorAgent) => {
     const shellRunner = () => options.resolveShellRunner?.() ?? options.shellRunner ?? defaultHookShellRunner;
     const pendingSessionContext = new Map<string, string>();
     const steeredStopSessions = new Set<string>();
@@ -243,10 +243,10 @@ export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeCon
       }
       const text = outcome.reason ?? "continue: blocked by Stop hook";
       steeredStopSessions.add(key);
-      pi.sendUserMessage(text, { deliverAs: "steer" });
+      ninsorAgent.sendUserMessage(text, { deliverAs: "steer" });
       emit("hook/stop-steered", { point: "turn/end", reason: text, ...(context.sessionManager?.getSessionId?.() ? { sessionId: context.sessionManager.getSessionId() } : {}) });
     };
-    pi.on("before_agent_start", async (event, context) => {
+    ninsorAgent.on("before_agent_start", async (event, context) => {
       const isUserStart = !("messageType" in event) || event.messageType === "user";
       const promptText = isUserStart && "prompt" in event && typeof event.prompt === "string" ? event.prompt : "";
       const outcome = isUserStart
@@ -263,24 +263,24 @@ export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeCon
       emit("hook/context", { point: "prompt/submit", context: contextText, source: "additionalContext" });
       return { systemPrompt: `${event.systemPrompt}\n\n<app-hook-context>\n${contextText}\n</app-hook-context>` };
     });
-    pi.on("session_start", async (event, context) => {
+    ninsorAgent.on("session_start", async (event, context) => {
       const outcome = await run("session/start", "", event, context);
       if (outcome.additionalContext.length) pendingSessionContext.set(sessionContextKey(context), outcome.additionalContext.join("\n\n"));
     });
-    pi.on("session_shutdown", async (event, context) => {
+    ninsorAgent.on("session_shutdown", async (event, context) => {
       const key = sessionContextKey(context);
       pendingSessionContext.delete(key);
       steeredStopSessions.delete(key);
       await run("session/end", "", event, context);
     });
-    pi.on("agent_start", async (event, context) => { await run("agent/start", "", event, context); });
-    pi.on("agent_end", async (event, context) => { await run("agent/end", "", event, context); });
-    pi.on("turn_start", async (event, context) => { await run("turn/start", String(event.turnIndex), event, context); });
-    pi.on("turn_end", async (event, context) => {
+    ninsorAgent.on("agent_start", async (event, context) => { await run("agent/start", "", event, context); });
+    ninsorAgent.on("agent_end", async (event, context) => { await run("agent/end", "", event, context); });
+    ninsorAgent.on("turn_start", async (event, context) => { await run("turn/start", String(event.turnIndex), event, context); });
+    ninsorAgent.on("turn_end", async (event, context) => {
       const outcome = await run("turn/end", String(event.turnIndex), event, context);
       steerStop(outcome, context);
     });
-    pi.on("tool_result", async (event, context) => {
+    ninsorAgent.on("tool_result", async (event, context) => {
       const outcome = await run("tool/end", event.toolName, event, context);
       const configs = getConfigs();
       const hookBlocked = outcome.decision === "deny" && hasMatchingDialect(configs, "tool/end", event.toolName, "app")
@@ -293,7 +293,7 @@ export function createPiHooksExtension(getConfigs: () => readonly HookRuntimeCon
       ].map((text) => ({ type: "text" as const, text: `<app-hook-context>\n${text}\n</app-hook-context>` }));
       return { content: [...event.content, ...additions], ...(hookBlocked ? { isError: true } : {}) };
     });
-    pi.on("tool_call", async (event, context) => {
+    ninsorAgent.on("tool_call", async (event, context) => {
       const toolCallId =
         typeof (event as { toolCallId?: unknown }).toolCallId === "string"
           ? (event as { toolCallId: string }).toolCallId

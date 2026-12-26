@@ -5,7 +5,7 @@
 
 import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { buildTimeline, type TimelineNode } from "@/lib/ui/timelineUtils";
-import type { ChatMessage } from "@app/ui-state/session-store";
+import type { ChatMessage } from "@app/state/sessionStore";
 import { MessageItem } from "../../components/MessageItem";
 import type { ComposerProps } from "../../components/Composer";
 import { isFindHit } from "../../components/FindBar";
@@ -19,7 +19,7 @@ export type UseChatViewTimelineParams = {
   sessionId?: string | null;
   onToast?: (msg: string) => void;
    
-  handleOpenTool: (tc: import("@app/ui-state/session-store").ToolCallView) => void;
+  handleOpenTool: (tc: import("@app/state/sessionStore").ToolCallView) => void;
    
   handleEditResend: (text: string) => void;
    

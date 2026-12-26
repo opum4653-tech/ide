@@ -4,22 +4,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { Context } from "@app/cordis";
-import type { PluginCommitMarker, PluginReadinessSnapshot } from "@app/plugin-host";
+import type { PluginCommitMarker, PluginReadinessSnapshot } from "@app/pluginHost";
 type PluginTransactionContext = any;
 type SessionEventRecord = any;
 
-import { boundEventPayload } from "@app/plugin-host";
-import { createPluginReadinessSnapshot } from "@app/plugin-host";
+import { boundEventPayload } from "@app/pluginHost";
+import { createPluginReadinessSnapshot } from "@app/pluginHost";
 import { PluginLifecycleQueue } from "./pluginLifecycle";
 
-import { emitContextEvent } from "../pi/piEventBridge";
+import { emitContextEvent } from "../ninsorAgent/ninsorAgentEventBridge";
 import { runHookPoint } from "../core/agentHooks";
 
 import { pluginSnapshot } from "./pluginState";
-import { type AgentHostState } from "../../../../../../packages/agents/main/src/core/stateShape";
-import { createDefaultAgentHostState } from "../../../../../../packages/agents/main/src/core/defaultState";
-import { enqueueLifecycle } from "../../../../../../packages/agents/main/src/core/lifecycle";
-import { defaultAgentWorkspaceDir } from "../../../../../../packages/agents/main/src/core/hostPaths";
+import { type AgentHostState } from "../../../../platform/agent/node/host/core/stateShape";
+import { createDefaultAgentHostState } from "../../../../platform/agent/node/host/core/defaultState";
+import { enqueueLifecycle } from "../../../../platform/agent/node/host/core/lifecycle";
+import { defaultAgentWorkspaceDir } from "../../../../platform/agent/node/host/core/hostPaths";
 
 let state: AgentHostState = createDefaultAgentHostState();
 
@@ -103,7 +103,7 @@ function pluginReadinessSnapshot(): PluginReadinessSnapshot {
     phase: state.pluginReadiness.phase,
     generation: state.pluginReadiness.generation,
     main: state.loader?.list() ?? [],
-    pi: state.piExtensionStatuses,
+    pi: state.ninsorAgentExtensionStatuses,
     transaction: state.pluginReadiness.transaction,
     error: state.pluginReadiness.error,
   });
@@ -231,7 +231,7 @@ export const pluginLifecycleQueue = new PluginLifecycleQueue(
       await state.pluginState.write({
         updatedAt: previous?.updatedAt ?? marker.committedAt,
         overrides: previous?.overrides ?? {},
-        piExtensions: previous?.piExtensions ?? {},
+        ninsorAgentExtensions: previous?.ninsorAgentExtensions ?? {},
         commit: marker,
       });
     }

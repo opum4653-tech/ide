@@ -7,7 +7,7 @@ import { resolveUserDataDir } from "../agentSlot/workerBridge";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { BuddyIdentity } from "@app/collaboration-protocol";
+import type { BuddyIdentity } from "@app/collaborationProtocol";
 
 export interface BuddyIdentityFile {
   id: string;

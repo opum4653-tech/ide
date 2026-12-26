@@ -4,13 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { Dispatch, SetStateAction } from "react";
-import type { InitResult, WorkspaceInfo } from "@app/ui-contract/pi-client";
-import type { ModelOption } from "@app/ui-workbench";
+import type { InitResult, WorkspaceInfo } from "@app/contract/ninsorAgentClient";
+import type { ModelOption } from "@app/workbench";
 import type { CasdoorSessionView } from "@/lib/casdoor/casdoorClient";
-import type { CasdoorLifecycleEvent } from "@app/auth-casdoor";
-import type { UserContentPart } from "@app/ui-state/session-store";
-import type { ProjectMeta } from "@app/ui-state/projects-store";
-import type { AgentEntry } from "@app/shared-types";
+import type { CasdoorLifecycleEvent } from "@app/authCasdoor";
+import type { UserContentPart } from "@app/state/sessionStore";
+import type { ProjectMeta } from "@app/state/projectsStore";
+import type { AgentEntry } from "@app/sharedTypes";
 
 export type SettingsSection =
   | "general"
@@ -76,7 +76,7 @@ export interface AppShellRuntime {
   initError: string | null;
   apiReady: boolean;
 
-  toastQueue: readonly import("@app/ui-state/toast-store").ToastEntry[];
+  toastQueue: readonly import("@app/state/toastStore").ToastEntry[];
   dismissToast(id: string): void;
 
   setSettingsSection: Dispatch<SetStateAction<SettingsSection>>;

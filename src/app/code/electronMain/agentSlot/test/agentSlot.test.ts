@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it, vi } from "vitest";
-import { resolveDisabledAgentInitResult } from "@app/platform-agent/common";
+import { resolveDisabledAgentInitResult } from "@app/platformAgent/common";
 import { MainAgentSlotManager } from "../slotManager";
 
 describe("Main Software Swappable Agent Slot Isolation", () => {

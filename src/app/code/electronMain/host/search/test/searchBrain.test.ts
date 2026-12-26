@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage } from "@app/storage";
 import { afterEach, describe, expect, it } from "vitest";
-import { setBrainStorageForTests, createBrainStorageFromDriver } from "../../../../../../../packages/agents/brain/src/runtimeStore";
+import { setBrainStorageForTests, createBrainStorageFromDriver } from "../../../../../platform/agent/node/brain/runtimeStore";
 import { CodebaseIndexer } from "../../context/codebaseIndexer";
 import { classifySearchIntent } from "../intentClassifier";
 import { getUnifiedSearchEngine, resetUnifiedSearchEngineForTests } from "../searchEngine";
@@ -310,8 +310,8 @@ describe("Section 12 — Search Brain Behavioral Intelligence Tests", () => {
     await engine.startBackgroundIndexing(miniRoot);
 
     const reg = new Map<string, any>();
-    const pi = { registerTool: (def: any) => reg.set(def.name, def) } as unknown as ExtensionAPI;
-    registerFastSearchTools(pi, miniRoot);
+    const ninsorAgent = { registerTool: (def: any) => reg.set(def.name, def) } as unknown as ExtensionAPI;
+    registerFastSearchTools(ninsorAgent, miniRoot);
 
     const grepRes = await reg.get("grep")!.execute("g-mini", {
       pattern: "GS_TARGET_TOKEN",

@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from "react";
-import { navigateHistory, type InputHistory } from "@app/ui-contract/input-history";
-import { getCachedAgentRuntimeConfig } from "@app/ui-contract/pi-client";
+import { navigateHistory, type InputHistory } from "@app/contract/inputHistory";
+import { getCachedAgentRuntimeConfig } from "@app/contract/ninsorAgentClient";
 
 export interface UseInputHistoryArgs {
    

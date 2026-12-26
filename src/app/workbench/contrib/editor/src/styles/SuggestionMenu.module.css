@@ -17,7 +17,7 @@
   overflow-y: auto;
   padding: 6px;
   border-radius: var(--wb-radius-lg, 12px);
-  border: 1px solid var(--wb-border-default);
+  border: var(--wb-card-border);
   background: var(--wb-bg-elevated, var(--wb-bg-primary, #ffffff));
   color: var(--wb-fg-primary, inherit);
   font-family: var(--wb-font, inherit);
@@ -27,7 +27,7 @@
 .group + .group {
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid var(--wb-border-default);
+  border-top: var(--wb-divider);
 }
 
 .groupTitle {
