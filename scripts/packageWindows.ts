@@ -43,11 +43,29 @@ function readProductManifest(): ProductManifest {
   return JSON.parse(readFileSync(productPath, "utf8")) as ProductManifest;
 }
 
+function firstExistingPath(paths: string[]): string | null {
+  for (const p of paths) {
+    if (existsSync(p)) return p;
+  }
+  return null;
+}
+
 function stageCliShims(product: ProductManifest): void {
   const binDir = join(stageDir, "bin");
   mkdirSync(binDir, { recursive: true });
+  const rustCliExe = firstExistingPath([
+    join(repoRoot, "native", "target", "x86_64-pc-windows-msvc", "release", "cli.exe"),
+    join(repoRoot, "native", "target", "x86_64-pc-windows-gnu", "release", "cli.exe"),
+    join(repoRoot, "native", "target", "release", "cli.exe"),
+  ]);
+  if (rustCliExe) {
+    cpSync(rustCliExe, join(binDir, `${product.applicationName}.exe`));
+    log(`Staged native Rust CLI binary bin/${product.applicationName}.exe`);
+  }
   const exeName = `${product.nameShort}.exe`;
-  const cmdShim = `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\n"%~dp0..\\${exeName}" %*\r\nendlocal\r\n`;
+  const cmdShim = rustCliExe
+    ? `@echo off\r\n"%~dp0${product.applicationName}.exe" %*\r\n`
+    : `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\n"%~dp0..\\${exeName}" %*\r\nendlocal\r\n`;
   writeFileSync(join(binDir, `${product.applicationName}.cmd`), cmdShim, "utf8");
   const shShim = `#!/usr/bin/env sh\nBIN_DIR="$(cd "$(dirname "$0")" && pwd)"\nunset ELECTRON_RUN_AS_NODE\nexec "$BIN_DIR/../${exeName}" "$@"\n`;
   writeFileSync(join(binDir, product.applicationName), shShim, "utf8");
@@ -314,6 +332,30 @@ async function main(): Promise<void> {
   const iconIcoSrc = join(repoRoot, "build", "icon.ico");
   if (existsSync(iconIcoSrc)) {
     cpSync(iconIcoSrc, join(resourcesDir, "app-icon.ico"));
+  }
+  const winSandboxSrc = join(repoRoot, "resources", "windowsSandbox");
+  if (existsSync(winSandboxSrc)) {
+    cpSync(winSandboxSrc, join(resourcesDir, "windowsSandbox"), { recursive: true });
+  }
+  const rustSandboxExe = firstExistingPath([
+    join(repoRoot, "native", "target", "x86_64-pc-windows-msvc", "release", "sandbox.exe"),
+    join(repoRoot, "native", "target", "x86_64-pc-windows-gnu", "release", "sandbox.exe"),
+    join(repoRoot, "native", "target", "release", "sandbox.exe"),
+  ]);
+  if (rustSandboxExe) {
+    mkdirSync(join(resourcesDir, "windowsSandbox"), { recursive: true });
+    cpSync(rustSandboxExe, join(resourcesDir, "windowsSandbox", "sandbox.exe"));
+  }
+  const nativeSrcDir = join(repoRoot, "native");
+  const nativeJs = join(nativeSrcDir, "indexer.js");
+  if (existsSync(nativeJs)) {
+    const nativeDstDir = join(resourcesDir, "native");
+    mkdirSync(nativeDstDir, { recursive: true });
+    for (const file of readdirSync(nativeSrcDir)) {
+      if (file === "package.json" || file === "indexer.js" || file === "indexer.d.ts" || file.endsWith(".node")) {
+        cpSync(join(nativeSrcDir, file), join(nativeDstDir, file));
+      }
+    }
   }
 
   // 3. Stage resources/app/ with compiled dist + stripped runtime package.json.

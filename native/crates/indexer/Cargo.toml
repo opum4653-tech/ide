@@ -1,0 +1,31 @@
+[package]
+name = "indexer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+napi = { version = "3", features = ["napi9", "async", "tokio_rt"] }
+napi-derive = "3"
+ignore = "0.4"
+rayon = "1"
+regex = "1"
+sha2 = "0.10"
+tiktoken-rs = "0.12"
+tree-sitter = "0.25"
+tree-sitter-typescript = "0.23"
+tree-sitter-python = "0.23"
+tree-sitter-rust = "0.23"
+tree-sitter-go = "0.23"
+tree-sitter-java = "0.23"
+tree-sitter-c = "0.23"
+tree-sitter-cpp = "0.23"
+tree-sitter-c-sharp = "0.23"
+tree-sitter-json = "0.24"
+gix = { version = "0.70", default-features = false, features = ["status"] }
+
+[build-dependencies]
+napi-build = "2"

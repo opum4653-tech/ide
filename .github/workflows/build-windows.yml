@@ -20,6 +20,16 @@ jobs:
           node-version: "22"
           cache: "npm"
 
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cargo Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
       - name: Install Node dependencies (pure npm)
         run: |
           $out = npm ci --no-audit --no-fund 2>&1
@@ -32,6 +42,8 @@ jobs:
           }
 
       - name: Typecheck
+        env:
+          NODE_OPTIONS: "--max-old-space-size=6144"
         run: |
           $out = npm run typecheck 2>&1
           $code = $LASTEXITCODE
@@ -41,6 +53,14 @@ jobs:
             Write-Output "::error::typecheck failed: $tail"
             exit $code
           }
+
+      - name: Build native Rust crates (sandbox, cli, N-API indexer)
+        run: |
+          cargo build --release --manifest-path native/Cargo.toml -p sandbox -p cli --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx --no-install napi build --platform --release --package-json-path native/package.json --manifest-path native/crates/indexer/Cargo.toml --output-dir native --js indexer.js --dts indexer.d.ts --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -Force native/target/x86_64-pc-windows-msvc/release/sandbox.exe resources/windowsSandbox/sandbox.exe
 
       - name: Build Electron main, preload & worker (esbuild)
         run: |

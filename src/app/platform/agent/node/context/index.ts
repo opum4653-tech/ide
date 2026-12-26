@@ -12,3 +12,15 @@ export {
   type ContextBreakdownReport,
 } from "../brain/memory/contextPin";
 export { buildAppCompactionSettings } from "../host/compactionSettings";
+export {
+  getNativeIndexer,
+  resetNativeIndexerCacheForTesting,
+  type NativeEdgeSummary,
+  type NativeGitStatusSummary,
+  type NativeIndexerAddon,
+  type NativeParsedCodeResult,
+  type NativeScrubSecretsResult,
+  type NativeSymbolSummary,
+  type NativeWalkOptions,
+  type NativeWalkedFileEntry,
+} from "./nativeIndexer";

@@ -18,6 +18,25 @@ export interface WindowsSandboxResourceLimits {
   timeoutMs?: number;
 }
 
+function candidateRustLauncherPaths(): string[] {
+  const candidates: string[] = [];
+  const resourcesPath = (process as { resourcesPath?: string }).resourcesPath;
+  if (resourcesPath) {
+    candidates.push(join(resourcesPath, "windowsSandbox", "sandbox.exe"));
+  }
+  const cwd = process.cwd();
+  candidates.push(
+    join(cwd, "resources", "windowsSandbox", "sandbox.exe"),
+    join(cwd, "native", "target", "x86_64-pc-windows-msvc", "release", "sandbox.exe"),
+    join(cwd, "native", "target", "x86_64-pc-windows-gnu", "release", "sandbox.exe"),
+    join(cwd, "native", "target", "release", "sandbox.exe"),
+    resolve(__dirname, "..", "..", "resources", "windowsSandbox", "sandbox.exe"),
+    resolve(__dirname, "..", "..", "..", "resources", "windowsSandbox", "sandbox.exe"),
+    resolve(__dirname, "..", "..", "..", "..", "resources", "windowsSandbox", "sandbox.exe"),
+  );
+  return candidates;
+}
+
 function candidateLauncherPaths(): string[] {
   const candidates: string[] = [];
   const resourcesPath = (process as { resourcesPath?: string }).resourcesPath;
@@ -65,6 +84,13 @@ function findDotNetCompiler(): string | null {
 export function resolveWindowsSandboxLauncher(): string | null {
   if (process.platform !== "win32") return null;
   if (cachedLauncherPath !== undefined) return cachedLauncherPath;
+
+  for (const rustExe of candidateRustLauncherPaths()) {
+    if (existsSync(rustExe)) {
+      cachedLauncherPath = rustExe;
+      return rustExe;
+    }
+  }
 
   const csPath = findSandboxSourceCs();
   const csMtime = csPath ? statSync(csPath).mtimeMs : 0;

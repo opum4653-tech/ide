@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/sandbox",
+  "crates/indexer",
+  "crates/cli",
+]
+
+[workspace.package]
+version = "0.16.0"
+edition = "2024"
+license = "MIT"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

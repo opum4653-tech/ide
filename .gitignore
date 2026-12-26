@@ -225,6 +225,12 @@ packages/*/*/node_modules
 .tmp-screenshots/
 !docs/PLUGIN_SDK.md
 !docs/THEME_BASELINE_R77.md
+!docs/rustArchitecture.md
+
+# Compiled Rust N-API local artifacts (rebuilt cleanly in CI and via npm run native:build)
+native/*.node
+native/indexer.js
+native/indexer.d.ts
 
 # Probe scripts' scratch output (e.g. probe-r96-expert-link discover probes)
 scripts/probe-tmp/

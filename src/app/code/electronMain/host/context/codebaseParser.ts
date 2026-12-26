@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join } from "node:path";
 import type ParserType from "web-tree-sitter";
+import { getNativeIndexer } from "@app/agents/platform";
 import type { CodebaseChunkInput, CodebaseEdgeInput, CodebaseEdgeKind } from "@app/storage";
 import { computeTextEmbedding, getActiveEmbeddingProfile } from "./codebaseEmbeddings";
 import { EXT_TO_GRAMMAR, type GrammarSpec } from "./treeSitterGrammars";
@@ -241,7 +242,44 @@ export async function parseCodeFile(
   };
 
   let parsedAstOk = false;
-  if (spec) {
+  const nativeAddon = getNativeIndexer();
+  if (nativeAddon) {
+    try {
+      const nativeParsed = nativeAddon.parseFileSymbols(relPath, content);
+      if (nativeParsed.astParsed) {
+        parsedAstOk = true;
+        for (const sym of nativeParsed.symbols) {
+          symbols.push({
+            name: sym.name,
+            kind: sym.kind,
+            line: sym.line,
+            endLine: sym.endLine,
+            signature: sym.signature,
+          });
+          const sliceText = lines.slice(sym.line - 1, Math.min(sym.endLine, sym.line + 85)).join("\n").slice(0, 2200);
+          if (sliceText.trim() && sym.endLine - sym.line >= 1) {
+            chunks.push({
+              chunkId: createHash("sha1").update(`${rootKey}:${relPath}:${sym.line}:${sym.endLine}:${sym.name}`).digest("hex").slice(0, 20),
+              startLine: sym.line,
+              endLine: sym.endLine,
+              symbolName: sym.name,
+              chunkKind: sym.kind,
+              content: sliceText,
+              vector: computeTextEmbedding(`${relPath} ${sym.name}\n${sliceText}`),
+            });
+          }
+        }
+        for (const edge of nativeParsed.edges) {
+          const kind = edge.edgeKind === "export" || edge.edgeKind === "call" ? edge.edgeKind : "import";
+          pushEdge(kind, edge.toTarget, edge.line, edge.fromSymbol);
+        }
+      }
+    } catch {
+      parsedAstOk = false;
+    }
+  }
+
+  if (!parsedAstOk && spec) {
     const lang = await getLanguageGrammar(spec);
     const rt = await getTreeSitterRuntime();
     if (lang && rt) {

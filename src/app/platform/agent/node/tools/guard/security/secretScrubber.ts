@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getNativeIndexer } from "../../../context/nativeIndexer";
 import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
@@ -19,12 +20,26 @@ const SECRET_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
 export function scrubSecretsFromText(input: string, extraPatterns?: readonly string[]): { text: string; redactedCount: number } {
   let text = input;
   let redactedCount = 0;
-  for (const { label, re } of SECRET_PATTERNS) {
-    re.lastIndex = 0;
-    text = text.replace(re, () => {
-      redactedCount += 1;
-      return `[REDACTED:${label}]`;
-    });
+  const native = getNativeIndexer();
+  let usedNativeBuiltins = false;
+  if (native) {
+    try {
+      const nativeRes = native.scrubSecrets(text, null);
+      text = nativeRes.text;
+      redactedCount += nativeRes.redactedCount;
+      usedNativeBuiltins = true;
+    } catch {
+      // Fall back to JS regex patterns
+    }
+  }
+  if (!usedNativeBuiltins) {
+    for (const { label, re } of SECRET_PATTERNS) {
+      re.lastIndex = 0;
+      text = text.replace(re, () => {
+        redactedCount += 1;
+        return `[REDACTED:${label}]`;
+      });
+    }
   }
   const configuredPatterns = extraPatterns ?? getAgentRuntimeConfig().customSecretPatterns;
   for (let i = 0; i < configuredPatterns.length; i++) {

@@ -1,0 +1,15 @@
+{
+  "name": "@app/native",
+  "version": "0.16.0",
+  "private": true,
+  "main": "./indexer.js",
+  "types": "./indexer.d.ts",
+  "napi": {
+    "binaryName": "indexer",
+    "packageName": "@app/native"
+  },
+  "scripts": {
+    "build": "napi build --platform --release --manifest-path crates/indexer/Cargo.toml --output-dir . --js indexer.js --dts indexer.d.ts",
+    "build:debug": "napi build --platform --manifest-path crates/indexer/Cargo.toml --output-dir . --js indexer.js --dts indexer.d.ts"
+  }
+}

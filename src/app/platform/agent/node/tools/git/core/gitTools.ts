@@ -5,6 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
+import { getNativeIndexer } from "../../../context/nativeIndexer";
 import { defaultAgentWorkspaceDir } from "../../../host/core/hostPaths";
 import { resolveGitExecutionCwd, runGitCommand } from "./exec";
 import { registerGuardedTool } from "../../common/toolSafety";
@@ -36,6 +37,23 @@ export default function appGitTools(config: GitToolsConfig = {}): ExtensionFacto
       execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
         const execCwd = resolveGitExecutionCwd(ctx, baseCwd, params.cwd);
         const targetPath = typeof params.path === "string" && params.path.trim() ? params.path : ".";
+        if (targetPath === ".") {
+          const native = getNativeIndexer();
+          if (native) {
+            try {
+              const summary = await native.gitStatusSummary(execCwd);
+              if (!summary.dirty) {
+                const header = `## ${summary.branch}`;
+                return {
+                  content: [{ type: "text" as const, text: header }],
+                  details: { ok: true, output: header, engine: "gix" },
+                };
+              }
+            } catch {
+              // Fall back cleanly to git CLI
+            }
+          }
+        }
         const { stdout } = await runGitCommand(["status", "--porcelain=v1", "-b", "--", targetPath], execCwd, timeoutMs);
         return {
           content: [{ type: "text" as const, text: stdout || "Working tree clean (no changes)." }],
