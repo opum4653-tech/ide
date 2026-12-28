@@ -82,7 +82,10 @@ describe("toolSearch adaptive discovery", () => {
     expect(router.state.activatedTools.size).toBe(DOMAIN_PACKS.fs.length);
     expect(fake.getActiveTools()).toEqual(activeAfterFs);
 
-    // Pruning happens cleanly on session_compact boundaries instead of mid-turn.
+    // Pruning happens cleanly on session_compact boundaries once unused beyond the stale turn window (16).
+    for (let i = 0; i < 7; i++) {
+      await fake.emit("before_agent_start", {});
+    }
     await fake.emit("session_compact", {});
     expect(router.state.activatedTools.size).toBe(0);
   });

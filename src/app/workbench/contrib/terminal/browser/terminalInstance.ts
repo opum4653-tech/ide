@@ -7,14 +7,14 @@
 
 import { Emitter } from "../../../../base/common/event.js";
 import { Disposable, toDisposable } from "../../../../base/common/lifecycle.js";
-import { TerminalCapabilityStore } from "../../../../platform/terminal/common/capabilities/terminalCapabilityStore.js";
-import { TerminalCapability } from "../../../../platform/terminal/common/capabilities/capabilities.js";
+import { TerminalCapabilityStore } from "../../../../platform/workspace/terminal/common/capabilities/terminalCapabilityStore.js";
+import { TerminalCapability } from "../../../../platform/workspace/terminal/common/capabilities/capabilities.js";
 import {
   ProcessPropertyType,
   TitleEventSource,
   type IShellLaunchConfig,
-} from "../../../../platform/terminal/common/terminal.js";
-import { TerminalDataBufferer } from "../../../../platform/terminal/common/terminalDataBuffering.js";
+} from "../../../../platform/workspace/terminal/common/terminal.js";
+import { TerminalDataBufferer } from "../../../../platform/workspace/terminal/common/terminalDataBuffering.js";
 import { LocalPty } from "../electronBrowser/localPty.ts";
 import type { ITerminalInstance, IXtermTerminal } from "./terminal.js";
 import { XtermTerminal } from "./xterm/xtermTerminal.js";

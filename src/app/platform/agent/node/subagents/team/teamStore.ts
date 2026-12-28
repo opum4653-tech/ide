@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import lockfile from "proper-lockfile";
-import { agentRoot } from "../../../../../code/electronMain/host/ninsorAgentResources/shared";
+import { agentRoot } from "../../resources/shared";
 import { normalizeTeammateName } from "./teamConfig";
 
 export type TeamMemberStatus = "idle" | "running" | "done" | "failed" | "stopped";

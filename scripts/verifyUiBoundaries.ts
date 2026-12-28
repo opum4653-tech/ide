@@ -12,26 +12,46 @@ const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 const uiDir = join(repoRoot, "src/app/workbench/contrib");
 
 const STUB_PACKAGES = new Set([
-  "agentRpc",
-  "platform",
-  "contract",
-  "state",
+  "chat/agentRpc",
+  "workbench/platform",
+  "chat/contract",
+  "chat/state",
 ]);
+
+const SUBPKG_ALIAS_OVERRIDES: Record<string, string> = {
+  "settings/models": "@app/settingsModels",
+  "files/tree": "@app/filesTree",
+};
 
 function listUiPackages() {
   if (!existsSync(uiDir)) return [];
-  return readdirSync(uiDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && (existsSync(join(uiDir, e.name, "src")) || existsSync(join(uiDir, e.name, "tsconfig.json"))))
-    .map((e) => e.name)
-    .sort();
+  const found: string[] = [];
+  for (const domainEnt of readdirSync(uiDir, { withFileTypes: true })) {
+    if (!domainEnt.isDirectory()) continue;
+    const domainDir = join(uiDir, domainEnt.name);
+    if (existsSync(join(domainDir, "src")) || existsSync(join(domainDir, "tsconfig.json"))) {
+      found.push(domainEnt.name);
+    }
+    for (const subEnt of readdirSync(domainDir, { withFileTypes: true })) {
+      if (!subEnt.isDirectory()) continue;
+      if (subEnt.name === "src" || subEnt.name === "browser" || subEnt.name === "common" || subEnt.name === "components" || subEnt.name === "electronBrowser") continue;
+      const subDir = join(domainDir, subEnt.name);
+      if (existsSync(join(subDir, "src")) || existsSync(join(subDir, "tsconfig.json"))) {
+        found.push(`${domainEnt.name}/${subEnt.name}`);
+      }
+    }
+  }
+  return found.sort();
 }
 
 function packageName(dirName) {
+  if (SUBPKG_ALIAS_OVERRIDES[dirName]) return SUBPKG_ALIAS_OVERRIDES[dirName];
   try {
     const pkg = JSON.parse(readFileSync(join(uiDir, dirName, "package.json"), "utf8"));
     if (typeof pkg.name === "string" && pkg.name.length > 0) return pkg.name;
   } catch {}
-  return "@app/" + dirName;
+  const leaf = dirName.includes("/") ? dirName.slice(dirName.lastIndexOf("/") + 1) : dirName;
+  return "@app/" + leaf;
 }
 
 function readTsconfig(configPath) {

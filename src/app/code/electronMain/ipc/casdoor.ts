@@ -6,10 +6,10 @@
 import { shell, type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
 import { confirmDangerousAction } from "./nativeConfirm";
-import { casdoorAuth } from "../casdoor/casdoorAuth";
-import { casdoorAudit } from "../casdoor/casdoorAudit";
-import { casdoorResources } from "../casdoor/casdoorResources";
-import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../casdoor/weknoraClient";
+import { casdoorAuth } from "../authentication/casdoorAuth";
+import { casdoorAudit } from "../authentication/casdoorAudit";
+import { casdoorResources } from "../authentication/casdoorResources";
+import { askWeKnora, listWeKnoraKnowledgeBases, weknoraStatus } from "../authentication/weknoraClient";
 import { hasCasdoorCapability } from "@app/authCasdoor";
 import {
 	listCasdoorGroups,
@@ -57,7 +57,7 @@ import {
 	type CasdoorOrganizationInput,
 	type CasdoorGroupInput,
 	type CasdoorRuleInput,
-} from "../casdoor/casdoorManagement";
+} from "../authentication/casdoorManagement";
 
 export function registerCasdoorIpc(getWindow: () => BrowserWindow | null): void {
 

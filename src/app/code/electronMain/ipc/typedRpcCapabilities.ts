@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { agentHost } from "../host/ipc/agentHostProxy";
+import { agentHost } from "./agent/agentHostProxy";
 import {
 	emailComposePayload,
 	emailMutationPayload,
@@ -26,7 +26,7 @@ import {
 export async function dispatchCapabilitySnapshot(payload: RecordValue): Promise<unknown> {
 	const sessionId = payload.sessionId === undefined ? agentHost.getSession()?.sessionId : requiredString(payload.sessionId, "sessionId");
 	const context = agentHost.getContext();
-	const permission = (await import("../host/bridges/agentPermissionBridge")).agentPermissionBridge;
+	const permission = (await import("../../../platform/agent/node/permissions/agentPermissionBridge")).agentPermissionBridge;
 	const [catalog, rules, mode, plugins, pluginInventory, resources, mcp, commands] = await Promise.all([
 		agentHost.providerCatalog(),
 		permission.readRules(),

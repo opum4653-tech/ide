@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { product } from "../../platform/product/common/product";
+import { product } from "../../platform/environment/common/product";
 
 type DesktopWindow = Window & {
   api?: unknown;

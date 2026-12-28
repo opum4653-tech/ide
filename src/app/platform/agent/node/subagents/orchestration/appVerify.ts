@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { validateNavigationUrl } from "../../../../../code/electronMain/browser/settings";
+import { validateNavigationUrl } from "../../../common/validation";
 import { isWithinRoot, resolveToolPath } from "../../tools/fs/workspace/paths";
 
 export interface ElectronUiAction {

@@ -7,12 +7,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ensureLspInitialized, openLspDocument } from "../../../../../../code/electronMain/lsp/documentSession";
+import { ensureLspInitialized, openLspDocument } from "../../../../../workspace/lsp/node/documentSession";
 import {
   getLspServerRegistry,
   matchLspSpecForFile,
   type StdioLspConnection,
-} from "../../../../../../code/electronMain/lsp/serverManager";
+} from "../../../../../workspace/lsp/node/serverManager";
 import { withMultiFileWriteLocks } from "../../fs/workspace/fileWriteQueue";
 import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";

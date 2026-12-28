@@ -48,4 +48,21 @@ describe("workspaceTabsController openFile line-range selection", () => {
     expect(jumpedTab.line).toBe(17);
     expect(jumpedTab.endLine).toBe(25);
   });
+
+  it("loads image/media files via shellfs:read-file-base64 as data URLs and blocks saveTab writes", async () => {
+    invokeMock.mockResolvedValueOnce("iVBORw0KGgo=");
+    await useWorkspaceTabsStore.getState().openFile("shots/screen.png", "/repo");
+
+    expect(invokeMock).toHaveBeenCalledWith("shellfs:read-file-base64", {
+      path: "/repo/shots/screen.png",
+      cwd: "/repo",
+    });
+    const imageTab = useWorkspaceTabsStore.getState().tabs[0]!;
+    expect(imageTab.content).toBe("data:image/png;base64,iVBORw0KGgo=");
+
+    invokeMock.mockClear();
+    const saved = await useWorkspaceTabsStore.getState().saveTab(imageTab.id, "/repo");
+    expect(saved).toBe(false);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
 });

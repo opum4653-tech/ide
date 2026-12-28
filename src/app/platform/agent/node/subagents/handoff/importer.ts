@@ -9,10 +9,10 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { product } from "@app/product";
 import { plansDir, rulesDir as officialUserRulesDir, skillsDir as officialSkillsDir } from "@app/storage";
-import { getAgentRuntimeConfig } from "../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
 import { scrubSecretsFromText } from "../../tools/guard/security/secretScrubber";
 import { isWithinRoot } from "../../tools/fs/workspace/paths";
-import { mcpConfigPath, mcpConfigSave } from "../../../../../code/electronMain/host/ninsorAgentResources/mcp";
+import { mcpConfigPath, mcpConfigSave } from "../../resources/mcp";
 import type { DetectedAgentHandoff } from "./detector";
 
 export interface ExecuteExternalHandoffRequest {

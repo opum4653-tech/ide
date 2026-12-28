@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { resolve } from "node:path";
-import { isPathWithin } from "../../host/core/hostPaths";
-import type { RankedCodeChunk } from "../../../../../code/electronMain/host/context/chunkIndex";
-import { getUnifiedSearchEngine } from "../../../../../code/electronMain/host/search/searchEngine";
-import type { IndexCoverage, SearchIntent } from "../../../../../code/electronMain/host/search/types";
+import { isPathWithin } from "../../agent/agentPaths";
+import type { RankedCodeChunk } from "../../context/chunkIndex";
+import { getUnifiedSearchEngine } from "../../search/searchEngine";
+import type { IndexCoverage, SearchIntent } from "../../search/types";
 
 interface LineHit {
   file: string;

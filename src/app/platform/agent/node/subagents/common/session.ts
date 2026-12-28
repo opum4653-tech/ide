@@ -53,10 +53,14 @@ export function emitSubagentLifecycle(
   emitRendererEvent: (channel: string, payload: unknown) => void,
   payload: {
     sessionId: string;
-    phase: "spawned" | "finished";
+    phase: "spawned" | "progress" | "finished";
     subagentId: string;
     subagentType: string;
     status: "running" | "completed" | "failed" | "cancelled";
+    description?: string;
+    toolCallCount?: number;
+    durationMs?: number;
+    error?: string;
   },
 ): void {
   if (payload.phase === "spawned") {
@@ -68,7 +72,7 @@ export function emitSubagentLifecycle(
         resolveTraceContext(payload.sessionId),
       ),
     );
-  } else {
+  } else if (payload.phase === "finished") {
     const span = subagentSpans.get(payload.subagentId);
     if (span) {
       subagentSpans.delete(payload.subagentId);

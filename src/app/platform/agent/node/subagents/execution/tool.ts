@@ -4,8 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getBrainController } from "../../brain";
 import { resolveActiveCwd, resolveToolPath } from "../../tools/fs/workspace/paths";
 import { registerGuardedTool } from "../../tools/common/toolSafety";
+import { buildSubagentFirewallDigest } from "../common/contextFirewall";
 import { runExecutionSubagentCommands } from "./runner";
 
 /**
@@ -39,7 +41,7 @@ export function registerExecutionSubagent(ninsorAgent: ExtensionAPI, baseCwd: st
         },
       },
     },
-    execute: async (_id, params, signal, _onUpdate, ctx) => {
+    execute: async (toolCallId, params, signal, _onUpdate, ctx) => {
       const cwd = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.cwd);
       const list = Array.isArray(params.commands)
         ? params.commands.map((c) => String(c))
@@ -48,12 +50,35 @@ export function registerExecutionSubagent(ninsorAgent: ExtensionAPI, baseCwd: st
           : [];
       if (list.length === 0) throw new Error("'command' or 'commands' is required.");
 
-      const res = await runExecutionSubagentCommands(cwd, list, 120_000, signal);
-      return {
-        content: [{ type: "text", text: res.digest }],
-        isError: !res.ok,
-        details: { ok: res.ok, steps: res.steps },
-      };
+      const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined)?.sessionManager?.getSessionId?.()
+        ?? (ctx as { sessionId?: string } | undefined)?.sessionId
+        ?? "default";
+      const controller = getBrainController();
+      const ledgerId = `exec:${sessionId}:${toolCallId}:${Date.now().toString(36)}`;
+      controller?.delegationLedger.start({ id: ledgerId, sessionId, role: "executor", goal: list.join("; ") });
+      try {
+        const res = await runExecutionSubagentCommands(cwd, list, 120_000, signal);
+        controller?.delegationLedger.finish(ledgerId, { status: res.ok ? "completed" : "failed" });
+        const digest = buildSubagentFirewallDigest({
+          taskId: ledgerId,
+          sessionId,
+          role: "executor",
+          status: res.ok ? "completed" : "failed",
+          outcome: res.digest,
+          verificationResult: `${res.steps.length} command step(s), ok=${res.ok}`,
+        });
+        return {
+          content: [{ type: "text", text: res.digest }],
+          isError: !res.ok,
+          details: { ok: res.ok, firewallDigest: digest, steps: res.steps },
+        };
+      } catch (err) {
+        controller?.delegationLedger.finish(ledgerId, {
+          status: "failed",
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
     },
   });
 }

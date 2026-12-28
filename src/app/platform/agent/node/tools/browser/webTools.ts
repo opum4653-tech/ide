@@ -5,8 +5,8 @@
 
 import { load as loadHtml } from "cheerio";
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { getAgentRuntimeConfig } from "../../host/core/agentRuntimeConfig";
-import { isFetchUrlAllowed } from "../../host/core/agentRuntimePolicy";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
+import { isFetchUrlAllowed } from "../../agent/agentRuntimePolicy";
 import { registerGuardedTool } from "../common/toolSafety";
 
 export interface WebToolsConfig {

@@ -2,7 +2,8 @@
   "extends": "../../../build/tsconfigPackageBase.json",
   "files": [
     "../../types/viteEnv.d.ts",
-    "electronMain/ws.d.ts"
+    "electronMain/ws.d.ts",
+    "../platform/workspace/lsp/node/modules.d.ts"
   ],
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
@@ -10,8 +11,6 @@
   },
   "include": [
     "../../main.ts",
-    "../../cli.ts",
-    "../../bootstrapCli.ts",
     "../../bootstrapEsm.ts",
     "../../bootstrapFork.ts",
     "../../bootstrapImport.ts",
@@ -20,6 +19,6 @@
     "electronMain/**/*.ts"
   ],
   "exclude": [
-    "electronMain/agentSlot/workerEntry.ts"
+    "electronMain/agent/workerEntry.ts"
   ]
 }

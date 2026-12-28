@@ -6,9 +6,9 @@
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { SandboxPolicyService, SandboxRuntime, type SandboxMode } from "../../../../../../code/electronMain/deepseek/subprocessRuntime";
-import { cleanupWindowsSandboxAcl } from "../../../../../../code/electronMain/deepseek/windowsSandbox";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { SandboxPolicyService, SandboxRuntime, type SandboxMode } from "../../../sandbox/subprocessSandbox";
+import { cleanupWindowsSandboxAcl } from "../../../sandbox/windowsSandbox";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 import { buildNonInteractiveProcessEnv } from "../../../../common/tools/terminal/output/outputDistiller";
 
 const MAX_BUFFER_CHARS = 65_536;

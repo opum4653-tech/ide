@@ -5,7 +5,7 @@
 
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, optionalString, requiredString, optionalStringArray } from "./validation";
-import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryScope } from "../memory/memoryStore";
+import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryScope } from "../../../platform/agent/node/memory/memoryStore";
 import { emitDomainChanged } from "./domainEvents";
 
 function memoryScope(value: unknown): MemoryScope | undefined {

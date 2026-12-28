@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getNativeIndexer } from "../../../context/nativeIndexer";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   { label: "ANTHROPIC_KEY", re: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g },

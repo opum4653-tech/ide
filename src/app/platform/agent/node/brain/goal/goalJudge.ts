@@ -8,8 +8,8 @@
 
 import type { BrainOpsStore } from "@app/storage";
 import type { BrainGoalRecord } from "../../../common/brainTypes";
-import { getWorkingMemorySnapshot } from "../../../../../code/electronMain/host/context/sessionTracker";
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import { getWorkingMemorySnapshot } from "../../context/sessionTracker";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 import type { BrainProcessor, ProcessInputStepArgs } from "../processors/processorTypes";
 import {
   formatGoalBudgetPausedReason,

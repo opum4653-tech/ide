@@ -59,7 +59,7 @@ export { restoreStorageBackup, type RestoreStorageBackupOptions, type RestoreSto
 export { applyPendingStorageRestore, applyPendingStorageRestoreSync, createStorageBackup, stageStorageRestore, type ApplyPendingRestoreResult, type StageStorageRestoreOptions, type StageStorageRestoreResult } from "./sqlite/pendingRestore";
 export { DurableOperationStore, WriterLeaseStore, type DurableOperation, type DurableOperationStatus, type WriterLease } from "./sqlite/coordination";
 export { MigrationIssueStore, type MigrationIssue, type MigrationIssueInput } from "./sqlite/migrationIssues";
-export { HarnessCursorStore } from "./sqlite/harnessState";
+export { HarnessCursorStore } from "./sqlite/serverState";
 export { CollaborationContractStore, CollaborationInboxCursorStore, type CollaborationTaskContract, type CollaborationInboxCursor } from "./sqlite/collaborationState";
 export { EventStore, type EventConsumerCursor, type EventProjector, type EventReplayOptions, type EventReplaySummary, type StoredEventRow } from "./sqlite/events";
 export { SyncEventCollection, type SyncEventCollectionOptions } from "./sqlite/syncEventCollection";

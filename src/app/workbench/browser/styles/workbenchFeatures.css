@@ -97,6 +97,32 @@
   color: var(--wb-text-strong);
 }
 
+.workspace-editor-pane__preview {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  background: var(--wb-bg-primary);
+  color: var(--wb-text-strong);
+}
+
+.workspace-editor-pane__preview > .msg-images__card--standalone {
+  margin: auto;
+  max-width: min(100%, 820px);
+  max-height: calc(100% - 8px);
+}
+
+.workspace-editor-pane__preview .msg-images__img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+  object-fit: contain;
+}
+
 .workspace-editor-pane__empty,
 .workspace-editor-pane__error {
   padding: 24px;

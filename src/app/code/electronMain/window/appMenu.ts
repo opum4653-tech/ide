@@ -16,6 +16,7 @@ import { agentHome } from "@app/storage";
 export interface InstallAppMenuOptions {
 
   getMainWindow: () => BrowserWindow | null;
+  onCheckForUpdates?: () => void;
 }
 
 export function installAppMenu(opts: InstallAppMenuOptions): void {
@@ -120,6 +121,15 @@ export function installAppMenu(opts: InstallAppMenuOptions): void {
       {
         role: "help",
         submenu: [
+          ...(opts.onCheckForUpdates
+            ? [
+                {
+                  label: "Check for Updates...",
+                  click: () => opts.onCheckForUpdates?.(),
+                },
+                { type: "separator" as const },
+              ]
+            : []),
           {
             label: "Privacy Policy",
             click: async () => {

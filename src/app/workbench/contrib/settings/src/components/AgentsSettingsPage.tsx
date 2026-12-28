@@ -29,6 +29,7 @@ import { AgentsConversationCard } from "./AgentsConversationCard";
 import { AgentsOutputStyleCard } from "./AgentsOutputStyleCard";
 import { AgentsStatusLineCard } from "./AgentsStatusLineCard";
 import { AgentsCheckpointsCard } from "./AgentsCheckpointsCard";
+import { AgentsComputerUseCard } from "./AgentsComputerUseCard";
 import { AgentsToolsExecutionCard } from "./AgentsToolsExecutionCard";
 import { AgentsEditingAdvancedCard } from "./AgentsEditingAdvancedCard";
 import { AgentsWorktreesCard } from "./AgentsWorktreesCard";
@@ -224,6 +225,8 @@ export function AgentsSettingsPage({
       <AgentsStatusLineCard />
 
       <AgentsToolsExecutionCard config={config} onUpdateConfig={handleUpdateConfig} />
+
+      <AgentsComputerUseCard config={config} onUpdateConfig={handleUpdateConfig} />
 
       <AgentsEditingAdvancedCard config={config} onUpdateConfig={handleUpdateConfig} />
 

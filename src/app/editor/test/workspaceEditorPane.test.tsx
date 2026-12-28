@@ -39,6 +39,9 @@ vi.mock("@app/contract/ninsorAgentClient", () => ({
 }));
 
 vi.mock("@app/workbench", () => ({
+  FilePreview: ({ filename, content }: { filename: string; content: string }) => (
+    <div data-testid="file-preview-stub" data-filename={filename} data-content={content} />
+  ),
   MonacoCodePreview: ({ language, value }: { language?: string; value: string }) => (
     <div data-testid="monaco-code-preview-stub" data-language={language}>
       {value}
@@ -103,5 +106,29 @@ describe("WorkspaceEditorPane official Markdown preview", () => {
     expect(screen.queryByTestId("monaco-code-preview-stub")).toBeNull();
     expect(screen.queryByTestId("workspace-editor-mode-preview")).toBeNull();
     expect(screen.queryByTestId("workspace-editor-mode-source")).toBeNull();
+  });
+
+  it("renders image files via official FilePreview instead of Monaco raw bytes and hides Save", () => {
+    const pngTab = makeMarkdownTab({
+      id: "file:/repo/screen.png",
+      path: "/repo/screen.png",
+      title: "screen.png",
+      language: "text",
+      content: "data:image/png;base64,iVBORw0KGgo=",
+      savedContent: "data:image/png;base64,iVBORw0KGgo=",
+    });
+    useWorkspaceTabsStore.setState({
+      tabs: [pngTab],
+      activeTabId: pngTab.id,
+    });
+
+    render(<StatefulEditorHarness />);
+
+    expect(screen.getByTestId("workspace-media-preview")).toBeTruthy();
+    const preview = screen.getByTestId("file-preview-stub");
+    expect(preview.getAttribute("data-filename")).toBe("screen.png");
+    expect(preview.getAttribute("data-content")).toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(screen.queryByTestId("monaco-code-preview-stub")).toBeNull();
+    expect(screen.queryByTitle("Save file (Ctrl+S)")).toBeNull();
   });
 });

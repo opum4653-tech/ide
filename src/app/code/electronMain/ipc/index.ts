@@ -6,20 +6,20 @@
 import { app, ipcMain, type BrowserWindow } from "electron";
 import { join } from "node:path";
 import { hashPluginContent } from "../../../platform/extensions/node/pluginHost/pluginSecurity";
-import { ninsorAgentHome } from "../../../platform/agent/node/host/core/hostPaths";
-import { registerNinsorBridgeIpc } from "../host/ninsorAgentBridge";
-import { registerPluginHashIpc } from "../host/plugins/pluginHash";
-import { registerAgentIpc } from "../host/ipc/agent";
+import { ninsorAgentHome } from "../../../platform/agent/node/agent/agentPaths";
+import { registerNinsorBridgeIpc } from "./agent/agentBridge";
+import { registerPluginHashIpc } from "./agent/pluginHash";
+import { registerAgentIpc } from "./agent/agent";
 import {
 	agentHost,
 	agentHostReady,
 	bindAgentHost,
 	bindRendererEventEmitterFn,
 	ensureAgentHostLoaded,
-} from "../host/ipc/agentHostProxy";
-import { registerAgentPathsIpc } from "../host/ipc/agentPaths";
-import { registerAgentsIpc } from "../host/ipc/agents";
-import { slotManager } from "../agentSlot/slotManager";
+} from "./agent/agentHostProxy";
+import { registerAgentPathsIpc } from "./agent/agentPaths";
+import { registerAgentsIpc } from "./agent/agents";
+import { slotManager } from "../agent/slotManager";
 import { registerAgentSlotIpc } from "./agentSlot";
 import { registerArtifactsIpc } from "./artifacts";
 import { registerAuditIpc } from "./audit";
@@ -36,7 +36,7 @@ import { registerDiagnosticsIpc } from "./diagnostics";
 import { registerEmailIpc } from "./email";
 import { registerRpcAndEventBridge } from "./eventBridge";
 import { registerGitPanelIpc } from "./gitPanel";
-import { registerHarnessIpc } from "./harness";
+import { registerHarnessIpc } from "./localServer";
 import { registerIgnoreIpc } from "./ignore";
 import { registerMemoryIpc } from "./memory";
 import { registerMiscIpc } from "./misc";
@@ -215,7 +215,7 @@ export async function registerIpc(getWindow: () => BrowserWindow | null): Promis
 		}),
 		Promise.all([
 			import("./editorAi"),
-			import("../../../platform/agent/node/endpoint/modelAdapter"),
+			import("../../../platform/agent/node/providers/modelAdapter"),
 			import("../../../platform/agent/node/brain/observability/sessionMetrics"),
 		]).then(([{ registerEditorAiIpcChannel }, { createNinsorModelInvoker }, { recordSessionUsageSample }]) => {
 			const scopedInvoker = createNinsorModelInvoker({

@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../host/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../agent/agentPaths";
 import { registerCheckpointAndSessionTools } from "./continuity/checkpoints";
 import { registerCrossSessionTools } from "./continuity/crossSessionTool";
 import { registerBatchTaskTool } from "./tasks/batchTaskTool";

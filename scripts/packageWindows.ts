@@ -53,19 +53,8 @@ function firstExistingPath(paths: string[]): string | null {
 function stageCliShims(product: ProductManifest): void {
   const binDir = join(stageDir, "bin");
   mkdirSync(binDir, { recursive: true });
-  const rustCliExe = firstExistingPath([
-    join(repoRoot, "native", "target", "x86_64-pc-windows-msvc", "release", "cli.exe"),
-    join(repoRoot, "native", "target", "x86_64-pc-windows-gnu", "release", "cli.exe"),
-    join(repoRoot, "native", "target", "release", "cli.exe"),
-  ]);
-  if (rustCliExe) {
-    cpSync(rustCliExe, join(binDir, `${product.applicationName}.exe`));
-    log(`Staged native Rust CLI binary bin/${product.applicationName}.exe`);
-  }
   const exeName = `${product.nameShort}.exe`;
-  const cmdShim = rustCliExe
-    ? `@echo off\r\n"%~dp0${product.applicationName}.exe" %*\r\n`
-    : `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\n"%~dp0..\\${exeName}" %*\r\nendlocal\r\n`;
+  const cmdShim = `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE="\r\n"%~dp0..\\${exeName}" %*\r\nendlocal\r\n`;
   writeFileSync(join(binDir, `${product.applicationName}.cmd`), cmdShim, "utf8");
   const shShim = `#!/usr/bin/env sh\nBIN_DIR="$(cd "$(dirname "$0")" && pwd)"\nunset ELECTRON_RUN_AS_NODE\nexec "$BIN_DIR/../${exeName}" "$@"\n`;
   writeFileSync(join(binDir, product.applicationName), shShim, "utf8");

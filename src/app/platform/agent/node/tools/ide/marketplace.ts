@@ -10,8 +10,8 @@ import {
   marketplaceScan,
   mcpConfigRead,
   setPluginEnabled,
-} from "../../../../../code/electronMain/host/ninsorAgent/ninsorAgentResources";
-import { pluginSnapshot } from "../../../../../code/electronMain/host/plugins/pluginState";
+} from "../../extensions/extensionResources";
+import { pluginSnapshot } from "../../extensions/pluginState";
 import { registerGuardedTool } from "../common/toolSafety";
 
 export interface MarketplaceToolHooks {

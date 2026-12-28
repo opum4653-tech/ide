@@ -6,16 +6,16 @@
 import { ipcMain, type BrowserWindow } from "electron";
 import { createRpcId, parseRpcMessage, rpcError, rpcValue, RpcId, serverResponse } from "@app/pluginHost";
 import { sendSafe } from "../collaboration/sendSafe";
-import { createNinsorStreamTransport } from "../host/core/ninsorAgentStreamTransport";
-import { buildToolDiffContents } from "../host/sessions/diffBuilder";
-import { getCachedToolBeforeSnapshots } from "../host/sessions/rewindSnapshot";
-import { clampStreamingToolOutput } from "../session/streamingOutput";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
-import { slotManager } from "../agentSlot/slotManager";
+import { createNinsorStreamTransport } from "./agent/streamTransport";
+import { buildToolDiffContents } from "../../../platform/agent/node/sessions/diffBuilder";
+import { getCachedToolBeforeSnapshots } from "../../../platform/agent/node/sessions/rewindSnapshot";
+import { clampStreamingToolOutput } from "../../../platform/agent/node/sessions/streamingOutput";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent/agentHostProxy";
+import { slotManager } from "../agent/slotManager";
 import { dispatchTypedRpc } from "./typedRpc";
 import { recordValue, requiredString } from "./validation";
 import { bindDomainEventWindow } from "./domainEvents";
-import { createWorkspaceWatcher } from "../workspace/workspaceWatcher";
+import { createWorkspaceWatcher } from "../window/workspaceWatcher";
 
 const TERMINAL_TOOL_NAME_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command)$/i;
 

@@ -8,21 +8,21 @@ import os from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { optionalThinkingLevel, thinkingLevel } from "../../../../../code/electronMain/ipc/validation";
-import { BackgroundSummarizer, buildStructuredCompactionPrompt } from "../../../../../code/electronMain/host/context/backgroundSummarizer";
-import { querySemanticCodeChunks } from "../../../../../code/electronMain/host/context/chunkIndex";
-import { getBackgroundSummarizer } from "../../../../../code/electronMain/host/context/compaction";
-import { maybeTriggerBackgroundCompaction } from "../../../../../code/electronMain/host/context/compactionTrigger";
-import { buildIntentGuidanceSection } from "../../../../../code/electronMain/host/context/intentPrompts";
-import { buildAgentBrainSections, detectModelFamily } from "../../../../../code/electronMain/host/context/modelPrompts";
+import { optionalThinkingLevel, thinkingLevel } from "../../../common/validation";
+import { BackgroundSummarizer, buildStructuredCompactionPrompt } from "../../../node/context/backgroundSummarizer";
+import { querySemanticCodeChunks } from "../../../node/context/chunkIndex";
+import { getBackgroundSummarizer } from "../../../node/context/compaction";
+import { maybeTriggerBackgroundCompaction } from "../../../node/context/compactionTrigger";
+import { buildIntentGuidanceSection } from "../../../node/context/intentPrompts";
+import { buildAgentBrainSections, detectModelFamily } from "../../../node/context/modelPrompts";
 import {
   formatWorkingMemoryBlock,
   recordFileEdit,
   recordToolFailure,
   recordVerification,
   resetWorkingMemory,
-} from "../../../../../code/electronMain/host/context/sessionTracker";
-import { extractThinkingBlock } from "../../../../../code/electronMain/host/context/thinkingState";
+} from "../../../node/context/sessionTracker";
+import { extractThinkingBlock } from "../../../node/context/thinkingState";
 import { applyHealedReplace } from "../../../common/tools/fs/write/editHealing";
 import { applyAtomicMultiEdit, getPreferredEditGuidance, prepareMultiEditArguments, recordEditToolOutcome } from "../../../node/tools/fs/write/multiEditTool";
 import { resolveExactOldTextSlice } from "../../../node/tools/guard/runtime/editInterceptor";

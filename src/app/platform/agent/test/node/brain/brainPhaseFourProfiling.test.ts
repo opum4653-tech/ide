@@ -26,7 +26,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { __resetFlightRecorderForTest, getRecentCompletedSpans } from "../../../../../code/electronMain/diagnostics/flightRecorder";
-import { installAgentHostAdapter } from "../../../../../code/electronMain/host/composition/agentHostAdapter";
+import { installAgentHostAdapter } from "../../../../../code/electronMain/agent/agentHostAdapter";
 import { createBrainStorageFromDriver } from "../../../node/brain/runtimeStore";
 import { SignalLane } from "../../../node/brain/signals/signalLane";
 import { WorkingMemoryManager } from "../../../node/brain/memory/workingMemory";
@@ -488,7 +488,7 @@ describe("Phase 2 §4 — Category D: Prompt & Context Assembly", () => {
   it("measures signal formatting, system instruction assembly, memory/pin/task injection, token estimation", async () => {
     const { formatSignalForContext } = await import("../../../node/brain/signals/signalLane");
     const { OBSERVER_SYSTEM_PROMPT, REFLECTOR_SYSTEM_PROMPT } = await import("../../../node/brain/memory/observerFormat");
-    const { computeTextEmbedding } = await import("../../../../../code/electronMain/host/context/codebaseIndexer");
+    const { computeTextEmbedding } = await import("../../../node/context/codebaseIndexer");
 
     const fakeSignal = {
       signalId: "sig-1",

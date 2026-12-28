@@ -14,7 +14,7 @@ import {
   recordFileEdit,
   recordVerification,
   resetWorkingMemory,
-} from "../../../../../../code/electronMain/host/context/sessionTracker";
+} from "../../../../node/context/sessionTracker";
 import { CriticGateEvaluator } from "../../../../node/brain/evals/criticGate";
 import { createWorkspaceVerificationScorer, TaskCompletionEvaluator } from "../../../../node/brain/evals/taskCompletion";
 import { createBrainStorageFromDriver } from "../../../../node/brain/runtimeStore";

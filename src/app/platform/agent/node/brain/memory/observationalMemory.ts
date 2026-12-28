@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ObservationalMemoryRecord, ObservationalMemoryStore } from "@app/storage";
 import type { BrainOmProgress } from "../../../common/brainTypes";
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 import {
   estimateAgentMessageTokens,
   estimateTextTokens,

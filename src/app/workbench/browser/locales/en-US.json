@@ -144,15 +144,31 @@
       "relaxed": "Relaxed"
     },
     "update": {
+      "heading": "Software updates",
       "title": "Software update",
       "check": "Check for updates",
       "checking": "Checking for updates…",
       "available": "Version {version} available",
       "downloading": "Downloading… {percent}%",
       "downloaded": "Update ready, install on restart",
+      "updating": "Applying update…",
+      "ready": "Ready to restart and install",
       "error": "Check failed: {error}",
       "upToDate": "You are up to date",
-      "restart": "Restart and install"
+      "restart": "Restart and install",
+      "download": "Download update",
+      "disabled": "Automatic updates are disabled",
+      "missingConfig": "Update server URL not configured yet — module is ready",
+      "autoEnabled": "Automatic updates",
+      "autoEnabledDesc": "Automatically check for updates in the background and prompt when ready.",
+      "mode": "Update mode",
+      "modeDesc": "Configure whether updates are checked automatically, on startup, manually, or turned off.",
+      "modeDefault": "Automatic (Default)",
+      "modeStart": "On startup",
+      "modeManual": "Manual only",
+      "modeNone": "Disabled (Off)",
+      "autoDownload": "Auto-download updates",
+      "autoDownloadDesc": "Download new versions in the background when found automatically."
     },
     "backup": {
       "title": "Backup & restore",

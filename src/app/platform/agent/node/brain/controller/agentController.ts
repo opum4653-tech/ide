@@ -15,7 +15,7 @@ import type {
   CriticGateVerdict,
 } from "../../../common/brainTypes";
 import { registerGuardedTool } from "../../tools/common/toolSafety";
-import { getWorkingMemorySnapshot, isVerificationStale } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
 import { CriticGateEvaluator } from "../evals/criticGate";
 import { MultiPerspectiveReviewer } from "../evals/multiPerspective";
 import { createPlaybookRecallProcessor, StrategyPlaybookService } from "../evals/strategyPlaybook";
@@ -31,7 +31,7 @@ import { runMemoryReflectionConsolidation } from "../memory/reflectionJob";
 import { createSemanticRecallProcessor } from "../memory/semanticRecall";
 import { ThreadBranchManager } from "../memory/threadBranching";
 import { WorkingMemoryManager } from "../memory/workingMemory";
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 import { recordBrainEvent, startBrainSpan } from "../observability/spanTracer";
 import { createBrainPipeline, type BrainPipelineHandle } from "../processors/ninsorAgentHookBridge";
 import { createClarifierAndImpactGateProcessor } from "../processors/clarifierGate";

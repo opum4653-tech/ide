@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 export { browserAgent } from "./browser/agent";
+export { computerUseAgent } from "./computerUse/agent";
 export { searchAgent } from "./search/agent";
 export { executionAgent } from "./execution/agent";
 export { teamAgent } from "./team/agent";
@@ -11,6 +12,7 @@ export { orchestrationAgent } from "./orchestration/agent";
 export { handoffAgent } from "./handoff/agent";
 
 import { browserAgent } from "./browser/agent";
+import { computerUseAgent } from "./computerUse/agent";
 import { searchAgent } from "./search/agent";
 import { executionAgent } from "./execution/agent";
 import { teamAgent } from "./team/agent";
@@ -19,6 +21,7 @@ import { handoffAgent } from "./handoff/agent";
 
 export const SUBAGENT_REGISTRY = {
   browser: browserAgent,
+  computerUse: computerUseAgent,
   search: searchAgent,
   execution: executionAgent,
   team: teamAgent,

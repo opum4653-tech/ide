@@ -6,4 +6,5 @@
 export * from "./agentCatalog";
 export * from "./runtime";
 export * from "./session";
+export * from "./toolPolicy";
 export * from "./types";

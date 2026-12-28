@@ -6,7 +6,7 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../../host/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../agent/agentPaths";
 import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
 

@@ -8,14 +8,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "@app/cordis";
 import { afterEach, describe, expect, it } from "vitest";
-import { McpClient, MCP_SCHEMA_CACHE_TTL_MS, type McpConnectionFactory, type McpNinsorTools } from "../../../../../mcp/node";
-import { SandboxRuntime } from "../../../../../../code/electronMain/deepseek/subprocessRuntime";
+import { McpClient, MCP_SCHEMA_CACHE_TTL_MS, type McpConnectionFactory, type McpNinsorTools } from "../../../../../extensions/node/mcp";
+import { SandboxRuntime } from "../../../../node/sandbox/subprocessSandbox";
 import {
   resetAgentRuntimeConfigCacheForTest,
   updateAgentRuntimeConfig,
-} from "../../../../node/host/core/agentRuntimeConfig";
-import { enforceEnterpriseModelPolicy } from "../../../../node/host/core/billingPolicy";
-import { selectFailoverModel } from "../../../../../../code/electronMain/host/providers/failoverPolicy";
+} from "../../../../node/agent/agentRuntimeConfig";
+import { enforceEnterpriseModelPolicy } from "../../../../node/agent/billingPolicy";
+import { selectFailoverModel } from "../../../../node/providers/failoverPolicy";
 import { FileReadTracker } from "../../../../node/tools/guard/security/fileContextGuard";
 import { scrubSecretsFromText } from "../../../../node/tools/guard/security/secretScrubber";
 import { analyzeShellCommandAst } from "../../../../node/tools/guard/security/shellAstGuard";
@@ -88,7 +88,7 @@ describe("Phase 6: Security AST Guard, Sandbox, Privacy Lock & MCP Caching", () 
     });
     if (process.platform === "win32") {
       expect(confined.enforcement).toBe("full");
-      expect(confined.argv[0]).toMatch(/winSandbox\.exe$/i);
+      expect(confined.argv[0]).toMatch(/(?:sandbox|winSandbox)\.exe$/i);
       expect(confined.argv).toContain("--workspace");
       expect(confined.argv).toContain("node");
     } else {

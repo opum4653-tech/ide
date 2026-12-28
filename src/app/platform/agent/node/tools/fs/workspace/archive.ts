@@ -8,8 +8,8 @@ import { unzipSync, zipSync } from "fflate";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import * as XLSX from "xlsx";
-import { extractDocxTextByParagraph } from "../../../../../../code/electronMain/host/context/documents/docxTextExtractor";
-import { extractPdfTextByPage } from "../../../../../../code/electronMain/host/context/documents/pdfTextExtractor";
+import { extractDocxTextByParagraph } from "../../../context/documents/docxTextExtractor";
+import { extractPdfTextByPage } from "../../../context/documents/pdfTextExtractor";
 import { registerGuardedTool } from "../../common/toolSafety";
 import { isWithinRoot, resolveActiveCwd, resolveToolPath } from "./paths";
 

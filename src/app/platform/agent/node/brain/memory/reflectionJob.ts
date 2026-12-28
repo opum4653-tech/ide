@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { agentHome, type ObservationalMemoryStore } from "@app/storage";
 import { product } from "@app/product";
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 import { KnowledgeService, normalizeWorkspaceScope, slugifyKnowledgeTitle } from "./knowledgeService";
 import type { WorkingMemoryManager } from "./workingMemory";
 

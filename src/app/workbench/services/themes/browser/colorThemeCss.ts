@@ -5,8 +5,8 @@
  *  Licensed under the MIT License. See LICENSE.txt in the repo root / src/app/base/LICENSE.txt.
  *--------------------------------------------------------------------------------------------*/
 
-import { asCssVariableName, getColorRegistry } from "../../../../platform/theme/common/colorRegistry.js";
-import type { ICssStyleCollector, IColorTheme, IThemingParticipant } from "../../../../platform/theme/common/themeService.js";
+import { asCssVariableName, getColorRegistry } from "../../../../platform/workspace/theme/common/colorRegistry.js";
+import type { ICssStyleCollector, IColorTheme, IThemingParticipant } from "../../../../platform/workspace/theme/common/themeService.js";
 import type { ColorThemeData } from "../common/colorThemeData.js";
 
 export class CSSValue {

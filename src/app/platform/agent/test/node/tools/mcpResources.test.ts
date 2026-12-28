@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Context } from "@app/cordis";
-import { McpClient, type McpConnectionFactory, type McpNinsorTools } from "../../../../mcp/node";
+import { McpClient, type McpConnectionFactory, type McpNinsorTools } from "../../../../extensions/node/mcp";
 
 describe("MCP Resources & Prompts tools", () => {
   it("registers and executes mcpListResources, mcpReadResource, mcpListPrompts, and mcpGetPrompt", async () => {

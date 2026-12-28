@@ -44,6 +44,8 @@ export interface TeamMemberInput {
 	stepId?: string
 	role: string
 	goal: string
+	tools?: string[]
+	readOnly?: boolean
 	provider?: string
 	model?: string
 	schema?: unknown

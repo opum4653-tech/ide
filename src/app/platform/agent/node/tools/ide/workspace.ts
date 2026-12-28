@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getActiveEditorContext } from "../../../../../code/electronMain/host/context/envSnapshot";
+import { getActiveEditorContext } from "../../context/envSnapshot";
 import { getLiveTerminalStateSummary } from "../terminal/policy/terminalState";
 import { registerGuardedTool } from "../common/toolSafety";
 

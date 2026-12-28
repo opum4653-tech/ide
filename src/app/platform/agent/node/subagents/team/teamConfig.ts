@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { join } from "node:path";
-import { agentRoot, readJson } from "../../../../../code/electronMain/host/ninsorAgentResources/shared";
+import { agentRoot, readJson } from "../../resources/shared";
 
 export const AGENT_TEAMS_ENV = "NINSOR_EXPERIMENTAL_AGENT_TEAMS";
 export const DEFAULT_MAX_TEAMMATES = 8;

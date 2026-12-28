@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
-import { agentPermissionBridge } from "../../../../../code/electronMain/host/bridges/agentPermissionBridge";
+import { agentPermissionBridge } from "../../permissions/agentPermissionBridge";
 import { registerGuardedTool } from "../common/toolSafety";
 import {
   coreToolsForMode,
@@ -211,7 +211,7 @@ export function createRouterController(ninsorAgent: ExtensionAPI) {
                   : undefined,
                 tools: (!query && !pack ? [] : matches).map((t) => ({
                   name: t.name,
-                  description: (t.description ?? "").slice(0, 140),
+                  description: (t.description ?? "").slice(0, 100),
                 })),
               },
               null,

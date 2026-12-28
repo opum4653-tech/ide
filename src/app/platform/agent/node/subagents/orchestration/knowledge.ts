@@ -9,7 +9,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { basename, join, relative } from "node:path";
 import { product } from "@app/product";
-import { getUnifiedSearchEngine } from "../../../../../code/electronMain/host/search/searchEngine";
+import { getUnifiedSearchEngine } from "../../search/searchEngine";
 import { resolveActiveCwd, resolveToolPath } from "../../tools/fs/workspace/paths";
 import { registerGuardedTool } from "../../tools/common/toolSafety";
 

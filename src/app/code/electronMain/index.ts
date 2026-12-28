@@ -15,9 +15,9 @@ process.setMaxListeners(64);
 
 import { app, BrowserWindow, dialog, Menu, safeStorage, shell } from "electron";
 import { registerRendererProtocol, registerRendererScheme, rendererUrl } from "./window/rendererProtocol";
-import { installMainPlatformHandlers } from "./agentSlot/workerBridge";
-import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "./agentSlot/workerClient";
-import { createWorkerAgentHostProxy } from "./agentSlot/workerAgentProxy";
+import { installMainPlatformHandlers } from "./agent/workerBridge";
+import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "./agent/workerClient";
+import { createWorkerAgentHostProxy } from "./agent/workerAgentProxy";
 
 // Prevent Chromium Windows AppContainer/sandbox STATUS_BREAKPOINT (-2147483645)
 // crashes on unsigned per-user Windows 10/11 installs and AMD/Intel GPU drivers.
@@ -37,23 +37,25 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { applyDataDirOverride, captureDefaultUserDataPath } from "./dataDir";
 import { dispatchHarnessRpc, registerIpc, bindAgentHost, bindRendererEventEmitterFn } from "./ipc/index";
-import { setActiveHarnessServer } from "./harness/harnessServer";
-import type { HarnessServer } from "./harness/harnessServer";
+import { setActiveHarnessServer } from "./localServer/agentServer";
+import type { HarnessServer } from "./localServer/agentServer";
 import { createBridgeStatusBroadcaster, notifyBridgeUnavailable } from "./collaboration/sendSafe";
-import { bootHarnessServer } from "./bootstrap/bootHarnessServer";
+import { bootHarnessServer, cleanupHarnessDiscoveryFile } from "./bootstrap/bootLocalServer";
 import { installAppLifecycle } from "./bootstrap/appLifecycle";
-import { getCrashpadDir, startCrashpad } from "./runtime/crashpad";
+import { getCrashpadDir, startCrashpad } from "./diagnostics/crashpad";
 import { installProcessGuards } from "./bootstrap/processGuards";
-import { casdoorAuth } from "./casdoor/casdoorAuth";
-import { initCasdoorSecurity, type CasdoorSecurityController } from "./security/casdoor";
-import { perfTraceMark } from "./observability/perfTrace";
+import { casdoorAuth } from "./authentication/casdoorAuth";
+import { initCasdoorSecurity, type CasdoorSecurityController } from "./authentication/casdoorSecurity";
+import { perfTraceMark } from "./diagnostics/perfTrace";
 import { createMainWindow as buildMainWindow } from "./window/mainWindow";
+import { setComputerUseOverlayBootConfig } from "./window/computerUse";
+import { dispatchComputerUseHostAction } from "./window/computerUse";
 import { installAppMenu } from "./window/appMenu";
 import { installAutoUpdater, type AutoUpdaterHandle } from "./window/autoUpdater";
 import { agentHome, pinNinsorAgentDirEnv, isNinsorAgentDirPinnedByUs } from "@app/storage";
-import { slotManager } from "./agentSlot/slotManager";
+import { slotManager } from "./agent/slotManager";
 
-let agentHost: typeof import("../../platform/agent/node/host/agentHost").agentHost | null = null;
+let agentHost: typeof import("../../platform/agent/node/agent/agentHost").agentHost | null = null;
 
 const mainFilename = fileURLToPath(import.meta.url);
 const mainDirname = dirname(mainFilename);
@@ -139,11 +141,15 @@ installMainPlatformHandlers({
     execPath
       ? app.setAsDefaultProtocolClient(protocol, execPath, args)
       : app.setAsDefaultProtocolClient(protocol),
+  trashItem: async (targetPath) => {
+    await shell.trashItem(targetPath);
+  },
   safeStorage: {
     isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
     encryptString: (text) => safeStorage.encryptString(text),
     decryptString: (buf) => safeStorage.decryptString(buf),
   },
+  computerUseAction: (op, params) => dispatchComputerUseHostAction(op, params),
 });
 
 const bootRecovery = sanitizeRuntimeStateOnBoot(app.getPath("userData"), agentHome());
@@ -190,6 +196,7 @@ const preloadCandidates = [
   join(mainDirname, "../../preload/index.js"),
 ];
 const preloadPath = preloadCandidates.find((path) => existsSync(path)) ?? preloadCandidates[0];
+setComputerUseOverlayBootConfig({ preloadPath, rendererIndex, rendererUrl: rendererUrl() });
 
 let mainWindow: BrowserWindow | null = null;
 let harnessServer: HarnessServer | null = null;
@@ -228,13 +235,33 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
+const IS_HEADLESS = process.argv.includes("--headless") || process.env.APP_HEADLESS === "1";
+
+function ensureAutoUpdater(): AutoUpdaterHandle {
+  if (!autoUpdaterHandle) {
+    autoUpdaterHandle = installAutoUpdater();
+  }
+  return autoUpdaterHandle;
+}
+
 installAppLifecycle({
+  headless: IS_HEADLESS,
   createMainWindow,
-  installAppMenu: () => installAppMenu({ getMainWindow: () => mainWindow }),
-  registerIpc: () => registerIpc(() => mainWindow),
+  installAppMenu: () =>
+    installAppMenu({
+      getMainWindow: () => mainWindow,
+      onCheckForUpdates: () => void ensureAutoUpdater().trigger(),
+    }),
+  registerIpc: async () => {
+    ensureAutoUpdater();
+    await registerIpc(() => mainWindow);
+  },
   isBackgroundDraining: () => slotManager.isBusy(),
   onSecondInstance: (commandLine) => {
     for (const argument of commandLine) casdoorController!.handleCasdoorProtocol(argument);
+    if (!commandLine.includes("--headless") && !mainWindow) {
+      createMainWindow();
+    }
   },
   bridgeBroadcaster: createBridgeStatusBroadcaster(),
   onWindowCreated: () => {
@@ -252,22 +279,18 @@ installAppLifecycle({
 
     casdoorController!.setStatusListener();
 
-    if (!autoUpdaterHandle) {
-      autoUpdaterHandle = installAutoUpdater();
-      if (app.isPackaged) {
-        void autoUpdaterHandle.trigger();
-      }
-    }
+    const updater = ensureAutoUpdater();
     if (!appTrayHandle) {
       appTrayHandle = installAppTray({
         mainDirname,
         getMainWindow: () => mainWindow,
-        onCheckForUpdates: autoUpdaterHandle ? () => void autoUpdaterHandle?.trigger() : undefined,
+        onCheckForUpdates: () => void updater.trigger(),
       });
     }
   },
   bootBackgroundServices,
   onBeforeQuit: () => {
+    cleanupHarnessDiscoveryFile();
     const server = harnessServer;
     harnessServer = null;
     if (server) {
@@ -291,18 +314,27 @@ async function bootBackgroundServices(): Promise<void> {
     if (shouldUseAgentWorkerProcess()) {
       const workerClient = getAgentWorkerClient();
       const workerProxy = createWorkerAgentHostProxy(workerClient);
-      agentHost = workerProxy as unknown as typeof import("../../platform/agent/node/host/agentHost").agentHost;
+      agentHost = workerProxy as unknown as typeof import("../../platform/agent/node/agent/agentHost").agentHost;
       bindAgentHost(agentHost);
       bindRendererEventEmitterFn(((cb: (channel: string, payload: unknown) => void) =>
-        workerClient.setRendererEmitter(cb)) as unknown as typeof import("../../platform/agent/node/host/agentHost").bindRendererEventEmitter);
+        workerClient.setRendererEmitter(cb)) as unknown as typeof import("../../platform/agent/node/agent/agentHost").bindRendererEventEmitter);
       void workerClient.ensureStarted().catch((err) => {
         console.error("[app] failed to start agent worker process:", err);
       });
     } else {
-      const mod = await import("../../platform/agent/node/host/agentHost");
+      const { installAgentHostAdapter } = await import("./agent/agentHostAdapter");
+      installAgentHostAdapter();
+      const mod = await import("../../platform/agent/node/agent/agentHost");
       agentHost = mod.agentHost;
       bindAgentHost(agentHost);
       bindRendererEventEmitterFn(mod.bindRendererEventEmitter);
+      const { installQuitGate, quitGateState } = await import("./agent/quitGate");
+      quitGateState.quitGateInstalled = true;
+      installQuitGate({
+        listActiveTasks: () => [...mod.state.runningTasks.values()] as never,
+        killTask: async (taskId) => { await agentHost!.killTask(taskId); },
+        dispose: () => agentHost!.dispose(),
+      });
     }
   }
 

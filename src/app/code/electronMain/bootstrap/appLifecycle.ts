@@ -5,13 +5,14 @@
 
 import { app, BrowserWindow, session } from "electron";
 import type { BridgeStatusPayload } from "../collaboration/sendSafe";
-import { perfTraceMark } from "../observability/perfTrace";
-import { startEventLoopWatchdog, stopEventLoopWatchdog, writeTerminalDiagnostic } from "../runtime/stallWatchdog";
+import { perfTraceMark } from "../diagnostics/perfTrace";
+import { startEventLoopWatchdog, stopEventLoopWatchdog, writeTerminalDiagnostic } from "../diagnostics/stallWatchdog";
 import { flushFlightRecorderSync } from "../diagnostics/flightRecorder";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
 import { installProcessGuards } from "./processGuards";
-import { disposeAllLspServers } from "../lsp/serverManager";
-import { terminateComputeWorker } from "../worker/computeWorkerHost";
+import { disposeAllLspServers } from "../../../platform/workspace/lsp/node/serverManager";
+import { terminateComputeWorker } from "../../../platform/files/node/computeWorkerHost";
+import { disposeComputerUseHostEngine } from "../window/computerUse";
 
 import { ensureDataLayoutSync } from "@app/storage";
 
@@ -35,7 +36,9 @@ export interface AppLifecycleDeps {
   isBackgroundDraining?: () => boolean;
    
   bootBackgroundServices: () => Promise<void> | void;
-   
+
+  headless?: boolean;
+
   onBeforeQuit?: () => void;
 }
 
@@ -114,18 +117,22 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
     await registerIpc();
     perfTraceMark("connectors-register-end");
 
-    createMainWindow();
-    onWindowCreated?.();
+    if (!deps.headless) {
+      createMainWindow();
+      onWindowCreated?.();
+    }
 
     void bootBackgroundServices();
 
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+      if (!deps.headless && BrowserWindow.getAllWindows().length === 0) createMainWindow();
     });
   });
 
   app.on("window-all-closed", () => {
-
+    if (deps.headless) {
+      return;
+    }
     if (process.platform !== "darwin" && !(deps.isBackgroundDraining?.() ?? false)) {
       app.quit();
     }
@@ -134,6 +141,7 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
   app.on("before-quit", () => {
     stopEventLoopWatchdog();
     disposeAllLspServers();
+    disposeComputerUseHostEngine();
     void terminateComputeWorker();
     flushFlightRecorderSync();
     onBeforeQuit?.();

@@ -9,9 +9,9 @@ import { createRequire } from "node:module";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import type * as TS from "typescript";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 import { createWorkspaceTsContext } from "../../ast/symbols/program";
-import { getWorkingMemorySnapshot } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot } from "../../../context/sessionTracker";
 
 const FORMATTABLE_EXT_RE = /\.(ts|tsx|js|jsx|mjs|cjs|json|css|scss|md|html)$/i;
 const TS_FORMATTABLE_EXT_RE = /\.(ts|tsx|js|jsx|mjs|cjs)$/i;

@@ -6,7 +6,7 @@
  *  Copyright (c) 2025 Nous Research — MIT License.
  *--------------------------------------------------------------------------------------------*/
 
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 
 export interface PerspectiveCritique {
   perspective: "architect" | "security" | "edgeCases";

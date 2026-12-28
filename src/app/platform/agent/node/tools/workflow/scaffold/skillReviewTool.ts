@@ -11,7 +11,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import matter from "gray-matter";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { countTextTokens } from "../../../../../../code/electronMain/host/context/tokenCount";
+import { countTextTokens } from "../../../context/tokenCount";
 import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
 

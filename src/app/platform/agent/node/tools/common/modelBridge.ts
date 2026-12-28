@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 
-import { ninsorAgentHome } from "../../host/core/hostPaths";
+import { ninsorAgentHome } from "../../agent/agentPaths";
 
 type BridgeEventApi = {
   on: (event: string, handler: (payload: unknown) => unknown) => void;

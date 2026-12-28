@@ -25,7 +25,7 @@ import {
   type DiagnosticCategory,
   type DiagnosticRecord,
 } from "./flightRecorder";
-import { getAgentActivitySnapshot } from "../runtime/stallWatchdog";
+import { getAgentActivitySnapshot } from "./stallWatchdog";
 
 export type IncidentKind =
   | "main.uncaughtException"

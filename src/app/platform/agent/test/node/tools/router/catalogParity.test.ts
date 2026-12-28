@@ -27,8 +27,7 @@ const PHANTOM_TOOLS = ["debugSetup", "debugCleanup", "diffReview", "worktreeRace
 function collectRegisteredToolNames(): Set<string> {
   const roots = [
     join(process.cwd(), "src/app/platform/agent/node"),
-    join(process.cwd(), "src/app/code/electronMain/host"),
-    join(process.cwd(), "src/app/platform/mcp/node"),
+    join(process.cwd(), "src/app/platform/extensions/node/mcp"),
   ];
   const registered = new Set<string>();
   const regRe =
@@ -86,8 +85,8 @@ describe("catalogParity contract", () => {
     const files = [
       "src/app/platform/agent/node/tools/router/catalog.ts",
       "src/app/platform/agent/node/tools/common/toolSafety.ts",
-      "src/app/platform/agent/node/host/core/agentRuntimePolicy.ts",
-      "src/app/code/electronMain/host/context/intentPrompts.ts",
+      "src/app/platform/agent/node/agent/agentRuntimePolicy.ts",
+      "src/app/platform/agent/node/context/intentPrompts.ts",
     ];
     for (const rel of files) {
       const text = readFileSync(join(process.cwd(), rel), "utf8");

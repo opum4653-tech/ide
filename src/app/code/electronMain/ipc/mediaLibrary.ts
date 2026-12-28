@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain } from "electron";
-import { mediaLibrary } from "../session/mediaLibrary";
+import { mediaLibrary } from "../../../platform/agent/node/sessions/mediaLibrary";
 import { recordValue, requiredString } from "./validation";
 
 export function registerMediaLibraryIpc(): void {

@@ -10,7 +10,7 @@ async function startupWorker(): Promise<void> {
   process.env.APP_AGENT_WORKER = "1";
   bootstrapNode("agent-worker");
   await bootstrapESM();
-  await import("./app/code/electronMain/agentSlot/workerEntry");
+  await import("./app/code/electronMain/agent/workerEntry");
 }
 
 void startupWorker();

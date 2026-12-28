@@ -16,9 +16,9 @@ import "../media/widgets.css";
 import "../media/terminal.css";
 import { Emitter } from "../../../../../base/common/event.js";
 import { Disposable, toDisposable } from "../../../../../base/common/lifecycle.js";
-import type { ITerminalCapabilityStore } from "../../../../../platform/terminal/common/capabilities/capabilities.js";
-import type { ShellIntegrationStatus } from "../../../../../platform/terminal/common/terminal.js";
-import { ShellIntegrationAddon } from "../../../../../platform/terminal/common/xterm/shellIntegrationAddon.js";
+import type { ITerminalCapabilityStore } from "../../../../../platform/workspace/terminal/common/capabilities/capabilities.js";
+import type { ShellIntegrationStatus } from "../../../../../platform/workspace/terminal/common/terminal.js";
+import { ShellIntegrationAddon } from "../../../../../platform/workspace/terminal/common/xterm/shellIntegrationAddon.js";
 import { resolveVSCodeTerminalTheme } from "../../common/terminalColorRegistry.js";
 import type { IXtermTerminal } from "../terminal.js";
 

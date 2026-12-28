@@ -7,7 +7,7 @@
 
 import "../../../../workbench/common/theme.js";
 import { registerColors as registerTerminalColors } from "../../../../workbench/contrib/terminal/common/terminalColorRegistry.js";
-import { ThemeTypeSelector } from "../../../../platform/theme/common/theme.js";
+import { ThemeTypeSelector } from "../../../../platform/workspace/theme/common/theme.js";
 import {
   BUILTIN_VSCODE_THEME_CONTRIBUTIONS,
   ColorThemeData,

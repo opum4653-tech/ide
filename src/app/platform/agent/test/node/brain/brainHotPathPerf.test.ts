@@ -184,7 +184,7 @@ describe("Brain local hot-path performance (no provider required)", () => {
       const storage = createBrainStorageFromDriver(opened.driver);
       const manager = new WorkingMemoryManager(storage.threadState);
       // Use the in-memory workspace tracker used by the real pipeline.
-      const sessionTracker = await import("../../../../../code/electronMain/host/context/sessionTracker");
+      const sessionTracker = await import("../../../node/context/sessionTracker");
 
       await manager.syncFromWorkspaceTracker("thread-1", "C:/repo");
       const before = counter.count;

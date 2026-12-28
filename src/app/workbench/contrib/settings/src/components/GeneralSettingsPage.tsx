@@ -18,7 +18,18 @@ import {
 } from "@app/theme";
 import { LanguagePicker, useLocale, useLocaleName } from "@app/locale/client";
 import { SlotOutlet } from "@app/runtime/client";
-import { internalReload, settingsExportBundle, settingsImportBundle } from "@app/contract/ninsorAgentClient";
+import {
+  internalReload,
+  settingsExportBundle,
+  settingsImportBundle,
+} from "@app/contract/ninsorAgentClient";
+import {
+  getLastActiveUpdateMode,
+  getUpdateSnapshotState,
+  setUpdateConfiguration,
+  subscribeUpdateSnapshot,
+  type IUpdateSnapshot,
+} from "@app/platform/updateClient";
 import { casdoorOpenManagement, casdoorWorkbenchSummary, type CasdoorWorkbenchSummary } from "@/lib/casdoor/casdoorClient";
 import { setToast } from "@app/state/toastStore";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
@@ -61,7 +72,10 @@ export function GeneralSettingsPage({
   const [showDismissed, setShowDismissed] = useState(false);
   const [dismissedKeys, setDismissedKeys] = useState<string[]>(() => listDismissedDialogKeys());
   const [reloadBusy, setReloadBusy] = useState(false);
+  const [updateSnapshot, setUpdateSnapshot] = useState<IUpdateSnapshot>(() => getUpdateSnapshotState());
   const authVersion = useLiveStatusStore((s) => s.authVersion);
+
+  useEffect(() => subscribeUpdateSnapshot(setUpdateSnapshot), []);
 
   useEffect(() => {
     void casdoorWorkbenchSummary()
@@ -245,6 +259,33 @@ export function GeneralSettingsPage({
               onCheckedChange={(checked) => {
                 setReduceMotion(checked);
                 setReduceMotionState(getReduceMotion());
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">
+              {localize("settings.update.autoEnabled", "Automatic updates")}
+            </div>
+            <div className="settings-group__desc">
+              {localize(
+                "settings.update.autoEnabledDesc",
+                "Automatically check for updates in the background and prompt when ready.",
+              )}
+            </div>
+          </div>
+          <div className="settings-group__control">
+            <Switch
+              checked={updateSnapshot.config.mode !== "none"}
+              aria-label={localize("settings.update.autoEnabled", "Automatic updates")}
+              data-testid="general-auto-update-toggle"
+              onCheckedChange={(checked) => {
+                const nextMode = checked ? getLastActiveUpdateMode() : "none";
+                void setUpdateConfiguration({ mode: nextMode }).catch((err) =>
+                  setToast(err instanceof Error ? err.message : String(err)),
+                );
               }}
             />
           </div>

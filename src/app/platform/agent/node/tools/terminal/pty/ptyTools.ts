@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
 import {

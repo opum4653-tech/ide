@@ -11,7 +11,7 @@ import { product } from "@app/product";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { configureAgentHost, resetAgentHost } from "../../../common/contracts/hostDeps";
 import { getToolAccessLevel } from "../../../node/tools/common/toolSafety";
-import * as hostPathsMod from "../../../node/host/core/hostPaths";
+import * as hostPathsMod from "../../../node/agent/agentPaths";
 import {
   ContextPinStore,
   MultiPerspectiveReviewer,

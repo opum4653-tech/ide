@@ -9,7 +9,7 @@ import { promises as fs } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { ninsorAgentHome } from "../../../platform/agent/node/host/core/hostPaths";
+import { ninsorAgentHome } from "../../../platform/agent/node/agent/agentPaths";
 import { wrapIpcHandler } from "./wrap";
 import { optionalString, recordValue, requiredString } from "./validation";
 

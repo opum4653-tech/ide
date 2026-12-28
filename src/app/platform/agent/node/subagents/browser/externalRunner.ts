@@ -11,14 +11,14 @@ import {
   type AgentSession,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { dispatchExternalBrowserActionViaBridge } from "../../../../../code/electronMain/agentSlot/workerBridge";
-import { getAgentRuntimeConfig } from "../../host/core/agentRuntimeConfig";
+import { getAgentHostDeps } from "../../../common/contracts/hostDeps";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
 import {
   beginEnterpriseTurn,
   finishEnterpriseTurn,
   readSessionTokenTotals,
-} from "../../host/core/billingPolicy";
-import { assertModelAllowedByLocalLock, resolveRoleModel } from "../../../../../code/electronMain/host/composition/modelRouting";
+} from "../../agent/billingPolicy";
+import { assertModelAllowedByLocalLock, resolveRoleModel } from "../../providers/modelRouting";
 import { scrubSecretsFromText } from "../../tools/guard/security/secretScrubber";
 import { getSubagentHostRuntime } from "../common/runtime";
 import {
@@ -80,7 +80,9 @@ function buildExternalBrowserTools(signal: AbortSignal): ToolDefinition[] {
       execute: async (_id: string, params: unknown) => {
         if (signal.aborted) throw new Error("External browser sub-agent aborted");
         const raw = (params && typeof params === "object" ? params : {}) as Record<string, unknown>;
-        const result = await dispatchExternalBrowserActionViaBridge(spec.action, raw);
+        const dispatch = getAgentHostDeps().browser?.dispatchAction;
+        if (!dispatch) throw new Error("External browser bridge is unavailable");
+        const result = await dispatch(spec.action, raw);
         if (spec.action === "screenshot" && typeof result.base64Png === "string" && result.base64Png.length > 0) {
           const { base64Png, ...rest } = result;
           return {
@@ -117,7 +119,9 @@ function assistantText(session: AgentSession): string {
 
 async function readBridgeStatus(): Promise<{ connected: boolean; browserTarget: string; browserExecutable?: string }> {
   try {
-    const status = await dispatchExternalBrowserActionViaBridge("status", {});
+    const dispatch = getAgentHostDeps().browser?.dispatchAction;
+    if (!dispatch) return { connected: false, browserTarget: "default" };
+    const status = await dispatch("status", {});
     return {
       connected: Boolean(status.connected),
       browserTarget: String(status.browserTarget ?? "default"),
@@ -130,7 +134,9 @@ async function readBridgeStatus(): Promise<{ connected: boolean; browserTarget: 
 
 async function readActiveTab(): Promise<{ url?: string; title?: string }> {
   try {
-    const listed = await dispatchExternalBrowserActionViaBridge("tabs_list", {});
+    const dispatch = getAgentHostDeps().browser?.dispatchAction;
+    if (!dispatch) return {};
+    const listed = await dispatch("tabs_list", {});
     const tabs = Array.isArray(listed.tabs) ? (listed.tabs as Array<Record<string, unknown>>) : [];
     const active = tabs.find((t) => t.active === true) ?? tabs[0];
     if (!active) return {};
@@ -188,7 +194,8 @@ export async function runExternalBrowserTask(
     let status = await readBridgeStatus();
     browserLabel = status.browserExecutable ? `${TARGET_LABELS[status.browserTarget] ?? status.browserTarget} (${status.browserExecutable})` : (TARGET_LABELS[status.browserTarget] ?? status.browserTarget);
     if (request.url?.trim()) {
-      await dispatchExternalBrowserActionViaBridge("open", { url: request.url.trim() });
+      const dispatch = getAgentHostDeps().browser?.dispatchAction;
+      if (dispatch) await dispatch("open", { url: request.url.trim() });
       // Give the extension a moment to connect when the browser was just started.
       for (let i = 0; i < 10 && !status.connected; i += 1) {
         await new Promise((resolveTimer) => setTimeout(resolveTimer, 400));
@@ -295,8 +302,9 @@ export async function runExternalBrowserTask(
     let screenshotPath: string | undefined;
     if (request.captureFinalScreenshot !== false && !combined.signal.aborted && (await readBridgeStatus()).connected) {
       try {
-        const shot = await dispatchExternalBrowserActionViaBridge("screenshot", {});
-        if (typeof shot.savedPath === "string") screenshotPath = shot.savedPath;
+        const dispatch = getAgentHostDeps().browser?.dispatchAction;
+        const shot = dispatch ? await dispatch("screenshot", {}) : undefined;
+        if (shot && typeof shot.savedPath === "string") screenshotPath = shot.savedPath;
       } catch {
         // final screenshot is optional
       }

@@ -6,7 +6,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { relative, resolve } from "node:path";
 import { peekBrainStorage } from "../../../brain/runtimeStore";
-import { resolveCanonicalRootIdentity } from "../../../../../../code/electronMain/host/search/rootIdentity";
+import { resolveCanonicalRootIdentity } from "../../../search/rootIdentity";
 import { registerGuardedTool } from "../../common/toolSafety";
 import { resolveActiveCwd } from "../../fs/workspace/paths";
 import { createWorkspaceTsContext, offsetToLineCol } from "./program";

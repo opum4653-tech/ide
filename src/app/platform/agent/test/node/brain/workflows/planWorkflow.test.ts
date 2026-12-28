@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { brainDir, closeStorage, openStorage, TaskCatalog, type OpenStorageResult } from "@app/storage";
-import { TaskService } from "../../../../node/host/core/taskService";
+import { TaskService } from "../../../../node/agent/taskService";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { product } from "@app/product";
 import { filterToolsForMode } from "../../../../node/tools/router/catalog";
@@ -203,10 +203,7 @@ describe("P2.3 PlanApprovalWorkflow (submitPlan) & Clarifier/Impact Gate", () =>
     }
   });
 
-  it("signals clarification on vague write requests, stays quiet on clear/read-only prompts, and enforces impact analysis", async () => {
-    expect(assessPromptClarityAndImpact("Build an auth system")).toMatchObject({
-      needsClarification: true,
-    });
+  it("signals structural impact on multi-file/contract changes and stays quiet on single-file asks", async () => {
     expect(assessPromptClarityAndImpact("Explain how doorbellCoordinator.ts drains followUps")).toEqual({
       needsClarification: false,
       needsImpactAnalysis: false,
@@ -243,13 +240,12 @@ describe("P2.3 PlanApprovalWorkflow (submitPlan) & Clarifier/Impact Gate", () =>
         }) as never,
         state: {},
         systemPrompt: "",
-        prompt: "Refactor the backend auth dashboard",
+        prompt: "Update shared IPC schema across src/a.ts, src/b.ts, src/c.ts",
         messages: [],
       });
 
       const signals = await lane.drainPendingForRun("s1", "verify-clarify");
       const tags = signals.map((s) => (s.payload as { tagName?: string }).tagName);
-      expect(tags).toContain("clarificationAdvised");
       expect(tags).toContain("impactAnalysisRequired");
     } finally {
       closeStorage(opened);

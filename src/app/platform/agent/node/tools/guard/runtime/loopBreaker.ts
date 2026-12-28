@@ -6,9 +6,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { LRUCache } from "lru-cache";
 import { createHash } from "node:crypto";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
-import { defaultAgentWorkspaceDir } from "../../../host/core/hostPaths";
-import { recordToolFailure } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
+import { defaultAgentWorkspaceDir } from "../../../agent/agentPaths";
+import { recordToolFailure } from "../../../context/sessionTracker";
 import { analyzeTerminalFailure } from "../../../../common/tools/terminal/output/terminalQuickFix";
 
 const MAX_IDENTICAL_REPEATS = 3;

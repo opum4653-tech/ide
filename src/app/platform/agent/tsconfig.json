@@ -6,7 +6,7 @@
     "../../../types/viteEnv.d.ts",
     "../../code/electronMain/ws.d.ts",
     "../../code/electronMain/properLockfile.d.ts",
-    "../../code/electronMain/lsp/modules.d.ts"
+    "../workspace/lsp/node/modules.d.ts"
   ],
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],

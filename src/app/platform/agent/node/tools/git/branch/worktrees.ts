@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { readdir, stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 
 const execFileAsync = promisify(execFile);
 

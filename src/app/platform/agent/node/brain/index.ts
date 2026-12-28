@@ -6,13 +6,13 @@
 import type { ExtensionAPI, ExtensionFactory, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { BrainAgentController } from "./controller/agentController";
-import { getCodebaseIndexer } from "../../../../code/electronMain/host/context/codebaseIndexer";
-import { getUnifiedSearchEngine } from "../../../../code/electronMain/host/search/searchEngine";
-import { createNinsorModelInvoker } from "../endpoint/modelAdapter";
+import { getCodebaseIndexer } from "../context/codebaseIndexer";
+import { getUnifiedSearchEngine } from "../search/searchEngine";
+import { createNinsorModelInvoker } from "../providers/modelAdapter";
 import { disposeBrainStorage, getBrainStorage } from "./runtimeStore";
 import { getWindowCoherenceBus } from "./memory/windowCoherence";
-import { buildSplitAgentPromptParts } from "../../../../code/electronMain/host/context/promptBuilder";
-import { agentPermissionBridge } from "../../../../code/electronMain/host/bridges/agentPermissionBridge";
+import { buildSplitAgentPromptParts } from "../context/promptBuilder";
+import { agentPermissionBridge } from "../permissions/agentPermissionBridge";
 
 export { BrainAgentController } from "./controller/agentController";
 export { applyBrainModeToExtension, resolveAllowedToolsForMode, toBrainMode, toExecutionMode } from "./controller/modePolicy";
@@ -78,7 +78,7 @@ export {
   ResourceLockManager,
   getSharedResourceLockManager,
   extractResourceLockKeys,
-} from "../host/core/resourceLocks";
+} from "../agent/resourceLocks";
 export {
   createStuckDetectorProcessor,
   analyzeStuckSteps,
@@ -135,7 +135,7 @@ export { TaskNotesStore, createTaskNotesProcessor, MAX_TASK_NOTES, MAX_TASK_NOTE
 export { HistoryArchiveStore, type HistorySearchHit, type ArchivedHistoryEntry } from "./continuity/historyArchive";
 export { DelegationLedger, type DelegationRecord } from "./controller/delegationLedger";
 export { createDanglingToolRepairProcessor, repairDanglingToolCalls } from "./processors/danglingToolRepair";
-export { createToolOutputBudgetProcessor, applyToolOutputBudget, buildBoundedOutputSynopsis } from "./processors/outputBudget";
+export { createToolOutputBudgetProcessor, applyToolOutputBudget, buildBoundedOutputSynopsis, foldStaleTurnContextMessages } from "./processors/outputBudget";
 export { createInputSanitizerProcessor, sanitizeUntrustedText } from "./processors/inputSanitizer";
 export { createFinishRecoveryProcessor } from "./processors/finishRecovery";
 export { ToolReceiptStore, type ToolReceipt } from "./processors/toolReceipt";

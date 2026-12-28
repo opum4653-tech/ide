@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { product } from "@app/product";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage, ThreadStateStore } from "@app/storage";
-import * as hookPermissionMod from "../../../../../code/electronMain/host/permissions/hookPermission";
+import * as hookPermissionMod from "../../../node/permissions/hookPermission";
 import {
   DelegationLedger,
   HistoryArchiveStore,

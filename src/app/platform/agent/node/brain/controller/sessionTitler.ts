@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { basename } from "node:path";
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 
 export const MAX_GENERATED_TITLE_CHARS = 64;
 const TITLE_TIMEOUT_MS = 8_000;
@@ -98,7 +98,7 @@ export function deriveFallbackSessionTitle(input: {
       .replace(/^\[[A-Z]+\]\s*/gm, "")
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .find((l) => l.length >= 8 && !/^(?:hi+|hello+|ভালো আছি|স্বাগতম|sure|certainly)/i.test(l)) ?? "";
+      .find((l) => l.length >= 8 && !/^(?:hi+|hello+|sure|certainly)/i.test(l)) ?? "";
   if (assistantSummaryLine) {
     const normalizedAssist = normalizeGeneratedSessionTitle(assistantSummaryLine);
     if (normalizedAssist) return normalizedAssist;

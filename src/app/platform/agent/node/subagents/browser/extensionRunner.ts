@@ -15,13 +15,13 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { BrowserContext, Page } from "playwright";
-import { getAgentRuntimeConfig } from "../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
 import {
   beginEnterpriseTurn,
   finishEnterpriseTurn,
   readSessionTokenTotals,
-} from "../../host/core/billingPolicy";
-import { assertModelAllowedByLocalLock, resolveRoleModel } from "../../../../../code/electronMain/host/composition/modelRouting";
+} from "../../agent/billingPolicy";
+import { assertModelAllowedByLocalLock, resolveRoleModel } from "../../providers/modelRouting";
 import { scrubSecretsFromText } from "../../tools/guard/security/secretScrubber";
 import { getSubagentHostRuntime } from "../common/runtime";
 import { combineSubagentAbortSignals, emitSubagentLifecycle, finalizeChildAgentSession } from "../common/session";

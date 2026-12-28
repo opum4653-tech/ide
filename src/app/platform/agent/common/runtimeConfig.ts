@@ -17,6 +17,12 @@ export type BrowserAutomationMode = "external" | "off";
 export type HttpCompatibilityMode = "http2" | "http1" | "auto";
 export type LiveVoiceProvider = "auto" | "gemini" | "openai";
 
+import {
+  DEFAULT_COMPUTER_USE_CURSOR_THEME,
+  isComputerUseCursorThemeId,
+  type ComputerUseCursorThemeId,
+} from "./contracts/cursorThemes";
+
 export interface AgentAllowlists {
   shell: string[];
   mcp: string[];
@@ -128,6 +134,9 @@ export interface AgentRuntimeConfig {
   // Workspace Privacy Lock
   localOnlyMode: boolean;
   autoRetryOnFailure: boolean;
+
+  // Computer Use Visual Pointer Theme
+  computerUseCursorTheme: ComputerUseCursorThemeId;
 }
 
 export type AgentRuntimeConfigPatch = Partial<Omit<AgentRuntimeConfig, "allowlists">> & {
@@ -226,6 +235,7 @@ export const DEFAULT_AGENT_RUNTIME_CONFIG: AgentRuntimeConfig = {
   criticVerdictChip: true,
   localOnlyMode: false,
   autoRetryOnFailure: true,
+  computerUseCursorTheme: DEFAULT_COMPUTER_USE_CURSOR_THEME,
 };
 
 function sanitizeStringList(value: unknown, fallback: string[]): string[] {
@@ -420,5 +430,8 @@ export function normalizeAgentRuntimeConfig(
     criticVerdictChip: boolOr(input.criticVerdictChip, base.criticVerdictChip),
     localOnlyMode: boolOr(input.localOnlyMode, base.localOnlyMode),
     autoRetryOnFailure: boolOr(input.autoRetryOnFailure, base.autoRetryOnFailure),
+    computerUseCursorTheme: isComputerUseCursorThemeId(input.computerUseCursorTheme)
+      ? input.computerUseCursorTheme
+      : base.computerUseCursorTheme,
   };
 }

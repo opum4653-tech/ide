@@ -19,6 +19,7 @@ import { IDELayout } from "../layout/IDELayout";
 import type { LayoutMode } from "./startupState";
 import { FeedbackGate } from "./FeedbackGate";
 import { DataDirGate } from "./DataDirGate";
+import { UpdateGate } from "./UpdateGate";
 
 export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellRuntime }) {
   const {
@@ -109,6 +110,7 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
         />
       </Suspense>
       <GlobalConfirmHost />
+      <UpdateGate onToast={showToast} />
       {announcement ? (
         <AnnouncementCard
           eyebrow={announcement.eyebrow}

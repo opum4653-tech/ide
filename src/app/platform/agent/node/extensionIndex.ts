@@ -5,4 +5,4 @@
 
 export * from "../common/utilIndex";
 export * from "./platformIndex";
-export * from "./host/agentHost";
+export * from "./agent/agentHost";

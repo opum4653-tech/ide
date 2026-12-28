@@ -7,10 +7,10 @@ import { randomUUID } from "node:crypto";
 
 import { SessionManager, createAgentSession } from "@earendil-works/pi-coding-agent";
 
-import { ninsorAgentHome as _piHome, defaultAgentWorkspaceDir } from "../../host/core/hostPaths";
-import type { AgentHostState, HostJobRecord, NinsorAgentPromptContentPart } from "../../host/core/stateShape";
-import { createDefaultAgentHostState } from "../../host/core/defaultState";
-import { paginateHistoryEntries } from "../../../../../code/electronMain/host/sessions/pagination";
+import { ninsorAgentHome as _piHome, defaultAgentWorkspaceDir } from "../../agent/agentPaths";
+import type { AgentHostState, HostJobRecord, NinsorAgentPromptContentPart } from "../../agent/stateShape";
+import { createDefaultAgentHostState } from "../../agent/defaultState";
+import { paginateHistoryEntries } from "../../sessions/pagination";
 import type { HarnessJobView, HarnessSubagentEntry, SubagentHostRuntimeView } from "./types";
 
 let state: AgentHostState = createDefaultAgentHostState();

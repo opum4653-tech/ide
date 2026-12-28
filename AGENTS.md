@@ -47,8 +47,11 @@ or style**, the agent MUST first inspect `src/app/workbench/browser/styles/globa
 `tokens.css`, `modals.css`, `dropdown.css`, `settings.css`, and `messages.css`
 and obey our theme/card rules (Day Mode & Dark Mode parity via `--wb-bg-*` /
 `--wb-card-bg` / `--wb-text-*` tokens — never hardcoded light-only or dark-only
-colors; borderless cards/buttons via `--wb-card-border` / `--wb-button-border`
-and HiDPI hairline `--wb-divider-*`; frameless titlebar clearance
+colors; strictly borderless cards/buttons with ZERO card borders anywhere —
+never apply `border`, `outline` border rings, or `inset box-shadow` borders
+to any card, tile, or option box; separate cards only via `--wb-card-bg`,
+`--wb-card-hover-bg`, `--wb-bg-active`, gap spacing, and HiDPI hairline
+`--wb-divider-*`; frameless titlebar clearance
 `top: var(--ob-titlebar-height, 32px)` for overlays/lightboxes; shared
 `@app/primitives` `Select`/`DropdownMenu` and `@app/dialogs` `ModalShell`
 — never raw `<select>`; zero `!important` hacks; uniform section/heading structure).

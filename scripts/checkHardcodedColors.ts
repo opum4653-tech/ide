@@ -13,11 +13,11 @@ const BASELINE_PATH = "scripts/colors/baseline.json";
 
 const EXCLUDED = new Set([
   "src/app/workbench/browser/styles/tokens.css",
-  "src/app/workbench/contrib/theme/src/controller/themes.ts",
+  "src/app/workbench/contrib/ui/theme/src/controller/themes.ts",
 ]);
  
 const EXCLUDED_PREFIXES = [
-  "src/app/platform/theme/common/colors/",
+  "src/app/platform/workspace/theme/common/colors/",
   "src/app/workbench/contrib/settings/src/components/HomePage.tsx",
   "src/app/workbench/contrib/experts/src/data/",
 ];

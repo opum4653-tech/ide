@@ -7,7 +7,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { BrainOpsStore } from "@app/storage";
-import { getWorkingMemorySnapshot, isVerificationStale } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
 import type { BrainScorer, BrainScorerInput, BrainScorerResult } from "./scorerTypes";
 
 export interface TaskCompletionSummary {

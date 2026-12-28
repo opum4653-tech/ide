@@ -25,10 +25,22 @@ export class DelegationLedger {
   private readonly records = new LRUCache<string, DelegationRecord>({ max: 512 });
   private readonly maxConcurrentPerSession: number;
   private readonly maxTotalPerRun: number;
+  private readonly maxDepth: number;
 
-  constructor(options: { maxConcurrentPerSession?: number; maxTotalPerRun?: number } = {}) {
+  constructor(options: { maxConcurrentPerSession?: number; maxTotalPerRun?: number; maxDepth?: number } = {}) {
     this.maxConcurrentPerSession = options.maxConcurrentPerSession ?? 4;
     this.maxTotalPerRun = options.maxTotalPerRun ?? 24;
+    this.maxDepth = options.maxDepth ?? 3;
+  }
+
+  canDelegateAtDepth(depth: number): { allowed: true } | { allowed: false; reason: string } {
+    if (depth > this.maxDepth) {
+      return {
+        allowed: false,
+        reason: `Subagent delegation depth exceeded (${depth} > ${this.maxDepth})`,
+      };
+    }
+    return { allowed: true };
   }
 
   canAcquire(sessionId: string): { allowed: true } | { allowed: false; reason: string } {

@@ -16,7 +16,7 @@ import {
 import { ProcessorRunner } from "./processorRunner";
 import type { BrainProcessor, ProcessorContext } from "./processorTypes";
 import { TripWireRetryTracker } from "./tripWire";
-import { runDeclarativeHooks, type DeclarativeHookOutcome } from "../../../../../code/electronMain/host/permissions/declarativeHooks";
+import { runDeclarativeHooks, type DeclarativeHookOutcome } from "../../permissions/declarativeHooks";
 import { getAgentHostDeps } from "../../../common/contracts/hostDeps";
 import { recordBrainEvent } from "../observability/spanTracer";
 

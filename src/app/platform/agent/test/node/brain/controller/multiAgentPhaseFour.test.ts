@@ -11,7 +11,7 @@ import { Context } from "@cordisjs/core";
 import { mountTeam } from "@app/teamTeam";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BrainSignalCategory } from "@app/storage";
-import { ResourceLockManager, extractResourceLockKeys } from "../../../../node/host/core/resourceLocks";
+import { ResourceLockManager, extractResourceLockKeys } from "../../../../node/agent/resourceLocks";
 import { verifyAndMergeWorktreeBranches } from "../../../../node/subagents/orchestration/swarm";
 import { createExpectedReplyProcessor, ExpectedReplyTracker } from "../../../../node/brain/processors/expectedReply";
 

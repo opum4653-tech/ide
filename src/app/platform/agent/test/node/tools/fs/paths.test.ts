@@ -12,9 +12,9 @@ import {
   areAllPathsWithinProjects,
   extractTargetPathsFromToolRequest,
   isPathWithinProjects,
-} from "../../../../../../code/electronMain/host/core/executionScope";
-import { updateAgentRuntimeConfig } from "../../../../node/host/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy } from "../../../../node/host/core/agentRuntimePolicy";
+} from "../../../../node/tools/executionScope";
+import { updateAgentRuntimeConfig } from "../../../../node/agent/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../../../../node/agent/agentRuntimePolicy";
 
 describe("Workspace path restriction hardening (Windows, junctions, symlinks, ADS)", () => {
   const dirs: string[] = [];

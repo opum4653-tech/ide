@@ -4,21 +4,25 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Copy, ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
+import { Copy, Download, ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button } from "@app/primitives";
+import { Button, Select, Switch } from "@app/primitives";
 import { useLocale } from "@app/locale/client";
 import { APP_BRAND_NAME, APP_VERSION } from "@app/platform/appVersion";
-import { invoke as electronInvoke } from "@app/platform/electronApi";
+import {
+  checkForUpdates,
+  DisablementReason,
+  downloadAvailableUpdate,
+  getLastActiveUpdateMode,
+  getUpdateSnapshotState,
+  installDownloadedUpdate,
+  setUpdateConfiguration,
+  subscribeUpdateSnapshot,
+  type IUpdateSnapshot,
+  type UpdateMode,
+} from "@app/platform/updateClient";
 import { useAgentPaths } from "@app/shared/useAgentPaths";
 import { setToast } from "@app/state/toastStore";
-
-interface AutoUpdateState {
-  status: "idle" | "checking" | "available" | "not-available" | "downloading" | "downloaded" | "error";
-  version?: string;
-  percent?: number;
-  error?: string;
-}
 
 export function AboutSettingsPage({
   onReplayTour,
@@ -27,65 +31,67 @@ export function AboutSettingsPage({
 } = {}) {
   const { t } = useLocale();
   const agentPaths = useAgentPaths();
-  const [updateState, setUpdateState] = useState<AutoUpdateState>({ status: "idle" });
+  const [updateState, setUpdateState] = useState<IUpdateSnapshot>(() => getUpdateSnapshotState());
+  const [savingConfig, setSavingConfig] = useState(false);
 
-  useEffect(() => {
-    void electronInvoke<AutoUpdateState>("app:auto-update-state")
-      .then((s) => {
-        if (s && typeof s === "object" && "status" in s) setUpdateState(s);
-      })
-      .catch(() => undefined);
+  useEffect(() => subscribeUpdateSnapshot(setUpdateState), []);
 
-    const eventsApi = (
-      window as unknown as {
-        api?: { events?: { on: (c: string, cb: (p: unknown) => void) => () => void } };
-      }
-    ).api?.events;
-
-    const unlisteners = [
-      "app:auto-update-state",
-      "app:auto-update-available",
-      "app:auto-update-progress",
-      "app:auto-update-downloaded",
-    ].map((channel) =>
-      eventsApi?.on(channel, (payload: unknown) => {
-        if (payload && typeof payload === "object" && "status" in (payload as Record<string, unknown>)) {
-          setUpdateState(payload as AutoUpdateState);
-        } else if (channel.endsWith("available") && payload && typeof payload === "object") {
-          setUpdateState((prev) => ({
-            ...prev,
-            status: "available",
-            version: (payload as { version?: string }).version,
-          }));
-        } else if (channel.endsWith("progress") && payload && typeof payload === "object") {
-          setUpdateState((prev) => ({
-            ...prev,
-            status: "downloading",
-            percent: (payload as { percent?: number }).percent,
-          }));
-        } else if (channel.endsWith("downloaded")) {
-          setUpdateState((prev) => ({ ...prev, status: "downloaded" }));
-        }
-      }),
-    );
-
-    return () => unlisteners.forEach((fn) => fn?.());
-  }, []);
+  const config = updateState.config;
+  const isManuallyDisabled =
+    config.mode === "none" || config.disablementReason === DisablementReason.ManuallyDisabled;
+  const isDisabled = updateState.status === "disabled";
 
   const updateLabel =
-    updateState.status === "checking"
-      ? t("settings.update.checking")
-      : updateState.status === "available"
-        ? t("settings.update.available", { version: updateState.version ?? "" })
-        : updateState.status === "downloading"
-          ? t("settings.update.downloading", { percent: Math.round(updateState.percent ?? 0) })
-          : updateState.status === "downloaded"
-            ? t("settings.update.downloaded")
-            : updateState.status === "error"
-              ? t("settings.update.error", { error: updateState.error ?? "" })
-              : updateState.status === "not-available"
-                ? t("settings.update.upToDate")
-                : t("settings.update.check");
+    isManuallyDisabled
+      ? t("settings.update.disabled")
+      : isDisabled && config.disablementReason === DisablementReason.MissingConfiguration
+        ? t("settings.update.missingConfig")
+        : updateState.status === "checking"
+          ? t("settings.update.checking")
+          : updateState.status === "available"
+            ? t("settings.update.available", { version: updateState.version ?? "" })
+            : updateState.status === "downloading"
+              ? t("settings.update.downloading", { percent: Math.round(updateState.percent ?? 0) })
+              : updateState.status === "downloaded"
+                ? t("settings.update.downloaded")
+                : updateState.status === "updating"
+                  ? t("settings.update.updating")
+                  : updateState.status === "ready"
+                    ? t("settings.update.ready")
+                    : updateState.status === "error"
+                      ? t("settings.update.error", { error: updateState.error ?? "" })
+                      : updateState.status === "not-available"
+                        ? t("settings.update.upToDate")
+                        : !config.configured
+                          ? t("settings.update.missingConfig")
+                          : t("settings.update.check");
+
+  const handleModeChange = async (mode: UpdateMode) => {
+    setSavingConfig(true);
+    try {
+      await setUpdateConfiguration({ mode });
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleToggleAutoUpdate = async (enabled: boolean) => {
+    const nextMode: UpdateMode = enabled ? getLastActiveUpdateMode() : "none";
+    await handleModeChange(nextMode);
+  };
+
+  const handleToggleAutoDownload = async (enabled: boolean) => {
+    setSavingConfig(true);
+    try {
+      await setUpdateConfiguration({ enableAutoDownload: enabled });
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   const handleCopyInfo = async () => {
     const text = [
@@ -119,27 +125,97 @@ export function AboutSettingsPage({
             </Button>
           </div>
         </div>
+      </div>
+
+      <h3 className="settings-group-heading">{t("settings.update.heading")}</h3>
+      <div className="settings-group">
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">{t("settings.update.autoEnabled")}</div>
+            <div className="settings-group__desc">{t("settings.update.autoEnabledDesc")}</div>
+          </div>
+          <div className="settings-group__control">
+            <Switch
+              checked={!isManuallyDisabled}
+              disabled={savingConfig}
+              aria-label={t("settings.update.autoEnabled")}
+              data-testid="about-auto-update-toggle"
+              onCheckedChange={(checked) => void handleToggleAutoUpdate(checked)}
+            />
+          </div>
+        </div>
+
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">{t("settings.update.mode")}</div>
+            <div className="settings-group__desc">{t("settings.update.modeDesc")}</div>
+          </div>
+          <div className="settings-group__control">
+            <Select
+              aria-label={t("settings.update.mode")}
+              className="settings-select"
+              value={config.mode}
+              disabled={savingConfig}
+              data-testid="about-update-mode-select"
+              onValueChange={(value) => void handleModeChange(value as UpdateMode)}
+            >
+              <option value="default">{t("settings.update.modeDefault")}</option>
+              <option value="start">{t("settings.update.modeStart")}</option>
+              <option value="manual">{t("settings.update.modeManual")}</option>
+              <option value="none">{t("settings.update.modeNone")}</option>
+            </Select>
+          </div>
+        </div>
+
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">{t("settings.update.autoDownload")}</div>
+            <div className="settings-group__desc">{t("settings.update.autoDownloadDesc")}</div>
+          </div>
+          <div className="settings-group__control">
+            <Switch
+              checked={config.enableAutoDownload}
+              disabled={savingConfig || isManuallyDisabled}
+              aria-label={t("settings.update.autoDownload")}
+              data-testid="about-auto-download-toggle"
+              onCheckedChange={(checked) => void handleToggleAutoDownload(checked)}
+            />
+          </div>
+        </div>
 
         <div className="settings-group__row">
           <div className="settings-group__info">
             <div className="settings-group__title">{t("settings.update.title")}</div>
-            <div className="settings-group__desc">{updateLabel}</div>
+            <div className="settings-group__desc" data-testid="about-update-status-desc">{updateLabel}</div>
           </div>
           <div className="settings-group__control settings-group__control--inline">
             <Button
               size="sm"
               variant="secondary"
               leadingIcon={<RefreshCw size={12} />}
-              disabled={updateState.status === "checking" || updateState.status === "downloading"}
-              onClick={() => void electronInvoke("app:check-updates").catch(() => undefined)}
+              disabled={isManuallyDisabled || updateState.status === "checking" || updateState.status === "downloading"}
+              data-testid="about-check-updates-btn"
+              onClick={() => void checkForUpdates().catch(() => undefined)}
             >
               {t("settings.update.check")}
             </Button>
-            {updateState.status === "downloaded" && (
+            {updateState.status === "available" && updateState.downloadUrl && (
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => void electronInvoke("app:install-updates").catch(() => undefined)}
+                leadingIcon={<Download size={12} />}
+                data-testid="about-download-update-btn"
+                onClick={() => void downloadAvailableUpdate().catch(() => undefined)}
+              >
+                {t("settings.update.download")}
+              </Button>
+            )}
+            {(updateState.status === "downloaded" || updateState.status === "ready") && (
+              <Button
+                size="sm"
+                variant="primary"
+                data-testid="about-restart-update-btn"
+                onClick={() => void installDownloadedUpdate().catch(() => undefined)}
               >
                 {t("settings.update.restart")}
               </Button>

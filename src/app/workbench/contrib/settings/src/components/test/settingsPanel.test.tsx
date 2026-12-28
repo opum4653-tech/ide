@@ -146,6 +146,7 @@ vi.mock("@app/contract/ninsorAgentClient", () => {
     architectEditorEnabled: false,
     editorModelId: "",
     localOnlyMode: false,
+    computerUseCursorTheme: "ninsorAgent",
   };
   return {
     agentRuntimeConfigGet: vi.fn(async () => defaultRuntimeCfg),
@@ -287,7 +288,7 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
     expect(existsSync(resolve(HERE, "ImportModelsInline.tsx"))).toBe(false);
     expect(
       existsSync(
-        resolve(HERE, "../../../../../code/electronMain/host/ninsorAgent/testProviders.ts"),
+        resolve(HERE, "../../../../../platform/agent/node/extensions/testProviders.ts"),
       ),
     ).toBe(false);
     expect(existsSync(resolve(HERE, "AccountSettingsPage.tsx"))).toBe(false);

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resetWorkingMemory } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { resetWorkingMemory } from "../../../../node/context/sessionTracker";
 import { createBrainStorageFromDriver } from "../../../../node/brain/runtimeStore";
 import { BrainAgentController } from "../../../../node/brain/controller/agentController";
 import { resolveAllowedToolsForMode } from "../../../../node/brain/controller/modePolicy";

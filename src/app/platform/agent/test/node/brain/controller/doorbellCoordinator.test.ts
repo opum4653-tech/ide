@@ -10,8 +10,8 @@ import {
   resetSessionRunCoordinatorForTests,
 } from "../../../../node/brain/controller/doorbellCoordinator";
 import { configureAgentHost, resetAgentHost } from "../../../../common/contracts/hostDeps";
-import { createDefaultAgentHostState } from "../../../../node/host/core/defaultState";
-import { abort, installAgentPrompt, prompt } from "../../../../node/host/agentPrompt";
+import { createDefaultAgentHostState } from "../../../../node/agent/defaultState";
+import { abort, installAgentPrompt, prompt } from "../../../../node/agent/agentPrompt";
 
 describe("Doorbell SessionRunCoordinator", () => {
   afterEach(() => {

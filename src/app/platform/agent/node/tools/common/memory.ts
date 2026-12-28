@@ -5,13 +5,13 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 
-import { defaultAgentWorkspaceDir } from "../../host/core/hostPaths";
-import { addMemory, recallMemories, type MemoryScope } from "../../../../../code/electronMain/memory/memoryStore";
+import { defaultAgentWorkspaceDir } from "../../agent/agentPaths";
+import { addMemory, recallMemories, type MemoryScope } from "../../memory/memoryStore";
 import {
   executeScopedMemoryCommand,
   resolveMemoryVirtualPath,
   type ScopedMemoryCommand,
-} from "../../../../../code/electronMain/memory/scopedMemory";
+} from "../../memory/scopedMemory";
 import { resolveActiveCwd } from "../fs/workspace/paths";
 import { registerGuardedTool } from "./toolSafety";
 

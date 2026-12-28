@@ -8,13 +8,13 @@
 import type { Terminal as RawXtermTerminal } from "@xterm/xterm";
 import type { Event } from "../../../../base/common/event.js";
 import type { IDisposable } from "../../../../base/common/lifecycle.js";
-import type { ITerminalCapabilityStore } from "../../../../platform/terminal/common/capabilities/capabilities.js";
+import type { ITerminalCapabilityStore } from "../../../../platform/workspace/terminal/common/capabilities/capabilities.js";
 import type {
   IShellLaunchConfig,
   ITerminalProfile,
   ShellIntegrationStatus,
   TitleEventSource,
-} from "../../../../platform/terminal/common/terminal.js";
+} from "../../../../platform/workspace/terminal/common/terminal.js";
 
 export const enum Direction {
   Left = 0,

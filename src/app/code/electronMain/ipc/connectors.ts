@@ -6,12 +6,12 @@
 import { type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
-import { slotManager } from "../agentSlot/slotManager";
-import { defaultAgentWorkspaceDir } from "../../../platform/agent/node/host/core/hostPaths";
-import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../mcp/connectors";
-import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readNinsorResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../host/ninsorAgent/ninsorAgentResources";
-import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../mcp/workbuddyImport";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent/agentHostProxy";
+import { slotManager } from "../agent/slotManager";
+import { defaultAgentWorkspaceDir } from "../../../platform/agent/node/agent/agentPaths";
+import { candidateRoots, cliAuth, cliCancel, cliSkillsDir, cliStatus, cliUnauth, defaultRoot, listRoots, loadCatalog, readImageData as readConnectorImage, readMcpConfig } from "../../../platform/agent/node/extensions/mcp/connectors";
+import { addSkill, expertDefaultRoot, expertListRoots, linkExpertAgents, listExpertCatalog, listSkillCatalog, mcpAuthStatus, mcpConfigPath, mcpConfigRead, mcpConfigSave, mcpDelete, mcpList, mcpToggle, mcpUpsert, readExpertAgent, readImageData as readNinsorResourceImage, readSkillCatalogSkill, removeSkill, toggleSkill } from "../../../platform/agent/node/extensions/extensionResources";
+import { confirmWorkBuddyImport, getWorkBuddyImportStatus, previewWorkBuddyImport, rollbackWorkBuddyImport } from "../../../platform/agent/node/extensions/mcp/partnerImport";
 
 import {
 	absolutePath,
@@ -255,7 +255,7 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			const maxPages = safeOpts.maxPages;
 			const force = safeOpts.force === true;
 
-			const { marketplaceScan } = await import("../host/ninsorAgentResources/marketplace");
+			const { marketplaceScan } = await import("../../../platform/agent/node/resources/marketplace");
 			return marketplaceScan({
 				...(force ? { force: true } : {}),
 				...(typeof maxPages === "number" && Number.isInteger(maxPages) && maxPages > 0
@@ -276,7 +276,7 @@ export function registerConnectorsIpc(getWindow: () => BrowserWindow | null): vo
 			if (action.url !== undefined) normalized.url = requiredString(action.url, "url");
 			if (action.pluginRelativePath !== undefined) normalized.pluginRelativePath = requiredString(action.pluginRelativePath, "pluginRelativePath");
 
-			const { marketplaceAction } = await import("../host/ninsorAgentResources/marketplace");
+			const { marketplaceAction } = await import("../../../platform/agent/node/resources/marketplace");
 			const result = await marketplaceAction(normalized);
 			if (normalizedType === "install" || normalizedType === "update" || normalizedType === "uninstall") {
 				// The package operation already succeeded on disk. A reload failure must not

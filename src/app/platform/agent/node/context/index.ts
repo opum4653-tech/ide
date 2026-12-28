@@ -11,7 +11,7 @@ export {
   type PinnedContextEntry,
   type ContextBreakdownReport,
 } from "../brain/memory/contextPin";
-export { buildAppCompactionSettings } from "../host/compactionSettings";
+export { buildAppCompactionSettings } from "./compactionSettings";
 export {
   getNativeIndexer,
   resetNativeIndexerCacheForTesting,

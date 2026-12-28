@@ -10,13 +10,13 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveArchitectEditorPair } from "../../../../../../code/electronMain/host/composition/modelRouting";
-import { buildComposedAgentSystemPrompt } from "../../../../../../code/electronMain/host/context/promptBuilder";
+import { resolveArchitectEditorPair } from "../../../../node/providers/modelRouting";
+import { buildComposedAgentSystemPrompt } from "../../../../node/context/promptBuilder";
 import {
   getAgentRuntimeConfig,
   resetAgentRuntimeConfigCacheForTest,
   updateAgentRuntimeConfig,
-} from "../../../../node/host/core/agentRuntimeConfig";
+} from "../../../../node/agent/agentRuntimeConfig";
 import { DurableGoalStore } from "../../../../node/brain/goal/goalStore";
 import { createBrainStorageFromDriver } from "../../../../node/brain/runtimeStore";
 import { SignalLane } from "../../../../node/brain/signals/signalLane";

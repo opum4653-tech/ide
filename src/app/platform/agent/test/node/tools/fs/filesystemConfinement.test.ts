@@ -7,9 +7,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { extractTargetPathsFromToolRequest } from "../../../../../../code/electronMain/host/core/executionScope";
-import { getAgentRuntimeConfig } from "../../../../node/host/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy } from "../../../../node/host/core/agentRuntimePolicy";
+import { extractTargetPathsFromToolRequest } from "../../../../node/tools/executionScope";
+import { getAgentRuntimeConfig } from "../../../../node/agent/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy } from "../../../../node/agent/agentRuntimePolicy";
 import { resolveToolPath } from "../../../../node/tools/fs/workspace/paths";
 
 const tempDirs: string[] = [];

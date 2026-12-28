@@ -9,7 +9,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { product } from "@app/product";
-import { countTextTokens } from "../../../../../code/electronMain/host/context/tokenCount";
+import { countTextTokens } from "../../context/tokenCount";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { isWithinRoot } from "../../tools/fs/workspace/paths";
 import type { BrainProcessor, ProcessInputStepArgs } from "../processors/processorTypes";

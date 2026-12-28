@@ -13,7 +13,7 @@ import {
   hydrateWorkingMemoryFromDurable,
   recordFileEdit,
   resetWorkingMemory,
-} from "../../../../../../code/electronMain/host/context/sessionTracker";
+} from "../../../../node/context/sessionTracker";
 import { DurableGoalStore } from "../../../../node/brain/goal/goalStore";
 import { createBrainStorageFromDriver } from "../../../../node/brain/runtimeStore";
 import {

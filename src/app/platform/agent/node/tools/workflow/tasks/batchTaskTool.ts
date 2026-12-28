@@ -20,6 +20,12 @@ export interface BatchTaskSpec {
   role: string;
   goal: string;
   dependsOn?: string[];
+  /** Tool allowlist (VS Code aliases or concrete tool names) for the child session. */
+  tools?: string[];
+  /** When true, file-mutating tools are removed from the child session. */
+  readOnly?: boolean;
+  provider?: string;
+  model?: string;
 }
 
 export type BatchFailurePolicy = "fail_fast" | "continue";
@@ -38,6 +44,8 @@ export interface ExecuteBatchOptions {
   tenantId?: string;
   failurePolicy?: BatchFailurePolicy;
   signal?: AbortSignal;
+  /** Delegation depth passed to the shared DelegationLedger (default 1 = direct child). */
+  depth?: number;
   runnerFactory?: () => TeamRunner | null;
 }
 
@@ -146,6 +154,16 @@ export async function executeBatchTaskDag(opts: ExecuteBatchOptions): Promise<{
           };
           batchAbort.signal.addEventListener("abort", onBatchAbort, { once: true });
 
+          const depthCheck = controller?.delegationLedger.canDelegateAtDepth(opts.depth ?? 1);
+          if (depthCheck && !depthCheck.allowed) {
+            results[task.id] = { status: "failed", output: depthCheck.reason };
+            if (failurePolicy === "fail_fast") {
+              haltSubsequentWaves = true;
+              batchAbort.abort(new Error(depthCheck.reason));
+            }
+            return;
+          }
+
           const ledgerId = `batch:${opts.sessionId}:${task.id}:${Date.now().toString(36)}`;
           let ledgerClosed = false;
           const closeLedger = (status: "completed" | "failed" | "cancelled", tokens?: number, error?: string) => {
@@ -202,6 +220,10 @@ export async function executeBatchTaskDag(opts: ExecuteBatchOptions): Promise<{
                 memberId: task.id,
                 role: task.role,
                 goal: prompt,
+                ...(task.tools ? { tools: task.tools } : {}),
+                ...(task.readOnly !== undefined ? { readOnly: task.readOnly } : {}),
+                ...(task.provider ? { provider: task.provider } : {}),
+                ...(task.model ? { model: task.model } : {}),
               },
               taskAbort.signal,
             );

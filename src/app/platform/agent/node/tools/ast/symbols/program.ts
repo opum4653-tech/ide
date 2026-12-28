@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { LRUCache } from "lru-cache";
 import type * as TS from "typescript";
-import { beginDiagnosticSpan, endDiagnosticSpan } from "../../../../../../code/electronMain/diagnostics/flightRecorder";
+import { getAgentHostDeps } from "../../../../common/contracts/hostDeps";
 
 export type TsNamespace = typeof TS;
 
@@ -143,7 +143,7 @@ export function createWorkspaceTsContext(baseCwd: string, entryFile?: string): W
     return existing;
   }
 
-  const spanId = beginDiagnosticSpan("ast.createWorkspaceTsContext", { detail: cacheKey });
+  const spanId = getAgentHostDeps().diagnostics?.beginSpan("ast.createWorkspaceTsContext", { detail: cacheKey }) ?? "";
   try {
     let fileNames: string[] = [];
     let projectFileCount = 0;
@@ -222,10 +222,10 @@ export function createWorkspaceTsContext(baseCwd: string, entryFile?: string): W
 
     cachedContexts.set(cacheKey, ctx);
 
-    endDiagnosticSpan(spanId, { warnThresholdMs: 1_500, category: "freeze" });
+    getAgentHostDeps().diagnostics?.endSpan(spanId, { warnThresholdMs: 1_500, category: "freeze" });
     return ctx;
   } catch (error) {
-    endDiagnosticSpan(spanId, { error, category: "tool" });
+    getAgentHostDeps().diagnostics?.endSpan(spanId, { error, category: "tool" });
     throw error;
   }
 }

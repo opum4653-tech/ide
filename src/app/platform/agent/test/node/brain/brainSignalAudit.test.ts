@@ -20,7 +20,7 @@ import { createBrainStorageFromDriver } from "../../../node/brain/runtimeStore";
 import { SignalLane } from "../../../node/brain/signals/signalLane";
 import { WorkingMemoryManager } from "../../../node/brain/memory/workingMemory";
 import { getWindowCoherenceBus } from "../../../node/brain/memory/windowCoherence";
-import { recordFileEdit, recordVerification, resetWorkingMemory } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { recordFileEdit, recordVerification, resetWorkingMemory } from "../../../node/context/sessionTracker";
 import { createExpectedReplyProcessor, ExpectedReplyTracker } from "../../../node/brain/processors/expectedReply";
 import { createSemanticRecallProcessor } from "../../../node/brain/memory/semanticRecall";
 import { createPlaybookRecallProcessor } from "../../../node/brain/evals/strategyPlaybook";

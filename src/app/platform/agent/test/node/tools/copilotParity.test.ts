@@ -13,10 +13,10 @@ import {
   inferModelReasoningCapability,
   normalizeRuntimeModelReasoning,
   type ModelLikeForReasoning,
-} from "../../../../../code/electronMain/host/context/modelReasoning";
-import { buildComposedAgentSystemPrompt } from "../../../../../code/electronMain/host/context/promptBuilder";
-import { recommendedReasoningDirective } from "../../../../../code/electronMain/host/context/thinkingState";
-import { executeScopedMemoryCommand } from "../../../../../code/electronMain/memory/scopedMemory";
+} from "../../../node/context/modelReasoning";
+import { buildComposedAgentSystemPrompt } from "../../../node/context/promptBuilder";
+import { recommendedReasoningDirective } from "../../../node/context/thinkingState";
+import { executeScopedMemoryCommand } from "../../../node/memory/scopedMemory";
 import { applyHealedReplace, unescapeOverEscapedString } from "../../../common/tools/fs/write/editHealing";
 import { getLearnedPreferredEditTool, recordModelEditOutcome, resetModelEditLearning } from "../../../common/tools/fs/write/editLearning";
 import { cellSourceText, resolveCellId } from "../../../node/tools/notebook/inspect";

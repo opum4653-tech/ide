@@ -19,15 +19,16 @@ import type { TeamMemberInput, TeamRunner } from "@app/teamTeam";
 import { getBrainController } from "../../brain";
 import { runGitCommand } from "../../tools/git/core/exec";
 import { isWithinRoot } from "../../tools/fs/workspace/paths";
-import type { AgentHostState } from "../../host/core/stateShape";
-import { getAgentRuntimeConfig } from "../../host/core/agentRuntimeConfig";
+import type { AgentHostState } from "../../agent/stateShape";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
 import {
   beginEnterpriseTurn,
   finishEnterpriseTurn,
   type SessionTokenTotals,
-} from "../../host/core/billingPolicy";
-import { assertModelAllowedByLocalLock, resolveRoleModel } from "../../../../../code/electronMain/host/composition/modelRouting";
+} from "../../agent/billingPolicy";
+import { assertModelAllowedByLocalLock, resolveRoleModel } from "../../providers/modelRouting";
 import { scrubSecretsFromText } from "../../tools/guard/security/secretScrubber";
+import { filterToolsForSubagent } from "../common/toolPolicy";
 
 let _state: AgentHostState | null = null;
 let _emitPluginEvent: ((type: string, payload: unknown) => void) | null = null;
@@ -223,7 +224,12 @@ function createTeamRunner(modelRuntime: ModelRuntime, cwd: string, getModel: () 
         : { workerCwd: cwd };
       const workerCwd = wtInfo.workerCwd;
 
-      const customTools = (modelFacingPresetTools() as unknown[]).map((tool) =>
+      const allModelTools = modelFacingPresetTools() as Array<{ name: string }>;
+      const allowedModelTools = filterToolsForSubagent(allModelTools, {
+        tools: input.tools,
+        readOnly: input.readOnly,
+      });
+      const customTools = (allowedModelTools as unknown[]).map((tool) =>
         (createTaskAwareToolRaw as unknown as (tool: unknown, signalProvider: unknown) => unknown)(
           tool,
           (toolCallId: string) => state.runningTasks.get(toolCallId)?.abortController?.signal,

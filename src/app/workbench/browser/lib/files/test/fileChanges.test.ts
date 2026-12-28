@@ -147,7 +147,7 @@ describe("fileChanges & inline diff timeline integration", () => {
     const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../../..");
     const messagesCss = readFileSync(join(root, "src/app/workbench/browser/styles/messages.css"), "utf8");
     const sidebarCss = readFileSync(join(root, "src/app/workbench/browser/styles/sidebarMenus.css"), "utf8");
-    const barTsx = readFileSync(join(root, "src/app/workbench/contrib/conversation/src/parts/FileChangesComposerBar.tsx"), "utf8");
+    const barTsx = readFileSync(join(root, "src/app/workbench/contrib/chat/conversation/src/parts/FileChangesComposerBar.tsx"), "utf8");
 
     expect(messagesCss).toContain("width: calc(100% - 34px)");
     expect(messagesCss).toContain("border-bottom: 0");

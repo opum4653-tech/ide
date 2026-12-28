@@ -12,9 +12,9 @@ import {
   withOptionalSummarySchema,
   type JsonObjectSchema,
 } from "@app/sdk";
-import { auditTrail } from "../../../../../code/electronMain/audit/auditLog";
-import { truncateDocumentBlocks } from "../../../../../code/electronMain/host/context/documents/documentTruncator";
-import { getSharedResourceLockManager } from "../../host/core/resourceLocks";
+import { getAgentHostDeps } from "../../../common/contracts/hostDeps";
+import { truncateDocumentBlocks } from "../../context/documents/documentTruncator";
+import { getSharedResourceLockManager } from "../../agent/resourceLocks";
 import {
   MAX_BULKY_TOOL_OUTPUT_CHARS,
   MAX_BULKY_TOOL_OUTPUT_LINES,
@@ -186,6 +186,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   // Phase 7: Official browser tools (no built-in browser)
   ["chromeAgent", "exec"],
   ["externalBrowser", "exec"],
+  ["computerUse", "exec"],
 
   // Phase 8: SQLite, Config & API Testing
   ["dbSchema", "readonly"],
@@ -424,13 +425,17 @@ export function registerGuardedTool(ninsorAgent: ExtensionAPI, spec: GuardedTool
         );
         const completedAt = Date.now();
         const durationMs = Math.max(0, completedAt - startedAt);
-        void auditTrail.record({
-          event: "tool",
-          outcome: "success",
-          source: "main",
-          subject: spec.name,
-          detail: { access: spec.access, durationMs, toolCallId },
-        }).catch((error: unknown) => console.warn("[tool-safety] audit record failed", error));
+        try {
+          getAgentHostDeps().audit?.record({
+            event: "tool",
+            outcome: "success",
+            source: "main",
+            subject: spec.name,
+            detail: { access: spec.access, durationMs, toolCallId },
+          });
+        } catch (error: unknown) {
+          console.warn("[tool-safety] audit record failed", error);
+        }
         return {
           content: normalizedContent,
           details: {
@@ -451,13 +456,17 @@ export function registerGuardedTool(ninsorAgent: ExtensionAPI, spec: GuardedTool
         const message = err instanceof Error ? err.message : String(err);
         const completedAt = Date.now();
         const durationMs = Math.max(0, completedAt - startedAt);
-        void auditTrail.record({
-          event: "tool",
-          outcome: "failure",
-          source: "main",
-          subject: spec.name,
-          detail: { access: spec.access, reason: message, durationMs, toolCallId },
-        }).catch((error: unknown) => console.warn("[tool-safety] audit record failed", error));
+        try {
+          getAgentHostDeps().audit?.record({
+            event: "tool",
+            outcome: "failure",
+            source: "main",
+            subject: spec.name,
+            detail: { access: spec.access, reason: message, durationMs, toolCallId },
+          });
+        } catch (error: unknown) {
+          console.warn("[tool-safety] audit record failed", error);
+        }
         return {
           content: [{ type: "text" as const, text: `${spec.name} error: ${message}` }],
           isError: true,

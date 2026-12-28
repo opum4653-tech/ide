@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { recordToolFailure, recordVerification, resetWorkingMemory } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { recordToolFailure, recordVerification, resetWorkingMemory } from "../../../../node/context/sessionTracker";
 import { createWorkspaceVerificationScorer, TaskCompletionEvaluator } from "../../../../node/brain/evals/taskCompletion";
 import { createBrainStorageFromDriver } from "../../../../node/brain/runtimeStore";
 import { SignalLane } from "../../../../node/brain/signals/signalLane";

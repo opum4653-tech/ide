@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getWorkingMemorySnapshot, isVerificationStale } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
 import { isWithinRoot, resolveActiveCwd, resolveToolPath } from "../../tools/fs/workspace/paths";
 import { runToolchainCommand } from "../../tools/toolchain/build/exec";
 import { registerGuardedTool } from "../../tools/common/toolSafety";

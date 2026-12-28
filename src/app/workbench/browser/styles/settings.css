@@ -1003,6 +1003,65 @@
   overflow: auto;
 }
 
+.settings-cursor-schemes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.settings-cursor-scheme {
+  flex: 0 0 88px;
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  border-radius: var(--wb-radius-lg, 8px);
+  background: var(--wb-card-bg);
+  color: var(--wb-text-medium);
+  font-family: var(--wb-font-sans, inherit);
+  font-size: var(--wb-font-size-2xs, 11px);
+  text-align: center;
+  cursor: pointer;
+  transition: background var(--wb-motion-duration-fast, 120ms) ease, color var(--wb-motion-duration-fast, 120ms) ease;
+}
+
+.settings-cursor-scheme:hover {
+  background: var(--wb-card-hover-bg);
+  color: var(--wb-text-strong);
+  border: none;
+  box-shadow: none;
+}
+
+.settings-cursor-scheme--selected,
+.settings-cursor-scheme--selected:hover {
+  background: color-mix(in srgb, var(--wb-brand) 12%, var(--wb-card-bg));
+  color: var(--wb-text-strong);
+  border: none;
+  box-shadow: none;
+}
+
+.settings-cursor-scheme__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.settings-cursor-scheme__label {
+  max-width: 100%;
+  line-height: 1.25;
+  font-weight: 500;
+  word-break: break-word;
+}
+
 /*---------------------------------------------------------------------------------------------
  *  Responsive settings layout for small workbench windows (down to 680px wide).
  *  Rows wrap, controls shrink, and the navigation column narrows so no content

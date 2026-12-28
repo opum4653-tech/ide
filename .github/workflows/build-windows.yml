@@ -54,9 +54,9 @@ jobs:
             exit $code
           }
 
-      - name: Build native Rust crates (sandbox, cli, N-API indexer)
+      - name: Build native Rust crates (sandbox, N-API indexer)
         run: |
-          cargo build --release --manifest-path native/Cargo.toml -p sandbox -p cli --target x86_64-pc-windows-msvc
+          cargo build --release --manifest-path native/Cargo.toml -p sandbox --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npx --no-install napi build --platform --release --package-json-path native/package.json --manifest-path native/crates/indexer/Cargo.toml --output-dir native --js indexer.js --dts indexer.d.ts --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

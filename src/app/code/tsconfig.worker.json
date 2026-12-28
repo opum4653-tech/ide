@@ -3,7 +3,7 @@
   "files": [
     "electronMain/ws.d.ts",
     "electronMain/properLockfile.d.ts",
-    "electronMain/lsp/modules.d.ts"
+    "../platform/workspace/lsp/node/modules.d.ts"
   ],
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
@@ -11,6 +11,6 @@
   },
   "include": [
     "../../worker.ts",
-    "electronMain/agentSlot/workerEntry.ts"
+    "electronMain/agent/workerEntry.ts"
   ]
 }

@@ -8,11 +8,11 @@ import { homedir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { product } from "@app/product";
 import { validateRpcRequestPayload, type ClientRequest } from "@app/pluginHost";
-import type { DeepSeekConnectionDispatchContext } from "../deepseek/deepseekRuntime";
-import { remoteRequestFromHarnessRequest } from "../harness/harnessRemoteRequest";
-import { describeTypertCatalog } from "../host/presets/typertCatalog";
-import { paginateHistoryEntries as paginateHistory } from "../host/sessions/pagination";
-import { captureMediaParts } from "../session/mediaLibrary";
+import type { DeepSeekConnectionDispatchContext } from "../../../platform/agent/node/process/agentService";
+import { remoteRequestFromHarnessRequest } from "../localServer/serverRemoteRequest";
+import { describeTypertCatalog } from "../../../platform/agent/node/extensions/typertCatalog";
+import { paginateHistoryEntries as paginateHistory } from "../../../platform/agent/node/sessions/pagination";
+import { captureMediaParts } from "../../../platform/agent/node/sessions/mediaLibrary";
 import {
 	addSkill,
 	forkSession,
@@ -24,8 +24,8 @@ import {
 	removeSkill,
 	searchSessions,
 	toggleSkill,
-} from "../host/ninsorAgent/ninsorAgentResources";
-import { agentHost, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
+} from "../../../platform/agent/node/extensions/extensionResources";
+import { agentHost, ensureAgentHostLoaded } from "./agent/agentHostProxy";
 import {
 	dispatchCapabilityCollaboration,
 	dispatchCapabilityCollaborationAdmin,
@@ -360,7 +360,7 @@ export async function dispatchTypedRpc(request: ClientRequest, source: "renderer
 			return { written: true as const };
 		}
 		case "capability.permission": {
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../../../platform/agent/node/permissions/agentPermissionBridge");
 			const action = enumValue(payload.action, "action", ["mode", "rules"] as const);
 			if (action === "mode") return permissionHandlers.readMode();
 			return permissionHandlers.readRules();

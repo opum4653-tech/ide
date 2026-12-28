@@ -23,6 +23,14 @@ interface RequestedAgent {
   task: string;
 }
 
+function splitModel(raw?: string): { provider?: string; model?: string } {
+  const value = raw?.trim();
+  if (!value) return {};
+  const slash = value.indexOf("/");
+  if (slash > 0) return { provider: value.slice(0, slash), model: value.slice(slash + 1) };
+  return { model: value };
+}
+
 function parseRequestedAgents(raw: unknown, presets: readonly SubagentPreset[]): Array<{ preset: SubagentPreset; task: string }> {
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new Error("`agents` must be a non-empty array of { agent, task } objects.");
@@ -110,6 +118,9 @@ export function registerAgentTeamTools(ninsorAgent: ExtensionAPI, baseCwd: strin
         id: `a${index + 1}-${entry.preset.id}`,
         role: entry.preset.role,
         goal: buildSubagentGoal(entry.preset, entry.task),
+        tools: entry.preset.tools,
+        readOnly: entry.preset.readOnly,
+        ...splitModel(entry.preset.model),
       }));
 
       const outcome = await executeBatchTaskDag({

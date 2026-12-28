@@ -277,6 +277,14 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     subTab: "capabilities",
   },
   {
+    id: "agents-computer-use-pointer",
+    title: "Computer Use Mouse Pointer Theme",
+    description: "Choose a Windows-style mouse pointer scheme for desktop automation.",
+    keywords: "mouse pointer cursor icon theme windows computer use arrow crosshair hand",
+    tab: "agents",
+    subTab: "capabilities",
+  },
+  {
     id: "agents-capabilities",
     title: "Skills, MCP Connectors & Commands",
     description: "Inspect loaded skills, connected MCP servers, slash commands, and assistants.",

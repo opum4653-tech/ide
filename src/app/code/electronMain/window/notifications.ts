@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Notification, shell } from "electron";
-import type { AppNotifyChannel } from "../host/ninsorAgent/ninsorAgentResources";
+import type { AppNotifyChannel } from "../../../platform/agent/node/extensions/extensionResources";
 
 export type MainNotificationMessage = {
   title: string;

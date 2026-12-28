@@ -15,7 +15,7 @@ import {
   editorFindMatchHighlight,
   editorSelectionBackground,
   transparent,
-} from "../../../../platform/theme/common/colorRegistry.js";
+} from "../../../../platform/workspace/theme/common/colorRegistry.js";
 import {
   EDITOR_DRAG_AND_DROP_BACKGROUND,
   PANEL_BORDER,

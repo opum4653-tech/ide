@@ -161,6 +161,8 @@ export async function spawnTeammate(input: SpawnTeammateInput): Promise<{ team: 
           memberId: name,
           role: preset.role,
           goal,
+          tools: preset.tools,
+          readOnly: preset.readOnly,
           forkedContext: true,
           ...(modelChoice.provider ? { provider: modelChoice.provider } : {}),
           ...(modelChoice.model ? { model: modelChoice.model } : {}),
@@ -173,10 +175,10 @@ export async function spawnTeammate(input: SpawnTeammateInput): Promise<{ team: 
       if (controller.signal.aborted) {
         await updateTeamMember(team.id, name, { status: "stopped", summary, endedAt: Date.now(), ...(sessionId ? { sessionId } : {}) });
       } else {
-        await updateTeamMember(team.id, name, { status: "done", summary, endedAt: Date.now(), ...(sessionId ? { sessionId } : {}) });
         if (text.trim()) {
           await sendTeamMessage(team.id, name, "lead", summary).catch(() => undefined);
         }
+        await updateTeamMember(team.id, name, { status: "done", summary, endedAt: Date.now(), ...(sessionId ? { sessionId } : {}) });
         await deliverTeamSignal(
           leadSessionId,
           "teamEvent",

@@ -28,7 +28,7 @@ vi.mock("electron", () => ({
 
 import { readWindowState, trackWindowState } from "../windowState";
 import { createZoomController, getZoomController, setScaledTitleBarOverlay } from "../zoom";
-import { readSavedWindowThemeIsDark, saveWindowThemeIsDark } from "../../../../platform/theme/electronMain/themeMainService";
+import { readSavedWindowThemeIsDark, saveWindowThemeIsDark } from "../../../../platform/workspace/theme/electronMain/themeMainService";
 
 describe("official window architecture & state persistence", () => {
   afterEach(() => {

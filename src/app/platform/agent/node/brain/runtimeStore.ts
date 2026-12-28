@@ -19,7 +19,7 @@ import {
   type OpenStorageResult,
   type SqliteDriver,
 } from "@app/storage";
-import { ninsorAgentHome } from "../host/core/hostPaths";
+import { ninsorAgentHome } from "../agent/agentPaths";
 
 export interface BrainStorageBundle {
   readonly driver: SqliteDriver;

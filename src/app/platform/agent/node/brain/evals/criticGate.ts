@@ -8,8 +8,8 @@
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { BrainOpsStore } from "@app/storage";
-import { getWorkingMemorySnapshot, isVerificationStale } from "../../../../../code/electronMain/host/context/sessionTracker";
-import type { BrainModelInvoker } from "../../endpoint/modelAdapter";
+import { getWorkingMemorySnapshot, isVerificationStale } from "../../context/sessionTracker";
+import type { BrainModelInvoker } from "../../providers/modelAdapter";
 
 export const CRITIC_SCORER_ID = "critic-gate";
 export const CRITIC_PASS_THRESHOLD = 0.65;

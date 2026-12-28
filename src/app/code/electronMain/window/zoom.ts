@@ -6,7 +6,7 @@
 import { app, type BrowserWindow, type WebContents } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { getWindowThemeColors } from "../../../platform/theme/electronMain/themeMainService";
+import { getWindowThemeColors } from "../../../platform/workspace/theme/electronMain/themeMainService";
 
 const ZOOM_MIN = -8;
 const ZOOM_MAX = 5;

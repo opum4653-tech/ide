@@ -13,7 +13,12 @@ import {
   saveBrainArtifact,
 } from "@app/contract/ninsorAgentClient";
 import { invoke } from "@app/platform/electronApi";
-import { codeLanguage } from "@app/platform/files/fileKind";
+import {
+  codeLanguage,
+  detectPreviewKind,
+  isTextEditableKind,
+  toPreviewDataUrl,
+} from "@app/platform/files/fileKind";
 
 export type WorkspaceEditorTabKind = "file" | "diff";
 
@@ -159,12 +164,23 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
         content = doc.content;
         resolvedTitle = brainArtifactDisplayTitle(absPath, doc.title);
       } else {
-        const text = await invoke<string>("shellfs:read-text", {
-          path: absPath,
-          cwd: cwd ?? null,
-          maxBytes: 512 * 1024,
-        });
-        content = typeof text === "string" ? text : "";
+        const previewKind = detectPreviewKind(absPath);
+        if (previewKind === "binary") {
+          content = "";
+        } else if (!isTextEditableKind(previewKind)) {
+          const base64 = await invoke<string>("shellfs:read-file-base64", {
+            path: absPath,
+            cwd: cwd ?? null,
+          });
+          content = typeof base64 === "string" ? toPreviewDataUrl(absPath, base64) : "";
+        } else {
+          const text = await invoke<string>("shellfs:read-text", {
+            path: absPath,
+            cwd: cwd ?? null,
+            maxBytes: 512 * 1024,
+          });
+          content = typeof text === "string" ? text : "";
+        }
       }
       set((state) => ({
         tabs: state.tabs.map((t) =>
@@ -349,12 +365,23 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
             const doc = await readBrainArtifact(tab.path);
             nextContent = doc.content;
           } else {
-            const text = await invoke<string>("shellfs:read-text", {
-              path: tab.path,
-              cwd: cwd ?? null,
-              maxBytes: 512 * 1024,
-            });
-            nextContent = typeof text === "string" ? text : "";
+            const previewKind = detectPreviewKind(tab.path);
+            if (previewKind === "binary") {
+              nextContent = "";
+            } else if (!isTextEditableKind(previewKind)) {
+              const base64 = await invoke<string>("shellfs:read-file-base64", {
+                path: tab.path,
+                cwd: cwd ?? null,
+              });
+              nextContent = typeof base64 === "string" ? toPreviewDataUrl(tab.path, base64) : "";
+            } else {
+              const text = await invoke<string>("shellfs:read-text", {
+                path: tab.path,
+                cwd: cwd ?? null,
+                maxBytes: 512 * 1024,
+              });
+              nextContent = typeof text === "string" ? text : "";
+            }
           }
           set((state) => ({
             tabs: state.tabs.map((t) =>
@@ -374,6 +401,9 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
   saveTab: async (id, cwd) => {
     const tab = get().tabs.find((t) => t.id === id);
     if (!tab || tab.kind !== "file") return false;
+    if (!isBrainArtifactPath(tab.path) && !isTextEditableKind(detectPreviewKind(tab.path))) {
+      return false;
+    }
     set((state) => ({
       tabs: state.tabs.map((t) => (t.id === id ? { ...t, saving: true } : t)),
     }));

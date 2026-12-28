@@ -3,10 +3,6 @@
     "version": "0.16.0",
     "description": "Ninsor - Autonomous AI Development Environment built on Electron.",
     "main": "./dist/main/index.js",
-    "bin": {
-        "ninsor": "./scripts/cli/cli",
-        "ninsor-cli": "./scripts/cli/cliMain.ts"
-    },
     "type": "module",
     "private": true,
     "scripts": {
@@ -17,7 +13,7 @@
         "preview": "node ./node_modules/electron/cli.js .",
         "start": "npm run build && node ./node_modules/electron/cli.js .",
         "test": "node ./node_modules/vitest/vitest.mjs run",
-        "eval": "node ./node_modules/vitest/vitest.mjs run src/app/platform/agent/test/node/tools/evalHarness.test.ts",
+        "eval": "node ./node_modules/vitest/vitest.mjs run src/app/platform/agent/test/node/tools/toolEvalSuite.test.ts",
         "managedAgents:check": "node --experimental-strip-types scripts/managedAgentsCheck.ts",
         "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.preload.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.worker.json --noEmit && node ./node_modules/typescript/bin/tsc -p src/app/code/tsconfig.renderer.json --noEmit",
         "lint": "npm run typecheck",
@@ -33,7 +29,7 @@
         "package:win": "node --experimental-strip-types scripts/packageWindows.ts",
         "native:test": "cargo test --workspace --manifest-path native/Cargo.toml",
         "native:build:napi": "napi build --platform --release --package-json-path native/package.json --manifest-path native/crates/indexer/Cargo.toml --output-dir native --js indexer.js --dts indexer.d.ts",
-        "native:build": "cargo build --release --manifest-path native/Cargo.toml -p sandbox -p cli && npm run native:build:napi",
+        "native:build": "cargo build --release --manifest-path native/Cargo.toml -p sandbox && npm run native:build:napi",
         "electron:build": "npm run build && npm run package:win",
         "electron:build:win": "npm run build && npm run package:win",
         "electron:dir:win": "npm run build && node --experimental-strip-types scripts/packageWindows.ts --dir-only"

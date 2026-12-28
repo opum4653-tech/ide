@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ipcMain, type BrowserWindow } from "electron";
-import { auditTrail } from "../audit/auditLog";
+import { auditTrail } from "../diagnostics/auditLog";
 import { confirmDangerousAction } from "./nativeConfirm";
 import { requireApprovedSavePath } from "./savePathApproval";
 import { emitDomainChanged } from "./domainEvents";

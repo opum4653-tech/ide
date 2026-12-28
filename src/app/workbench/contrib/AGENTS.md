@@ -45,8 +45,10 @@ product UI ships without recreating the load-and-compose machinery.
   `src/app/workbench/browser/styles/globals.css`, `tokens.css`, `modals.css`,
   `settings.css`, and `messages.css`. Never hardcode dark-only or light-only
   colors on overlays/cards/buttons (use Day/Dark semantic `--wb-bg-*`,
-  `--wb-card-bg`, `--wb-card-hover-bg`, `--wb-text-*` tokens); keep cards and
-  buttons borderless (`--wb-card-border`, `--wb-button-border`) and use
+  `--wb-card-bg`, `--wb-card-hover-bg`, `--wb-text-*` tokens); cards, tiles, and
+  option boxes MUST NEVER use any borders anywhere (`border: none`,
+  `box-shadow: none` — never simulate card borders via `outline` or `inset box-shadow`);
+  buttons remain borderless (`--wb-button-border`) and internal list dividers use
   `--wb-divider*` hairlines; clear `top: var(--ob-titlebar-height, 32px)` on
   any fullscreen overlay/lightbox so Windows `titleBarOverlay` controls never
   cover buttons; and verify both Day Mode and Dark Mode.

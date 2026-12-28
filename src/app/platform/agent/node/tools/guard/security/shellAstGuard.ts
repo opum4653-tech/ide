@@ -8,7 +8,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { parse as parseShellQuotes } from "shell-quote";
-import { parseWithTreeSitterGrammar } from "../../../../../../code/electronMain/host/context/codebaseIndexer";
+import { parseWithTreeSitterGrammar } from "../../../context/codebaseIndexer";
 import { isWithinRoot } from "../../fs/workspace/paths";
 import { resolveToolPath } from "../../fs/workspace/paths";
 

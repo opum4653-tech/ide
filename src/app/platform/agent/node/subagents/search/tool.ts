@@ -4,8 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getBrainController } from "../../brain";
 import { resolveActiveCwd } from "../../tools/fs/workspace/paths";
 import { registerGuardedTool } from "../../tools/common/toolSafety";
+import { buildSubagentFirewallDigest } from "../common/contextFirewall";
 import { runSearchSubagentQuery } from "./query";
 
 /**
@@ -30,7 +32,7 @@ export function registerSearchSubagent(ninsorAgent: ExtensionAPI, baseCwd: strin
       },
       required: ["query"],
     },
-    execute: async (_id, params, _signal, _onUpdate, ctx) => {
+    execute: async (toolCallId, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const query = String(params.query ?? "").trim();
       if (!query) throw new Error("'query' is required.");
@@ -38,16 +40,39 @@ export function registerSearchSubagent(ninsorAgent: ExtensionAPI, baseCwd: strin
       const maxHits = Math.max(1, Math.min(60, Number(params.maxHits ?? 25)));
       const paths = Array.isArray(params.paths) ? params.paths.map((p) => String(p)) : undefined;
       const queries = Array.isArray(params.queries) ? params.queries.map((q) => String(q)) : undefined;
-      const res = await runSearchSubagentQuery(activeCwd, query, pattern, maxHits, paths, queries);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `<searchResults query="${query}">\n${JSON.stringify(res, null, 2)}\n</searchResults>`,
-          },
-        ],
-        details: { ok: true, ...res },
-      };
+      const sessionId = (ctx as { sessionManager?: { getSessionId?: () => string }; sessionId?: string } | undefined)?.sessionManager?.getSessionId?.()
+        ?? (ctx as { sessionId?: string } | undefined)?.sessionId
+        ?? "default";
+      const controller = getBrainController();
+      const ledgerId = `search:${sessionId}:${toolCallId}:${Date.now().toString(36)}`;
+      controller?.delegationLedger.start({ id: ledgerId, sessionId, role: "explorer", goal: query });
+      try {
+        const res = await runSearchSubagentQuery(activeCwd, query, pattern, maxHits, paths, queries);
+        controller?.delegationLedger.finish(ledgerId, { status: "completed" });
+        const digest = buildSubagentFirewallDigest({
+          taskId: ledgerId,
+          sessionId,
+          role: "explorer",
+          status: "completed",
+          outcome: `Search matched ${res.files.length} file(s) and ${res.matches.length} snippet(s) for '${query}'.`,
+          filesTouched: res.files,
+        });
+        return {
+          content: [
+            {
+              type: "text",
+              text: `<searchResults query="${query}">\n${JSON.stringify(res, null, 2)}\n</searchResults>`,
+            },
+          ],
+          details: { ok: true, firewallDigest: digest, ...res },
+        };
+      } catch (err) {
+        controller?.delegationLedger.finish(ledgerId, {
+          status: "failed",
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
     },
   });
 }

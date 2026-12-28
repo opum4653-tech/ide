@@ -11,9 +11,9 @@ import {
   getAgentRuntimeConfig,
   resetAgentRuntimeConfigCacheForTest,
   updateAgentRuntimeConfig,
-} from "../../../node/host/core/agentRuntimeConfig";
-import { evaluateRuntimeToolPolicy, isFetchUrlAllowed } from "../../../node/host/core/agentRuntimePolicy";
-import { resetExecutionScopeCacheForTest } from "../../../../../code/electronMain/host/core/executionScope";
+} from "../../../node/agent/agentRuntimeConfig";
+import { evaluateRuntimeToolPolicy, isFetchUrlAllowed } from "../../../node/agent/agentRuntimePolicy";
+import { resetExecutionScopeCacheForTest } from "../../../node/tools/executionScope";
 
 describe("agentRuntimeConfig & agentRuntimePolicy", () => {
   let prevAgentDir: string | undefined;

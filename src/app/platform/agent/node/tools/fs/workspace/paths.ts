@@ -6,7 +6,7 @@
 import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import ignore, { type Ignore } from "ignore";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 import { getAgentScratchRoot } from "./scratchWorkspace";
 
 const SENSITIVE_SHIELD_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_ed25519"];

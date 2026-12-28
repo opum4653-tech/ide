@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash } from "node:crypto";
-import { getWorkingMemorySnapshot, hydrateWorkingMemoryFromDurable } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot, hydrateWorkingMemoryFromDurable } from "../../context/sessionTracker";
 import type { BrainProcessor, ProcessInputStepArgs, ProcessOutputResultArgs } from "../processors/processorTypes";
 import { markCompactionCompleted } from "./compactionWatchdog";
 import { type KnowledgeService, normalizeWorkspaceScope } from "./knowledgeService";

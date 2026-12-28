@@ -10,7 +10,7 @@ import { Disposable, DisposableMap } from "../../../../base/common/lifecycle.js"
 import type {
   IShellLaunchConfig,
   ITerminalProfile,
-} from "../../../../platform/terminal/common/terminal.js";
+} from "../../../../platform/workspace/terminal/common/terminal.js";
 import { detectLocalTerminalProfiles } from "../electronBrowser/localPty.ts";
 import { TerminalGroup } from "./terminalGroup.js";
 import { TerminalInstance } from "./terminalInstance.js";

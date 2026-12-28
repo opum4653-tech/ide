@@ -241,3 +241,113 @@ export function parseDeepSeekCordisInvokeRequest(
     ...(parameters === undefined ? {} : { parameters }),
   };
 }
+
+export type AppThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+
+const THINKING_LEVELS: readonly AppThinkingLevel[] = [
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+];
+
+export function thinkingLevel(value: unknown, label = "thinking level"): AppThinkingLevel {
+  if (typeof value !== "string" || !THINKING_LEVELS.includes(value as AppThinkingLevel)) {
+    throw new Error(`${label} must be one of: ${THINKING_LEVELS.join(", ")}`);
+  }
+  return value as AppThinkingLevel;
+}
+
+export function optionalThinkingLevel(
+  value: unknown,
+  label = "thinking level",
+): AppThinkingLevel | undefined {
+  if (value === undefined || value === null) return undefined;
+  return thinkingLevel(value, label);
+}
+
+const RECOVERABLE_ERROR_CODES = new Set([
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ERR_STREAM_DESTROYED",
+  "ERR_IPC_CHANNEL_CLOSED",
+  "SQLITE_BUSY",
+  "ENOENT",
+  "EACCES",
+  "EPERM",
+  "ABORT_ERR",
+]);
+
+export function isRecoverableMainError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; name?: unknown; message?: unknown };
+  if (typeof record.code === "string" && RECOVERABLE_ERROR_CODES.has(record.code)) return true;
+  if (record.name === "AbortError") return true;
+  const msg = typeof record.message === "string" ? record.message : "";
+  return /ECONNRESET|EPIPE|ERR_STREAM_DESTROYED|aborted|socket hang up|SQLITE_BUSY/i.test(msg);
+}
+
+const BLOCKED_URL_SCHEMES = new Set([
+  "file:",
+  "javascript:",
+  "data:",
+  "vbscript:",
+  "electron:",
+  "chrome:",
+  "chrome-extension:",
+  "chrome-search:",
+  "devtools:",
+  "view-source:",
+  "filesystem:",
+]);
+
+export function validateNavigationUrl(
+  rawInput: string,
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = String(rawInput ?? "").trim();
+  if (!trimmed || trimmed === "about:blank") {
+    return { ok: true, url: "about:blank" };
+  }
+
+  let candidate = trimmed;
+  if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(\/.*|\?.*|#.*)?$/i.test(trimmed)) {
+    candidate = `http://${trimmed}`;
+  } else {
+    const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$/.exec(trimmed);
+    if (schemeMatch) {
+      const scheme = `${schemeMatch[1].toLowerCase()}:`;
+      if (BLOCKED_URL_SCHEMES.has(scheme)) {
+        if (scheme === "file:" || scheme === "chrome-extension:" || scheme === "chrome:") {
+          return {
+            ok: false,
+            error: `Blocked unsafe URL scheme: ${scheme}. Only http:// and https:// pages can be opened in the official browser.`,
+          };
+        }
+        return { ok: false, error: `Blocked unsafe URL scheme: ${scheme}` };
+      }
+      if (scheme !== "http:" && scheme !== "https:") {
+        return { ok: false, error: `Unsupported protocol: ${scheme}. Only http:// and https:// are permitted.` };
+      }
+    } else if (!/\s/.test(trimmed) && /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(trimmed)) {
+      candidate = `https://${trimmed}`;
+    } else {
+      candidate = `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+    }
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { ok: false, error: `Disallowed protocol: ${parsed.protocol}` };
+    }
+    return { ok: true, url: parsed.toString() };
+  } catch {
+    return { ok: false, error: `Invalid URL: ${trimmed}` };
+  }
+}

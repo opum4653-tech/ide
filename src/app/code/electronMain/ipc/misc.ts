@@ -6,18 +6,18 @@
 import { app, clipboard, dialog, shell, type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
 import { setScaledTitleBarOverlay } from "../window/zoom";
-import { saveWindowThemeIsDark } from "../../../platform/theme/electronMain/themeMainService";
+import { saveWindowThemeIsDark } from "../../../platform/workspace/theme/electronMain/themeMainService";
 import { Color } from "../../../base/common/color";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as fs from "node:fs/promises";
 import { approveOpenPaths, approveSavePath, isApprovedOpenPath, requireApprovedSavePath } from "./savePathApproval";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
-import { slotManager } from "../agentSlot/slotManager";
-import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../host/ninsorAgent/ninsorAgentResources";
-import type { AppSubagentsConfig } from "../host/ninsorAgent/ninsorAgentResources";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent/agentHostProxy";
+import { slotManager } from "../agent/slotManager";
+import { readKnowledgeSources, readNotifyChannels, readPolicyConfig, readStorageSources, readSubagentsConfig, writeKnowledgeSources, writeNotifyChannels, writePolicyConfig, writeSubagentsConfig } from "../../../platform/agent/node/extensions/extensionResources";
+import type { AppSubagentsConfig } from "../../../platform/agent/node/extensions/extensionResources";
 import { dispatchMainNotifications } from "../window/notifications";
-import { defaultAgentWorkspaceDir, ninsorAgentHome } from "../../../platform/agent/node/host/core/hostPaths";
-import { casdoorAuth } from "../casdoor/casdoorAuth";
+import { defaultAgentWorkspaceDir, ninsorAgentHome } from "../../../platform/agent/node/agent/agentPaths";
+import { casdoorAuth } from "../authentication/casdoorAuth";
 import {
 	absolutePath,
 	assertPolicyModelAllowed,
@@ -132,6 +132,12 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			} else if (/^#[0-9a-f]{6}/i.test(color)) {
 				saveWindowThemeIsDark(Color.fromHex(color.slice(0, 7)).isDarker());
 			}
+			void import("../window/computerUse")
+				.then((m) => {
+					m.syncFloatingCompanionTheme();
+					m.syncCursorOverlayTheme();
+				})
+				.catch(() => undefined);
 			return setScaledTitleBarOverlay(win, color, symbolColor);
 		});
 		wrapIpcHandler("debug:toggle-devtools", async () => {
@@ -499,28 +505,28 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("permission:list", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../../../platform/agent/node/permissions/agentPermissionBridge");
 			return permissionHandlers.readRules();
 		});
 		wrapIpcHandler("permission:save", async (_e, rules: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../../../platform/agent/node/permissions/agentPermissionBridge");
 			return permissionHandlers.writeRules(permissionRules(rules) as never);
 		});
 		wrapIpcHandler("permission:mode-get", async () => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../../../platform/agent/node/permissions/agentPermissionBridge");
 			return fromNinsorPermissionMode(await permissionHandlers.readMode());
 		});
 		wrapIpcHandler("permission:mode-set", async (_e, mode: unknown) => {
 			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
-			const { agentPermissionBridge: permissionHandlers } = await import("../host/bridges/agentPermissionBridge");
+			const { agentPermissionBridge: permissionHandlers } = await import("../../../platform/agent/node/permissions/agentPermissionBridge");
 			return permissionHandlers.writeMode(toNinsorPermissionMode(publicPermissionMode(mode)));
 		});
 		wrapIpcHandler("settings:export-bundle", async () => {
-			const { readAgentDefaults } = await import("../host/ninsorAgent/ninsorAgentResources");
-			const { getAgentRuntimeConfig } = await import("../../../platform/agent/node/host/core/agentRuntimeConfig");
-			const { readProviderMetaMap } = await import("../host/providers");
+			const { readAgentDefaults } = await import("../../../platform/agent/node/extensions/extensionResources");
+			const { getAgentRuntimeConfig } = await import("../../../platform/agent/node/agent/agentRuntimeConfig");
+			const { readProviderMetaMap } = await import("../../../platform/agent/node/providers");
 			const [defaults, runtimeConfig, providerMeta] = await Promise.all([
 				readAgentDefaults(),
 				Promise.resolve(getAgentRuntimeConfig()),
@@ -536,11 +542,11 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("settings:import-bundle", async (_e, args: unknown) => {
 			const input = recordValue(args, "settings import payload");
-			const { writeAgentDefaults } = await import("../host/ninsorAgent/ninsorAgentResources");
-			const { updateAgentRuntimeConfig } = await import("../../../platform/agent/node/host/core/agentRuntimeConfig");
-			const { emitRendererEvent } = await import("../host/ipc/agentHostProxy");
+			const { writeAgentDefaults } = await import("../../../platform/agent/node/extensions/extensionResources");
+			const { updateAgentRuntimeConfig } = await import("../../../platform/agent/node/agent/agentRuntimeConfig");
+			const { emitRendererEvent } = await import("./agent/agentHostProxy");
 			const providerMeta = Object.prototype.hasOwnProperty.call(input, "providerMeta")
-				? (await import("../host/providers")).parseProviderMetaMap(input.providerMeta)
+				? (await import("../../../platform/agent/node/providers")).parseProviderMetaMap(input.providerMeta)
 				: undefined;
 			if (input.defaults && typeof input.defaults === "object") {
 				const savedDefaults = await writeAgentDefaults(input.defaults as Record<string, unknown>);
@@ -551,9 +557,42 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 				emitRendererEvent("app://agent-runtime-config-changed", savedRuntime);
 			}
 			if (providerMeta) {
-				const { restoreProviderMetaMap } = await import("../host/providers");
+				const { restoreProviderMetaMap } = await import("../../../platform/agent/node/providers");
 				await restoreProviderMetaMap(providerMeta);
 			}
 			return { imported: true };
+		});
+		wrapIpcHandler("computerUse:companion-state", async () => {
+			const { getCompanionState } = await import("../window/computerUse");
+			return getCompanionState();
+		});
+		wrapIpcHandler("computerUse:cursor-state", async () => {
+			const { getCursorOverlayState } = await import("../window/computerUse");
+			return getCursorOverlayState();
+		});
+		wrapIpcHandler("computerUse:companion-move", async (_e, args: unknown) => {
+			const input = recordValue(args, "companion move payload");
+			const { moveCompanionWindow } = await import("../window/computerUse");
+			const deltaX = typeof input.deltaX === "number" && Number.isFinite(input.deltaX) ? input.deltaX : 0;
+			const deltaY = typeof input.deltaY === "number" && Number.isFinite(input.deltaY) ? input.deltaY : 0;
+			moveCompanionWindow(deltaX, deltaY);
+			return { ok: true };
+		});
+		wrapIpcHandler("computerUse:companion-resize", async (_e, args: unknown) => {
+			const input = recordValue(args, "companion resize payload");
+			const { resizeCompanionWindow } = await import("../window/computerUse");
+			const delta = typeof input.delta === "number" && Number.isFinite(input.delta) ? input.delta : 0;
+			resizeCompanionWindow(delta);
+			return { ok: true };
+		});
+		wrapIpcHandler("computerUse:companion-stop", async () => {
+			const { triggerCompanionStop } = await import("../window/computerUse");
+			triggerCompanionStop();
+			return { ok: true };
+		});
+		wrapIpcHandler("computerUse:companion-dismiss", async () => {
+			const { dismissFloatingCompanion } = await import("../window/computerUse");
+			dismissFloatingCompanion();
+			return { ok: true };
 		});
 }

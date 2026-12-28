@@ -6,17 +6,17 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { extname, relative, resolve } from "node:path";
-import { getAgentRuntimeConfig } from "../../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 import { disposePostEditDiagWorkers, runPostEditDiagWorker } from "./diagWorker";
-import { recordFileEdit, recordFileExplored, recordVerification } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { recordFileEdit, recordFileExplored, recordVerification } from "../../../context/sessionTracker";
 import { getAgentScratchRoot } from "../../fs/workspace/scratchWorkspace";
 import { isWithinRoot } from "../../fs/workspace/paths";
 import {
   acquireProjectFileLocks,
   releaseProjectFileLocks,
   recordPeerFileEdit,
-} from "../../../../../../code/electronMain/host/context/projectBlackboard";
-import { detectModelFamily } from "../../../../../../code/electronMain/host/context/modelPrompts";
+} from "../../../context/projectBlackboard";
+import { detectModelFamily } from "../../../context/modelPrompts";
 import { recordEditToolOutcome } from "../../fs/write/multiEditTool";
 import {
   classifyVerificationEvidence,
@@ -73,6 +73,57 @@ const pendingDiagBySession = new Map<
   string,
   { files: Set<string>; timer: ReturnType<typeof setTimeout>; waiters: Array<(lines: string[]) => void> }
 >();
+
+/** Tracks prior diagnostics per `(sessionId, absFile)` for Copilot-style `diagnosticDelta` diffing. */
+const diagBaselineBySession = new Map<string, Map<string, Set<string>>>();
+
+export interface DiagnosticDeltaSummary {
+  introduced: string[];
+  persisted: string[];
+  resolvedCount: number;
+}
+
+export function computeSessionDiagnosticDelta(
+  sessionId: string,
+  targets: readonly string[],
+  currentLines: readonly string[],
+): DiagnosticDeltaSummary {
+  let byFile = diagBaselineBySession.get(sessionId);
+  if (!byFile) {
+    byFile = new Map<string, Set<string>>();
+    diagBaselineBySession.set(sessionId, byFile);
+  }
+
+  const prevCombined = new Set<string>();
+  const targetPrefixes = targets.map((t) => `${resolve(t)}:`);
+  for (const [fileKey, lines] of byFile.entries()) {
+    if (targets.some((t) => resolve(t) === fileKey)) {
+      for (const l of lines) prevCombined.add(l);
+    }
+  }
+
+  const nextByFile = new Map<string, Set<string>>();
+  for (const t of targets) {
+    nextByFile.set(resolve(t), new Set<string>());
+  }
+  for (const line of currentLines) {
+    const matchedIdx = targetPrefixes.findIndex((prefix) => line.startsWith(prefix));
+    const bucketKey = matchedIdx >= 0 ? resolve(targets[matchedIdx]!) : resolve(targets[0] ?? "unknown");
+    (nextByFile.get(bucketKey) ?? new Set<string>()).add(line);
+  }
+  for (const [fileKey, set] of nextByFile.entries()) {
+    byFile.set(fileKey, set);
+  }
+
+  const currentSet = new Set(currentLines);
+  const introduced = currentLines.filter((l) => !prevCombined.has(l));
+  const persisted = currentLines.filter((l) => prevCombined.has(l));
+  let resolvedCount = 0;
+  for (const prev of prevCombined) {
+    if (!currentSet.has(prev)) resolvedCount += 1;
+  }
+  return { introduced, persisted, resolvedCount };
+}
 
 function coalescedSessionDiagnostics(
   baseCwd: string,
@@ -159,6 +210,7 @@ export function registerPostEditVerify(
     const activeCwd = (ctx as { cwd?: string } | undefined)?.cwd || baseCwd;
     const sessionId = sessionIdFromCtx(ctx);
     releaseProjectFileLocks(activeCwd, sessionId);
+    diagBaselineBySession.delete(sessionId);
     const pending = pendingDiagBySession.get(sessionId);
     if (pending) {
       clearTimeout(pending.timer);
@@ -228,13 +280,23 @@ export function registerPostEditVerify(
     const verifyCfg = getAgentRuntimeConfig();
     if (!verifyCfg.postEditDiagnostics && !verifyCfg.autoVerifyTypes) return undefined;
     const diagLines = await coalescedSessionDiagnostics(activeCwd, sessionId, tsTargets);
+    const delta = computeSessionDiagnosticDelta(sessionId, tsTargets, diagLines);
 
-    if (diagLines.length === 0) return undefined;
+    if (diagLines.length === 0 && delta.resolvedCount === 0) return undefined;
+    if (diagLines.length === 0 && delta.resolvedCount > 0) {
+      const content = Array.isArray(event.content) ? [...event.content] : [];
+      content.push({
+        type: "text" as const,
+        text: `\n<postEditDiagnostics introduced="0" resolved="${delta.resolvedCount}">All tracked diagnostics on edited file(s) resolved.</postEditDiagnostics>`,
+      });
+      return { content };
+    }
     const hints: string[] = [];
     if (verifyCfg.autoVerifyTests) hints.push("Run targeted unit tests for the modified module before finishing.");
     if (verifyCfg.autoVerifyLint) hints.push("Run ESLint check on modified files before finishing.");
     const extraHint = hints.length > 0 ? `\n${hints.join("\n")}` : "";
-    const warningBlock = `\n<postEditDiagnostics count="${diagLines.length}">\n${diagLines.join("\n")}\nFix these diagnostics before concluding.${extraHint}\n</postEditDiagnostics>`;
+    const reportedLines = delta.introduced.length > 0 ? delta.introduced : diagLines;
+    const warningBlock = `\n<postEditDiagnostics introduced="${delta.introduced.length}" total="${diagLines.length}" resolved="${delta.resolvedCount}">\n${reportedLines.join("\n")}\nFix these diagnostics before concluding.${extraHint}\n</postEditDiagnostics>`;
     const content = Array.isArray(event.content) ? [...event.content] : [];
     content.push({ type: "text" as const, text: warningBlock });
     return { content };

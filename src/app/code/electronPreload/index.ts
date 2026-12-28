@@ -105,7 +105,7 @@ const allowedInvokeChannels = new Set([
    
   "folder-trust:grant", "folder-trust:is-trusted", "folder-trust:list", "folder-trust:revoke", "folder_trust_respond",
   "notify:dispatch", "policy:get", "policy:save",
-  "app:auto-update-state", "app:check-updates", "app:install-updates", "storage-sources:list", "storage-sources:save", "task_kill", "tasks:add", "tasks:clear-completed", "tasks:delete", "tasks:list", "tasks:update",
+  "app:auto-update-state", "app:check-updates", "app:download-update", "app:install-updates", "app:update-config-get", "app:update-config-set", "storage-sources:list", "storage-sources:save", "task_kill", "tasks:add", "tasks:clear-completed", "tasks:delete", "tasks:list", "tasks:update",
   "memory:add", "memory:delete", "memory:list", "memory:update",
    
   "storage:backup-create", "storage:backup-restore",
@@ -139,6 +139,7 @@ const allowedInvokeChannels = new Set([
   "export_text_file", "list_dir", "open_url", "shell:open-external", "shellfs:browse-directory", "shellfs:export-text", "shellfs:import-file", "shellfs:list-dir",
   "shellfs:mkdir", "shellfs:open-path", "shellfs:open-url", "shellfs:read-file-base64", "shellfs:read-text", "shellfs:remove", "shellfs:reveal", "shellfs:stat",
   "shellfs:write-text",
+  "computerUse:companion-state", "computerUse:cursor-state", "computerUse:companion-move", "computerUse:companion-resize", "computerUse:companion-stop", "computerUse:companion-dismiss",
    
   "app:quit", "clipboard:read-text", "clipboard:write-text", "debug:force-reload", "debug:info", "debug:reload", "debug:toggle-devtools", "dialog:open", "dialog:save", "internal_reload", "voice:start", "voice:stop", "voice:live-start", "voice:live-audio", "voice:live-stop", "window:close", "window:edit", "window:is-maximized", "window:minimize", "window:toggle-maximize", "window:set-titlebar-overlay",
    
@@ -162,7 +163,7 @@ const channelAliases = CHANNEL_ALIASES;
 const allowedEventChannels = new Set([
   ...AGENT_BRIDGE_EVENT_CHANNELS,
   "app:auto-update-available",
-  "terminal:output", "terminal:exit", "app:auto-update-progress", "app:auto-update-downloaded", "app:auto-update-state",
+  "terminal:output", "terminal:exit", "app:auto-update-progress", "app:auto-update-downloaded", "app:auto-update-state", "app:update-config-changed",
   "connector://cli-auth-url",
   "connector://cli-auth-log",
   "connector://cli-auth-done",
@@ -218,6 +219,8 @@ const allowedEventChannels = new Set([
   "browser://confirm-request",
   "browser://context-action",
   "browser://element-inspected",
+  "computerUse:companion-event",
+  "computerUse:cursor-event",
   "diagnostics://incident",
   "electron-bridge-status",
 ]);

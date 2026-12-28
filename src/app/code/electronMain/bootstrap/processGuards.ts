@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createMainLogger } from "@app/loggingMain";
-import { writeTerminalDiagnostic } from "../runtime/stallWatchdog";
+import { writeTerminalDiagnostic } from "../diagnostics/stallWatchdog";
 import { writeIncidentReport } from "../diagnostics/incidentWriter";
-import { recordMainCrash } from "../runtime/crashpad";
+import { recordMainCrash } from "../diagnostics/crashpad";
 import { isRecoverableMainError } from "./recoverableError";
 
 export interface ProcessGuardsOptions {

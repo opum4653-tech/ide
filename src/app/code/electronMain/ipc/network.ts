@@ -5,8 +5,8 @@
 
 import { lookup } from "node:dns/promises";
 import { wrapIpcHandler } from "./wrap";
-import { BUILTIN_PROVIDER_METAS, readModelsConfig, readProviderMetaMap } from "../host/providers";
-import { getAgentRuntimeConfig } from "../../../platform/agent/node/host/core/agentRuntimeConfig";
+import { BUILTIN_PROVIDER_METAS, readModelsConfig, readProviderMetaMap } from "../../../platform/agent/node/providers";
+import { getAgentRuntimeConfig } from "../../../platform/agent/node/agent/agentRuntimeConfig";
 
 export interface RequiredDomainEntry {
   domain: string;

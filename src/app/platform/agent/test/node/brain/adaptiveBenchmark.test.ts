@@ -16,8 +16,8 @@ import {
   recordDiscovery,
   recordFileExplored,
   resetWorkingMemory,
-} from "../../../../../code/electronMain/host/context/sessionTracker";
-import { buildAgentBrainSections } from "../../../../../code/electronMain/host/context/modelPrompts";
+} from "../../../node/context/sessionTracker";
+import { buildAgentBrainSections } from "../../../node/context/modelPrompts";
 import { executeReadBatch } from "../../../node/tools/fs/read/readBatch";
 import { detectPureReadOnlyShellAntiPattern } from "../../../node/tools/guard/security/shellAstGuard";
 import { createObservationalMemoryProcessor } from "../../../node/brain/memory/memoryProcessor";

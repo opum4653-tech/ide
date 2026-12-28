@@ -6,7 +6,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
-import { readPolicyConfig } from "../host/ninsorAgent/ninsorAgentResources";
+import { readPolicyConfig } from "../../../platform/agent/node/extensions/extensionResources";
 import {
 	WorkspaceInvalidPathError,
 	WorkspaceMoveInvalidError,
@@ -14,7 +14,7 @@ import {
 	WorkspaceOrderInvalidError,
 	WorkspaceTitleInvalidError,
 	WorkspaceUnknownSessionError,
-} from "../deepseek/deepseekRuntime";
+} from "../../../platform/agent/node/process/agentService";
 
 export type RecordValue = Record<string, unknown>;
 export type PublicPermissionMode = (typeof permissionModes)[number];
@@ -488,13 +488,5 @@ export function optionalPromptContent(
 	return promptContent(value, label);
 }
 
-export type AppThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
-
-export function thinkingLevel(value: unknown, label = "thinking level"): AppThinkingLevel {
-	return enumValue(value, label, ["off", "minimal", "low", "medium", "high", "xhigh"] as const);
-}
-
-export function optionalThinkingLevel(value: unknown, label = "thinking level"): AppThinkingLevel | undefined {
-	if (value === undefined || value === null) return undefined;
-	return thinkingLevel(value, label);
-}
+export type { AppThinkingLevel } from "../../../platform/agent/common/validation";
+export { thinkingLevel, optionalThinkingLevel } from "../../../platform/agent/common/validation";

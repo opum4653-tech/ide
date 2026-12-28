@@ -50,19 +50,24 @@ const TIER_BY_PACKAGE = {
 
 const uiDir = join(repoRoot, "src/app/workbench/contrib");
 if (existsSync(uiDir)) {
+  const registerUiDir = (relDir) => {
+    const leaf = relDir.includes("/") ? relDir.slice(relDir.lastIndexOf("/") + 1) : relDir;
+    const kebab = leaf.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+    TIER_BY_PACKAGE["@app/" + leaf] = 3;
+    TIER_BY_PACKAGE["@app/" + kebab] = 3;
+  };
   for (const ent of readdirSync(uiDir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
-    const kebab = ent.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-    TIER_BY_PACKAGE["@app/" + kebab] = 3;
-    const pkgPath = join(uiDir, ent.name, "package.json");
-    if (!existsSync(pkgPath)) continue;
-    try {
-      const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-      if (typeof pkg.name === "string" && pkg.name.length > 0) {
-        TIER_BY_PACKAGE[pkg.name] = 3;
+    registerUiDir(ent.name);
+    for (const sub of readdirSync(join(uiDir, ent.name), { withFileTypes: true })) {
+      if (!sub.isDirectory() || sub.name === "src") continue;
+      if (existsSync(join(uiDir, ent.name, sub.name, "src")) || existsSync(join(uiDir, ent.name, sub.name, "tsconfig.json"))) {
+        registerUiDir(`${ent.name}/${sub.name}`);
       }
-    } catch {}
+    }
   }
+  TIER_BY_PACKAGE["@app/settingsModels"] = 3;
+  TIER_BY_PACKAGE["@app/filesTree"] = 3;
 }
 
 function targetTier(specifier) {
@@ -102,38 +107,39 @@ function fileToPackage(rawFile) {
   if (file.includes("/src/app/platform/extensions/common/pluginSdk/")) return "@app/pluginSdk";
   if (file.includes("/src/app/platform/extensions/common/pluginHost/") || file.includes("/src/app/platform/extensions/node/pluginHost/")) return "@app/pluginHost";
   if (file.includes("/src/app/platform/extensions/common/bundle/")) return "@app/bundleBase";
-  if (file.includes("/src/app/platform/rendererHost/")) return "@app/rendererHost";
+  if (file.includes("/src/app/platform/environment/browser/rendererHost/")) return "@app/rendererHost";
   if (file.includes("/src/app/platform/storage/")) return "@app/storage";
-  if (file.includes("/src/app/platform/log/common/")) return "@app/loggingShared";
-  if (file.includes("/src/app/platform/log/browser/")) return "@app/loggingRenderer";
-  if (file.includes("/src/app/platform/log/node/")) return "@app/loggingMain";
-  if (file.includes("/src/app/platform/types/")) return "@app/sharedTypes";
+  if (file.includes("/src/app/platform/environment/log/common/")) return "@app/loggingShared";
+  if (file.includes("/src/app/platform/environment/log/browser/")) return "@app/loggingRenderer";
+  if (file.includes("/src/app/platform/environment/log/node/")) return "@app/loggingMain";
+  if (file.includes("/src/app/platform/environment/common/types/")) return "@app/sharedTypes";
   if (file.includes("/src/app/platform/authentication/common/permission")) return "@app/authPermission";
   if (file.includes("/src/app/platform/authentication/node/authorization")) return "@app/capabilityAuthorization";
   if (file.includes("/src/app/platform/authentication/")) return "@app/authCasdoor";
+  if (file.includes("/src/app/platform/files/node/workspaceTrust")) return "@app/capabilityFolderTrust";
   if (file.includes("/src/app/platform/files/")) return "@app/filesKb";
-  if (file.includes("/src/app/platform/workspaceTrust/")) return "@app/capabilityFolderTrust";
-  if (file.includes("/src/app/platform/mcp/")) return "@app/capabilityMcpClient";
-  if (file.includes("/src/app/platform/calendar/")) return "@app/capabilityCalendar";
-  if (file.includes("/src/app/platform/email/")) return "@app/capabilityEmail";
-  if (file.includes("/src/app/platform/sessions/")) return "@app/coreSession";
-  if (file.includes("/src/app/platform/collaboration/common/protocol.ts")) return "@app/collaborationProtocol";
-  if (file.includes("/src/app/platform/collaboration/common/inbox.ts")) return "@app/collaborationInbox";
-  if (file.includes("/src/app/platform/collaboration/common/policy.ts")) return "@app/collaborationPolicy";
-  if (file.includes("/src/app/platform/collaboration/common/room.ts")) return "@app/collaborationRoom";
-  if (file.includes("/src/app/platform/collaboration/common/task.ts")) return "@app/collaborationTask";
-  if (file.includes("/src/app/platform/collaboration/common/evidence/")) return "@app/collaborationEvidence";
-  if (file.includes("/src/app/platform/collaboration/common/coordinator/")) return "@app/collaborationCoordinator";
-  if (file.includes("/src/app/platform/collaboration/node/network/")) return "@app/collaborationNetwork";
+  if (file.includes("/src/app/platform/extensions/node/mcp/")) return "@app/capabilityMcpClient";
+  if (file.includes("/src/app/platform/integrations/calendar/")) return "@app/capabilityCalendar";
+  if (file.includes("/src/app/platform/integrations/email/")) return "@app/capabilityEmail";
+  if (file.includes("/src/app/platform/environment/common/sessions/")) return "@app/coreSession";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/protocol.ts")) return "@app/collaborationProtocol";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/inbox.ts")) return "@app/collaborationInbox";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/policy.ts")) return "@app/collaborationPolicy";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/room.ts")) return "@app/collaborationRoom";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/task.ts")) return "@app/collaborationTask";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/evidence/")) return "@app/collaborationEvidence";
+  if (file.includes("/src/app/platform/integrations/collaboration/common/coordinator/")) return "@app/collaborationCoordinator";
+  if (file.includes("/src/app/platform/integrations/collaboration/node/network/")) return "@app/collaborationNetwork";
+  const uiNestedMatch = file.match(/\/src\/app\/workbench\/contrib\/([^/]+)\/([^/]+)\/src\//);
+  if (uiNestedMatch) {
+    const key = `${uiNestedMatch[1]}/${uiNestedMatch[2]}`;
+    if (key === "settings/models") return "@app/settingsModels";
+    if (key === "files/tree") return "@app/filesTree";
+    return `@app/${uiNestedMatch[2]}`;
+  }
   const uiMatch = file.match(/\/src\/app\/workbench\/contrib\/([^/]+)\/src\//);
   if (uiMatch) {
-    const pkgPath = join(uiDir, uiMatch[1], "package.json");
-    if (existsSync(pkgPath)) {
-      try {
-        const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-        if (typeof pkg.name === "string") return pkg.name;
-      } catch {}
-    }
+    return `@app/${uiMatch[1]}`;
   }
   const m = file.match(/packages\/[^/]+\/([^/]+)\/src\//);
   if (m) {
@@ -152,13 +158,14 @@ const ALLOWED = {
   3: new Set([0, 2, 3]),   
 };
 
-function isTypeOnlyLine(line) {
-  if (/\bimport\s+type\s+/.test(line)) return true;
-  if (/^\s*export\s+type\s+/.test(line)) return true;
-   
-  if (/\{\s*type\s+\w+/.test(line)) return true;
-  if (/,\s*type\s+\w+\s*\}/.test(line)) return true;
-   
+function isTypeOnlyStatement(lines, lineIdx) {
+  let start = lineIdx;
+  while (start > 0 && !/^\s*(?:import|export)\b/.test(lines[start])) {
+    start--;
+  }
+  const stmt = lines.slice(start, lineIdx + 1).join(" ");
+  if (/\b(?:import|export)\s+type\s+/.test(stmt)) return true;
+  if (/\{\s*type\s+\w+/.test(stmt) && !/\{\s*(?!type\b)\w+/.test(stmt)) return true;
   return false;
 }
 
@@ -171,7 +178,8 @@ for (const file of walkSrc(repoRoot)) {
   const text = readFileSync(file, "utf8");
 
   if (normFile.includes("/src/app/workbench/") && !/\.test\.tsx?$/.test(normFile)) {
-    text.split("\n").forEach((line, i) => {
+    const wbLines = text.split("\n");
+    wbLines.forEach((line, i) => {
       const importMatch = line.match(/(?:from|import)\s+['"]([^'"]+)['"]/);
       if (!importMatch) return;
       const spec = importMatch[1];
@@ -182,7 +190,7 @@ for (const file of walkSrc(repoRoot)) {
           from: "workbench (Browser)",
           to: spec,
           text: line.trim(),
-          isTypeOnly: isTypeOnlyLine(line),
+          isTypeOnly: isTypeOnlyStatement(wbLines, i),
         });
       }
     });
@@ -193,14 +201,15 @@ for (const file of walkSrc(repoRoot)) {
   const fromTier = TIER_BY_PACKAGE[fromPkg];
   if (fromTier === undefined) continue;
 
-  text.split("\n").forEach((line, i) => {
+  const lines = text.split("\n");
+  lines.forEach((line, i) => {
     const importMatch = line.match(/(?:from|import)\s+['"]([^'"]+)['"]/);
     if (!importMatch) return;
     const spec = importMatch[1];
     const targetT = targetTier(spec);
     if (targetT === null) return;
      
-    const typeOnly = isTypeOnlyLine(line);
+    const typeOnly = isTypeOnlyStatement(lines, i);
     const typeOnlyAllowed =
       typeOnly && fromTier >= 2 && targetT === 1;
     if (typeOnlyAllowed) return;

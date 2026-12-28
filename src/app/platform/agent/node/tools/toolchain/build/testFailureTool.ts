@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveActiveCwd } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
-import { getWorkingMemorySnapshot } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot } from "../../../context/sessionTracker";
 import { getLiveTerminalStateSummary } from "../../terminal/policy/terminalState";
 
 export interface ParsedTestFailure {

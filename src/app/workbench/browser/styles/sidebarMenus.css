@@ -1288,9 +1288,14 @@
 }
 .wb-composer__send--stop {
   background: var(--wb-bg-tertiary);
-  color: var(--wb-text-strong);
+  color: var(--wb-color-text-solid);
   border: var(--wb-card-border);
   font-size: 0;
+}
+.wb-composer__send--stop svg,
+.wb-composer__send--stop svg * {
+  fill: currentColor;
+  stroke: currentColor;
 }
 .wb-composer__send--stop:hover:not(:disabled) {
   background: var(--wb-bg-hover);

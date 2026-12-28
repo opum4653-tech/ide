@@ -5,7 +5,7 @@
 
 import { type BrowserWindow } from "electron";
 import { wrapIpcHandler } from "./wrap";
-import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "../host/ipc/agentHostProxy";
+import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent/agentHostProxy";
 import {
 	absolutePath,
 	assertPolicyModelAllowed,
@@ -110,7 +110,7 @@ export function registerCollaborationIpc(getWindow: () => BrowserWindow | null):
 			});
 	});
 	wrapIpcHandler("collaboration:identity-get", async () => {
-			const { sharedBuddyIdentityStore } = await import("../casdoor/buddyIdentityStore");
+			const { sharedBuddyIdentityStore } = await import("../authentication/buddyIdentityStore");
 			const store = sharedBuddyIdentityStore();
 			const file = store.loadOrCreate();
 			return { identity: store.toBuddyIdentity(file), file, filePath: store.fileLocation() };
@@ -122,7 +122,7 @@ export function registerCollaborationIpc(getWindow: () => BrowserWindow | null):
 			if (input.displayName !== undefined) patch.displayName = requiredString(input.displayName, "displayName");
 			if (input.organizationId !== undefined) patch.organizationId = requiredString(input.organizationId, "organizationId");
 			if (input.status !== undefined) patch.status = enumValue(input.status, "status", ["idle", "working", "offline"] as const);
-			const { sharedBuddyIdentityStore } = await import("../casdoor/buddyIdentityStore");
+			const { sharedBuddyIdentityStore } = await import("../authentication/buddyIdentityStore");
 			const { collaborationRuntime } = await import("../collaboration/collaborationRuntime");
 			const updated = sharedBuddyIdentityStore().updateIdentity(patch);
 			const identity = collaborationRuntime.updateBuddyIdentity(patch);

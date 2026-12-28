@@ -55,7 +55,7 @@ export {
   type DeepSeekCordisPluginState,
   type DeepSeekCordisRuntimeOptions,
   type DeepSeekCordisRuntimeSnapshot,
-} from "./deepseekCordisRuntime";
+} from "./cordisRuntime";
 export {
   decodeHookOutput,
   matchesHookMatcher,

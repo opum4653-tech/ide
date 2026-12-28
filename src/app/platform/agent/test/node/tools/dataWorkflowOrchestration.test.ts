@@ -212,6 +212,11 @@ describe("Data/SQLite/API, Workflow/Checkpoints, and Orchestration extensions", 
       "swarmMerge",
       "swarmRun",
       "swarmWorktree",
+      "teamList",
+      "teamMessage",
+      "teamShutdown",
+      "teamSpawn",
+      "teamTasks",
       "verifyGate",
     ]);
 

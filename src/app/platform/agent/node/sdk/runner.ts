@@ -5,7 +5,7 @@
 
 import { randomUUID } from "node:crypto";
 import { InputGuardrailTripwireTriggered, Runner, type Agent } from "@openai/agents-core";
-import { createNinsorModelProvider, type NinsorAgentModelInvokeFn } from "../endpoint/openaiModelProvider";
+import { createNinsorModelProvider, type NinsorAgentModelInvokeFn } from "../providers/openaiModelProvider";
 import { SdkAbortError, SdkError, SdkGuardrailError, SdkTimeoutError } from "./errors";
 import type { SdkEvent } from "./events";
 import {

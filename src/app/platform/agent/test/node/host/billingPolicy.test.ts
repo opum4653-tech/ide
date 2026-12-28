@@ -8,13 +8,13 @@ import os from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureAgentHost, resetAgentHost } from "../../../common/contracts/hostDeps";
-import { createDefaultAgentHostState } from "../../../node/host/core/defaultState";
-import { installAgentPrompt, prompt } from "../../../node/host/agentPrompt";
+import { createDefaultAgentHostState } from "../../../node/agent/defaultState";
+import { installAgentPrompt, prompt } from "../../../node/agent/agentPrompt";
 import {
   beginEnterpriseTurn,
   enforceEnterpriseMcpPolicy,
   finishEnterpriseTurn,
-} from "../../../node/host/core/billingPolicy";
+} from "../../../node/agent/billingPolicy";
 
 describe("Enterprise billing and runtime policy enforcement", () => {
   const prevResourceUrl = process.env.APP_CASDOOR_RESOURCE_API_URL;

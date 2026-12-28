@@ -14,7 +14,7 @@ import {
 import { Emitter } from "../../../../base/common/event.js";
 import { Disposable, DisposableMap } from "../../../../base/common/lifecycle.js";
 import "../../../../base/browser/ui/splitview/splitview.css";
-import type { IShellLaunchConfig } from "../../../../platform/terminal/common/terminal.js";
+import type { IShellLaunchConfig } from "../../../../platform/workspace/terminal/common/terminal.js";
 import { TerminalInstance } from "./terminalInstance.js";
 import type { ITerminalGroup, ITerminalInstance } from "./terminal.js";
 

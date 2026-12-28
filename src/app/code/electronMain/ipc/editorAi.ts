@@ -8,9 +8,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
-import { setActiveEditorContext } from "../host/context/envSnapshot";
-import { getAgentWorkerClient } from "../agentSlot/workerClient";
-import { listFileSnapshots, sameSnapshotPath } from "../host/sessions/rewindSnapshot";
+import { setActiveEditorContext } from "../../../platform/agent/node/context/envSnapshot";
+import { getAgentWorkerClient } from "../agent/workerClient";
+import { listFileSnapshots, sameSnapshotPath } from "../../../platform/agent/node/sessions/rewindSnapshot";
 import {
   generateInlineCompletion,
   generateInlineEdit,

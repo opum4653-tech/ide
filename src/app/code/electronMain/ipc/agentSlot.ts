@@ -5,7 +5,7 @@
 
 import { ipcMain, type BrowserWindow } from "electron";
 import type { AgentPromptRequest } from "@app/platformAgent/common";
-import { slotManager } from "../agentSlot/slotManager";
+import { slotManager } from "../agent/slotManager";
 import { optionalString, recordValue, requiredString } from "./validation";
 
 export function registerAgentSlotIpc(getWindow: () => BrowserWindow | null): void {

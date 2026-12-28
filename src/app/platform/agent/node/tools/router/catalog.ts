@@ -19,7 +19,7 @@ export const DOMAIN_PACKS: Readonly<Record<string, readonly string[]>> = {
   browser: ["chromeAgent", "externalBrowser"],
   data: ["dbSchema", "dbQuery", "dbExec", "cfgQuery", "cfgPatch", "envCheck", "apiCall", "gqlCall", "rxTest", "cronNext", "sshCheck"],
   workflow: ["planSet", "planGet", "submitPlan", "taskManage", "taskNote", "batchTask", "askQuestions", "setFocus", "switchAgent", "projectSetupInfo", "newWorkspace", "vscodeApiDocs", "artWrite", "artRead", "presentFiles", "inspectRunStatus", "listUploadedFiles", "reviewSkillPackage", "historySearch", "historyRead", "inspectContextBreakdown", "sessionSearch", "projectMemoryList", "projectMemoryRead", "projectMemoryWrite", "projectMemoryEdit", "projectMemoryDelete", "projectOnboard", "sendMessage", "ckptSave", "ckptDiff", "ckptLoad", "sessExport", "sessFork", "ctxPin"],
-  orchestration: ["agentCatalog", "multiAgent", "codeRank", "codebaseSearch", "codeMode", "dtsLookup", "skillRead", "skillWrite", "searchSubagent", "executionSubagent", "subRun", "subWait", "swarmRun", "swarmWorktree", "swarmMerge", "ctxCompact", "verifyGate", "knowledgeManage", "multiPerspectiveReview", "teamSpawn", "teamList", "teamMessage", "teamTasks", "teamShutdown"],
+  orchestration: ["agentCatalog", "multiAgent", "codeRank", "codebaseSearch", "codeMode", "dtsLookup", "skillRead", "skillWrite", "searchSubagent", "executionSubagent", "computerUse", "subRun", "subWait", "swarmRun", "swarmWorktree", "swarmMerge", "ctxCompact", "verifyGate", "knowledgeManage", "multiPerspectiveReview", "teamSpawn", "teamList", "teamMessage", "teamTasks", "teamShutdown"],
   web: ["web_search", "web_fetch"],
   memory: ["memory", "memoryResolveUri", "memory_save", "memory_recall", "knowledgeManage", "workspace_diagnostics", "workspace_repomap", "impactAnalysis"],
   mcp: ["mcpListResources", "mcpReadResource", "mcpListPrompts", "mcpGetPrompt"],
@@ -62,7 +62,7 @@ export function coreToolsForMode(mode: AgentExecutionMode): string[] {
     "read", "readBatch", "edit", "multiEdit", "write", shellTool, "grep", "find", "ls",
     "codebaseSearch", "workspace_repomap", "searchSubagent", "impactAnalysis", "astOutline",
     "taskManage", "artWrite", "artRead", "setFocus", "askQuestions", "toolSearch",
-    "agentCatalog", "multiAgent", "chromeAgent", "externalBrowser",
+    "agentCatalog", "multiAgent", "chromeAgent", "externalBrowser", "computerUse",
   ];
 }
 

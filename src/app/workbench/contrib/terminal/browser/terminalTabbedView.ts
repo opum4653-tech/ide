@@ -6,7 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Disposable, toDisposable } from "../../../../base/common/lifecycle.js";
-import type { ITerminalProfile } from "../../../../platform/terminal/common/terminal.js";
+import type { ITerminalProfile } from "../../../../platform/workspace/terminal/common/terminal.js";
 import type { ITerminalService } from "./terminal.js";
 import { TerminalTabList, TerminalTabsListSizes } from "./terminalTabsList.js";
 

@@ -6,7 +6,7 @@
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import { getNativeIndexer } from "../../../context/nativeIndexer";
-import { defaultAgentWorkspaceDir } from "../../../host/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../../agent/agentPaths";
 import { resolveGitExecutionCwd, runGitCommand } from "./exec";
 import { registerGuardedTool } from "../../common/toolSafety";
 

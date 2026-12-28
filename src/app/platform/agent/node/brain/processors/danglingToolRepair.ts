@@ -7,6 +7,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { jsonrepair } from "jsonrepair";
+import { sanitizeCrossProviderThinking } from "../../context/thinkingState";
 import type { BrainProcessor, ProcessInputStepArgs } from "./processorTypes";
 
 interface ToolCallRef {
@@ -137,13 +139,58 @@ export function repairDanglingToolCalls(messages: readonly AgentMessage[]): {
   return { messages: repairedCount > 0 ? patched : [...messages], repairedCount };
 }
 
+function repairStringifiedToolCallArgs<T extends AgentMessage>(
+  messages: readonly T[],
+): { messages: T[]; repairedArgsCount: number } {
+  let repairedArgsCount = 0;
+  const out = messages.map((msg) => {
+    if (!msg || typeof msg !== "object" || (msg as { role?: unknown }).role !== "assistant") {
+      return msg;
+    }
+    const obj = msg as { content?: unknown };
+    if (!Array.isArray(obj.content)) return msg;
+    let changed = false;
+    const nextContent = obj.content.map((part) => {
+      if (!part || typeof part !== "object") return part;
+      const p = part as { type?: unknown; arguments?: unknown };
+      if ((p.type === "toolCall" || p.type === "tool_use") && typeof p.arguments === "string") {
+        try {
+          const parsed = JSON.parse(jsonrepair(p.arguments));
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            changed = true;
+            repairedArgsCount += 1;
+            return { ...p, arguments: parsed };
+          }
+        } catch {
+          // Leave untouched if unparseable object
+        }
+      }
+      return part;
+    });
+    return changed ? ({ ...obj, content: nextContent } as T) : msg;
+  });
+  return { messages: repairedArgsCount > 0 ? out : [...messages], repairedArgsCount };
+}
+
 export function createDanglingToolRepairProcessor(): BrainProcessor {
   return {
     id: "brain-dangling-tool-repair",
-    name: "Dangling Tool Call Repair",
+    name: "Dangling Tool Call & Replay Repair",
     processInputStep(args: ProcessInputStepArgs) {
-      const res = repairDanglingToolCalls(args.messages);
-      return res.repairedCount > 0 ? { messages: res.messages } : undefined;
+      const dangling = repairDanglingToolCalls(args.messages);
+      const argsRepaired = repairStringifiedToolCallArgs(dangling.messages);
+      const targetProvider =
+        typeof args.state?.activeProviderId === "string"
+          ? args.state.activeProviderId
+          : typeof args.state?.failoverTargetProvider === "string"
+            ? args.state.failoverTargetProvider
+            : undefined;
+      const thinkingSanitized = sanitizeCrossProviderThinking(argsRepaired.messages, targetProvider);
+      const changed =
+        dangling.repairedCount > 0 ||
+        argsRepaired.repairedArgsCount > 0 ||
+        thinkingSanitized.sanitizedCount > 0;
+      return changed ? { messages: thinkingSanitized.messages } : undefined;
     },
   };
 }

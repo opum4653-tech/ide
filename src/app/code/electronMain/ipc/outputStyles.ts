@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { listOutputStyles, resolveActiveOutputStyle, setOutputStyle } from "../host/ninsorAgentResources/outputStyles";
+import { listOutputStyles, resolveActiveOutputStyle, setOutputStyle } from "../../../platform/agent/node/resources/outputStyles";
 import { wrapIpcHandler } from "./wrap";
 import { optionalString, recordValue, requiredString } from "./validation";
 

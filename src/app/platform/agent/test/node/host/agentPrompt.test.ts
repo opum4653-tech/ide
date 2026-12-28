@@ -5,14 +5,14 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureAgentHost, resetAgentHost } from "../../../common/contracts/hostDeps";
-import { createDefaultAgentHostState } from "../../../node/host/core/defaultState";
+import { createDefaultAgentHostState } from "../../../node/agent/defaultState";
 import {
   followUp,
   installAgentPrompt,
   prompt,
   promptContent,
   steer,
-} from "../../../node/host/agentPrompt";
+} from "../../../node/agent/agentPrompt";
 
 describe("agentPrompt AbortSignal handling", () => {
   afterEach(() => {
@@ -117,18 +117,22 @@ describe("agentPrompt AbortSignal handling", () => {
 
   it("recovers via agent.continue() when pi-coding-agent resolves with a retryable stopReason error", async () => {
     const mocks = setupSessionMocks();
-    const stateSession = (await import("../../../node/host/agentPrompt")).getSession("sess-abort") as unknown as {
+    const stateSession = (await import("../../../node/agent/agentPrompt")).getSession("sess-abort") as unknown as {
       messages: Array<Record<string, unknown>>;
       agent: {
-        replaceMessages: (next: Array<Record<string, unknown>>) => void;
+        state: { messages: Array<Record<string, unknown>> };
         continue: () => Promise<void>;
       };
     };
 
-    stateSession.messages = [];
+    const agentState = { messages: [] as Array<Record<string, unknown>> };
+    Object.defineProperty(stateSession, "messages", {
+      configurable: true,
+      get: () => agentState.messages,
+    });
     let continueCalls = 0;
     mocks.sessionPrompt.mockImplementation(async (text?: string) => {
-      stateSession.messages.push(
+      agentState.messages.push(
         { role: "user", content: text ?? "hello" },
         {
           role: "assistant",
@@ -140,12 +144,10 @@ describe("agentPrompt AbortSignal handling", () => {
       return undefined;
     });
     stateSession.agent = {
-      replaceMessages: (next) => {
-        stateSession.messages = next;
-      },
+      state: agentState,
       continue: async () => {
         continueCalls += 1;
-        stateSession.messages.push({
+        agentState.messages.push({
           role: "assistant",
           stopReason: "stop",
           content: [{ type: "text", text: "Recovered answer" }],
@@ -157,8 +159,8 @@ describe("agentPrompt AbortSignal handling", () => {
 
     expect(mocks.sessionPrompt).toHaveBeenCalledTimes(1);
     expect(continueCalls).toBe(1);
-    expect(stateSession.messages).toHaveLength(2);
-    expect(stateSession.messages[0]?.role).toBe("user");
-    expect(stateSession.messages[1]?.stopReason).toBe("stop");
+    expect(agentState.messages).toHaveLength(2);
+    expect(agentState.messages[0]?.role).toBe("user");
+    expect(agentState.messages[1]?.stopReason).toBe("stop");
   });
 });

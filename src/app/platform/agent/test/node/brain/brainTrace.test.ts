@@ -13,7 +13,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetFlightRecorderForTest, getActiveDiagnosticSpans, getRecentBreadcrumbs, getRecentCompletedSpans } from "../../../../../code/electronMain/diagnostics/flightRecorder";
-import { installAgentHostAdapter } from "../../../../../code/electronMain/host/composition/agentHostAdapter";
+import { installAgentHostAdapter } from "../../../../../code/electronMain/agent/agentHostAdapter";
 import { createBrainPipeline } from "../../../node/brain/processors/ninsorAgentHookBridge";
 import type { BrainProcessor } from "../../../node/brain/processors/processorTypes";
 import { createBrainStorageFromDriver } from "../../../node/brain/runtimeStore";

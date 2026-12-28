@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "vitest";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
-import { clearEmbeddingCache, getEmbeddingCacheStats } from "../../../../../code/electronMain/host/context/codebaseIndexer";
+import { clearEmbeddingCache, getEmbeddingCacheStats } from "../../../node/context/codebaseIndexer";
 import { createBrainStorageFromDriver } from "../../../node/brain/runtimeStore";
 import { KnowledgeService } from "../../../node/brain/memory/knowledgeService";
 

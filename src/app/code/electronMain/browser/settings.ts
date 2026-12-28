@@ -21,19 +21,7 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserSettings = {
 
 const VALID_TARGETS: ReadonlySet<string> = new Set(["default", "chrome", "edge", "brave", "chromium", "custom"]);
 
-const BLOCKED_SCHEMES = new Set([
-  "file:",
-  "javascript:",
-  "data:",
-  "vbscript:",
-  "electron:",
-  "chrome:",
-  "chrome-extension:",
-  "chrome-search:",
-  "devtools:",
-  "view-source:",
-  "filesystem:",
-]);
+export { validateNavigationUrl } from "../../../platform/agent/common/validation";
 
 export function normalizeBrowserSettings(raw: unknown): BrowserSettings {
   const input = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -67,49 +55,4 @@ export function saveBrowserSettings(settings: BrowserSettings, dir?: string): Br
   if (!existsSync(parent)) mkdirSync(parent, { recursive: true });
   writeFileSync(full, JSON.stringify(normalized, null, 2), "utf8");
   return normalized;
-}
-
-export function validateNavigationUrl(
-  rawInput: string,
-): { ok: true; url: string } | { ok: false; error: string } {
-  const trimmed = String(rawInput ?? "").trim();
-  if (!trimmed || trimmed === "about:blank") {
-    return { ok: true, url: "about:blank" };
-  }
-
-  let candidate = trimmed;
-  if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(\/.*|\?.*|#.*)?$/i.test(trimmed)) {
-    candidate = `http://${trimmed}`;
-  } else {
-    const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$/.exec(trimmed);
-    if (schemeMatch) {
-      const scheme = `${schemeMatch[1].toLowerCase()}:`;
-      if (BLOCKED_SCHEMES.has(scheme)) {
-        if (scheme === "file:" || scheme === "chrome-extension:" || scheme === "chrome:") {
-          return {
-            ok: false,
-            error: `Blocked unsafe URL scheme: ${scheme}. Only http:// and https:// pages can be opened in the official browser.`,
-          };
-        }
-        return { ok: false, error: `Blocked unsafe URL scheme: ${scheme}` };
-      }
-      if (scheme !== "http:" && scheme !== "https:") {
-        return { ok: false, error: `Unsupported protocol: ${scheme}. Only http:// and https:// are permitted.` };
-      }
-    } else if (!/\s/.test(trimmed) && /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(trimmed)) {
-      candidate = `https://${trimmed}`;
-    } else {
-      candidate = `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
-    }
-  }
-
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return { ok: false, error: `Disallowed protocol: ${parsed.protocol}` };
-    }
-    return { ok: true, url: parsed.toString() };
-  } catch {
-    return { ok: false, error: `Invalid URL: ${trimmed}` };
-  }
 }

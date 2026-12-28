@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { builtinNinsorExtensionFactories } from "../../../../../code/electronMain/host/ninsorAgent/ninsorAgentBuiltinFactories";
+import { builtinNinsorExtensionFactories } from "../../../node/extensions/builtinFactories";
 import type { ApplyCommandSandbox } from "../../../node/tools/fs/write/applyPatch";
 
 function registerToolsForFactory(trustedCwd: string, sandbox?: ApplyCommandSandbox) {

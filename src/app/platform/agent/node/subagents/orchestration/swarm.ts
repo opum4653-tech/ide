@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { product } from "@app/product";
-import { getAgentRuntimeConfig } from "../../host/core/agentRuntimeConfig";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
 import { runGitCommand } from "../../tools/git/core/exec";
 import { pruneWorktreesByPolicy } from "../../tools/git/branch/worktrees";
 import { isWithinRoot, resolveActiveCwd } from "../../tools/fs/workspace/paths";

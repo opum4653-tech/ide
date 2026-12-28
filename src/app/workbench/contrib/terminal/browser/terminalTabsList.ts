@@ -14,7 +14,7 @@ import {
   type IListVirtualDelegate,
 } from "monaco-editor/esm/vs/base/browser/ui/list/listWidget";
 import { Disposable } from "../../../../base/common/lifecycle.js";
-import { TitleEventSource } from "../../../../platform/terminal/common/terminal.js";
+import { TitleEventSource } from "../../../../platform/workspace/terminal/common/terminal.js";
 import type { ITerminalInstance, ITerminalService } from "./terminal.js";
 
 export const enum TerminalTabsListSizes {

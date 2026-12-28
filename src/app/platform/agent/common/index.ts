@@ -6,5 +6,6 @@
 export * from "./agentBridge";
 export * from "./agentSlot";
 export * from "./brainTypes";
+export * from "./contracts/cursorThemes";
 export * from "./runtimeConfig";
 export * from "./validation";

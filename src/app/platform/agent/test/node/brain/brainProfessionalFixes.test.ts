@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { classifyTurnIntent } from "@app/agent";
 import { assessPromptClarityAndImpact } from "../../../node/brain/processors/clarifierGate";
-import { createToolOutputBudgetProcessor } from "../../../node/brain/processors/outputBudget";
+import { applyToolOutputBudget, createToolOutputBudgetProcessor } from "../../../node/brain/processors/outputBudget";
 import { CriticGateEvaluator } from "../../../node/brain/evals/criticGate";
 import { createFinishRecoveryProcessor } from "../../../node/brain/processors/finishRecovery";
 import { WorkingMemoryManager } from "../../../node/brain/memory/workingMemory";
@@ -14,20 +14,24 @@ import { assessTaskComplexity } from "../../../node/brain/routing/complexityRout
 import { MultiPerspectiveReviewer } from "../../../node/brain/evals/multiPerspective";
 import { createStuckDetectorProcessor } from "../../../node/brain/processors/stuckDetector";
 import { ProcessorRunner } from "../../../node/brain/processors/processorRunner";
-import { isFailoverEligibleError } from "../../../node/endpoint/modelAdapter";
+import { isFailoverEligibleError } from "../../../node/providers/modelAdapter";
 
 describe("professional brain fixes", () => {
-  it("classifies Bengali questions as read-only and Bengali write requests as implement", () => {
-    expect(classifyTurnIntent("কীভাবে এই ফাইলটা কাজ করে", "agent")).toBe("readonly");
+  it("classifies execution modes and explicit slash commands without human-language regexes", () => {
+    expect(classifyTurnIntent("any prompt", "ask")).toBe("readonly");
+    expect(classifyTurnIntent("any prompt", "plan")).toBe("readonly");
+    expect(classifyTurnIntent("/review src/app", "agent")).toBe("readonly");
+    expect(classifyTurnIntent("/explain src/app/foo.ts", "agent")).toBe("readonly");
+    expect(classifyTurnIntent("/debug crash", "agent")).toBe("debug");
     expect(classifyTurnIntent("এই ফাইলটা ঠিক করো", "agent")).toBe("implement");
-    expect(classifyTurnIntent("হ্যালো", "agent")).toBe("casual");
   });
 
-  it("asks for clarification on vague Bengali write requests but not on anchored ones", () => {
-    expect(assessPromptClarityAndImpact("ড্যাশবোর্ড বানাও").needsClarification).toBe(true);
+  it("flags structural contract/multi-file scope regardless of human language", () => {
     expect(
-      assessPromptClarityAndImpact("src/app/workbench/App.tsx ফাইলে বাগ ঠিক করো")
-        .needsClarification,
+      assessPromptClarityAndImpact("src/app/a.ts src/app/b.ts src/app/c.ts ফাইলে কাজ করো").needsImpactAnalysis,
+    ).toBe(true);
+    expect(
+      assessPromptClarityAndImpact("src/app/workbench/App.tsx ফাইলে বাগ ঠিক করো").needsImpactAnalysis,
     ).toBe(false);
   });
 
@@ -145,8 +149,8 @@ describe("professional brain fixes", () => {
     expect(small.strategy).toBe("speed");
     expect(small.effort).toBe("minimal");
 
-    const greeting = assessTaskComplexity("হ্যালো");
-    expect(greeting.tier).toBe("simple");
+    const shortPrompt = assessTaskComplexity("hi");
+    expect(shortPrompt.tier).toBe("simple");
 
     const big = assessTaskComplexity(
       "Refactor auth across src/app/a.ts, src/app/b.ts, src/app/c.ts, src/app/d.ts, src/app/e.ts. " +
@@ -232,5 +236,43 @@ describe("professional brain fixes", () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]?.mode).toBe("monologue_loop");
     expect(notices[0]?.retrying).toBe(true);
+  });
+
+  it("folds stale app-turn-context messages and masks settled historical tool outputs while keeping spilled file pointers", () => {
+    const oldToolText =
+      `${"Line of log output\n".repeat(400)}\n\n[output truncated (400 lines, 7600 bytes total); full output saved to C:/tmp/tool_abc123.txt — use read or grep on this file to inspect omitted sections]`;
+    const freshToolText = "Fresh current turn output ".repeat(30);
+    const messages = [
+      { role: "user", content: "turn 1" },
+      { role: "custom", customType: "app-turn-context", content: "stale turn context 1" },
+      { role: "assistant", content: "calling read" },
+      { role: "toolResult", toolName: "read", content: [{ type: "text", text: oldToolText }] },
+      { role: "user", content: "turn 2" },
+      { role: "custom", customType: "app-turn-context", content: "stale turn context 2" },
+      { role: "assistant", content: "step 2" },
+      { role: "user", content: "turn 3" },
+      { role: "custom", customType: "app-turn-context", content: "latest turn context 3" },
+      { role: "toolResult", toolName: "grep", content: [{ type: "text", text: freshToolText }] },
+    ] as never[];
+
+    const res = applyToolOutputBudget(messages, { maskThresholdChars: 2_000, keepRecentUserTurns: 2 });
+    expect(res.foldedTurnContexts).toBe(2);
+    expect(res.maskedCount).toBe(1);
+    const remainingTurnCtx = res.messages.filter(
+      (m) => (m as { customType?: string }).customType === "app-turn-context",
+    );
+    expect(remainingTurnCtx).toHaveLength(1);
+    expect((remainingTurnCtx[0] as { content: string }).content).toBe("latest turn context 3");
+
+    const maskedTool = res.messages.find(
+      (m) => (m as { role?: string; toolName?: string }).toolName === "read",
+    ) as { content: Array<{ text: string }> };
+    expect(maskedTool.content[0]!.text).toContain("Prior read observation masked");
+    expect(maskedTool.content[0]!.text).toContain("C:/tmp/tool_abc123.txt");
+
+    const freshTool = res.messages.find(
+      (m) => (m as { role?: string; toolName?: string }).toolName === "grep",
+    ) as { content: Array<{ text: string }> };
+    expect(freshTool.content[0]!.text).toBe(freshToolText);
   });
 });

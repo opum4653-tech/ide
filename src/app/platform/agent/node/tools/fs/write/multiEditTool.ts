@@ -13,7 +13,7 @@ import { dirname, join, relative } from "node:path";
 import { aiTrackingDir, getAiTrackingStore } from "@app/storage";
 import { product } from "@app/product";
 import { registerGuardedTool } from "../../common/toolSafety";
-import { recordFileEdit } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { recordFileEdit } from "../../../context/sessionTracker";
 import { applyHealedReplace } from "../../../../common/tools/fs/write/editHealing";
 import { getLearnedPreferredEditTool, recordModelEditOutcome } from "../../../../common/tools/fs/write/editLearning";
 import { withMultiFileWriteLocks } from "../workspace/fileWriteQueue";

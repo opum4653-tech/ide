@@ -11,83 +11,51 @@
     "outDir": "lib/types",
     "paths": {
       "@app/*": [
-        "./*/src/controller/index.ts"
+        "./*/src/controller/index.ts",
+        "./*/*/src/controller/index.ts"
       ],
       "@app/*/client": [
-        "./*/src/components/client.tsx"
+        "./*/src/components/client.tsx",
+        "./*/*/src/components/client.tsx"
       ],
       "@app/*/invariant": [
-        "./*/src/controller/invariant.ts"
+        "./*/src/controller/invariant.ts",
+        "./*/*/src/controller/invariant.ts"
       ]
     }
   },
   "include": [],
   "references": [
-    {
-      "path": "./account"
-    },
-    {
-      "path": "./billing"
-    },
-    {
-      "path": "./collaboration"
-    },
-    {
-      "path": "./conversation"
-    },
-    {
-      "path": "./dialogs"
-    },
-    {
-      "path": "./files"
-    },
-    {
-      "path": "./home"
-    },
-    {
-      "path": "./layout"
-    },
-    {
-      "path": "./locale"
-    },
-    {
-      "path": "./markdown"
-    },
-    {
-      "path": "./mcp"
-    },
-    {
-      "path": "./modules"
-    },
-    {
-      "path": "./primitives"
-    },
-    {
-      "path": "./runtime"
-    },
-    {
-      "path": "./settings"
-    },
-    {
-      "path": "./settingsModels"
-    },
-    {
-      "path": "./shared"
-    },
-    {
-      "path": "./shell"
-    },
-    {
-      "path": "./sidebar"
-    },
-    {
-      "path": "./slots"
-    },
-    {
-      "path": "./theme"
-    },
-    {
-      "path": "./workbench"
-    }
+    { "path": "./chat/agentRpc" },
+    { "path": "./chat/contract" },
+    { "path": "./chat/conversation" },
+    { "path": "./chat/markdown" },
+    { "path": "./chat/state" },
+    { "path": "./editor" },
+    { "path": "./extensions/auditCenter" },
+    { "path": "./extensions/collaboration" },
+    { "path": "./extensions/library" },
+    { "path": "./extensions/mcp" },
+    { "path": "./files" },
+    { "path": "./files/tree" },
+    { "path": "./settings" },
+    { "path": "./settings/account" },
+    { "path": "./settings/billing" },
+    { "path": "./settings/models" },
+    { "path": "./settings/onboarding" },
+    { "path": "./ui/dialogs" },
+    { "path": "./ui/locale" },
+    { "path": "./ui/primitives" },
+    { "path": "./ui/shared" },
+    { "path": "./ui/theme" },
+    { "path": "./workbench" },
+    { "path": "./workbench/home" },
+    { "path": "./workbench/layout" },
+    { "path": "./workbench/modules" },
+    { "path": "./workbench/platform" },
+    { "path": "./workbench/runtime" },
+    { "path": "./workbench/shell" },
+    { "path": "./workbench/sidebar" },
+    { "path": "./workbench/slots" }
   ]
 }

@@ -15,7 +15,7 @@ import { applyHealedReplace } from "../../../../common/tools/fs/write/editHealin
 import { recordModelEditOutcome } from "../../../../common/tools/fs/write/editLearning";
 import { withFileWriteLock, withMultiFileWriteLocks } from "../workspace/fileWriteQueue";
 import { isUnsafePathSyntax, isWithinRoot, resolveToolPath } from "../workspace/paths";
-import { cleanupWindowsSandboxAcl } from "../../../../../../code/electronMain/deepseek/windowsSandbox";
+import { cleanupWindowsSandboxAcl } from "../../../sandbox/windowsSandbox";
 
 const execFileAsync = promisify(execFile);
 

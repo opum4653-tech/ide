@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { agentPermissionBridge } from "../../../../../../code/electronMain/host/bridges/agentPermissionBridge";
-import { setWorkingMemoryFocus } from "../../../../../../code/electronMain/host/context/sessionTracker";
-import { requestInteractiveQuestions } from "../../../../../../code/electronMain/host/permissions/hookPermission";
+import { agentPermissionBridge } from "../../../permissions/agentPermissionBridge";
+import { setWorkingMemoryFocus } from "../../../context/sessionTracker";
+import { requestInteractiveQuestions } from "../../../permissions/hookPermission";
 import { resolveActiveCwd } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
 

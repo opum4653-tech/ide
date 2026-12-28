@@ -16,7 +16,7 @@ import {
   type ITerminalChildProcess,
   type ITerminalLaunchError,
   type ITerminalProfile,
-} from "../../../../platform/terminal/common/terminal.ts";
+} from "../../../../platform/workspace/terminal/common/terminal.ts";
 
 interface PreloadApi {
   invoke: (channel: string, payload?: unknown) => Promise<unknown>;

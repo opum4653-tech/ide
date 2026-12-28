@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { closeStorage, openStorage, type OpenStorageResult } from "@app/storage";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BrainSignalCategory } from "@app/storage";
-import { recordFileEdit, recordVerification, resetWorkingMemory } from "../../../../../../code/electronMain/host/context/sessionTracker";
+import { recordFileEdit, recordVerification, resetWorkingMemory } from "../../../../node/context/sessionTracker";
 import { KnowledgeService } from "../../../../node/brain/memory/knowledgeService";
 import { createBrainStorageFromDriver } from "../../../../node/brain/runtimeStore";
 import { CriticGateEvaluator, shouldRunCriticGate } from "../../../../node/brain/evals/criticGate";

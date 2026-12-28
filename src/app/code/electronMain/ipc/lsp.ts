@@ -4,10 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { resolve } from "node:path";
-import type { LspMarker } from "../../../platform/lsp/common/lspTypes";
+import type { LspMarker } from "../../../platform/workspace/lsp/common/lspTypes";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import { registerIpcChannel } from "./channelRouter";
-import { collectTsDiagnostics, getAllMarkers } from "../lsp/markerStore";
+import { collectTsDiagnostics, getAllMarkers } from "../../../platform/workspace/lsp/node/markerStore";
 
 let lspChannelRegistered = false;
 

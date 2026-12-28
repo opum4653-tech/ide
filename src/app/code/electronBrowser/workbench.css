@@ -37,6 +37,17 @@ html[data-theme="light"] body {
   color: var(--wb-text-strong, var(--wb-splash-fg));
 }
 
+html[data-transparent-overlay="true"],
+html[data-transparent-overlay="true"] body,
+html[data-transparent-overlay="true"] #root {
+  background: transparent;
+  background-color: transparent;
+}
+
+html[data-transparent-overlay="true"] #app-splash {
+  display: none;
+}
+
 #app-splash {
   position: fixed;
   inset: 0;

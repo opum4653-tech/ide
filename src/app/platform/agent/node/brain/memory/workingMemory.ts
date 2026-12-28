@@ -8,7 +8,7 @@
 
 import type { ThreadStateEntry, ThreadStateStore } from "@app/storage";
 import type { BrainWorkingMemory } from "../../../common/brainTypes";
-import { getWorkingMemorySnapshot } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { getWorkingMemorySnapshot } from "../../context/sessionTracker";
 import { getWindowCoherenceBus, runWithRevisionCasRetry } from "./windowCoherence";
 
 const WORKING_MEMORY_SLOT = "workingMemory";

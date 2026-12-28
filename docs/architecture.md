@@ -1,20 +1,20 @@
 # NinIDE — System Core Architecture & Folder/File Structure
 
 > **Master Documentation Index:** See [`docs/README.md`](./README.md) and [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) before modifying Brain, Tool, Memory, Orchestration, or Security subsystems.
-> **Core Architectural Invariant:** Ninsor maintains **ONE canonical Brain (`host/agent/brain/`)**, one canonical Tool Registry (`host/agent/tools/`), and one canonical owner per responsibility — never parallel Brains or duplicate stores.
+> **Core Architectural Invariant:** Ninsor maintains **ONE canonical Brain (`src/app/platform/agent/node/brain/`)**, one canonical Tool Registry (`src/app/platform/agent/node/tools/`), and one canonical owner per responsibility — never parallel Brains or duplicate stores.
 
 ## 1. High-Level Process Architecture
 
-NinIDE follows a strict multi-process Electron + VS Code-inspired layered architecture mapped under `src/app/`:
+NinIDE follows a strict multi-process Electron + Microsoft VS Code-inspired layered architecture mapped under `src/app/`:
 
-1. **Electron Main Process (`src/app/code/electronMain/`)**:
-   - Owns window lifecycle (`window/`), MCP & connector governance (`mcp/`), IPC routing (`ipc/`), SQLite persistence (`@app/storage`), Agent Host & Sub-Agent orchestration (`host/`), Playwright-driven official browser backend, optional extension bridge & launcher (`browser/`, no built-in browser), Casdoor auth, security/permission enforcement, audit logging, and capability execution.
+1. **Electron Main Process (`src/app/code/electronMain/`) — 9 Clean Domain Folders**:
+   - Owns agent slot orchestration & worker host adapter (`agent/`), authentication & workspace scope (`authentication/`), app lifecycle & storage bootstrap (`bootstrap/`), Playwright official browser backend (`browser/`), collaboration host mounting (`collaboration/`), crashpad/flightRecorder/audit diagnostics (`diagnostics/`), IPC routers including agent IPC & stream transport (`ipc/`), local harness HTTP/WS server (`localServer/`), and Electron window/tray/menu/workspace analyzer (`window/`).
 2. **Preload Bridge (`src/app/code/electronPreload/`)**:
    - Exposes a context-isolated `electronAPI`; the agent API is implemented in `agentBridge.ts` and routes through the shared invoke/event allowlists and bridge-health handling. Renderer code never imports Node/Electron internals directly.
-3. **Runtime & Shared Packages (`packages/`)**:
-   - Modular TypeScript workspace packages (`@app/*`) shared across Main, Agent Host, and Renderer.
-4. **Renderer & VS Code-Aligned UI (`src/app/{base,platform,editor,workbench}/`)**:
-   - React + TypeScript workbench layered into `base/`, `platform/`, `editor/`, `workbench/browser/` shell + hooks + stores + token styles, and `workbench/contrib/` UI modules (`@app/*`).
+3. **Platform Layer (`src/app/platform/`) — 8 Cohesive Domains**:
+   - Unified backend AI agent (`agent/` — zero Electron/UI coupling, wired via `AgentHostDeps` ports), authentication (`authentication/`), product/logging/types/sessions/rendererHost (`environment/`), extension host/SDK/MCP (`extensions/`), filesystem/KB/trust (`files/`), calendar/email/collaboration (`integrations/`), SQLite persistence & stores (`storage/`), and terminal/theme/LSP (`workspace/`).
+4. **Renderer & VS Code-Aligned UI (`src/app/{base,editor,workbench}/`)**:
+   - React + TypeScript workbench layered into `base/`, `editor/`, `workbench/browser/` shell + hooks + stores + token styles, and `workbench/contrib/` organized into 8 cohesive feature domains (`chat/`, `editor/`, `extensions/`, `files/`, `settings/`, `terminal/`, `ui/`, `workbench/`) mapped via `@app/*` aliases in [`build/tsconfigPackageBase.json`](../build/tsconfigPackageBase.json).
    - **Strict UI & Chat Card Rules (`docs/uiRules.md` & `docs/chatAndAgentSystem.md`):** ALL Chat Page cards, Sub-Agent cards, Browser controls, borders, radii, scrollbars, dialogs, and theme tokens MUST strictly obey [`docs/uiRules.md`](./uiRules.md) and [`docs/chatAndAgentSystem.md`](./chatAndAgentSystem.md) (`UnifiedChatCard` + `globals.css` tokens only — zero ad-hoc card wrappers, custom borders, or separate visual designs).
 
 ---
@@ -26,70 +26,70 @@ NinIDE follows a strict multi-process Electron + VS Code-inspired layered archit
 src/app/code/
 ├── electronBrowser/                 # Renderer HTML/Vite bootstrap (`workbench.html`, `main.tsx`, `desktopGuard.ts`)
 ├── electronPreload/                 # Context-isolated bridge (`index.ts`, `agentBridge.ts`, `ipcAllowlist.ts`)
-└── electronMain/
+└── electronMain/                    # 9 domain folders (zero legacy host/runtime/mcp/memory/session monoliths)
     ├── index.ts                     # Main entry, BrowserWindow bootstrap & lifecycle
     ├── dataDir.ts / logBootstrap.ts
-    ├── window/                      # Native menus, mainWindow (titleBarStyle: hidden + titleBarOverlay), windowState, tray, zoom, notifications, autoUpdater
-    ├── mcp/                         # Connectors, MCP authorization, governance & server adapters
-    ├── browser/                     # Official browser only: settings + IPC + external bridge/launcher/extension
-    │   ├── settings.ts / ipc.ts
-    │   ├── external/                # WebSocket bridge, launcher, extension dir, controller
-    │   ├── cdp.ts / cdpInput.ts / cdpInspect.ts
-    │   ├── inspector.ts / inspectorDom.ts / inspectorSource.ts / inspectorNetwork.ts
-    │   └── automation*.ts / emulation.ts / profiles.ts / redaction.ts / reviewAudit.ts / security.ts / storage.ts / tab*.ts / ipc.ts
-    ├── host/
-    │   ├── agent/                   # Pre-bundled Built-in Agent implementation & providers (`providers/nativeProvider.ts`)
-    │   │   ├── brain/               # Single Canonical Unified Brain (`BrainAgentController`, processors, goal, memory, evals, workflows)
-    │   │   ├── mainAgent/           # agentHost.ts, prompt/runtime, and core state
-    │   │   ├── subagents/           # browser/, execution/, search/, orchestration/, shared runtime
-    │   │   ├── sessions/            # Session store, lifecycle, rewind, and projection
-    │   │   ├── context/             # Prompt context, documents, and tokenization
-    │   │   ├── tools/               # Canonical Tool Packs & Safety Registry (browser, fs, ast, git, toolchain, debug, workflow, memory)
-    │   │   ├── permissions/         # Agent execution and workspace permission policy
-    │   │   ├── providers/           # Model/provider policy, failover & DeepSeek runtime
-    │   │   ├── plugins/             # Agent plugin runtime and profile integration
-    │   │   ├── composition/         # Host assembly, dependency wiring, lifecycle, and facades
-    │   │   └── ipc/                 # Agent-specific Electron IPC handlers and host proxy
-    │   ├── core/                    # Agent hooks, execution scope, core plugin, and stream transport
-    │   ├── bridges/                 # TypeScript permission and model-routing adapters
-    │   ├── pi/                      # Pi SDK factories, manifests, compatibility registry, telemetry & session runtime
-    │   ├── plugins/ / presets/      # Host plugin utilities and agent preset handling
-    │   ├── workspace/               # Workspace search, profile module/artifact resolution, progress runs
-    │   ├── piBridge/ / piResources/
-    │   └── agentSlot/ audit/ automation/ bootstrap/ casdoor/ collaboration/ deepseek/ diagnostics/ enterprise/ harness/ ipc/ lsp/ memory/ observability/ runtime/ security/ session/ storage/ worker/ workspace/
+    ├── agent/                       # Slot manager, worker client/entry/bridge/protocol, agentHostAdapter, nativeSlotProvider, quitGate
+    ├── authentication/              # Casdoor auth/resources/management, workbenchScope & workspace APIs
+    ├── bootstrap/                   # appLifecycle, bootLocalServer, processGuards, recoverableError, rendererStorage, workspaceBootstrap
+    ├── browser/                     # Official Playwright browser backend & extension bridge (`external/`, `ipc.ts`, `settings.ts`)
+    ├── collaboration/               # Collaboration runtime, workflows, storage & mounting
+    ├── diagnostics/                 # crashpad, flightRecorder, incidentWriter, perfTrace, runtimeRecovery, stallWatchdog, auditLog
+    ├── ipc/                         # Typed IPC handlers + `ipc/agent/` (`agentBridge.ts`, `streamTransport.ts`, `agentHostProxy.ts`, etc.)
+    ├── localServer/                 # Local HTTP/SSE/WS harness server (`agentServer.ts`, streams, recovery tokens)
+    └── window/                      # Native menus, mainWindow (titleBarStyle: hidden + titleBarOverlay), windowState, tray, zoom, analyzer, VS Code update (`update/`)
 ```
 
-### B. Workspace Packages (`packages/`)
+### B. Unified Agent Backend & Platform Domains (`src/app/platform/`)
 ```text
-packages/
-├── agent/           # Portable, zero-Electron/zero-UI `@app/agent` engine (`ports.ts`, `protocol.ts`, `intent.ts`, `telemetry.ts`, `taskLedger.ts`, `promptComposer.ts`, `engine.ts`)
-├── auth/            # casdoor/, permission/
-├── bundle/          # base/
-├── capability/      # authorization/, calendar/, email/, folderTrust/, mcpClient/
-├── collaboration/   # coordinator/, evidence/, inbox/, network/, policy/, protocol/, room/, task/
-├── core/            # loggingMain/, loggingRenderer/, session/
-├── fs/              # local/
-├── runtime/         # cordis/, pluginHost/, pluginSdk/, sdk/, storage/ (`node:sqlite` DatabaseSync)
-├── shared/          # filesKb/, loggingShared/, types/
-└── team/            # team/
+src/app/platform/                    # 8 cohesive platform domains (zero electronMain/Electron/React reverse imports inside agent/)
+├── agent/                           # Unified Agent Backend (`@app/agent`, `@app/platformAgent`, `@app/agents/*`, `@app/sdk`)
+│   ├── common/                      # Pure TypeScript contracts (`AgentHostDeps`), validation, agent protocol & intent
+│   ├── browser/                     # Renderer-safe AgentClient
+│   ├── node/
+│   │   ├── agent/                   # agentHost, agentPrompt, sessionEvents, sessionTaskSync, facade/, feedback/, wiring
+│   │   ├── brain/                   # Single Canonical Unified Brain (`BrainAgentController`, processors, goal, memory, evals, workflows)
+│   │   ├── context/                 # codebaseIndexer, repoMap, promptBuilder, documents/, compaction, tokenCount
+│   │   ├── extensions/              # Extension coordinator, manifests, compat adapters, presets, `bridge/`, `mcp/`, profile
+│   │   ├── memory/                  # Memory stores & scoped persistence
+│   │   ├── permissions/             # Declarative hooks, extension/folder policies, workbench scope
+│   │   ├── process/                 # Worker/process services (`agentService`, `typertService`, connections, queues)
+│   │   ├── providers/               # Model adapters, failover policy, routing bridge, server catalog, presets
+│   │   ├── resources/               # Agents, skills, outputStyles, marketplace, statusline, workspace search & remote execution
+│   │   ├── sandbox/                 # Windows native sandbox, subprocessSandbox, terminalSandbox, processTree
+│   │   ├── sdk/                     # Tool SDK & safety schemas
+│   │   ├── search/                  # Trigram index, bloomFilter, discoveryFrontier, ripgrepAdapter, searchEngine
+│   │   ├── sessions/                # Session lifecycle, store, metadata, mediaLibrary, attachments, rewind snapshots
+│   │   ├── subagents/               # browser/, common/, execution/, handoff/, orchestration/, search/, team/
+│   │   └── tools/                   # Canonical Tool Packs & Safety Registry (ast, browser, debug, eval, fs, git, guard, hooks, ide, notebook, router, terminal, toolchain)
+│   └── test/                        # Unified `node/` and `sdk/` tests cleanly isolated from production modules
+├── authentication/                  # Shared auth permissions, OIDC & authorization services
+├── environment/                     # product (`@app/product`), update (`@app/update`), log (`@app/logging*`), registry, types, sessions, rendererHost
+├── extensions/                      # cordis, pluginHost, pluginSdk, capability bundles & MCP client
+├── files/                           # Local FS, knowledge base, doc preview, zipReader, computeWorkerHost, workspaceTrust
+├── integrations/                    # Calendar, Email & Collaboration protocols/coordinators/network
+├── storage/                         # SQLite DatabaseSync storage, migrations, secrets & catalogs (`@app/storage`)
+└── workspace/                       # LSP (`diagnosticsCollector`, `markerStore`, `serverManager`), terminal & color theme registries
 ```
 
-### C. VS Code-Aligned UI & Renderer (`src/app/`)
+### C. VS Code-Aligned UI & Contrib Domains (`src/app/`)
 ```text
 src/app/
-├── base/            # Shared disposable, event, layout contracts (`common/`), sash/splitview CSS (`browser/`), typed IPC (`parts/ipc/`)
-├── platform/        # Reusable platform contracts (`agent/`, `lsp/`, `registry/`, `rendererHost/`, `terminal/`, `theme/`)
-│   └── agent/       # Shared IPC contracts (`common/`) and typed renderer AgentClient (`browser/`)
-├── editor/          # Workspace editor pane & tabs controller
+├── base/                            # Shared disposable, event, layout contracts (`common/`), sash/splitview CSS (`browser/`), typed IPC (`parts/ipc/`)
+├── platform/                        # 8 cohesive platform domains (see §2B)
+├── editor/                          # Workspace editor pane & tabs controller
 └── workbench/
-    ├── common/      # Shared theme contract
-    ├── services/    # Theme services (`themes/`)
-    ├── contrib/     # 32 modular UI domain folders (`@app/*`), each structured as `src/{controller,components,styles,types}/`
-    │   ├── conversation/  # ChatView, Composer, UnifiedChatCard, InlineDiffCard, TurnMinimap
-    │   ├── workbench/     # Organized into `src/components/{browser,preview,pickers,workspace}/`
-    │   ├── dialogs/       # ConfirmDialog, FolderTrustDialog, ModalShell (@radix-ui/react-dialog)
-    │   ├── primitives/    # Modal, Tooltip, DropdownMenu, Skeleton, Toast & icon primitives
-    │   └── ...            # account, auditCenter, automation, billing, collaboration, editor, experts, files, filesTree, home, layout, library, locale, markdown, mcp, memory, modules, onboarding, settings, shell, sidebar, slots, state, terminal, theme
+    ├── common/                      # Shared theme contract
+    ├── services/                    # Theme services (`themes/`)
+    ├── contrib/                     # 8 cohesive UI feature domains (`@app/*`), each organized cleanly with `test/` subfolders
+    │   ├── chat/                    # conversation, markdown, memory, agentRpc, contract, state
+    │   ├── editor/                  # Tiptap editor, extensions, styles
+    │   ├── extensions/              # mcp, library, collaboration, auditCenter
+    │   ├── files/                   # files & files/tree (FileTree)
+    │   ├── settings/                # settings, models, account, billing, onboarding
+    │   ├── terminal/                # VS Code-aligned terminal & localPty
+    │   ├── ui/                      # primitives, dialogs, theme, locale, shared
+    │   └── workbench/               # workbench, home, layout, modules, platform, runtime, shell, sidebar, slots
     └── browser/
         ├── App.tsx
         ├── components/    # GlobalConfirmHost, GlobalContextMenu, ErrorBoundary, StatusIndicator, shared/
@@ -108,25 +108,25 @@ src/app/
 
 1. **Official Browser Only (no custom browser)**:
    - **Playwright Browser Backend (`electronMain/browser/external/`)**: `BrowserSession` launches a persistent real Chromium/Chrome/Edge browser through Playwright (`channel: "chrome"`/`"msedge"` or the bundled Chromium) and drives tabs, snapshots, clicks, typing, scrolling, waits, JavaScript evaluation and screenshots. No browser extension is required. The optional local WebSocket bridge on 127.0.0.1:47823 and the bundled unpacked extension in `resources/extensions/ninide-browser-bridge` still exist; the extension ships with the built-in default port and token so it connects after install without manual setup.
-   - **Tools (`host/agent/tools/browser/`)**: Registers only `externalBrowser` (Playwright-driven real browser) and `chromeAgent` (official Playwright Chromium for unpacked-extension testing). The former built-in `WebContentsView` browser and its custom CDP tooling were removed.
-   - **Sub-Agents (`host/agent/subagents/browser/`)**: `external*` drives the Playwright browser; `extension*` inspects and tests unpacked Chrome extensions.
+   - **Tools (`src/app/platform/agent/node/tools/browser/`)**: Registers only `externalBrowser` (Playwright-driven real browser) and `chromeAgent` (official Playwright Chromium for unpacked-extension testing). The former built-in `WebContentsView` browser and its custom CDP tooling were removed.
+   - **Sub-Agents (`src/app/platform/agent/node/subagents/browser/`)**: `external*` drives the Playwright browser; `extension*` inspects and tests unpacked Chrome extensions.
 2. **SQLite Storage (`@app/storage`)**:
    - Uses Node's native `node:sqlite` (`DatabaseSync`) with migration tracking, backups, and `SettingsStore` / `WorkspaceCatalog` / `SessionCatalog` tables.
-   - `permission.executionScope` is stored in `ninide-settings.sqlite` via `SettingsStore` (`host/core/executionScope.ts`).
+   - `permission.executionScope` is stored in `ninide-settings.sqlite` via `SettingsStore` (`src/app/platform/agent/node/tools/executionScope.ts`).
 3. **Workspace & Session Lifecycle**:
-   - `listWorkspaces()` in `host/agent/permissions/workbenchScope.ts` reads strictly from the user-managed workspace registry (no auto-creation of default folders from disk session history).
-   - `deleteSession()` in `host/agent/sessions/sessionStore.ts` unlinks `.jsonl` files (with `listAllPiSessions()` fallback) and calls `invalidateSessionsCache()` so deleted sessions never reappear from cache.
+   - `listWorkspaces()` in `src/app/platform/agent/node/permissions/workbenchScope.ts` reads strictly from the user-managed workspace registry (no auto-creation of default folders from disk session history).
+   - `deleteSession()` in `src/app/platform/agent/node/sessions/sessionStore.ts` unlinks `.jsonl` files (with `listAllPiSessions()` fallback) and calls `invalidateSessionsCache()` so deleted sessions never reappear from cache.
 4. **Execution Scope (`Project Only` vs `Full Desktop`)**:
-   - Enforced at the Electron Main / Agent Host permission gate (`host/agent/permissions/hookPermission.ts`), controllable from both the Status Bar (`AppStatusBar.tsx`) and `Settings → Security Center` with official `ConfirmDialog` confirmation.
+   - Enforced at the Electron Main / Agent Host permission gate (`src/app/platform/agent/node/permissions/hookPermission.ts`), controllable from both the Status Bar (`AppStatusBar.tsx`) and `Settings → Security Center` with official `ConfirmDialog` confirmation.
 5. **Official Electron Window Architecture (`electronMain/window/`)**:
    - Uses Electron's standard `BrowserWindow` with `titleBarStyle: "hidden"` and `titleBarOverlay` (`height: 32`, theme-synced via `window:set-titlebar-overlay` and zoom-scaled via `setScaledTitleBarOverlay`) instead of custom `frame: false` / `thickFrame: false` or JS edge-resize hacks.
    - `windowState.ts` persists `{ x, y, width, height, isMaximized }` in `userData/windowState.json` clamped to `screen.getDisplayMatching(...).workArea`.
    - The integrated React `TitleBar` (`chrome.css`) reserves native control space via official Chromium `env(titlebar-area-x)` / `env(titlebar-area-width)` and CSS `-webkit-app-region: drag` / `no-drag` with zero duplicate window buttons.
    - Linux compatibility: relies on Electron's native CSD support for `titleBarOverlay`; on X11 window managers that ignore client-side decorations/overlay, `setTitleBarOverlay` fails safely and window actions fall back to the `Window` application menu and WM frame.
-6. **Two-Layer Software Separation & Swappable Agent Slot (`@app/agent` + `agentSlot`)**:
-   - **Independent Main Software (`electronMain/agentSlot/slotManager.ts`, `ipc/agentSlot.ts`, `platform/agent/common/agentSlot.ts`)**: Electron Main and React Workbench communicate with an active provider strictly through the neutral `IAgentRuntimeProvider` / `AgentSlotRegistry` slot. Booting with `APP_AGENT_DISABLED=1` or detaching the slot (`selectProvider(null)`) keeps windows, files, editor, terminal, Chromium tabs, LSP, and settings functional without loading `host/agent/`.
-   - **Portable Agent Package (`packages/agent/`)**: `@app/agent` runs standalone headless in any host via `AgentHostPorts` (`WorkspacePort`, `ExecutionPort`, `InteractionPort`, `StoragePort`, `PolicyPort`, `HostAddonPort`) with zero `electron`, `react`, `@app/product`, `workbench/`, `docs/uiRules.md`, or `browserAgent` coupling, enforced by `scripts/checkAgentBoundary.ts`.
-   - **Pre-Bundled Built-in Adapter (`host/agent/providers/nativeProvider.ts`)**: Wraps `BrainAgentController` / `agentHost` behind `IAgentRuntimeProvider` while `host/agent/context/modelPrompts.ts` injects IDE-specific rules externally via `HostAddonPort`.
+6. **Two-Layer Software Separation & Swappable Agent Slot (`src/app/platform/agent/` + `electronMain/agent/`)**:
+   - **Independent Main Software (`electronMain/agent/slotManager.ts`, `ipc/agentSlot.ts`, `platform/agent/common/agentSlot.ts`)**: Electron Main and React Workbench communicate with an active provider strictly through the neutral `IAgentRuntimeProvider` / `AgentSlotRegistry` slot. Booting with `APP_AGENT_DISABLED=1` or detaching the slot (`selectProvider(null)`) keeps windows, files, editor, terminal, Chromium tabs, LSP, and settings functional without loading `agentHost`.
+   - **Decoupled Backend Architecture (`src/app/platform/agent/`)**: Agent runtime & tools run cleanly via `AgentHostDeps` ports (`agentHostAdapter.ts` wired in `electronMain/agent/`) with zero direct `electron`, `react`, `casdoor`, or `electronMain/` reverse imports, enforced by `scripts/checkAgentBoundary.ts`.
+   - **Pre-Bundled Built-in Adapter (`electronMain/agent/nativeSlotProvider.ts`)**: Wraps `BrainAgentController` / `agentHost` behind `IAgentRuntimeProvider`.
 
 ---
 

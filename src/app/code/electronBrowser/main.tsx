@@ -6,10 +6,12 @@
 import "./desktopGuard";
 import "./workbench.css";
 import { bootstrapWindow } from "../../../bootstrapWindow";
-import { product } from "../../platform/product/common/product";
+import { product } from "../../platform/environment/common/product";
 bootstrapWindow({ title: product.nameShort });
 import ReactDOM from "react-dom/client";
 import App from "@/App";
+import { CursorOverlayApp } from "@/components/companion/CursorOverlayApp";
+import { FloatingCompanion } from "@/components/companion/FloatingCompanion";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GlobalContextMenu } from "@/components/GlobalContextMenu";
 import { SkeletonTheme } from "@app/primitives";
@@ -117,28 +119,38 @@ if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedE
 }
 
 if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_BLOCKED__) {
-  ReactDOM.createRoot(document.getElementById("root")!).render(
+  const overlayView = new URLSearchParams(window.location.search).get("view");
+  if (overlayView === "companion" || overlayView === "cursor") {
+    document.documentElement.setAttribute("data-transparent-overlay", "true");
+    document.documentElement.style.background = "transparent";
+    document.body.style.backgroundColor = "transparent";
+    document.getElementById("app-splash")?.remove();
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+      overlayView === "companion" ? <FloatingCompanion /> : <CursorOverlayApp />,
+    );
+  } else {
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+      <SkeletonTheme baseColor="var(--wb-skeleton-base)" highlightColor="var(--wb-skeleton-highlight)">
+        <ErrorBoundary>
+          <App />
+          <GlobalContextMenu />
+        </ErrorBoundary>
+      </SkeletonTheme>,
+    );
 
-    <SkeletonTheme baseColor="var(--wb-skeleton-base)" highlightColor="var(--wb-skeleton-highlight)">
-      <ErrorBoundary>
-        <App />
-        <GlobalContextMenu />
-      </ErrorBoundary>
-    </SkeletonTheme>
-  );
-
-  // Hide the splash as soon as the first React frame is painted.
-  const splash = document.getElementById("app-splash");
-  if (splash) {
-    window.requestAnimationFrame(() => {
+    // Hide the splash as soon as the first React frame is painted.
+    const splash = document.getElementById("app-splash");
+    if (splash) {
       window.requestAnimationFrame(() => {
-        window.setTimeout(() => {
-          splash.classList.add("app-splash--hide");
+        window.requestAnimationFrame(() => {
           window.setTimeout(() => {
-            splash.remove();
-          }, 200);
-        }, 150);
+            splash.classList.add("app-splash--hide");
+            window.setTimeout(() => {
+              splash.remove();
+            }, 200);
+          }, 150);
+        });
       });
-    });
+    }
   }
 }

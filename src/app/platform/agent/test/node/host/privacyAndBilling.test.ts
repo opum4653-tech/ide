@@ -6,11 +6,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { createNinsorModelInvoker } from "../../../node/endpoint/modelAdapter";
-import { assertModelAllowedByLocalLock, resolveConfiguredModel, resolveRoleModel } from "../../../../../code/electronMain/host/composition/modelRouting";
+import { createNinsorModelInvoker } from "../../../node/providers/modelAdapter";
+import { assertModelAllowedByLocalLock, resolveConfiguredModel, resolveRoleModel } from "../../../node/providers/modelRouting";
 import { scrubSecretsFromValue } from "../../../node/tools/guard/security/secretScrubber";
-import * as runtimeConfigMod from "../../../node/host/core/agentRuntimeConfig";
-import * as billingPolicyMod from "../../../node/host/core/billingPolicy";
+import * as runtimeConfigMod from "../../../node/agent/agentRuntimeConfig";
+import * as billingPolicyMod from "../../../node/agent/billingPolicy";
 import { configureAgentHost, resetAgentHost } from "../../../common/contracts/hostDeps";
 
 afterEach(() => {

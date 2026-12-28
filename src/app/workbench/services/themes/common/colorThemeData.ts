@@ -12,10 +12,10 @@ import {
   type ColorIdentifier,
   type IColorRegistry,
   DEFAULT_COLOR_CONFIG_VALUE,
-} from "../../../../platform/theme/common/colorRegistry.js";
-import { Registry } from "../../../../platform/registry/common/platform.js";
-import { ColorScheme, ThemeTypeSelector } from "../../../../platform/theme/common/theme.js";
-import type { IColorTheme } from "../../../../platform/theme/common/themeService.js";
+} from "../../../../platform/workspace/theme/common/colorRegistry.js";
+import { Registry } from "../../../../platform/environment/common/registry.js";
+import { ColorScheme, ThemeTypeSelector } from "../../../../platform/workspace/theme/common/theme.js";
+import type { IColorTheme } from "../../../../platform/workspace/theme/common/themeService.js";
 import themeDefaultsManifest from "./vscodeThemeDefaults/manifest.json";
 import themeDefaultsNls from "./vscodeThemeDefaults/manifest.nls.json";
 import dark2026Raw from "./vscodeThemeDefaults/themes/2026-dark.json?raw";

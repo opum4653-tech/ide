@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(fileURLToPath(import.meta.url), "../..");
 
 const PRODUCT_LOCALES = ["en-US"];
-const KERNEL_DICT_DIR = "src/app/workbench/contrib/locale/src/dictionaries";
+const KERNEL_DICT_DIR = "src/app/workbench/contrib/ui/locale/src/dictionaries";
 const BASELINE_PATH = "scripts/localization/baseline.json";
 
 const DICTIONARIES = [

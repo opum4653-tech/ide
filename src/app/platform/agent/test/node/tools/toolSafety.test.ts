@@ -5,10 +5,10 @@
 
 import { describe, it, expect } from "vitest";
 
-import { createTaskAwareTool, toolExecutionMode } from "../../../../../code/electronMain/host/core/taskAwareTool";
+import { createTaskAwareTool, toolExecutionMode } from "../../../node/tools/taskAwareTool";
 import { registerGuardedTool } from "../../../node/tools/common/toolSafety";
 
-import type { HarnessToolDefinition } from "../../../../../code/electronMain/host/core/taskAwareTool";
+import type { HarnessToolDefinition } from "../../../node/tools/taskAwareTool";
 
 describe("parallel tool execution defaults", () => {
   it("marks readonly and network guarded tools as parallel executionMode", () => {

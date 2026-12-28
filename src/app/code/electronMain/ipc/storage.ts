@@ -7,14 +7,14 @@ import { ipcMain, type BrowserWindow } from "electron";
 import { confirmDangerousAction } from "./nativeConfirm";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { readStorageSources, writeStorageSources } from "../host/ninsorAgent/ninsorAgentResources";
+import { readStorageSources, writeStorageSources } from "../../../platform/agent/node/extensions/extensionResources";
 import {
   rendererList,
   rendererRead,
   rendererRemove,
   rendererWriteVersioned,
-} from "../storage/rendererStorage";
-import { loadCollaborationBootstrap, loadTaskBootstrap, loadWorkspaceBootstrap, recentStorageMetrics } from "../storage/workspaceBootstrap";
+} from "../bootstrap/rendererStorage";
+import { loadCollaborationBootstrap, loadTaskBootstrap, loadWorkspaceBootstrap, recentStorageMetrics } from "../bootstrap/workspaceBootstrap";
 import { closeStorage, openStorage, agentHome } from "@app/storage";
 import {
 	absolutePath,

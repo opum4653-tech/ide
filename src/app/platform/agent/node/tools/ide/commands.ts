@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { pluginSnapshot } from "../../../../../code/electronMain/host/plugins/pluginState";
+import { pluginSnapshot } from "../../extensions/pluginState";
 import { registerGuardedTool } from "../common/toolSafety";
 
 const SAFE_READONLY_IDE_ACTIONS = new Set([

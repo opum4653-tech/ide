@@ -14,7 +14,7 @@ import type {
   KnowledgeNodeRecord,
   KnowledgeOrigin,
 } from "@app/storage";
-import { computeTextEmbedding, tokenizeSemanticIdentifiers } from "../../../../../code/electronMain/host/context/codebaseIndexer";
+import { computeTextEmbedding, tokenizeSemanticIdentifiers } from "../../context/codebaseIndexer";
 
 export interface RecalledKnowledgeHit {
   id: string;

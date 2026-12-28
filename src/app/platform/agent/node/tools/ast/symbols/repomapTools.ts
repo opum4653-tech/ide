@@ -5,8 +5,8 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../../host/core/hostPaths";
-import { buildWorkspaceRepoMap, queryWorkspaceImpact, queryWorkspaceSymbols } from "../../../../../../code/electronMain/host/context/repoMap";
+import { defaultAgentWorkspaceDir } from "../../../agent/agentPaths";
+import { buildWorkspaceRepoMap, queryWorkspaceImpact, queryWorkspaceSymbols } from "../../../context/repoMap";
 import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
 

@@ -52,9 +52,12 @@ the current implementation before changing or describing behavior.
      `--wb-card-hover-bg`, `--wb-bg-hover`, `--wb-text-strong`,
      `--wb-text-medium`, `--wb-text-weak`, `--wb-overlay-backdrop`) and verify
      both Day Mode and Dark Mode.
-  2. **Borderless Cards/Buttons & Uniform Dividers:** Cards MUST use
-     `var(--wb-card-border)` (`none`), `var(--wb-card-bg)`, and
-     `var(--wb-card-hover-bg)` on hover; buttons MUST use
+  2. **Zero Card Borders Anywhere & Uniform Dividers (STRICT):** Any card,
+     box tile, or option card MUST NEVER have a border anywhere (`border: none`,
+     `box-shadow: none`, and NEVER simulate card borders using `outline` or
+     `inset box-shadow`). Separate cards solely via `var(--wb-card-bg)`,
+     `var(--wb-card-hover-bg)` on hover, `var(--wb-bg-active)` when selected,
+     and container spacing (`gap`). Buttons MUST use
      `var(--wb-button-border)` (`none`); internal separators MUST use the
      single-source hairline tokens (`--wb-divider`, `--wb-divider-thickness`,
      `--wb-divider-scale`). Keep `--wb-input-border` intact when styling inputs

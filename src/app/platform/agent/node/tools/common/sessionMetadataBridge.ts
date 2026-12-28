@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 
-import { ninsorAgentHome } from "../../host/core/hostPaths";
+import { ninsorAgentHome } from "../../agent/agentPaths";
 
 interface SessionMetadataMirror {
   version?: number;

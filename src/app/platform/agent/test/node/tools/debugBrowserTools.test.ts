@@ -12,8 +12,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   resetAgentRuntimeConfigCacheForTest,
   updateAgentRuntimeConfig,
-} from "../../../node/host/core/agentRuntimeConfig";
-import { resetExecutionScopeCacheForTest } from "../../../../../code/electronMain/host/core/executionScope";
+} from "../../../node/agent/agentRuntimeConfig";
+import { resetExecutionScopeCacheForTest } from "../../../node/tools/executionScope";
 import appDebugTools from "../../../node/tools/debug";
 import { disposeAllDebugTargets } from "../../../common/tools/debug/cdpClient";
 

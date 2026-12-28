@@ -3,9 +3,13 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { join, basename } from "node:path";
+import { homedir } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { agentRoot, workspaceRoot } from "../../../../../code/electronMain/host/ninsorAgentResources/shared";
+import matter from "gray-matter";
+import { product } from "@app/product";
+import { agentRoot, workspaceRoot } from "../../resources/shared";
+import { isAgentToolSelectionReadOnly } from "./toolPolicy";
 
 export type SubagentSource = "builtin" | "user" | "project" | "managed";
 
@@ -178,28 +182,118 @@ interface ParsedAgentFile {
   description?: string;
   tools?: string[];
   model?: string;
+  disableModelInvocation?: boolean;
+  userInvocable?: boolean;
   body: string;
 }
 
+function normalizeStringList(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+  }
+  if (typeof value === "string") {
+    const parts = value.split(",").map((item) => item.trim()).filter(Boolean);
+    return parts.length > 0 ? parts : undefined;
+  }
+  return undefined;
+}
+
+function normalizeString(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim().replace(/^["']|["']$/g, "");
+  return undefined;
+}
+
+function normalizeModel(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const model = normalizeString(item);
+      if (model) return model;
+    }
+    return undefined;
+  }
+  return normalizeString(value);
+}
+
+function normalizeBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    const lower = value.trim().toLowerCase();
+    if (lower === "true" || lower === "1" || lower === "yes") return true;
+    if (lower === "false" || lower === "0" || lower === "no") return false;
+  }
+  return undefined;
+}
+
+/**
+ * Parses a VS Code custom agent file (`.github/agents/*.agent.md`, `.claude/agents/*.md`,
+ * `~/.copilot/agents/*.agent.md`, or Ninsor agent folders) using the installed YAML
+ * frontmatter parser (`gray-matter`). Malformed frontmatter falls back to plain instructions.
+ */
 export function parseAgentMarkdown(raw: string): ParsedAgentFile {
-  const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/u.exec(raw);
-  if (!front) return { body: raw.trim() };
-  const header = front[1] ?? "";
-  const body = (front[2] ?? "").trim();
-  const read = (key: string): string | undefined => {
-    const match = new RegExp(`^${key}:\\s*(.+)$`, "mu").exec(header);
-    return match?.[1]?.trim().replace(/^["']|["']$/g, "");
-  };
-  const toolsRaw = read("tools");
-  const modelRaw = read("model");
+  let data: Record<string, unknown> = {};
+  let body = raw.trim();
+  try {
+    const parsed = matter(raw);
+    data = (parsed.data ?? {}) as Record<string, unknown>;
+    body = parsed.content.trim();
+  } catch {
+    // Invalid YAML: strip the frontmatter block and load the instructions only.
+    const stripped = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+    return { body: stripped.trim() || raw.trim() };
+  }
+  const tools = normalizeStringList(data.tools);
+  const model = normalizeModel(data.model);
+  const name = normalizeString(data.name);
+  const description = normalizeString(data.description);
+  const disableModelInvocation = normalizeBoolean(
+    data["disable-model-invocation"] ?? data.disableModelInvocation,
+  );
+  const userInvocable = normalizeBoolean(
+    data["user-invocable"] ?? data["user-invokable"] ?? data.userInvocable,
+  );
   return {
-    ...(read("name") ? { name: read("name") } : {}),
-    ...(read("description") ? { description: read("description") } : {}),
-    ...(modelRaw ? { model: modelRaw } : {}),
-    ...(toolsRaw
-      ? { tools: toolsRaw.split(",").map((t) => t.trim()).filter(Boolean) }
-      : {}),
+    ...(name ? { name } : {}),
+    ...(description ? { description } : {}),
+    ...(model ? { model } : {}),
+    ...(tools ? { tools } : {}),
+    ...(disableModelInvocation !== undefined ? { disableModelInvocation } : {}),
+    ...(userInvocable !== undefined ? { userInvocable } : {}),
     body,
+  };
+}
+
+function agentIdFromFileName(fileName: string): string {
+  return basename(fileName)
+    .replace(/\.agent\.md$/i, "")
+    .replace(/\.md$/i, "")
+    .trim();
+}
+
+function normalizeAgentId(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function buildPresetFromParsed(
+  parsed: ParsedAgentFile,
+  fallbackTitle: string,
+  source: SubagentSource,
+): SubagentPreset | undefined {
+  const id = normalizeAgentId(parsed.name ?? fallbackTitle);
+  if (!id || !parsed.body.trim()) return undefined;
+  if (parsed.disableModelInvocation === true) return undefined;
+  const tools = parsed.tools ?? [];
+  const title = parsed.name ?? fallbackTitle;
+  return {
+    id,
+    title,
+    description: parsed.description ?? parsed.body.trim().split("\n")[0]?.slice(0, 160) ?? id,
+    role: id,
+    systemPrompt: parsed.body.trim(),
+    tools,
+    ...(parsed.model ? { model: parsed.model } : {}),
+    readOnly: isAgentToolSelectionReadOnly(tools),
+    source,
   };
 }
 
@@ -216,19 +310,8 @@ async function readAgentDir(dir: string, source: SubagentSource): Promise<Subage
     try {
       const raw = await readFile(join(dir, entry.name), "utf8");
       const parsed = parseAgentMarkdown(raw);
-      const id = (parsed.name ?? basename(entry.name, ".md")).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
-      if (!id || !parsed.body.trim()) continue;
-      out.push({
-        id,
-        title: parsed.name ?? basename(entry.name, ".md"),
-        description: parsed.description ?? parsed.body.trim().split("\n")[0]?.slice(0, 160) ?? id,
-        role: id,
-        systemPrompt: parsed.body.trim(),
-        tools: parsed.tools ?? [],
-        ...(parsed.model ? { model: parsed.model } : {}),
-        readOnly: false,
-        source,
-      });
+      const built = buildPresetFromParsed(parsed, agentIdFromFileName(entry.name), source);
+      if (built) out.push(built);
     } catch {
       // Ignore unreadable agent files.
     }
@@ -236,34 +319,32 @@ async function readAgentDir(dir: string, source: SubagentSource): Promise<Subage
   return out;
 }
 
-/** Built-in agents first, then user agents, then project agents. Later entries win by id. */
+/**
+ * Loads built-in roles, then user agents, then project agents, then managed agents (later wins).
+ * Supports the official VS Code custom agent locations (`.github/agents/*.agent.md`,
+ * `~/.copilot/agents/*.agent.md`) alongside Ninsor/Pi/Claude folders.
+ */
 export async function listSubagentPresets(cwd?: string | null): Promise<SubagentPreset[]> {
   const merged = new Map<string, SubagentPreset>();
   for (const entry of BUILTIN_SUBAGENTS) merged.set(entry.id, entry);
+  const root = workspaceRoot(cwd);
   const dirs: Array<{ dir: string; source: SubagentSource }> = [
     { dir: join(agentRoot(), "agents"), source: "user" },
-    { dir: join(workspaceRoot(cwd), ".pi", "agents"), source: "project" },
-    { dir: join(workspaceRoot(cwd), ".claude", "agents"), source: "project" },
+    { dir: join(homedir(), ".copilot", "agents"), source: "user" },
+    { dir: join(root, product.dataFolderName, "agents"), source: "project" },
+    { dir: join(root, ".pi", "agents"), source: "project" },
+    { dir: join(root, ".claude", "agents"), source: "project" },
+    { dir: join(root, ".github", "agents"), source: "project" },
   ];
   for (const { dir, source } of dirs) {
     for (const entry of await readAgentDir(dir, source)) merged.set(entry.id, entry);
   }
   try {
-    const { managedRootDir, listManagedAgentFiles } = await import("../../../../../code/electronMain/host/ninsorAgentResources/managed");
+    const { managedRootDir, listManagedAgentFiles } = await import("../../resources/managed");
     for (const file of await listManagedAgentFiles(managedRootDir())) {
       const parsed = parseAgentMarkdown(file.content);
-      const id = (parsed.name ?? basename(file.path, ".md")).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
-      if (!id || !parsed.body.trim()) continue;
-      merged.set(id, {
-        id,
-        title: parsed.name ?? basename(file.path, ".md"),
-        description: parsed.description ?? parsed.body.trim().split("\n")[0]?.slice(0, 160) ?? id,
-        role: id,
-        systemPrompt: parsed.body.trim(),
-        tools: parsed.tools ?? [],
-        readOnly: false,
-        source: "managed",
-      });
+      const built = buildPresetFromParsed(parsed, agentIdFromFileName(file.path), "managed");
+      if (built) merged.set(built.id, built);
     }
   } catch {
     // Managed agents are optional.

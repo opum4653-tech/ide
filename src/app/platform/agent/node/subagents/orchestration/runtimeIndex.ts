@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../host/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../agent/agentPaths";
 import { registerSubagentControlTools } from "./agents";
 import { registerAgentTeamTools } from "./agentTeam";
 import { registerKnowledgeTools } from "./knowledge";
@@ -35,7 +35,7 @@ export default function appOrchTools(config: OrchToolsConfig = {}): ExtensionFac
   const baseCwd = resolve(config.cwd ?? defaultAgentWorkspaceDir());
   return (ninsorAgent: ExtensionAPI) => {
     registerKnowledgeTools(ninsorAgent, baseCwd);
-    registerSubagentControlTools(ninsorAgent);
+    registerSubagentControlTools(ninsorAgent, baseCwd);
     registerAgentTeamTools(ninsorAgent, baseCwd);
     registerWorktreeSwarmTools(ninsorAgent, baseCwd);
     registerVerificationTools(ninsorAgent, baseCwd);

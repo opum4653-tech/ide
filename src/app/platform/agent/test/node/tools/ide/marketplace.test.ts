@@ -13,7 +13,7 @@ const mockListPlugins = vi.fn();
 const mockMcpConfigRead = vi.fn();
 const mockPluginSnapshot = vi.fn();
 
-vi.mock("../../../../../../src/app/code/electronMain/host/ninsorAgent/ninsorAgentResources", () => ({
+vi.mock("../../../../node/extensions/extensionResources", () => ({
   marketplaceScan: (...args: unknown[]) => mockScan(...args),
   marketplaceAction: (...args: unknown[]) => mockAction(...args),
   setPluginEnabled: (...args: unknown[]) => mockSetEnabled(...args),
@@ -21,7 +21,7 @@ vi.mock("../../../../../../src/app/code/electronMain/host/ninsorAgent/ninsorAgen
   mcpConfigRead: (...args: unknown[]) => mockMcpConfigRead(...args),
 }));
 
-vi.mock("../../../../../../src/app/code/electronMain/host/plugins/pluginState", () => ({
+vi.mock("../../../../node/extensions/pluginState", () => ({
   pluginSnapshot: (...args: unknown[]) => mockPluginSnapshot(...args),
 }));
 

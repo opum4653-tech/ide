@@ -8,22 +8,22 @@ import os from "node:os";
 import { dirname, join } from "node:path";
 import { closeStorage, openStorage } from "@app/storage";
 import { product } from "@app/product";
-import { collectTsDiagnostics } from "../../../../../code/electronMain/lsp/markerStore";
-import { walkUpProjectRoot } from "../../../../../code/electronMain/lsp/serverManager";
-import { queryWorkspaceSymbols } from "../../../../../code/electronMain/ipc/repomap";
+import { collectTsDiagnostics } from "../../../../workspace/lsp/node/markerStore";
+import { walkUpProjectRoot } from "../../../../workspace/lsp/node/serverManager";
+import { queryWorkspaceSymbols } from "../../context/repoMap";
 import { shouldRunCriticGate } from "../../brain/evals/criticGate";
 import { analyzeStuckSteps, type StepObservation } from "../../brain/processors/stuckDetector";
 import { createBrainStorageFromDriver } from "../../brain/runtimeStore";
 import { validateTaskDag } from "../../brain/workflows/taskGraph";
-import { buildAgentBrainSections } from "../../../../../code/electronMain/host/context/modelPrompts";
-import { computeTextEmbedding, parseCodeFile } from "../../../../../code/electronMain/host/context/codebaseIndexer";
-import { loadWorkspaceRules } from "../../../../../code/electronMain/host/context/rulesLoader";
+import { buildAgentBrainSections } from "../../context/modelPrompts";
+import { computeTextEmbedding, parseCodeFile } from "../../context/codebaseIndexer";
+import { loadWorkspaceRules } from "../../context/rulesLoader";
 import {
   resetAgentRuntimeConfigCacheForTest,
   updateAgentRuntimeConfig,
-} from "../../host/core/agentRuntimeConfig";
-import { extractResourceLockKeys } from "../../host/core/resourceLocks";
-import { classifyPromptFailure } from "../../../../../code/electronMain/host/providers/failoverPolicy";
+} from "../../agent/agentRuntimeConfig";
+import { extractResourceLockKeys } from "../../agent/resourceLocks";
+import { classifyPromptFailure } from "../../providers/failoverPolicy";
 import { isWithinRoot, resolveToolPath } from "../fs/workspace/paths";
 import { registerLoopBreaker } from "../guard/runtime/loopBreaker";
 import { scrubSecretsFromText } from "../guard/security/secretScrubber";

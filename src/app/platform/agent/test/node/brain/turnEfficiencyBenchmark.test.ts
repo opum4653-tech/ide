@@ -12,9 +12,9 @@ import { closeStorage, openStorage } from "@app/storage";
 import { createBrainStorageFromDriver } from "../../../node/brain/runtimeStore";
 import { BrainAgentController } from "../../../node/brain/controller/agentController";
 import { TurnTelemetryTracker } from "../../../node/brain/observability/turnTelemetry";
-import { buildSplitAgentPromptParts, registerPromptBuilder } from "../../../../../code/electronMain/host/context/promptBuilder";
+import { buildSplitAgentPromptParts, registerPromptBuilder } from "../../../node/context/promptBuilder";
 import { coreToolsForMode } from "../../../node/tools/router/catalog";
-import { recordFileExplored, resetWorkingMemory } from "../../../../../code/electronMain/host/context/sessionTracker";
+import { recordFileExplored, resetWorkingMemory } from "../../../node/context/sessionTracker";
 
 const tempDirs: string[] = [];
 
@@ -111,8 +111,8 @@ describe("Turn telemetry and baseline token-efficiency measurement", () => {
     const portablePrompt = buildPortableBrainSections({ mode: "agent", cwd: dir }).join("\n");
 
     const { classifyTurnIntent, pruneToolsForTurnIntent } = await import("../../../common/routerIntent");
-    const casualPruned = pruneToolsForTurnIntent(coreToolsForMode("agent"), "agent", classifyTurnIntent("hi", "agent"));
-    const reviewPruned = pruneToolsForTurnIntent(coreToolsForMode("agent"), "agent", classifyTurnIntent("review this extension project", "agent"));
+    const casualPruned = pruneToolsForTurnIntent(coreToolsForMode("agent"), "agent", "casual");
+    const reviewPruned = pruneToolsForTurnIntent(coreToolsForMode("agent"), "agent", classifyTurnIntent("/review this extension project", "agent"));
 
     const metricSummary = {
       beforeAgentStartListeners: hookCounts["before_agent_start"] ?? 0,

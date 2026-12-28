@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../host/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../agent/agentPaths";
 import { registerConfigDataTools } from "./config";
 import { registerNetAndUtilityTools } from "./net";
 import { registerSqliteTools } from "./sqlite";

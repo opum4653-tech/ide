@@ -7,22 +7,17 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, rename, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { isAgentWorkerProcess } from "../../../../../../code/electronMain/agentSlot/workerBridge";
+import { getAgentHostDeps } from "../../../../common/contracts/hostDeps";
 import { registerGuardedTool } from "../../common/toolSafety";
 import { resolveActiveCwd, resolveToolPath } from "../workspace/paths";
 
 async function trashOrQuarantine(absPath: string, baseCwd: string): Promise<{ method: "trash" | "quarantine"; destination?: string }> {
-  if (!isAgentWorkerProcess()) {
-    try {
-      const electronPkg = "electron";
-      const electronMod = (await import(/* @vite-ignore */ electronPkg)) as { shell?: { trashItem?: (p: string) => Promise<void> } };
-      if (electronMod.shell?.trashItem) {
-        await electronMod.shell.trashItem(absPath);
-        return { method: "trash" };
-      }
-    } catch {
-      // Fall back to reversible workspace quarantine when invoked outside Electron main
+  try {
+    if (await getAgentHostDeps().platform?.trashItem?.(absPath)) {
+      return { method: "trash" };
     }
+  } catch {
+    // Fall back to reversible workspace quarantine when invoked outside Electron main
   }
   const trashDir = join(baseCwd, ".appTrash");
   await mkdir(trashDir, { recursive: true });

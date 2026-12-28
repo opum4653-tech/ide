@@ -3,5 +3,5 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export * from "../host/core/agentRuntimePolicy";
-export * from "../host/core/billingPolicy";
+export * from "../agent/agentRuntimePolicy";
+export * from "../agent/billingPolicy";

@@ -15,7 +15,7 @@ import {
   clearEmbeddingCache,
   computeTextEmbedding,
   getEmbeddingCacheStats,
-} from "../../../../../../code/electronMain/host/context/codebaseIndexer";
+} from "../../../../node/context/codebaseIndexer";
 import { KnowledgeService, normalizeWorkspaceScope } from "../../../../node/brain/memory/knowledgeService";
 import { ObservationalMemoryEngine } from "../../../../node/brain/memory/observationalMemory";
 import { runMemoryReflectionConsolidation } from "../../../../node/brain/memory/reflectionJob";

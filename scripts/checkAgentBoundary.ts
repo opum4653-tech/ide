@@ -18,7 +18,8 @@ const FORBIDDEN_FULL_EXTENSION_PATTERNS: readonly { label: string; regex: RegExp
   { label: "react import", regex: /from\s+["']react(?:-dom)?["']/ },
   { label: "@app/workbench import", regex: /from\s+["']@app\/workbench|src\/app\/workbench/ },
   { label: "UI package import", regex: /from\s+["']@app\/(?:account|auditCenter|billing|collaboration|contract|conversation|dialogs|experts|files|filesTree|home|layout|library|locale|markdown|mcp|memory|modules|onboarding|primitives|runtime|settings|settingsModels|shared|shell|sidebar|slots|state|theme|workbench)(?:\/|["'])/ },
-  { label: "casdoor module import", regex: /(?:from|import\()\s*["'][^"']*(?:electronMain\/casdoor|@app\/authCasdoor)/ },
+  { label: "casdoor module import", regex: /(?:from|import\()\s*["'][^"']*(?:electronMain\/(?:casdoor|authentication)|@app\/authCasdoor)/ },
+  { label: "electronMain reverse import", regex: /(?:from|import\(|require\()\s*["'][^"']*electronMain\// },
 ];
 
 const FORBIDDEN_AGENT_CORE_PATTERNS: readonly { label: string; regex: RegExp }[] = [
@@ -38,13 +39,13 @@ const STRICT_NAME_PATHS: readonly string[] = [
   join(ROOT, "src", "app", "platform", "agent", "node", "agent"),
   join(ROOT, "src", "app", "platform", "agent", "common", "agentSlot.ts"),
   join(ROOT, "src", "app", "platform", "agent", "common", "runtimeConfig.ts"),
-  join(ROOT, "src", "app", "code", "electronMain", "agentSlot"),
+  join(ROOT, "src", "app", "code", "electronMain", "agent"),
   join(ROOT, "src", "app", "code", "electronMain", "bootstrap", "recoverableError.ts"),
   join(ROOT, "src", "app", "code", "electronMain", "ipc", "agentSlot.ts"),
-  join(ROOT, "src", "app", "code", "electronMain", "host", "providers", "nativeProvider.ts"),
+  join(ROOT, "src", "app", "code", "electronMain", "agent", "nativeSlotProvider.ts"),
   join(ROOT, "src", "app", "platform", "agent", "node", "brain", "observability", "turnTelemetry.ts"),
   join(ROOT, "src", "app", "platform", "agent", "common", "routerIntent.ts"),
-  join(ROOT, "src", "app", "workbench", "contrib", "contract", "src", "controller", "agentSlotClient.ts"),
+  join(ROOT, "src", "app", "workbench", "contrib", "chat", "contract", "src", "controller", "agentSlotClient.ts"),
   join(ROOT, "scripts", "checkAgentBoundary.ts"),
 ];
 

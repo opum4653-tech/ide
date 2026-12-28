@@ -5,8 +5,8 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { collectTsDiagnostics, getAllMarkers } from "../../../../../../code/electronMain/lsp/markerStore";
-import { collectLanguageServerDiagnostics } from "../../../../../../code/electronMain/lsp/diagnosticsCollector";
+import { collectTsDiagnostics, getAllMarkers } from "../../../../../workspace/lsp/node/markerStore";
+import { collectLanguageServerDiagnostics } from "../../../../../workspace/lsp/node/diagnosticsCollector";
 import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
 import { registerGuardedTool } from "../../common/toolSafety";
 

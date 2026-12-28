@@ -19,14 +19,12 @@ export interface TaskComplexityAssessment {
 
 const FILE_PATH_RE = /(?:^|[\s"'`(])(?:[\w.-]+\/)+[\w.-]+\.[a-z0-9]{1,8}\b/gi;
 const MULTI_STEP_RE =
-  /\b(refactor\w*|migrat\w+|redesign\w*|architect\w*|end[- ]to[- ]end|across|integr\w+|benchmark\w*|all (?:files|tests|callsites)|everywhere)\b/i;
-const ERROR_RE = /(stack trace|traceback|\w*Error:|exception|crash\w*|failed to|exit code [1-9])/i;
-const DEEP_WORK_RE =
-  /\b(architect\w*|refactor\w*|debug\w*|deadlock|race condition|migrat\w+|security|audit\w*|optimi[sz]\w+|compiler|kernel|root cause|multi[- ]file)\b/gi;
+  /\b(refactor\w*|migrat\w+|redesign\w*|architect\w*|end[- ]to[- ]end|integr\w+|benchmark\w*|all (?:files|tests|callsites))\b/i;
+const ERROR_RE = /(stack trace|traceback|\w*Error:|exception|crash\w*|exit code [1-9])/i;
+const TECHNICAL_DEPTH_RE =
+  /\b(deadlock|race condition|security|compiler|kernel|root cause|IPC|SQLite|schema|migration)\b/gi;
 const LIST_LINE_RE = /^\s*(?:[-*]|\d+[.)])\s+\S/gm;
 const CODE_FENCE_RE = /```/g;
-const CASUAL_RE = /^(?:hi|hello|hey|thanks|thank you|ok|okay|হ্যালো|হাই|ধন্যবাদ|ঠিক আছে)\b/i;
-const SIMPLE_QUESTION_RE = /^(?:what|who|which|where|when|why|how)\b[^?.]{0,80}\?*$/i;
 
 function countMatches(text: string, re: RegExp): number {
   const matches = text.match(re);
@@ -56,8 +54,9 @@ export function effortForTier(tier: TaskComplexityTier): BrainReasoningEffort {
 }
 
 /**
- * Scores a user request so the brain can pick a light model for small asks
- * and a reasoning model for broad, multi-file or error-driven work.
+ * Scores a request strictly by structural complexity signals (length, file path count,
+ * stack traces, structured checklists, and code blocks) — language-agnostic with zero
+ * human-language keyword lists.
  */
 export function assessTaskComplexity(text: string | undefined): TaskComplexityAssessment {
   const raw = typeof text === "string" ? text : "";
@@ -90,13 +89,13 @@ export function assessTaskComplexity(text: string | undefined): TaskComplexityAs
     signals.push("multi-step");
   }
 
-  const deepHits = new Set(
-    (trimmed.match(DEEP_WORK_RE) ?? []).map((hit) => hit.toLowerCase().replace(/\s+/g, " ")),
+  const techHits = new Set(
+    (trimmed.match(TECHNICAL_DEPTH_RE) ?? []).map((hit) => hit.toLowerCase().replace(/\s+/g, " ")),
   );
-  if (deepHits.size >= 3) {
+  if (techHits.size >= 3) {
     score += 2;
     signals.push("deep-work");
-  } else if (deepHits.size >= 1) {
+  } else if (techHits.size >= 1) {
     score += 1;
     signals.push("focused-work");
   }
@@ -118,12 +117,7 @@ export function assessTaskComplexity(text: string | undefined): TaskComplexityAs
     signals.push("code-blocks");
   }
 
-  const casual = chars > 0 && (CASUAL_RE.test(trimmed) || (chars <= 60 && SIMPLE_QUESTION_RE.test(trimmed)));
-  if (casual) {
-    score = 0;
-    signals.length = 0;
-    signals.push("casual");
-  } else if (chars > 0 && chars <= 120 && !MULTI_STEP_RE.test(trimmed) && filePaths === 0) {
+  if (chars > 0 && chars <= 120 && filePaths === 0 && fences === 0 && listLines < 2 && !ERROR_RE.test(trimmed)) {
     score = Math.min(score, 1);
     signals.push("short-ask");
   }

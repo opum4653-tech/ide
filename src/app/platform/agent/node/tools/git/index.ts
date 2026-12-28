@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
-import { defaultAgentWorkspaceDir } from "../../host/core/hostPaths";
+import { defaultAgentWorkspaceDir } from "../../agent/agentPaths";
 import { registerGitBranchTools } from "./branch/branches";
 import { registerGitHistoryTools } from "./core/history";
 import { registerGitRemoteSearchTools } from "./core/remoteSearch";

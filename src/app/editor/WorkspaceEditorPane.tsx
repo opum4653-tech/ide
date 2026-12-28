@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { parsePatch } from "diff";
 import { Check, Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
-import { MonacoCodePreview, MonacoDiffView } from "@app/workbench";
+import { FilePreview, MonacoCodePreview, MonacoDiffView } from "@app/workbench";
 import { MarkdownWidget } from "@app/markdown";
 import {
   isBrainArtifactPath,
@@ -16,7 +16,7 @@ import {
   useAgentRuntimeConfig,
 } from "@app/contract/ninsorAgentClient";
 import { useSessionStore } from "@app/state/sessionStore";
-import { codeLanguage, detectPreviewKind } from "@app/platform/files/fileKind";
+import { codeLanguage, detectPreviewKind, isTextEditableKind } from "@app/platform/files/fileKind";
 import { ArtifactPlanBar } from "./ArtifactPlanBar";
 import { MarkdownFilePreview } from "./MarkdownFilePreview";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
@@ -152,11 +152,14 @@ export function WorkspaceEditorPane({
   const setActiveTab = useWorkspaceTabsStore((s) => s.setActiveTab);
 
   const dirty = tab.kind === "file" && tab.content !== tab.savedContent;
-  const isMarkdownFile = tab.kind === "file" && detectPreviewKind(tab.path) === "markdown";
+  const previewKind = tab.kind === "file" ? detectPreviewKind(tab.path) : "code";
+  const isMarkdownFile = tab.kind === "file" && previewKind === "markdown";
   const isBrainDoc =
     tab.kind === "file" &&
     (Boolean(tab.isBrainArtifact) || isBrainArtifactPath(tab.path) || proposal?.planFilePath === tab.path);
   const isBrainHtmlWidget = isBrainDoc && /\.(html?|svg)$/i.test(tab.path);
+  const isBinaryOrMediaFile =
+    tab.kind === "file" && !isBrainHtmlWidget && !isTextEditableKind(previewKind);
   const docTheme =
     typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark"
       ? "dark"
@@ -247,7 +250,7 @@ export function WorkspaceEditorPane({
                 <span>{inlineBusy ? "Editing…" : "Ask AI"}</span>
               </button>
             )}
-            {tab.kind === "file" && !isMarkdownFile && !inlineDiff && (
+            {tab.kind === "file" && !isMarkdownFile && !isBinaryOrMediaFile && !inlineDiff && (
               <button
                 type="button"
                 className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
@@ -327,6 +330,10 @@ export function WorkspaceEditorPane({
           cwd={cwd}
           onToast={onToast}
         />
+      ) : isBinaryOrMediaFile ? (
+        <div className="workspace-editor-pane__preview" data-testid="workspace-media-preview">
+          <FilePreview filename={tab.title} content={tab.content} onCopyText={(t) => void navigator.clipboard?.writeText(t)} />
+        </div>
       ) : (
         <div className="workspace-editor-pane__editor">
           <MonacoCodePreview
