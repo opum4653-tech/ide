@@ -18,6 +18,7 @@ function makeDiffMessage(opts: {
   return {
     id: `msg-${opts.toolCallId}`,
     role: "assistant",
+    complete: true,
     createdAt: 1000,
     parts: [
       {
@@ -32,8 +33,8 @@ function makeDiffMessage(opts: {
               type: "diff",
               diff: {
                 path: opts.path,
-                old: opts.oldText,
-                new: opts.newText,
+                old: opts.oldText ?? "",
+                new: opts.newText ?? "",
                 isNew: opts.isNew,
               },
             },
