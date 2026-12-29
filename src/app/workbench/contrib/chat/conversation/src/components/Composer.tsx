@@ -7,9 +7,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useComposerAttachments } from "../composer/controller/useComposerAttachments";
 import { MentionPicker } from "./MentionPicker";
 import { AudioLines, ChevronDown, Mic, type LucideIcon } from "lucide-react";
-import type { ElectronWindowApi } from "@app/platform/electronApi";
 import { Spinner } from "@app/primitives";
-import { product } from "@app/product";
 import {
   ModelSelector,
   PermissionPicker,
@@ -26,6 +24,7 @@ import {
 } from "@app/contract/markdown/contentBlocks";
 import {
   createInputHistory,
+  navigateHistory,
   type InputHistory,
 } from "@app/contract/inputHistory";
 import { InputAddMenu } from "./InputAddMenu";
@@ -37,11 +36,10 @@ import { readImageFile as readImageFileImpl, pickFiles as pickFilesImpl, pickIma
 import { send as sendImpl, enqueue as enqueueImpl } from "../composer/controller/send";
 import { useAdaptiveComposerLayout } from "../composer/controller/composerAdaptive";
 import { useExtensionText } from "../composer/controller/useExtensionText";
-import { useComposerPaste } from "../composer/controller/useComposerPaste";
 import { usePopovers } from "../composer/controller/usePopovers";
 import { usePluginSlots } from "../composer/controller/usePluginSlots";
-import { useInputHistory } from "../composer/controller/useInputHistory";
 import { PluginToolbar } from "../composer/components/PluginToolbar";
+import { ComposerRichInput, type ComposerRichInputHandle } from "../composer/components/ComposerRichInput";
 import { ActionButtons } from "../composer/components/ActionButtons";
 import { LiveVoicePanel } from "../composer/components/LiveVoicePanel";
 import { useLiveVoice } from "../composer/controller/useLiveVoice";
@@ -53,6 +51,7 @@ import {
 } from "../composer/components/ComposerChips";
 import { ComposerSceneTag } from "../composer/components/ComposerSceneTag";
 import { ComposerMetaRow } from "../composer/components/ComposerMetaRow";
+import { useRotatingComposerPlaceholder } from "../composer/controller/composerPlaceholders";
 
 import type { AgentEntry } from "@app/sharedTypes";
 import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
@@ -121,6 +120,7 @@ export function ComposerInner({
    
   usageSessionId,
   usageMsgCount,
+  metaPlacement = "auto",
   extensionText,
   extensionTextNonce,
 }: {
@@ -199,6 +199,7 @@ export function ComposerInner({
   usageSessionId?: string;
    
   usageMsgCount?: number;
+  metaPlacement?: "auto" | "above" | "below";
    
   extensionText?: string;
   extensionTextNonce?: number;
@@ -234,7 +235,12 @@ export function ComposerInner({
   const stopSpinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recognitionRef = useRef<VoiceRecognition | null>(null);
   const composerContainerRef = useRef<HTMLElement>(null);
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const richInputRef = useRef<ComposerRichInputHandle>(null);
+  const ref = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    ref.current = richInputRef.current?.getElement() ?? null;
+  });
 
   useEffect(() => {
     if (streaming) {
@@ -259,7 +265,12 @@ export function ComposerInner({
     };
   }, []);
 
-  const { isLayoutLatched } = useAdaptiveComposerLayout({
+  const hasMessages = (usageMsgCount ?? 0) > 0;
+  const isDockedBelow =
+    metaPlacement === "below" || (metaPlacement === "auto" && hasMessages);
+  const showTopMetaRow = showMeta !== false && !isDockedBelow;
+  const showBottomMetaRow = showMeta !== false && isDockedBelow;
+  const { isLayoutLatched: adaptiveLatched } = useAdaptiveComposerLayout({
     text,
     attachmentCount: attachments.length,
     imageCount: images.length,
@@ -267,6 +278,7 @@ export function ComposerInner({
     textareaRef: ref,
     containerRef: composerContainerRef,
   });
+  const isLayoutLatched = showTopMetaRow || adaptiveLatched;
 
   const updateText = (next: string | ((prev: string) => string)) => {
     const value =
@@ -413,42 +425,81 @@ export function ComposerInner({
     updateText,
   });
 
-  const onPaste = useComposerPaste({
-    ref, text, setImages, updateText, setCursorPos, onToast,
-    electronApi: (window as unknown as { api?: ElectronWindowApi }).api,
-  });
-
   const { mention, setMention, mentionKeyDownRef, anchorRect, handleMentionSelect, handleSlashPick, slashVisible } = usePopovers({
     ref, text, cursorPos, apiReady, streaming, disabled, updateText, setCursorPos,
   });
 
-  const { onKeyDown: onTextareaKeyDown } = useInputHistory({
-    ref, text, cursorPos, updateText, slashVisible,
-    histRef, histCursorRef, draftRef,
+  const handleHistoryNav = (direction: "up" | "down"): boolean => {
+    if (direction === "up") {
+      if (histCursorRef.current === histRef.current.items.length) {
+        draftRef.current = textRef.current;
+      }
+      const r = navigateHistory(histRef.current, histCursorRef.current, "up", draftRef.current);
+      if (r.text !== textRef.current) {
+        histCursorRef.current = r.cursor;
+        updateText(r.text);
+        setCursorPos(r.text.length);
+        requestAnimationFrame(() => richInputRef.current?.focusEnd());
+        return true;
+      }
+      return false;
+    }
+    const r = navigateHistory(histRef.current, histCursorRef.current, "down", draftRef.current);
+    if (r.cursor !== histCursorRef.current) {
+      histCursorRef.current = r.cursor;
+      updateText(r.text);
+      setCursorPos(r.text.length);
+      requestAnimationFrame(() => richInputRef.current?.focusEnd());
+      return true;
+    }
+    return false;
+  };
 
-    onSend: () => {
-      if (text.trim().startsWith("/btw")) {
+  const handleSubmitFromInput = () => {
+    if (textRef.current.trim().startsWith("/btw")) {
+      send();
+      return;
+    }
+    if (streaming) {
+      if (runtimeCfg.newMessageBehavior === "interrupt") {
+        onCancel?.();
         send();
-        return;
-      }
-      if (streaming) {
-        if (runtimeCfg.newMessageBehavior === "interrupt") {
-          onCancel?.();
-          send();
-        } else {
-          enqueue();
-        }
       } else {
-        send();
+        enqueue();
       }
-    },
-  });
+    } else {
+      send();
+    }
+  };
 
   const showModelPicker = !!onModelChange && !!models;
   const showWorkspacePicker = !!onSelectWorkspace && !!workspaces;
-  const hasMessages = (usageMsgCount ?? 0) > 0;
-  const showTopMetaRow = showMeta !== false && !hasMessages;
-  const showBottomMetaRow = showMeta !== false && hasMessages;
+  const movePickersBelow = showBottomMetaRow;
+  const rotatingPlaceholder = useRotatingComposerPlaceholder(!placeholder && !sceneTag && text.length === 0);
+
+  const modelControl = showModelPicker ? (
+    <ModelSelector
+      modelId={modelId}
+      autoMode={autoModelMode}
+      models={models!}
+      onModelChange={onModelChange!}
+      onAutoModeChange={onAutoModelModeChange}
+      thinkingLevel={thinkingLevel}
+      onThinkingChange={onThinkingChange}
+    />
+  ) : (
+    <button
+      className="wb-composer__model"
+      onClick={(e) => {
+        e.stopPropagation();
+        ph("Select a model");
+      }}
+    >
+      Auto <ChevronDown size={12} aria-hidden="true" />
+    </button>
+  );
+
+  const modeControl = <PermissionPicker onToast={onToast} />;
 
   const composerCls = [
     "wb-composer",
@@ -512,34 +563,32 @@ export function ComposerInner({
         <ComposerSceneTag sceneTag={sceneTag} onClear={onClearSceneTag} />
 
         <div className="wb-composer__stage">
-          <textarea
-            ref={ref}
-            className="wb-composer__input"
-            rows={1}
+          <ComposerRichInput
+            ref={richInputRef}
             value={text}
             disabled={disabled}
             placeholder={
               sceneTag
                 ? ""
-                : placeholder ?? `Ask ${product.nameShort}`
+                : placeholder ?? rotatingPlaceholder.text
             }
-            onChange={(e) => {
-              updateText(e.target.value);
-              setCursorPos(e.target.selectionStart ?? e.target.value.length);
-
+            placeholderVisible={placeholder ? true : rotatingPlaceholder.visible}
+            slashVisible={slashVisible || mention !== null}
+            submitWithCtrlEnter={Boolean(runtimeCfg.submitWithCtrlEnter)}
+            onChange={(nextValue, nextCursor) => {
+              updateText(nextValue);
+              setCursorPos(nextCursor);
               histCursorRef.current = histRef.current.items.length;
             }}
-            onSelect={(e) =>
-              setCursorPos((e.target as HTMLTextAreaElement).selectionStart ?? cursorPos)
-            }
-            onPaste={onPaste}
-            onClick={(e) =>
-              setCursorPos((e.target as HTMLTextAreaElement).selectionStart ?? cursorPos)
-            }
-            onKeyUp={(e) =>
-              setCursorPos((e.target as HTMLTextAreaElement).selectionStart ?? cursorPos)
-            }
-            onKeyDown={onTextareaKeyDown}
+            onCursorChange={setCursorPos}
+            onSend={handleSubmitFromInput}
+            onHistoryNav={handleHistoryNav}
+            onPasteFile={(file) => {
+              void readImageFile(file).then((att) => {
+                if (att) setImages((prev) => [...prev, att]);
+              });
+            }}
+            onToast={onToast}
           />
           <MentionPicker
             open={mention !== null}
@@ -594,27 +643,7 @@ export function ComposerInner({
           </div>
           <div className="wb-composer__spacer wb-composer__footer-spacer" />
           <div className="wb-composer__footer-right">
-          {showModelPicker ? (
-            <ModelSelector
-              modelId={modelId}
-              autoMode={autoModelMode}
-              models={models!}
-              onModelChange={onModelChange!}
-              onAutoModeChange={onAutoModelModeChange}
-              thinkingLevel={thinkingLevel}
-              onThinkingChange={onThinkingChange}
-            />
-          ) : (
-            <button
-              className="wb-composer__model"
-              onClick={(e) => {
-                e.stopPropagation();
-                ph("Select a model");
-              }}
-            >
-              Auto <ChevronDown size={14} aria-hidden="true" />
-            </button>
-          )}
+          {!movePickersBelow && modelControl}
           {text.trim() && cost.newTokens >= 100 && (
             <span
               className={"wb-composer__cost wb-composer__cost--" + cost.severity}
@@ -626,7 +655,7 @@ export function ComposerInner({
             </span>
           )}
           {usageSessionId && <ContextUsagePill sessionId={usageSessionId} onRefreshSignal={usageMsgCount} />}
-          <PermissionPicker onToast={onToast} />
+          {!movePickersBelow && modeControl}
           {runtimeCfg.voiceChatEnabled !== false && (
             <button
               type="button"
@@ -648,7 +677,7 @@ export function ComposerInner({
               data-testid="composer-voice-button"
             >
               {voiceStarting ? (
-                <Spinner size={15} label="Starting voice input" />
+                <Spinner size={18} label="Starting voice input" />
               ) : listening ? (
                 <span className="wb-voice-bars" aria-hidden="true">
                   <span className="wb-voice-bar" style={{ transform: `scaleY(${voiceLevels[0]})` }} />
@@ -656,7 +685,7 @@ export function ComposerInner({
                   <span className="wb-voice-bar" style={{ transform: `scaleY(${voiceLevels[2]})` }} />
                 </span>
               ) : (
-                <Mic size={16} />
+                <Mic size={20} strokeWidth={1.8} />
               )}
             </button>
           )}
@@ -681,9 +710,9 @@ export function ComposerInner({
               data-testid="composer-live-voice-button"
             >
               {liveVoice.status === "connecting" ? (
-                <Spinner size={15} label="Connecting Live Voice" />
+                <Spinner size={18} label="Connecting Live Voice" />
               ) : (
-                <AudioLines size={16} />
+                <AudioLines size={20} strokeWidth={1.8} />
               )}
             </button>
           )}
@@ -716,6 +745,12 @@ export function ComposerInner({
           workspaceLoading={workspaceLoading}
           onPlaceholder={ph}
           onToast={onToast}
+          rightSlot={
+            <>
+              {modelControl}
+              {modeControl}
+            </>
+          }
         />
       )}
     </div>

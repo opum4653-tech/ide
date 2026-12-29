@@ -9,10 +9,11 @@ const COMPOSER_INPUT_MIN_HEIGHT = 44;
 const COMPOSER_INPUT_MAX_HEIGHT = 180;
 
 function syncTextareaHeight(
-  el: HTMLTextAreaElement,
+  el: HTMLElement,
   lastHeightRef: MutableRefObject<number | null>,
   inlineSingleLine = false,
 ): void {
+  if (!(el instanceof HTMLTextAreaElement)) return;
   if (inlineSingleLine) {
     lastHeightRef.current = 28;
     el.style.height = "28px";
@@ -34,7 +35,7 @@ function syncTextareaHeight(
 }
 
 export interface UseExtensionTextArgs {
-  ref: MutableRefObject<HTMLTextAreaElement | null>;
+  ref: MutableRefObject<HTMLElement | null>;
   text: string;
   setText: Dispatch<SetStateAction<string>>;
   setCursorPos: (n: number) => void;
@@ -102,7 +103,9 @@ export function useExtensionText(args: UseExtensionTextArgs): void {
       const el = ref.current;
       if (!el) return;
       el.focus();
-      el.selectionStart = el.selectionEnd = el.value.length;
+      if (el instanceof HTMLTextAreaElement) {
+        el.selectionStart = el.selectionEnd = el.value.length;
+      }
     });
      
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,7 +130,9 @@ export function useExtensionText(args: UseExtensionTextArgs): void {
       const el = ref.current;
       if (!el) return;
       el.focus();
-      el.selectionStart = el.selectionEnd = next.length;
+      if (el instanceof HTMLTextAreaElement) {
+        el.selectionStart = el.selectionEnd = next.length;
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalTextNonce]);
@@ -145,11 +150,13 @@ export function useExtensionText(args: UseExtensionTextArgs): void {
       });
       requestAnimationFrame(() => {
         const el = ref.current;
-        if (!el || el.disabled) return;
+        if (!el || (el instanceof HTMLTextAreaElement && el.disabled)) return;
         el.focus();
-        const len = el.value.length;
-        el.selectionStart = el.selectionEnd = len;
-        setCursorPos(len);
+        if (el instanceof HTMLTextAreaElement) {
+          const len = el.value.length;
+          el.selectionStart = el.selectionEnd = len;
+          setCursorPos(len);
+        }
       });
     };
     window.addEventListener("app:insert-composer-text", onInsertComposer);
@@ -164,9 +171,11 @@ export function useExtensionText(args: UseExtensionTextArgs): void {
     setCursorPos(next.length);
     requestAnimationFrame(() => {
       const el = ref.current;
-      if (!el || el.disabled) return;
+      if (!el || (el instanceof HTMLTextAreaElement && el.disabled)) return;
       el.focus();
-      el.selectionStart = el.selectionEnd = next.length;
+      if (el instanceof HTMLTextAreaElement) {
+        el.selectionStart = el.selectionEnd = next.length;
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);

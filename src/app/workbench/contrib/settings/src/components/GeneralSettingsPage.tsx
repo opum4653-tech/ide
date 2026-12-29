@@ -4,9 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Select, Switch } from "@app/primitives";
+import { Button, RefreshButton, Select, Switch } from "@app/primitives";
 import { ThemePicker } from "@app/theme/client";
 import {
   DENSITY_LABELS,
@@ -126,6 +125,9 @@ export function GeneralSettingsPage({
   return (
     <div className="settings-section" data-testid="settings-page-general">
       <h2 className="settings-section__title">{localize("settings.nav.general", "General")}</h2>
+      <p className="settings-section__desc">
+        {localize("settings.general.desc", "Configure workspace defaults, appearance, typography, and startup behavior.")}
+      </p>
 
       <div className="settings-group">
         <div className="settings-group__row">
@@ -413,15 +415,15 @@ export function GeneralSettingsPage({
             <div className="settings-group__desc">{localize("settings.general.hotReloadDesc", "Reload live runtime registries without restarting the workbench.")}</div>
           </div>
           <div className="settings-group__control settings-group__control--inline">
-            <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={11} />} onClick={() => handleReload("mcp_all")} disabled={reloadBusy}>
+            <RefreshButton size="sm" variant="secondary" iconSize={11} onRefresh={() => handleReload("mcp_all")} disabled={reloadBusy}>
               MCP
-            </Button>
-            <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={11} />} onClick={() => handleReload("skills")} disabled={reloadBusy}>
+            </RefreshButton>
+            <RefreshButton size="sm" variant="secondary" iconSize={11} onRefresh={() => handleReload("skills")} disabled={reloadBusy}>
               Skills
-            </Button>
-            <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={11} />} onClick={() => handleReload("models")} disabled={reloadBusy}>
+            </RefreshButton>
+            <RefreshButton size="sm" variant="secondary" iconSize={11} onRefresh={() => handleReload("models")} disabled={reloadBusy}>
               Models
-            </Button>
+            </RefreshButton>
           </div>
         </div>
 

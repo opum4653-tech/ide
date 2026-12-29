@@ -4,8 +4,21 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI, ExtensionFactory } from "@earendil-works/pi-coding-agent";
-import { readFile, writeFile } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { readFile, realpath, writeFile } from "node:fs/promises";
+import { extname, isAbsolute, relative, resolve } from "node:path";
+
+async function resolveInsideWorkspace(base: string, rawPath: string): Promise<string> {
+  const realBase = await realpath(base).catch(() => resolve(base));
+  const candidate = resolve(realBase, String(rawPath ?? ""));
+  const realCandidate = await realpath(candidate).catch(() => candidate);
+  const lhs = process.platform === "win32" ? realBase.toLowerCase() : realBase;
+  const rhs = process.platform === "win32" ? realCandidate.toLowerCase() : realCandidate;
+  const rel = relative(lhs, rhs);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+    throw new Error(`Path escapes workspace root: ${rawPath}`);
+  }
+  return candidate;
+}
 
 export function debugTagToken(filePath: string): string {
   const ext = extname(filePath).toLowerCase();
@@ -88,7 +101,7 @@ export default function createDebugLoopExtension(api?: ExtensionAPI): ExtensionF
       },
       execute: async (_id: string, params: Record<string, unknown>, _s: unknown, _u: unknown, ctx?: { cwd?: string }) => {
         const base = ctx?.cwd || process.cwd();
-        const abs = resolve(base, String(params.path ?? ""));
+        const abs = await resolveInsideWorkspace(base, String(params.path ?? ""));
         const raw = await readFile(abs, "utf8");
         const insertions = Array.isArray(params.insertions)
           ? (params.insertions as Array<{ line: number; statement: string }>)
@@ -118,7 +131,7 @@ export default function createDebugLoopExtension(api?: ExtensionAPI): ExtensionF
         const rawPaths = Array.isArray(params.paths) ? (params.paths as string[]) : [];
         let totalRemoved = 0;
         for (const p of rawPaths) {
-          const abs = resolve(base, String(p));
+          const abs = await resolveInsideWorkspace(base, String(p));
           const raw = await readFile(abs, "utf8");
           const res = stripDebugLogTags(raw);
           if (res.removedCount > 0) {

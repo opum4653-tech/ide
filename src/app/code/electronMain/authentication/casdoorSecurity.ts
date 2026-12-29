@@ -66,6 +66,9 @@ export function initCasdoorSecurity(deps: CasdoorSecurityDeps): CasdoorSecurityC
         if (win.isMinimized()) win.restore();
         win.focus();
       }
+    }).catch((err: unknown) => {
+      console.error("[casdoor] callback failed:", err);
+      publishCasdoorStatus();
     });
   }
 

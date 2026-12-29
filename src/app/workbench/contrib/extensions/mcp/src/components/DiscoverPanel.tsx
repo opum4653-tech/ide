@@ -14,13 +14,13 @@ import {
   WbFileSlideIcon,
   SparklesIcon,
   CheckIcon,
-  RefreshCwIcon, WarningOutlineIcon } from "@app/primitives/icons";
+  WarningOutlineIcon } from "@app/primitives/icons";
 import {
   agentsList,
   mcpList,
   skillsList,
 } from "@app/contract/ninsorAgentClient";
-import { Select, Skeleton } from "@app/primitives";
+import { RefreshButton, Select, Skeleton } from "@app/primitives";
 import type { AgentEntry, McpServerEntry, SkillInfo } from "@app/sharedTypes";
 
 interface Scene {
@@ -202,14 +202,17 @@ export function DiscoverPanel({ onLaunch, onToast }: DiscoverPanelProps) {
         <h2 className="discover-panel__title">
           <PlayIcon size="md" /> {localize("mcp.discover.title", "Discover (Quick Launcher)")}
         </h2>
-        <button
+        <RefreshButton
+          variant="unstyled"
           className="discover-panel__action-btn"
-          onClick={reload}
+          iconSize="sm"
+          onRefresh={reload}
+          loading={loading}
           disabled={loading}
           title={localize("mcp.discover.recheckDeps", "Re-check dependencies")}
         >
-          <RefreshCwIcon size="sm" /> {localize("mcp.discover.refreshDeps", "Refresh Dependencies")}
-        </button>
+          {" "}{localize("mcp.discover.refreshDeps", "Refresh Dependencies")}
+        </RefreshButton>
       </div>
 
       <p className="discover-panel__desc">

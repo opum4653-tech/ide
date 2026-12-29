@@ -11,7 +11,7 @@ import {
   type CanvasTab,
 } from "@app/state/canvasStore";
 import { useT } from "@app/locale/client";
-import { Skeleton, Tabs, TabsList, TabsTrigger } from "@app/primitives";
+import { SkeletonShapeBlock, Tabs, TabsList, TabsTrigger } from "@app/primitives";
 
 const CanvasSandboxFrame = lazy(() =>
   import("./CanvasSandboxFrame").then((m) => ({ default: m.CanvasSandboxFrame })),
@@ -112,7 +112,6 @@ export function CanvasPanel() {
   const sashLabel = useT("conversation.canvas.resize");
   const closeLabel = useT("conversation.canvas.close");
   const emptyLabel = useT("conversation.canvas.empty");
-  const loadingLabel = useT("conversation.canvas.loading");
   const untitledLabel = useT("conversation.canvas.untitled");
 
   return (
@@ -172,9 +171,7 @@ export function CanvasPanel() {
       </Tabs>
       <div className="canvas-panel__body">
         {active ? (
-          <Suspense fallback={          <div className="canvas-panel__loading" role="status" aria-busy="true" aria-label={loadingLabel}>
-            <Skeleton count={5} height={22} />
-          </div>}>
+          <Suspense fallback={<div className="canvas-panel__loading"><SkeletonShapeBlock shape="preview-page" count={8} /></div>}>
             <Carrier tab={active} />
           </Suspense>
         ) : (

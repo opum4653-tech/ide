@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, FolderOpen, Globe, RefreshCw } from "lucide-react";
-import { Select } from "@app/primitives";
+import { Copy, ExternalLink, FolderOpen, Globe } from "lucide-react";
+import { RefreshButton, Select } from "@app/primitives";
 import {
   browserRpc,
   resolveBrowserInput,
@@ -23,18 +23,27 @@ const TARGET_LABELS: Record<ExternalBrowserTarget, string> = {
   custom: "custom browser",
 };
 
+interface BrowserToolMenuItem {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  separatorBefore?: boolean;
+  onSelect: () => void;
+}
+
 interface BrowserPreviewProps {
   url?: string;
   onUrlChange?: (url: string) => void;
   onBackToTools?: () => void;
   onClosePanel?: () => void;
+  onMenuItemsChange?: (items: readonly BrowserToolMenuItem[]) => void;
 }
 
 /**
  * Official browser panel. NinIDE has no built-in browser: every web page opens in a real
  * Chromium/Chrome/Edge window driven by Playwright. No extension is needed for the agent.
  */
-export function BrowserPreview({ url, onBackToTools, onClosePanel }: BrowserPreviewProps) {
+export function BrowserPreview({ url, onMenuItemsChange }: BrowserPreviewProps) {
   const [settings, setSettings] = useState<BrowserSettingsState>({
     externalBrowser: "default",
     externalBrowserPath: "",
@@ -63,8 +72,17 @@ export function BrowserPreview({ url, onBackToTools, onClosePanel }: BrowserPrev
       .then((next) => setSettings(next))
       .catch(() => undefined);
     refresh();
-    const id = window.setInterval(refresh, 3000);
-    return () => window.clearInterval(id);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, 15_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(id);
+    };
   }, [refresh]);
 
   const updateSettings = useCallback((patch: Partial<BrowserSettingsState>) => {
@@ -109,6 +127,24 @@ export function BrowserPreview({ url, onBackToTools, onClosePanel }: BrowserPrev
       .catch((error) => setMessage(error instanceof Error ? error.message : "Could not open the official browser."))
       .finally(() => setBusy(false));
   }, [input]);
+
+  useEffect(() => {
+    if (!onMenuItemsChange) return;
+    onMenuItemsChange([
+      {
+        id: "refresh-browser-status",
+        label: "Refresh browser status",
+        onSelect: () => refresh(),
+      },
+      {
+        id: "browser-extension-setup",
+        label: "Optional extension setup",
+        separatorBefore: true,
+        disabled: busy,
+        onSelect: () => handleSetup(),
+      },
+    ]);
+  }, [busy, handleSetup, onMenuItemsChange, refresh]);
 
   return (
     <div className="browser-preview" role="region" aria-label="Official browser">
@@ -162,7 +198,7 @@ export function BrowserPreview({ url, onBackToTools, onClosePanel }: BrowserPrev
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleOpen();
               }}
-              placeholder="Search or enter a URL (localhost:3000, https://...)"
+              placeholder="Enter URL (localhost:3000, https://...)"
             />
             <button type="button" className="browser-external-panel__button" disabled={busy || !input.trim()} onClick={handleOpen}>
               <ExternalLink size={12} /> Open in browser
@@ -179,18 +215,25 @@ export function BrowserPreview({ url, onBackToTools, onClosePanel }: BrowserPrev
               aria-hidden="true"
             />
             <span>{status?.connected ? "Browser running" : "Browser starts on first request"}</span>
-            <button type="button" className="browser-external-panel__icon" aria-label="Refresh browser status" onClick={refresh}>
-              <RefreshCw size={12} />
-            </button>
+            {!onMenuItemsChange && (
+              <RefreshButton
+                className="browser-external-panel__icon"
+                aria-label="Refresh browser status"
+                iconSize={12}
+                onRefresh={refresh}
+              />
+            )}
           </div>
 
           {status?.lastError && <span className="browser-external-panel__error">{status.lastError}</span>}
 
-          <div className="browser-external-panel__actions">
-            <button type="button" className="browser-external-panel__button" disabled={busy} onClick={handleSetup}>
-              <FolderOpen size={12} /> Optional extension setup
-            </button>
-          </div>
+          {!onMenuItemsChange && (
+            <div className="browser-external-panel__actions">
+              <button type="button" className="browser-external-panel__button" disabled={busy} onClick={handleSetup}>
+                <FolderOpen size={12} /> Optional extension setup
+              </button>
+            </div>
+          )}
 
           {status && status.bridgeConnected === false && (
             <div className="browser-external-panel__steps">

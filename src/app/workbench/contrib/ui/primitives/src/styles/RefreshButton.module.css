@@ -1,0 +1,57 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) App Contributors. All rights reserved.
+ *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------------------------
+ *  File: src/app/workbench/contrib/ui/primitives/src/styles/RefreshButton.module.css
+ *  Styles: Scoped styles for the shared RefreshButton primitive (idle transparent icon button + stepped 360deg icon spin).
+ *--------------------------------------------------------------------------------------------*/
+
+:where(.iconBtn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wb-icon-btn-size, 24px);
+  height: var(--wb-icon-btn-size, 24px);
+  padding: 0;
+  border: var(--wb-button-border, none);
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, cubic-bezier(0.23, 1, 0.32, 1)),
+    color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+:where(.iconBtn):hover:not(:disabled) {
+  background: var(--wb-icon-btn-hover-bg, var(--wb-bg-hover));
+  color: var(--wb-text-strong);
+}
+
+:where(.iconBtn):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  transform-origin: center;
+}
+
+.iconSpin {
+  animation: var(--wb-animate-spin-fast, wb-spin 800ms steps(24, end) infinite);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconSpin {
+    animation: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .iconSpin {
+  animation: none;
+}

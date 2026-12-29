@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
+import { useCommandHandler } from "@app/keybinding";
 
 export type UseChatViewShortcutsParams = {
    
@@ -24,10 +25,6 @@ export type UseChatViewShortcutsResult = {
    
   handleKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 };
-
-function isMetaOrCtrl(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
-  return event.metaKey || event.ctrlKey;
-}
 
 function isEditingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -51,28 +48,40 @@ export function useChatViewShortcuts({
       if (event.key === "Escape" && findOpen && !isEditingTarget(event.target)) {
         event.preventDefault();
         onCloseFind?.();
-        return;
-      }
-      if (isMetaOrCtrl(event) && event.shiftKey && event.key.toLowerCase() === "c") {
-        if (!onToggleCanvas) return;
-        event.preventDefault();
-        onToggleCanvas();
-        return;
-      }
-       
-      if (isMetaOrCtrl(event) && event.shiftKey && event.key.toLowerCase() === "t") {
-        if (!onToggleToolPanel) return;
-        event.preventDefault();
-        onToggleToolPanel();
-        return;
-      }
-      if (isMetaOrCtrl(event) && event.key.toLowerCase() === "f") {
-        if (!hasMessages) return;
-        event.preventDefault();
-        onToggleFind?.();
       }
     },
-    [findOpen, hasMessages, onToggleFind, onCloseFind, onToggleCanvas, onToggleToolPanel],
+    [findOpen, onCloseFind],
+  );
+
+  useCommandHandler(
+    "workbench.action.chat.toggleCanvas",
+    onToggleCanvas
+      ? () => {
+          onToggleCanvas();
+          return true;
+        }
+      : undefined,
+  );
+
+  useCommandHandler(
+    "workbench.action.chat.toggleToolPanel",
+    onToggleToolPanel
+      ? () => {
+          onToggleToolPanel();
+          return true;
+        }
+      : undefined,
+  );
+
+  useCommandHandler(
+    "actions.find",
+    onToggleFind
+      ? () => {
+          if (!hasMessages) return false;
+          onToggleFind();
+          return true;
+        }
+      : undefined,
   );
 
   return { handleKeyDown };
@@ -90,15 +99,13 @@ export function useChatViewGlobalShortcuts({
   const onOpenFindRef = useRef(onOpenFind);
   onOpenFindRef.current = onOpenFind;
 
-  useEffect(() => {
-    if (!enabled) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        onOpenFindRef.current();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [enabled]);
+  useCommandHandler(
+    "actions.find",
+    enabled
+      ? () => {
+          onOpenFindRef.current();
+          return true;
+        }
+      : undefined,
+  );
 }

@@ -30,7 +30,7 @@ export const WorkbenchSkeleton = memo(function WorkbenchSkeleton() {
           <Skeleton width={228} height={20} borderRadius={6} />
           <Skeleton width={168} height={11} borderRadius={4} />
           <div className="workbench-skeleton__composer">
-            <Skeleton height={64} borderRadius={12} />
+            <Skeleton height={104} borderRadius="var(--wb-composer-radius, 26px)" />
           </div>
         </div>
       </section>

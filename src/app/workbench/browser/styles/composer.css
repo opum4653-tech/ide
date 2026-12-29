@@ -24,6 +24,15 @@
   animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
+.composer-suggestion-menu--popover {
+  max-height: var(--radix-popover-content-available-height, 320px);
+}
+
+.composer-suggestion-popover {
+  z-index: 1100;
+  outline: none;
+}
+
 .composer-suggestion-menu__list {
   list-style: none;
   margin: 0;
@@ -101,10 +110,11 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--wb-bg-elevated, var(--wb-bg-primary));
-  border: var(--wb-card-border);
-  border-radius: var(--wb-menu-radius, 12px);
+  border: 0;
+  border-radius: var(--wb-popover-radius, 14px);
+  box-shadow: var(--wb-elevation-prominent);
   font-size: var(--wb-font-size-base, 13px);
-  animation: ob-slash-menu-in var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  animation: ob-slash-menu-in var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, cubic-bezier(0.23, 1, 0.32, 1)) both;
 }
 
 @keyframes ob-slash-menu-in {
@@ -406,4 +416,217 @@
 .composer-queued__btn:hover {
   background: var(--wb-bg-tertiary);
   color: var(--wb-text-strong);
+}
+
+/* Headless Tiptap rich input & inline website favicon links */
+.wb-composer__rich-input {
+  position: relative;
+  cursor: text;
+}
+
+.wb-composer__placeholder {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 0;
+  color: var(--wb-text-tertiary);
+  font: inherit;
+  line-height: var(--wb-composer-line-height, 1.5);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transition: opacity var(--wb-motion-duration-slow) var(--wb-ease-card);
+}
+
+.wb-composer__placeholder--hidden {
+  opacity: 0;
+}
+
+.wb-composer--inline .wb-composer__placeholder {
+  left: 8px;
+  right: 8px;
+  top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-composer__placeholder {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .wb-composer__placeholder {
+  transition: none;
+}
+
+.wb-composer__rich-input .ProseMirror {
+  outline: none;
+  min-height: 20px;
+  font: inherit;
+  color: var(--wb-text-strong);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wb-composer__rich-input .ProseMirror p {
+  margin: 0;
+}
+
+.wb-composer__rich-input .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--wb-text-tertiary);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.monaco-workbench .wb-composer__rich-input .ProseMirror a.wb-composer-link,
+.monaco-workbench .wb-composer__rich-input .ProseMirror p > a.wb-composer-link,
+.wb-composer__rich-input .ProseMirror a.wb-composer-link,
+.wb-composer-link,
+.wb-composer-link:visited,
+.wb-composer-link:focus,
+.wb-composer-link:focus-visible,
+.wb-composer-link:active {
+  color: var(--wb-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.monaco-workbench .wb-composer__rich-input .ProseMirror a.wb-composer-link:hover,
+.monaco-workbench .wb-composer__rich-input .ProseMirror p > a.wb-composer-link:hover,
+.wb-composer__rich-input .ProseMirror a.wb-composer-link:hover,
+.wb-composer-link:hover {
+  color: var(--wb-link-hover);
+  text-decoration: none;
+}
+
+.wb-composer-link__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.wb-composer-link__favicon {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: contain;
+  display: block;
+}
+
+.wb-composer-link__fallback {
+  width: 13px;
+  height: 13px;
+  color: var(--wb-link);
+  display: block;
+}
+
+.wb-composer-link-popover {
+  z-index: 1650;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--wb-popover-radius, 14px);
+  background: var(--vscode-menu-background, var(--wb-menu-bg));
+  color: var(--vscode-menu-foreground, var(--wb-menu-fg));
+  box-shadow: var(--wb-elevation-prominent);
+  animation: app-dropdown-in-up var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.wb-composer-link-popover__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wb-composer-link-popover__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--wb-text-strong);
+  font: inherit;
+  font-size: var(--wb-font-size-xs, 11px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wb-composer-link-popover__btn:hover,
+.wb-composer-link-popover__btn:focus-visible {
+  background: var(--wb-bg-hover);
+  outline: none;
+}
+
+.wb-composer-link-popover__sep {
+  width: var(--wb-divider-thickness, 1px);
+  height: 16px;
+  background: var(--wb-divider-color);
+  flex: none;
+}
+
+.wb-composer-link-popover__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 240px;
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 2px;
+}
+
+.wb-composer-link-popover__input {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--wb-bg-secondary);
+  color: var(--wb-text-strong);
+  font: inherit;
+  font-size: var(--wb-font-size-xs, 11px);
+  outline: none;
+}
+
+.wb-composer-link-popover__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wb-icon-btn-size, 24px);
+  height: var(--wb-icon-btn-size, 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius, 5px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  cursor: pointer;
+}
+
+.wb-composer-link-popover__icon-btn:hover {
+  background: var(--wb-icon-btn-hover-bg, var(--wb-bg-hover));
+  color: var(--wb-text-strong);
+}
+
+.wb-composer-link-popover__error {
+  flex: 1 0 100%;
+  padding: 2px 6px 0;
+  font-size: var(--wb-font-size-2xs, 10px);
+  color: var(--wb-status-error);
 }

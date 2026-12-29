@@ -9,12 +9,11 @@ import {
   type ReactNode,
 } from "react";
 import { localize } from "@app/nls";
-import { DropdownMenu, DropdownMenuDivider } from "@app/primitives";
+import { DropdownMenu, DropdownMenuDivider, RefreshButton } from "@app/primitives";
 import {
   DownloadIcon,
   MoreDotsIcon,
   OpenExternalIcon,
-  RefreshCwIcon,
 } from "@app/primitives/icons";
 import { cx } from "../../controller/cx";
 import {
@@ -144,9 +143,15 @@ export function ViewerToolbar({
       {leading ? <div className={styles.leading}>{leading}</div> : null}
 
       <div className={styles.group}>
-        <ToolButton label={localize("workbench.viewerToolbar.reload", "Reload")} onClick={onRefresh} busy={refreshBusy}>
-          <RefreshCwIcon size="sm" />
-        </ToolButton>
+        <RefreshButton
+          className={styles.button}
+          aria-label={localize("workbench.viewerToolbar.reload", "Reload")}
+          title={localize("workbench.viewerToolbar.reload", "Reload")}
+          iconSize="sm"
+          loading={refreshBusy}
+          disabled={!onRefresh}
+          onRefresh={onRefresh}
+        />
         <ToolButton label={localize("workbench.viewerToolbar.openExternal", "Open in default app")} onClick={onOpenExternal}>
           <OpenExternalIcon size="sm" />
         </ToolButton>

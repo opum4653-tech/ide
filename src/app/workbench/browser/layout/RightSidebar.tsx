@@ -12,15 +12,16 @@ import {
   FolderTree,
   Globe,
   ListTodo,
-  X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Resizable } from "@app/primitives";
 import { BrowserPreview, FileTreeView } from "@app/workbench";
 import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import {
   getRightToolLabel,
   RIGHT_TOOL_LIST,
+  type RightToolMenuItem,
   type RightToolTab,
 } from "./rightSidebarController";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
@@ -28,10 +29,12 @@ import { RightPlanPanel } from "./RightPlanPanel";
 import { RightTasksPanel } from "./RightTasksPanel";
 import { RightSymbolsPanel } from "./RightSymbolsPanel";
 import { RightChangesPanel } from "./RightChangesPanel";
+import { RightToolMoreMenu } from "./RightToolMoreMenu";
 
 interface RightSidebarProps {
   visible?: boolean;
   open: boolean;
+  editorOpen?: boolean;
   showHomePane: boolean;
   onToggle(): void;
   cwd?: string;
@@ -50,12 +53,14 @@ const TOOL_ICONS: Record<RightToolTab, ReactNode> = {
 
 export function RightSidebar({
   open,
+  editorOpen = false,
   showHomePane,
   onToggle,
   cwd,
   onSelectWorkspace,
 }: RightSidebarProps) {
   const [activeTool, setActiveTool] = useState<RightToolTab | null>(null);
+  const [panelMenuItems, setPanelMenuItems] = useState<readonly RightToolMenuItem[]>([]);
   const sidebarRef = useRef<HTMLElement>(null);
   const openRef = useRef(open);
   const onToggleRef = useRef(onToggle);
@@ -64,6 +69,30 @@ export function RightSidebar({
   const openFile = useWorkspaceTabsStore((s) => s.openFile);
   const activeTabId = useWorkspaceTabsStore((s) => s.activeTabId);
   const selectedFilePath = activeTabId?.startsWith("file:") ? activeTabId.slice(5) : undefined;
+
+  const handleMenuItemsChange = useCallback((items: readonly RightToolMenuItem[]) => {
+    setPanelMenuItems(items);
+  }, []);
+
+  useEffect(() => {
+    setPanelMenuItems([]);
+  }, [activeTool]);
+
+  const headerMenuItems = useMemo<readonly RightToolMenuItem[]>(() => {
+    if (activeTool === "files") {
+      return [
+        {
+          id: "refresh-files",
+          label: "Refresh files",
+          disabled: !cwd,
+          onSelect: () => {
+            if (cwd) useLiveStatusStore.getState().bumpFsChange(cwd);
+          },
+        },
+      ];
+    }
+    return panelMenuItems;
+  }, [activeTool, cwd, panelMenuItems]);
 
   useEffect(() => {
     const onWindowOpenTool = (ev: Event) => {
@@ -108,9 +137,9 @@ export function RightSidebar({
       {open && (
         <Resizable
           edge="left"
-          min={260}
+          min={editorOpen ? 220 : 260}
           max={760}
-          maxViewportFraction={0.34}
+          maxViewportFraction={editorOpen ? 0.25 : 0.34}
           defaultWidth={360}
           storageKey="app.rightSidebar.width"
           className="app__right-sidebar-shell app__right-sidebar-shell--open"
@@ -123,36 +152,47 @@ export function RightSidebar({
             aria-label="Right sidebar"
           >
             <header className="app__right-sidebar-header">
-                <div className="app__right-sidebar-header-left">
-                  {activeTool ? (
-                    <button
-                      type="button"
-                      className="app__right-sidebar-back"
-                      aria-label="Back to Workspace tools"
-                      title="Back to Workspace tools"
-                      onClick={() => setActiveTool(null)}
-                    >
-                      <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  ) : null}
-                  <span>
-                    {activeTool
-                      ? getRightToolLabel(activeTool)
-                      : showHomePane
-                        ? "Workspace tools"
-                        : "Conversation tools"}
-                  </span>
-                </div>
+              <div className="app__right-sidebar-header-left">
+                {activeTool ? (
+                  <button
+                    type="button"
+                    className="sidebar__icon-btn"
+                    aria-label="Back to Workspace tools"
+                    title="Back to Workspace tools"
+                    onClick={() => setActiveTool(null)}
+                  >
+                    <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                ) : null}
+                <span>
+                  {activeTool
+                    ? getRightToolLabel(activeTool)
+                    : showHomePane
+                      ? "Workspace tools"
+                      : "Conversation tools"}
+                </span>
+              </div>
+              <div className="app__right-sidebar-header-right">
+                {activeTool && headerMenuItems.length > 0 ? (
+                  <RightToolMoreMenu
+                    items={headerMenuItems}
+                    ariaLabel={`${getRightToolLabel(activeTool)} options`}
+                  />
+                ) : null}
                 <button
                   type="button"
-                  className="app__right-sidebar-close"
-                  aria-label="Close right sidebar"
-                  title="Close right sidebar"
+                  className="sidebar__icon-btn"
+                  aria-label="Hide right sidebar"
+                  title="Hide right sidebar"
                   onClick={onToggle}
                 >
-                  <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span
+                    className="codicon codicon-layout-sidebar-right"
+                    aria-hidden="true"
+                  />
                 </button>
-              </header>
+              </div>
+            </header>
 
             {activeTool === null ? (
               <div className="app__right-sidebar-tools">
@@ -190,6 +230,7 @@ export function RightSidebar({
                   <BrowserPreview
                     onBackToTools={() => setActiveTool(null)}
                     onClosePanel={onToggle}
+                    onMenuItemsChange={handleMenuItemsChange}
                   />
                 )}
                 {activeTool === "files" && (
@@ -205,12 +246,22 @@ export function RightSidebar({
                     </div>
                   )
                 )}
-                {activeTool === "symbols" && <RightSymbolsPanel cwd={cwd} />}
-                {activeTool === "plan" && <RightPlanPanel />}
-                {activeTool === "tasks" && (
-                  <RightTasksPanel cwd={cwd} onSelectWorkspace={onSelectWorkspace} />
+                {activeTool === "symbols" && (
+                  <RightSymbolsPanel cwd={cwd} onMenuItemsChange={handleMenuItemsChange} />
                 )}
-                {activeTool === "changes" && <RightChangesPanel cwd={cwd} />}
+                {activeTool === "plan" && (
+                  <RightPlanPanel onMenuItemsChange={handleMenuItemsChange} />
+                )}
+                {activeTool === "tasks" && (
+                  <RightTasksPanel
+                    cwd={cwd}
+                    onSelectWorkspace={onSelectWorkspace}
+                    onMenuItemsChange={handleMenuItemsChange}
+                  />
+                )}
+                {activeTool === "changes" && (
+                  <RightChangesPanel cwd={cwd} onMenuItemsChange={handleMenuItemsChange} />
+                )}
               </div>
             )}
           </aside>

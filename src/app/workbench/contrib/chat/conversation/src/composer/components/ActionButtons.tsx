@@ -66,7 +66,7 @@ export function ActionButtons(props: ActionButtonsProps) {
             aria-label="Add to queue"
             title="Add to queue (sent automatically when the assistant finishes)"
           >
-            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            <Plus size={20} strokeWidth={1.9} aria-hidden="true" />
           </button>
         )}
         <button
@@ -81,9 +81,9 @@ export function ActionButtons(props: ActionButtonsProps) {
           data-testid="composer-stop-button"
         >
           {stopping ? (
-            <Spinner size={13} label="Stopping" />
+            <Spinner size={16} label="Stopping" />
           ) : (
-            <Square size={12} fill="currentColor" strokeWidth={2.5} aria-hidden="true" />
+            <Square size={14} fill="currentColor" strokeWidth={2.5} aria-hidden="true" />
           )}
         </button>
       </>
@@ -99,7 +99,7 @@ export function ActionButtons(props: ActionButtonsProps) {
         title="Sending…"
         data-testid="composer-sending-spinner"
       >
-        <Spinner size={14} label="Sending" />
+        <Spinner size={18} label="Sending" />
       </button>
     );
   }
@@ -119,7 +119,7 @@ export function ActionButtons(props: ActionButtonsProps) {
       aria-label="Send"
       title={!apiReady ? "Configure an API key first" : "Send message"}
     >
-      <ArrowUp size={15} strokeWidth={2.1} aria-hidden="true" />
+      <ArrowUp size={20} strokeWidth={2} aria-hidden="true" />
     </button>
   );
 }

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { CursorPointerGraphic } from "@app/primitives";
+import { CursorPointerGraphic, Select } from "@app/primitives";
 import {
   COMPUTER_USE_CURSOR_THEMES,
   getComputerUseCursorTheme,
@@ -28,35 +28,34 @@ export function AgentsComputerUseCard({
   return (
     <>
       <h3 className="settings-group-heading">Computer Use Pointer</h3>
-      <div
-        className="settings-cursor-schemes"
-        role="group"
-        aria-label="Computer Use mouse pointer schemes"
-      >
-        {COMPUTER_USE_CURSOR_THEMES.map((scheme) => {
-          const selected = scheme.id === activeTheme.id;
-          return (
-            <button
-              key={scheme.id}
-              type="button"
-              aria-pressed={selected}
-              data-testid={`cursor-scheme-tile-${scheme.id}`}
-              className={
-                "settings-cursor-scheme" +
-                (selected ? " settings-cursor-scheme--selected" : "")
+      <div className="settings-group">
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">Pointer Scheme</div>
+            <div className="settings-group__desc">{activeTheme.description}</div>
+          </div>
+          <div className="settings-group__control">
+            <Select
+              aria-label="Computer Use mouse pointer scheme"
+              data-testid="cursor-scheme-select"
+              className="settings-select"
+              value={activeTheme.id}
+              onValueChange={(value) =>
+                onUpdateConfig({ computerUseCursorTheme: value as ComputerUseCursorThemeId })
               }
-              onClick={() =>
-                onUpdateConfig({ computerUseCursorTheme: scheme.id as ComputerUseCursorThemeId })
-              }
-              title={`${scheme.label}: ${scheme.description}`}
-            >
-              <span className="settings-cursor-scheme__icon" aria-hidden="true">
-                <CursorPointerGraphic themeId={scheme.id} size={18} />
-              </span>
-              <span className="settings-cursor-scheme__label">{scheme.label}</span>
-            </button>
-          );
-        })}
+              options={COMPUTER_USE_CURSOR_THEMES.map((scheme) => ({
+                value: scheme.id,
+                textLabel: scheme.label,
+                label: (
+                  <span className="settings-cursor-option">
+                    <CursorPointerGraphic themeId={scheme.id} size={14} />
+                    <span>{scheme.label}</span>
+                  </span>
+                ),
+              }))}
+            />
+          </div>
+        </div>
       </div>
     </>
   );

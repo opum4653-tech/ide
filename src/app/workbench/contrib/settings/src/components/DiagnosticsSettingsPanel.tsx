@@ -14,7 +14,8 @@ import {
 } from "@app/platform/electronApi";
 import { setToast } from "@app/state/toastStore";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
-import { RefreshCw, Copy, Download, FolderOpen, Trash2 } from "lucide-react";
+import { RefreshButton, Skeleton, SkeletonShapeBlock } from "@app/primitives";
+import { Copy, Download, FolderOpen, Trash2 } from "lucide-react";
 
 export function DiagnosticsSettingsPanel() {
   const [summary, setSummary] = useState<DiagnosticsSummaryResponse | null>(null);
@@ -96,64 +97,69 @@ export function DiagnosticsSettingsPanel() {
         Continuous crash, freeze, UI error, and agent diagnostics recorded automatically to disk for permanent troubleshooting.
       </p>
 
-      <div className="settings-section__body">
-        <div className="settings-row">
-          <div className="settings-row__label">
-            <span>Diagnostic Report & Folder</span>
-            <span className="settings-row__hint">
-              {summary?.diagnosticsLogPath ?? "Resolving logs path..."}
-            </span>
+      <div className="settings-group">
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">Diagnostic Report & Folder</div>
+            <div className="settings-group__desc">
+              {loading && !summary ? (
+                <Skeleton inline width={240} height={12} borderRadius={4} />
+              ) : (
+                summary?.diagnosticsLogPath ?? "Resolving logs path..."
+              )}
+            </div>
           </div>
-          <div className="settings-row__control" style={{ marginLeft: "auto", display: "flex", gap: "var(--wb-control-gap, 4px)", flexWrap: "nowrap" }}>
+          <div className="settings-group__control settings-diagnostics__actions">
             <button type="button" className="settings-btn settings-btn--primary" onClick={() => void handleCopyReport()}>
               <Copy size={13} aria-hidden="true" />
-              <span style={{ marginLeft: 4 }}>{copied ? "Copied" : "Copy Report"}</span>
+              <span>{copied ? "Copied" : "Copy Report"}</span>
             </button>
             <button type="button" className="settings-btn" onClick={() => void handleExport()}>
               <Download size={13} aria-hidden="true" />
-              <span style={{ marginLeft: 4 }}>Export</span>
+              <span>Export</span>
             </button>
             <button type="button" className="settings-btn" onClick={() => void handleOpenFolder()}>
               <FolderOpen size={13} aria-hidden="true" />
-              <span style={{ marginLeft: 4 }}>Open Folder</span>
+              <span>Open Folder</span>
             </button>
-            <button type="button" className="settings-btn" onClick={() => void reload()} disabled={loading}>
-              <RefreshCw size={13} aria-hidden="true" />
-            </button>
-            <button type="button" className="settings-btn" onClick={() => void handleClear()} title="Clear logs">
+            <RefreshButton
+              className="settings-btn"
+              onRefresh={reload}
+              loading={loading}
+              iconSize={13}
+              aria-label="Refresh diagnostics"
+            />
+            <button type="button" className="settings-btn" onClick={() => void handleClear()} title="Clear logs" aria-label="Clear logs">
               <Trash2 size={13} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="settings-row">
-          <div className="settings-row__label">
-            <span>Recorded Crash / Freeze Incidents ({summary?.incidents.length ?? 0})</span>
-            <span className="settings-row__hint">
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">
+              Recorded Crash / Freeze Incidents ({loading && !summary ? <Skeleton inline width={22} height={12} borderRadius={4} /> : summary?.incidents.length ?? 0})
+            </div>
+            <div className="settings-group__desc">
               Saved individually under {summary?.incidentsDir ?? "logs/incidents"}
-            </span>
+            </div>
           </div>
         </div>
 
+        {loading && !summary && (
+          <div className="settings-diagnostics__incidents" role="status" aria-busy="true">
+            <SkeletonShapeBlock shape="entry-list" count={3} />
+          </div>
+        )}
+
         {summary && summary.incidents.length > 0 && (
-          <div
-            style={{
-              maxHeight: 160,
-              overflowY: "auto",
-              border: "var(--wb-card-border)",
-              borderRadius: "var(--wb-radius-md, 6px)",
-              background: "var(--wb-card-bg)",
-              padding: "8px 10px",
-              marginBottom: 12,
-              fontSize: "var(--wb-font-size-sm)",
-            }}
-          >
+          <div className="settings-diagnostics__incidents">
             {summary.incidents.slice(0, 12).map((inc) => (
-              <div key={inc.id} style={{ padding: "4px 0", borderBottom: "var(--wb-divider)" }}>
-                <div style={{ fontWeight: 600, color: "var(--wb-text-strong)" }}>
+              <div key={inc.id} className="settings-diagnostics__incident">
+                <div className="settings-diagnostics__incident-title">
                   [{inc.kind}] {inc.summary}
                 </div>
-                <div style={{ fontSize: "var(--wb-font-size-xs)", color: "var(--wb-text-secondary)" }}>
+                <div className="settings-diagnostics__incident-meta">
                   {inc.capturedAt}
                   {inc.activeTool ? ` | tool=${inc.activeTool}` : ""}
                   {inc.stallMs ? ` | blocked=${inc.stallMs}ms` : ""}
@@ -163,12 +169,14 @@ export function DiagnosticsSettingsPanel() {
           </div>
         )}
 
-        <div className="settings-row" style={{ alignItems: "center" }}>
-          <div className="settings-row__label">
-            <span>Recent Flight Recorder Tail ({filteredLines.length})</span>
-            <span className="settings-row__hint">Filter by errors/crashes or freezes/stalls</span>
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">
+              Recent Flight Recorder Tail ({loading && !summary ? <Skeleton inline width={24} height={12} borderRadius={4} /> : filteredLines.length})
+            </div>
+            <div className="settings-group__desc">Filter by errors/crashes or freezes/stalls</div>
           </div>
-          <div className="settings-row__control" style={{ marginLeft: "auto", display: "flex", gap: "var(--wb-control-gap, 4px)" }}>
+          <div className="settings-group__control settings-diagnostics__actions">
             {(["all", "error", "freeze"] as const).map((tab) => (
               <button
                 key={tab}
@@ -182,26 +190,17 @@ export function DiagnosticsSettingsPanel() {
           </div>
         </div>
 
-        <pre
-          style={{
-            margin: "6px 0 0",
-            padding: "10px 12px",
-            maxHeight: 280,
-            overflow: "auto",
-            border: "var(--wb-card-border)",
-            borderRadius: "var(--wb-radius-md, 6px)",
-            background: "var(--wb-card-bg)",
-            color: "var(--wb-text-strong)",
-            fontSize: "var(--wb-font-size-xs)",
-            lineHeight: 1.5,
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-          }}
-        >
-          {filteredLines.length === 0
-            ? "(No diagnostic log entries recorded yet)"
-            : filteredLines.slice(-150).join("\n")}
-        </pre>
+        {loading && !summary ? (
+          <div className="settings-diagnostics__log" role="status" aria-busy="true">
+            <SkeletonShapeBlock shape="diff-lines" count={6} />
+          </div>
+        ) : (
+          <pre className="settings-diagnostics__log">
+            {filteredLines.length === 0
+              ? "(No diagnostic log entries recorded yet)"
+              : filteredLines.slice(-150).join("\n")}
+          </pre>
+        )}
       </div>
     </div>
   );

@@ -101,7 +101,8 @@ describe("Composer ActionButtons & footer option styling", () => {
       sidebarCss.indexOf(".wb-composer__send--stop {"),
       sidebarCss.indexOf(".wb-composer__send--enqueue {"),
     );
-    expect(stopCss).toContain("var(--wb-color-text-solid)");
+    expect(stopCss).toContain("var(--wb-button-primary-bg)");
+    expect(stopCss).toContain("var(--wb-button-primary-fg)");
     expect(stopCss).toContain(".wb-composer__send--stop svg *");
     expect(stopCss).toContain("fill: currentColor");
   });

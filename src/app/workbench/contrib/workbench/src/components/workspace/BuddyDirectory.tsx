@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo } from "react";
-import { Skeleton } from "@app/primitives";
+import { Skeleton, SkeletonCardGrid } from "@app/primitives";
 import type { CollaborationSnapshot } from "@/lib/agent/assistantFacade";
 
 type TrustLevel = "local" | "org" | "known_peer" | "public";
@@ -105,9 +105,16 @@ export function BuddyDirectory({ snapshot, loading }: { snapshot: CollaborationS
 
   if (loading && entries.length === 0) {
     return (
-      <div className="buddy-directory__empty" aria-busy="true">
-        <Skeleton width={220} height={13} borderRadius={4} />
-      </div>
+      <section className="buddy-directory" aria-label="Agent directory" role="status" aria-busy="true">
+        <header className="buddy-directory__header">
+          <div>
+            <h3>Agent directory</h3>
+            <p><Skeleton inline width={190} height={12} borderRadius={4} /></p>
+          </div>
+          <Skeleton width={220} height={28} borderRadius={8} />
+        </header>
+        <SkeletonCardGrid variant="directory" columns="auto" count={3} label="Loading agent directory" />
+      </section>
     );
   }
   if (entries.length === 0) {

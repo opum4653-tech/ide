@@ -5,41 +5,84 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
+import { LRUCache } from "lru-cache";
+import { getMainPlatformHandlers, openExternalUrlViaBridge } from "../../agent/workerBridge";
 import type { ExternalBrowserTarget } from "../settings";
 
+const executableCache = new LRUCache<string, { value: string | null }>({
+  max: 16,
+  ttl: 60_000,
+});
+
+function getElectronShell(): { openExternal: (url: string) => Promise<void>; openPath: (path: string) => Promise<string> } | null {
+  try {
+    const req = createRequire(import.meta.url);
+    const mod = req("electron") as { shell?: { openExternal?: (url: string) => Promise<void>; openPath?: (path: string) => Promise<string> } };
+    if (mod?.shell?.openExternal && mod.shell.openPath) {
+      return mod.shell as { openExternal: (url: string) => Promise<void>; openPath: (path: string) => Promise<string> };
+    }
+  } catch {
+    // Non-Electron runtime or worker process
+  }
+  return null;
+}
+
+function parseHttpUrl(raw: string): URL | null {
+  try {
+    const parsed = new URL(String(raw ?? "").trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function openExternalWithOs(url: string): void {
+  const parsed = parseHttpUrl(url);
+  if (!parsed) {
+    throw new Error("The external browser only opens http:// and https:// URLs.");
+  }
+  const safeUrl = parsed.toString();
+  const shellApi = getElectronShell();
+  if (shellApi) {
+    void shellApi.openExternal(safeUrl).catch(() => undefined);
+    return;
+  }
+  if (getMainPlatformHandlers().openExternal) {
+    void openExternalUrlViaBridge(safeUrl).catch(() => undefined);
+    return;
+  }
   if (process.platform === "win32") {
-    const child = spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" });
-    child.unref();
+    spawnDetached("rundll32.exe", ["url.dll,FileProtocolHandler", safeUrl]);
     return;
   }
   if (process.platform === "darwin") {
-    const child = spawn("open", [url], { detached: true, stdio: "ignore" });
-    child.unref();
+    spawnDetached("open", [safeUrl]);
     return;
   }
-  const child = spawn("xdg-open", [url], { detached: true, stdio: "ignore" });
-  child.unref();
+  spawnDetached("xdg-open", [safeUrl]);
 }
 
 function openPathWithOs(folder: string): void {
+  const shellApi = getElectronShell();
+  if (shellApi) {
+    void shellApi.openPath(folder).catch(() => undefined);
+    return;
+  }
   if (process.platform === "win32") {
-    const child = spawn("explorer", [folder], { detached: true, stdio: "ignore" });
-    child.unref();
+    spawnDetached("explorer.exe", [folder]);
     return;
   }
   if (process.platform === "darwin") {
-    const child = spawn("open", [folder], { detached: true, stdio: "ignore" });
-    child.unref();
+    spawnDetached("open", [folder]);
     return;
   }
-  const child = spawn("xdg-open", [folder], { detached: true, stdio: "ignore" });
-  child.unref();
+  spawnDetached("xdg-open", [folder]);
 }
 
 export function isHttpUrl(raw: string): boolean {
-  return /^https?:\/\//i.test(String(raw ?? "").trim());
+  return parseHttpUrl(raw) !== null;
 }
 
 function envPath(name: string): string {
@@ -80,24 +123,35 @@ function linuxCandidates(target: ExternalBrowserTarget): string[] {
 
 export function resolveBrowserExecutable(target: ExternalBrowserTarget, customPath = ""): string | null {
   if (target === "default") return null;
+  const cacheKey = `${target}::${String(customPath ?? "").trim()}`;
+  if (executableCache.has(cacheKey)) {
+    return executableCache.get(cacheKey)?.value ?? null;
+  }
+  let resolved: string | null = null;
   if (target === "custom") {
     const custom = String(customPath ?? "").trim();
-    return custom && existsSync(custom) ? custom : null;
+    resolved = custom && existsSync(custom) ? custom : null;
+  } else {
+    const candidates =
+      process.platform === "win32"
+        ? windowsCandidates(target)
+        : process.platform === "darwin"
+          ? macCandidates(target)
+          : linuxCandidates(target);
+    for (const candidate of candidates) {
+      if (candidate && existsSync(candidate)) {
+        resolved = candidate;
+        break;
+      }
+    }
   }
-  const candidates =
-    process.platform === "win32"
-      ? windowsCandidates(target)
-      : process.platform === "darwin"
-        ? macCandidates(target)
-        : linuxCandidates(target);
-  for (const candidate of candidates) {
-    if (candidate && existsSync(candidate)) return candidate;
-  }
-  return null;
+  executableCache.set(cacheKey, { value: resolved });
+  return resolved;
 }
 
 function spawnDetached(executable: string, args: string[]): void {
   const child = spawn(executable, args, { detached: true, stdio: "ignore" });
+  child.on("error", () => undefined);
   child.unref();
 }
 

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { invoke } from "@app/platform/electronApi";
 import { useLocale } from "@app/locale/client";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import type { GitStatusEntry, GitStatusState } from "../controller/useGitStatus";
 
 export interface GitLogEntry {
@@ -199,9 +199,7 @@ export function GitSection({
       </div>
 
       {loading && entries.length === 0 ? (
-        <div className="tool-side-panel__empty" role="status" aria-busy="true" aria-label={t("git.loading")}>
-          <Skeleton count={4} height={22} />
-        </div>
+        <SkeletonShapeBlock shape="entry-list" count={4} />
       ) : (
         <>
           <section className="git-panel__group" aria-label={t("git.staged")}>
@@ -378,11 +376,7 @@ export function GitDiffView({ path, cwd, onToast }: GitDiffViewProps) {
     return <p className="tool-side-panel__empty">{t("git.diffFailed", { error })}</p>;
   }
   if (patch === null) {
-    return (
-      <div className="tool-side-panel__empty" role="status" aria-busy="true" aria-label={t("git.loading")}>
-        <Skeleton count={5} height={22} />
-      </div>
-    );
+    return <SkeletonShapeBlock shape="diff-lines" count={8} />;
   }
   const label = scope === "staged" ? t("git.staged") : t("git.unstaged");
   return (

@@ -92,10 +92,23 @@
 
 .tool-side-panel__main {
   flex: 1;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.tool-side-panel__split {
+  width: 100%;
+  height: 100%;
+}
+
+.terminal-panel__pane,
+.terminal-panel__host {
+  width: 100%;
+  height: 100%;
 }
 .tool-side-panel__header {
   display: flex;
@@ -947,21 +960,34 @@
 .memory-panel__search {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--wb-search-gap, 8px);
   flex: 1;
-  padding: 6px 10px;
-  border: var(--wb-card-border);
-  border-radius: 8px;
-  background: var(--wb-bg-elevated);
-  color: var(--wb-text-medium);
+  height: var(--wb-search-height, 36px);
+  padding: 0 var(--wb-search-padding-x, 12px);
+  border: 0;
+  border-radius: var(--wb-search-radius, 9999px);
+  background: var(--wb-search-bg);
+  color: var(--wb-text-weak);
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease),
+    box-shadow var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease);
+}
+.memory-panel__search:hover {
+  background: var(--wb-search-bg-hover);
+}
+.memory-panel__search:focus-within {
+  background: var(--wb-search-bg-focus);
+  box-shadow: var(--wb-search-shadow-focus);
 }
 .memory-panel__search input {
   flex: 1;
-  border: none;
+  min-width: 0;
+  height: 100%;
+  border: 0;
   outline: none;
   background: transparent;
   color: var(--wb-text-strong);
-  font-size: var(--wb-font-size-base);
+  font-size: var(--wb-font-size-sm, 12px);
+  box-shadow: none;
 }
 .memory-panel__composer {
   display: flex;
@@ -1079,6 +1105,7 @@
 .session-review-shell {
   display: flex;
   flex: none;
+  min-width: 0;
   height: 100%;
   min-height: 0;
   border-left: 0;
@@ -1096,19 +1123,10 @@
   margin: 0 8px 8px 0;
   overflow: hidden;
   background: var(--wb-bg-primary);
-  border: 1.5px solid var(--wb-border-default);
+  border: 0;
   border-radius: var(--wb-menu-radius, 12px);
+  box-shadow: none;
   box-sizing: border-box;
-}
-.workspace-editor-shell .workspace-editor-pane::after,
-.session-review-shell .session-review-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 20;
-  box-shadow: inset 0 2px 10px color-mix(in srgb, var(--wb-palette-black-100) 10%, transparent);
 }
 .workspace-editor-shell__sash,
 .session-review-shell__sash {

@@ -32,6 +32,7 @@ export interface DropdownMenuProps {
   ariaLabelledBy?: string;
   ariaActiveDescendant?: string;
   tabIndex?: number;
+  disableCloseOnEscape?: boolean;
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   menuRef?: RefObject<HTMLDivElement | null>;
   subMenuRef?: RefObject<HTMLElement | null>;
@@ -91,6 +92,7 @@ export function DropdownMenu({
   ariaLabelledBy,
   ariaActiveDescendant,
   tabIndex,
+  disableCloseOnEscape = false,
   onKeyDown,
   menuRef,
   subMenuRef,
@@ -215,7 +217,13 @@ export function DropdownMenu({
             }
             if (tabIndex === undefined) event.preventDefault();
           }}
-          onEscapeKeyDown={() => onClose()}
+          onEscapeKeyDown={(event) => {
+            if (disableCloseOnEscape) {
+              event.preventDefault();
+              return;
+            }
+            onClose();
+          }}
           onPointerDownOutside={(event) => {
             const target = event.target;
             if (

@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Power, RefreshCw, Save, Shield } from "lucide-react";
+import { Power, Save, Shield } from "lucide-react";
 import { localize } from "@app/nls";
-import { Select, Skeleton } from "@app/primitives";
+import { RefreshButton, Select, SkeletonShapeBlock } from "@app/primitives";
 import {
   casdoorGetTenantPolicy,
   casdoorUpdateTenantPolicy,
@@ -141,9 +141,9 @@ export function TenantPolicyPanel() {
           <h3 className="account-section__title">
             <Shield size={16} /> {localize("account.policy.heading", "Current Policy")}
           </h3>
-          <button className="settings-btn" onClick={reload} disabled={loading}>
-            <RefreshCw size={14} /> {localize("account.common.refresh", "Refresh")}
-          </button>
+          <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+            {" "}{localize("account.common.refresh", "Refresh")}
+          </RefreshButton>
         </div>
         {policy && (
           <p className="settings-hint">
@@ -154,11 +154,9 @@ export function TenantPolicyPanel() {
           </p>
         )}
         {loading && !policy && (
-          <div role="status" aria-busy="true">
-            <Skeleton count={5} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="settings-rows" count={4} />
         )}
-        <div style={{ display: loading && !policy ? "none" : "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
+        <div className={loading && !policy ? "account-form-grid account-form-grid--hidden" : "account-form-grid"}>
           <label>
             <span className="settings-hint">{localize("account.policy.statusField", "Status")}</span>
             <Select
@@ -166,7 +164,7 @@ export function TenantPolicyPanel() {
               data-testid="tenant-policy-status"
               value={draft.status ?? "active"}
               onValueChange={(val) => setDraft((prev) => ({ ...prev, status: val as CasdoorTenantPolicyStatus }))}
-              style={{ width: "100%" }}
+              className="account-form-field"
               align="left"
               disabled={!policy}
             >
@@ -187,7 +185,7 @@ export function TenantPolicyPanel() {
                 const value = event.target.value;
                 setDraft((prev) => ({ ...prev, maxPointsPerDay: value === "" ? undefined : Math.max(0, Math.floor(Number(value) || 0)) }));
               }}
-              style={{ width: "100%" }}
+              className="account-form-field"
               disabled={!policy}
             />
           </label>
@@ -200,7 +198,7 @@ export function TenantPolicyPanel() {
               step={1}
               value={draft.maxResources ?? 0}
               onChange={(event) => setDraft((prev) => ({ ...prev, maxResources: Math.max(0, Math.floor(Number(event.target.value) || 0)) }))}
-              style={{ width: "100%" }}
+              className="account-form-field"
               disabled={!policy}
             />
           </label>
@@ -216,7 +214,7 @@ export function TenantPolicyPanel() {
                 const value = event.target.value;
                 setDraft((prev) => ({ ...prev, maxTokensPerDay: value === "" ? undefined : Math.max(0, Math.floor(Number(value) || 0)) }));
               }}
-              style={{ width: "100%" }}
+              className="account-form-field"
               disabled={!policy}
             />
           </label>
@@ -227,33 +225,33 @@ export function TenantPolicyPanel() {
               type="text"
               value={draft.newApiGroup ?? ""}
               onChange={(event) => setDraft((prev) => ({ ...prev, newApiGroup: event.target.value }))}
-              style={{ width: "100%" }}
+              className="account-form-field"
               disabled={!policy}
             />
           </label>
-          <label style={{ gridColumn: "1 / -1" }}>
+          <label className="account-form-grid__full">
             <span className="settings-hint">{localize("account.policy.modelAllowlistField", "Model Allowlist (comma or newline separated, blank = allow all)")}</span>
             <textarea
               data-testid="tenant-policy-model-allowlist"
               rows={3}
               value={(draft.modelAllowlist ?? []).join("\n")}
               onChange={(event) => setDraft((prev) => ({ ...prev, modelAllowlist: splitList(event.target.value) }))}
-              style={{ width: "100%", fontFamily: "monospace" }}
+              className="account-form-field--mono"
               disabled={!policy}
             />
           </label>
-          <label style={{ gridColumn: "1 / -1" }}>
+          <label className="account-form-grid__full">
             <span className="settings-hint">{localize("account.policy.mcpAllowlistField", "MCP Allowlist (comma or newline separated)")}</span>
             <textarea
               data-testid="tenant-policy-mcp-allowlist"
               rows={3}
               value={(draft.mcpAllowlist ?? []).join("\n")}
               onChange={(event) => setDraft((prev) => ({ ...prev, mcpAllowlist: splitList(event.target.value) }))}
-              style={{ width: "100%", fontFamily: "monospace" }}
+              className="account-form-field--mono"
               disabled={!policy}
             />
           </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <label className="account-form-checkbox">
             <input
               data-testid="tenant-policy-kill-switch"
               type="checkbox"
@@ -266,7 +264,7 @@ export function TenantPolicyPanel() {
             </span>
           </label>
         </div>
-        <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
+        <div className="account-form-actions">
           <button
             className="settings-btn"
             data-testid="tenant-policy-save"

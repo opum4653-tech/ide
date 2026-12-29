@@ -424,7 +424,7 @@ export async function runComputerUseTask(
       goal,
       stepIndex: tracker.stepIndex,
       status: finalStatus,
-      isLastActionIdempotent: true,
+      isLastActionIdempotent: tracker.actionsPerformed.length === 0,
       lastScreenHash: tracker.lastObservation?.screenshot?.hash,
       activeWindowTitle: tracker.lastObservation?.activeWindow?.title,
       updatedAt: Date.now(),
@@ -467,7 +467,7 @@ export async function runComputerUseTask(
       goal,
       stepIndex: tracker.stepIndex,
       status: "failed",
-      isLastActionIdempotent: true,
+      isLastActionIdempotent: tracker.actionsPerformed.length === 0,
       updatedAt: Date.now(),
     });
     return {

@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import type { ReactNode } from "react";
 import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 import { ninsorAgentAnalyzeWorkspace } from "@app/contract/ninsorAgentClient";
 import { ChevronDown } from "lucide-react";
@@ -20,6 +21,7 @@ export function ComposerMetaRow({
   workspaceLoading,
   onPlaceholder,
   onToast,
+  rightSlot,
 }: {
   placement?: "above" | "below";
   showWorkspacePicker: boolean;
@@ -29,14 +31,12 @@ export function ComposerMetaRow({
   workspaceLoading?: boolean;
   onPlaceholder?: (action: string) => void;
   onToast?: (msg: string) => void;
+  rightSlot?: ReactNode;
 }) {
   const preferredPosition = placement === "below" ? "above" : "below";
 
-  return (
-    <div
-      className={"wb-composer-meta" + (placement === "below" ? " wb-composer-meta--bottom" : "")}
-      data-testid={placement === "below" ? "composer-meta-bottom" : "composer-meta-top"}
-    >
+  const leftControls = (
+    <>
       {placement === "above" &&
         (showWorkspacePicker ? (
           <WorkspacePicker
@@ -80,6 +80,22 @@ export function ComposerMetaRow({
         preferredPosition={preferredPosition}
         onToast={onToast}
       />
+    </>
+  );
+
+  return (
+    <div
+      className={"wb-composer-meta" + (placement === "below" ? " wb-composer-meta--bottom" : "")}
+      data-testid={placement === "below" ? "composer-meta-bottom" : "composer-meta-top"}
+    >
+      {rightSlot ? (
+        <>
+          <div className="wb-composer-meta__left">{leftControls}</div>
+          <div className="wb-composer-meta__right">{rightSlot}</div>
+        </>
+      ) : (
+        leftControls
+      )}
     </div>
   );
 }

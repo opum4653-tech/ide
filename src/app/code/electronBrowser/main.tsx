@@ -138,19 +138,23 @@ if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_
       </SkeletonTheme>,
     );
 
-    // Hide the splash as soon as the first React frame is painted.
     const splash = document.getElementById("app-splash");
-    if (splash) {
+    let splashDismissed = false;
+    const dismissSplash = () => {
+      if (splashDismissed || !splash) return;
+      splashDismissed = true;
       window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          window.setTimeout(() => {
-            splash.classList.add("app-splash--hide");
-            window.setTimeout(() => {
-              splash.remove();
-            }, 200);
-          }, 150);
-        });
+        splash.classList.add("app-splash--hide");
+        window.setTimeout(() => splash.remove(), 240);
       });
-    }
+    };
+    (window as unknown as { __dismissAppSplash?: () => void }).__dismissAppSplash = dismissSplash;
+    // Safety fallback so a slow/failed optional chunk never traps the splash overlay.
+    const splashFallbackTimer = window.setTimeout(dismissSplash, 4000);
+    const origDismiss = dismissSplash;
+    (window as unknown as { __dismissAppSplash?: () => void }).__dismissAppSplash = () => {
+      window.clearTimeout(splashFallbackTimer);
+      origDismiss();
+    };
   }
 }

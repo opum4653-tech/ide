@@ -22,10 +22,9 @@ import { localize } from "@app/nls";
 import {
   TaskListIcon,
   DeleteIcon,
-  RefreshCwIcon,
   CheckIcon,
 } from "@app/primitives/icons";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, Skeleton } from "@app/primitives";
 import { taskKill, tasksList } from "@app/contract/ninsorAgentClient";
 import type { RunningTask } from "@app/sharedTypes";
 
@@ -120,14 +119,14 @@ export function TasksPanel({ refreshSignal, onToast }: TasksPanelProps) {
         <h3 className="tasks-panel__title">
           <TaskListIcon size="sm" /> {localize("automation.tasks.runningTitle", "Running Tasks ({0})", tasks.length)}
         </h3>
-        <button
+        <RefreshButton
           className="tasks-panel__refresh"
-          onClick={reload}
-          disabled={loading}
+          onRefresh={reload}
+          loading={loading}
+          iconSize="sm"
+          aria-label={localize("automation.common.refresh", "Refresh")}
           title={localize("automation.common.refresh", "Refresh")}
-        >
-          <RefreshCwIcon size="sm" />
-        </button>
+        />
       </div>
       <ul className="tasks-panel__list">
         {tasks.map((task) => (

@@ -83,7 +83,7 @@ export function CustomCommandModal({
         <div className="dialog-message-row">
           <div className="dialog-message-container">
             <h2 className="dialog-message">New Custom /Command</h2>
-            <div className="custom-cmd-form" style={{ marginTop: 12 }}>
+            <div className="custom-cmd-form custom-cmd-form--spaced">
               <label className="custom-cmd-field">
                 <span>Command Name (without /)</span>
                 <input

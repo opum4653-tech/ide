@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { useEffect } from "react";
 import { SlotProvider } from "@app/runtime/client";
 import { ThemeInitializer } from "@app/theme/client";
 import { AppShell } from "@/app/AppShell";
@@ -11,6 +12,10 @@ import { useAppShellRuntime } from "@/app/useAppShellRuntime";
 
 function ShellWithRuntime() {
   const runtime = useAppShellRuntime();
+  useEffect(() => {
+    const dismiss = (window as unknown as { __dismissAppSplash?: () => void }).__dismissAppSplash;
+    dismiss?.();
+  }, []);
   return <AppShell runtime={runtime} />;
 }
 

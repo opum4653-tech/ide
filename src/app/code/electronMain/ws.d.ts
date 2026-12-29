@@ -20,7 +20,7 @@ declare module "ws" {
   }
 
   class WebSocketServer {
-    constructor(options?: { noServer?: boolean; host?: string; port?: number });
+    constructor(options?: { noServer?: boolean; host?: string; port?: number; maxPayload?: number });
     on(event: string, listener: (...args: any[]) => void): this;
     once(event: string, listener: (...args: any[]) => void): this;
     off(event: string, listener: (...args: any[]) => void): this;

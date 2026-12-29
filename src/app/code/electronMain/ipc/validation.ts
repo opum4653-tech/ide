@@ -385,7 +385,7 @@ export function fromNinsorPermissionMode(mode: unknown): PublicPermissionMode {
 			case "bypassPermissions":
 				return "agent";
 			default:
-				return "agent";
+				return "ask";
 		}
 }
 

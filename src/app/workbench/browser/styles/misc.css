@@ -181,8 +181,8 @@
   border: var(--wb-button-border);
   background: var(--wb-image-lightbox-bg);
   color: var(--wb-image-lightbox-control-fg);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(var(--wb-blur-sm, 8px));
+  -webkit-backdrop-filter: blur(var(--wb-blur-sm, 8px));
   border-radius: 50%;
   cursor: pointer;
   opacity: 0;
@@ -1791,14 +1791,16 @@ code.language-latex {
 
 .feedback-gate {
   position: fixed;
-  inset: 0;
+  top: var(--ob-titlebar-height, 32px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1960;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: color-mix(in oklch, var(--wb-bg-primary) 88%, transparent);
-  backdrop-filter: blur(6px);
+  background: var(--wb-overlay-backdrop);
 }
 
 .data-dir-gate__card {

@@ -21,9 +21,14 @@ import {
 } from "@app/contract/ninsorAgentClient";
 import { setToast } from "@app/state/toastStore";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 
 export function CodeIntelligencePage() {
   const config = useAgentRuntimeConfig();
+  const previewEditorsEnabled = useWorkspaceTabsStore((s) => s.previewEditorsEnabled);
+  const groupLocked = useWorkspaceTabsStore((s) => s.groupLocked);
+  const setPreviewEditorsEnabled = useWorkspaceTabsStore((s) => s.setPreviewEditorsEnabled);
+  const setGroupLocked = useWorkspaceTabsStore((s) => s.setGroupLocked);
   const [models, setModels] = useState<ModelOptionRow[]>([]);
   const [ignoreModalOpen, setIgnoreModalOpen] = useState(false);
   const [ignorePath, setIgnorePath] = useState("");
@@ -100,6 +105,46 @@ export function CodeIntelligencePage() {
   return (
     <div className="settings-section" data-testid="settings-page-code">
       <h2 className="settings-section__title">Code Intelligence & Indexing</h2>
+      <p className="settings-section__desc">
+        Manage editor preview behavior, workspace indexing, symbol maps, and secret redaction filters.
+      </p>
+
+      <h3 className="settings-group-heading">Editors</h3>
+      <div className="settings-group">
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">Enable Preview Editors</div>
+            <div className="settings-group__desc">
+              Reuse a single preview tab when browsing files until edited or pinned
+            </div>
+          </div>
+          <div className="settings-group__control">
+            <Switch
+              checked={previewEditorsEnabled}
+              aria-label="Enable Preview Editors"
+              data-testid="settings-preview-editors"
+              onCheckedChange={(checked) => setPreviewEditorsEnabled(checked)}
+            />
+          </div>
+        </div>
+
+        <div className="settings-group__row">
+          <div className="settings-group__info">
+            <div className="settings-group__title">Lock Editor Group</div>
+            <div className="settings-group__desc">
+              Prevent newly opened files and diffs from replacing tabs in this editor group
+            </div>
+          </div>
+          <div className="settings-group__control">
+            <Switch
+              checked={groupLocked}
+              aria-label="Lock Editor Group"
+              data-testid="settings-lock-editor-group"
+              onCheckedChange={(checked) => setGroupLocked(checked)}
+            />
+          </div>
+        </div>
+      </div>
 
       <h3 className="settings-group-heading">{`${product.nameShort} Tab`}</h3>
       <div className="settings-group">
@@ -296,7 +341,7 @@ export function CodeIntelligencePage() {
 
         {config.customSecretPatterns.length > 0 && (
           <div className="settings-group__row">
-            <div className="settings-pill-list" style={{ width: "100%" }}>
+            <div className="settings-pill-list settings-pill-list--full">
               {config.customSecretPatterns.map((pat) => (
                 <span key={pat} className="settings-pill">
                   <span>{pat}</span>
@@ -316,23 +361,22 @@ export function CodeIntelligencePage() {
       </div>
 
       <Modal open={ignoreModalOpen} onClose={() => { void saveIgnoreFile(); setIgnoreModalOpen(false); }} title={`Edit ${ignorePath || ".appignore"}`}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="settings-stack">
           <textarea
             rows={10}
-            className="settings-code-block"
-            style={{ width: "100%", resize: "vertical" }}
+            className="settings-code-block settings-code-block--editable"
             value={ignoreContent}
             onChange={(e) => setIgnoreContent(e.target.value)}
             onBlur={() => void saveIgnoreFile()}
           />
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <div className="settings-modal-actions">
             <Button size="sm" variant="secondary" onClick={() => { void saveIgnoreFile(); setIgnoreModalOpen(false); }}>Close</Button>
           </div>
         </div>
       </Modal>
 
       <Modal open={filesModalOpen} onClose={() => setFilesModalOpen(false)} title="Indexed & Excluded Files Preview">
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="settings-stack">
           <div className="settings-group__title">Included ({indexedFiles?.included.length ?? 0} shown)</div>
           <pre className="settings-code-block">{(indexedFiles?.included ?? []).join("\n") || "(none)"}</pre>
           <div className="settings-group__title">Excluded / Shielded ({indexedFiles?.excluded.length ?? 0} shown)</div>

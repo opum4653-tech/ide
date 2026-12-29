@@ -4,14 +4,17 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { join } from "node:path";
-import type { BrowserWindow } from "electron";
+import { app, type BrowserWindow } from "electron";
 import { GoogleGenAI, Modality, Type, type Session } from "@google/genai";
 import { readStoredCredential } from "@earendil-works/pi-coding-agent";
 import OpenAI from "openai";
 import { OpenAIRealtimeWS } from "openai/realtime/ws";
 import { agentHome } from "@app/storage";
 import { agentHost, ensureAgentHostLoaded } from "./agent/agentHostProxy";
+import { confirmDangerousAction } from "./nativeConfirm";
 import { wrapIpcHandler } from "./wrap";
+
+const MAX_LIVE_AUDIO_CHUNK_CHARS = 1_048_576;
 
 export type LiveVoiceRequestedProvider = "auto" | "gemini" | "openai";
 export type LiveVoiceActiveProvider = "gemini" | "openai";
@@ -115,6 +118,13 @@ async function executeRunAgentTask(
 ): Promise<string> {
   const trimmed = instruction.trim();
   if (!trimmed) return "No instruction provided.";
+  await confirmDangerousAction({
+    window: getWindow(),
+    title: "Run Voice Agent Task",
+    message: "Live Voice requests to dispatch a task to the workspace agent.",
+    detail: trimmed.slice(0, 600),
+    confirmLabel: "Run Task",
+  });
   emitLiveEvent(getWindow, { type: "tool_status", status: "running", instruction: trimmed });
   await ensureAgentHostLoaded();
   await agentHost.prompt(trimmed);
@@ -389,7 +399,7 @@ async function startOpenAiRealtimeSession(
             });
           })
           .finally(() => {
-            rt.send({ type: "response.create" });
+            if (!closed) rt.send({ type: "response.create" });
           });
       }
     });
@@ -425,6 +435,8 @@ async function startOpenAiRealtimeSession(
 }
 
 export function registerVoiceLiveIpc(getWindow: () => BrowserWindow | null): void {
+  app.once("before-quit", () => stopCurrentSession());
+
   wrapIpcHandler("voice:live-start", async (_event, args?: LiveVoiceStartArgs) => {
     stopCurrentSession();
     const resolved = await resolveLiveVoiceProviderKey(args?.provider ?? "auto");
@@ -437,7 +449,12 @@ export function registerVoiceLiveIpc(getWindow: () => BrowserWindow | null): voi
   });
 
   wrapIpcHandler("voice:live-audio", async (_event, args?: { data?: string }) => {
-    if (!activeLiveSession || typeof args?.data !== "string" || !args.data) {
+    if (
+      !activeLiveSession ||
+      typeof args?.data !== "string" ||
+      !args.data ||
+      args.data.length > MAX_LIVE_AUDIO_CHUNK_CHARS
+    ) {
       return { ok: false };
     }
     activeLiveSession.sendAudio(args.data);

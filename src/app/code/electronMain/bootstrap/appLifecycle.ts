@@ -91,15 +91,34 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
     onSecondInstance(commandLine);
   });
 
+  const isTrustedRendererOrigin = (origin: string | undefined): boolean => {
+    if (!origin) return false;
+    try {
+      const parsed = new URL(origin);
+      return parsed.protocol === "app-file:" && parsed.hostname === "bundle";
+    } catch {
+      return false;
+    }
+  };
+
   app.whenReady().then(async () => {
     perfTraceMark("app-whenReady");
     ensureDataLayoutSync();
 
-    session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
-      return permission === "media" || permission === "clipboard-sanitized-write" || permission === "clipboard-read";
+    session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
+      if (permission !== "media" && permission !== "clipboard-sanitized-write" && permission !== "clipboard-read") {
+        return false;
+      }
+      const origin = requestingOrigin || wc?.getURL?.() || "";
+      return isTrustedRendererOrigin(origin);
     });
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-      callback(permission === "media" || permission === "clipboard-sanitized-write" || permission === "clipboard-read");
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+      if (permission !== "media" && permission !== "clipboard-sanitized-write" && permission !== "clipboard-read") {
+        callback(false);
+        return;
+      }
+      const origin = details?.requestingUrl || wc?.getURL?.() || "";
+      callback(isTrustedRendererOrigin(origin));
     });
 
     if (bridgeBroadcaster) {
@@ -127,6 +146,8 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
     app.on("activate", () => {
       if (!deps.headless && BrowserWindow.getAllWindows().length === 0) createMainWindow();
     });
+  }).catch((error) => {
+    console.error("[appLifecycle] app.whenReady failed:", error);
   });
 
   app.on("window-all-closed", () => {
@@ -142,7 +163,7 @@ export function installAppLifecycle(deps: AppLifecycleDeps): void {
     stopEventLoopWatchdog();
     disposeAllLspServers();
     disposeComputerUseHostEngine();
-    void terminateComputeWorker();
+    void terminateComputeWorker().catch(() => undefined);
     flushFlightRecorderSync();
     onBeforeQuit?.();
   });

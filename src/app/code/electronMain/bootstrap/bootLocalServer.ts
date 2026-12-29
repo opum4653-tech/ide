@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, unlinkSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { agentHome } from "@app/storage";
 import { startHarnessServer, setActiveHarnessServer, type HarnessServer } from "../localServer/agentServer";
@@ -72,7 +73,7 @@ export async function bootHarnessServer(deps: BootHarnessServerDeps): Promise<Ha
 
     const harnessFile = defaultHarnessDiscoveryPath();
     try {
-      mkdirSync(dirname(harnessFile), { recursive: true });
+      await mkdir(dirname(harnessFile), { recursive: true });
       const payload = {
         baseUrl: started.address.baseUrl,
         url: started.address.baseUrl,
@@ -85,7 +86,7 @@ export async function bootHarnessServer(deps: BootHarnessServerDeps): Promise<Ha
         port: started.address.port,
         pid: process.pid,
       };
-      writeFileSync(harnessFile, JSON.stringify(payload, null, 2));
+      await writeFile(harnessFile, JSON.stringify(payload, null, 2), { encoding: "utf8", mode: 0o600 });
       console.info(`[local-server] wrote ${harnessFile}`);
     } catch (error) {
       console.error(`[local-server] failed to write ${harnessFile}:`, error);

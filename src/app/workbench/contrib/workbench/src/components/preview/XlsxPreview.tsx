@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { cx } from "../../controller/cx";
 import { decodeDataUrl } from "../../controller/officePreview";
 import { loadXlsx } from "../../controller/officePreviewLoader";
@@ -95,8 +95,8 @@ export function XlsxPreview({ filename, content, fallback, className }: XlsxPrev
       </div>
       <div className={cx("file-preview__sheet-scroll", styles.scroll)}>
         {phase === "loading" ? (
-          <div className={styles.loading} role="status" aria-busy="true">
-            <Skeleton count={5} height={24} />
+          <div className={styles.loading}>
+            <SkeletonShapeBlock shape="sheet-grid" count={6} />
           </div>
         ) : null}
         {phase === "ready" && sheets.length === 0 ? (

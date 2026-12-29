@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo } from "react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 
 export const RoutePending = memo(function RoutePending({
   label = "Loading",
@@ -19,7 +19,7 @@ export const RoutePending = memo(function RoutePending({
       aria-live="polite"
       aria-busy="true"
     >
-      <Skeleton count={4} height={22} containerClassName="route-pending__skeleton" />
+      <SkeletonShapeBlock shape="panel" count={5} containerClassName="route-pending__skeleton" />
     </div>
   );
 });

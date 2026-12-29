@@ -43,7 +43,7 @@ export function ensureAgentHostLoaded(): Promise<typeof AgentHostModule.agentHos
       });
       _agentHostLoadPromise = start;
     }
-    return Promise.resolve(_agentHostBinding);
+    return _agentHostLoadPromise;
   }
   if (_agentHostLoadPromise) return _agentHostLoadPromise;
   _agentHostLoadPromise = (async () => {
@@ -106,6 +106,10 @@ export const bindRendererEventEmitter: typeof AgentHostModule.bindRendererEventE
 export function emitRendererEvent(channel: string, payload: unknown): void {
   if (_agentHostModule) {
     _agentHostModule.emitRendererEvent(channel, payload);
+    return;
+  }
+  if (shouldUseAgentWorkerProcess()) {
+    getAgentWorkerClient().emitRendererEvent(channel, payload);
     return;
   }
    

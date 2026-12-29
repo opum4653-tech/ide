@@ -85,18 +85,7 @@ export function TerminalViewHost({ open, cwd, onClose }: TerminalViewHostProps) 
   return (
     <div className="vscode-terminal-host-shell" data-testid="terminal-host-shell">
       {showWorktreeHint ? (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "4px 10px",
-            fontSize: "var(--wb-font-size-xs)",
-            color: "var(--wb-text-weak)",
-            borderBottom: "var(--wb-divider)",
-            background: "var(--wb-bg-elevated)",
-          }}
-        >
+        <div className="vscode-terminal-host-hint">
           <span>Agent active in git worktree: {cwd}</span>
           <button
             type="button"

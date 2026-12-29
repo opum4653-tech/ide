@@ -235,8 +235,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   {
     id: "code-tab-ignore",
     title: `${APP_BRAND_NAME} Tab, Ripgrep Indexing & Ignore Firewall`,
-    description: "Manage Tab autocomplete, .appignore rules, symlink search, and secret regex scrubbing.",
-    keywords: "tab autocomplete index grep appignore cursorignore symlink secret shield",
+    description: "Manage preview editors, locked editor groups, Tab autocomplete, .appignore rules, and secret scrubbing.",
+    keywords: "editor preview lock group tab autocomplete index grep appignore cursorignore symlink secret shield",
     tab: "code",
   },
   {

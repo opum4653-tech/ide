@@ -3,10 +3,11 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SqliteDriver } from "../node/sqlite/driver";
 import { HarnessCursorStore } from "../node/sqlite/serverState";
 import { closeStorage, openStorage } from "../node/sqlite/openStorage";
 
@@ -48,6 +49,63 @@ describe("HarnessCursorStore & openStorage", () => {
       expect(quick.ok).toBe(true);
     } finally {
       await closeStorage(opened);
+    }
+  });
+
+  it("supports opt-in verifyIntegrityOnOpen and quarantines genuine corrupt files", async () => {
+    const dbPath = makeTempDb("corrupt.sqlite");
+    writeFileSync(dbPath, "not a sqlite database at all");
+    const quarantined: string[] = [];
+    const opened = await openStorage({
+      filePath: dbPath,
+      appVersion: "test",
+      verifyIntegrityOnOpen: true,
+      onCorruptIsolated: (info) => {
+        if (info.db) quarantined.push(info.db);
+      },
+    });
+    try {
+      expect(quarantined.length).toBe(1);
+      expect(opened.driver.quickCheckSync().ok).toBe(true);
+    } finally {
+      await closeStorage(opened);
+    }
+  });
+
+  it("skips full-DB quick_check by default during openStorage", async () => {
+    const dbPath = makeTempDb("fast.sqlite");
+    const spy = vi.spyOn(SqliteDriver.prototype, "quickCheck");
+    const opened = await openStorage({ filePath: dbPath, appVersion: "test" });
+    try {
+      expect(spy).not.toHaveBeenCalled();
+      expect(opened.driver.quickCheckSync().ok).toBe(true);
+    } finally {
+      spy.mockRestore();
+      await closeStorage(opened);
+    }
+  });
+
+  it("does not quarantine database on non-corruption errors like SQLITE_BUSY", async () => {
+    const dbPath = makeTempDb("busy.sqlite");
+    const init = await openStorage({ filePath: dbPath, appVersion: "test" });
+    await closeStorage(init);
+    const quarantined: string[] = [];
+    const spy = vi.spyOn(SqliteDriver.prototype, "enqueue").mockRejectedValueOnce(
+      Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" }),
+    );
+    try {
+      await expect(
+        openStorage({
+          filePath: dbPath,
+          appVersion: "test",
+          onCorruptIsolated: (info) => {
+            if (info.db) quarantined.push(info.db);
+          },
+        }),
+      ).rejects.toThrow("database is locked");
+      expect(quarantined).toEqual([]);
+    } finally {
+      spy.mockRestore();
     }
   });
 });

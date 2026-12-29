@@ -396,6 +396,40 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
 
     fireEvent.click(screen.getByTestId("settings-nav-shortcuts"));
     expect(screen.getByTestId("settings-page-shortcuts")).toBeTruthy();
+    expect(
+      screen.getByTestId("settings-page-shortcuts").querySelector(".settings-section__desc"),
+    ).toBeTruthy();
+    expect(screen.getByTestId("shortcuts-refresh-btn")).toBeTruthy();
+    expect(screen.queryByTestId("shortcuts-match-count")).toBeNull();
+    const shortcutSearch = screen.getByTestId("shortcuts-search-input");
+    fireEvent.change(shortcutSearch, { target: { value: "New Chat" } });
+    expect(screen.getByTestId("shortcut-row-workbench.action.newChat")).toBeTruthy();
+    fireEvent.change(shortcutSearch, { target: { value: "" } });
+
+    const stylesDir = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../browser/styles");
+    const globalsCss = readFileSync(resolve(stylesDir, "globals.css"), "utf8");
+    const settingsCss = readFileSync(resolve(stylesDir, "settings.css"), "utf8");
+    const homeCss = readFileSync(resolve(stylesDir, "home.css"), "utf8");
+    expect(globalsCss).toContain("--wb-toggle-track-off:");
+    expect(globalsCss).toContain("--wb-toggle-thumb-on:");
+    expect(settingsCss).toContain("transform: translate3d(0, -50%, 0);");
+    expect(homeCss).toContain("transform: translate3d(12px, -50%, 0);");
+
+    const navDescTargets = [
+      ["settings-nav-general", "settings-page-general"],
+      ["settings-nav-model", "settings-page-models"],
+      ["settings-nav-code", "settings-page-code"],
+      ["settings-nav-git", "settings-page-git"],
+      ["settings-nav-browser", "settings-page-browser"],
+      ["settings-nav-voice", "settings-page-voice"],
+      ["settings-nav-about", "settings-page-about"],
+      ["settings-nav-agents", "settings-page-agents"],
+    ] as const;
+    for (const [navId, pageId] of navDescTargets) {
+      fireEvent.click(screen.getByTestId(navId));
+      const page = screen.getByTestId(pageId);
+      expect(page.querySelector(".settings-section__desc")).toBeTruthy();
+    }
 
     fireEvent.click(screen.getByTestId("settings-nav-agents"));
     expect(screen.getByTestId("settings-page-agents")).toBeTruthy();

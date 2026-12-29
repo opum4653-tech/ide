@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCommandHandler } from "@app/keybinding";
 import { localize } from "@app/nls";
 import {
   ninsorAgentListSessions,
@@ -371,37 +372,17 @@ export function useShellListeners(deps: UseShellListenersDeps): void {
     };
   }, [rendererRuntime, setTheme]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ",") {
-        e.preventDefault();
-        setSettingsSection("model");
-        setSettingsOpen(false);
-        setPlaceholderView("Settings");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setPlaceholderView, setSearchOpen, setSettingsOpen, setSettingsSection]);
+  useCommandHandler("workbench.action.quickOpen", () => {
+    setSearchOpen(true);
+  });
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod || e.altKey || e.shiftKey) return;
-      const key = e.key.toLowerCase();
-      if (key !== "b" && key !== "\\") return;
-      const target = e.target as HTMLElement | null;
-      // Rich-text editors (contentEditable, e.g. Tiptap) bind Mod+B to bold formatting;
-      // plain textareas/inputs such as the chat composer allow Ctrl+B / Ctrl+\ to toggle the sidebar.
-      if (key === "b" && target?.isContentEditable) return;
-      e.preventDefault();
-      setSidebarCollapsed((c) => !c);
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [setSidebarCollapsed]);
+  useCommandHandler("workbench.action.openSettings", () => {
+    setSettingsSection("general");
+    setSettingsOpen(false);
+    setPlaceholderView("Settings");
+  });
+
+  useCommandHandler("workbench.action.toggleSidebarVisibility", () => {
+    setSidebarCollapsed((c) => !c);
+  });
 }

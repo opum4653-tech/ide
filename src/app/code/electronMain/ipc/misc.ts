@@ -237,6 +237,7 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 		});
 		wrapIpcHandler("policy:get", async () => readPolicyConfig());
 		wrapIpcHandler("policy:save", async (_e, args: unknown) => {
+			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			const input = recordValue(args, "policy save payload");
 			const policy = recordValue(input.policy, "policy");
 			if (!Array.isArray(policy.rules)) throw new Error("policy.rules must be an array");
@@ -332,12 +333,18 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 				const st = await fs.stat(resolved, { throwIfNoEntry: false });
 				if (!st) throw new Error(`File does not exist: ${resolved}`);
 				if (!st.isFile()) throw new Error(`Not a file: ${resolved}`);
-				const data = await fs.readFile(resolved);
 				const cap = maxBytes ?? 256 * 1024;
-				const truncated = data.length > cap;
-				const slice = truncated ? data.subarray(0, cap) : data;
-				let text = slice.toString("utf-8");
-				if (truncated) text += "\n\n...(truncated for preview)";
+				const handle = await fs.open(resolved, "r");
+				let text = "";
+				try {
+					const buf = Buffer.allocUnsafe(cap);
+					const { bytesRead } = await handle.read(buf, 0, cap, 0);
+					const truncated = st.size > cap;
+					text = buf.subarray(0, bytesRead).toString("utf-8");
+					if (truncated) text += "\n\n...(truncated for preview)";
+				} finally {
+					await handle.close();
+				}
 				return text;
 			}
 			const cwd = resolveOptionalSafeCwd(input);
@@ -366,11 +373,6 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			const input = recordValue(args, "write text payload");
 			const pathValue = requiredString(input.path, "path");
 			const content = stringValue(input.content, "content");
-			if (isApprovedOpenPath(pathValue)) {
-				const resolved = resolve(pathValue);
-				await fs.writeFile(resolved, content, "utf-8");
-				return resolved;
-			}
 			const rootCandidate = input.workspaceRoot ?? input.cwd;
 			return shellFsHandlers.writeTextFile(pathValue, content, await resolveWriteRoot(rootCandidate));
 		});
@@ -388,7 +390,12 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			const requestedName = input.fileName === undefined ? sourcePath.split(/[\\/]/).pop() : requiredString(input.fileName, "fileName");
 			if (!requestedName || requestedName === "." || requestedName === ".." || /[\\/]/.test(requestedName)) throw new Error("fileName is invalid");
 			const destination = resolve(workspaceRoot, requestedName);
-			if (relative(workspaceRoot, destination).startsWith("..") || isAbsolute(relative(workspaceRoot, destination))) throw new Error("destination is outside workspace");
+			const realRoot = await fs.realpath(workspaceRoot).catch(() => workspaceRoot);
+			const realDest = await fs.realpath(destination).catch(() => destination);
+			const cmpRoot = process.platform === "win32" ? realRoot.toLowerCase() : realRoot;
+			const cmpDest = process.platform === "win32" ? realDest.toLowerCase() : realDest;
+			const destRel = relative(cmpRoot, cmpDest);
+			if (destRel.startsWith("..") || isAbsolute(destRel)) throw new Error("destination is outside workspace");
 			await fs.copyFile(sourcePath, destination);
 			return { path: destination, size: sourceStat.size, name: requestedName };
 		});
@@ -396,7 +403,11 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			const input = recordValue(args, "remove path payload");
 			const workspaceRoot = await resolveWriteRoot(input.workspaceRoot);
 			const target = resolve(workspaceRoot, requiredString(input.path, "path"));
-			const rel = relative(workspaceRoot, target);
+			const realRoot = await fs.realpath(workspaceRoot).catch(() => workspaceRoot);
+			const realTarget = await fs.realpath(target).catch(() => target);
+			const cmpRoot = process.platform === "win32" ? realRoot.toLowerCase() : realRoot;
+			const cmpTarget = process.platform === "win32" ? realTarget.toLowerCase() : realTarget;
+			const rel = relative(cmpRoot, cmpTarget);
 			if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new Error("path is outside workspace");
 			await fs.rm(target, { recursive: true, force: false });
 			return { ok: true };
@@ -442,13 +453,15 @@ export function registerMiscIpc(getWindow: () => BrowserWindow | null): void {
 			const input = recordValue(args, "export text payload");
 			return shellFsHandlers.exportTextFile(requireApprovedSavePath(absolutePath(input.path, "path")), stringValue(input.content, "content"));
 		});
-		wrapIpcHandler("shell:open-external", async (_e, url: string) => {
-			await shell.openExternal(httpUrl(url, "url"));
+		wrapIpcHandler("shell:open-external", async (_e, args: { url: string } | string) => {
+			const url = httpUrl(typeof args === "string" ? args : recordValue(args, "open external URL payload").url, "url");
+			await shell.openExternal(url);
 			return { ok: true };
 		});
 
 		wrapIpcHandler("subagents_config_get", async () => readSubagentsConfig());
 		wrapIpcHandler("subagents_config_save", async (_e, args: unknown) => {
+			casdoorAuth.assertAuthorized({ capability: "team.workspace" });
 			const input = recordValue(args, "subagents_config_save payload");
 			const patch: AppSubagentsConfig = {};
 			if (input.maxDepth !== undefined) patch.maxDepth = optionalFiniteInteger(input.maxDepth, "maxDepth", 1, 1, 8);

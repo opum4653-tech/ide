@@ -14,7 +14,7 @@ import debounce from "lodash/debounce";
 import { format } from "date-fns";
 import { Search, X, Clock, FileText, CalendarDays, ListTodo, FolderKanban, Inbox, Terminal } from "lucide-react";
 import { Command } from "cmdk";
-import { Modal, Skeleton } from "@app/primitives";
+import { Modal, Skeleton, SkeletonShapeBlock } from "@app/primitives";
 import { useLocale } from "@app/locale/client";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { calendarList, collaborationSnapshot, sessionSearch, tasksListForSession } from "@app/contract/ninsorAgentClient";
@@ -262,8 +262,8 @@ export function SearchOverlay({
         <Command.List id="conversation-search-results" className="conversation-search-modal__body" label="Search results">
           {searching && !hasAnyResults && (
             <Command.Loading>
-              <div style={{ padding: "8px 16px" }} role="status" aria-busy="true" aria-label="Searching">
-                <Skeleton count={5} height={36} borderRadius={8} />
+              <div className="conversation-search-modal__loading" role="status" aria-busy="true" aria-label="Searching">
+                <SkeletonShapeBlock shape="list-item" count={5} />
               </div>
             </Command.Loading>
           )}

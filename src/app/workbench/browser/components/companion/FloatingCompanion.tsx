@@ -140,27 +140,14 @@ export function FloatingCompanion() {
         dragRef.current = null;
       }}
       title={working ? "Working — drag to move" : "Idle — drag to move"}
-      style={{
-        position: "relative",
-        width: "100%",
-        height: "100%",
-        borderRadius: "24%",
-        background: "var(--wb-card-bg)",
-        boxShadow: "0 2px 10px var(--wb-palette-black-20)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        cursor: "grab",
-        userSelect: "none",
-        overflow: "hidden",
-      }}
+      className="companion-widget"
     >
       <svg
         viewBox="0 0 100 100"
         width="100%"
         height="100%"
         aria-label={working ? "Computer Use companion working" : "Computer Use companion idle"}
-        style={{ display: "block" }}
+        className="companion-widget__svg"
       >
         {/* Left Eye */}
         <g transform={`translate(34, 37) scale(1, ${blinkY})`}>
@@ -200,22 +187,7 @@ export function FloatingCompanion() {
           }}
           aria-label={working ? "Stop" : "Close"}
           title={working ? "Stop (Ctrl+Shift+Esc)" : "Hide companion"}
-          style={{
-            position: "absolute",
-            top: "4px",
-            right: "4px",
-            width: "14px",
-            height: "14px",
-            borderRadius: "4px",
-            border: "none",
-            padding: 0,
-            background: "var(--wb-bg-hover)",
-            color: "var(--wb-text-strong)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
+          className="companion-widget__close"
         >
           {working ? <Square size={8} fill="currentColor" aria-hidden="true" /> : <X size={9} aria-hidden="true" />}
         </button>

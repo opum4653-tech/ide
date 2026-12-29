@@ -34,21 +34,16 @@ export function ThemePreview({ tokens, heading, className }: ThemePreviewProps) 
       {heading}
       <style>{stylesheet}</style>
       {null}
-      <ul role="list" style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", padding: 0, margin: 0, listStyle: "none" }}>
+      <ul role="list" className="theme-preview__grid">
         {tokens.map((token) => (
-          <li key={token.id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <li key={token.id} className="theme-preview__item">
             <span
               aria-hidden
-              style={{
-                display: "block",
-                height: 32,
-                borderRadius: 6,
-                background: `var(--preview-${token.id})`,
-                border: "var(--wb-card-border)",
-              }}
+              className="theme-preview__swatch"
+              style={{ background: `var(--preview-${token.id})` }}
             />
-            <small style={{ fontFamily: "monospace" }}>{token.id}</small>
-            <small style={{ color: "var(--wb-text-weak)" }}>{token.label}</small>
+            <small className="theme-preview__id">{token.id}</small>
+            <small className="theme-preview__label">{token.label}</small>
           </li>
         ))}
       </ul>

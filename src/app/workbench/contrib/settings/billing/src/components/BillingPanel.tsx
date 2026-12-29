@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
-import { CreditCard, RefreshCw, ShoppingCart, Undo2, XCircle } from "lucide-react";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
+import { CreditCard, ShoppingCart, Undo2, XCircle } from "lucide-react";
 import {
   casdoorListBillingPlans,
   casdoorGetBillingSubscription,
@@ -224,14 +224,12 @@ export function BillingPanel() {
           <h3 className="account-section__title">
             <CreditCard size={16} /> {localize("billing.panel.planCatalog", "Plan Catalog")}
           </h3>
-          <button className="settings-btn" onClick={reload} disabled={loading}>
-            <RefreshCw size={14} /> {localize("billing.common.refresh", "Refresh")}
-          </button>
+          <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+            {" "}{localize("billing.common.refresh", "Refresh")}
+          </RefreshButton>
         </div>
         {loading && plans.length === 0 ? (
-          <div className="settings-hint" role="status" aria-busy="true">
-            <Skeleton count={4} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="entry-list" count={4} />
         ) : plans.length === 0 ? (
           <p className="settings-hint">{localize("billing.panel.noActivePlans", "No active plans. Ask an administrator to configure tenant.billing.catalog.write permission.")}</p>
         ) : (

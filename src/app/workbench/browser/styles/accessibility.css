@@ -12,7 +12,7 @@
 
 :root {
   --wb-focus: var(--wb-border-focus, #171717);
-  --wb-focus-offset: 1px;
+  --wb-focus-offset: -1px;
   --wb-focus-width: 1px;
 }
 

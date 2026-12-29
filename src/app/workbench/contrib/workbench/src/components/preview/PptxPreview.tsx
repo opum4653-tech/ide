@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonCard } from "@app/primitives";
 import { cx } from "../../controller/cx";
 import { decodeDataUrl, toArrayBuffer } from "../../controller/officePreview";
 import { loadPptxPreview, type PptxPreviewer } from "../../controller/officePreviewLoader";
@@ -77,8 +77,8 @@ export function PptxPreview({ filename, content, fallback, className }: PptxPrev
       </div>
       <div className={cx("file-preview__pptx-scroll", styles.scroll)}>
         {phase === "loading" ? (
-          <div className={styles.loading} role="status" aria-busy="true">
-            <Skeleton count={4} height={28} />
+          <div className={styles.loading} role="status" aria-busy="true" aria-label="Loading presentation">
+            <SkeletonCard variant="media" aspectRatio="16 / 9" />
           </div>
         ) : null}
         <div className={styles.pptxBody}>

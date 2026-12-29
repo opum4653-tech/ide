@@ -43,6 +43,9 @@ export function SourceControlPage() {
   return (
     <div className="settings-section" data-testid="settings-page-git">
       <h2 className="settings-section__title">Source Control</h2>
+      <p className="settings-section__desc">
+        Configure pull request review links, branch naming preferences, and Git worktree behavior.
+      </p>
 
       <h3 className="settings-group-heading">Pull Requests</h3>
       <div className="settings-group">

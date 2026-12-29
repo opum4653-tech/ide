@@ -31,6 +31,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useSessionsStore } from "@/stores/sessionsStore";
+import { useKeybindingLabel } from "@app/keybinding";
 import { useSessionStore } from "@app/state/sessionStore";
 import { useProjectsStore } from "@app/state/projectsStore";
 import { setToast } from "@app/state/toastStore";
@@ -437,6 +438,7 @@ export function Sidebar({
   const setWorkspaceSessions = useSessionsStore((state) => state.setWorkspaceSessions);
   const streaming = useSessionStore((state) => state.streaming);
   const runningSessionIds = useSessionStore((state) => state.runningSessionIds);
+  const quickOpenShortcut = useKeybindingLabel("workbench.action.quickOpen");
   const unreadCompletedSessionIds = useSessionStore((state) => state.unreadCompletedSessionIds);
   const erroredSessionIds = useSessionStore((state) => state.erroredSessionIds);
 
@@ -1023,7 +1025,7 @@ export function Sidebar({
             type="button"
             className="sidebar__icon-btn"
             aria-label="Search"
-            title="Search (Ctrl+K)"
+            title={quickOpenShortcut ? `Search (${quickOpenShortcut})` : "Search"}
             data-testid="sidebar-search-toggle"
             onClick={() => onOpenSearch?.()}
           >

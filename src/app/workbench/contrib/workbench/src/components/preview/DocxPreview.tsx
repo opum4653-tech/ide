@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { cx } from "../../controller/cx";
 import { decodeDataUrl, toArrayBuffer } from "../../controller/officePreview";
 import { loadDocxPreview } from "../../controller/officePreviewLoader";
@@ -69,8 +69,8 @@ export function DocxPreview({ filename, content, fallback, className }: DocxPrev
       </div>
       <div className={cx("file-preview__docx-scroll", styles.scroll)}>
         {phase === "loading" ? (
-          <div className={styles.loading} role="status" aria-busy="true">
-            <Skeleton count={6} height={22} />
+          <div className={styles.loading}>
+            <SkeletonShapeBlock shape="preview-page" count={8} />
           </div>
         ) : null}
         <div

@@ -29,7 +29,7 @@ import {
   useChatViewShortcuts,
 } from "../chatview/controller/useChatViewShortcuts";
 import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
-import { Skeleton, Spinner } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { createMarkdownHostConfig } from "@/lib/markdown/markdownHost";
 import { useAgentRuntimeConfig, type WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 import { playStatusChime } from "../composer/controller/chimes";
@@ -507,6 +507,12 @@ export function ChatView({
     activeExpertAvatar,
     usageSessionId: sessionId ?? undefined,
     usageMsgCount: messages.length,
+    metaPlacement:
+      messages.length > 0 ||
+      historyLoading ||
+      Boolean(sessionId && !sessionId.startsWith("__pending_"))
+        ? "below"
+        : "above",
     extensionText,
     extensionTextNonce,
   };
@@ -597,12 +603,9 @@ export function ChatView({
             historyLoading ? (
               <div
                 className="chatview__history-loading"
-                role="status"
-                aria-busy="true"
-                aria-label="Loading conversation"
                 data-testid="chatview-history-loading"
               >
-                <Spinner size={24} label="Loading conversation" />
+                <SkeletonShapeBlock shape="chat-thread" count={3} />
               </div>
             ) : (
               <ChatViewEmptyState
@@ -702,8 +705,8 @@ export function ChatView({
       {canvasOpen && (
         <Suspense
           fallback={
-            <div className="canvas-panel__loading" role="status" aria-busy="true" aria-label="Loading">
-              <Skeleton count={5} height={22} />
+            <div className="canvas-panel__loading">
+              <SkeletonShapeBlock shape="preview-page" count={8} />
             </div>
           }
         >

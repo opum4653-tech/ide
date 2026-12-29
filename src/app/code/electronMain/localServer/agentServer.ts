@@ -51,7 +51,7 @@ export function getActiveHarnessServer(): HarnessServer | undefined {
 
 export class HarnessServer {
   private readonly server: Server;
-  private readonly websocketServer = new WebSocketServer({ noServer: true });
+  private readonly websocketServer = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
   private readonly disposers: Array<() => void> = [];
   private addressValue: HarnessServerAddress | undefined;
   private readonly authToken: string;
@@ -119,6 +119,8 @@ export class HarnessServer {
     this.streams.closeAll();
     this.releaseAllSessionsLifecycle();
     const closedAddress = this.addressValue;
+    this.websocketServer.close();
+    this.server.closeAllConnections?.();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
     this.addressValue = undefined;
     if (activeAddress === closedAddress) activeAddress = undefined;
@@ -163,7 +165,7 @@ export class HarnessServer {
   }
 
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    applyCorsHeaders(res);
+    applyCorsHeaders(res, req);
     if (req.method === "OPTIONS") {
       res.writeHead(204, { "content-length": "0" });
       res.end();
@@ -172,32 +174,32 @@ export class HarnessServer {
     let requestRpcId: string | undefined;
     try {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      if (!url.pathname.startsWith("/api/")) return json(res, 404, { error: "not found" });
-      if (!this.authorized(req, url, false)) return json(res, 401, { error: "unauthorized" });
+      if (!url.pathname.startsWith("/api/")) return json(res, 404, { error: "not found" }, req);
+      if (!this.authorized(req, url, false)) return json(res, 401, { error: "unauthorized" }, req);
       const streamKind = url.pathname === "/api/events.mux" ? "mux" : url.pathname === "/api/events.host" ? "host" : undefined;
       if (req.method === "GET" && streamKind) return this.handleSse(url, streamKind, req, res);
-      if (req.method !== "POST") return json(res, 405, { error: "method not allowed" });
+      if (req.method !== "POST") return json(res, 405, { error: "method not allowed" }, req);
       const body = await readJsonBody(req);
       const message = parseRpcMessage(body);
       requestRpcId = message.rpcId;
       if (url.pathname === "/api/respond") {
-        if (message.type !== "client-response") return json(res, 400, { accepted: false, reason: "bad-response" });
+        if (message.type !== "client-response") return json(res, 400, { accepted: false, reason: "bad-response" }, req);
         const accepted = this.resolveResponse(message);
-        return json(res, 200, { accepted, ...(accepted ? {} : { reason: "not-pending" }) });
+        return json(res, 200, { accepted, ...(accepted ? {} : { reason: "not-pending" }) }, req);
       }
       const endpoint = url.pathname.slice("/api/".length);
       if (message.type !== "client-request" || message.method !== endpoint) {
-        return json(res, 400, { type: "server-response", rpcId: "rpcId" in message ? message.rpcId : createRpcId("invalid"), result: rpcError(new Error("RPC endpoint mismatch"), "bad-request") });
+        return json(res, 400, { type: "server-response", rpcId: "rpcId" in message ? message.rpcId : createRpcId("invalid"), result: rpcError(new Error("RPC endpoint mismatch"), "bad-request") }, req);
       }
       if (this.ledger.isRecoveryMethod(message.method)) {
         const result = await this.ledger.dispatchRecovery(message, requestAuthority(req));
-        return json(res, 200, { type: "server-response", rpcId: message.rpcId, result });
+        return json(res, 200, { type: "server-response", rpcId: message.rpcId, result }, req);
       }
       const result = await this.ledger.dispatchCached(message, requestAuthority(req));
-      return json(res, 200, { type: "server-response", rpcId: message.rpcId, result });
+      return json(res, 200, { type: "server-response", rpcId: message.rpcId, result }, req);
     } catch (error) {
       const status = typeof (error as { statusCode?: unknown })?.statusCode === "number" ? (error as { statusCode: number }).statusCode : 400;
-      return json(res, status, { type: "server-response", rpcId: requestRpcId ?? createRpcId("invalid"), result: rpcError(error, "bad-request") });
+      return json(res, status, { type: "server-response", rpcId: requestRpcId ?? createRpcId("invalid"), result: rpcError(error, "bad-request") }, req);
     }
   }
 
@@ -229,7 +231,7 @@ export class HarnessServer {
       ...(resumeToken ? { resumeToken } : {}),
       ...(clientIdentity ? { clientIdentity } : {}),
     };
-    applyCorsHeaders(res);
+    applyCorsHeaders(res, req);
     res.writeHead(200, {
       "cache-control": "no-cache, no-transform",
       connection: "keep-alive",
@@ -267,7 +269,27 @@ export class HarnessServer {
   }
 
   private handleUpgrade(req: IncomingMessage, socket: import("node:stream").Duplex, head: Buffer): void {
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const origin = req.headers.origin;
+    if (origin) {
+      let allowedOrigin = false;
+      try {
+        const parsedOrigin = new URL(origin);
+        allowedOrigin = parsedOrigin.protocol === "app-file:" && parsedOrigin.hostname === "bundle";
+      } catch {
+        allowedOrigin = false;
+      }
+      if (!allowedOrigin) {
+        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+        return;
+      }
+    }
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://127.0.0.1");
+    } catch {
+      socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+      return;
+    }
     if (!this.authorized(req, url, true)) {
       socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       return;

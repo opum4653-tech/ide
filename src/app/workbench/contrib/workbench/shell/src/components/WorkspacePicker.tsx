@@ -69,7 +69,7 @@ export function WorkspacePicker({
             type="button"
             aria-busy={loading ? "true" : undefined}
           >
-            <Folder size={11} strokeWidth={1.75} style={{ marginRight: 3 }} />
+            <Folder size={11} strokeWidth={1.75} className="workspace-picker__icon" />
             <span className="workspace-picker__label">{triggerLabel}</span>
             {loading ? (
               <span role="status" aria-label="Switching workspace">

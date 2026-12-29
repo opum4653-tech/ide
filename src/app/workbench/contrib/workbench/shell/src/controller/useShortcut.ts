@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo } from "react";
+import { workbenchKeybindingService } from "@app/keybinding";
 
 export interface ShortcutOptions {
    
@@ -43,6 +44,7 @@ export function useShortcut(
 
   useEffect(() => {
     function handler(e: KeyboardEvent) {
+      if (workbenchKeybindingService.isRecording()) return;
       if (options.mod && !isMacMod(e)) return;
       if (options.shift && !e.shiftKey) return;
       if (options.alt && !e.altKey) return;

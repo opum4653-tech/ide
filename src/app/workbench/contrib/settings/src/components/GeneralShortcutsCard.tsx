@@ -4,12 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Folder, HardDrive, RefreshCw, Trash2 } from "lucide-react";
+import { Folder, HardDrive, Trash2 } from "lucide-react";
 import { localize } from "@app/nls";
 import { useLocale } from "@app/locale/client";
 import { useAgentPaths } from "@app/shared/useAgentPaths";
 import { confirm, invoke } from "@app/platform/electronApi";
-import { Button, Skeleton } from "@app/primitives";
+import { Button, RefreshButton, Skeleton } from "@app/primitives";
 import { setToast } from "@app/state/toastStore";
 export function GeneralDataDrawer({
   onOpenDataDirPicker,
@@ -137,15 +137,16 @@ export function GeneralDataDrawer({
             {localize("settings.data.changeDataDir", "Change Data Directory")}
           </Button>
         )}
-        <Button
+        <RefreshButton
           size="sm"
           variant="secondary"
-          leadingIcon={<RefreshCw size={12} className={busy === "backup" ? "spin" : undefined} />}
-          onClick={handleBackup}
+          iconSize={12}
+          loading={busy === "backup"}
+          onRefresh={handleBackup}
           disabled={busy !== null}
         >
           {busy === "backup" ? t("settings.backup.backingUp") : t("settings.backup.create")}
-        </Button>
+        </RefreshButton>
         <Button
           size="sm"
           variant="danger"

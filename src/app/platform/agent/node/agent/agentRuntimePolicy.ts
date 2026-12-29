@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { isProtectedDataPath } from "@app/storage";
 import { checkCommandRisk } from "@app/platform/security/commandRisk";
 import {
   areAllPathsWithinProjects,
@@ -91,18 +92,56 @@ const READ_TOOL_NAMES = new Set([
   "reviewSkillPackage",
   "multiPerspectiveReview",
 ]);
-const WRITE_TOOL_NAMES = new Set(["write", "edit", "multiEdit", "apply_patch", "fsCopy", "fsMove", "fsRenameBatch", "zipExtract", "astRename", "astImports", "codeFormat"]);
-const DELETE_TOOL_NAMES = new Set(["fsTrash", "ckptLoad"]);
+const WRITE_TOOL_NAMES = new Set([
+  "write", "edit", "multiEdit", "apply_patch", "fsCopy", "fsMove", "fsRenameBatch",
+  "fsReplaceInFiles", "dirCreate", "zipCreate", "zipExtract", "astRename",
+  "astReplaceSymbolBody", "astInsertAfterSymbol", "astInsertBeforeSymbol", "astImports",
+  "codeFormat", "lspRename", "cfgPatch", "dbExec", "skillWrite",
+  "projectMemoryWrite", "projectMemoryEdit", "projectMemoryDelete",
+]);
+const DELETE_TOOL_NAMES = new Set(["fsTrash", "ckptLoad", "procKill", "dbExec", "projectMemoryDelete", "team_delete"]);
 
-const DESTRUCTIVE_SHELL_RE = /\b(rm\s+-[rf]*\b|rmdir\b|del\s+\/[sfq]|erase\b|Remove-Item\b.*\b-Recurse\b|git\s+reset\s+--hard|git\s+clean\s+-[fd]+)/i;
+const DESTRUCTIVE_SHELL_RE = /\b(rm\s+(?:-[a-zA-Z]*[rf][a-zA-Z]*|--recursive|--force)\b|rmdir\b|unlink\b|shred\b|truncate\b|del\s+(?:\/[sfq]|[^\s])|rd\s+\/s|erase\b|Remove-Item\b.*\b-(?:Recurse|Force)\b|git\s+reset\s+--hard|git\s+clean\s+-[fd]+)/i;
 
-function matchesPattern(value: string, patterns: readonly string[]): boolean {
+function matchesPathOrCommandPattern(value: string, patterns: readonly string[]): boolean {
   if (!value || patterns.length === 0) return false;
-  const target = process.platform === "win32" ? value.toLowerCase() : value;
+  const target = (process.platform === "win32" ? value.toLowerCase() : value).trim();
   return patterns.some((raw) => {
     const p = (process.platform === "win32" ? raw.toLowerCase() : raw).trim();
     if (!p) return false;
-    return target === p || target.startsWith(p) || target.includes(p);
+    if (p === "*") return true;
+    return target === p || target.startsWith(`${p}/`) || target.startsWith(`${p}\\`);
+  });
+}
+
+function matchesShellAllowlist(command: string, patterns: readonly string[]): boolean {
+  if (!command || patterns.length === 0) return false;
+  const trimmed = command.trim();
+  // Never allow chained/subshell commands to bypass prefix allowlists.
+  if (/[;&|`\r\n]|\$\(|\$\{/.test(trimmed)) return false;
+  const target = process.platform === "win32" ? trimmed.toLowerCase() : trimmed;
+  return patterns.some((raw) => {
+    const p = (process.platform === "win32" ? raw.toLowerCase() : raw).trim();
+    if (!p) return false;
+    return target === p || target.startsWith(`${p} `);
+  });
+}
+
+function matchesHostPattern(hostname: string, url: string, patterns: readonly string[]): boolean {
+  if (patterns.length === 0) return true;
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return patterns.some((raw) => {
+    const p = raw.trim().toLowerCase();
+    if (!p) return false;
+    if (p === "*") return true;
+    if (p.startsWith("http://") || p.startsWith("https://")) {
+      return url.toLowerCase().startsWith(p);
+    }
+    if (p.startsWith("*.")) {
+      const suffix = p.slice(1);
+      return host.endsWith(suffix) && host.length > suffix.length;
+    }
+    return host === p;
   });
 }
 
@@ -125,10 +164,11 @@ function matchesMcpAllowlist(serverName: string, toolName: string, patterns: rea
 export function isFetchUrlAllowed(url: string, config: AgentRuntimeConfig): boolean {
   if (config.allowlists.fetch.length === 0) return true;
   try {
-    const hostname = new URL(url).hostname;
-    return matchesPattern(url, config.allowlists.fetch) || matchesPattern(hostname, config.allowlists.fetch);
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    return matchesHostPattern(parsed.hostname, url, config.allowlists.fetch);
   } catch {
-    return matchesPattern(url, config.allowlists.fetch);
+    return false;
   }
 }
 
@@ -153,7 +193,7 @@ export function evaluateRuntimeToolPolicy(
     return { action: "allow", reason: "autoAcceptWebSearch enabled" };
   }
 
-  // Never bypass unsafe path syntax checks (\0, NT device paths, NTFS ADS) even in full_access mode.
+  // Never bypass unsafe path syntax checks or protected data path checks even in full_access mode.
   const rawCandidatePaths = extractTargetPathsFromToolRequest({
     cwd: projectRoots[0],
     input: args,
@@ -162,14 +202,23 @@ export function evaluateRuntimeToolPolicy(
     if (isUnsafePathSyntax(p)) {
       return { action: "deny", reason: `Unsafe path syntax rejected: ${p}` };
     }
+    if (isProtectedDataPath(p)) {
+      return { action: "deny", reason: `Protected data path blocked: ${p}` };
+    }
   }
   if (Array.isArray(args.edits)) {
     for (const edit of args.edits) {
       if (edit && typeof edit === "object") {
         const e = edit as Record<string, unknown>;
         for (const k of ["path", "filePath", "file"]) {
-          if (typeof e[k] === "string" && isUnsafePathSyntax(e[k] as string)) {
-            return { action: "deny", reason: `Unsafe path syntax rejected: ${String(e[k])}` };
+          if (typeof e[k] === "string") {
+            const candidate = e[k] as string;
+            if (isUnsafePathSyntax(candidate)) {
+              return { action: "deny", reason: `Unsafe path syntax rejected: ${candidate}` };
+            }
+            if (isProtectedDataPath(candidate)) {
+              return { action: "deny", reason: `Protected data path blocked: ${candidate}` };
+            }
           }
         }
       }
@@ -183,9 +232,13 @@ export function evaluateRuntimeToolPolicy(
   const commandText =
     typeof args.command === "string"
       ? args.command
-      : typeof args.pattern === "string"
-        ? args.pattern
-        : "";
+      : typeof args.cmd === "string"
+        ? args.cmd
+        : typeof args.input === "string"
+          ? args.input
+          : typeof args.pattern === "string"
+            ? args.pattern
+            : "";
 
   if (config.fileDeletionProtection) {
     if (DELETE_TOOL_NAMES.has(toolName) || (SHELL_TOOL_NAMES.has(toolName) && DESTRUCTIVE_SHELL_RE.test(commandText))) {
@@ -226,7 +279,7 @@ export function evaluateRuntimeToolPolicy(
     const outsideReads =
       projectRoots.length > 0 ? targetPaths.filter((p) => !isPathWithinProjects(p, projectRoots)) : [];
     if (outsideReads.length > 0) {
-      if (outsideReads.every((p) => matchesPattern(p, config.allowlists.read))) {
+      if (outsideReads.every((p) => matchesPathOrCommandPattern(p, config.allowlists.read))) {
         return { action: "allow", reason: "Matched Read allowlist" };
       }
       if (config.readAccess === "workspace") {
@@ -240,7 +293,7 @@ export function evaluateRuntimeToolPolicy(
     return { action: "allow", reason: "Workspace readonly inspection" };
   }
 
-  if (SHELL_TOOL_NAMES.has(toolName) && matchesPattern(commandText, config.allowlists.shell)) {
+  if (SHELL_TOOL_NAMES.has(toolName) && matchesShellAllowlist(commandText, config.allowlists.shell)) {
     return { action: "allow", reason: "Matched Shell allowlist" };
   }
 

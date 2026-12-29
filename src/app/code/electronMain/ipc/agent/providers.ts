@@ -6,7 +6,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { ipcMain } from "electron";
+import { LRUCache } from "lru-cache";
 import OpenAI from "openai";
+import { Throttler } from "../../../../base/common/async.js";
+import { invalidateProviderCatalogCache } from "./agentInfo";
 
 import {
   enumValue,
@@ -103,17 +106,33 @@ function isKeylessProviderKind(kind?: string): boolean {
   return kind === "ollama" || kind === "lmstudio" || kind === "vllm" || kind === "amazon-bedrock" || kind === "google-vertex";
 }
 
+const providersPolicyThrottler = new Throttler();
+const providersPolicyCache = new LRUCache<string, Record<string, unknown>>({
+  max: 2,
+  ttl: 5_000,
+});
+
 export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, ensureAgentHost } = deps;
 
   ipcMain.handle("agent:providers-policy", async () => {
-    await ensureAgentHost();
-    return agentHost.getModelGovernancePolicy();
+    const cached = providersPolicyCache.get("policy");
+    if (cached) return cached;
+    return providersPolicyThrottler.queue(async () => {
+      const again = providersPolicyCache.get("policy");
+      if (again) return again;
+      await ensureAgentHost();
+      const policy = await agentHost.getModelGovernancePolicy();
+      providersPolicyCache.set("policy", policy as unknown as Record<string, unknown>);
+      return policy;
+    });
   });
 
   ipcMain.handle("agent:providers-sync-server", async () => {
     await ensureAgentHost();
     const result = await agentHost.syncServerModelsCatalog();
+    invalidateProviderCatalogCache();
+    providersPolicyCache.clear();
     emitRendererEvent("app://providers-changed", { reason: "server-synced" });
     return result;
   });
@@ -150,6 +169,8 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       ...(provider.disabledModels === undefined ? {} : { disabledModels: optionalStringArray(provider.disabledModels, "disabledModels") ?? [] }),
     };
     const result = await agentHost.saveProvider(normalized as never);
+    invalidateProviderCatalogCache();
+    providersPolicyCache.clear();
     emitRendererEvent("app://providers-changed", { reason: "provider-saved", id: normalized.id });
     return result;
   });
@@ -161,6 +182,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
     const mid = modelId(input.modelId);
     const enabled = requiredBoolean(input.enabled, "enabled");
     await agentHost.toggleModelVisibility(pid, mid, enabled);
+    invalidateProviderCatalogCache();
     emitRendererEvent("app://providers-changed", { reason: "model-toggled", providerId: pid, modelId: mid, enabled });
   });
 
@@ -180,6 +202,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
       ...(model.cost === undefined ? {} : { cost: normalizeModelCost(model.cost) }),
       ...(model.compat === undefined ? {} : { compat: normalizeModelCompat(model.compat) }),
     });
+    invalidateProviderCatalogCache();
     emitRendererEvent("app://providers-changed", { reason: "model-saved" });
     return savedModel;
   });
@@ -187,6 +210,8 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
   ipcMain.handle("agent:providers-delete-provider", async (_e, args: unknown) => {
     await ensureAgentHost();
     const deleted = await agentHost.deleteProvider(providerId(recordValue(args, "provider delete payload").id));
+    invalidateProviderCatalogCache();
+    providersPolicyCache.clear();
     emitRendererEvent("app://providers-changed", { reason: "provider-deleted" });
     return deleted;
   });
@@ -195,6 +220,7 @@ export function registerProvidersIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     const input = recordValue(args, "model delete payload");
     const deletedModel = await agentHost.deleteModel(providerId(input.providerId), modelId(input.modelId));
+    invalidateProviderCatalogCache();
     emitRendererEvent("app://providers-changed", { reason: "model-deleted" });
     return deletedModel;
   });

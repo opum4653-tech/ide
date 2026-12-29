@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { localize } from "@app/nls";
 import { invoke, openOne } from "@app/platform/electronApi";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, Skeleton, SkeletonShapeBlock } from "@app/primitives";
 import { searchKb, listKbProvidersWithStats, registerKbProvider, unregisterKbProvider, rebuildAllKbProviders, type KbEntry, type KbIndexStats } from "@app/filesKb/renderer";
 import { createLocalKbProvider } from "@app/filesKb/renderer";
 import { createElectronDirectoryReader, isElectronAvailable } from "@/lib/files/electronKbReader";
@@ -131,7 +131,7 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
         <div className="kb-panel__head-right">
         <span className="kb-panel__sources">
           {sourcesLoading ? (
-            <Skeleton width={72} height={12} borderRadius={4} />
+            <Skeleton inline width={72} height={12} borderRadius={4} />
           ) : sources.length > 0 ? (
             localize("kb.sourcesCount", "{0} sources", sources.length)
           ) : (
@@ -147,15 +147,17 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
             {localize("kb.addLocalBtn", "+ Add Local Folder")}
           </button>
           {sources.length > 0 && (
-            <button
-              type="button"
+            <RefreshButton
+              variant="unstyled"
               className="kb-panel__refresh-btn"
-              onClick={() => void rebuildIndex()}
+              iconSize={12}
+              onRefresh={rebuildIndex}
+              loading={rebuilding}
               disabled={rebuilding}
               title={localize("kb.refreshTitle", "Rescan all knowledge sources")}
             >
-              {rebuilding ? localize("kb.rebuilding", "Rebuilding…") : localize("kb.refreshBtn", "Refresh Index")}
-            </button>
+              {" "}{rebuilding ? localize("kb.rebuilding", "Rebuilding…") : localize("kb.refreshBtn", "Refresh Index")}
+            </RefreshButton>
           )}
         </div>
       </div>
@@ -164,7 +166,7 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
         <div className="kb-panel__sources-row" aria-busy="true">
           {[0, 1].map((i) => (
             <span key={i} className="kb-panel__source-chip">
-              <Skeleton width={92} height={20} borderRadius={999} />
+              <Skeleton inline width={92} height={20} borderRadius={999} />
             </span>
           ))}
         </div>
@@ -215,8 +217,8 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
       {q && (
         <ul className="kb-panel__list">
           {searching ? (
-            <li className="kb-panel__empty kb-panel__empty--loading" aria-busy="true">
-              <Skeleton width={120} height={13} borderRadius={4} />
+            <li className="kb-panel__empty kb-panel__empty--loading" role="status" aria-busy="true" aria-label={localize("kb.searching", "Searching knowledge base")}>
+              <SkeletonShapeBlock shape="list-item" count={3} />
             </li>
           ) : results.length === 0 ? (
             <li className="kb-panel__empty">{localize("kb.noResults", "No matching results")}</li>
@@ -231,19 +233,7 @@ export function KnowledgeBasePanel({ onOpen, onToast }: KnowledgeBasePanelProps)
                   type="button"
                   onClick={() => onOpen?.(e.id, e.url)}
                   title={e.url ?? e.title}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    width: "100%",
-                    padding: 0,
-                    border: 0,
-                    background: "none",
-                    font: "inherit",
-                    color: "inherit",
-                    textAlign: "left",
-                    cursor: "pointer",
-                  }}
+                  className="kb-panel__row-btn"
                 >
                   <span className="kb-panel__row-source">{e.source}</span>
                   <span className="kb-panel__row-title">{e.title}</span>

@@ -3,11 +3,17 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ipcMain, type IpcMainInvokeEvent } from "electron";
+import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { createMainLogger } from "@app/loggingMain";
 import { beginDiagnosticSpan, endDiagnosticSpan, recordDiagnostic } from "../diagnostics/flightRecorder";
+import { assertMainFrameSender } from "./senderValidation";
 
 const log = createMainLogger({ name: "ipc-wrap" });
+let boundWindowGetter: (() => BrowserWindow | null) | null = null;
+
+export function bindWrapWindowGetter(getWindow: () => BrowserWindow | null): void {
+  boundWindowGetter = getWindow;
+}
 
 export type WrappedHandler<TArgs, TResult> = (
   event: IpcMainInvokeEvent,
@@ -21,6 +27,10 @@ export function wrapIpcHandler<TArgs = unknown, TResult = unknown>(
   ipcMain.handle(channel, async (event, args) => {
     const spanId = beginDiagnosticSpan(`ipc:${channel}`);
     try {
+      if (!boundWindowGetter) {
+        throw new Error(`IPC sender guard not bound for channel '${channel}'`);
+      }
+      assertMainFrameSender(event, boundWindowGetter, channel);
       const res = await fn(event, args as TArgs);
       endDiagnosticSpan(spanId, { warnThresholdMs: 3_000, category: "ipc" });
       return res;

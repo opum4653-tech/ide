@@ -11,6 +11,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 @import "@vscode/codicons/dist/codicon.css";
+@import "react-loading-skeleton/dist/skeleton.css";
 @import "./fileIcons.css";
 @import "./tokens.css";
 @import "./base.css";
@@ -56,18 +57,36 @@
 
 :root {
   --app-font-size: 13px;
-  --wb-chat-font-size: 15px;
-  --wb-chat-line-height: 1.68;
-  --wb-composer-radius: var(--wb-radius-lg, 8px);
-  --wb-menu-radius: 12px;
-  --wb-composer-max-width: 720px;
+  --wb-chat-font-size: 16px;
+  --wb-chat-line-height: 1.5;
+  --wb-composer-radius: 26px;
+  --wb-menu-radius: 10px;
+  --wb-popover-radius: 10px;
+  --wb-card-radius: 16px;
+  --wb-dialog-radius: 24px;
+  --wb-row-radius: 6px;
+  --wb-pill-radius: 9999px;
+  --wb-composer-max-width: 768px;
   --app-chat-card-width: var(--wb-composer-max-width);
   --wb-composer-font-size: var(--wb-chat-font-size);
   --wb-composer-line-height: 1.5;
-  --wb-composer-input-min-height: 28px;
+  --wb-composer-input-min-height: 24px;
   --wb-composer-input-max-height: 160px;
-  --vscode-cornerRadius-large: var(--wb-menu-radius);
-  --vscode-shadow-lg: none;
+  --wb-composer-btn-size: 36px;
+  --wb-composer-btn-size-sm: 28px;
+  --wb-composer-control-inset: 8px;
+  --wb-composer-icon-primary: 20px;
+  --wb-composer-icon-secondary: 16px;
+  --wb-composer-icon-disclosure: 12px;
+  --wb-menu-item-height: 36px;
+  --wb-menu-gutter: 4px;
+  --wb-message-min-height: 40px;
+  --wb-message-padding-inline: 16px;
+  --wb-response-row-padding-y: 12px;
+  --wb-avatar-size: 28px;
+  --wb-panel-padding: 20px;
+  --vscode-cornerRadius-large: var(--wb-popover-radius);
+  --vscode-shadow-lg: var(--wb-elevation-prominent);
   --vscode-focusBorder: var(--wb-accent);
   --vscode-menu-selectionBackground: var(--wb-bg-hover);
   --vscode-menu-selectionForeground: var(--wb-text-strong);
@@ -76,23 +95,116 @@
   --wb-icon-btn-radius: var(--wb-radius-md, 5px);
   --wb-icon-btn-hover-bg: var(--wb-bg-hover);
   --wb-icon-btn-active-bg: var(--wb-bg-hover);
-  --wb-control-gap: 4px;
+  --wb-control-gap: 8px;
   --wb-composer-border: var(--wb-border-default);
   --wb-composer-focus-border: var(--wb-border-default);
   --wb-focus-soft-outline: var(--wb-border-default);
-  --wb-card-shadow: none;
-  --wb-card-shadow-hover: none;
+  --wb-elevation-composer:
+    0 2px 12px 0 color-mix(in srgb, var(--wb-palette-black-100) 5%, transparent),
+    0 4px 32px 4px color-mix(in srgb, var(--wb-palette-black-100) 3%, transparent);
+  --wb-elevation-prominent:
+    0 8px 24px -4px color-mix(in srgb, var(--wb-palette-black-100) 12%, transparent),
+    0 4px 8px -2px color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent);
+  --wb-elevation-dialog:
+    0 16px 32px -8px color-mix(in srgb, var(--wb-palette-black-100) 19%, transparent);
+  --wb-elevation-tooltip:
+    0 8px 18px color-mix(in srgb, var(--wb-palette-black-100) 20%, transparent);
+  --wb-card-shadow:
+    0 2px 8px -2px color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent),
+    0 1px 2px 0 color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
+  --wb-card-shadow-hover:
+    0 6px 16px -4px color-mix(in srgb, var(--wb-palette-black-100) 12%, transparent),
+    0 2px 4px -1px color-mix(in srgb, var(--wb-palette-black-100) 6%, transparent);
+  --wb-motion-duration-sm: 150ms;
+  --wb-motion-duration-md: 200ms;
+  --wb-motion-duration-lg: 300ms;
+  --wb-motion-duration-slow: 600ms;
+  --wb-ease-card: cubic-bezier(0.16, 1, 0.3, 1);
+  --wb-ease-enter-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --wb-shimmer-text-base: color-mix(in srgb, var(--wb-text-weak) 72%, transparent);
   --wb-shimmer-text-highlight: var(--wb-text-strong);
+  --wb-shimmer-contrast: color-mix(in srgb, var(--wb-palette-white-100) 75%, transparent);
+  --wb-shimmer-sweep-duration: 1.2s;
+  --wb-animate-spin: wb-spin 2s steps(60, end) infinite;
+  --wb-animate-spin-fast: wb-spin 800ms steps(24, end) infinite;
+  --wb-text-selection-bg: color-mix(in srgb, var(--wb-text-strong) 14%, transparent);
+  --wb-text-selection-fg: var(--wb-text-strong);
+  --wb-blur-xs: 4px;
+  --wb-blur-sm: 8px;
+  --wb-blur-md: 12px;
+  --wb-blur-lg: 16px;
+  --wb-blur-xl: 24px;
+  --wb-codeblock-bg: #fcfcfc;
+  --wb-codeblock-syntax-1: #c0660d;
+  --wb-codeblock-syntax-2: #0169cc;
+  --wb-codeblock-syntax-3: #008635;
+  --wb-codeblock-syntax-4: #e04c91;
+  --wb-codeblock-syntax-5: #8046d9;
+  --wb-chat-code-font-size: 14px;
+  --wb-avatar-radius: var(--wb-pill-radius);
+  --wb-avatar-ring-color: color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
+  --wb-avatar-group-cutout-width: 3px;
+  --wb-avatar-group-spacing: -8px;
+  --wb-alert-radius: var(--wb-card-radius, 16px);
+  --wb-alert-gap: 12px;
+  --wb-alert-gutter: 12px;
+  --wb-search-height: 32px;
+  --wb-search-radius: var(--wb-radius-md, 6px);
+  --wb-search-padding-x: 10px;
+  --wb-search-gap: 6px;
+  --wb-search-bg: color-mix(in srgb, var(--wb-palette-black-100) 5%, transparent);
+  --wb-search-bg-hover: color-mix(in srgb, var(--wb-palette-black-100) 8%, transparent);
+  --wb-search-bg-focus: var(--wb-bg-primary);
+  --wb-search-shadow-focus: 0 0 0 1px var(--wb-focus-soft-outline, var(--wb-border-default));
+  --wb-toggle-track-off: color-mix(in srgb, var(--wb-palette-black-100) 20%, transparent);
+  --wb-toggle-track-off-hover: color-mix(in srgb, var(--wb-palette-black-100) 28%, transparent);
+  --wb-toggle-track-on: var(--wb-palette-black-90);
+  --wb-toggle-track-on-hover: var(--wb-palette-black-100);
+  --wb-toggle-thumb-off: var(--wb-palette-white-100);
+  --wb-toggle-thumb-on: var(--wb-palette-white-100);
 }
 
-.react-loading-skeleton {
-  --base-color: var(--wb-skeleton-base, #e8e8e8);
-  --highlight-color: var(--wb-skeleton-highlight, #f7f7f7);
+[data-theme="dark"] {
+  --wb-elevation-composer:
+    0 4px 16px -2px color-mix(in srgb, var(--wb-palette-black-100) 40%, transparent);
+  --wb-card-shadow:
+    0 4px 14px -2px color-mix(in srgb, var(--wb-palette-black-100) 42%, transparent),
+    0 1px 3px 0 color-mix(in srgb, var(--wb-palette-black-100) 24%, transparent);
+  --wb-card-shadow-hover:
+    0 8px 20px -4px color-mix(in srgb, var(--wb-palette-black-100) 50%, transparent),
+    0 2px 6px -1px color-mix(in srgb, var(--wb-palette-black-100) 30%, transparent);
+  --wb-elevation-prominent:
+    0 12px 28px -4px color-mix(in srgb, var(--wb-palette-black-100) 50%, transparent),
+    0 4px 10px -2px color-mix(in srgb, var(--wb-palette-black-100) 32%, transparent);
+  --wb-elevation-dialog:
+    0 16px 32px -8px color-mix(in srgb, var(--wb-palette-black-100) 50%, transparent);
+  --wb-shimmer-contrast: color-mix(in srgb, var(--wb-palette-black-100) 60%, transparent);
+  --wb-text-selection-bg: color-mix(in srgb, var(--wb-text-strong) 22%, transparent);
+  --wb-codeblock-bg: #101010;
+  --wb-codeblock-syntax-1: #ffe48c;
+  --wb-codeblock-syntax-2: #66b5ff;
+  --wb-codeblock-syntax-3: #40c977;
+  --wb-codeblock-syntax-4: #e04c91;
+  --wb-codeblock-syntax-5: #ad7bf9;
+  --wb-avatar-ring-color: color-mix(in srgb, var(--wb-palette-white-100) 15%, transparent);
+  --wb-search-bg: color-mix(in srgb, var(--wb-palette-white-100) 7%, transparent);
+  --wb-search-bg-hover: color-mix(in srgb, var(--wb-palette-white-100) 10%, transparent);
+  --wb-search-bg-focus: color-mix(in srgb, var(--wb-palette-white-100) 9%, transparent);
+}
+
+:not(.monaco-editor):not(.monaco-editor *)::selection {
+  background-color: var(--wb-text-selection-bg);
+  color: var(--wb-text-selection-fg);
+}
+
+:root .react-loading-skeleton {
+  --base-color: var(--wb-skeleton-base);
+  --highlight-color: var(--wb-skeleton-highlight);
+  --animation-duration: var(--wb-skeleton-duration);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .react-loading-skeleton {
+  :root .react-loading-skeleton {
     --pseudo-element-display: none;
   }
 }
@@ -111,7 +223,7 @@
 [class$="-dropdown"]:not(svg),
 [class$="__dropdown"]:not(svg) {
   box-sizing: border-box;
-  border: 1px solid var(--wb-border-default);
+  border: 0;
   border-radius: var(--wb-menu-radius);
   background-color: var(--vscode-menu-background, var(--wb-menu-bg));
   color: var(--vscode-menu-foreground, var(--wb-menu-fg));
@@ -148,8 +260,8 @@
   box-sizing: border-box;
 }
 
-button[aria-haspopup="menu"]:focus-visible:not(.chatview__tool-btn):not(.wb-composer__add),
-button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
+button[aria-haspopup="menu"]:focus-visible,
+button[aria-haspopup="listbox"]:focus-visible {
   outline: none;
 }
 
@@ -165,13 +277,20 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 .sidebar__icon-btn,
 .tool-side-panel__icon-btn,
 .automation-panel__icon-btn,
-.atm-detail-icon-btn,
-.wb-composer__add,
-.wb-composer__tool:not(.wb-composer__live-voice):not(.wb-composer__tool--listening) {
+.atm-detail-icon-btn {
   width: var(--wb-icon-btn-size);
   height: var(--wb-icon-btn-size);
   border: 0;
   border-radius: var(--wb-icon-btn-radius);
+  background: transparent;
+}
+
+.wb-composer__add,
+.wb-composer__tool:not(.wb-composer__live-voice):not(.wb-composer__tool--listening) {
+  width: var(--wb-composer-btn-size, 36px);
+  height: var(--wb-composer-btn-size, 36px);
+  border: 0;
+  border-radius: var(--wb-pill-radius, 9999px);
   background: transparent;
 }
 
@@ -203,15 +322,12 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   color: var(--wb-text-strong);
 }
 
-/* Single source of truth for composer card borders (light & dark). */
-.wb-composer,
+/* Single source of truth for suggestion menu elevation (borderless prominent floating surface). */
 .composer-suggestion-menu {
-  border: 1px solid var(--wb-border-default);
-  transition: border-color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
-}
-
-.wb-composer:focus-within {
-  border-color: var(--wb-border-default);
+  border: 0;
+  border-radius: var(--wb-popover-radius, 14px);
+  box-shadow: var(--wb-elevation-prominent);
+  transition: box-shadow var(--wb-motion-duration-sm, 150ms) var(--wb-ease-card, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 /* Single source of truth for elevated container and settings surfaces (assistant prose and right-sidebar tool rows remain borderless). */
@@ -234,25 +350,23 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   background: var(--wb-card-bg);
 }
 
-.wb-composer,
-.startup-cursor__card,
 .project-card2,
-.pd-task-item {
-  border: var(--wb-card-border);
-  border-radius: var(--wb-radius-lg, 8px);
-  box-shadow: var(--wb-card-shadow);
-}
-
+.pd-task-item,
+.models-settings-panel__card,
+.models-settings-panel__empty,
 .settings-section__body,
 .settings-section__card,
 .settings-card {
   border: none;
-  border-radius: var(--wb-radius-lg, 8px);
+  border-radius: var(--wb-card-radius, 16px);
   box-shadow: none;
 }
 
-.wb-composer {
-  border-radius: var(--wb-composer-radius);
+.startup-cursor__card {
+  border: none;
+  border-radius: var(--wb-radius-lg, 8px);
+  background: var(--wb-card-bg);
+  box-shadow: var(--wb-card-shadow);
 }
 
 .msg--user .msg__user-card {
@@ -261,7 +375,6 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   box-shadow: none;
 }
 
-.wb-composer:focus-within,
 .startup-cursor__card:hover,
 .project-card2:hover {
   box-shadow: var(--wb-card-shadow-hover);
@@ -270,7 +383,6 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 /* Single source of truth for all menu/dropdown corner radii matching the composer card. */
 .app-dropdown,
 .monaco-dropdown .dropdown-menu,
-.titlebar__menu-dropdown,
 .model-selector__menu,
 .workspace-picker__menu,
 [role="menu"] {
@@ -286,8 +398,8 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 }
 
 .titlebar__menu:focus-visible {
-  outline: 1px solid var(--wb-focus-soft-outline) !important;
-  outline-offset: 1px !important;
+  outline: none;
+  background: var(--wb-icon-btn-hover-bg);
 }
 
 .titlebar__menus,
@@ -321,13 +433,18 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
   --wb-main-bg: var(--vscode-editor-background);
   --wb-bg-base: var(--vscode-editor-background);
   --wb-bg-secondary: var(--vscode-sideBar-background);
+  --wb-skeleton-base: color-mix(in srgb, var(--wb-text-strong) 9%, var(--wb-bg-primary));
+  --wb-skeleton-highlight: color-mix(in srgb, var(--wb-text-strong) 2.5%, var(--wb-bg-primary));
+  --wb-skeleton-card-bg: color-mix(in srgb, var(--wb-text-strong) 3.5%, var(--wb-bg-primary));
+  --wb-skeleton-duration: 1.5s;
+  --wb-skeleton-radius: var(--wb-radius-lg, 8px);
   --wb-bg-tertiary: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background));
   --wb-bg-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
   --wb-sidebar-bg: var(--vscode-sideBar-background);
   --wb-sidebar-border: var(--wb-border-default);
   --wb-home-bg-primary: var(--vscode-editor-background);
   --wb-home-bg-secondary: var(--vscode-sideBar-background);
-  --wb-card-bg: var(--wb-sidebar-bg);
+  --wb-card-bg: var(--wb-palette-white-100);
   --wb-card-hover-bg: color-mix(in srgb, var(--wb-text-strong) 4%, var(--wb-card-bg));
   --wb-card-border: none;
   --wb-button-border: none;
@@ -478,25 +595,41 @@ button[aria-haspopup="listbox"]:focus-visible:not(.model-selector__trigger) {
 }
 
 [data-theme="dark"],
+html[data-theme="dark"],
+[data-theme="dark"] .monaco-workbench,
 body[data-theme="dark"],
+body[data-vscode-theme-name="IDE Night"],
+body.vscode-dark,
+.vscode-dark,
+.vscode-dark .monaco-workbench,
+body.dark,
 .dark {
   --wb-accent-purple: #a78bfa;
+  --wb-card-bg: var(--wb-sidebar-bg);
+  --wb-skeleton-base: color-mix(in srgb, var(--wb-palette-white-100) 10%, var(--wb-bg-primary));
+  --wb-skeleton-highlight: color-mix(in srgb, var(--wb-palette-white-100) 18%, var(--wb-bg-primary));
+  --wb-skeleton-card-bg: color-mix(in srgb, var(--wb-palette-white-100) 4%, var(--wb-bg-primary));
+  --wb-toggle-track-off: color-mix(in srgb, var(--wb-palette-white-100) 22%, transparent);
+  --wb-toggle-track-off-hover: color-mix(in srgb, var(--wb-palette-white-100) 30%, transparent);
+  --wb-toggle-track-on: var(--wb-palette-brand-8);
+  --wb-toggle-track-on-hover: var(--wb-palette-white-100);
+  --wb-toggle-thumb-off: var(--wb-palette-white-100);
+  --wb-toggle-thumb-on: var(--wb-palette-gray-1);
 }
 
 .ob-motion-slide-in-right {
   opacity: 0;
 }
 
-:root *,
+:root *:not(.wb-composer):not(.settings-group):not(.startup-cursor__card):not(.right-search-wrap):not(.right-panel-input--pill):not(.settings-search):not(.settings-catalog-search):not(.myfiles-search):not(.memory-panel__search):not(.mp-detail__search):not(.atm-search-input):not([class*="searchBox"]):not(.app-dropdown):not([role="menu"]):not([role="dialog"]):not([role="tooltip"]):not([role="status"]):not(.composer-suggestion-menu):not(.slash-commands):not(.wb-composer-link-popover):not(.wb-tooltip):not(.request-modal):not(.monaco-dialog-box),
 :root *::before,
 :root *::after {
   box-shadow: none !important;
   text-shadow: none !important;
 }
 
-:root :is(button, a, [tabindex]):not(.wb-composer__input):not(input):not(select):not(textarea):not([contenteditable="true"]):focus-visible {
-  outline: 1px solid var(--wb-focus-soft-outline) !important;
-  outline-offset: 1px !important;
+:root :is(button, a, [tabindex]):not(.wb-composer):not(.wb-composer__input):not(.ProseMirror):not(input):not(select):not(textarea):not([contenteditable="true"]):focus-visible {
+  outline-offset: var(--wb-focus-offset, -1px);
 }
 
 .model-selector__search input,

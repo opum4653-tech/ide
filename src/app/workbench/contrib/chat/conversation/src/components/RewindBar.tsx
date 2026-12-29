@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, Skeleton } from "@app/primitives";
 import {
   rewindExecute,
   rewindPoints,
@@ -164,14 +164,17 @@ export function RewindBar({
           {null}
           <div className="rewind-bar__header">
             <span>Rewind timeline</span>
-            <button
+            <RefreshButton
+              variant="unstyled"
               className="rewind-bar__refresh"
-              onClick={loadPoints}
+              iconSize={12}
+              onRefresh={loadPoints}
+              loading={loading}
               disabled={loading}
               aria-label="Refresh rewind points"
             >
-              {loading ? "Loading…" : "Refresh"}
-            </button>
+              {" "}{loading ? "Loading…" : "Refresh"}
+            </RefreshButton>
           </div>
 
           {null}

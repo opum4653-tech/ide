@@ -287,7 +287,7 @@ function ToolSidePanelInner({
   );
 
   const mainColumnNode = (
-    <div className="tool-side-panel__main" style={{ width: "100%", height: "100%" }}>
+    <div className="tool-side-panel__main">
       <header className="tool-side-panel__header" {...(IS_MACOS ? { "data-app-drag": true } : {})}>
         {layout.narrow && (
           <button
@@ -413,7 +413,7 @@ function ToolSidePanelInner({
         />
       )}
       {useSplitGroup ? (
-        <Group orientation="horizontal" id="tool-side-panel-split" style={{ width: "100%", height: "100%" }}>
+        <Group orientation="horizontal" id="tool-side-panel-split" className="tool-side-panel__split">
           <Panel defaultSize="32%" minSize="18%" maxSize="55%">
             {navColumnNode}
           </Panel>

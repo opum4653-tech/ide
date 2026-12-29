@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { agentHome, vaultDir } from "@app/storage";
-import { randomUUID } from "node:crypto";
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 export function defaultHarnessTokenPath(): string {
@@ -29,11 +29,16 @@ export async function resolveHarnessAuthToken(options: { envToken?: string; path
 		} catch {
 		}
 	}
-	const token = randomUUID().replaceAll("-", "");
+	const token = randomBytes(32).toString("base64url");
 	await mkdir(dirname(path), { recursive: true });
 	const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
-	await writeFile(temporary, `${token}\n`, { encoding: "utf8", mode: 0o600 });
-	await chmod(temporary, 0o600);
-	await rename(temporary, path);
+	try {
+		await writeFile(temporary, `${token}\n`, { encoding: "utf8", mode: 0o600 });
+		await chmod(temporary, 0o600);
+		await rename(temporary, path);
+	} catch (error) {
+		await unlink(temporary).catch(() => undefined);
+		throw error;
+	}
 	return token;
 }

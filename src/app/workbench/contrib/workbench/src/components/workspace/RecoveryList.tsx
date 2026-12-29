@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
-import { Skeleton, Spinner } from "@app/primitives";
+import { SkeletonShapeBlock, Spinner } from "@app/primitives";
 import {
   harnessRecoveryClaim,
   harnessRecoveryList,
@@ -85,7 +85,7 @@ export function RecoveryList({ onToast }: RecoveryListProps) {
           <h3>Side-effect recovery</h3>
         </div>
         <div className="recovery-list__loading" aria-busy="true">
-          <Skeleton width={240} height={13} borderRadius={4} />
+          <SkeletonShapeBlock shape="entry-list" count={3} />
         </div>
       </div>
     );

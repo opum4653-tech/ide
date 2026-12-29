@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as RadixDropdownMenu from "@radix-ui/react-dropdown-menu";
+import { CommandMenuItem } from "@app/keybinding/react";
 import { invoke } from "@app/platform/electronApi";
 
 type CapturedTarget =
@@ -35,15 +36,6 @@ type ContextMenuState = {
   canSelectAll: boolean;
   hasMessageBlock: boolean;
 };
-
-const MOD_KEY =
-  typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/i.test(navigator.platform)
-    ? "⌘"
-    : "Ctrl+";
-
-function shortcutLabel(key: string): string {
-  return MOD_KEY === "⌘" ? `⌘${key}` : `Ctrl+${key}`;
-}
 
 function findEditableTarget(
   element: Element | null,
@@ -108,6 +100,7 @@ async function readClipboard(): Promise<string> {
 
 export function GlobalContextMenu() {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [recordingCommandId, setRecordingCommandId] = useState<string | null>(null);
   const capturedRef = useRef<CapturedTarget | null>(null);
 
   useEffect(() => {
@@ -333,6 +326,7 @@ export function GlobalContextMenu() {
       modal={false}
       onOpenChange={(open) => {
         if (!open) {
+          setRecordingCommandId(null);
           setMenu(null);
         }
       }}
@@ -352,7 +346,10 @@ export function GlobalContextMenu() {
       </RadixDropdownMenu.Trigger>
       <RadixDropdownMenu.Portal>
         <RadixDropdownMenu.Content
-          className="global-context-menu"
+          className={
+            "app-dropdown global-context-menu" +
+            (recordingCommandId ? " app-dropdown--recording" : "")
+          }
           align="start"
           side="bottom"
           sideOffset={0}
@@ -361,7 +358,12 @@ export function GlobalContextMenu() {
           sticky="always"
           aria-label={menu.mode === "editable" ? "Editor actions" : "Context actions"}
           aria-labelledby={undefined}
-          onMouseDown={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => {
+            if (recordingCommandId) e.preventDefault();
+          }}
+          onMouseDown={(e) => {
+            if (!recordingCommandId) e.preventDefault();
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             restoreCapturedFocus();
@@ -369,87 +371,110 @@ export function GlobalContextMenu() {
         >
           {menu.mode === "editable" ? (
             <>
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="undo"
+                label="Undo"
+                recording={recordingCommandId === "undo"}
+                onStartRecord={() => setRecordingCommandId("undo")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runEditableCommand("undo")}
-              >
-                <span>Undo</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("Z")}</kbd>
-              </RadixDropdownMenu.Item>
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              />
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="redo"
+                label="Redo"
+                recording={recordingCommandId === "redo"}
+                onStartRecord={() => setRecordingCommandId("redo")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runEditableCommand("redo")}
-              >
-                <span>Redo</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("Y")}</kbd>
-              </RadixDropdownMenu.Item>
-              <RadixDropdownMenu.Separator className="global-context-menu__separator" />
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              />
+              <RadixDropdownMenu.Separator className="app-dropdown__divider" />
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="editor.action.clipboardCutAction"
+                label="Cut"
                 disabled={!menu.hasSelection}
+                recording={recordingCommandId === "editor.action.clipboardCutAction"}
+                onStartRecord={() => setRecordingCommandId("editor.action.clipboardCutAction")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runEditableCommand("cut")}
-              >
-                <span>Cut</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("X")}</kbd>
-              </RadixDropdownMenu.Item>
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              />
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="editor.action.clipboardCopyAction"
+                label="Copy"
                 disabled={!menu.hasSelection}
+                recording={recordingCommandId === "editor.action.clipboardCopyAction"}
+                onStartRecord={() => setRecordingCommandId("editor.action.clipboardCopyAction")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runEditableCommand("copy")}
-              >
-                <span>Copy</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("C")}</kbd>
-              </RadixDropdownMenu.Item>
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              />
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="editor.action.clipboardPasteAction"
+                label="Paste"
+                recording={recordingCommandId === "editor.action.clipboardPasteAction"}
+                onStartRecord={() => setRecordingCommandId("editor.action.clipboardPasteAction")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runEditableCommand("paste")}
-              >
-                <span>Paste</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("V")}</kbd>
-              </RadixDropdownMenu.Item>
-              <RadixDropdownMenu.Separator className="global-context-menu__separator" />
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              />
+              <RadixDropdownMenu.Separator className="app-dropdown__divider" />
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="editor.action.selectAll"
+                label="Select All"
                 disabled={!menu.canSelectAll}
+                recording={recordingCommandId === "editor.action.selectAll"}
+                onStartRecord={() => setRecordingCommandId("editor.action.selectAll")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runEditableCommand("selectAll")}
-              >
-                <span>Select All</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("A")}</kbd>
-              </RadixDropdownMenu.Item>
+              />
             </>
           ) : (
             <>
               {menu.hasSelection && (
-                <RadixDropdownMenu.Item
-                  className="global-context-menu__item"
+                <CommandMenuItem
+                  ActionElement={RadixDropdownMenu.Item}
+                  commandId="editor.action.clipboardCopyAction"
+                  label="Copy"
+                  recording={recordingCommandId === "editor.action.clipboardCopyAction"}
+                  onStartRecord={() => setRecordingCommandId("editor.action.clipboardCopyAction")}
+                  onStopRecord={() => setRecordingCommandId(null)}
                   onSelect={() => runReadOnlyCommand("copy")}
-                >
-                  <span>Copy</span>
-                  <kbd className="global-context-menu__shortcut">{shortcutLabel("C")}</kbd>
-                </RadixDropdownMenu.Item>
+                />
               )}
               {menu.hasMessageBlock && (
-                <RadixDropdownMenu.Item
-                  className="global-context-menu__item"
+                <CommandMenuItem
+                  ActionElement={RadixDropdownMenu.Item}
+                  commandId={menu.hasSelection ? "editor.action.copyMessage" : "editor.action.clipboardCopyAction"}
+                  label={menu.hasSelection ? "Copy All" : "Copy"}
+                  recording={
+                    recordingCommandId ===
+                    (menu.hasSelection ? "editor.action.copyMessage" : "editor.action.clipboardCopyAction")
+                  }
+                  onStartRecord={() =>
+                    setRecordingCommandId(
+                      menu.hasSelection ? "editor.action.copyMessage" : "editor.action.clipboardCopyAction",
+                    )
+                  }
+                  onStopRecord={() => setRecordingCommandId(null)}
                   onSelect={() => runReadOnlyCommand("copyMessage")}
-                >
-                  <span>{menu.hasSelection ? "Copy All" : "Copy"}</span>
-                  {!menu.hasSelection && (
-                    <kbd className="global-context-menu__shortcut">{shortcutLabel("C")}</kbd>
-                  )}
-                </RadixDropdownMenu.Item>
+                />
               )}
               {(menu.hasSelection || menu.hasMessageBlock) && (
-                <RadixDropdownMenu.Separator className="global-context-menu__separator" />
+                <RadixDropdownMenu.Separator className="app-dropdown__divider" />
               )}
-              <RadixDropdownMenu.Item
-                className="global-context-menu__item"
+              <CommandMenuItem
+                ActionElement={RadixDropdownMenu.Item}
+                commandId="editor.action.selectAll"
+                label="Select All"
                 disabled={!menu.canSelectAll}
+                recording={recordingCommandId === "editor.action.selectAll"}
+                onStartRecord={() => setRecordingCommandId("editor.action.selectAll")}
+                onStopRecord={() => setRecordingCommandId(null)}
                 onSelect={() => runReadOnlyCommand("selectAll")}
-              >
-                <span>Select All</span>
-                <kbd className="global-context-menu__shortcut">{shortcutLabel("A")}</kbd>
-              </RadixDropdownMenu.Item>
+              />
             </>
           )}
         </RadixDropdownMenu.Content>

@@ -102,21 +102,40 @@ export class SqliteDriver implements StorageDriver {
   constructor(public readonly options: SqliteDriverOptions) {
     this.writeQueueKey = options.filePath === ":memory:" ? `memory:${randomUUID()}` : resolve(options.filePath);
     this.database = new DatabaseSyncConstructor(options.filePath);
-    const busyTimeoutMs = options.busyTimeoutMs ?? 5_000;
-    runStatement(this.database, `PRAGMA busy_timeout = ${Math.max(0, busyTimeoutMs | 0)}`);
-    runStatement(this.database, `PRAGMA foreign_keys = ${options.foreignKeys === false ? "OFF" : "ON"}`);
-    runStatement(this.database, `PRAGMA journal_mode = ${determineJournalMode(options.filePath, options.journalMode)}`);
-
     try {
-      runStatement(this.database, "PRAGMA journal_size_limit = 67108864");
-      runStatement(this.database, "PRAGMA wal_autocheckpoint = 1000");
-      runStatement(this.database, "PRAGMA cache_size = -16384");
-    } catch {
-       
+      const busyTimeoutMs = options.busyTimeoutMs ?? 5_000;
+      runStatement(this.database, `PRAGMA busy_timeout = ${Math.max(0, busyTimeoutMs | 0)}`);
+      runStatement(this.database, `PRAGMA foreign_keys = ${options.foreignKeys === false ? "OFF" : "ON"}`);
+      const desiredJournalMode = determineJournalMode(options.filePath, options.journalMode);
+      if (options.filePath === ":memory:") {
+        runStatement(this.database, `PRAGMA journal_mode = ${desiredJournalMode}`);
+      } else {
+        const currentJournal = String(
+          getStatement<{ journal_mode?: string }>(this.database, "PRAGMA journal_mode")?.journal_mode ?? "",
+        ).toLowerCase();
+        if (currentJournal !== desiredJournalMode) {
+          runStatement(this.database, `PRAGMA journal_mode = ${desiredJournalMode}`);
+        }
+      }
+
+      try {
+        runStatement(this.database, "PRAGMA journal_size_limit = 67108864");
+        runStatement(this.database, "PRAGMA wal_autocheckpoint = 1000");
+        runStatement(this.database, "PRAGMA cache_size = -16384");
+      } catch {
+         
+      }
+      const cacheRow = getStatement<{ cache_size?: number }>(this.database, "PRAGMA cache_size");
+      this.verifiedCacheSizeKibValue = typeof cacheRow?.cache_size === "number" ? cacheRow.cache_size : null;
+      runStatement(this.database, `PRAGMA synchronous = NORMAL`);
+    } catch (error) {
+      try {
+        this.database.close();
+      } catch {
+        // Ignore close error when aborting corrupt/failed DB open
+      }
+      throw error;
     }
-    const cacheRow = getStatement<{ cache_size?: number }>(this.database, "PRAGMA cache_size");
-    this.verifiedCacheSizeKibValue = typeof cacheRow?.cache_size === "number" ? cacheRow.cache_size : null;
-    runStatement(this.database, `PRAGMA synchronous = NORMAL`);
   }
 
   /**

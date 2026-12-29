@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { parsePatch } from "diff";
-import { Check, Code2, FileDiff, MessageSquare, Save, Sparkles, X } from "lucide-react";
+import { Check, Code2, FileDiff, MessageSquare, X } from "lucide-react";
 import { FilePreview, MonacoCodePreview, MonacoDiffView } from "@app/workbench";
 import { MarkdownWidget } from "@app/markdown";
 import {
@@ -16,8 +16,13 @@ import {
   useAgentRuntimeConfig,
 } from "@app/contract/ninsorAgentClient";
 import { useSessionStore } from "@app/state/sessionStore";
-import { codeLanguage, detectPreviewKind, isTextEditableKind } from "@app/platform/files/fileKind";
+import {
+  codeLanguage,
+  toSvgDataUrl,
+} from "@app/platform/files/fileKind";
 import { ArtifactPlanBar } from "./ArtifactPlanBar";
+import { EditorMoreMenu } from "./EditorMoreMenu";
+import { resolveEditorContribution } from "./editorResolver";
 import { MarkdownFilePreview } from "./MarkdownFilePreview";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
 
@@ -151,15 +156,25 @@ export function WorkspaceEditorPane({
   const saveTab = useWorkspaceTabsStore((s) => s.saveTab);
   const setActiveTab = useWorkspaceTabsStore((s) => s.setActiveTab);
 
-  const dirty = tab.kind === "file" && tab.content !== tab.savedContent;
-  const previewKind = tab.kind === "file" ? detectPreviewKind(tab.path) : "code";
-  const isMarkdownFile = tab.kind === "file" && previewKind === "markdown";
   const isBrainDoc =
     tab.kind === "file" &&
     (Boolean(tab.isBrainArtifact) || isBrainArtifactPath(tab.path) || proposal?.planFilePath === tab.path);
   const isBrainHtmlWidget = isBrainDoc && /\.(html?|svg)$/i.test(tab.path);
+  const resolution = resolveEditorContribution(tab.path, {
+    tabKind: tab.kind,
+    isBrainHtmlWidget,
+    overrideViewId: tab.svgViewMode === "source" ? "svgSource" : undefined,
+  });
+  const isMarkdownFile = resolution.viewId === "markdownPreview";
+  const isSvgPreview = resolution.viewId === "svgPreview";
   const isBinaryOrMediaFile =
-    tab.kind === "file" && !isBrainHtmlWidget && !isTextEditableKind(previewKind);
+    resolution.viewId === "mediaImage" ||
+    resolution.viewId === "pdfPreview" ||
+    resolution.viewId === "officePreview" ||
+    resolution.viewId === "mediaAudio" ||
+    resolution.viewId === "mediaVideo" ||
+    resolution.viewId === "binaryFallback";
+  const previewKind = resolution.previewKind;
   const docTheme =
     typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark"
       ? "dark"
@@ -169,11 +184,9 @@ export function WorkspaceEditorPane({
     modified: string;
     label: string;
   } | null>(null);
-  const [inlineBusy, setInlineBusy] = useState(false);
 
   useEffect(() => {
     setInlineDiff(null);
-    setInlineBusy(false);
   }, [tab.id]);
 
   const handleSave = async () => {
@@ -213,7 +226,7 @@ export function WorkspaceEditorPane({
             {isMarkdownFile ? tab.title : tab.path}
           </span>
           <div className="workspace-editor-pane__actions">
-            {inlineDiff ? (
+            {inlineDiff && (
               <>
                 <button
                   type="button"
@@ -238,42 +251,8 @@ export function WorkspaceEditorPane({
                   <span>Discard</span>
                 </button>
               </>
-            ) : (
-              <button
-                type="button"
-                className="workspace-editor-pane__btn"
-                disabled={inlineBusy}
-                onClick={() => handleAskAi()}
-                title="Send file reference to AI Chat"
-              >
-                <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
-                <span>{inlineBusy ? "Editing…" : "Ask AI"}</span>
-              </button>
             )}
-            {tab.kind === "file" && !isMarkdownFile && !isBinaryOrMediaFile && !inlineDiff && (
-              <button
-                type="button"
-                className="workspace-editor-pane__btn workspace-editor-pane__btn--primary"
-                disabled={!dirty || tab.saving}
-                onClick={() => void handleSave()}
-                title="Save file (Ctrl+S)"
-              >
-                <Save size={13} strokeWidth={1.75} aria-hidden="true" />
-                <span>{tab.saving ? "Saving…" : dirty ? "Save" : "Saved"}</span>
-              </button>
-            )}
-            {onClose && (
-              <button
-                type="button"
-                className="session-review-panel__close"
-                onClick={onClose}
-                aria-label={`Close ${tab.title}`}
-                title={`Close ${tab.title}`}
-                data-testid="workspace-editor-close"
-              >
-                <X size={14} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            )}
+            <EditorMoreMenu activeTab={tab} onToast={onToast} />
           </div>
         </div>
       )}
@@ -330,8 +309,22 @@ export function WorkspaceEditorPane({
           cwd={cwd}
           onToast={onToast}
         />
+      ) : isSvgPreview ? (
+        <div className="workspace-editor-pane__preview workspace-editor-pane__preview--image" data-testid="workspace-svg-preview">
+          <FilePreview
+            filename={tab.title}
+            content={tab.content.startsWith("data:") ? tab.content : toSvgDataUrl(tab.content)}
+            onCopyText={(t) => void navigator.clipboard?.writeText(t)}
+          />
+        </div>
       ) : isBinaryOrMediaFile ? (
-        <div className="workspace-editor-pane__preview" data-testid="workspace-media-preview">
+        <div
+          className={
+            "workspace-editor-pane__preview" +
+            (previewKind === "image" ? " workspace-editor-pane__preview--image" : "")
+          }
+          data-testid="workspace-media-preview"
+        >
           <FilePreview filename={tab.title} content={tab.content} onCopyText={(t) => void navigator.clipboard?.writeText(t)} />
         </div>
       ) : (
@@ -356,7 +349,6 @@ export function WorkspaceEditorPane({
               }).catch(() => undefined);
             }}
             onInlinePrompt={(promptText, selectionText, startLine, endLine) => {
-              setInlineBusy(true);
               void runEditorInlineEdit({
                 path: tab.path,
                 language: tab.language,
@@ -377,9 +369,6 @@ export function WorkspaceEditorPane({
                   onToast?.(
                     `Inline edit unavailable: ${err instanceof Error ? err.message : String(err)}`,
                   );
-                })
-                .finally(() => {
-                  setInlineBusy(false);
                 });
             }}
             onInlineCompletion={async ({ filename: reqFile, language: reqLang, value: reqVal, cursorLine, cursorColumn }) => {

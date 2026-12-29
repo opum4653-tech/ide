@@ -63,64 +63,25 @@ export function AppFrame({
   const DetailsComp = detailsEntries[0];
 
   return (
-    <div
-      className="app-frame"
-      style={{
-        display: "grid",
-        gridTemplateRows: "auto 1fr",
-        height: "100vh",
-        background: "var(--wb-bg-primary)",
-        color: "var(--wb-fg-primary)",
-      }}
-    >
-      <header
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr auto",
-          alignItems: "center",
-          padding: "0 12px",
-          borderBottom: "var(--wb-divider)",
-          background: "var(--wb-bg-secondary)",
-          minHeight: 36,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+    <div className="app-frame">
+      <header className="app-frame__header">
+        <div className="app-frame__header-left">
           <TitleBar onPlaceholder={toggleSidebar} onGoHome={toggleDetails} />
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="app-frame__header-right">
           <TopbarTitle title="" appVersion={APP_VERSION} onRename={async () => {}} />
           <TopbarActions sessionId="" title="" />
         </div>
       </header>
 
-      <main
-        style={{
-          display: "grid",
-          gridTemplateColumns: `${sidebarWidth}px 1fr`,
-          overflow: "hidden",
-          transition: "grid-template-columns 0.18s",
-        }}
-      >
-        <aside
-          aria-label="Sidebar"
-          style={{
-            borderRight: "var(--wb-divider)",
-            background: "var(--wb-bg-secondary)",
-            overflow: "auto",
-          }}
-        >
+      <main className={sidebarCollapsed ? "app-frame__main app-frame__main--collapsed" : "app-frame__main"}>
+        <aside aria-label="Sidebar" className="app-frame__sidebar">
           {SidebarComp ? (
             renderSlotComponent(SidebarComp, { collapsed: sidebarCollapsed, width: sidebarWidth })
           ) : null}
         </aside>
 
-        <section
-          aria-label="Conversation"
-          style={{
-            overflow: "hidden",
-            background: "var(--wb-bg-primary)",
-          }}
-        >
+        <section aria-label="Conversation" className="app-frame__conversation">
           {ConversationComp
             ? renderSlotComponent(ConversationComp, {})
             : null}
@@ -132,17 +93,9 @@ export function AppFrame({
       {DetailsComp ? renderSlotComponent(DetailsComp, { visible: detailsOpen }) : null}
 
       {overlayEntries.length > 0 ? (
-        <div
-          aria-label="Overlay"
-          style={{
-            position: "fixed",
-            inset: 0,
-            pointerEvents: "none",
-            zIndex: 100,
-          }}
-        >
+        <div aria-label="Overlay" className="app-frame__overlay">
           {overlayEntries.map((entry: unknown, i: number) => (
-            <div key={i} style={{ pointerEvents: "auto" }}>
+            <div key={i} className="app-frame__overlay-item">
               {renderSlotComponent(entry, {})}
             </div>
           ))}

@@ -145,6 +145,9 @@ export function AgentsSettingsPage({
         <h2 className="settings-section__title">
           {localize("settings.agent.runtimeHeading", "Subagents, Permissions, Audit & Diagnostics")}
         </h2>
+        <p className="settings-section__desc">
+          {localize("settings.agent.runtimeDesc", "Inspect active subagents, permission rules, audit trails, and runtime diagnostics.")}
+        </p>
         <div className="settings-search">
           <SearchIcon size={13} strokeWidth={1.75} className="settings-search__icon" aria-hidden="true" />
           <input
@@ -182,6 +185,9 @@ export function AgentsSettingsPage({
   return (
     <div className="settings-section" data-testid="settings-page-agents">
       <h2 className="settings-section__title">{localize("settings.agents.heading", "Agents")}</h2>
+      <p className="settings-section__desc">
+        {localize("settings.agents.desc", "Configure autonomous agent runtimes, safety boundaries, allowlists, and context limits.")}
+      </p>
 
       <h3 className="settings-group-heading">
         {localize("settings.agents.slotHeading", "Agent Runtime Slot")}

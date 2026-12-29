@@ -5,7 +5,7 @@
 
 import { lazy, Suspense, useCallback, useMemo } from "react";
 import { AgentToolIcon } from "@app/primitives/icons";
-import { Skeleton } from "@app/primitives";
+import { SkeletonCardGrid, SkeletonShapeBlock } from "@app/primitives";
 import { assistantWorkspaceSectionFromRoute } from "@app/shared";
 import { invoke } from "@app/platform/electronApi";
 import { product } from "@app/product";
@@ -85,6 +85,25 @@ export function PlaceholderPage(props: PlaceholderPageProps) {
 }
 
 function PanelSuspenseFallback({ label }: { label: string }) {
+  let content: React.ReactNode;
+  let wide = true;
+  if (label === "Library") {
+    content = <SkeletonCardGrid variant="media" columns="masonry" count={6} label={`Loading ${label}`} />;
+  } else if (label === "Inspiration") {
+    content = <SkeletonShapeBlock shape="accordion-list" count={5} />;
+  } else if (label === "Projects") {
+    content = <SkeletonCardGrid variant="project" columns={2} count={4} label={`Loading ${label}`} />;
+  } else if (label === "Customize") {
+    content = <SkeletonCardGrid variant="catalog" columns={2} count={6} label={`Loading ${label}`} />;
+  } else if (label === "My Files" || label === "Cloud Storage") {
+    content = <SkeletonShapeBlock shape="table-row" count={6} />;
+  } else if (label === "Memory" || label === "Knowledge Base" || label === "Notifications") {
+    wide = false;
+    content = <SkeletonShapeBlock shape="entry-list" count={5} />;
+  } else {
+    wide = false;
+    content = <SkeletonShapeBlock shape="settings-rows" count={4} />;
+  }
   return (
     <div
       className="placeholder-page placeholder-page--panel"
@@ -92,9 +111,8 @@ function PanelSuspenseFallback({ label }: { label: string }) {
       aria-label={`Loading ${label}`}
       aria-busy="true"
     >
-      <div className="placeholder-page__skeleton">
-        <Skeleton width="38%" height={18} borderRadius={6} />
-        <Skeleton count={5} height={12} borderRadius={4} />
+      <div className={wide ? "placeholder-page__skeleton placeholder-page__skeleton--wide" : "placeholder-page__skeleton"}>
+        {content}
       </div>
     </div>
   );

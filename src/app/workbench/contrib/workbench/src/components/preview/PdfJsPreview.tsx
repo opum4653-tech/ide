@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { loadPdfJs } from "../../controller/pdfjsLoader";
 
 const MAX_INITIAL_PAGES = 3;
@@ -160,8 +160,8 @@ export function PdfJsPreview({
       </div>
       <div className="file-preview__pdf-scroll" ref={scrollRef}>
         {renderedPages === 0 && (
-          <div className="file-preview__pdf-loading" role="status" aria-busy="true">
-            <Skeleton count={6} height={28} />
+          <div className="file-preview__pdf-loading">
+            <SkeletonShapeBlock shape="preview-page" count={8} />
           </div>
         )}
         {pageCount !== null && renderedPages > 0 && renderedPages < pageCount && (

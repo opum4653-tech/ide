@@ -6,10 +6,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
 import { product } from "@app/product";
-import {
-  PuzzlePieceIcon,
-  RefreshCwIcon,
-} from "@app/primitives/icons";
+import { RefreshButton } from "@app/primitives";
+import { PuzzlePieceIcon } from "@app/primitives/icons";
 import {
   agentGetStoredPluginState,
   agentPluginInventory,
@@ -47,12 +45,12 @@ interface AppPluginPanelProps {
   onToast?: (msg: string) => void;
 }
 
-const STATUS_COLORS: Record<AppPluginStatus["state"], string> = {
-  pending: "var(--wb-text-weak)",
-  loaded: "var(--wb-status-success)",
-  disabled: "var(--wb-text-weak)",
-  failed: "var(--wb-status-error)",
-  unloaded: "var(--wb-text-weak)",
+const STATUS_DOT_CLASS: Record<AppPluginStatus["state"], string> = {
+  pending: "plugin-list__dot--pending",
+  loaded: "plugin-list__dot--loaded",
+  disabled: "plugin-list__dot--disabled",
+  failed: "plugin-list__dot--failed",
+  unloaded: "plugin-list__dot--unloaded",
 };
 
 function formatTimestamp(value: string): string {
@@ -356,15 +354,16 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
           <PuzzlePieceIcon />
           <h3>{localize("mcp.pluginPanel.title", "App Plugins")}</h3>
         </div>
-        <button
-          type="button"
+        <RefreshButton
+          variant="unstyled"
           className="panel-header__refresh"
-          onClick={handleRefresh}
+          iconSize={14}
+          onRefresh={handleRefresh}
+          loading={refreshing}
           disabled={refreshing}
         >
-          <RefreshCwIcon className={refreshing ? "spin" : ""} />
           {refreshing ? localize("mcp.pluginPanel.refreshing", "Refreshing...") : localize("mcp.pluginPanel.refresh", "Refresh")}
-        </button>
+        </RefreshButton>
         <button
           type="button"
           className="panel-header__default-pi"
@@ -541,7 +540,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
           <ul className="plugin-list" data-testid="app-pi-extension-inventory">
             {resources.extensions.map((extension) => (
               <li className="plugin-list__row" key={`${extension.id}:${extension.path}`}>
-                <span className="plugin-list__dot" style={{ backgroundColor: extension.health === "failed" ? STATUS_COLORS.failed : extension.state === "disabled" ? STATUS_COLORS.disabled : STATUS_COLORS.loaded }} />
+                <span className={`plugin-list__dot ${extension.health === "failed" ? STATUS_DOT_CLASS.failed : extension.state === "disabled" ? STATUS_DOT_CLASS.disabled : STATUS_DOT_CLASS.loaded}`} />
                 <span className="plugin-list__id">{extension.id}</span>
                 <span className="plugin-list__name">{extension.name}</span>
                 <span className="plugin-list__kind">Pi Extension · {extension.mode ?? "native"}</span>
@@ -571,7 +570,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
           <ul className="plugin-list" data-testid="app-hook-inventory">
             {resources.hooks.map((hook) => (
               <li className="plugin-list__row" key={`${hook.packageName}:${hook.packageRoot}`}>
-                <span className="plugin-list__dot" style={{ backgroundColor: hook.diagnostics.some((item) => item.level === "error") ? STATUS_COLORS.failed : STATUS_COLORS.loaded }} />
+                <span className={`plugin-list__dot ${hook.diagnostics.some((item) => item.level === "error") ? STATUS_DOT_CLASS.failed : STATUS_DOT_CLASS.loaded}`} />
                 <span className="plugin-list__id">{hook.packageName}</span>
                 <span className="plugin-list__kind">Hook · {hook.dialect}</span>
                 <span className="plugin-list__state">{hook.points.join(" · ") || localize("mcp.pluginPanel.noHookPoints", "No active event points")}</span>
@@ -590,7 +589,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
         <ul className="plugin-list" data-testid="app-renderer-plugin-list">
           {inventory.renderers.map((renderer) => (
             <li className="plugin-list__row" key={renderer.id} data-testid={`renderer-plugin-row-${renderer.id}`}>
-              <span className="plugin-list__dot" style={{ backgroundColor: renderer.disabled ? STATUS_COLORS.disabled : STATUS_COLORS.loaded }} />
+              <span className={`plugin-list__dot ${renderer.disabled ? STATUS_DOT_CLASS.disabled : STATUS_DOT_CLASS.loaded}`} />
               <span className="plugin-list__id">{renderer.id}</span>
               <span className="plugin-list__name">{renderer.name}</span>
               <span className="plugin-list__kind">Renderer</span>
@@ -608,7 +607,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
         <ul className="plugin-list" data-testid="app-provider-inventory">
           {providers.length ? providers.map((provider) => (
             <li className="plugin-list__row" key={provider.id} data-testid={`app-provider-row-${provider.id}`}>
-              <span className="plugin-list__dot" style={{ backgroundColor: provider.source === "pi-extension" ? STATUS_COLORS.loaded : STATUS_COLORS.disabled }} />
+              <span className={`plugin-list__dot ${provider.source === "pi-extension" ? STATUS_DOT_CLASS.loaded : STATUS_DOT_CLASS.disabled}`} />
               <span className="plugin-list__id">{provider.id}</span>
               <span className="plugin-list__kind">
                 {provider.source === "pi-extension"
@@ -631,7 +630,7 @@ export function AppPluginPanel({ onToast }: AppPluginPanelProps) {
         <ul className="plugin-list" data-testid="app-terminal-inventory">
           {(inventory.terminals?.backends ?? []).length ? (inventory.terminals?.backends ?? []).map((backend) => (
             <li className="plugin-list__row" key={backend}>
-              <span className="plugin-list__dot" style={{ backgroundColor: STATUS_COLORS.loaded }} />
+              <span className={`plugin-list__dot ${STATUS_DOT_CLASS.loaded}`} />
               <span className="plugin-list__id">{backend}</span>
               <span className="plugin-list__kind">PTY backend</span>
               <span className="plugin-list__state">registered</span>
@@ -744,7 +743,7 @@ function PluginRow({
 
   return (
     <li className="plugin-list__row" data-state={plugin.state} data-testid={`plugin-row-${plugin.id}`}>
-      <span className="plugin-list__dot" style={{ backgroundColor: STATUS_COLORS[plugin.state] }} />
+      <span className={`plugin-list__dot ${STATUS_DOT_CLASS[plugin.state]}`} />
       <span className="plugin-list__id">{plugin.id}</span>
       <span className="plugin-list__name">{plugin.name}</span>
       {plugin.kind ? <span className="plugin-list__kind">{plugin.kind === "pi" ? "Pi" : "Cordis"}</span> : null}

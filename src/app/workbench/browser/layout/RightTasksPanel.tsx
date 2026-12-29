@@ -12,6 +12,7 @@ import { TasksPanel } from "@/components/shared/TasksPanel";
 import { useSessionStore } from "@app/state/sessionStore";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { useSubagentStore } from "@app/state/subagentStore";
+import type { RightToolMenuItem } from "./rightSidebarController";
 
 interface TaskItem {
   id: string;
@@ -29,9 +30,11 @@ interface WorktreeItem {
 export function RightTasksPanel({
   cwd,
   onSelectWorkspace,
+  onMenuItemsChange,
 }: {
   cwd?: string;
   onSelectWorkspace?: (cwd: string) => void;
+  onMenuItemsChange?: (items: readonly RightToolMenuItem[]) => void;
 }) {
   const sessionId = useSessionsStore((s) => s.currentSessionId);
   const taskVersion = useSessionStore((s) => s.taskVersion);
@@ -80,6 +83,29 @@ export function RightTasksPanel({
   useEffect(() => {
     void loadWorktrees();
   }, [loadWorktrees, gitVersion]);
+
+  useEffect(() => {
+    if (!onMenuItemsChange) return;
+    const items: RightToolMenuItem[] = [
+      {
+        id: "refresh-tasks",
+        label: "Refresh tasks & worktrees",
+        onSelect: () => {
+          void loadTasks();
+          void loadWorktrees();
+        },
+      },
+    ];
+    if (sessionId && subagents.length > 0) {
+      items.push({
+        id: "clear-finished-subagents",
+        label: "Clear finished subagents",
+        separatorBefore: true,
+        onSelect: () => clearFinished(sessionId),
+      });
+    }
+    onMenuItemsChange(items);
+  }, [clearFinished, loadTasks, loadWorktrees, onMenuItemsChange, sessionId, subagents.length]);
 
   const handleAddTask = async () => {
     if (!sessionId || !newTask.trim()) return;
@@ -131,15 +157,6 @@ export function RightTasksPanel({
     <div className="right-panel-section" data-testid="right-tasks-panel">
       <div className="right-panel-section__head">
         <span>Parallel Subagents ({subagents.length})</span>
-        {sessionId && subagents.length > 0 && (
-          <button
-            type="button"
-            className="right-panel-link"
-            onClick={() => clearFinished(sessionId)}
-          >
-            Clear done
-          </button>
-        )}
       </div>
 
       {subagents.length === 0 ? (
@@ -180,7 +197,7 @@ export function RightTasksPanel({
           <div className="right-task-input-row">
             <input
               type="text"
-              className="right-panel-input"
+              className="right-panel-input right-panel-input--pill"
               placeholder="Add task checklist item…"
               value={newTask}
               onChange={(e) => setNewTask(e.target.value)}
@@ -241,7 +258,7 @@ export function RightTasksPanel({
           <div className="right-task-input-row">
             <input
               type="text"
-              className="right-panel-input"
+              className="right-panel-input right-panel-input--pill"
               placeholder="Worktree name (e.g. feat-auth)"
               value={wtName}
               disabled={busyWt}

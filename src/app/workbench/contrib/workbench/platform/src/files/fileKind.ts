@@ -71,8 +71,16 @@ function inSet(ext: string, set: string[]): boolean {
   return set.includes(ext);
 }
 
+export function isSvgFile(filename: string): boolean {
+  return extOf(filename) === ".svg";
+}
+
 export function isTextEditableKind(kind: PreviewKind): boolean {
   return kind === "markdown" || kind === "code" || kind === "text";
+}
+
+export function toSvgDataUrl(svgSource: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgSource)}`;
 }
 
 export function mimeTypeForPreview(filename: string): string {
@@ -151,7 +159,7 @@ export function codeLanguage(filename: string): string {
     swift: "swift", sh: "bash", bash: "bash", ps1: "powershell",
     html: "html", css: "css", scss: "scss", less: "less",
     md: "markdown", markdown: "markdown", mdx: "markdown",
-    sql: "sql", proto: "protobuf", yml: "yaml", yaml: "yaml", toml: "toml", xml: "xml",
+    sql: "sql", proto: "protobuf", yml: "yaml", yaml: "yaml", toml: "toml", xml: "xml", svg: "xml",
   };
   return map[ext] ?? "text";
 }

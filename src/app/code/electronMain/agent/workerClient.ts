@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Barrier } from "../../../base/common/async.js";
 import { confirmQuitViaBridge, resolveLogsDir, resolveUserDataDir } from "./workerBridge";
 import {
   createEmptyWorkerStateMirror,
@@ -88,6 +89,7 @@ function sanitizeInvokeArgs(args: unknown[]): {
 export class AgentWorkerClient {
   private child: UtilityProcessLike | null = null;
   private startPromise: Promise<void> | null = null;
+  private readyBarrier = new Barrier();
   private disposing = false;
   private mirror: WorkerStateMirror = createEmptyWorkerStateMirror();
   private readonly pending = new Map<
@@ -173,13 +175,18 @@ export class AgentWorkerClient {
   }
 
   async ensureStarted(): Promise<void> {
-    if (this.child) return;
+    if (this.child && this.readyBarrier.isOpen()) return;
     if (this.startPromise) return this.startPromise;
     this.disposing = false;
+    this.readyBarrier = new Barrier();
     this.startPromise = this.spawnWorker().finally(() => {
       this.startPromise = null;
     });
     return this.startPromise;
+  }
+
+  emitRendererEvent(channel: string, payload: unknown): void {
+    this.rendererEmitter?.(channel, payload);
   }
 
   private async spawnWorker(): Promise<void> {
@@ -221,7 +228,10 @@ export class AgentWorkerClient {
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        if (this.child === child) this.child = null;
+        if (this.child === child) {
+          this.child = null;
+          this.readyBarrier = new Barrier();
+        }
         try {
           child.kill();
         } catch {
@@ -261,6 +271,7 @@ export class AgentWorkerClient {
 
         if (msg.kind === "ready") {
           if (msg.state) this.mirror = msg.state;
+          this.readyBarrier.open();
           if (!settled) {
             settled = true;
             clearTimeout(timer);
@@ -343,7 +354,10 @@ export class AgentWorkerClient {
       };
 
       const handleExit = (code: number) => {
-        if (this.child === child) this.child = null;
+        if (this.child === child) {
+          this.child = null;
+          this.readyBarrier = new Barrier();
+        }
         this.authUnsubscribe?.();
         this.authUnsubscribe = null;
         this.configUnsubscribe?.();
@@ -505,6 +519,7 @@ export class AgentWorkerClient {
       }, WORKER_SHUTDOWN_GRACE_MS);
     });
     this.child = null;
+    this.readyBarrier = new Barrier();
     this.mirror = createEmptyWorkerStateMirror();
   }
 }

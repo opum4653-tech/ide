@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useMemo, useRef, useState, useId, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState, useId, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { localize } from "@app/nls";
@@ -409,20 +409,25 @@ export function FileTree({
                     <ContextMenu.Trigger asChild>{rowNode}</ContextMenu.Trigger>
                     <ContextMenu.Portal>
                       <ContextMenu.Content
-                        className={styles.contextMenu}
+                        className="app-dropdown global-context-menu"
                         aria-label={localize("filesTree.actionsAriaLabel", "File actions")}
                       >
                         {menuItems.map((item, idx) => (
-                          <div key={idx}>
-                            {item.separatorBefore ? <ContextMenu.Separator className={styles.menuSep} /> : null}
+                          <Fragment key={idx}>
+                            {item.separatorBefore ? (
+                              <ContextMenu.Separator className="app-dropdown__divider" />
+                            ) : null}
                             <ContextMenu.Item
-                              className={styles.menuItem + (item.danger ? " " + styles.menuItemDanger : "")}
+                              className={
+                                "app-dropdown__item" +
+                                (item.danger ? " " + styles.menuItemDanger : "")
+                              }
                               disabled={item.disabled}
                               onSelect={() => item.onSelect()}
                             >
-                              {item.label}
+                              <span className="app-dropdown__item-label">{item.label}</span>
                             </ContextMenu.Item>
-                          </div>
+                          </Fragment>
                         ))}
                       </ContextMenu.Content>
                     </ContextMenu.Portal>

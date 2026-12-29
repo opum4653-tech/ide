@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { localize } from "@app/nls";
-import { Select, Skeleton } from "@app/primitives";
-import { Coins, RefreshCw, Save } from "lucide-react";
+import { RefreshButton, Select, SkeletonShapeBlock } from "@app/primitives";
+import { Coins, Save } from "lucide-react";
 import {
   casdoorListCreditPricing,
   casdoorQuoteCredits,
@@ -176,14 +176,12 @@ export function CreditPricingPanel() {
           <h3 className="account-section__title">
             <Coins size={16} /> {localize("billing.pricing.modelPricing", "Model Pricing")}
           </h3>
-          <button className="settings-btn" onClick={reload} disabled={loading}>
-            <RefreshCw size={14} /> {localize("billing.common.refresh", "Refresh")}
-          </button>
+          <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+            {" "}{localize("billing.common.refresh", "Refresh")}
+          </RefreshButton>
         </div>
         {loading && drafts.length === 0 ? (
-          <div className="settings-hint" role="status" aria-busy="true">
-            <Skeleton count={4} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="entry-list" count={4} />
         ) : drafts.length === 0 ? (
           <p className="settings-hint">{localize("billing.pricing.empty", "No pricing rules found. Add initial rules via Gateway environment variables or the backend API.")}</p>
         ) : (
@@ -203,7 +201,7 @@ export function CreditPricingPanel() {
                         value={draft.inputPointsPerThousand}
                         onChange={(event) => update(draft.model, { inputPointsPerThousand: Number(event.target.value) || 0 })}
                         data-testid={`credit-pricing-input-${draft.model}`}
-                        style={{ width: 70, marginRight: 8 }}
+                        className="account-pricing-input"
                       />
                       {localize("billing.pricing.outputLabel", "Output:")}{" "}
                       <input
@@ -213,7 +211,7 @@ export function CreditPricingPanel() {
                         value={draft.outputPointsPerThousand}
                         onChange={(event) => update(draft.model, { outputPointsPerThousand: Number(event.target.value) || 0 })}
                         data-testid={`credit-pricing-output-${draft.model}`}
-                        style={{ width: 70, marginRight: 8 }}
+                        className="account-pricing-input"
                       />
                       {localize("billing.pricing.minLabel", "Min:")}{" "}
                       <input
@@ -223,13 +221,13 @@ export function CreditPricingPanel() {
                         value={draft.minimumPoints}
                         onChange={(event) => update(draft.model, { minimumPoints: Number(event.target.value) || 0 })}
                         data-testid={`credit-pricing-min-${draft.model}`}
-                        style={{ width: 70 }}
+                        className="account-pricing-input--last"
                       />
                       <span className="shortcuts-list__key"> {localize("billing.pricing.creditsPerK", "credits / 1K tokens")}</span>
                       <span className="shortcuts-list__key"> {localize("billing.pricing.costPerM", "Cost / 1M tokens:")}{" "}</span>
-                      <input type="number" min={0} step={0.01} value={draft.inputCostPerMillion ?? ""} onChange={(event) => update(draft.model, { inputCostPerMillion: event.target.value === "" ? undefined : Number(event.target.value) })} data-testid={`credit-pricing-cost-input-${draft.model}`} style={{ width: 78, marginRight: 8 }} />
+                      <input type="number" min={0} step={0.01} value={draft.inputCostPerMillion ?? ""} onChange={(event) => update(draft.model, { inputCostPerMillion: event.target.value === "" ? undefined : Number(event.target.value) })} data-testid={`credit-pricing-cost-input-${draft.model}`} className="account-pricing-cost" />
                       /
-                      <input type="number" min={0} step={0.01} value={draft.outputCostPerMillion ?? ""} onChange={(event) => update(draft.model, { outputCostPerMillion: event.target.value === "" ? undefined : Number(event.target.value) })} data-testid={`credit-pricing-cost-output-${draft.model}`} style={{ width: 78, marginRight: 8 }} />
+                      <input type="number" min={0} step={0.01} value={draft.outputCostPerMillion ?? ""} onChange={(event) => update(draft.model, { outputCostPerMillion: event.target.value === "" ? undefined : Number(event.target.value) })} data-testid={`credit-pricing-cost-output-${draft.model}`} className="account-pricing-cost" />
                       {draft.costCurrency ?? "USD"}
                     </span>
                   </div>

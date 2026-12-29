@@ -25,7 +25,7 @@ export function HomeOverviewPanel({
       <section className="home-overview-section home-overview-section--activity">
         <h3 className="home-overview-section__title">Recent Activity</h3>
         {activity.length === 0 ? (
-          <p className="home-overview-section__empty" style={{ fontSize: "var(--wb-font-size-sm, 12px)", color: "var(--wb-text-weak)", padding: "8px 0" }}>
+          <p className="home-overview-section__empty">
             No recent activity
           </p>
         ) : (
@@ -41,7 +41,7 @@ export function HomeOverviewPanel({
       <section className="home-overview-section home-overview-section--todo">
         <h3 className="home-overview-section__title">To-Do</h3>
         {todo.length === 0 ? (
-          <p className="home-overview-section__empty" style={{ fontSize: "var(--wb-font-size-sm, 12px)", color: "var(--wb-text-weak)", padding: "8px 0" }}>
+          <p className="home-overview-section__empty">
             No pending tasks
           </p>
         ) : (

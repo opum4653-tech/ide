@@ -13,6 +13,7 @@
 .overlay {
   position: fixed;
   inset: 0;
+  top: var(--ob-titlebar-height, 32px);
 }
 
 .dim {

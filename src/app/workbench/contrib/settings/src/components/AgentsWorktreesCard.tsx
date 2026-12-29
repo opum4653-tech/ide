@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { FolderOpen, RefreshCw, Trash2 } from "lucide-react";
-import { Button, Switch } from "@app/primitives";
+import { FolderOpen, Trash2 } from "lucide-react";
+import { Button, RefreshButton, Switch } from "@app/primitives";
 import { invoke } from "@app/platform/electronApi";
 import {
   worktreesList,
@@ -188,9 +188,9 @@ export function AgentsWorktreesCard({ config, onUpdateConfig }: AgentsWorktreesC
             </div>
           </div>
           <div className="settings-group__control settings-group__control--inline">
-            <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={11} />} disabled={busy} onClick={() => void loadWorktrees()}>
+            <RefreshButton size="sm" variant="secondary" iconSize={11} disabled={busy} onRefresh={loadWorktrees}>
               Refresh
-            </Button>
+            </RefreshButton>
             <Button size="sm" variant="secondary" disabled={busy || managedEntries.length === 0} onClick={() => void handlePrune()}>
               Prune Oldest
             </Button>

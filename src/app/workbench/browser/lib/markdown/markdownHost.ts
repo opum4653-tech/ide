@@ -96,12 +96,13 @@ export async function openLocalPath(
   }
 }
 
-function openFileInWorkbenchEditor(path: string, start?: number, end?: number): boolean {
+function openFileInWorkbenchEditor(path: string, cwd?: string, start?: number, end?: number): boolean {
   if (typeof window === "undefined") return false;
   window.dispatchEvent(
     new CustomEvent("app:open-file", {
       detail: {
         path,
+        ...(cwd?.trim() ? { cwd } : {}),
         ...(start !== undefined && Number.isFinite(start) && start >= 1 ? { line: Math.floor(start) } : {}),
         ...(end !== undefined && Number.isFinite(end) && end >= (start ?? 1) ? { endLine: Math.floor(end) } : {}),
       },
@@ -156,7 +157,7 @@ export function createMarkdownHostConfig(
   const pathClickHandler: MarkdownConfig["pathClickHandler"] = {
     onPathClick: (path, type, range) => {
       const target = resolveLinkTarget(path);
-      if (type !== "directory" && openFileInWorkbenchEditor(target, range?.start, range?.end)) {
+      if (type !== "directory" && openFileInWorkbenchEditor(target, cwd, range?.start, range?.end)) {
         return;
       }
       void openLocalPath(target, { cwd, type, onToast: toast });
@@ -211,7 +212,7 @@ export function createMarkdownHostConfig(
     const parsedFile = parseHrefFileTarget(href);
     if (
       parsedFile &&
-      openFileInWorkbenchEditor(resolveLinkTarget(parsedFile.path), parsedFile.line, parsedFile.endLine)
+      openFileInWorkbenchEditor(resolveLinkTarget(parsedFile.path), cwd, parsedFile.line, parsedFile.endLine)
     ) {
       event.preventDefault();
       return false;

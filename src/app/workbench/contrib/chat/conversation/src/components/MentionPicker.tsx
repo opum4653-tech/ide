@@ -7,7 +7,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import path from "path-browserify";
 import { Command } from "cmdk";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
   queryContextMentions,
@@ -147,11 +147,11 @@ export const MentionPicker = memo(function MentionPicker({
           collisionPadding={8}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
-          style={{ width: anchorRect.width, zIndex: 1100, outline: "none" }}
+          className="composer-suggestion-popover"
+          style={{ width: anchorRect.width }}
         >
           <Command
-            className="composer-suggestion-menu"
-            style={{ maxHeight: "var(--radix-popover-content-available-height, 320px)" }}
+            className="composer-suggestion-menu composer-suggestion-menu--popover"
             shouldFilter={false}
             value={hits[activeIndex]?.absPath ?? ""}
             onValueChange={(val) => {
@@ -163,7 +163,7 @@ export const MentionPicker = memo(function MentionPicker({
             <Command.List className="composer-suggestion-menu__list" ref={listRef} label="Workspace search">
               {loading && hits.length === 0 && (
                 <div className="composer-suggestion-menu__empty" role="status" aria-busy="true">
-                  <Skeleton count={4} height={24} />
+                  <SkeletonShapeBlock shape="list-item" count={4} />
                 </div>
               )}
               {hits.length === 0 && !loading && (

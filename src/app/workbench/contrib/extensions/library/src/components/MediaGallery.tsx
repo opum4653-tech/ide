@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImageIcon, Trash2, Video, X } from "lucide-react";
 import { localize } from "@app/nls";
 import { confirm } from "@app/platform/electronApi";
+import { Skeleton, SkeletonCardGrid } from "@app/primitives";
 import {
   libraryMediaList,
   libraryMediaRead,
@@ -33,23 +34,28 @@ function formatDate(value: string): string {
   return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-function useMediaData(id: string): string {
+function useMediaData(id: string): { url: string; loading: boolean } {
   const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let cancelled = false;
     setUrl("");
+    setLoading(true);
     libraryMediaRead(id)
       .then((res) => {
         if (!cancelled) setUrl(toDataUrl(res.item, res.data));
       })
       .catch(() => {
         if (!cancelled) setUrl("");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, [id]);
-  return url;
+  return { url, loading };
 }
 
 function MediaTile({
@@ -59,7 +65,7 @@ function MediaTile({
   item: LibraryMediaItem;
   onOpen: (item: LibraryMediaItem) => void;
 }) {
-  const url = useMediaData(item.id);
+  const { url, loading } = useMediaData(item.id);
   const label = item.name
     || (item.kind === "video"
       ? localize("library.media.video", "Video")
@@ -80,6 +86,10 @@ function MediaTile({
         ) : (
           <img className={styles.tileMedia} src={url} alt={label} loading="lazy" />
         )
+      ) : loading ? (
+        <span className={styles.tileFallback} aria-hidden="true">
+          <Skeleton width="100%" height="100%" borderRadius={0} containerClassName={styles.fillSkeletonContainer} />
+        </span>
       ) : (
         <span className={styles.tileFallback} aria-hidden="true">
           {item.kind === "video" ? <Video size={22} /> : <ImageIcon size={22} />}
@@ -103,7 +113,7 @@ function MediaViewer({
   onClose: () => void;
   onDelete: () => void;
 }) {
-  const url = useMediaData(item.id);
+  const { url, loading } = useMediaData(item.id);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -133,6 +143,10 @@ function MediaViewer({
           ) : (
             <img className={styles.viewerMedia} src={url} alt={label} />
           )
+        ) : loading ? (
+          <span className={styles.viewerFallback} aria-hidden="true">
+            <Skeleton width="100%" height="100%" borderRadius={0} containerClassName={styles.fillSkeletonContainer} />
+          </span>
         ) : (
           <span className={styles.viewerFallback} aria-hidden="true">
             {item.kind === "video" ? <Video size={28} /> : <ImageIcon size={28} />}
@@ -234,7 +248,12 @@ export function MediaGallery({ query, onToast }: MediaGalleryProps) {
         })}
       </div>
       {loading ? (
-        <p className={styles.emptyText}>{localize("library.media.loading", "Loading library...")}</p>
+        <SkeletonCardGrid
+          variant="media"
+          columns="masonry"
+          count={6}
+          label={localize("library.media.loading", "Loading library...")}
+        />
       ) : filtered.length === 0 ? (
         <div className={styles.empty}>
           <ImageIcon size={28} aria-hidden="true" />

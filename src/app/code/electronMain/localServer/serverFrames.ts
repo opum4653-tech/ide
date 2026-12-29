@@ -18,19 +18,37 @@ import type {
 } from "./serverTypes";
 
 const CORS_HEADERS: Readonly<Record<string, string>> = Object.freeze({
-  "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers": "Authorization, Content-Type, X-App-Harness-Token, X-App-Client",
   "access-control-max-age": "600",
 });
 
-export function applyCorsHeaders(res: ServerResponse): void {
-  for (const [name, value] of Object.entries(CORS_HEADERS)) res.setHeader(name, value);
+export function resolveAllowedCorsOrigin(req?: IncomingMessage): string | undefined {
+  const origin = req?.headers.origin;
+  if (typeof origin !== "string" || origin.length === 0) return undefined;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === "app-file:" && parsed.hostname === "bundle") {
+      return "app-file://bundle";
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
-export function json(res: ServerResponse, status: number, value: unknown): void {
+export function applyCorsHeaders(res: ServerResponse, req?: IncomingMessage): void {
+  for (const [name, value] of Object.entries(CORS_HEADERS)) res.setHeader(name, value);
+  const allowedOrigin = resolveAllowedCorsOrigin(req);
+  if (allowedOrigin) {
+    res.setHeader("access-control-allow-origin", allowedOrigin);
+    res.setHeader("vary", "Origin");
+  }
+}
+
+export function json(res: ServerResponse, status: number, value: unknown, req?: IncomingMessage): void {
   const body = JSON.stringify(value);
-  applyCorsHeaders(res);
+  applyCorsHeaders(res, req);
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(body) });
   res.end(body);
 }

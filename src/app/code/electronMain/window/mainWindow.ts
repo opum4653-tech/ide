@@ -97,16 +97,17 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   const showFailurePage = (title: string, message: string) => {
     if (loadFailureShown || win.isDestroyed()) return;
     loadFailureShown = true;
-    const escapedMessage = message.replace(
-      /[&<>]/g,
-      (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character] ?? character,
-    );
+    const escapeHtml = (value: string) =>
+      value.replace(
+        /[&<>"']/g,
+        (character) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character,
+      );
+    const escapedTitle = escapeHtml(title);
+    const escapedMessage = escapeHtml(message);
     const diagLogPath = getDiagnosticsLogPath() ?? app.getPath("logs");
-    const escapedLogPath = String(diagLogPath).replace(
-      /[&<>]/g,
-      (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character] ?? character,
-    );
-    const failurePage = `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:0;padding:32px;background:${themeColors.backgroundColor};color:${themeColors.foregroundColor};font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid ${themeColors.borderColor};border-radius:12px;background:${themeColors.surfaceColor}}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:${themeColors.mutedColor}}code{font-family:monospace}</style><main><h1>${title}</h1><pre>${escapedMessage}</pre><p>Diagnostic log saved at: <code>${escapedLogPath}</code></p><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
+    const escapedLogPath = escapeHtml(String(diagLogPath));
+    const failurePage = `<!doctype html><meta charset="utf-8"><title>${escapedTitle}</title><style>body{margin:0;padding:32px;background:${themeColors.backgroundColor};color:${themeColors.foregroundColor};font:14px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:820px;margin:8vh auto;padding:28px;border:1px solid ${themeColors.borderColor};border-radius:12px;background:${themeColors.surfaceColor}}h1{font-size:20px;margin:0 0 12px}pre{white-space:pre-wrap;word-break:break-word;color:${themeColors.mutedColor}}code{font-family:monospace}</style><main><h1>${escapedTitle}</h1><pre>${escapedMessage}</pre><p>Diagnostic log saved at: <code>${escapedLogPath}</code></p><p>Open View -> Toggle Developer Tools or press the shortcut to inspect renderer errors, then reload.</p></main>`;
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(failurePage)}`);
     showWindow();
   };
@@ -281,7 +282,8 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     } catch {
       parsed = null;
     }
-    const isOwnDocument = parsed?.protocol === "file:" || parsed?.protocol === `${RENDERER_SCHEME}:`;
+    const isOwnDocument =
+      parsed?.protocol === `${RENDERER_SCHEME}:` && parsed?.hostname === "bundle";
     if (isOwnDocument) return;
     event.preventDefault();
     if (parsed && (parsed.protocol === "http:" || parsed.protocol === "https:")) {

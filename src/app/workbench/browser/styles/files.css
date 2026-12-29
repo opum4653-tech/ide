@@ -133,28 +133,37 @@
 .myfiles-search {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--wb-search-gap, 8px);
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 10px;
+  height: var(--wb-search-height, 36px);
+  padding: 0 var(--wb-search-padding-x, 12px);
   border: 0;
-  border-radius: 8px;
-  background: var(--wb-bg-secondary);
-  color: var(--wb-text-tertiary);
+  border-radius: var(--wb-search-radius, 9999px);
+  background: var(--wb-search-bg);
+  color: var(--wb-text-weak);
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease),
+    box-shadow var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease);
+}
+.myfiles-search:hover {
+  background: var(--wb-search-bg-hover);
 }
 .myfiles-search input {
   flex: 1;
   min-width: 0;
-  border: none;
-  background: none;
+  height: 100%;
+  border: 0;
+  background: transparent;
   color: var(--wb-text-strong);
   font: inherit;
   font-size: var(--wb-font-size-sm);
   outline: none;
+  box-shadow: none;
 }
 .myfiles-search:focus-within {
   border: 0;
+  background: var(--wb-search-bg-focus);
+  box-shadow: var(--wb-search-shadow-focus);
 }
 
 .myfiles-body {

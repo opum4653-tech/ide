@@ -324,30 +324,17 @@ export function MonacoCodePreview({
   }
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div className="monaco-code-preview__root">
       {inlinePrompt && (
         <div
           role="dialog"
           aria-label="Inline AI edit prompt"
-          style={{
-            position: "absolute",
-            top: 8,
-            left: 12,
-            right: 12,
-            zIndex: 20,
-            display: "flex",
-            gap: 6,
-            alignItems: "center",
-            padding: "6px 8px",
-            borderRadius: "var(--wb-radius-md)",
-            border: "var(--wb-card-border)",
-            background: "var(--wb-card-bg)",
-            boxShadow: "var(--wb-shadow-md)",
-          }}
+          className="monaco-inline-prompt"
         >
           <input
             type="text"
             autoFocus
+            className="monaco-inline-prompt__input"
             value={inlineInput}
             placeholder={`Edit L${inlinePrompt.startLine}–L${inlinePrompt.endLine} (Ctrl+K)…`}
             onChange={(e) => setInlineInput(e.target.value)}
@@ -360,50 +347,25 @@ export function MonacoCodePreview({
                 setInlinePrompt(null);
               }
             }}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              border: "none",
-              outline: "none",
-              background: "transparent",
-              color: "var(--wb-text-strong)",
-              fontSize: "var(--wb-font-size-sm)",
-            }}
           />
           <button
             type="button"
+            className="monaco-inline-prompt__submit"
             onClick={submitInline}
-            style={{
-              padding: "3px 8px",
-              borderRadius: "var(--wb-radius-sm)",
-              border: "var(--wb-button-border)",
-              background: "var(--wb-bg-tertiary)",
-              color: "var(--wb-text-strong)",
-              fontSize: "var(--wb-font-size-xs)",
-              cursor: "pointer",
-            }}
           >
             Ask AI
           </button>
           <button
             type="button"
+            className="monaco-inline-prompt__close"
             onClick={() => setInlinePrompt(null)}
             aria-label="Close inline AI prompt"
-            style={{
-              padding: "3px 6px",
-              borderRadius: "var(--wb-radius-sm)",
-              border: "none",
-              background: "transparent",
-              color: "var(--wb-text-light)",
-              fontSize: "var(--wb-font-size-xs)",
-              cursor: "pointer",
-            }}
           >
             ×
           </button>
         </div>
       )}
-      <div ref={hostRef} className={className} data-testid="monaco-code-preview" style={{ height: "100%" }} />
+      <div ref={hostRef} className={className ? `${className} monaco-code-preview__host` : "monaco-code-preview__host"} data-testid="monaco-code-preview" />
     </div>
   );
 }

@@ -3,8 +3,19 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import WebSocket, { WebSocketServer } from "ws";
+
+const MAX_BRIDGE_PAYLOAD_BYTES = 8 * 1024 * 1024;
+const AUTH_HANDSHAKE_TIMEOUT_MS = 10_000;
+
+function tokensEqual(expected: string, provided: unknown): boolean {
+  if (typeof provided !== "string") return false;
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(provided, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 interface PendingCommand {
   resolve: (value: unknown) => void;
@@ -40,7 +51,11 @@ export class BrowserBridgeServer {
     if (this.wss) return this.actualPort;
     try {
       await new Promise<void>((resolve, reject) => {
-        const wss = new WebSocketServer({ host: "127.0.0.1", port: this.options.port });
+        const wss = new WebSocketServer({
+          host: "127.0.0.1",
+          port: this.options.port,
+          maxPayload: MAX_BRIDGE_PAYLOAD_BYTES,
+        });
         const onError = (error: Error) => {
           try {
             wss.close();
@@ -79,6 +94,17 @@ export class BrowserBridgeServer {
 
   private handleConnection(socket: WebSocket): void {
     let authed = false;
+    const authTimer = setTimeout(() => {
+      if (!authed) {
+        try {
+          socket.close(1008, "auth timeout");
+        } catch {
+          // ignore
+        }
+      }
+    }, AUTH_HANDSHAKE_TIMEOUT_MS);
+    authTimer.unref?.();
+
     socket.on("message", (raw: unknown) => {
       let msg: Record<string, any>;
       try {
@@ -88,7 +114,8 @@ export class BrowserBridgeServer {
       }
       if (!msg || typeof msg !== "object") return;
       if (!authed) {
-        if (msg.type !== "hello" || msg.token !== this.options.token) {
+        if (msg.type !== "hello" || !tokensEqual(this.options.token, msg.token)) {
+          clearTimeout(authTimer);
           this.lastError = "The extension token does not match. Copy the token from NinIDE again.";
           try {
             socket.send(JSON.stringify({ type: "error", message: this.lastError }));
@@ -98,6 +125,17 @@ export class BrowserBridgeServer {
           socket.close(1008, "unauthorized");
           return;
         }
+        if (this.isConnected() && this.socket !== socket) {
+          clearTimeout(authTimer);
+          try {
+            socket.send(JSON.stringify({ type: "error", message: "Another browser extension is already connected." }));
+          } catch {
+            // ignore
+          }
+          socket.close(1008, "already connected");
+          return;
+        }
+        clearTimeout(authTimer);
         authed = true;
         this.socket = socket;
         this.connected = true;
@@ -128,6 +166,7 @@ export class BrowserBridgeServer {
       else entry.reject(new Error(String(msg.error || "Browser extension command failed")));
     });
     const cleanup = () => {
+      clearTimeout(authTimer);
       if (this.socket !== socket) return;
       this.socket = null;
       this.connected = false;

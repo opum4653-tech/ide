@@ -5,7 +5,6 @@
 
 import React, { useState } from "react";
 import { localize } from "@app/nls";
-import { ImagePreviewModal } from "@app/dialogs";
 import { Markdown } from "@app/markdown/components";
 import { FileIcon } from "@/lib/files/fileIcons";
 import {
@@ -29,6 +28,7 @@ import { pickOfficePreviewKind } from "../../controller/officePreview";
 import { useSlotComponents } from "@app/runtime/client";
 import { UniverEditor } from "./UniverEditor";
 import { docTextToDocumentData, sheetSourceToWorkbookData } from "../../controller/univerBridge";
+import { MediaImagePreview } from "./MediaImagePreview";
 import { MonacoCodePreview } from "./MonacoCodePreview";
 
 function defaultDocExtractor(content: string): ZipReader | null {
@@ -78,8 +78,6 @@ export function FilePreview({
   univerEditing,
   richOfficePreview = true,
 }: FilePreviewProps) {
-  const [imageModalOpen, setImageModalOpen] = useState(false);
-
   const slotDocx = useSlotComponents("workbench.preview.docx");
   const slotXlsx = useSlotComponents("workbench.preview.xlsx");
   const slotPptx = useSlotComponents("workbench.preview.pptx");
@@ -90,24 +88,7 @@ export function FilePreview({
   const kind = detectPreviewKind(filename);
 
   if (kind === "image") {
-    return (
-      <>
-        <button
-          type="button"
-          className="msg-images__card msg-images__card--standalone"
-          onClick={() => setImageModalOpen(true)}
-          aria-label={`Preview ${filename}`}
-          title={filename}
-        >
-          <img className="msg-images__img" src={content} alt={filename} />
-        </button>
-        <ImagePreviewModal
-          open={imageModalOpen}
-          items={[{ src: content, name: filename, alt: filename }]}
-          onClose={() => setImageModalOpen(false)}
-        />
-      </>
-    );
+    return <MediaImagePreview src={content} filename={filename} />;
   }
 
   if (kind === "markdown") {

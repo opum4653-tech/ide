@@ -142,7 +142,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  background: var(--wb-accent);
+  background: transparent;
 }
 
 .ob-editor-content p.is-editor-empty:first-child::before,

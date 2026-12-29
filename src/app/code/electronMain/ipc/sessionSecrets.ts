@@ -16,10 +16,33 @@ interface SecretVaultEntry {
 
 const VAULT_FILE = "sessionSecrets.json";
 
+const BLOCKED_ENV_KEYS = new Set([
+  "PATH",
+  "PATHEXT",
+  "COMSPEC",
+  "NODE_OPTIONS",
+  "NODE_PATH",
+  "ELECTRON_RUN_AS_NODE",
+  "ELECTRON_ENABLE_LOGGING",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "HOME",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "TEMP",
+  "TMP",
+]);
+
 function sanitizeSecretKey(raw: string): string {
   const cleaned = raw.trim().replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 96);
   if (!cleaned) {
     throw new Error("Secret key is required");
+  }
+  if (BLOCKED_ENV_KEYS.has(cleaned.toUpperCase())) {
+    throw new Error(`Secret key '${cleaned}' is reserved and cannot be overridden`);
   }
   return cleaned;
 }
@@ -47,9 +70,10 @@ export async function saveVaultSecret(
   }
 
   const canEncrypt = safeStorage.isEncryptionAvailable();
-  const storedValue = canEncrypt
-    ? safeStorage.encryptString(rawValue).toString("base64")
-    : rawValue;
+  if (!canEncrypt) {
+    throw new Error("OS credential encryption is unavailable; refusing to store secret in plaintext.");
+  }
+  const storedValue = safeStorage.encryptString(rawValue).toString("base64");
 
   existing[key] = {
     encrypted: canEncrypt,

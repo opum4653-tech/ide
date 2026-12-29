@@ -29,13 +29,35 @@ pub fn parse_file_symbols(rel_path: String, content: String) -> NativeParsedCode
 }
 
 #[napi]
+pub async fn parse_file_symbols_async(rel_path: String, content: String) -> napi::Result<NativeParsedCodeResult> {
+    napi::tokio::task::spawn_blocking(move || ast::parse_file_symbols_sync(&rel_path, &content))
+        .await
+        .map_err(|e| napi::Error::from_reason(format!("parse task failed: {e}")))
+}
+
+#[napi]
 pub fn count_tokens(text: String, encoding: Option<String>) -> napi::Result<u32> {
     tokens::count_tokens_sync(&text, encoding.as_deref()).map_err(napi::Error::from_reason)
 }
 
 #[napi]
+pub async fn count_tokens_async(text: String, encoding: Option<String>) -> napi::Result<u32> {
+    napi::tokio::task::spawn_blocking(move || tokens::count_tokens_sync(&text, encoding.as_deref()))
+        .await
+        .map_err(|e| napi::Error::from_reason(format!("count_tokens task failed: {e}")))?
+        .map_err(napi::Error::from_reason)
+}
+
+#[napi]
 pub fn scrub_secrets(input: String, extra_patterns: Option<Vec<String>>) -> ScrubSecretsResult {
     scrub::scrub_secrets_sync(&input, extra_patterns.as_deref())
+}
+
+#[napi]
+pub async fn scrub_secrets_async(input: String, extra_patterns: Option<Vec<String>>) -> napi::Result<ScrubSecretsResult> {
+    napi::tokio::task::spawn_blocking(move || scrub::scrub_secrets_sync(&input, extra_patterns.as_deref()))
+        .await
+        .map_err(|e| napi::Error::from_reason(format!("scrub_secrets task failed: {e}")))
 }
 
 #[napi]

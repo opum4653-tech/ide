@@ -5,15 +5,17 @@
 
 import { Settings } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useCommandHandler, useKeybindingLabel } from "@app/keybinding";
 import { TitleBar } from "@app/shell";
-import { Sidebar, SidebarHeaderActions } from "@app/sidebar";
+import { SidebarHeaderActions } from "@app/sidebar";
 import { SessionChangesReviewPanel } from "@app/conversation";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Resizable } from "@app/primitives";
+import { useGlobalConfirmStore } from "@app/state/globalConfirmStore";
 import { folderTrustIsTrusted, setEditorTelemetry } from "@app/contract/ninsorAgentClient";
 import { IS_MACOS } from "@app/platform/platform";
-import { useSlotComponent } from "../app/slotBridge";
 import { RightSidebar } from "./RightSidebar";
+import { SidebarSurface } from "./SidebarSurface";
 import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
 import { WorkspaceEditorPane } from "@app/editor/WorkspaceEditorPane";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
@@ -22,28 +24,6 @@ import { IDELayoutOverlays } from "./IDELayoutOverlays";
 import { WorkspacePanel } from "./WorkspacePanel";
 import type { AppShellRuntime, SettingsSection } from "../app/types";
 import type { TourModalHostHandle } from "../app/TourModalHost";
-
-function SidebarSurface(props: React.ComponentProps<typeof Sidebar>) {
-  const Component = useSlotComponent("sidebar", Sidebar);
-  return (
-    <Resizable
-      edge="right"
-      min={190}
-      max={420}
-      maxViewportFraction={0.26}
-      defaultWidth={240}
-      storageKey="app.sidebar.panelWidth"
-      collapsible
-      snapThreshold={115}
-      onCollapse={props.onToggleCollapse}
-      className="app__sidebar-shell"
-      handleClassName="app__sidebar-handle"
-      handleLabel="Drag to resize sidebar"
-    >
-      <Component {...props} />
-    </Resizable>
-  );
-}
 
 export const IDELayout = memo(function IDELayout({
   runtime,
@@ -99,13 +79,11 @@ export const IDELayout = memo(function IDELayout({
       setRightSidebarOpen((open) => {
         const next = !open;
         if (next) {
-          setReviewPanel({ open: false, focusPath: null });
-          setActiveEditorTab(null);
           window.dispatchEvent(new CustomEvent("app:close-tool-panel"));
         }
         return next;
       }),
-    [setActiveEditorTab],
+    [],
   );
 
   const toggleTerminalWithTrust = useCallback(() => {
@@ -140,12 +118,63 @@ export const IDELayout = memo(function IDELayout({
       });
   }, [terminalOpen, selectedWorkspaceCwd, setTrustRequest]);
 
+  useCommandHandler("workbench.action.terminal.toggleTerminal", toggleTerminalWithTrust);
+
+  useCommandHandler("workbench.action.closeAllEditors", () => {
+    const store = useWorkspaceTabsStore.getState();
+    if (store.tabs.length === 0) return false;
+    if (store.hasDirtyTabs()) {
+      const dirtyCount = store.tabs.filter(
+        (t) => t.kind === "file" && t.content !== t.savedContent,
+      ).length;
+      void useGlobalConfirmStore
+        .getState()
+        .show({
+          title: "Close all editors with unsaved changes?",
+          description: `${dirtyCount} open file${dirtyCount === 1 ? " has" : "s have"} unsaved changes that will be discarded if you close all editors.`,
+          tone: "warning",
+          confirmLabel: "Close All",
+          cancelLabel: "Cancel",
+        })
+        .then((confirmed) => {
+          if (!confirmed) return;
+          const closed = store.closeAllTabs();
+          if (closed > 0) showToast(`Closed ${closed} editor${closed === 1 ? "" : "s"}`);
+        });
+    } else {
+      const closed = store.closeAllTabs();
+      if (closed > 0) showToast(`Closed ${closed} editor${closed === 1 ? "" : "s"}`);
+    }
+    return true;
+  });
+
+  useCommandHandler("workbench.action.closeUnmodifiedEditors", () => {
+    const { closed, keptDirty } = useWorkspaceTabsStore.getState().closeSavedTabs();
+    if (closed === 0) {
+      showToast(
+        keptDirty > 0
+          ? `No saved editors to close (${keptDirty} unsaved kept open)`
+          : "No saved editors to close",
+      );
+    } else {
+      showToast(
+        keptDirty > 0
+          ? `Closed ${closed} saved editor${closed === 1 ? "" : "s"} (${keptDirty} unsaved kept open)`
+          : `Closed ${closed} saved editor${closed === 1 ? "" : "s"}`,
+      );
+    }
+    return true;
+  });
+
+  const terminalShortcut = useKeybindingLabel("workbench.action.terminal.toggleTerminal");
+
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === "`") {
-        event.preventDefault();
-        toggleTerminalWithTrust();
-      }
+    const onOpenSettingsEvent = (event: Event) => {
+      const section = (event as CustomEvent<{ section?: SettingsSection }>).detail?.section;
+      openSettings(section ?? "general");
+    };
+    const onEditorGroupLocked = () => {
+      showToast("Editor group is locked. Unlock it from the ••• menu to open new files.");
     };
     const onOpenCustomCmd = (event: Event) => {
       const initialName =
@@ -153,14 +182,14 @@ export const IDELayout = memo(function IDELayout({
       setCustomCmdModal({ open: true, initialName });
     };
     const onOpenFile = (event: Event) => {
-      const detail = (event as CustomEvent<{ path?: string; line?: number; endLine?: number }>).detail;
+      const detail = (event as CustomEvent<{ path?: string; cwd?: string; line?: number; endLine?: number }>).detail;
       const filePath = detail?.path;
+      const targetCwd = detail?.cwd?.trim() ? detail.cwd : (selectedWorkspaceCwd ?? undefined);
       const line = detail?.line;
       const endLine = detail?.endLine;
       if (filePath) {
         setReviewPanel({ open: false, focusPath: null });
-        setRightSidebarOpen(false);
-        void openEditorFile(filePath, selectedWorkspaceCwd ?? undefined, line, endLine);
+        void openEditorFile(filePath, targetCwd, line, endLine);
       }
     };
     const onOpenDiff = (event: Event) => {
@@ -169,7 +198,6 @@ export const IDELayout = memo(function IDELayout({
       if (!detail?.path) return;
       event.preventDefault();
       setActiveEditorTab(null);
-      setRightSidebarOpen(false);
       setReviewPanel({
         open: true,
         focusPath: detail.path,
@@ -179,7 +207,6 @@ export const IDELayout = memo(function IDELayout({
     const onOpenReviewPanel = (event: Event) => {
       const detail = (event as CustomEvent<{ path?: string; sessionId?: string; toggle?: boolean }>).detail;
       setActiveEditorTab(null);
-      setRightSidebarOpen(false);
       setReviewPanel((prev) => {
         if (detail?.toggle && prev.open && !detail.path) {
           return { open: false, focusPath: null };
@@ -216,43 +243,38 @@ export const IDELayout = memo(function IDELayout({
     const onToggleTerminalEvent = () => {
       toggleTerminalWithTrust();
     };
-    const onOpenRightTool = () => {
-      setActiveEditorTab(null);
-      setReviewPanel({ open: false, focusPath: null });
-    };
     const onOpenToolPanel = () => {
       setRightSidebarOpen(false);
       setActiveEditorTab(null);
       setReviewPanel({ open: false, focusPath: null });
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("app:open-settings", onOpenSettingsEvent);
+    window.addEventListener("app:editor-group-locked", onEditorGroupLocked);
     window.addEventListener("app:toggle-terminal", onToggleTerminalEvent);
     window.addEventListener("app:open-custom-command-modal", onOpenCustomCmd);
     window.addEventListener("app:open-file", onOpenFile);
     window.addEventListener("app:open-diff", onOpenDiff);
     window.addEventListener("app:open-review-panel", onOpenReviewPanel);
-    window.addEventListener("app:open-right-tool", onOpenRightTool);
     window.addEventListener("app:open-tool-panel", onOpenToolPanel);
     window.addEventListener("app:editor-telemetry", onEditorTelemetry);
     window.addEventListener("app:file-changes-resolved", onFileChangesResolved);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("app:open-settings", onOpenSettingsEvent);
+      window.removeEventListener("app:editor-group-locked", onEditorGroupLocked);
       window.removeEventListener("app:toggle-terminal", onToggleTerminalEvent);
       window.removeEventListener("app:open-custom-command-modal", onOpenCustomCmd);
       window.removeEventListener("app:open-file", onOpenFile);
       window.removeEventListener("app:open-diff", onOpenDiff);
       window.removeEventListener("app:open-review-panel", onOpenReviewPanel);
-      window.removeEventListener("app:open-right-tool", onOpenRightTool);
       window.removeEventListener("app:open-tool-panel", onOpenToolPanel);
       window.removeEventListener("app:editor-telemetry", onEditorTelemetry);
       window.removeEventListener("app:file-changes-resolved", onFileChangesResolved);
     };
-  }, [currentSessionId, openEditorFile, refreshOpenFiles, selectedWorkspaceCwd, setActiveEditorTab, toggleTerminalWithTrust]);
+  }, [currentSessionId, openEditorFile, openSettings, refreshOpenFiles, selectedWorkspaceCwd, setActiveEditorTab, showToast, toggleTerminalWithTrust]);
 
   useEffect(() => {
     if (!activeEditorTabId) return;
     setReviewPanel({ open: false, focusPath: null });
-    setRightSidebarOpen(false);
   }, [activeEditorTabId]);
 
   useEffect(() => {
@@ -343,7 +365,7 @@ export const IDELayout = memo(function IDELayout({
                 type="button"
                 className="sidebar__icon-btn"
                 aria-label={terminalOpen ? "Hide terminal" : "Show terminal"}
-                title="Toggle Terminal (Ctrl+`)"
+                title={terminalShortcut ? `Toggle Terminal (${terminalShortcut})` : "Toggle Terminal"}
                 onClick={toggleTerminalWithTrust}
               >
                 <span
@@ -413,9 +435,9 @@ export const IDELayout = memo(function IDELayout({
             {activeEditorTab && placeholderView !== "Settings" && (
               <Resizable
                 edge="left"
-                min={360}
+                min={300}
                 max={920}
-                maxViewportFraction={0.5}
+                maxViewportFraction={rightSidebarOpen ? 0.36 : 0.5}
                 defaultWidth={540}
                 storageKey="app.workspaceEditor.width"
                 className="workspace-editor-shell"
@@ -444,6 +466,7 @@ export const IDELayout = memo(function IDELayout({
             <RightSidebar
               visible={true}
               open={rightSidebarOpen}
+              editorOpen={Boolean(activeEditorTab || reviewPanel.open) && placeholderView !== "Settings"}
               showHomePane={showHomeRightSidebar || placeholderView === "Settings"}
               onToggle={toggleRightSidebar}
               cwd={selectedWorkspaceCwd ?? undefined}

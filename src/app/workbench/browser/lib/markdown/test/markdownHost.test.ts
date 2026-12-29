@@ -38,9 +38,9 @@ describe("markdownHost #Lstart-end file navigation", () => {
       expect(handled).toBe(false);
       expect(preventDefault).toHaveBeenCalledTimes(1);
       expect(received).toEqual([
-        { path: "src/a.ts", line: 415, endLine: 490 },
-        { path: "src/b.ts", line: 10, endLine: 25 },
-        { path: "src/c.ts", line: 415, endLine: 490 },
+        { path: "src/a.ts", cwd: "/repo", line: 415, endLine: 490 },
+        { path: "src/b.ts", cwd: "/repo", line: 10, endLine: 25 },
+        { path: "src/c.ts", cwd: "/repo", line: 415, endLine: 490 },
       ]);
     } finally {
       window.removeEventListener("app:open-file", listener);
@@ -78,9 +78,9 @@ describe("markdownHost #Lstart-end file navigation", () => {
       });
 
       expect(received).toEqual([
-        { path: "/repo/docs/architecture.md" },
-        { path: "/repo/FEATURE_ROADMAP.md" },
-        { path: "src/app/editor/WorkspaceEditorPane.tsx", line: 10, endLine: 20 },
+        { path: "/repo/docs/architecture.md", cwd: "/repo" },
+        { path: "/repo/FEATURE_ROADMAP.md", cwd: "/repo" },
+        { path: "src/app/editor/WorkspaceEditorPane.tsx", cwd: "/repo", line: 10, endLine: 20 },
       ]);
     } finally {
       window.removeEventListener("app:open-file", listener);

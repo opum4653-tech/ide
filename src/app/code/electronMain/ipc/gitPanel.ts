@@ -4,13 +4,15 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { execFile } from "node:child_process";
-import { readFile, stat, unlink } from "node:fs/promises";
+import { readFile, realpath, stat, unlink } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
+import { LRUCache } from "lru-cache";
 
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString, optionalFiniteInteger, optionalString } from "./validation";
 import { gitRemoteWebUrl } from "./gitRemoteUrl";
+import { getNativeIndexer } from "../../../platform/agent/node/context/nativeIndexer";
 
 const execFileAsync = promisify(execFile);
 
@@ -142,32 +144,67 @@ export function createGitService(options: {
   getTrustedRoot: () => string | null;
 }) {
   const deps = options.deps ?? defaultDeps();
+  const useNativeStatusFastPath = !options.deps;
+  const repoRootCache = new LRUCache<string, { root: string | null }>({
+    max: 64,
+    ttl: 10_000,
+  });
 
   async function run(cwd: string, args: string[]): Promise<string> {
     const { stdout } = await deps.run(cwd, args);
     return stdout;
   }
 
+  function normPath(p: string): string {
+    const resolved = resolve(p);
+    return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  }
+
   async function assertTrusted(cwd: string): Promise<void> {
     assertCwd(cwd);
     const root = options.getTrustedRoot();
-    const contained = root
-      ? (() => {
-          const rel = relative(root, cwd);
-          return !rel.startsWith("..") && !isAbsolute(rel);
-        })()
-      : false;
+    let contained = false;
+    if (root) {
+      const realRoot = await realpath(root).catch(() => resolve(root));
+      const realCwd = await realpath(cwd).catch(() => resolve(cwd));
+      const rel = relative(normPath(realRoot), normPath(realCwd));
+      contained = !rel.startsWith("..") && !isAbsolute(rel);
+    }
     if (!contained && !(await options.isTrustedCwd(cwd))) {
       throw new Error(`git: cwd is not a trusted workspace (grant folder trust first): ${cwd}`);
     }
   }
 
   async function readStatus(cwd: string): Promise<GitStatusResult> {
+    const cacheKey = normPath(cwd);
+    if (repoRootCache.get(cacheKey)?.root === null) {
+      return { isRepo: false, branch: "", entries: [] };
+    }
+    if (useNativeStatusFastPath) {
+      const native = getNativeIndexer();
+      if (native) {
+        try {
+          const summary = await native.gitStatusSummary(cwd);
+          if (!summary.dirty && summary.totalChanged === 0) {
+            return { isRepo: true, branch: summary.branch, entries: [] };
+          }
+        } catch (nativeErr) {
+          if (/could not find a git repository|not a git repository/i.test(String(nativeErr))) {
+            repoRootCache.set(cacheKey, { root: null });
+            return { isRepo: false, branch: "", entries: [] };
+          }
+          // Fall back to git CLI for edge cases (submodules, worktrees, older gix formats).
+        }
+      }
+    }
     try {
       const stdout = await run(cwd, ["status", "--porcelain=v1", "-b"]);
       return parseStatusPorcelain(stdout);
     } catch (error) {
-      if (isNotFoundRepoError(error)) return { isRepo: false, branch: "", entries: [] };
+      if (isNotFoundRepoError(error)) {
+        repoRootCache.set(cacheKey, { root: null });
+        return { isRepo: false, branch: "", entries: [] };
+      }
       throw error;
     }
   }
@@ -178,9 +215,25 @@ export function createGitService(options: {
   }
 
   async function repoRoot(cwd: string): Promise<string> {
-    const stdout = await run(cwd, ["rev-parse", "--show-toplevel"]);
-    const root = stdout.trim();
-    return root || cwd;
+    const cacheKey = normPath(cwd);
+    const cachedEntry = repoRootCache.get(cacheKey);
+    if (cachedEntry !== undefined) {
+      if (cachedEntry.root === null) {
+        throw new Error("not a git repository");
+      }
+      return cachedEntry.root;
+    }
+    try {
+      const stdout = await run(cwd, ["rev-parse", "--show-toplevel"]);
+      const root = stdout.trim() || cwd;
+      repoRootCache.set(cacheKey, { root });
+      return root;
+    } catch (error) {
+      if (isNotFoundRepoError(error)) {
+        repoRootCache.set(cacheKey, { root: null });
+      }
+      throw error;
+    }
   }
 
   async function untrackedDiff(cwd: string, rawPath: string): Promise<string> {
@@ -382,7 +435,18 @@ export function createGitService(options: {
 
   async function removeWorktree(cwd: string, worktreePath: string): Promise<void> {
     await assertTrusted(cwd);
-    await run(cwd, ["worktree", "remove", "--force", worktreePath]);
+    const trimmed = worktreePath.trim();
+    if (!trimmed || trimmed.startsWith("-")) {
+      throw new Error("git: invalid worktree path");
+    }
+    const root = await repoRoot(cwd);
+    const worktreesRoot = await realpath(join(root, ".app-worktrees")).catch(() => resolve(root, ".app-worktrees"));
+    const target = await realpath(resolve(root, trimmed)).catch(() => resolve(root, trimmed));
+    const rel = relative(normPath(worktreesRoot), normPath(target));
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+      throw new Error("git: worktree removal is restricted to managed .app-worktrees entries");
+    }
+    await run(cwd, ["worktree", "remove", "--force", "--", target]);
   }
 
   async function generateCommitMessage(cwd: string): Promise<{ message: string }> {
@@ -543,6 +607,7 @@ export function registerGitPanelIpc(options: {
     const cwd = typeof input.cwd === "string" && input.cwd.trim() ? input.cwd.trim() : options.getTrustedRoot();
     if (!cwd) return { hasRemote: false, remoteUrl: null, webUrl: null };
     try {
+      await git.assertTrusted(cwd);
       const { stdout } = await defaultDeps().run(cwd, ["remote", "get-url", "origin"]);
       const remoteUrl = stdout.trim();
       if (!remoteUrl) return { hasRemote: false, remoteUrl: null, webUrl: null };

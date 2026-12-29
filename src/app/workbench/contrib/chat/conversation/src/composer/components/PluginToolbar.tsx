@@ -46,7 +46,7 @@ export interface PluginToolbarProps {
    
   updateText: (next: string | ((prev: string) => string)) => void;
    
-  textareaRef: { current: HTMLTextAreaElement | null };
+  textareaRef: { current: HTMLElement | null };
    
   onPlaceholder?: (label: string) => void;
 }

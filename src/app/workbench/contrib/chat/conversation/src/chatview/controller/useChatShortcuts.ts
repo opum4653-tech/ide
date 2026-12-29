@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback } from "react";
-import { useShortcut } from "@app/shell";
+import { useCommandHandler } from "@app/keybinding";
 import type { ChatMessage } from "@app/state/sessionStore";
 import { EXPERT_PERSONA_BEGIN, EXPERT_PERSONA_END } from "../../controller/personaMarkers";
 
@@ -61,34 +61,44 @@ export function useChatShortcuts(options: UseChatShortcutsOptions): void {
 
   const whenSession = useCallback(() => Boolean(sessionId), [sessionId]);
 
-  useShortcut(
-    { mod: true, key: "r", when: () => enabled && whenSession() && !streaming },
+  useCommandHandler(
+    "workbench.action.chat.retryLast",
     () => {
       const text = lastUserText(messages);
-      if (text) onSend(text);
+      if (!text) return false;
+      onSend(text);
+      return true;
     },
+    () => enabled && whenSession() && !streaming,
   );
 
-  useShortcut(
-    { mod: true, key: "e", when: () => enabled && whenSession() && !streaming },
+  useCommandHandler(
+    "workbench.action.chat.prefillLast",
     () => {
       const text = lastUserText(messages);
-      if (text) onPrefillComposer(text);
+      if (!text) return false;
+      onPrefillComposer(text);
+      return true;
     },
+    () => enabled && whenSession() && !streaming,
   );
 
-  useShortcut(
-    { mod: true, key: "p", when: () => enabled && streaming },
+  useCommandHandler(
+    "workbench.action.chat.pauseGeneration",
     () => {
       onPause();
+      return true;
     },
+    () => enabled && streaming,
   );
 
-  useShortcut(
-    { mod: true, key: "l", when: () => Boolean(onClearComposer) && enabled && whenSession() },
+  useCommandHandler(
+    "workbench.action.chat.clearComposer",
     () => {
       onClearComposer?.();
+      return true;
     },
+    () => Boolean(onClearComposer) && enabled && whenSession(),
   );
 
 }

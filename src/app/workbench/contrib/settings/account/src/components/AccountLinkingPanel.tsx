@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link2, RefreshCw, Unlink, ShieldCheck } from "lucide-react";
+import { Link2, Unlink, ShieldCheck } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
 import {
   casdoorListAccountLinking,
   casdoorUnlinkAccount,
@@ -130,14 +130,12 @@ export function AccountLinkingPanel() {
           <h3 className="account-section__title">
             <ShieldCheck size={16} /> {localize("account.linking.methodsHeading", "Sign-in Methods")}
           </h3>
-          <button className="settings-btn" onClick={reload} disabled={loading}>
-            <RefreshCw size={14} /> {localize("account.common.refresh", "Refresh")}
-          </button>
+          <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+            {" "}{localize("account.common.refresh", "Refresh")}
+          </RefreshButton>
         </div>
         {loading && sorted.length === 0 ? (
-          <div className="settings-hint" role="status" aria-busy="true">
-            <Skeleton count={3} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="entry-list" count={3} />
         ) : sorted.length === 0 ? (
           <p className="settings-hint">{localize("account.linking.empty", "No sign-in methods linked yet. Add a method via the Casdoor admin console or sign-in portal.")}</p>
         ) : (

@@ -26,7 +26,7 @@ function getMeasureContext(): CanvasRenderingContext2D | null {
   return measureCanvasCtx;
 }
 
-export function measureComposerTextWidthPx(text: string, textarea: HTMLTextAreaElement | null): number {
+export function measureComposerTextWidthPx(text: string, textarea: HTMLElement | null): number {
   if (!text) return 0;
   const longestLine = text.split(/\r?\n/).reduce((longest, line) => (line.length > longest.length ? line : longest), "");
   if (!longestLine) return 0;
@@ -91,7 +91,7 @@ export interface AdaptiveComposerParams {
   attachmentCount: number;
   imageCount: number;
   hasSceneTag: boolean;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  textareaRef: RefObject<HTMLElement | null>;
   containerRef: RefObject<HTMLElement | null>;
 }
 

@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo, useState } from "react";
-import { Gauge, RefreshCw, Search, Trash2 } from "lucide-react";
-import { Switch } from "@app/primitives";
+import { Gauge, Search, Trash2 } from "lucide-react";
+import { RefreshButton, Switch } from "@app/primitives";
 import {
   providersBenchmark,
   providersToggleModel,
@@ -33,7 +33,6 @@ export function ModelsCatalogCard({
 }: ModelsCatalogCardProps) {
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [benchByKey, setBenchByKey] = useState<Record<string, ProviderBenchmarkResult>>({});
   const [benchingKey, setBenchingKey] = useState<string | null>(null);
@@ -102,16 +101,6 @@ export function ModelsCatalogCard({
     }
   };
 
-  const handleRefreshCatalog = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   return (
     <>
       <h3 className="settings-group-heading">Model Picker Catalog</h3>
@@ -128,16 +117,13 @@ export function ModelsCatalogCard({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <button
-            type="button"
+          <RefreshButton
             className="settings-icon-btn"
             aria-label="Refresh model catalog"
             title="Refresh model catalog"
-            disabled={refreshing}
-            onClick={() => void handleRefreshCatalog()}
-          >
-            <RefreshCw size={13} className={refreshing ? "spin" : undefined} />
-          </button>
+            iconSize={13}
+            onRefresh={onRefresh}
+          />
         </div>
 
         {displayedModels.length === 0 ? (

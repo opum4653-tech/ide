@@ -47,6 +47,7 @@ import { registerStorageIpc } from "./storage";
 import { registerTerminalPanelIpc } from "./terminalPanel";
 import { registerWorktreesIpc } from "./worktrees";
 import { bindChannelRouterWindow } from "./channelRouter";
+import { bindWrapWindowGetter, wrapIpcHandler } from "./wrap";
 
 export { agentHostReady, bindAgentHost, bindRendererEventEmitterFn, ensureAgentHostLoaded };
 export { dispatchHarnessRpc, dispatchTypedRpc } from "./typedRpc";
@@ -88,10 +89,11 @@ const STALE_HANDLERS: readonly string[] = [
 
 export async function registerIpc(getWindow: () => BrowserWindow | null): Promise<void> {
 	bindChannelRouterWindow(getWindow);
+	bindWrapWindowGetter(getWindow);
 	for (const channel of STALE_HANDLERS) ipcMain.removeHandler(channel);
 	registerRpcAndEventBridge(getWindow);
 
-	ipcMain.handle("collaboration:snapshot", async () => {
+	wrapIpcHandler("collaboration:snapshot", async () => {
 		const { collaborationRuntime } = await import("../collaboration/collaborationRuntime");
 		const resources = slotManager.hasBuiltinActive()
 			? await (async () => {

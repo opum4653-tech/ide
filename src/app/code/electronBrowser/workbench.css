@@ -9,6 +9,19 @@
   box-sizing: border-box;
 }
 
+:root,
+html[data-theme="dark"] {
+  --wb-splash-bg: #0D0E10;
+  --wb-splash-fg: #E6EDF3;
+  --wb-splash-track: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="light"] {
+  --wb-splash-bg: #E1E5EA;
+  --wb-splash-fg: #1F2328;
+  --wb-splash-track: rgba(0, 0, 0, 0.12);
+}
+
 html,
 body,
 #root {
@@ -50,7 +63,10 @@ html[data-transparent-overlay="true"] #app-splash {
 
 #app-splash {
   position: fixed;
-  inset: 0;
+  top: var(--ob-titlebar-height, 32px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 99999;
   display: flex;
   flex-direction: column;
@@ -60,7 +76,8 @@ html[data-transparent-overlay="true"] #app-splash {
   padding: 24px;
   overflow: hidden;
   background-color: var(--wb-bg-primary, var(--wb-splash-bg));
-  transition: opacity 280ms ease;
+  transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: opacity;
 }
 
 html[data-theme="light"] #app-splash {
@@ -80,6 +97,29 @@ html[data-theme="light"] #app-splash {
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
+  animation: app-splash-logo-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes app-splash-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-splash {
+    transition: none;
+  }
+  #app-splash-logo,
+  #app-splash-bar,
+  .startup-loading__bar {
+    animation: none;
+  }
 }
 
 #app-splash-track {

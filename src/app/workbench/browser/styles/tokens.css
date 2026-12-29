@@ -707,16 +707,14 @@ body.dark,
 [data-theme="dark"] .email-folders,
 [data-theme="dark"] .email-bulk-toolbar,
 [data-theme="dark"] .email-ai-actions,
-[data-theme="dark"] .settings-modal input[type="text"],
-[data-theme="dark"] .settings-modal input[type="search"],
+[data-theme="dark"] .settings-modal input[type="text"]:not(.settings-search__input):not(.settings-catalog-search__input),
 [data-theme="dark"] .settings-modal input[type="number"],
 [data-theme="dark"] .settings-modal input[type="url"],
 [data-theme="dark"] .settings-modal textarea,
 [data-theme="dark"] .settings-modal select,
 [data-theme="dark"] .onboarding-wizard input,
 [data-theme="dark"] .onboarding-wizard textarea,
-[data-theme="dark"] .onboarding-wizard select,
-[data-theme="dark"] .audit-trail input[type="search"] {
+[data-theme="dark"] .onboarding-wizard select {
   background-color: var(--wb-bg-primary) !important;
   color: var(--wb-color-text-primary) !important;
   border-color: var(--wb-border-default) !important;
@@ -819,15 +817,16 @@ body.dark,
 :root {
 
   --wb-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --wb-ease-enter-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --wb-ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
   --wb-ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
   --wb-ease-spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --wb-duration-instant: 80ms;
-  --wb-duration-fast: var(--wb-motion-duration-fast);
-  --wb-duration-base: var(--wb-motion-duration-base);
+  --wb-duration-fast: var(--wb-motion-duration-sm, 150ms);
+  --wb-duration-base: var(--wb-motion-duration-md, 200ms);
   --wb-duration-medium: 280ms;
-  --wb-duration-slow: var(--wb-motion-duration-slow);
+  --wb-duration-slow: var(--wb-motion-duration-lg, 300ms);
   --wb-duration-slower: 540ms;
 
   --wb-transition-fade: opacity var(--wb-duration-base) var(--wb-ease-out-expo);

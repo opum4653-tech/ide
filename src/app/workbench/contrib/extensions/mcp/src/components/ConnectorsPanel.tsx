@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Server, ShieldCheck, Trash2 } from "lucide-react";
-import { Button, Skeleton } from "@app/primitives";
+import { Server, ShieldCheck, Trash2 } from "lucide-react";
+import { Button, RefreshButton, SkeletonCardGrid } from "@app/primitives";
 import { confirm } from "@app/platform/electronApi";
 import {
   mcpAuthTrigger,
@@ -108,20 +108,20 @@ export function ConnectorsPanel({
     <div className={styles.sectionBlock} data-testid="customize-connectors-panel">
       <div className={styles.sectionToolbar}>
         <span className={styles.sectionHeadingLabel}>Connected</span>
-        <Button
-          type="button"
+        <RefreshButton
           variant="ghost"
           size="sm"
-          leadingIcon={<RefreshCw size={13} />}
-          onClick={() => void loadMcp()}
+          iconSize={13}
+          onRefresh={loadMcp}
+          loading={loading}
           disabled={loading}
         >
           Refresh
-        </Button>
+        </RefreshButton>
       </div>
 
       {loading ? (
-        <Skeleton count={3} height={56} />
+        <SkeletonCardGrid variant="feature" columns={2} count={4} label="Loading connectors" />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Server size={28} strokeWidth={1.5} className={styles.emptyIcon} aria-hidden="true" />

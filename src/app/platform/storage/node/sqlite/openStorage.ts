@@ -15,6 +15,12 @@ export interface OpenStorageOptions {
   foreignKeys?: boolean;
   journalMode?: JournalMode;
   appVersion?: string;
+  /**
+   * Run a full-database `PRAGMA quick_check(1)` during open.
+   * Disabled by default (matching VS Code's SQLite storage service) because
+   * linear B-tree scans synchronously block the Node/Electron thread on large DBs.
+   */
+  verifyIntegrityOnOpen?: boolean;
 
   onCorruptIsolated?: (quarantined: { db: string | null; sidecars: string[] }) => void;
 }
@@ -58,28 +64,37 @@ function quarantineCorruptDatabase(filePath: string): { db: string | null; sidec
   return { db: moved[0] ?? null, sidecars: moved.slice(1) };
 }
 
+function isCorruptionError(error: unknown): boolean {
+  const rec = error as { code?: unknown; errstr?: unknown } | null;
+  const text = `${String(rec?.code ?? "")} ${String(rec?.errstr ?? "")} ${error instanceof Error ? error.message : String(error)}`;
+  return /SQLITE_CORRUPT|SQLITE_NOTADB|file is not a database|database disk image is malformed|SQLite integrity check failed/i.test(text);
+}
+
 const MAX_ATTEMPTS = 2;
 
 export async function openStorage(options: OpenStorageOptions): Promise<OpenStorageResult> {
   if (options.filePath !== ":memory:") await mkdir(dirname(options.filePath), { recursive: true });
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const driver = new SqliteDriver(options);
+    let driver: SqliteDriver | undefined;
     try {
+      driver = new SqliteDriver(options);
       const migration = await new MigrationRunner({
         steps: DEFAULT_MIGRATIONS,
         appVersion: options.appVersion ?? "app-storage",
       }).run(driver);
-      const quick = await driver.quickCheck();
-      if (!quick.ok) {
-        const integrity = await driver.integrityCheck();
-        if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+      if (options.verifyIntegrityOnOpen) {
+        const quick = await driver.quickCheck();
+        if (!quick.ok) {
+          const integrity = await driver.integrityCheck();
+          if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+        }
       }
       return { driver, migration };
     } catch (error) {
-      driver.close();
+      driver?.close();
 
-      if (error instanceof DowngradeBlockedError) throw error;
+      if (error instanceof DowngradeBlockedError || !isCorruptionError(error)) throw error;
       lastError = error;
        
       if (attempt < MAX_ATTEMPTS) {
@@ -96,21 +111,24 @@ export function openStorageSync(options: OpenStorageOptions): OpenStorageSyncRes
   if (options.filePath !== ":memory:") mkdirSync(dirname(options.filePath), { recursive: true });
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const driver = new SqliteDriver(options);
+    let driver: SqliteDriver | undefined;
     try {
+      driver = new SqliteDriver(options);
       const migration = new MigrationRunner({
         steps: DEFAULT_MIGRATIONS,
         appVersion: options.appVersion ?? "app-storage",
       }).runSync(driver);
-      const quick = driver.quickCheckSync();
-      if (!quick.ok) {
-        const integrity = driver.integrityCheckSync();
-        if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+      if (options.verifyIntegrityOnOpen) {
+        const quick = driver.quickCheckSync();
+        if (!quick.ok) {
+          const integrity = driver.integrityCheckSync();
+          if (!integrity.ok) throw new Error(`SQLite integrity check failed: ${integrity.detail ?? integrity.foreignKeys ?? "unknown"}`);
+        }
       }
       return { driver, migration };
     } catch (error) {
-      driver.close();
-      if (error instanceof DowngradeBlockedError) throw error;
+      driver?.close();
+      if (error instanceof DowngradeBlockedError || !isCorruptionError(error)) throw error;
       lastError = error;
       if (attempt < MAX_ATTEMPTS) {
         const quarantined = quarantineCorruptDatabase(options.filePath);

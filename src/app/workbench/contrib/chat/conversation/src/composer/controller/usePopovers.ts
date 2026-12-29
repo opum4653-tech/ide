@@ -9,8 +9,7 @@ import { useAgentRuntimeConfig, type AppWorkspaceHit } from "@app/contract/ninso
 type WorkspaceHit = AppWorkspaceHit;
 
 export interface UsePopoversArgs {
-   
-  ref: { current: HTMLTextAreaElement | null };
+  ref: { current: HTMLElement | null };
    
   text: string;
   cursorPos: number;
@@ -125,9 +124,11 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
       setCursorPos(newCursor);
       if (!isPrefixDrill) setMention(null);
       requestAnimationFrame(() => {
-        if (ref.current) {
-          ref.current.focus();
-          ref.current.selectionStart = ref.current.selectionEnd = newCursor;
+        const el = ref.current;
+        if (!el) return;
+        el.focus();
+        if (el instanceof HTMLTextAreaElement) {
+          el.selectionStart = el.selectionEnd = newCursor;
         }
       });
     },
@@ -146,7 +147,9 @@ export function usePopovers(args: UsePopoversArgs): UsePopoversResult {
       const el = ref.current;
       if (!el) return;
       el.focus();
-      el.selectionStart = el.selectionEnd = newPos;
+      if (el instanceof HTMLTextAreaElement) {
+        el.selectionStart = el.selectionEnd = newPos;
+      }
     });
   };
 

@@ -82,6 +82,13 @@ does not replace it.
 Global CSS tokens live in `src/app/workbench/browser/styles/`
 (`globals.css`, `modals.css`, `dropdown.css`, `scrollbars.css`).
 
+All async/loading UI states MUST use the 4-pillar skeleton system
+(**Skeleton Loading UI**, **Content Placeholder**, **Shimmer Effect**,
+**Skeleton Card**) from `@app/primitives`
+(`src/app/workbench/contrib/ui/primitives/src/components/Skeleton.tsx` &
+`SkeletonCard.tsx`), styled via `--wb-skeleton-*` Light/Dark tokens in
+`globals.css` with borderless structure matched to real cards.
+
 The workspace uses pnpm. Common validation entry points include
 `pnpm typecheck`, `pnpm test`, `pnpm build`, and
 `node scripts/verifyUiBoundaries.ts`. For a package-level check, use its own

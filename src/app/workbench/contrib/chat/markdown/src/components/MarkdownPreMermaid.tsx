@@ -6,7 +6,7 @@
 import { memo, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { localize } from "@app/nls";
 import { CodeBlockActions } from "./CodeBlockActions";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import type { MarkdownConfig } from "../controller/types";
 
 type Props = {
@@ -154,8 +154,8 @@ export const MarkdownPreMermaid = memo(function MarkdownPreMermaid({
             {error ? <div className="md-mermaid-error">{localize("markdown.mermaid.renderFailed", "Mermaid render failed")}: {error}</div> : null}
           </pre>
         ) : !complete || rendering ? (
-          <div className="md-mermaid-loading" role="status" aria-busy="true">
-            <Skeleton count={4} height={32} />
+          <div className="md-mermaid-loading" role="status" aria-busy="true" aria-label={localize("markdown.mermaid.generating", "Generating…")}>
+            <SkeletonShapeBlock shape="chart" />
           </div>
         ) : svg ? (
           <div

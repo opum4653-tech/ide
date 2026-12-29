@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Database, FileText, Folder, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Database, FileText, Folder, Pencil, Plus, Trash2 } from "lucide-react";
 import { localize } from "@app/nls";
 import {
   casdoorListResources,
@@ -15,7 +15,7 @@ import {
 import type { CasdoorResourceCreateInput, CasdoorResourceRecord, CasdoorResourceType } from "@app/authCasdoor";
 import { CASDOOR_RESOURCE_TYPES } from "@app/authCasdoor/renderer";
 import { confirm } from "@app/platform/electronApi";
-import { Select, Skeleton } from "@app/primitives";
+import { RefreshButton, Select, SkeletonShapeBlock } from "@app/primitives";
 
 function SectionShell({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
@@ -183,14 +183,14 @@ export function ResourceCatalogPanel() {
           <h3 className="account-section__title">
             <Folder size={16} /> {localize("resourceCatalog.filterByType", "Filter by Type")}
           </h3>
-          <button className="settings-btn" onClick={() => reload()} disabled={loading}>
-            <RefreshCw size={14} /> {localize("common.refresh", "Refresh")}
-          </button>
+          <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={() => reload()} loading={loading} disabled={loading}>
+            {" "}{localize("common.refresh", "Refresh")}
+          </RefreshButton>
         </div>
         <p className="settings-hint">
           {CASDOOR_RESOURCE_TYPES.map((kind) => `${TYPE_LABEL[kind]}=${grouped.get(kind)?.length ?? 0}`).join(" · ")}
         </p>
-        <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+        <div className="account-filter-tabs">
           {CASDOOR_RESOURCE_TYPES.map((kind) => {
             const Icon = TYPE_ICON[kind];
             return (
@@ -208,15 +208,15 @@ export function ResourceCatalogPanel() {
           })}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="account-resource-form">
+          <div className="account-resource-form__row">
             <input
               type="text"
               placeholder={localize("resourceCatalog.namePlaceholder", "Resource name")}
               value={draft.name}
               onChange={(event) => setDraft((prev) => ({ ...prev, name: event.target.value }))}
               data-testid="resource-create-name"
-              style={{ flex: 1, minWidth: 200 }}
+              className="account-resource-form__name"
             />
             <input
               type="text"
@@ -224,7 +224,7 @@ export function ResourceCatalogPanel() {
               value={draft.metadata}
               onChange={(event) => setDraft((prev) => ({ ...prev, metadata: event.target.value }))}
               data-testid="resource-create-metadata"
-              style={{ flex: 2, minWidth: 300 }}
+              className="account-resource-form__meta"
             />
             <button
               className="settings-btn"
@@ -240,7 +240,7 @@ export function ResourceCatalogPanel() {
             value={draft.type}
             onValueChange={(val) => setDraft((prev) => ({ ...prev, type: val as CasdoorResourceType }))}
             data-testid="resource-create-type"
-            style={{ width: 160 }}
+            className="account-resource-form__type"
             align="left"
           >
             {CASDOOR_RESOURCE_TYPES.map((kind) => (
@@ -249,11 +249,11 @@ export function ResourceCatalogPanel() {
           </Select>
         </div>
 
-        <ul className="shortcuts-list" data-testid="resource-catalog-list" style={{ marginTop: 12 }}>
+        <ul className="shortcuts-list account-resource-list" data-testid="resource-catalog-list">
           {loading && resources.length === 0 ? (
             <li className="shortcuts-list__row" role="status" aria-busy="true">
               <div className="shortcuts-list__row-meta">
-                <Skeleton count={3} height={24} />
+                <SkeletonShapeBlock shape="list-item" count={3} />
               </div>
             </li>
           ) : resources.length === 0 ? (
@@ -288,7 +288,7 @@ export function ResourceCatalogPanel() {
                         onChange={(event) => setEditDraft((prev) => ({ ...prev, metadata: event.target.value }))}
                         data-testid={`resource-edit-metadata-${record.id}`}
                         rows={3}
-                        style={{ width: "100%", fontFamily: "monospace" }}
+                        className="account-form-field--mono"
                       />
                     ) : Object.keys(record.metadata).length > 0 ? (
                       <span className="shortcuts-list__key">metadata: {JSON.stringify(record.metadata)}</span>

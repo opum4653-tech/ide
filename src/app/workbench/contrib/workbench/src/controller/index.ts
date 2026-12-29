@@ -41,6 +41,8 @@ export { BrowserPreview } from "../components/browser/BrowserPreview";
 export { BuddyDirectory } from "../components/workspace/BuddyDirectory";
 export type { BuddyEntry } from "../components/workspace/BuddyDirectory";
 export { FilePreview } from "../components/preview/FilePreview";
+export { MediaImagePreview } from "../components/preview/MediaImagePreview";
+export type { MediaImagePreviewProps } from "../components/preview/MediaImagePreview";
 export { MonacoCodePreview } from "../components/preview/MonacoCodePreview";
 export type { MonacoCodePreviewProps } from "../components/preview/MonacoCodePreview";
 export { MonacoDiffView } from "../components/preview/MonacoDiffView";

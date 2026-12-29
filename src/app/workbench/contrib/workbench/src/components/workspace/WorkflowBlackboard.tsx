@@ -387,7 +387,6 @@ function WorkflowBlackboardCard({
                   top: position.y,
                   width: position.width,
                   height: position.height,
-                  borderColor: "var(--wb-border-default)",
                 }}
                 data-testid={`workflow-blackboard-node-${node.id}`}
                 onClick={() => handleSelectNode(node.id)}

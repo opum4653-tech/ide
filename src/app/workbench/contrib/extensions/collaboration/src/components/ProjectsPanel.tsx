@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
 import { AddIcon, SearchIcon, MoreDotsIcon } from "@app/primitives/icons";
-import { Select, Skeleton } from "@app/primitives";
+import { Select, Skeleton, SkeletonCardGrid } from "@app/primitives";
 import heroImg from "@/assets/landingHero.png";
 import { useProjectsStore, type ProjectMeta, type RefItem } from "@app/state/projectsStore";
 import {
@@ -118,8 +118,21 @@ export function ProjectsPanel({
 
   if (!scopeReady) {
     return (
-      <div className="project-grid-empty" role="status" aria-busy="true">
-        <Skeleton count={4} height={28} />
+      <div className="project-page" role="status" aria-busy="true" aria-label={localize("collaboration.projects.loading", "Loading projects")}>
+        <section className="project-hero" aria-hidden="true">
+          <div className="project-hero__text">
+            <Skeleton width={160} height={26} borderRadius={6} />
+            <Skeleton width={280} height={14} borderRadius={4} />
+            <Skeleton width={124} height={36} borderRadius={8} />
+          </div>
+        </section>
+        <section className="project-section">
+          <div className="project-section__head">
+            <Skeleton width={116} height={18} borderRadius={5} />
+            <Skeleton width={240} height={36} borderRadius={999} />
+          </div>
+          <SkeletonCardGrid variant="project" columns={2} count={4} label={localize("collaboration.projects.loading", "Loading projects")} />
+        </section>
       </div>
     );
   }

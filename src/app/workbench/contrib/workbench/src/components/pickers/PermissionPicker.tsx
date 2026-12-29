@@ -8,7 +8,9 @@
 import { permissionModeGet, permissionModeSet } from "@app/contract/ninsorAgentClient";
 import { useT } from "@/lib/platform/localization";
 import { DropdownMenu } from "@app/primitives";
-import { Bug, Check, ChevronDown, Infinity as InfinityIcon, ListTodo, MessageSquare, type LucideIcon } from "lucide-react";
+import { useCommandHandler } from "@app/keybinding";
+import { CommandMenuItem } from "@app/keybinding/react";
+import { Bug, Check, Infinity as InfinityIcon, ListTodo, MessageSquare, type LucideIcon } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -55,6 +57,7 @@ export function PermissionPicker({
   const [busy, setBusy] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [typeahead, setTypeahead] = useState("");
+  const [recordingCommandId, setRecordingCommandId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const typeaheadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -106,11 +109,13 @@ export function PermissionPicker({
     if (open) {
       setActiveIndex(defaultActive);
       setTypeahead("");
+    } else {
+      setRecordingCommandId(null);
     }
   }, [open, defaultActive]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || recordingCommandId !== null) return;
     const frame = window.requestAnimationFrame(() => {
       menuRef.current?.focus({ preventScroll: true });
     });
@@ -152,6 +157,7 @@ export function PermissionPicker({
       try {
         await permissionModeSet(nextMode);
         setMode(nextMode);
+        useLiveStatusStore.getState().setPermissionMode(nextMode);
         setOpen(false);
         triggerRef.current?.focus();
       } catch (error) {
@@ -162,6 +168,19 @@ export function PermissionPicker({
     },
     [busy, failedPrefix, mode, onToast],
   );
+
+  useCommandHandler("workbench.action.chat.mode.agent", () => {
+    void selectMode("agent");
+  });
+  useCommandHandler("workbench.action.chat.mode.plan", () => {
+    void selectMode("plan");
+  });
+  useCommandHandler("workbench.action.chat.mode.debug", () => {
+    void selectMode("debug");
+  });
+  useCommandHandler("workbench.action.chat.mode.ask", () => {
+    void selectMode("ask");
+  });
 
   const onTriggerKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
@@ -181,6 +200,7 @@ export function PermissionPicker({
   };
 
   const onMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (recordingCommandId !== null) return;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -224,8 +244,15 @@ export function PermissionPicker({
     <div className="model-selector permission-picker">
       <DropdownMenu
         open={open}
-        onOpenChange={setOpen}
-        onClose={() => setOpen(false)}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setRecordingCommandId(null);
+        }}
+        onClose={() => {
+          setRecordingCommandId(null);
+          setOpen(false);
+        }}
+        disableCloseOnEscape={Boolean(recordingCommandId)}
         trigger={
           <button
             id={triggerId}
@@ -247,14 +274,9 @@ export function PermissionPicker({
             <span className="model-selector__label">
               {triggerLabel ?? labels[mode]}
             </span>
-            <ChevronDown
-              size={14}
-              strokeWidth={1.75}
-              className="model-selector__arrow"
-            />
           </button>
         }
-        className="model-selector__menu"
+        className={"model-selector__menu" + (recordingCommandId ? " app-dropdown--recording" : "")}
         preferredPosition="above"
         align="right"
         maxHeight={MENU_MAX_HEIGHT}
@@ -275,6 +297,9 @@ export function PermissionPicker({
           labels={labels}
           busy={busy}
           activeIndex={activeIndex}
+          recordingCommandId={recordingCommandId}
+          onStartRecord={setRecordingCommandId}
+          onStopRecord={() => setRecordingCommandId(null)}
           onSelect={(nextMode) => void selectMode(nextMode)}
           onActiveIndexChange={setActiveIndex}
         />
@@ -290,6 +315,9 @@ function PermissionPickerMenu({
   labels,
   busy,
   activeIndex,
+  recordingCommandId,
+  onStartRecord,
+  onStopRecord,
   onSelect,
   onActiveIndexChange,
 }: {
@@ -299,6 +327,9 @@ function PermissionPickerMenu({
   labels: Record<PermissionMode, string>;
   busy: boolean;
   activeIndex: number;
+  recordingCommandId: string | null;
+  onStartRecord: (commandId: string) => void;
+  onStopRecord: () => void;
   onSelect: (mode: PermissionMode) => void;
   onActiveIndexChange: (index: number) => void;
 }) {
@@ -315,8 +346,8 @@ function PermissionPickerMenu({
     list.setAttribute("role", "presentation");
     const scrollable = new DomScrollableElement(list, {
       horizontal: 0,
-      verticalScrollbarSize: 10,
-      verticalSliderSize: 10,
+      verticalScrollbarSize: 6,
+      verticalSliderSize: 6,
       useShadows: false,
     });
     const scrollableNode = scrollable.getDomNode();
@@ -365,41 +396,47 @@ function PermissionPickerMenu({
         createPortal(
           <>
             {visibleModes.map((option, index) => {
+              const commandId = `workbench.action.chat.mode.${option}`;
               const selected = option === mode;
               const IconComp = MODE_ICONS[option];
               return (
-                <li
-                  key={option}
-                  id={`${menuId}-opt-${index}`}
-                  role="option"
-                  data-option-index={index}
-                  aria-selected={selected}
-                  aria-disabled={busy}
-                  className={
-                    "app-dropdown__item permission-picker__item" +
-                    (index === activeIndex
-                      ? " app-dropdown__item--active model-selector__item--focused"
-                      : "")
-                  }
-                  onMouseEnter={() => onActiveIndexChange(index)}
-                  onClick={() => onSelect(option)}
-                >
-                  <span
-                    className="app-dropdown__item-icon permission-picker__icon"
-                    aria-hidden="true"
-                  >
-                    <IconComp size={14} strokeWidth={1.75} />
-                  </span>
-                  <span className="app-dropdown__item-label">
-                    {labels[option]}
-                  </span>
-                  {selected ? (
-                    <Check
-                      size={12}
-                      className="model-selector__check"
-                      aria-hidden="true"
-                    />
-                  ) : null}
+                <li key={option} role="presentation">
+                  <CommandMenuItem
+                    commandId={commandId}
+                    label={labels[option]}
+                    icon={<IconComp size={15} strokeWidth={1.75} />}
+                    trailingIndicator={
+                      selected ? (
+                        <Check
+                          size={15}
+                          strokeWidth={2}
+                          className="model-selector__check"
+                          aria-hidden="true"
+                        />
+                      ) : undefined
+                    }
+                    role="option"
+                    ariaSelected={selected}
+                    disabled={busy}
+                    className={
+                      index === activeIndex
+                        ? "app-dropdown__item--active model-selector__item--focused"
+                        : undefined
+                    }
+                    dataTestId={`permission-mode-option-${option}`}
+                    recording={recordingCommandId === commandId}
+                    onStartRecord={() => onStartRecord(commandId)}
+                    onStopRecord={onStopRecord}
+                    onSelect={() => {
+                      onStopRecord();
+                      onSelect(option);
+                    }}
+                    actionProps={{
+                      id: `${menuId}-opt-${index}`,
+                      "data-option-index": index,
+                      onMouseEnter: () => onActiveIndexChange(index),
+                    }}
+                  />
                 </li>
               );
             })}

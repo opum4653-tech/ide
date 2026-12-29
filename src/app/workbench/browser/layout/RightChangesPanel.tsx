@@ -5,22 +5,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  ArrowUp,
   ChevronDown,
   GitBranch,
   History,
   Minus,
   Plus,
-  RefreshCw,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
-import { DropdownMenu } from "@app/primitives";
+import { DropdownMenu, SkeletonShapeBlock } from "@app/primitives";
 import { invoke } from "@app/platform/electronApi";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { useSessionStore } from "@app/state/sessionStore";
-import type { GitStatusView } from "./rightSidebarController";
+import type { GitStatusView, RightToolMenuItem } from "./rightSidebarController";
 
 interface CheckpointMeta {
   id: string;
@@ -29,7 +28,13 @@ interface CheckpointMeta {
   fileCount: number;
 }
 
-export function RightChangesPanel({ cwd }: { cwd?: string }) {
+export function RightChangesPanel({
+  cwd,
+  onMenuItemsChange,
+}: {
+  cwd?: string;
+  onMenuItemsChange?: (items: readonly RightToolMenuItem[]) => void;
+}) {
   const sessionId = useSessionsStore((s) => s.currentSessionId);
   const openDiff = useWorkspaceTabsStore((s) => s.openDiff);
   const gitVersion = useLiveStatusStore((s) => s.gitVersion);
@@ -74,19 +79,19 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
     void refresh();
   }, [refresh, gitVersion, fsVersion, artifactVersion]);
 
-  const handleStage = async (paths: string[], unstage: boolean) => {
+  const handleStage = useCallback(async (paths: string[], unstage: boolean) => {
     if (!cwd || paths.length === 0) return;
     await invoke("git:stage", { cwd, paths, unstage }).catch(() => undefined);
     void refresh();
-  };
+  }, [cwd, refresh]);
 
-  const handleDiscard = async (paths: string[]) => {
+  const handleDiscard = useCallback(async (paths: string[]) => {
     if (!cwd || paths.length === 0) return;
     await invoke("git:discard", { cwd, paths }).catch(() => undefined);
     void refresh();
-  };
+  }, [cwd, refresh]);
 
-  const handleAiCommitMsg = async () => {
+  const handleAiCommitMsg = useCallback(async () => {
     if (!cwd) return;
     setBusy(true);
     try {
@@ -95,9 +100,9 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
     } finally {
       setBusy(false);
     }
-  };
+  }, [cwd]);
 
-  const handleCommit = async () => {
+  const handleCommit = useCallback(async () => {
     if (!cwd || !commitMsg.trim()) return;
     setBusy(true);
     try {
@@ -107,9 +112,9 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
     } finally {
       setBusy(false);
     }
-  };
+  }, [commitMsg, cwd, refresh]);
 
-  const handleRestoreCheckpoint = async (checkpointId: string) => {
+  const handleRestoreCheckpoint = useCallback(async (checkpointId: string) => {
     if (!sessionId) return;
     setBusy(true);
     try {
@@ -118,9 +123,9 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
     } finally {
       setBusy(false);
     }
-  };
+  }, [refresh, sessionId]);
 
-  const handleCreateCheckpoint = async () => {
+  const handleCreateCheckpoint = useCallback(async () => {
     if (!sessionId || !cwd) return;
     setBusy(true);
     try {
@@ -133,7 +138,71 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
     } finally {
       setBusy(false);
     }
-  };
+  }, [cwd, refresh, sessionId]);
+
+  const entries = status?.entries ?? [];
+  const staged = entries.filter((e) => e.x !== " " && e.x !== "?");
+  const unstaged = entries.filter((e) => e.x === "?" || e.y !== " ");
+
+  useEffect(() => {
+    if (!onMenuItemsChange) return;
+    const items: RightToolMenuItem[] = [
+      {
+        id: "refresh-changes",
+        label: loading ? "Refreshing…" : "Refresh changes",
+        disabled: !cwd || loading,
+        onSelect: () => void refresh(),
+      },
+    ];
+    if (status?.isRepo) {
+      items.push(
+        {
+          id: "stage-all",
+          label: "Stage all changes",
+          separatorBefore: true,
+          disabled: busy || unstaged.length === 0,
+          onSelect: () => void handleStage(unstaged.map((e) => e.path), false),
+        },
+        {
+          id: "unstage-all",
+          label: "Unstage all changes",
+          disabled: busy || staged.length === 0,
+          onSelect: () => void handleStage(staged.map((e) => e.path), true),
+        },
+        {
+          id: "ai-commit-msg",
+          label: "Draft AI commit message",
+          separatorBefore: true,
+          disabled: busy || entries.length === 0,
+          onSelect: () => void handleAiCommitMsg(),
+        },
+      );
+    }
+    if (sessionId && cwd) {
+      items.push({
+        id: "save-snapshot",
+        label: "Save checkpoint snapshot",
+        separatorBefore: true,
+        disabled: busy,
+        onSelect: () => void handleCreateCheckpoint(),
+      });
+    }
+    onMenuItemsChange(items);
+  }, [
+    busy,
+    cwd,
+    entries.length,
+    handleAiCommitMsg,
+    handleCreateCheckpoint,
+    handleStage,
+    loading,
+    onMenuItemsChange,
+    refresh,
+    sessionId,
+    staged,
+    status?.isRepo,
+    unstaged,
+  ]);
 
   if (!cwd) {
     return (
@@ -142,10 +211,6 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
       </div>
     );
   }
-
-  const entries = status?.entries ?? [];
-  const staged = entries.filter((e) => e.x !== " " && e.x !== "?");
-  const unstaged = entries.filter((e) => e.x === "?" || e.y !== " ");
 
   return (
     <div className="right-panel-section" data-testid="right-changes-panel">
@@ -187,23 +252,13 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
             </button>
           ))}
         </DropdownMenu>
-
-        <button
-          type="button"
-          className="app__right-changes-refresh"
-          onClick={() => void refresh()}
-          aria-label="Refresh file changes"
-          title="Refresh"
-        >
-          <RefreshCw size={13} strokeWidth={1.75} className={loading ? "spin" : ""} />
-        </button>
       </div>
 
       {status?.isRepo && (
-        <div className="right-git-commit-box">
+        <div className="right-task-input-row">
           <input
             type="text"
-            className="right-panel-input"
+            className="right-panel-input right-panel-input--pill"
             placeholder="Commit message…"
             value={commitMsg}
             disabled={busy}
@@ -212,30 +267,22 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
               if (e.key === "Enter") void handleCommit();
             }}
           />
-          <div className="right-git-commit-actions">
-            <button
-              type="button"
-              className="right-panel-btn"
-              disabled={busy || entries.length === 0}
-              onClick={() => void handleAiCommitMsg()}
-              title="Draft commit message from current changes"
-            >
-              <Sparkles size={12} />
-              <span>AI Message</span>
-            </button>
-            <button
-              type="button"
-              className="right-panel-btn right-panel-btn--primary"
-              disabled={busy || !commitMsg.trim() || staged.length === 0}
-              onClick={() => void handleCommit()}
-            >
-              Commit ({staged.length})
-            </button>
-          </div>
+          <button
+            type="button"
+            className="right-panel-circle-btn"
+            disabled={busy || !commitMsg.trim() || staged.length === 0}
+            onClick={() => void handleCommit()}
+            aria-label={`Commit ${staged.length} staged files`}
+            title={`Commit (${staged.length})`}
+          >
+            <ArrowUp size={13} strokeWidth={2.1} aria-hidden="true" />
+          </button>
         </div>
       )}
 
-      {entries.length === 0 && !loading ? (
+      {loading && entries.length === 0 ? (
+        <SkeletonShapeBlock shape="entry-list" count={4} />
+      ) : entries.length === 0 ? (
         <div className="right-panel-muted">Working tree clean — no uncommitted changes.</div>
       ) : (
         <>
@@ -243,13 +290,6 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
             <div className="right-git-group">
               <div className="right-panel-section__head">
                 <span>Staged ({staged.length})</span>
-                <button
-                  type="button"
-                  className="right-panel-link"
-                  onClick={() => void handleStage(staged.map((e) => e.path), true)}
-                >
-                  Unstage all
-                </button>
               </div>
               <ul className="app__right-changes-list">
                 {staged.map((entry) => (
@@ -281,13 +321,6 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
             <div className="right-git-group">
               <div className="right-panel-section__head">
                 <span>Changes ({unstaged.length})</span>
-                <button
-                  type="button"
-                  className="right-panel-link"
-                  onClick={() => void handleStage(unstaged.map((e) => e.path), false)}
-                >
-                  Stage all
-                </button>
               </div>
               <ul className="app__right-changes-list">
                 {unstaged.map((entry) => (
@@ -332,14 +365,6 @@ export function RightChangesPanel({ cwd }: { cwd?: string }) {
           <div className="right-panel-divider" />
           <div className="right-panel-section__head">
             <span>Turn Checkpoints ({checkpoints.length})</span>
-            <button
-              type="button"
-              className="right-panel-link"
-              disabled={busy}
-              onClick={() => void handleCreateCheckpoint()}
-            >
-              + Save Snapshot
-            </button>
           </div>
           {checkpoints.length === 0 ? (
             <div className="right-panel-muted">

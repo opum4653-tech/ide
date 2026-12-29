@@ -48,13 +48,6 @@ export function ActivityTab({ projectId }: { projectId: string }) {
   );
 }
 
-const COL_DOT: Record<PlanStatus, string> = {
-  pending: "var(--wb-text-weak)",
-  in_progress: "var(--wb-status-success)",
-  paused: "var(--wb-status-warning)",
-  completed: "var(--wb-status-success)",
-};
-
 export function PlanTab({ projectId, onToast }: { projectId: string; onToast?: (message: string) => void }) {
   const plans = useProjectsStore((s) => s.projects.find((p) => p.id === projectId)?.plans ?? []);
   const addPlan = useProjectsStore((s) => s.addPlan);
@@ -149,7 +142,7 @@ export function PlanTab({ projectId, onToast }: { projectId: string; onToast?: (
           return (
             <div className="pd-board-col" key={col.status}>
               <div className="pd-board-col__head">
-                <span className="pd-board-col__dot" style={{ background: COL_DOT[col.status] }} />
+                <span className={`pd-board-col__dot pd-board-col__dot--${col.status}`} />
                 <span className="pd-board-col__label">{col.label}</span>
                 <span className="pd-board-col__count">{cards.length}</span>
                 <button

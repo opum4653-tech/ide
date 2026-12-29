@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Plus, RefreshCw, Volume2, X } from "lucide-react";
-import { Button, Select, Switch } from "@app/primitives";
+import { Plus, Volume2, X } from "lucide-react";
+import { Button, RefreshButton, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   playStatusChime,
@@ -108,6 +108,9 @@ export function VoiceSettingsPage() {
   return (
     <div className="settings-section" data-testid="settings-page-voice">
       <h2 className="settings-section__title">Voice</h2>
+      <p className="settings-section__desc">
+        Adjust voice dictation input, spoken responses, and completion notification chimes.
+      </p>
 
       <h3 className="settings-group-heading">Voice Input & Speech</h3>
       <div className="settings-group">
@@ -250,9 +253,13 @@ export function VoiceSettingsPage() {
                 <option key={m.id} value={m.id}>{m.label}</option>
               ))}
             </Select>
-            <button type="button" className="settings-icon-btn" title="Refresh audio devices" onClick={refreshDevicesAndVoices}>
-              <RefreshCw size={12} />
-            </button>
+            <RefreshButton
+              className="settings-icon-btn"
+              title="Refresh audio devices"
+              aria-label="Refresh audio devices"
+              iconSize={12}
+              onRefresh={refreshDevicesAndVoices}
+            />
           </div>
         </div>
 
@@ -277,7 +284,7 @@ export function VoiceSettingsPage() {
         </div>
 
         <div className="settings-group__row">
-          <div className="settings-pill-list" style={{ width: "100%" }}>
+          <div className="settings-pill-list settings-pill-list--full">
             {config.voiceSubmitKeywords.map((kw) => (
               <span key={kw} className="settings-pill">
                 <span>{kw}</span>

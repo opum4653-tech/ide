@@ -5,10 +5,15 @@
 
 import { CheckCircle2, Circle, Sparkles } from "lucide-react";
 import { Spinner } from "@app/primitives";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useSessionStore } from "@app/state/sessionStore";
+import type { RightToolMenuItem } from "./rightSidebarController";
 
-export function RightPlanPanel() {
+export function RightPlanPanel({
+  onMenuItemsChange,
+}: {
+  onMenuItemsChange?: (items: readonly RightToolMenuItem[]) => void;
+}) {
   const streaming = useSessionStore((s) => s.streaming);
   const plan = useSessionStore((s) => s.plan);
   const sessionId = useSessionStore((s) => s.sessionId);
@@ -52,6 +57,23 @@ export function RightPlanPanel() {
 
   const doneCount = steps.filter((s) => s.status === "done").length;
   const pct = steps.length > 0 ? Math.round((doneCount / steps.length) * 100) : 0;
+
+  useEffect(() => {
+    if (!onMenuItemsChange) return;
+    onMenuItemsChange([
+      {
+        id: "draft-plan",
+        label: "Draft a Plan in Chat",
+        onSelect: () => {
+          window.dispatchEvent(
+            new CustomEvent("app:insert-composer-text", {
+              detail: { text: "Create a step-by-step execution plan before making changes: " },
+            }),
+          );
+        },
+      },
+    ]);
+  }, [onMenuItemsChange]);
 
   return (
     <div className="right-panel-section" data-testid="right-plan-panel">

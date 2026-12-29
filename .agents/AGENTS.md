@@ -70,6 +70,38 @@ the current implementation before changing or describing behavior.
   4. **Zero `!important` Dialog/Component Overrides:** Never put modal geometry
      or `!important` hacks in unrelated stylesheets (`prose.css`, etc.); style
      all dialogs cleanly in `modals.css` and menus in `dropdown.css`.
+  5. **Mandatory 4-Pillar Skeleton Loading & Card-Matched Placeholders:**
+     Every async/data-loading page, panel, modal, preview, sidebar, or card
+     list MUST implement all four pillars using **only** `@app/primitives`
+     (`Skeleton`, `SkeletonShapeBlock`, `SkeletonCard`, `SkeletonCardGrid`
+     backed by official `react-loading-skeleton` imported once in
+     `globals.css`):
+     - **Skeleton Loading UI:** Full page/section loading layout (never raw
+       `"Loading..."` text, blank areas, or empty-state messages such as
+       `"No versions"` while `loading === true`).
+     - **Content Placeholder:** Zero-CLS layout placeholders preserving exact
+       dimensions (`chat-thread`, `settings-group`, `settings-rows`,
+       `entry-list`, `list-item`, `table-row`, `diff-lines`, `preview-page`,
+       `sheet-grid`, `accordion-list`, `panel`, `chart`). Always pass `inline` on
+       `<Skeleton inline />` inside headings, spans, or paragraphs so no stray
+       `<br />` breaks lines.
+     - **Shimmer Effect:** Opaque `--wb-skeleton-base`,
+       `--wb-skeleton-highlight`, `--wb-skeleton-card-bg`,
+       `--wb-skeleton-duration`, and `--wb-skeleton-radius` tokens derived from
+       the active VS Code theme bridge in `globals.css` (full Light Mode and
+       Dark Mode parity; zero custom `@keyframes` or hardcoded hex colors).
+     - **Skeleton Card:** Borderless card placeholders that **match our real
+       loaded card structure** (columns, gap, surface transparency vs
+       `--wb-skeleton-card-bg`, radius, icon/avatar shape, text lines, and
+       right/bottom action pills): `media` (masonry/16:9), `catalog`
+       (Marketplace `.mp-plugin`), `feature` (`Connectors`/`Skills` 2-col
+       `.itemRow`), `row` (`Plugins` `.plugins-panel__item`), `project`
+       (`.project-card2` + hero), `assistant` (vertical `.colleague-card` with
+       48px circle + bottom button), `directory` (`.buddy-directory__card` +
+       2×2 metadata grid), and `showcase`. When adding any new card design, add a
+       matching borderless variant in `SkeletonCard.tsx` (or preset in
+       `Skeleton.tsx`) before wiring the page. Keep `<Spinner>` strictly on
+       button actions and active live-execution step indicators.
 - All global warning, confirmation, and modal dialogs MUST come from the single
   `@app/ui-dialogs` package (`GlobalWarningDialog` / `ConfirmDialog` /
   `ModalShell` backed by `@app/ui-primitives` `Modal` / `@radix-ui/react-dialog`).
@@ -134,11 +166,13 @@ the current implementation before changing or describing behavior.
     Write custom project logic ONLY when no official library/API covers the need.
   - **Mandatory Post-Test Cleanup (MANDATORY):** Delete every temporary verification file,
     probe script, or throwaway test fixture immediately after tests finish so the project stays clean.
-  - **Electron & TypeScript First:** Core workbench controllers, state machines,
-    service layers, IPC channels, and window/tab orchestration MUST live in
-    clean `.ts` modules under the corresponding VS Code layer (`src/app/base/`,
-    `src/app/platform/`, `src/app/workbench/`). Keep `.tsx` files thin
-    and purely presentational.
+  - **TypeScript-First (`.ts` Over `.tsx` — MANDATORY):** Core workbench
+    controllers, state machines, service layers, resolvers, helpers, IPC
+    channels, window/tab orchestration, and non-JSX tests MUST always live in
+    plain `.ts` modules under the corresponding VS Code layer (`src/app/base/`,
+    `src/app/platform/`, `src/app/workbench/`). Never use `.tsx` unless the file
+    strictly needs to render React/JSX UI; keep `.tsx` files thin and purely
+    presentational.
 - No Fake/Mock UI & Uniform Page Design Rule (MANDATORY):
   - **Real Functional Features Only:** Never build static, decorative, or
     dummy/mock UI elements. Every visible button, tab, action, and panel MUST

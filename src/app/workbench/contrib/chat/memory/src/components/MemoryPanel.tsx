@@ -166,14 +166,18 @@ export function MemoryPanel({ cwd, onToast, invoke }: MemoryPanelProps) {
       </div>
 
       <p className="memory-panel__count" data-testid="memory-panel-count">
-        {loading ? <Skeleton width={90} height={13} borderRadius={4} /> : locale.t("memory.count", { count: String(visible.length) })}
+        {loading ? <Skeleton inline width={90} height={13} borderRadius={4} /> : locale.t("memory.count", { count: String(visible.length) })}
       </p>
 
       <ul className="memory-panel__list" aria-busy={loading && visible.length === 0}>
         {loading && visible.length === 0
           ? Array.from({ length: 4 }, (_, index) => (
               <li key={index} className="memory-panel__item" aria-hidden="true">
-                <Skeleton count={2} height={16} />
+                <div className="memory-panel__item-head">
+                  <Skeleton inline width={index % 2 === 0 ? 180 : 144} height={13} borderRadius={4} />
+                  <Skeleton inline width={56} height={18} borderRadius={999} />
+                </div>
+                <Skeleton inline width={index % 2 === 0 ? "82%" : "68%"} height={11} borderRadius={4} />
               </li>
             ))
           : visible.map((entry) => (

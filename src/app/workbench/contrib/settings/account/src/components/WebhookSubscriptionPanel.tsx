@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SquareCheck, RefreshCw, Save, Webhook } from "lucide-react";
+import { SquareCheck, Save, Webhook } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
 import {
   casdoorListWebhookSubscriptions,
   casdoorUpdateWebhookSubscriptions,
@@ -152,18 +152,16 @@ export function WebhookSubscriptionPanel() {
             <button className="settings-btn" onClick={toggleAll} disabled={loading || !tenantId}>
               <SquareCheck size={14} /> {allChecked ? localize("account.webhooks.deselectAll", "Deselect All") : localize("account.webhooks.selectAll", "Select All")}
             </button>
-            <button className="settings-btn" onClick={reload} disabled={loading}>
-              <RefreshCw size={14} /> {localize("account.common.refresh", "Refresh")}
-            </button>
+            <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+              {" "}{localize("account.common.refresh", "Refresh")}
+            </RefreshButton>
             <button className="settings-btn" onClick={handleSave} disabled={saving || !tenantId || noneChecked}>
               <Save size={14} /> {localize("account.common.save", "Save")}
             </button>
           </div>
         </div>
         {loading ? (
-          <div className="settings-hint" role="status" aria-busy="true">
-            <Skeleton count={5} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="entry-list" count={5} />
         ) : (
           <ul className="shortcuts-list" data-testid="webhook-subscription-list">
             {CASDOOR_WEBHOOK_EVENT_TYPES.map((type) => {

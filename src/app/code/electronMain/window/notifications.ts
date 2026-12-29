@@ -50,11 +50,29 @@ async function send(channel: AppNotifyChannel, message: MainNotificationMessage)
   }
   if (!channel.endpoint) return false;
   const endpoint = new URL(channel.endpoint);
-  if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") throw new Error("notification endpoint must use http or https");
+  if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
+    throw new Error("notification endpoint must use http or https");
+  }
+  const host = endpoint.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const checkHost = host.match(/^::ffff:(.+)$/i)?.[1] ?? host;
+  if (
+    checkHost === "localhost" ||
+    checkHost.endsWith(".localhost") ||
+    checkHost === "metadata.google.internal" ||
+    checkHost === "::1" ||
+    checkHost === "0.0.0.0" ||
+    /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(checkHost) ||
+    /^fe80:/i.test(checkHost) ||
+    /^f[cd]/i.test(checkHost)
+  ) {
+    throw new Error("notification endpoint must not target private or loopback addresses");
+  }
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
   });
   return response.ok;
 }

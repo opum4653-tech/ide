@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { ProxyChannel } from "../../../base/parts/ipc/common/ipc";
 import { setActiveEditorContext } from "../../../platform/agent/node/context/envSnapshot";
 import { getAgentWorkerClient } from "../agent/workerClient";
@@ -19,6 +19,25 @@ import {
   type ScopedModelCall,
 } from "@app/extensions";
 import { registerIpcChannel } from "./channelRouter";
+
+function assertPathInsideRoot(root: string, target: string, label: string): string {
+  if (!target || target.includes("\0")) {
+    throw new Error(`Invalid ${label} path`);
+  }
+  const absRoot = resolve(root);
+  const absTarget = isAbsolute(target) ? resolve(target) : resolve(absRoot, target);
+  let realRoot = absRoot;
+  let realTarget = absTarget;
+  try { realRoot = realpathSync(absRoot); } catch { /* keep lexical */ }
+  try { realTarget = realpathSync(absTarget); } catch { /* keep lexical */ }
+  const normRoot = process.platform === "win32" ? realRoot.toLowerCase() : realRoot;
+  const normTarget = process.platform === "win32" ? realTarget.toLowerCase() : realTarget;
+  const rel = relative(normRoot, normTarget);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || rel.startsWith("../") || isAbsolute(rel)) {
+    throw new Error(`${label} escapes workspace root: ${target}`);
+  }
+  return absTarget;
+}
 
 type RestoreSingleFileFn = (
   sessionId: string,
@@ -91,7 +110,7 @@ export function registerEditorAiIpcChannel(
       async diffData(arg: { sessionId?: string; path: string }) {
         const sid = arg?.sessionId || resolveSessionId() || "";
         const target = String(arg?.path ?? "");
-        const abs = isAbsolute(target) ? resolve(target) : resolve(resolveCwd(), target);
+        const abs = assertPathInsideRoot(resolveCwd(), target, "diffData");
         const snapshots = sid ? (await listFileSnapshots(sid)).filter((s) => sameSnapshotPath(s.path, abs)) : [];
         const baseline = snapshots.length > 0 ? snapshots[snapshots.length - 1] : undefined;
         const before = baseline ? (baseline.exists ? baseline.content ?? "" : "") : "";
@@ -108,7 +127,7 @@ export function registerEditorAiIpcChannel(
       async revertFile(arg: { sessionId?: string; path: string }) {
         const sid = arg?.sessionId || resolveSessionId() || "";
         const target = String(arg?.path ?? "");
-        const abs = isAbsolute(target) ? resolve(target) : resolve(resolveCwd(), target);
+        const abs = assertPathInsideRoot(resolveCwd(), target, "revertFile");
         if (!sid) throw new Error("No active sessionId to resolve file baseline.");
         if (restoreSingleFile) {
           const restored = await restoreSingleFile(sid, abs);
@@ -132,9 +151,10 @@ export function registerEditorAiIpcChannel(
       },
 
       async gitDiffContent(arg: { cwd?: string; path: string; staged?: boolean }) {
-        const cwd = resolve(arg?.cwd || resolveCwd());
+        const baseCwd = resolveCwd();
+        const cwd = arg?.cwd ? assertPathInsideRoot(baseCwd, String(arg.cwd), "gitDiffContent cwd") : resolve(baseCwd);
         const target = String(arg?.path ?? "");
-        const abs = isAbsolute(target) ? resolve(target) : resolve(cwd, target);
+        const abs = assertPathInsideRoot(cwd, target, "gitDiffContent");
         const rel = relative(cwd, abs).replace(/\\/g, "/");
         if (arg?.staged) {
           const original = (await gitShowText(cwd, `HEAD:${rel}`)) ?? "";

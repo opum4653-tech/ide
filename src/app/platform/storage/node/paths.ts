@@ -3,6 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { product } from "@app/product";
@@ -103,13 +104,24 @@ export function userAgentsHome(): string {
   );
 }
 
+function safeRealpath(target: string): string {
+  const resolved = resolve(target);
+  try {
+    return realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
 function isInsideDir(root: string, candidate: string): boolean {
-  const rel = relative(resolve(root), resolve(candidate));
+  const normRoot = process.platform === "win32" ? safeRealpath(root).toLowerCase() : safeRealpath(root);
+  const normCand = process.platform === "win32" ? safeRealpath(candidate).toLowerCase() : safeRealpath(candidate);
+  const rel = relative(normRoot, normCand);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 const PROTECTED_BASENAME_RE =
-  /^(auth\.json|app-harness-token|app-harness-resume-token|.*\.pem|.*\.sqlite(?:-(?:wal|shm))?)$/i;
+  /^(auth\.json|models\.json|provider-meta\.json|serverModels\.json|app-harness-token|app-harness-resume-token|server\.json|id_rsa|id_ed25519|id_ecdsa|\.env(?:\..+)?|.*\.(?:pem|key|p12|pfx)|.*\.sqlite(?:-(?:wal|shm))?)$/i;
 
 /**
  * Returns true if `candidate` targets protected credentials, tokens, private keys,

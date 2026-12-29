@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { localize } from "@app/nls";
-import { Select, Skeleton } from "@app/primitives";
+import { RefreshButton, Select, SkeletonShapeBlock } from "@app/primitives";
 import { casdoorGetSelectedCreditWalletCredits, casdoorGetSelectedCreditWalletId, casdoorListSelectedCreditWalletLedger, casdoorListCreditWallets, casdoorSelectCreditWallet, casdoorStatus } from "@/lib/casdoor/casdoorClient";
 import type { CasdoorCreditAccount, CasdoorCreditLedgerEntry, CasdoorCreditWallet } from "@app/authCasdoor";
 
@@ -96,11 +96,11 @@ export function CreditWalletPanel() {
                   {wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name} ({wallet.id})</option>)}
                 </Select>
               </div>
-              <button className="settings-btn" onClick={() => void reload()} disabled={loading || saving}><RefreshCw size={14} /> {loading ? localize("billing.common.loading", "Loading…") : localize("billing.common.refresh", "Refresh")}</button>
+              <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading || saving}>{" "}{loading ? localize("billing.common.loading", "Loading…") : localize("billing.common.refresh", "Refresh")}</RefreshButton>
             </div>
             {loading && !account ? (
               <div role="status" aria-busy="true">
-                <Skeleton count={4} height={30} />
+                <SkeletonShapeBlock shape="entry-list" count={4} />
               </div>
             ) : account && <div className="settings-stats" data-testid="credit-wallet-account">
               <div><span className="settings-hint">{localize("billing.wallet.balance", "Account Balance")}</span><strong>{localize("billing.panel.creditsAmount", "{0} credits", account.balance.toLocaleString())}</strong></div>

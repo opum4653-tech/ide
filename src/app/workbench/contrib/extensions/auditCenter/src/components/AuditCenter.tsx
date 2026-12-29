@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { localize } from "@app/nls";
 
 import { AuditFiltersBar } from "./AuditFiltersBar.js";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { AuditStats } from "./AuditStats.js";
 import {
   EMPTY_FILTERS,
@@ -115,7 +115,7 @@ export function AuditCenter(props: AuditCenterProps) {
 
       {loading ? (
         <div className="audit-center__loading" data-testid="audit-loading" role="status" aria-busy="true">
-          <Skeleton count={5} height={26} />
+          <SkeletonShapeBlock shape="table-row" count={5} />
         </div>
       ) : filtered.length === 0 ? (
         <p className="audit-center__empty" data-testid="audit-empty">

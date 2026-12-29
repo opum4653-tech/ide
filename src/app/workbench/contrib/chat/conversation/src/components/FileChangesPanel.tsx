@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { ModalShell } from "@app/dialogs";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { MonacoDiffView } from "@app/workbench";
 import { getEditorDiffData, sessionUndoFile, type EditorDiffData } from "@app/contract/ninsorAgentClient";
 import { FileIcon } from "@/lib/files/fileIcons";
@@ -113,35 +114,22 @@ export function FileChangesPanel({ messages, sessionId, cwd }: FileChangesPanelP
                 <span className="file-changes__added">+{f.added}</span>
                 <span className="file-changes__removed">-{f.removed}</span>
               </span>
-              <span style={{ display: "inline-flex", gap: "var(--wb-control-gap)", flexWrap: "nowrap" }}>
+              <span className="file-changes__actions">
                 <button
                   type="button"
+                  className="file-changes__btn"
                   onClick={() => void openDiff(f.path)}
-                  style={{
-                    padding: "2px 6px",
-                    borderRadius: "var(--wb-radius-sm)",
-                    border: "var(--wb-button-border)",
-                    background: "var(--wb-bg-tertiary)",
-                    color: "var(--wb-text-strong)",
-                    fontSize: "var(--wb-font-size-xs)",
-                    cursor: "pointer",
-                  }}
                 >
                   Diff
                 </button>
                 <button
                   type="button"
+                  className={
+                    "file-changes__btn file-changes__btn--secondary" +
+                    (reverted ? " file-changes__btn--reverted" : "")
+                  }
                   disabled={!sessionId || revertingPath === f.path || reverted}
                   onClick={() => void handleRevert(f.path)}
-                  style={{
-                    padding: "2px 6px",
-                    borderRadius: "var(--wb-radius-sm)",
-                    border: "var(--wb-button-border)",
-                    background: "transparent",
-                    color: reverted ? "var(--wb-text-light)" : "var(--wb-text-strong)",
-                    fontSize: "var(--wb-font-size-xs)",
-                    cursor: !sessionId || reverted ? "default" : "pointer",
-                  }}
                 >
                   {revertingPath === f.path ? "…" : reverted ? "Reverted" : "Revert"}
                 </button>
@@ -172,11 +160,11 @@ export function FileChangesPanel({ messages, sessionId, cwd }: FileChangesPanelP
           <div className="dialog-message-row">
             <div className="dialog-message-container">
               <h2 className="dialog-message">{diffOpenPath ?? "Diff"}</h2>
-              <div style={{ marginTop: 12 }}>
-                {diffLoading && <div>Loading diff…</div>}
+              <div className="file-changes__diff-body">
+                {diffLoading && <SkeletonShapeBlock shape="diff-lines" count={12} />}
                 {diffError && <div role="alert">{diffError}</div>}
                 {!diffLoading && !diffError && diffData && (
-                  <div style={{ height: 420, width: "100%" }}>
+                  <div className="file-changes__diff-viewer">
                     <MonacoDiffView
                       original={diffData.before}
                       modified={diffData.after}

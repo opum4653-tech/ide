@@ -35,6 +35,7 @@ Every coding agent working anywhere in this repository MUST strictly obey:
 1. **Official-First, Avoid Custom Code:** Always search for and use official installed packages, platform SDKs (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `monaco-editor`, `@radix-ui/*`, `lru-cache`, `fflate`, `jsonc-parser`, `jsonrepair`, `proper-lockfile`, `lodash`, Node/Electron/React/TypeScript APIs) before writing custom implementations. Custom project code is permitted ONLY when no official library or platform API supports the requirement cleanly.
 2. **Zero Oversized Monolithic Files (`<= 800` LOC Hard Gate) & Strict No-Hyphen Naming:** Never build single files of `800`, `900`, `1000`, or `2000+` lines. Decompose distinct processes into focused subfolders with small single-purpose modules (`< 350` LOC preferred, strictly `<= 800` LOC enforced across `src/` and `extensions/` by `scripts/checkArchitecture.ts`) wired together via explicit TypeScript imports, using plain VS Code camelCase naming (**no hyphens (`-`), underscores (`_`), numbers (`0-9`), or brand names in any folder name, file name, or `@app/*` alias**).
 3. **Mandatory Post-Test Cleanup:** Delete every temporary file, test fixture, probe script, or debug artifact created for verification before concluding work. Permanent tests live strictly inside dedicated `test/` subfolders, and the working tree must remain clean.
+4. **TypeScript-First (`.ts` Over `.tsx` — MANDATORY):** Always implement logic, state, controllers, services, resolvers, helpers, IPC, event wiring, and tests in plain `.ts` files wherever JSX is not strictly required. Even inside UI areas, never use `.tsx` unless the file genuinely renders React/JSX UI — keep `.tsx` files thin, minimal, and strictly presentational.
 
 Use the project skills in `.agents/skills/` for UI design, VS Code-inspired
 architecture, and agent-skill or Codex-plugin work. Keep changes scoped,
@@ -55,6 +56,12 @@ to any card, tile, or option box; separate cards only via `--wb-card-bg`,
 `top: var(--ob-titlebar-height, 32px)` for overlays/lightboxes; shared
 `@app/primitives` `Select`/`DropdownMenu` and `@app/dialogs` `ModalShell`
 — never raw `<select>`; zero `!important` hacks; uniform section/heading structure).
+Every data-loading view, panel, preview, or card MUST also implement all four
+official Skeleton Loading pillars from `@app/primitives` (`Skeleton`,
+`SkeletonShapeBlock`, `SkeletonCard`, `SkeletonCardGrid` backed by
+`react-loading-skeleton` and `--wb-skeleton-*` tokens — **Skeleton Loading UI**,
+**Content Placeholder**, **Shimmer Effect**, and card-matched **Skeleton Card** —
+never bare `"Loading..."` strings, custom `@keyframes`, or mismatched card bars).
 See [`.agents/AGENTS.md`](./.agents/AGENTS.md) and
 [`src/app/workbench/contrib/AGENTS.md`](./src/app/workbench/contrib/AGENTS.md)
 for the complete checklist.

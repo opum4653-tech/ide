@@ -9,7 +9,7 @@ import prettyBytes from "pretty-bytes";
 import { localize } from "@app/nls";
 import { FileIcon } from "@/lib/files/fileIcons";
 import { invoke, openOne } from "@app/platform/electronApi";
-import { Select, Skeleton } from "@app/primitives";
+import { Select, Skeleton, SkeletonShapeBlock } from "@app/primitives";
 import {
   createLocalStorageProvider,
   listStorageProviders,
@@ -156,7 +156,7 @@ export function CloudStoragePanel({ onToast }: { onToast?: (msg: string) => void
       {null}
       {loading ? (
         <div className="storage-panel__loading" role="status" aria-busy="true">
-          <Skeleton count={5} height={28} />
+          <SkeletonShapeBlock shape="table-row" count={5} />
         </div>
       ) : selectedProvider && entries.length > 0 ? (
         <ul className="storage-panel__list">

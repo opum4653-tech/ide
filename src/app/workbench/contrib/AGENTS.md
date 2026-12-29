@@ -60,6 +60,30 @@ product UI ships without recreating the load-and-compose machinery.
   keep all typography (`--wb-font-size-*`), card/divider tokens (`--wb-card-*`,
   `--wb-divider*`), and dropdown styles (`dropdown.css` rounded menus with
   trigger gap) strictly single-source.
+- **4-Pillar Skeleton Loading & Card Structure Parity (MANDATORY):** Any view,
+  section, or widget that fetches async data or lazy-loads content MUST render
+  all four official pillars from `@app/primitives` (`Skeleton`,
+  `SkeletonShapeBlock`, `SkeletonCard`, `SkeletonCardGrid`, backed by
+  `react-loading-skeleton` via `globals.css` — never custom CSS `@keyframes`,
+  never raw `"Loading..."` strings, and never showing an empty state while
+  `loading === true`):
+  1. **Skeleton Loading UI:** Match the complete loaded page/panel structure
+     (including hero/header + grid/list/Suspense fallbacks like
+     `PlaceholderPage`).
+  2. **Content Placeholder:** Use layout-matched presets (`chat-thread`,
+     `settings-group`, `settings-rows`, `entry-list`, `list-item`, `table-row`,
+     `diff-lines`, `preview-page`, `sheet-grid`, `accordion-list`, `panel`,
+     `chart`) and pass `inline` on inline text/counter skeletons (`<Skeleton inline />`).
+  3. **Shimmer Effect:** Rely solely on `globals.css` opaque Light/Dark tokens
+     (`--wb-skeleton-base`, `--wb-skeleton-highlight`, `--wb-skeleton-card-bg`,
+     `--wb-skeleton-duration`, `--wb-skeleton-radius`). Ensure loading containers
+     do not dim with low `opacity`.
+  4. **Skeleton Card:** Always pick the variant that mirrors the actual card CSS
+     (`media`, `catalog`, `feature`, `row`, `project`, `assistant`, `directory`,
+     `showcase`), or add a matching borderless variant to
+     `src/app/workbench/contrib/ui/primitives/src/components/SkeletonCard.tsx`
+     when introducing a new card shape. Reserve `<Spinner>` strictly for button
+     busy states and live running steps.
 - **CSS modules** (`*.module.css`) for component-local styles. Token-level
   styles live in `@ninide/ui-theme` (the only place `data-theme` and
   `--wb-*` CSS variables are touched). Global resets / utilities come

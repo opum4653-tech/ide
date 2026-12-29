@@ -23,6 +23,7 @@ import { Composer } from "@app/conversation";
 import { RendererContributionView } from "./RendererContributionView";
 import type { ModelOption } from "../pickers/ModelSelector";
 import { useRendererContributions } from "@/lib/runtime/rendererPluginRuntime";
+import { RefreshButton } from "@app/primitives";
 import { FolderIcon } from "@app/primitives/icons";
 import { casdoorOpenMembershipManagement } from "@/lib/casdoor/casdoorClient";
 
@@ -167,7 +168,13 @@ export function ProjectDetailView({
                 </button>
               ))}
             </nav>
-            <button className="pd-config-toggle" title={localize("workbench.projectDetail.refreshActivityTitle", "Refresh activity")} onClick={() => onToast?.(localize("workbench.projectDetail.activityRefreshed", "Activity refreshed"))}>↻</button>
+            <RefreshButton
+              className="pd-config-toggle"
+              iconSize={13}
+              aria-label={localize("workbench.projectDetail.refreshActivityTitle", "Refresh activity")}
+              title={localize("workbench.projectDetail.refreshActivityTitle", "Refresh activity")}
+              onRefresh={() => onToast?.(localize("workbench.projectDetail.activityRefreshed", "Activity refreshed"))}
+            />
           </div>
 
           <div className="pd-tab-content">

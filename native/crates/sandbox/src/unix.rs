@@ -16,10 +16,14 @@ pub fn run_sandbox(args: &CliArgs) -> i32 {
 
     #[cfg(target_os = "macos")]
     {
-        let profile = build_seatbelt_profile(args, &cwd);
-        let status = Command::new("/usr/bin/sandbox-exec")
-            .arg("-p")
-            .arg(profile)
+        let (profile, param_args) = build_seatbelt_profile(args, &cwd);
+        let mut cmd = Command::new("/usr/bin/sandbox-exec");
+        cmd.arg("-p").arg(profile);
+        for (k, v) in param_args {
+            cmd.arg(format!("-D{k}={v}"));
+        }
+        scrub_command_env(&mut cmd);
+        let status = cmd
             .args(&args.command)
             .current_dir(&cwd)
             .status();
@@ -35,9 +39,11 @@ pub fn run_sandbox(args: &CliArgs) -> i32 {
     #[cfg(target_os = "linux")]
     {
         let mut cmd = Command::new(&args.command[0]);
+        scrub_command_env(&mut cmd);
         cmd.args(&args.command[1..]).current_dir(&cwd);
         if let Err(err) = apply_linux_landlock(args, &cwd) {
-            eprintln!("sandbox: landlock warning (falling back cleanly): {err}");
+            eprintln!("sandbox: landlock failed (fail-closed): {err}");
+            return 3;
         }
         return match cmd.status() {
             Ok(s) => s.code().unwrap_or(1),
@@ -50,30 +56,41 @@ pub fn run_sandbox(args: &CliArgs) -> i32 {
 
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
-        let status = Command::new(&args.command[0])
-            .args(&args.command[1..])
-            .current_dir(&cwd)
-            .status();
-        match status {
-            Ok(s) => s.code().unwrap_or(1),
-            Err(_) => 4,
+        eprintln!("sandbox: unsupported Unix platform (fail-closed)");
+        return 3;
+    }
+}
+
+fn scrub_command_env(cmd: &mut Command) {
+    cmd.env_clear();
+    for key in [
+        "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE",
+        "TERM", "TMPDIR", "TMP", "TEMP", "XDG_RUNTIME_DIR", "NO_COLOR", "COLORTERM",
+    ] {
+        if let Ok(val) = std::env::var(key) {
+            cmd.env(key, val);
         }
     }
 }
 
 #[cfg(target_os = "macos")]
-fn build_seatbelt_profile(args: &CliArgs, workspace: &std::path::Path) -> String {
+fn build_seatbelt_profile(args: &CliArgs, workspace: &std::path::Path) -> (String, Vec<(String, String)>) {
     let mut rules = String::from("(version 1)\n(allow default)\n(deny file-write*)\n");
+    let mut params = Vec::new();
     if args.network == NetworkPolicy::Off {
         rules.push_str("(deny network*)\n");
     }
     if args.mode == SandboxMode::WorkspaceWrite {
-        rules.push_str(&format!("(allow file-write* (subpath \"{}\"))\n", workspace.display()));
+        let key = "WS_DIR".to_string();
+        rules.push_str("(allow file-write* (subpath (param \"WS_DIR\")))\n");
+        params.push((key, workspace.to_string_lossy().into_owned()));
     }
-    for dir in &args.allow_write {
-        rules.push_str(&format!("(allow file-write* (subpath \"{}\"))\n", dir.display()));
+    for (idx, dir) in args.allow_write.iter().enumerate() {
+        let key = format!("ALLOW_WRITE_{idx}");
+        rules.push_str(&format!("(allow file-write* (subpath (param \"{key}\")))\n"));
+        params.push((key, dir.to_string_lossy().into_owned()));
     }
-    rules
+    (rules, params)
 }
 
 #[cfg(target_os = "linux")]

@@ -76,13 +76,13 @@ export function InputAddMenu({
             aria-label="Add"
             title="Add files, mode, experts, skills, or connectors"
           >
-            <Plus size={16} aria-hidden="true" />
+            <Plus size={24} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </MenuTrigger>
 
         <MenuPortal>
           <MenuContent
-            className="app-dropdown dropdown-menu iam-popover"
+            className="app-dropdown"
             side="top"
             align="start"
             sideOffset={6}
@@ -91,43 +91,43 @@ export function InputAddMenu({
           >
             <MenuGroup className="iam-group">
               <MenuItem
-                className="iam-item"
+                className="app-dropdown__item"
                 onSelect={() => {
                   setOpen(false);
                   window.requestAnimationFrame(() => onPickFiles());
                 }}
               >
-                <span className="iam-item__icon"><Paperclip size={16} /></span>
-                <span className="iam-item__label">Add files</span>
+                <span className="app-dropdown__item-icon"><Paperclip size={16} strokeWidth={1.75} /></span>
+                <span className="app-dropdown__item-label">Add files</span>
               </MenuItem>
               <MenuItem
-                className="iam-item"
+                className="app-dropdown__item"
                 onSelect={() => {
                   setOpen(false);
                   window.requestAnimationFrame(() => onPickImages?.());
                 }}
               >
-                <span className="iam-item__icon"><ImageIcon size={16} /></span>
-                <span className="iam-item__label">Add images</span>
+                <span className="app-dropdown__item-icon"><ImageIcon size={16} strokeWidth={1.75} /></span>
+                <span className="app-dropdown__item-label">Add images</span>
               </MenuItem>
             </MenuGroup>
 
-            <MenuSeparator className="iam-divider" />
+            <MenuSeparator className="app-dropdown__divider" />
 
             <MenuGroup className="iam-group">
               <MenuSub>
-                <MenuSubTrigger className="iam-item">
-                  <span className="iam-item__icon"><Wand2 size={16} /></span>
-                  <span className="iam-item__label">Mode</span>
-                  <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
+                <MenuSubTrigger className="app-dropdown__item">
+                  <span className="app-dropdown__item-icon"><Wand2 size={16} strokeWidth={1.75} /></span>
+                  <span className="app-dropdown__item-label">Mode</span>
+                  <span className="app-dropdown__item-meta"><ChevronRight size={14} strokeWidth={1.75} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
+                  <MenuSubContent className="app-dropdown" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {HOME_MODES.map((m) => (
-                        <MenuItem key={m.id} className="iam-sub-item" onSelect={() => onSelectMode?.(m.id)}>
-                          <m.icon size={14} />
-                          <span>{m.label}</span>
+                        <MenuItem key={m.id} className="app-dropdown__item" onSelect={() => onSelectMode?.(m.id)}>
+                          <span className="app-dropdown__item-icon"><m.icon size={15} strokeWidth={1.75} /></span>
+                          <span className="app-dropdown__item-label">{m.label}</span>
                         </MenuItem>
                       ))}
                     </div>
@@ -136,22 +136,19 @@ export function InputAddMenu({
               </MenuSub>
 
               <MenuSub>
-                <MenuSubTrigger className="iam-item">
-                  <span className="iam-item__icon"><Bot size={16} aria-hidden="true" /></span>
-                  <span className="iam-item__label">Experts</span>
-                  <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
+                <MenuSubTrigger className="app-dropdown__item">
+                  <span className="app-dropdown__item-icon"><Bot size={16} strokeWidth={1.75} aria-hidden="true" /></span>
+                  <span className="app-dropdown__item-label">Experts</span>
+                  <span className="app-dropdown__item-meta"><ChevronRight size={14} strokeWidth={1.75} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
+                  <MenuSubContent className="app-dropdown" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {experts.length > 0 ? (
                         experts.map((e) => (
-                          <MenuItem key={e.path || e.name} className="iam-sub-item" onSelect={() => onSelectExpert?.(e)}>
+                          <MenuItem key={e.path || e.name} className="app-dropdown__item" title={e.description || e.name} onSelect={() => onSelectExpert?.(e)}>
                             <span className="iam-sub-avatar">{(e.name || "?")[0]}</span>
-                            <span className="iam-sub-text">
-                              <span className="iam-sub-name">{e.name}</span>
-                              {e.description && <span className="iam-sub-desc">{e.description.slice(0, 40)}</span>}
-                            </span>
+                            <span className="app-dropdown__item-label">{e.name}</span>
                           </MenuItem>
                         ))
                       ) : (
@@ -163,22 +160,19 @@ export function InputAddMenu({
               </MenuSub>
 
               <MenuSub>
-                <MenuSubTrigger className="iam-item">
-                  <span className="iam-item__icon"><Sparkles size={16} aria-hidden="true" /></span>
-                  <span className="iam-item__label">Skills</span>
-                  <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
+                <MenuSubTrigger className="app-dropdown__item">
+                  <span className="app-dropdown__item-icon"><Sparkles size={16} strokeWidth={1.75} aria-hidden="true" /></span>
+                  <span className="app-dropdown__item-label">Skills</span>
+                  <span className="app-dropdown__item-meta"><ChevronRight size={14} strokeWidth={1.75} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
+                  <MenuSubContent className="app-dropdown" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {skills.length > 0 ? (
                         skills.map((s) => (
-                          <MenuItem key={s.name} className="iam-sub-item" onSelect={() => onSelectSkill?.(s.name)}>
-                            <Sparkles size={14} aria-hidden="true" />
-                            <span className="iam-sub-text">
-                              <span className="iam-sub-name">{s.displayName || s.name}</span>
-                              {s.description && <span className="iam-sub-desc">{s.description.slice(0, 40)}</span>}
-                            </span>
+                          <MenuItem key={s.name} className="app-dropdown__item" title={s.description || s.displayName || s.name} onSelect={() => onSelectSkill?.(s.name)}>
+                            <span className="app-dropdown__item-icon"><Sparkles size={15} strokeWidth={1.75} aria-hidden="true" /></span>
+                            <span className="app-dropdown__item-label">{s.displayName || s.name}</span>
                           </MenuItem>
                         ))
                       ) : (
@@ -190,24 +184,25 @@ export function InputAddMenu({
               </MenuSub>
 
               <MenuSub>
-                <MenuSubTrigger className="iam-item">
-                  <span className="iam-item__icon"><Plug size={16} aria-hidden="true" /></span>
-                  <span className="iam-item__label">Connectors</span>
-                  <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
+                <MenuSubTrigger className="app-dropdown__item">
+                  <span className="app-dropdown__item-icon"><Plug size={16} strokeWidth={1.75} aria-hidden="true" /></span>
+                  <span className="app-dropdown__item-label">Connectors</span>
+                  <span className="app-dropdown__item-meta"><ChevronRight size={14} strokeWidth={1.75} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
+                  <MenuSubContent className="app-dropdown" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {CONNECTOR_LIST.slice(0, 8).map((c) => (
-                        <MenuItem key={c.id} className="iam-sub-item" onSelect={() => onNavigateConnectors?.()}>
+                        <MenuItem key={c.id} className="app-dropdown__item" onSelect={() => onNavigateConnectors?.()}>
                           <span className="iam-sub-avatar" style={{ background: c.color || "var(--wb-text-tertiary)" }}>
                             {c.name[0]}
                           </span>
-                          <span className="iam-sub-name">{c.name}</span>
+                          <span className="app-dropdown__item-label">{c.name}</span>
                         </MenuItem>
                       ))}
-                      <MenuItem className="iam-sub-footer" onSelect={() => onNavigateConnectors?.()}>
-                        Manage connectors →
+                      <MenuItem className="app-dropdown__item" onSelect={() => onNavigateConnectors?.()}>
+                        <span className="app-dropdown__item-label">Manage connectors</span>
+                        <span className="app-dropdown__item-meta" aria-hidden="true">→</span>
                       </MenuItem>
                     </div>
                   </MenuSubContent>
@@ -215,34 +210,27 @@ export function InputAddMenu({
               </MenuSub>
             </MenuGroup>
 
-            <MenuSeparator className="iam-divider" />
+            <MenuSeparator className="app-dropdown__divider" />
 
             <MenuGroup className="iam-group">
               <MenuSub>
-                <MenuSubTrigger className="iam-item">
-                  <span className="iam-item__icon"><Wrench size={16} /></span>
-                  <span className="iam-item__label">Tools</span>
-                  <span className="iam-item__chevron"><ChevronRight size={14} strokeWidth={1.5} /></span>
+                <MenuSubTrigger className="app-dropdown__item">
+                  <span className="app-dropdown__item-icon"><Wrench size={16} strokeWidth={1.75} /></span>
+                  <span className="app-dropdown__item-label">Tools</span>
+                  <span className="app-dropdown__item-meta"><ChevronRight size={14} strokeWidth={1.75} /></span>
                 </MenuSubTrigger>
                 <MenuPortal>
-                  <MenuSubContent className="iam-submenu app-dropdown dropdown-menu" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
+                  <MenuSubContent className="app-dropdown" sideOffset={6} avoidCollisions collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}>
                     <div className="iam-submenu__scroll">
                       {tools.length > 0 ? (
                         tools.map((t) => (
-                          <div key={t.name} className="iam-sub-item iam-sub-item--readonly" title={t.description}>
+                          <div key={t.name} className="app-dropdown__item" title={t.description}>
                             <span
-                              className="iam-sub-avatar"
-                              style={{ background: t.source === "pi" ? "var(--wb-accent)" : "var(--wb-text-tertiary)" }}
+                              className={`iam-sub-avatar ${t.source === "pi" ? "iam-sub-avatar--pi" : "iam-sub-avatar--default"}`}
                             >
                               {t.source === "pi" ? "π" : "OB"}
                             </span>
-                            <span className="iam-sub-text">
-                              <span className="iam-sub-name">{t.label || t.name}</span>
-                              <span className="iam-sub-desc">
-                                {t.ninsorAgentPackageHint ? `${t.ninsorAgentPackageHint}` : "app adapter"}
-                                {t.description ? ` · ${t.description.slice(0, 36)}` : ""}
-                              </span>
-                            </span>
+                            <span className="app-dropdown__item-label">{t.label || t.name}</span>
                           </div>
                         ))
                       ) : (

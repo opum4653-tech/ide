@@ -204,7 +204,7 @@ export function ModelsApiKeysCard({
       collapsible
       value={expanded ? "api-keys" : ""}
       onValueChange={(v) => setExpanded(v === "api-keys")}
-      style={{ marginTop: 8 }}
+      className="settings-api-keys-accordion"
     >
       <AccordionItem value="api-keys">
         <AccordionTrigger className="settings-accordion-btn">
@@ -212,7 +212,7 @@ export function ModelsApiKeysCard({
           <span>API Keys</span>
         </AccordionTrigger>
 
-        <AccordionContent style={{ marginTop: 6 }}>
+        <AccordionContent className="settings-api-keys-content">
           {/* OpenAI */}
           <h3 className="settings-group-heading">OpenAI API Key</h3>
           <div className="settings-group">

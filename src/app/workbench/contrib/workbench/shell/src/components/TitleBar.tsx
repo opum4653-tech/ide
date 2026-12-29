@@ -14,13 +14,17 @@ import {
   getContextViewMaxHeight,
   layout2d,
 } from "@app/base/layout";
+import {
+  useCommandHandler,
+} from "@app/keybinding";
+import { CommandMenuItem } from "@app/keybinding/react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 interface MenuItem {
   id: string;
+  commandId?: string;
   label?: string;
   type?: "separator";
-  shortcut?: string;
   action?: "minimize" | "maximize" | "close";
   fileAction?:
     | "newChat"
@@ -35,36 +39,36 @@ interface MenuItem {
 }
 const MENUS: Record<"File" | "Edit" | "Window" | "Help", MenuItem[]> = {
   File: [
-    { id: "newChat", label: "New Chat", shortcut: "Ctrl+N", fileAction: "newChat" },
+    { id: "newChat", commandId: "workbench.action.newChat", label: "New Chat", fileAction: "newChat" },
     { id: "sep-file-1", type: "separator" },
-    { id: "openFile", label: "Open File...", shortcut: "Ctrl+O", fileAction: "openFile" },
-    { id: "openFolder", label: "Open Folder...", shortcut: "Ctrl+K Ctrl+O", fileAction: "openFolder" },
-    { id: "addFolder", label: "Add Folder to Workspace...", fileAction: "addFolder" },
+    { id: "openFile", commandId: "workbench.action.files.openFile", label: "Open File...", fileAction: "openFile" },
+    { id: "openFolder", commandId: "workbench.action.files.openFolder", label: "Open Folder...", fileAction: "openFolder" },
+    { id: "addFolder", commandId: "workbench.action.addRootFolder", label: "Add Folder to Workspace...", fileAction: "addFolder" },
     { id: "sep-file-2", type: "separator" },
-    { id: "settings", label: "Settings", shortcut: "Ctrl+,", fileAction: "openSettings" },
+    { id: "settings", commandId: "workbench.action.openSettings", label: "Settings", fileAction: "openSettings" },
     { id: "sep-file-3", type: "separator" },
-    { id: "closeWindow", label: "Close Window", shortcut: "Alt+F4", action: "close" },
-    { id: "exit", label: "Exit", fileAction: "exit" },
+    { id: "closeWindow", commandId: "workbench.action.closeWindow", label: "Close Window", action: "close" },
+    { id: "exit", commandId: "workbench.action.quit", label: "Exit", fileAction: "exit" },
   ],
   Edit: [
-    { id: "undo", label: "Undo", shortcut: "Ctrl+Z", edit: "undo" },
-    { id: "redo", label: "Redo", shortcut: "Ctrl+Y", edit: "redo" },
+    { id: "undo", commandId: "undo", label: "Undo", edit: "undo" },
+    { id: "redo", commandId: "redo", label: "Redo", edit: "redo" },
     { id: "sep-edit-1", type: "separator" },
-    { id: "cut", label: "Cut", shortcut: "Ctrl+X", edit: "cut" },
-    { id: "copy", label: "Copy", shortcut: "Ctrl+C", edit: "copy" },
-    { id: "paste", label: "Paste", shortcut: "Ctrl+V", edit: "paste" },
+    { id: "cut", commandId: "editor.action.clipboardCutAction", label: "Cut", edit: "cut" },
+    { id: "copy", commandId: "editor.action.clipboardCopyAction", label: "Copy", edit: "copy" },
+    { id: "paste", commandId: "editor.action.clipboardPasteAction", label: "Paste", edit: "paste" },
     { id: "sep-edit-2", type: "separator" },
-    { id: "find", label: "Find", shortcut: "Ctrl+F", edit: "find" },
+    { id: "find", commandId: "actions.find", label: "Find", edit: "find" },
     { id: "sep-edit-3", type: "separator" },
-    { id: "selectAll", label: "Select All", shortcut: "Ctrl+A", edit: "selectAll" },
+    { id: "selectAll", commandId: "editor.action.selectAll", label: "Select All", edit: "selectAll" },
   ],
   Window: [
-    { id: "minimize", label: "Minimize", action: "minimize" },
-    { id: "maximize", label: "Maximize", action: "maximize" },
-    { id: "close", label: "Close", action: "close" },
+    { id: "minimize", commandId: "workbench.action.minimizeWindow", label: "Minimize", action: "minimize" },
+    { id: "maximize", commandId: "workbench.action.toggleMaximizeWindow", label: "Maximize", action: "maximize" },
+    { id: "close", commandId: "workbench.action.windowClose", label: "Close", action: "close" },
   ],
   Help: [
-    { id: "devtools", label: "Toggle Developer Tools", fileAction: "toggleDevTools" },
+    { id: "devtools", commandId: "workbench.action.toggleDevTools", label: "Toggle Developer Tools", fileAction: "toggleDevTools" },
   ],
 };
 type MenuName = keyof typeof MENUS;
@@ -144,6 +148,7 @@ export function TitleBar({
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const [compactMenu, setCompactMenu] = useState(false);
   const [compactOpen, setCompactOpen] = useState(false);
+  const [recordingCommandId, setRecordingCommandId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{
     left: number;
     top: number;
@@ -237,9 +242,16 @@ export function TitleBar({
   }, [openMenu]);
 
   useEffect(() => {
-    if (!openMenu && !compactOpen) return;
+    setRecordingCommandId(null);
+  }, [openMenu, compactOpen]);
 
+  useEffect(() => {
+    if (!openMenu && !compactOpen) return;
     menuItemRefs.current[0]?.focus({ preventScroll: true });
+  }, [openMenu, compactOpen]);
+
+  useEffect(() => {
+    if (!openMenu && !compactOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
@@ -252,11 +264,12 @@ export function TitleBar({
       ) {
         return;
       }
+      setRecordingCommandId(null);
       setOpenMenu(null);
       setCompactOpen(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || recordingCommandId !== null) return;
       event.preventDefault();
       setOpenMenu(null);
       setCompactOpen(false);
@@ -270,7 +283,7 @@ export function TitleBar({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [openMenu, compactOpen, compactMenu]);
+  }, [openMenu, compactOpen, compactMenu, recordingCommandId]);
 
   const getMenuItems = (name: MenuName): MenuItem[] => {
     if (name !== "File") return MENUS[name];
@@ -279,8 +292,8 @@ export function TitleBar({
     const targetIndex = items.findIndex((i) => i.id === "addFolder");
     const closeFolderItem: MenuItem = {
       id: "closeFolder",
+      commandId: "workbench.action.closeFolder",
       label: "Close Folder",
-      shortcut: "Ctrl+K F",
       fileAction: "closeFolder",
     };
     if (targetIndex !== -1) {
@@ -406,6 +419,7 @@ export function TitleBar({
   };
 
   const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (recordingCommandId !== null) return;
     const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
     if (items.length === 0) return;
 
@@ -420,6 +434,26 @@ export function TitleBar({
     event.preventDefault();
     items[nextIndex]?.focus();
   };
+
+  useCommandHandler("workbench.action.newChat", minimal ? undefined : () => { onNewSession?.(); });
+  useCommandHandler("workbench.action.files.openFile", minimal ? undefined : () => { runItem({ id: "openFile", fileAction: "openFile" }); });
+  useCommandHandler("workbench.action.files.openFolder", minimal ? undefined : () => { runItem({ id: "openFolder", fileAction: "openFolder" }); });
+  useCommandHandler("workbench.action.addRootFolder", minimal ? undefined : () => { runItem({ id: "addFolder", fileAction: "addFolder" }); });
+  useCommandHandler("workbench.action.closeFolder", minimal || !hasOpenFolder ? undefined : () => { onCloseFolder?.(); });
+  useCommandHandler("workbench.action.openSettings", minimal ? undefined : () => { onOpenSettings?.(); });
+  useCommandHandler("workbench.action.closeWindow", minimal ? undefined : () => { win("close"); });
+  useCommandHandler("workbench.action.quit", minimal ? undefined : () => { void invoke("app:quit").catch(() => win("close")); });
+  useCommandHandler("undo", minimal ? undefined : () => { runItem({ id: "undo", edit: "undo" }); });
+  useCommandHandler("redo", minimal ? undefined : () => { runItem({ id: "redo", edit: "redo" }); });
+  useCommandHandler("editor.action.clipboardCutAction", minimal ? undefined : () => { runItem({ id: "cut", edit: "cut" }); });
+  useCommandHandler("editor.action.clipboardCopyAction", minimal ? undefined : () => { runItem({ id: "copy", edit: "copy" }); });
+  useCommandHandler("editor.action.clipboardPasteAction", minimal ? undefined : () => { runItem({ id: "paste", edit: "paste" }); });
+  useCommandHandler("actions.find", minimal ? undefined : () => { if (!onOpenSearch) return false; onOpenSearch(); return true; });
+  useCommandHandler("editor.action.selectAll", minimal ? undefined : () => { runItem({ id: "selectAll", edit: "selectAll" }); });
+  useCommandHandler("workbench.action.minimizeWindow", minimal ? undefined : () => { win("minimize"); });
+  useCommandHandler("workbench.action.toggleMaximizeWindow", minimal ? undefined : () => { win("maximize"); });
+  useCommandHandler("workbench.action.windowClose", minimal ? undefined : () => { win("close"); });
+  useCommandHandler("workbench.action.toggleDevTools", minimal ? undefined : () => { void invoke("debug:toggle-devtools").catch(() => {}); });
 
   if (minimal) {
     return (
@@ -486,7 +520,7 @@ export function TitleBar({
             {compactOpen && (
               <div
                 ref={compactMenuRef}
-                className="titlebar__menu-dropdown menubar-menu-items-holder app-dropdown dropdown-menu"
+                className="app-dropdown app-dropdown--fixed"
                 role="menu"
                 data-app-nodrag
                 style={{
@@ -499,7 +533,7 @@ export function TitleBar({
                   <button
                     key={name}
                     type="button"
-                    className="titlebar__menu-item"
+                    className="app-dropdown__item"
                     role="menuitem"
                     aria-haspopup="menu"
                     aria-expanded={openMenu === name}
@@ -509,8 +543,8 @@ export function TitleBar({
                       setOpenMenu((prev) => (prev === name ? null : name));
                     }}
                   >
-                    <span>{name}</span>
-                    <span className="titlebar__menu-shortcut" aria-hidden="true">›</span>
+                    <span className="app-dropdown__item-label">{name}</span>
+                    <span className="app-dropdown__item-meta" aria-hidden="true">›</span>
                   </button>
                 ))}
               </div>
@@ -519,7 +553,10 @@ export function TitleBar({
               <div
                 id="titlebar-menu-popup"
                 ref={menuRef}
-                className="titlebar__menu-dropdown menubar-menu-items-holder app-dropdown dropdown-menu"
+                className={
+                  "app-dropdown app-dropdown--fixed" +
+                  (recordingCommandId ? " app-dropdown--recording" : "")
+                }
                 role="menu"
                 tabIndex={-1}
                 aria-labelledby={`titlebar-menu-${openMenu.toLowerCase()}`}
@@ -540,21 +577,21 @@ export function TitleBar({
                   item.type === "separator" ? (
                     <div key={item.id} className="app-dropdown__divider" role="separator" />
                   ) : (
-                    <button
+                    <CommandMenuItem
                       key={item.id}
-                      ref={(element) => { menuItemRefs.current[index] = element; }}
-                      type="button"
-                      className="titlebar__menu-item"
-                      role="menuitem"
-                      onClick={() => {
+                      commandId={item.commandId ?? item.id}
+                      label={item.label ?? item.id}
+                      recording={recordingCommandId === (item.commandId ?? item.id)}
+                      onStartRecord={() => setRecordingCommandId(item.commandId ?? item.id)}
+                      onStopRecord={() => setRecordingCommandId(null)}
+                      buttonRef={(element) => { menuItemRefs.current[index] = element; }}
+                      onSelect={() => {
+                        setRecordingCommandId(null);
                         setOpenMenu(null);
                         setCompactOpen(false);
                         runItem(item);
                       }}
-                    >
-                      <span>{item.label}</span>
-                      {item.shortcut && <span className="titlebar__menu-shortcut">{item.shortcut}</span>}
-                    </button>
+                    />
                   ),
                 )}
               </div>
@@ -586,7 +623,10 @@ export function TitleBar({
           <div
             id="titlebar-menu-popup"
             ref={menuRef}
-            className="titlebar__menu-dropdown menubar-menu-items-holder app-dropdown dropdown-menu"
+            className={
+              "app-dropdown app-dropdown--fixed" +
+              (recordingCommandId ? " app-dropdown--recording" : "")
+            }
             role="menu"
             tabIndex={-1}
             aria-labelledby={`titlebar-menu-${openMenu.toLowerCase()}`}
@@ -608,20 +648,20 @@ export function TitleBar({
               item.type === "separator" ? (
                 <div key={item.id} className="app-dropdown__divider" role="separator" />
               ) : (
-                <button
+                <CommandMenuItem
                   key={item.id}
-                  ref={(element) => { menuItemRefs.current[index] = element; }}
-                  type="button"
-                  className="titlebar__menu-item"
-                  role="menuitem"
-                  onClick={() => {
+                  commandId={item.commandId ?? item.id}
+                  label={item.label ?? item.id}
+                  recording={recordingCommandId === (item.commandId ?? item.id)}
+                  onStartRecord={() => setRecordingCommandId(item.commandId ?? item.id)}
+                  onStopRecord={() => setRecordingCommandId(null)}
+                  buttonRef={(element) => { menuItemRefs.current[index] = element; }}
+                  onSelect={() => {
+                    setRecordingCommandId(null);
                     setOpenMenu(null);
                     runItem(item);
                   }}
-                >
-                  <span>{item.label}</span>
-                  {item.shortcut && <span className="titlebar__menu-shortcut">{item.shortcut}</span>}
-                </button>
+                />
               ),
             )}
           </div>

@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("AgentsComputerUseCard", () => {
-  it("renders all Windows pointer schemes and dispatches config update on scheme click", () => {
+  it("renders official settings card dropdown with pointer icons and names", () => {
     const onUpdateConfig = vi.fn();
     render(
       <AgentsComputerUseCard
@@ -26,16 +26,18 @@ describe("AgentsComputerUseCard", () => {
       />,
     );
 
+    expect(screen.queryByTestId("cursor-scheme-tile-ninsorAgent")).toBeNull();
+    const trigger = screen.getByTestId("cursor-scheme-select");
+    expect(trigger.getAttribute("role")).toBe("combobox");
+    expect(trigger.textContent).toContain(COMPUTER_USE_CURSOR_THEMES[0]!.label);
+
+    fireEvent.click(trigger);
+
     for (const scheme of COMPUTER_USE_CURSOR_THEMES) {
-      expect(screen.getByTestId(`cursor-scheme-tile-${scheme.id}`)).toBeTruthy();
+      expect(screen.getByRole("option", { name: scheme.label })).toBeTruthy();
     }
 
-    const defaultTile = screen.getByTestId("cursor-scheme-tile-ninsorAgent");
-    expect(defaultTile.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByRole("combobox")).toBeNull();
-
-    const winBlackTile = screen.getByTestId("cursor-scheme-tile-windowsBlack");
-    fireEvent.click(winBlackTile);
+    fireEvent.click(screen.getByRole("option", { name: "Windows Black" }));
 
     expect(onUpdateConfig).toHaveBeenCalledWith({
       computerUseCursorTheme: "windowsBlack",

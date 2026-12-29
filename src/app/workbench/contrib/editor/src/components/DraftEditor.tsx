@@ -68,7 +68,7 @@ export function DraftEditor({
         type="button"
         data-testid="draft-editor-cancel"
         onClick={onClose}
-        style={{ padding: "6px 12px" }}
+        className="draft-editor__btn"
       >
         {localize("common.cancel", "Cancel")}
       </button>
@@ -77,7 +77,7 @@ export function DraftEditor({
           type="button"
           data-testid="draft-editor-copy"
           onClick={handleCopy}
-          style={{ padding: "6px 12px" }}
+          className="draft-editor__btn"
         >
           {localize("editor.draft.copyMarkdown", "Copy Markdown")}
         </button>
@@ -87,7 +87,7 @@ export function DraftEditor({
           type="button"
           data-testid="draft-editor-apply"
           onClick={handleApply}
-          style={{ padding: "6px 12px", fontWeight: 600 }}
+          className="draft-editor__btn--primary"
         >
           {localize("editor.draft.applyToChat", "Apply to Conversation")}
         </button>
@@ -99,7 +99,7 @@ export function DraftEditor({
     <Modal open={open} onClose={onClose} title={title} footer={footer}>
       <div
         data-testid="draft-editor-body"
-        style={{ minHeight: 360, maxHeight: "60vh", overflow: "auto" }}
+        className="draft-editor__body"
       >
         {open ? (
           <TiptapEditor

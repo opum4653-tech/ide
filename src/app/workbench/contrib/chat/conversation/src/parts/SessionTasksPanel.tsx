@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, ListTodo, Loader2, Trash2 } from "lucide-react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import type { SessionTask } from "@app/sharedTypes";
 import {
   tasksAddForSession,
@@ -160,9 +160,7 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
       </div>
 
       {loading && tasks.length === 0 ? (
-        <div className="session-tasks__hint" role="status" aria-busy="true">
-          <Skeleton count={3} height={28} />
-        </div>
+        <SkeletonShapeBlock shape="entry-list" count={3} />
       ) : tasks.length === 0 ? (
         <p className="session-tasks__hint">{locale.t("tasks.empty")}</p>
       ) : (

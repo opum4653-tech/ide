@@ -3,6 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { LRUCache } from "lru-cache";
+import { Throttler } from "../../../../base/common/async.js";
 import { wrapIpcHandler } from "../wrap";
 import { confirmDangerousAction } from "../nativeConfirm";
 import { progressSnapshot, cancelProgress, retryProgress } from "../../../../platform/agent/node/resources/progressRuns";
@@ -21,6 +23,12 @@ import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { getNeedsReviewGate } from "../../../../platform/agent/node/permissions/needsReviewSingleton";
 import { summarizeNeedsReviewState } from "../../../../platform/agent/node/permissions/needsReviewGate";
 import { readExtensionPolicyConfig, writeExtensionPolicyConfig } from "../../../../platform/agent/node/extensions/extensionResources";
+
+const rendererPluginEntriesThrottler = new Throttler();
+const rendererPluginEntriesCache = new LRUCache<string, readonly unknown[]>({
+  max: 2,
+  ttl: 5_000,
+});
 
 function isSlotDisabled(): boolean {
   return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
@@ -202,11 +210,17 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   wrapIpcHandler("agent:extension-policy-get", async () => readExtensionPolicyConfig());
   wrapIpcHandler("agent:extension-policy-save", async (_e, args: unknown) => {
     const input = recordValue(args, "extension policy save payload");
+    const nextAllowlist = Array.isArray(input.allowlistPackageNames)
+      ? input.allowlistPackageNames.filter((entry): entry is string => typeof entry === "string")
+      : [];
+    const nextDenylist = Array.isArray(input.denylistPackageNames)
+      ? input.denylistPackageNames.filter((entry): entry is string => typeof entry === "string")
+      : [];
+    await confirmExtensionPolicy(nextAllowlist, nextDenylist);
     const config = await writeExtensionPolicyConfig({
-      allowlistPackageNames: Array.isArray(input.allowlistPackageNames) ? input.allowlistPackageNames.filter((entry): entry is string => typeof entry === "string") : [],
-      denylistPackageNames: Array.isArray(input.denylistPackageNames) ? input.denylistPackageNames.filter((entry): entry is string => typeof entry === "string") : [],
+      allowlistPackageNames: nextAllowlist,
+      denylistPackageNames: nextDenylist,
     });
-    await confirmExtensionPolicy(config.allowlistPackageNames, config.denylistPackageNames);
     return agentHost.updateExtensionPolicy(config);
   });
   wrapIpcHandler("agent:plugin-config", async (_e, args: { id: string; config: unknown }) => {
@@ -219,8 +233,16 @@ export function registerPluginIpc(deps: AgentHostIpcDeps): void {
   });
   wrapIpcHandler("agent:renderer-plugin-entries", async () => {
     if (isSlotDisabled()) return [];
-    await ensureAgentHost();
-    return agentHost.listRendererPluginEntries();
+    const cached = rendererPluginEntriesCache.get("entries");
+    if (cached) return cached;
+    return rendererPluginEntriesThrottler.queue(async () => {
+      const again = rendererPluginEntriesCache.get("entries");
+      if (again) return again;
+      await ensureAgentHost();
+      const entries = await agentHost.listRendererPluginEntries();
+      rendererPluginEntriesCache.set("entries", entries);
+      return entries;
+    });
   });
   wrapIpcHandler("agent:renderer-plugin-boot", async () => {
     if (isSlotDisabled()) return { rev: "disabled", entries: [] };

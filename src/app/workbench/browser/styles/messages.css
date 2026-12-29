@@ -53,8 +53,8 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(var(--wb-blur-sm, 8px));
+  -webkit-backdrop-filter: blur(var(--wb-blur-sm, 8px));
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .chat-rail__trigger:hover {
@@ -618,7 +618,7 @@
 }
 .chatview__tool-card {
   border: var(--wb-card-border);
-  border-radius: 10px;
+  border-radius: var(--wb-card-radius, 16px);
   background: var(--wb-bg-primary);
   margin-bottom: 12px;
   overflow: hidden;
@@ -826,6 +826,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .chatview__error-retry,
 .chatview__error-close {
@@ -1093,12 +1094,12 @@
 
 .msg__bubble {
   max-width: 100%;
-  padding: 10px 16px;
+  padding: 8px var(--wb-message-padding-inline, 16px);
   background: var(--wb-bg-secondary);
   color: var(--wb-text-strong);
-  border-radius: var(--wb-radius-lg, 8px);
-  font-size: var(--wb-chat-font-size, 15px);
-  line-height: var(--wb-chat-line-height, 1.68);
+  border-radius: var(--wb-card-radius, 16px);
+  font-size: var(--wb-chat-font-size, 16px);
+  line-height: var(--wb-chat-line-height, 1.5);
   font-weight: 400;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1113,11 +1114,11 @@
 .msg--assistant .msg__bubble {
   background: transparent;
   color: var(--wb-text-strong);
-  padding: 0;
+  padding: var(--wb-response-row-padding-y, 12px) 0;
   max-width: 100%;
   border-radius: 0;
-  font-size: var(--wb-chat-font-size, 15px);
-  line-height: var(--wb-chat-line-height, 1.68);
+  font-size: var(--wb-chat-font-size, 16px);
+  line-height: var(--wb-chat-line-height, 1.5);
   font-weight: 400;
 }
 

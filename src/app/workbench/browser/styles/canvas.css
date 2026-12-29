@@ -35,7 +35,7 @@
 }
 .canvas-panel__sash:hover,
 .canvas-panel__sash:focus-visible {
-  background: var(--wb-accent, rgba(0, 0, 0, 0.18));
+  background: transparent;
   outline: none;
 }
 
@@ -132,12 +132,17 @@
   background: transparent;
 }
 
-.canvas-panel__empty,
-.canvas-panel__loading {
+.canvas-panel__empty {
   padding: 24px;
   text-align: center;
   font-size: var(--wb-font-size-sm);
   opacity: 0.6;
+}
+
+.canvas-panel__loading {
+  width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
 }
 
 .canvas-markdown {

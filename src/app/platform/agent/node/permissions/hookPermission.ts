@@ -89,7 +89,11 @@ async function requestHookPermission(title: string, message: string, request?: a
     return "deny";
   }
 
-  const runtimePolicy = evaluateRuntimeToolPolicy(request.toolName ?? "", request, runtimeCfg, projectRoots);
+  const runtimeInput =
+    request.input && typeof request.input === "object" && !Array.isArray(request.input)
+      ? request.input
+      : request;
+  const runtimePolicy = evaluateRuntimeToolPolicy(request.toolName ?? "", runtimeInput, runtimeCfg, projectRoots);
   if (runtimePolicy.action === "deny") {
     return "deny";
   }

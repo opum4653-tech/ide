@@ -8,8 +8,9 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-import { app, ipcMain, type BrowserWindow } from "electron";
+import { app, type BrowserWindow } from "electron";
 import { spawn as spawnPty, type IPty } from "node-pty";
+import { wrapIpcHandler } from "./wrap";
 
 export interface DetectedTerminalProfile {
   profileName: string;
@@ -31,6 +32,21 @@ const sessions = new Map<string, TerminalSession>();
 
 const MAX_SESSIONS = 12;
 const OUTPUT_CHUNK_CAP = 8 * 1024;
+const MAX_INPUT_BYTES = 1024 * 1024;
+const SAFE_SHELL_ARGS = new Set(["-nologo", "-l", "--login", "-i"]);
+const SECRET_ENV_RE = /(?:API_KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL|AUTH_KEY|PRIVATE_KEY|COOKIE|OPENAI_|ANTHROPIC_|GEMINI_|GOOGLE_API|AWS_SECRET)/i;
+
+function scrubTerminalEnv(base: NodeJS.ProcessEnv): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (typeof value !== "string") continue;
+    if (SECRET_ENV_RE.test(key)) continue;
+    clean[key] = value;
+  }
+  clean.TERM = "xterm-256color";
+  clean.TERM_PROGRAM = "vscode";
+  return clean;
+}
 
 function detectProfiles(): DetectedTerminalProfile[] {
   const profiles: DetectedTerminalProfile[] = [];
@@ -136,7 +152,8 @@ function resolveShellLaunch(
       throw new Error(`terminal: unsupported shell profile ${requestedShellPath}`);
     }
     const args = Array.isArray(requestedArgs)
-      ? requestedArgs.filter((item): item is string => typeof item === "string")
+      ? requestedArgs
+          .filter((item): item is string => typeof item === "string" && SAFE_SHELL_ARGS.has(item.toLowerCase()))
       : (match.args ?? []);
     return {
       file: match.path,
@@ -166,19 +183,23 @@ function sendTo(win: BrowserWindow | null | undefined, channel: string, payload:
 }
 
 function sendOutput(getWindow: () => Electron.BrowserWindow | null, id: string, data: string): void {
-  let chunk = "";
-  let chunkBytes = 0;
-  for (const character of data) {
-    const characterBytes = Buffer.byteLength(character, "utf8");
-    if (chunkBytes + characterBytes > OUTPUT_CHUNK_CAP && chunk) {
-      sendTo(getWindow(), "terminal:output", { id, data: chunk });
-      chunk = "";
-      chunkBytes = 0;
-    }
-    chunk += character;
-    chunkBytes += characterBytes;
+  const win = getWindow();
+  if (!win || win.isDestroyed() || data.length === 0) return;
+  if (Buffer.byteLength(data, "utf8") <= OUTPUT_CHUNK_CAP) {
+    sendTo(win, "terminal:output", { id, data });
+    return;
   }
-  if (chunk) sendTo(getWindow(), "terminal:output", { id, data: chunk });
+  // Slice in safe UTF-16 windows <= OUTPUT_CHUNK_CAP / 3 chars (at most 3 UTF-8 bytes per BMP code unit; split avoids surrogate pair breaks)
+  const step = Math.floor(OUTPUT_CHUNK_CAP / 4);
+  for (let offset = 0; offset < data.length; ) {
+    let end = Math.min(data.length, offset + step);
+    if (end < data.length) {
+      const code = data.charCodeAt(end - 1);
+      if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+    }
+    sendTo(win, "terminal:output", { id, data: data.slice(offset, end) });
+    offset = end;
+  }
 }
 
 export function registerTerminalPanelIpc(options: {
@@ -188,11 +209,11 @@ export function registerTerminalPanelIpc(options: {
    
   getTrustedRoot: () => string | null;
 }): void {
-  ipcMain.handle("terminal:profiles", () => {
+  wrapIpcHandler("terminal:profiles", () => {
     return detectProfiles();
   });
 
-  ipcMain.handle("terminal:create", async (_e, args: unknown) => {
+  wrapIpcHandler("terminal:create", async (_e, args: unknown) => {
     const input = (args ?? {}) as {
       cwd?: unknown;
       cols?: unknown;
@@ -201,11 +222,10 @@ export function registerTerminalPanelIpc(options: {
       args?: unknown;
     };
     const defaultHome = resolve(homedir());
-    const requested = typeof input.cwd === "string" && input.cwd.trim() ? input.cwd : defaultHome;
+    const hasExplicitCwd = typeof input.cwd === "string" && input.cwd.trim().length > 0;
+    const requested = hasExplicitCwd ? (input.cwd as string) : defaultHome;
     const cwd = resolve(isAbsolute(requested) ? requested : resolve(defaultHome, requested));
     const trusted = options.getTrustedRoot();
-    const samePath = (a: string, b: string) =>
-      process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
     const contained = trusted ? (() => {
       const resolvedTrusted = resolve(trusted);
       const lhs = process.platform === "win32" ? resolvedTrusted.toLowerCase() : resolvedTrusted;
@@ -213,8 +233,7 @@ export function registerTerminalPanelIpc(options: {
       const rel = relative(lhs, rhs);
       return !rel.startsWith("..") && !isAbsolute(rel);
     })() : false;
-    const isDefaultHome = samePath(cwd, defaultHome);
-    if (!isDefaultHome && !contained && !(await options.isTrustedCwd(cwd))) {
+    if (hasExplicitCwd && !contained && !(await options.isTrustedCwd(cwd))) {
       throw new Error(`terminal: cwd is not a trusted workspace (grant folder trust first): ${cwd}`);
     }
     if (sessions.size >= MAX_SESSIONS) {
@@ -225,7 +244,7 @@ export function registerTerminalPanelIpc(options: {
     const rows = terminalDimension(input.rows, 30, 200);
     const pty = spawnPty(file, shellArgs, {
       cwd,
-      env: { ...process.env, TERM: "xterm-256color", TERM_PROGRAM: "vscode" },
+      env: scrubTerminalEnv(process.env),
       name: "xterm-256color",
       cols,
       rows,
@@ -249,15 +268,19 @@ export function registerTerminalPanelIpc(options: {
     return { id, pid: pty.pid, cwd, shell: file, profileName, icon };
   });
 
-  ipcMain.handle("terminal:input", (_e, args: unknown) => {
+  wrapIpcHandler("terminal:input", (_e, args: unknown) => {
     const input = (args ?? {}) as { id?: unknown; data?: unknown };
     const session = sessions.get(String(input.id ?? ""));
     if (!session) throw new Error(`terminal: unknown session ${String(input.id)}`);
-    session.pty.write(String(input.data ?? ""));
+    const data = String(input.data ?? "");
+    if (Buffer.byteLength(data, "utf8") > MAX_INPUT_BYTES) {
+      throw new Error(`terminal: input exceeds max size (${MAX_INPUT_BYTES} bytes)`);
+    }
+    session.pty.write(data);
     return { ok: true };
   });
 
-  ipcMain.handle("terminal:resize", (_e, args: unknown) => {
+  wrapIpcHandler("terminal:resize", (_e, args: unknown) => {
     const input = (args ?? {}) as { id?: unknown; cols?: unknown; rows?: unknown };
     const session = sessions.get(String(input.id ?? ""));
     if (!session) throw new Error(`terminal: unknown session ${String(input.id)}`);
@@ -267,12 +290,16 @@ export function registerTerminalPanelIpc(options: {
     return { ok: true };
   });
 
-  ipcMain.handle("terminal:kill", (_e, args: unknown) => {
+  wrapIpcHandler("terminal:kill", (_e, args: unknown) => {
     const input = (args ?? {}) as { id?: unknown };
     const session = sessions.get(String(input.id ?? ""));
     if (!session) return { ok: true };
-    session.pty.kill();
     sessions.delete(session.id);
+    try {
+      session.pty.kill();
+    } catch {
+      // process may already have exited
+    }
     return { ok: true };
   });
 

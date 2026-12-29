@@ -5,8 +5,14 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { LRUCache } from "lru-cache";
 import { agentHome } from "@app/storage";
 import type { BridgeConfig } from "./types";
+
+const bridgeConfigCache = new LRUCache<string, BridgeConfig>({
+  max: 8,
+  ttl: 30_000,
+});
 
 export const DEFAULT_BRIDGE_PORT = 47823;
 // Keep in sync with resources/extensions/ninide-browser-bridge/src/shared/config.js.
@@ -35,15 +41,21 @@ export function saveBridgeConfig(config: BridgeConfig, baseDir?: string): Bridge
   const dir = bridgeDir(baseDir);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   writeFileSync(bridgeConfigPath(baseDir), JSON.stringify(clean, null, 2), "utf8");
+  bridgeConfigCache.set(bridgeConfigPath(baseDir), clean);
   return clean;
 }
 
 export function loadBridgeConfig(baseDir?: string): BridgeConfig {
   const path = bridgeConfigPath(baseDir);
+  const cached = bridgeConfigCache.get(path);
+  if (cached) return cached;
   if (existsSync(path)) {
     try {
       const parsed = sanitize(JSON.parse(readFileSync(path, "utf8")));
-      if (parsed) return parsed;
+      if (parsed) {
+        bridgeConfigCache.set(path, parsed);
+        return parsed;
+      }
     } catch {
       // fall through and create a new config
     }

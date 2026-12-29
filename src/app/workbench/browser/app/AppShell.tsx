@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, Suspense, useCallback, useEffect, useState } from "react";
+import { installGlobalKeybindingDispatcher } from "@app/keybinding";
 import { GlobalConfirmHost } from "@/components/GlobalConfirmHost";
 import { AnnouncementCard, ToastNotifications } from "@app/primitives";
 import {
@@ -39,6 +40,8 @@ export const AppShell = memo(function AppShell({ runtime }: { runtime: AppShellR
   );
   const announcement = useAnnouncementStore((s) => s.active);
   const dismissAnnouncement = useAnnouncementStore((s) => s.dismissAnnouncement);
+
+  useEffect(() => installGlobalKeybindingDispatcher(), []);
 
   useEffect(() => {
     const onToggle = (ev: Event) => {

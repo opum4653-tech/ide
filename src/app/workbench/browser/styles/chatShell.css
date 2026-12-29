@@ -498,13 +498,46 @@
 .app__workspace-panel .wb-split-pane {
   background: transparent;
 }
+/* Single source of truth for the shared Composer card across New Chat (Home) and active Chat. */
+.wb-composer-wrap,
 .home__composer-area {
-  max-width: var(--wb-composer-max-width, 720px);
+  width: 100%;
+  max-width: 768px;
+  margin-inline: auto;
+}
+.wb-composer,
+.wb-composer--inline,
+.wb-composer--latched {
+  border-radius: var(--wb-composer-radius, 26px);
+  min-height: 52px;
+  background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
+  border: 0;
+  outline: none;
+  box-shadow: var(--wb-elevation-composer);
+}
+.wb-composer {
+  justify-content: center;
+  padding: var(--wb-composer-control-inset, 8px);
+}
+.wb-composer--inline {
+  padding: var(--wb-composer-control-inset, 8px);
+}
+.wb-composer--latched {
+  padding: 15px 18px var(--wb-composer-control-inset, 8px);
+}
+.wb-composer:focus,
+.wb-composer:focus-within,
+.wb-composer:focus-visible {
+  border: 0;
+  outline: none;
+  box-shadow: var(--wb-elevation-composer);
 }
 /* Cards, tables and UI inside the chat page use the sidebar body and chat-box surface color, with ChatGPT-style borders. */
 .chatview {
   --wb-card-bg: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
   --wb-bg-elevated: var(--app-shell-chrome-bg, var(--wb-sidebar-bg));
+  --wb-composer-max-width: 768px;
+  --app-chat-card-width: 768px;
 }
 .chatview .md-code-container,
 .chatview .md-code-header,
@@ -522,34 +555,32 @@
 .chatview .md-table-wrapper,
 .chatview .chatview__tool-card {
   border: var(--wb-card-border);
-  border-radius: var(--wb-radius-lg, 8px);
+  border-radius: var(--wb-card-radius, 16px);
   overflow: hidden;
 }
 .chatview .msg--user .msg__user-card {
-  border: var(--wb-card-border);
-  border-radius: var(--wb-radius-lg, 8px);
+  background: color-mix(in srgb, var(--wb-text-strong) 6%, transparent);
+  border: 0;
+  border-radius: 20px;
+  min-height: var(--wb-message-min-height, 40px);
 }
-.chatview .wb-composer,
-.home__composer-area .wb-composer {
-  background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border: var(--wb-card-border);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--wb-palette-black-100) 16%, transparent);
+[data-theme="dark"] .chatview .msg--user .msg__user-card {
+  background: color-mix(in srgb, var(--wb-text-strong) 10%, transparent);
 }
-.chatview .wb-composer:focus-within,
-.home__composer-area .wb-composer:focus-within {
-  border: var(--wb-card-border);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--wb-palette-black-100) 20%, transparent);
+.chatview .msg--user .msg__user-card:hover {
+  background: color-mix(in srgb, var(--wb-text-strong) 8%, transparent);
+}
+[data-theme="dark"] .chatview .msg--user .msg__user-card:hover {
+  background: color-mix(in srgb, var(--wb-text-strong) 13%, transparent);
+}
+.chatview .msg--user .msg__bubble {
+  border-radius: 20px;
+  min-height: var(--wb-message-min-height, 40px);
+  padding: 8px var(--wb-message-padding-inline, 16px);
 }
 .home__suggestion-btn:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-text-strong);
-}
-.chatview .msg--user .msg__user-card {
-  background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
-  border: var(--wb-card-border);
-}
-.chatview .msg--user .msg__user-card:hover {
-  background: var(--wb-card-hover-bg);
 }
 .chatview .chatview__error-banner {
   background: var(--app-shell-chrome-bg, var(--wb-sidebar-bg, var(--wb-home-bg-primary)));
@@ -564,10 +595,8 @@
   color: var(--wb-status-error);
 }
 @media (prefers-reduced-motion: reduce) {
-  .chatview .wb-composer,
-  .chatview .wb-composer:focus-within,
-  .home__composer-area .wb-composer,
-  .home__composer-area .wb-composer:focus-within {
+  .wb-composer,
+  .wb-composer:focus-within {
     transition: none;
   }
 }

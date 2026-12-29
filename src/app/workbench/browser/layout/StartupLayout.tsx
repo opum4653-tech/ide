@@ -5,8 +5,11 @@
 
 import { Folder, FolderOpen, GitBranch, Settings, Terminal } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useCommandHandler, useKeybindingLabel } from "@app/keybinding";
 import { TitleBar } from "@app/shell";
-import { Button } from "@app/primitives";
+import { SidebarHeaderActions } from "@app/sidebar";
+import { Button, SkeletonShapeBlock } from "@app/primitives";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
 import { openOne } from "@app/platform/electronApi";
 import { IS_MACOS } from "@app/platform/platform";
@@ -15,6 +18,7 @@ import logoMarkUrl from "@/assets/appLogo.svg";
 import { StartupBrandHeader } from "./StartupBrandHeader";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { RightSidebar } from "./RightSidebar";
+import { SidebarSurface } from "./SidebarSurface";
 import { SignInSurface } from "./IDELayoutOverlays";
 import type { AppShellRuntime, SettingsSection } from "../app/types";
 import { formatWorkspaceLabel, type StartupView } from "../app/startupState";
@@ -51,26 +55,26 @@ export function StartupLayout({
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [enteringCwd, setEnteringCwd] = useState<string | null>(null);
   const [actionModal, setActionModal] = useState<StartupActionModalMode>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const storeWorkspaces = useSessionsStore((s) => s.workspaces);
 
+  const toggleSidebar = useCallback(() => setSidebarOpen((o) => !o), []);
   const toggleRightSidebar = useCallback(() => setRightSidebarOpen((o) => !o), []);
   const toggleTerminal = useCallback(() => setTerminalOpen((o) => !o), []);
+  const terminalShortcut = useKeybindingLabel("workbench.action.terminal.toggleTerminal");
+
+  useCommandHandler(
+    "workbench.action.terminal.toggleTerminal",
+    onboardingStage ? undefined : toggleTerminal,
+  );
 
   useEffect(() => {
     if (onboardingStage) return;
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === "`") {
-        event.preventDefault();
-        toggleTerminal();
-      }
-    };
     const onToggleTerminal = () => toggleTerminal();
-    window.addEventListener("keydown", onKey);
     window.addEventListener("app:toggle-terminal", onToggleTerminal);
     return () => {
-      window.removeEventListener("keydown", onKey);
       window.removeEventListener("app:toggle-terminal", onToggleTerminal);
     };
   }, [toggleTerminal, onboardingStage]);
@@ -201,11 +205,15 @@ export function StartupLayout({
               </button>
               {!onboardingStage && (
                 <>
+                  <SidebarHeaderActions
+                    sidebarCollapsed={!sidebarOpen}
+                    onToggleSidebar={toggleSidebar}
+                  />
                   <button
                     type="button"
                     className="sidebar__icon-btn"
                     aria-label={terminalOpen ? "Hide terminal" : "Show terminal"}
-                    title="Toggle Terminal (Ctrl+`)"
+                    title={terminalShortcut ? `Toggle Terminal (${terminalShortcut})` : "Toggle Terminal"}
                     onClick={toggleTerminal}
                   >
                     <span
@@ -241,7 +249,55 @@ export function StartupLayout({
       )}
 
       <div className="app__body startup-layout__body">
-        <div className="app__workspace-content">
+        <div className="app__body-row">
+          {!onboardingStage && sidebarOpen && (
+            <ErrorBoundary compact title="An error occurred in sidebar view">
+              <SidebarSurface
+                onNewSession={() => {
+                  runtime.setSidebarCollapsed(false);
+                  runtime.handleNewSession();
+                  onEnterWorkspace();
+                }}
+                onSelect={(sessionId) => {
+                  runtime.setSidebarCollapsed(false);
+                  runtime.handleSelectSession(sessionId);
+                  onEnterWorkspace();
+                }}
+                onNavigate={(view) => {
+                  runtime.setSidebarCollapsed(false);
+                  runtime.handleNavigate(view);
+                  onEnterWorkspace();
+                }}
+                onOpenSearch={() => {
+                  runtime.setSidebarCollapsed(false);
+                  runtime.setSearchOpen(true);
+                  onEnterWorkspace();
+                }}
+                onOpenSettings={() => openStartupSettings("general")}
+                onOpenSettingsSection={(section: string) =>
+                  openStartupSettings(section as SettingsSection)
+                }
+                onOpenProject={(projectId) => {
+                  runtime.setSidebarCollapsed(false);
+                  runtime.handleOpenProjectFromSidebar(projectId);
+                  onEnterWorkspace();
+                }}
+                onStartProjectConversation={(projectId) => {
+                  runtime.setSidebarCollapsed(false);
+                  void runtime.handleStartProjectConversation(projectId);
+                  onEnterWorkspace();
+                }}
+                activeWorkspaceCwd={runtime.selectedWorkspaceCwd}
+                onSelectWorkspace={(cwd) => {
+                  runtime.setSidebarCollapsed(false);
+                  void launchWorkspace(cwd);
+                }}
+                onToggleCollapse={() => setSidebarOpen(false)}
+                activeNav={startupView === "settings" ? "Settings" : ""}
+              />
+            </ErrorBoundary>
+          )}
+          <div className="app__workspace-content">
           <div className="app__workspace-column">
             <WorkspacePanel>
               {enteringCwd ? (
@@ -260,7 +316,7 @@ export function StartupLayout({
                 <main className="startup-settings" data-testid="startup-settings">
                   <div className="startup-settings__body">
                     <Suspense
-                      fallback={<div className="startup-settings__loading">Loading settings…</div>}
+                      fallback={<SkeletonShapeBlock shape="settings-group" count={4} />}
                     >
                       <SettingsPanel
                         open
@@ -429,6 +485,7 @@ export function StartupLayout({
               onSelectWorkspace={launchWorkspace}
             />
           ) : null}
+          </div>
         </div>
         {!onboardingStage ? (
           <TerminalViewHost

@@ -10,7 +10,15 @@ import { createPatch } from "diff";
 import { wrapIpcHandler } from "./wrap";
 import { recordValue, requiredString } from "./validation";
 import { listFileSnapshots, type FileSnapshot } from "../../../platform/agent/node/sessions/rewindSnapshot";
+import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "../agent/workerClient";
 import { agentHost, ensureAgentHostLoaded } from "./agent/agentHostProxy";
+
+async function loadFileSnapshots(sessionId: string): Promise<FileSnapshot[]> {
+  if (shouldUseAgentWorkerProcess()) {
+    return getAgentWorkerClient().callWorker<FileSnapshot[]>("__listFileSnapshots", sessionId);
+  }
+  return listFileSnapshots(sessionId);
+}
 
 export interface ArtifactIndexEntry {
   path: string;
@@ -53,7 +61,7 @@ export function registerArtifactsIpc(): void {
   wrapIpcHandler("artifacts:index", async (_e, args?: unknown) => {
     const input = (args ?? {}) as { sessionId?: unknown };
     const sessionId = requiredString(input.sessionId, "sessionId");
-    const snapshots = await listFileSnapshots(sessionId);
+    const snapshots = await loadFileSnapshots(sessionId);
     return { sessionId, artifacts: groupByPath(snapshots), total: snapshots.length };
   });
 
@@ -61,7 +69,7 @@ export function registerArtifactsIpc(): void {
     const input = recordValue(args, "artifacts:history payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
     const path = requiredString(input.path, "path");
-    const snapshots = (await listFileSnapshots(sessionId)).filter((entry) => entry.path === path);
+    const snapshots = (await loadFileSnapshots(sessionId)).filter((entry) => entry.path === path);
     const current = await readCurrent(path);
     return {
       path,

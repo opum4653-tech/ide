@@ -7,6 +7,14 @@ import { invoke } from "@app/platform/electronApi";
 
 export type RightToolTab = "files" | "symbols" | "plan" | "tasks" | "changes" | "browser";
 
+export interface RightToolMenuItem {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  separatorBefore?: boolean;
+  onSelect: () => void;
+}
+
 export interface RightToolMeta {
   id: RightToolTab;
   label: string;

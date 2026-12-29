@@ -42,7 +42,6 @@ const allowedInvokeChannels = new Set([
   "agent:providers-benchmark", "agent:providers-delete-model", "agent:providers-delete-provider", "agent:providers-fetch-models", "agent:providers-list", "agent:providers-policy", "agent:providers-save-model", "agent:providers-save-provider", "agent:providers-sync-server", "agent:providers-toggle-model", "agent:remote-contributions", "agent:renderer-plugin-boot",
   "agent:renderer-plugin-entries", "agent:renderer-plugin-module", "agent:resolve-permission", "agent:resolve-question", "agent:resource-inventory", "agent:session-messages", "agent:session-info", "agent:session-metadata-clear", "agent:session-usage",
   "agent:stream-port", "agent:plugin-reload", "agent:plugin-state-get", "agent:plugin-state-reset", "agent:extension-policy-reload", "agent:extension-policy-get", "agent:extension-policy-save",
-  "stream-smoke:publish",
   "agent:prompt-content", "agent:set-thinking-level", "agent:set-permission-mode", "agent:approve-plan", "agent:revise-plan", "agent:reject-plan", "agent:workspace-search",
   "agent:compact", "agent:set-auto-compaction", "agent:set-auto-retry", "agent:abort-retry", "agent:abort-bash",
   "agent:set-steering-mode", "agent:set-follow-up-mode", "agent:session-stats", "agent:thinking-levels",
@@ -419,6 +418,10 @@ const api = {
     openNinsorStream: async (handler: (payload: unknown) => void) => {
       let active = true;
       let port: MessagePort | null = null;
+      const portWaiter: { resolve?: (received: MessagePort | null) => void } = {};
+      const portReady = new Promise<MessagePort | null>((resolve) => {
+        portWaiter.resolve = resolve;
+      });
       const onPort = (event: Electron.IpcRendererEvent) => {
         const transferred = event.ports?.[0];
         if (!transferred) return;
@@ -430,13 +433,20 @@ const api = {
         };
         port.onmessageerror = () => recordBridgeFailure(new Error("Pi stream message could not be cloned"));
         port.start();
+        portWaiter.resolve?.(transferred);
       };
       ipcRenderer.once("app://pi-stream-port", onPort);
       try {
         await invokeIpc("agent:stream-port");
       } catch (error) {
         ipcRenderer.off("app://pi-stream-port", onPort);
+        portWaiter.resolve?.(null);
         throw error;
+      }
+      if (!port) {
+        const waitTimer = setTimeout(() => portWaiter.resolve?.(null), 2_000);
+        await portReady;
+        clearTimeout(waitTimer);
       }
       if (!port) {
         ipcRenderer.off("app://pi-stream-port", onPort);

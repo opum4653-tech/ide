@@ -82,7 +82,7 @@ export function ChatViewBannerStack(props: ChatViewBannerStackProps) {
   if (props.error) {
     items.push(
       <div className="chatview__error-banner" role="alert" key="error">
-        <span className="chatview__error-text" style={{ whiteSpace: "pre-wrap" }}>
+        <span className="chatview__error-text">
           {formatNinsorError(props.error as never) ?? String(props.error)}
         </span>
         {props.canRetry && (

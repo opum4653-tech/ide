@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, RefreshCw, AlertTriangle } from "lucide-react";
+import { Activity, AlertTriangle } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
 import {
   casdoorGatewayHealth,
   casdoorTenantHealth,
@@ -137,9 +137,9 @@ export function GatewayHealthPanel() {
       )}
 
       <div className="settings-actions">
-        <button className="settings-btn" onClick={reload} disabled={loading}>
-          <RefreshCw size={14} /> {localize("account.common.refresh", "Refresh")}
-        </button>
+        <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+          {" "}{localize("account.common.refresh", "Refresh")}
+        </RefreshButton>
       </div>
 
       {!gatewayConfigured ? (
@@ -184,7 +184,7 @@ export function GatewayHealthPanel() {
         </div>
       ) : loading ? (
         <div className="account-section" role="status" aria-busy="true">
-          <Skeleton count={4} height={24} />
+          <SkeletonShapeBlock shape="entry-list" count={4} />
         </div>
       ) : (
         <p className="settings-hint" data-testid="gateway-health-gateway-empty">{localize("account.gateway.gatewayEmpty", "No Gateway health data available.")}</p>
@@ -284,7 +284,7 @@ export function GatewayHealthPanel() {
         </div>
       ) : loading ? (
         <div className="account-section" role="status" aria-busy="true">
-          <Skeleton count={4} height={24} />
+          <SkeletonShapeBlock shape="entry-list" count={4} />
         </div>
       ) : (
         <p className="settings-hint" data-testid="gateway-health-tenant-empty">{localize("account.gateway.tenantEmpty", "No tenant health data available.")}</p>

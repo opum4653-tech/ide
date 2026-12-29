@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { Markdown } from "@app/markdown";
 import { FilePreview as WorkbenchFilePreview } from "@app/workbench";
 import { invoke } from "@app/platform/electronApi";
@@ -245,11 +245,7 @@ function FilePreview({
           </button>
         )}
       </div>
-      {loading && (
-        <div className="tool-side-panel__empty" aria-busy="true">
-          <Skeleton count={4} height={28} />
-        </div>
-      )}
+      {loading && <SkeletonShapeBlock shape="preview-page" count={6} />}
       {err && (
         <div className="file-preview__err">
           <p>Unable to preview in panel: {err}</p>

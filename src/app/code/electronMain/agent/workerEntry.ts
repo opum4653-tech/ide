@@ -160,7 +160,8 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     { agentHost, state: hostState, bindRendererEventEmitter },
     { getBrainController, getBrainStorage, toGoalView, recordSessionUsageSample },
     { createNinsorModelInvoker },
-    { restoreFileSnapshots },
+    { listFileSnapshots, restoreFileSnapshots },
+    { getSharedTaskService },
     { updateAgentRuntimeConfig },
   ] = await Promise.all([
     import("../../../platform/agent/node/agent/agentLog"),
@@ -168,6 +169,7 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     import("../../../platform/agent/node/brain"),
     import("../../../platform/agent/node/providers/modelAdapter"),
     import("../../../platform/agent/node/sessions/rewindSnapshot"),
+    import("../../../platform/agent/node/agent/taskService"),
     import("../../../platform/agent/node/agent/agentRuntimeConfig"),
   ]);
 
@@ -503,6 +505,35 @@ export async function startAgentWorker(portOverride?: WorkerPortLike): Promise<{
     }
     if (method === "__restorePromptSnapshots") {
       return restoreFileSnapshots(hostState, String(args[0] ?? ""), String(args[1] ?? ""));
+    }
+    if (method === "__listFileSnapshots") {
+      await getBrainStorage().catch(() => undefined);
+      return listFileSnapshots(String(args[0] ?? ""));
+    }
+    if (method === "__tasksCall") {
+      const op = String(args[0] ?? "");
+      const opArgs = Array.isArray(args[1]) ? args[1] : [];
+      const service = getSharedTaskService();
+      switch (op) {
+        case "list":
+          return service.list(String(opArgs[0] ?? ""));
+        case "add":
+          return service.add(String(opArgs[0] ?? ""), String(opArgs[1] ?? ""));
+        case "update":
+          return service.update(
+            String(opArgs[0] ?? ""),
+            String(opArgs[1] ?? ""),
+            (opArgs[2] && typeof opArgs[2] === "object" ? opArgs[2] : {}) as { status?: string },
+          );
+        case "remove":
+          await service.remove(String(opArgs[0] ?? ""), String(opArgs[1] ?? ""));
+          return { ok: true };
+        case "clear":
+          await service.clear(String(opArgs[0] ?? ""));
+          return { ok: true };
+        default:
+          throw new Error(`Unsupported task worker op: ${op}`);
+      }
     }
     if (method === "__completeScoped") {
       const req = (args[0] ?? {}) as {

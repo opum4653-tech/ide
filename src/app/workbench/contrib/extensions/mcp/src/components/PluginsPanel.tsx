@@ -7,14 +7,13 @@ import { useCallback, useEffect, useState } from "react";
 import { localize } from "@app/nls";
 import {
   PuzzlePieceIcon,
-  RefreshCwIcon,
   SparklesIcon,
   SkillIcon,
   AgentToolIcon,
   McpIcon,
 } from "@app/primitives/icons";
 import { confirm } from "@app/platform/electronApi";
-import { Spinner } from "@app/primitives";
+import { RefreshButton, SkeletonCardGrid } from "@app/primitives";
 import { pluginsAction, pluginsList, reloadNinsorExtensions } from "@app/contract/ninsorAgentClient";
 import { useAgentPaths } from "@app/shared/useAgentPaths";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
@@ -109,22 +108,28 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
     <div className={`plugins-panel${embedded ? " plugins-panel--embedded" : ""}`}>
       <div className="plugins-panel__header">
         {!embedded && <h2 className="plugins-panel__title">{localize("plugins.title", "Plugins")}</h2>}
-        <button
+        <RefreshButton
+          variant="unstyled"
           className="plugins-panel__action-btn"
-          onClick={reload}
+          iconSize="sm"
+          onRefresh={reload}
+          loading={loading}
           disabled={loading}
           title={localize("common.refresh", "Refresh")}
         >
-          <RefreshCwIcon size="sm" /> {localize("common.refresh", "Refresh")}
-        </button>
-        <button
+          {" "}{localize("common.refresh", "Refresh")}
+        </RefreshButton>
+        <RefreshButton
+          variant="unstyled"
           className="plugins-panel__action-btn"
-          onClick={handleReloadPi}
+          iconSize="sm"
+          onRefresh={handleReloadPi}
+          loading={reloadingPi}
           disabled={reloadingPi}
           title={localize("plugins.reloadNinsorTitle", "Reload current Pi extensions")}
         >
-          <RefreshCwIcon size="sm" /> {reloadingPi ? localize("plugins.reloading", "Reloading…") : localize("plugins.reloadPi", "Reload Pi")}
-        </button>
+          {" "}{reloadingPi ? localize("plugins.reloading", "Reloading…") : localize("plugins.reloadPi", "Reload Pi")}
+        </RefreshButton>
       </div>
 
       <div className="plugins-panel__stats">
@@ -203,11 +208,12 @@ export function PluginsPanel({ sessionId, embedded = false, onToast }: PluginsPa
             </div>
           </div>
         ))}
-        {loading && (
-          <div className="marketplace-panel__loading" role="status" aria-busy="true">
-            <Spinner size={22} className="marketplace-panel__spinner" label="Loading installed plugins" />
-            <span>Loading installed plugins...</span>
-          </div>
+        {loading && plugins.length === 0 && (
+          <SkeletonCardGrid
+            variant="row"
+            count={4}
+            label={localize("plugins.loading", "Loading installed plugins")}
+          />
         )}
       </div>
     </div>

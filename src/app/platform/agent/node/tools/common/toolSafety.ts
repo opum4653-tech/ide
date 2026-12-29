@@ -199,7 +199,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
   ["gqlCall", "network"],
   ["rxTest", "readonly"],
   ["cronNext", "readonly"],
-  ["sshCheck", "readonly"],
+  ["sshCheck", "network"],
 
   // Phase 9: Plans, Checkpoints, Artifacts & Session Workflow
   ["planSet", "write"],
@@ -259,7 +259,7 @@ const TOOL_SAFETY_MAP = new Map<string, ToolAccessLevel>([
 ]);
 
 const FALLBACK_READONLY_RE =
-  /(^|[_:.])(read|glob|grep|search|list|find|snapshot|describe|status|info|usage|history|preview|query|fetch|export|view)|(^(fsStat|fsTree|fsHash|fsDiff|docRead|astOutline|astDef|astRefs|astRenamePreview|astCalls|astTypecheck|astDeadCode|astFnBody|gitBranches|gitBlame|gitSearch|gitConflicts|ptyRead|ptyList|procList|portCheck|envRead|bgLogs|testFind|covRead|pkgInfo|monoGraph|dbgStack|dbgEval|logTail|stackParse|heapSnap|crashBundle|browser_get_tabs|browser_get_snapshot|browser_get_dom|browser_get_accessibility_tree|browser_screenshot|browser_get_element_info|browser_get_links|browser_get_forms|browser_get_page_metadata|browser_get_network|browser_get_console|browser_get_performance|browser_get_storage|browser_get_cookies|browser_find_in_page|browser_wait_for_navigation|browser_get_page_errors|browser_get_response_body|browser_get_styles|browser_highlight_element|browser_wait_for_response|browser_review_audit|dbSchema|dbQuery|cfgQuery|envCheck|rxTest|cronNext|sshCheck|planGet|ckptDiff|artRead|codeRank|dtsLookup|skillRead|subWait|taskCheck|codeMode)$)/i;
+  /^(fsStat|fsTree|fsHash|fsDiff|docRead|astOutline|astDef|astRefs|astRenamePreview|astCalls|astTypecheck|astDeadCode|astFnBody|gitBranches|gitBlame|gitSearch|gitConflicts|ptyRead|ptyList|procList|portCheck|envRead|bgLogs|testFind|covRead|pkgInfo|monoGraph|dbgStack|logTail|stackParse|heapSnap|crashBundle|browser_get_tabs|browser_get_snapshot|browser_get_dom|browser_get_accessibility_tree|browser_screenshot|browser_get_element_info|browser_get_links|browser_get_forms|browser_get_page_metadata|browser_get_network|browser_get_console|browser_get_performance|browser_get_storage|browser_get_cookies|browser_find_in_page|browser_wait_for_navigation|browser_get_page_errors|browser_get_response_body|browser_get_styles|browser_highlight_element|browser_wait_for_response|browser_review_audit|dbSchema|dbQuery|cfgQuery|envCheck|rxTest|cronNext|planGet|ckptDiff|artRead|codeRank|dtsLookup|skillRead|subWait|taskCheck|codeMode)$/i;
 
 export function registerToolSafetyLevel(toolName: string, level: ToolAccessLevel): void {
   TOOL_SAFETY_MAP.set(toolName, level);

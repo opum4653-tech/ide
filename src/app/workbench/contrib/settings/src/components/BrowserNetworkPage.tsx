@@ -67,6 +67,9 @@ export function BrowserNetworkPage() {
   return (
     <div className="settings-section" data-testid="settings-page-browser">
       <h2 className="settings-section__title">Browser & Network</h2>
+      <p className="settings-section__desc">
+        Control built-in browser automation, web search providers, and outbound proxy rules.
+      </p>
 
       <h3 className="settings-group-heading">Browser</h3>
       <div className="settings-group">
@@ -187,7 +190,7 @@ export function BrowserNetworkPage() {
 
         {diagReport && (
           <div className="settings-group__row">
-            <pre className="settings-code-block" style={{ width: "100%" }}>
+            <pre className="settings-code-block settings-code-block--full">
               {diagReport.checks
                 .map(
                   (c) =>

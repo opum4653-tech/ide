@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
-import { Button, Skeleton } from "@app/primitives";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { Button, RefreshButton, SkeletonCardGrid } from "@app/primitives";
 import { confirm, openOne } from "@app/platform/electronApi";
 import {
   skillsAdd,
@@ -105,16 +105,16 @@ export function SkillsPanel({ searchQuery = "", onToast }: SkillsPanelProps) {
       <div className={styles.sectionToolbar}>
         <span className={styles.sectionHeadingLabel}>Skills</span>
         <div className={styles.sectionToolbarActions}>
-          <Button
-            type="button"
+          <RefreshButton
             variant="ghost"
             size="sm"
-            leadingIcon={<RefreshCw size={13} />}
-            onClick={() => void loadSkills()}
+            iconSize={13}
+            onRefresh={loadSkills}
+            loading={loading}
             disabled={loading}
           >
             Refresh
-          </Button>
+          </RefreshButton>
           <Button
             type="button"
             variant="secondary"
@@ -129,7 +129,7 @@ export function SkillsPanel({ searchQuery = "", onToast }: SkillsPanelProps) {
       </div>
 
       {loading ? (
-        <Skeleton count={3} height={56} />
+        <SkeletonCardGrid variant="feature" columns={2} count={4} label="Loading skills" />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Sparkles size={28} strokeWidth={1.5} className={styles.emptyIcon} aria-hidden="true" />

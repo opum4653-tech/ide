@@ -3,7 +3,8 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ipcMain, type BrowserWindow } from "electron";
+import { type BrowserWindow } from "electron";
+import { wrapIpcHandler } from "./wrap";
 import { agentHost, bindRendererEventEmitter, ensureAgentHostLoaded } from "./agent/agentHostProxy";
 import { getActiveHarnessServer, getHarnessServerAddress } from "../localServer/agentServer";
 import {
@@ -45,36 +46,36 @@ import {
 } from "./validation";
 
 export function registerHarnessIpc(getWindow: () => BrowserWindow | null): void {
-		ipcMain.handle("harness:address", () => getHarnessServerAddress());
-		ipcMain.handle("harness:session-cursors", async () => {
+		wrapIpcHandler("harness:address", () => getHarnessServerAddress());
+		wrapIpcHandler("harness:session-cursors", async () => {
 			await ensureAgentHostLoaded();
 			return agentHost.getHarnessSessionCursors();
 		});
-		ipcMain.handle("harness:session-cursors-set", async (_e, args: unknown) => {
+		wrapIpcHandler("harness:session-cursors-set", async (_e, args: unknown) => {
 			await ensureAgentHostLoaded();
 			return agentHost.setHarnessSessionCursors(args);
 		});
-		ipcMain.handle("harness:resume-token", async () => {
+		wrapIpcHandler("harness:resume-token", async () => {
 			await ensureAgentHostLoaded();
 			return agentHost.getHarnessResumeToken();
 		});
-		ipcMain.handle("harness:resume-token-set", async (_e, args: unknown) => {
+		wrapIpcHandler("harness:resume-token-set", async (_e, args: unknown) => {
 			await ensureAgentHostLoaded();
 			const token = args && typeof args === "object" && !Array.isArray(args) && "token" in args
 				? (args as { token?: unknown }).token
 				: args;
 			return agentHost.setHarnessResumeToken(token);
 		});
-		ipcMain.handle("harness:recovery-status", async () => {
+		wrapIpcHandler("harness:recovery-status", async () => {
 			const server = getActiveHarnessServer();
 			return server ? server.recoveryStatus() : { pending: 0, uncertain: 0, byMethod: {} };
 		});
-		ipcMain.handle("harness:recovery-list", async () => runRecoveryMethod("recovery.list", {}));
-		ipcMain.handle("harness:recovery-claim", async (_e, args: unknown) => {
+		wrapIpcHandler("harness:recovery-list", async () => runRecoveryMethod("recovery.list", {}));
+		wrapIpcHandler("harness:recovery-claim", async (_e, args: unknown) => {
 			const payload = recordValue(args, "recovery.claim payload") as Record<string, unknown>;
 			return runRecoveryMethod("recovery.claim", payload);
 		});
-		ipcMain.handle("harness:recovery-resolve", async (_e, args: unknown) => {
+		wrapIpcHandler("harness:recovery-resolve", async (_e, args: unknown) => {
 			const payload = recordValue(args, "recovery.resolve payload") as Record<string, unknown>;
 			return runRecoveryMethod("recovery.resolve", payload);
 		});

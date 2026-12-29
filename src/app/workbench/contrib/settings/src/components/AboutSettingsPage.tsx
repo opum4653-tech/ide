@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useState } from "react";
-import { Copy, Download, ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
+import { Copy, Download, ExternalLink, RotateCcw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Select, Switch } from "@app/primitives";
+import { Button, RefreshButton, Select, Switch } from "@app/primitives";
 import { useLocale } from "@app/locale/client";
 import { APP_BRAND_NAME, APP_VERSION } from "@app/platform/appVersion";
 import {
@@ -110,6 +110,9 @@ export function AboutSettingsPage({
   return (
     <div className="settings-section" data-testid="settings-page-about">
       <h2 className="settings-section__title">{`About ${APP_BRAND_NAME}`}</h2>
+      <p className="settings-section__desc">
+        {localize("settings.about.desc", "View application version details, runtime paths, and automatic update controls.")}
+      </p>
 
       <div className="settings-group">
         <div className="settings-group__row">
@@ -189,16 +192,17 @@ export function AboutSettingsPage({
             <div className="settings-group__desc" data-testid="about-update-status-desc">{updateLabel}</div>
           </div>
           <div className="settings-group__control settings-group__control--inline">
-            <Button
+            <RefreshButton
               size="sm"
               variant="secondary"
-              leadingIcon={<RefreshCw size={12} />}
+              iconSize={12}
+              loading={updateState.status === "checking"}
               disabled={isManuallyDisabled || updateState.status === "checking" || updateState.status === "downloading"}
               data-testid="about-check-updates-btn"
-              onClick={() => void checkForUpdates().catch(() => undefined)}
+              onRefresh={() => checkForUpdates().catch(() => undefined)}
             >
               {t("settings.update.check")}
-            </Button>
+            </RefreshButton>
             {updateState.status === "available" && updateState.downloadUrl && (
               <Button
                 size="sm"

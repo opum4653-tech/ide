@@ -54,8 +54,15 @@ body,
 .app__workspace-panel .home::-webkit-scrollbar-track,
 .app__workspace-panel .startup-welcome::-webkit-scrollbar-track,
 .app__workspace-panel .settings-navigation::-webkit-scrollbar-track,
+.app__right-sidebar--open .app__right-sidebar-tools::-webkit-scrollbar-track,
+.app__right-sidebar--open .right-panel-section::-webkit-scrollbar-track,
+.app__right-sidebar--open .browser-preview__viewport::-webkit-scrollbar-track,
 .session-review-panel__body::-webkit-scrollbar-track {
   margin-block: var(--wb-menu-radius, 12px);
+}
+
+.wb-composer__input::-webkit-scrollbar-track {
+  margin-block: 4px;
 }
 
 .settings-modal__scroll-host {

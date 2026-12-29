@@ -4,9 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Skeleton } from "@app/primitives";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
 import { product } from "@app/product";
 import { confirm } from "@app/platform/electronApi";
 import {
@@ -97,8 +96,10 @@ export function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () 
     return (
       <div className="settings-section" data-testid="settings-page-models">
         <h2 className="settings-section__title">{localize("settings.models.heading", "Models")}</h2>
-        <Skeleton width="60%" height={16} />
-        <Skeleton width="100%" height={120} />
+        <p className="settings-section__desc">
+          Choose which models appear in the model picker, route task subagents, and configure personal, cloud, or local providers.
+        </p>
+        <SkeletonShapeBlock shape="settings-rows" count={4} />
       </div>
     );
   }
@@ -148,15 +149,16 @@ export function ModelsSettingsPanel({ onModelsChanged }: { onModelsChanged?: () 
                 </div>
               </div>
               <div className="settings-group__control">
-                <Button
+                <RefreshButton
                   size="sm"
                   variant="secondary"
-                  leadingIcon={<RefreshCw size={11} className={syncingServer ? "spin" : undefined} />}
+                  iconSize={11}
+                  loading={syncingServer}
                   disabled={syncingServer}
-                  onClick={() => void handleSyncServer()}
+                  onRefresh={handleSyncServer}
                 >
                   {syncingServer ? "Syncing…" : "Sync Cloud"}
-                </Button>
+                </RefreshButton>
               </div>
             </div>
           </div>

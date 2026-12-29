@@ -9,10 +9,21 @@ import { getAgentRuntimeConfig } from "../../../agent/agentRuntimeConfig";
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   { label: "ANTHROPIC_KEY", re: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g },
+  { label: "OPENROUTER_KEY", re: /\bsk-or-[A-Za-z0-9_-]{20,}\b/g },
   { label: "OPENAI_KEY", re: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}\b/g },
+  { label: "XAI_KEY", re: /\bxai-[A-Za-z0-9_-]{20,}\b/g },
+  { label: "GROQ_KEY", re: /\bgsk_[A-Za-z0-9_-]{20,}\b/g },
+  { label: "FIREWORKS_KEY", re: /\bfw_[A-Za-z0-9_-]{20,}\b/g },
+  { label: "CEREBRAS_KEY", re: /\bcsk-[A-Za-z0-9_-]{20,}\b/g },
+  { label: "HF_TOKEN", re: /\bhf_[A-Za-z0-9]{20,}\b/g },
   { label: "GITHUB_TOKEN", re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{25,}\b/g },
+  { label: "SLACK_TOKEN", re: /\bxox[bp]-[A-Za-z0-9-]{16,}\b/g },
+  { label: "SENDGRID_KEY", re: /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g },
+  { label: "NPM_TOKEN", re: /\bnpm_[A-Za-z0-9]{20,}\b/g },
+  { label: "PYPI_TOKEN", re: /\bpypi-[A-Za-z0-9_-]{20,}\b/g },
   { label: "AWS_ACCESS_KEY", re: /\bAKIA[0-9A-Z]{16}\b/g },
   { label: "GOOGLE_API_KEY", re: /\bAIza[0-9A-Za-z\-_]{30,}\b/g },
+  { label: "DB_URI_SECRET", re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^:\s/]+:[^@\s]+@[^\s]+/gi },
   { label: "BEARER_JWT", re: /\bBearer\s+eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\b/gi },
   { label: "PRIVATE_KEY", re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g },
 ];
@@ -32,15 +43,15 @@ export function scrubSecretsFromText(input: string, extraPatterns?: readonly str
       // Fall back to JS regex patterns
     }
   }
-  if (!usedNativeBuiltins) {
-    for (const { label, re } of SECRET_PATTERNS) {
-      re.lastIndex = 0;
-      text = text.replace(re, () => {
-        redactedCount += 1;
-        return `[REDACTED:${label}]`;
-      });
-    }
+  // Run JS patterns even if the prebuilt native addon ran, so newer rules always apply.
+  for (const { label, re } of SECRET_PATTERNS) {
+    re.lastIndex = 0;
+    text = text.replace(re, () => {
+      redactedCount += 1;
+      return `[REDACTED:${label}]`;
+    });
   }
+  void usedNativeBuiltins;
   const configuredPatterns = extraPatterns ?? getAgentRuntimeConfig().customSecretPatterns;
   for (let i = 0; i < configuredPatterns.length; i++) {
     const rawPattern = configuredPatterns[i]?.trim();

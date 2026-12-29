@@ -147,20 +147,27 @@
 .searchBox {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--wb-search-gap, 8px);
   flex: 0 0 auto;
   width: min(260px, 100%);
-  height: 36px;
-  padding: 0 14px;
-  border: var(--wb-card-border);
-  border-radius: 999px;
-  background: var(--wb-card-bg);
+  height: var(--wb-search-height, 36px);
+  padding: 0 var(--wb-search-padding-x, 12px);
+  border: 0;
+  border-radius: var(--wb-search-radius, 9999px);
+  background: var(--wb-search-bg);
   color: var(--wb-text-weak);
   box-sizing: border-box;
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease),
+    box-shadow var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease);
+}
+
+.searchBox:hover {
+  background: var(--wb-search-bg-hover);
 }
 
 .searchBox:focus-within {
-  box-shadow: 0 0 0 var(--wb-divider-thickness) var(--wb-focus-border, var(--wb-accent));
+  background: var(--wb-search-bg-focus);
+  box-shadow: var(--wb-search-shadow-focus);
 }
 
 .searchIcon {

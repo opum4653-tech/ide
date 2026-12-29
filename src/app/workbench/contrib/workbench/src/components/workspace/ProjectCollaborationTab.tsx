@@ -8,7 +8,7 @@ import { localize } from "@app/nls";
 import { assistantFacade, type CollaborationSnapshot } from "@/lib/agent/assistantFacade";
 import { selectProjectCollaboration } from "@/lib/collaboration/collaborationProjection";
 import { useProjectsStore } from "@app/state/projectsStore";
-import { Select, Skeleton } from "@app/primitives";
+import { Select, Skeleton, SkeletonShapeBlock } from "@app/primitives";
 
 type CollaborationMode = "personal" | "organization" | "network";
 
@@ -171,7 +171,8 @@ export function ProjectCollaborationTab({ projectId, projectName, onToast }: { p
   if (loading && !snapshot) {
     return (
       <div className="pd-collaboration" role="status" aria-busy="true">
-        <Skeleton count={7} height={28} />
+        <SkeletonShapeBlock shape="panel" count={2} />
+        <SkeletonShapeBlock shape="entry-list" count={4} />
       </div>
     );
   }
@@ -229,7 +230,7 @@ export function ProjectCollaborationTab({ projectId, projectName, onToast }: { p
       </form>
 
       <section className="pd-collaboration__list">
-        <div className="pd-collaboration__list-head"><h3>{localize("workbench.projectCollab.tasksListHeading", "Project Collaboration Tasks")}</h3><span>{loading ? <Skeleton width={48} height={12} borderRadius={4} /> : `${tasks.length}`}</span></div>
+        <div className="pd-collaboration__list-head"><h3>{localize("workbench.projectCollab.tasksListHeading", "Project Collaboration Tasks")}</h3><span>{loading ? <Skeleton inline width={48} height={12} borderRadius={4} /> : `${tasks.length}`}</span></div>
         {tasks.length === 0 && !loading ? <div className="pd-empty">{localize("workbench.projectCollab.noTasks", "No Buddy collaboration tasks in this project yet.")}</div> : tasks.map((task) => {
           const executable = (task.mode === "personal" || task.mode === "organization") && ["proposed", "authorized"].includes(task.status);
           return (
@@ -246,12 +247,12 @@ export function ProjectCollaborationTab({ projectId, projectName, onToast }: { p
       </section>
 
       <section className="pd-collaboration__list pd-collaboration__grants">
-        <div className="pd-collaboration__list-head"><div><h3>{localize("workbench.projectCollab.roomGrantHeading", "Project Room Grants")}</h3><p className="pd-collaboration__list-note">{localize("workbench.projectCollab.roomGrantNote", "Cross-Buddy authorizations scoped strictly to this project's rooms, principals, capabilities, data scope, and operations.")}</p></div><span>{loading ? <Skeleton width={48} height={12} borderRadius={4} /> : `${grants.length}`}</span></div>
+        <div className="pd-collaboration__list-head"><div><h3>{localize("workbench.projectCollab.roomGrantHeading", "Project Room Grants")}</h3><p className="pd-collaboration__list-note">{localize("workbench.projectCollab.roomGrantNote", "Cross-Buddy authorizations scoped strictly to this project's rooms, principals, capabilities, data scope, and operations.")}</p></div><span>{loading ? <Skeleton inline width={48} height={12} borderRadius={4} /> : `${grants.length}`}</span></div>
         {grants.length === 0 && !loading ? <div className="pd-empty">{localize("workbench.projectCollab.noGrants", "No cross-Buddy grants in this project.")}</div> : grants.map((grant) => <article className="pd-collaboration__item" key={grant.grantId}><div><strong>{grant.roomId}{grant.taskId ? ` · ${grant.taskId}` : ""}</strong><p>{localize("workbench.projectCollab.grantDetails", "Principals: {0} · Capabilities: {1}", grant.allowedPrincipals.join(", "), grant.allowedCapabilities.join(", ") || localize("workbench.projectCollab.unspecified", "Unspecified"))}</p><div className="pd-collaboration__trace"><span>{grant.status}</span><span>{grant.allowedOperations.join(", ")}</span><span>{localize("workbench.projectCollab.expiresPrefix", "Expires {0}", new Date(grant.expiresAt).toLocaleString())}</span></div></div>{grant.status === "active" && <button type="button" onClick={() => void assistantFacade.revokeFederatedRoomGrant(grant.grantId).then(() => refresh()).catch((error) => onToast?.(localize("workbench.projectCollab.revokeGrantFailed", "Failed to revoke grant: {0}", String(error).replace(/^Error:\s*/u, ""))))}>{localize("workbench.projectCollab.revokeGrantBtn", "Revoke Grant")}</button>}</article>)}
       </section>
 
       <section className="pd-collaboration__list">
-        <div className="pd-collaboration__list-head"><h3>{localize("workbench.projectCollab.workflowsHeading", "Project Workflows")}</h3><span>{loading ? <Skeleton width={48} height={12} borderRadius={4} /> : `${workflows.length}`}</span></div>
+        <div className="pd-collaboration__list-head"><h3>{localize("workbench.projectCollab.workflowsHeading", "Project Workflows")}</h3><span>{loading ? <Skeleton inline width={48} height={12} borderRadius={4} /> : `${workflows.length}`}</span></div>
         {workflows.length === 0 && !loading ? <div className="pd-empty">{localize("workbench.projectCollab.noWorkflows", "No multi-Buddy workflows in this project yet.")}</div> : workflows.map((workflow) => (
           <article className="pd-collaboration__item" key={workflow.workflowId}>
             <div>

@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
-import { BarChart3, RefreshCw } from "lucide-react";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
+import { BarChart3 } from "lucide-react";
 import { casdoorExportCreditReconciliation, casdoorGetCreditReconciliation, casdoorStatus } from "@/lib/casdoor/casdoorClient";
 import { invoke } from "@app/platform/electronApi";
 import { exportTextFile } from "@app/contract/ninsorAgentClient";
@@ -119,12 +119,12 @@ export function CreditReconciliationPanel() {
       {!tenantId ? <p className="settings-hint">{localize("billing.recon.signInRequired", "Sign in and select a tenant first to view cost reconciliation.")}</p> : <p className="settings-hint">{localize("billing.common.currentTenant", "Current tenant")}: <strong>{tenantId}</strong> · {localize("billing.recon.requiresCreditsRead", "Requires credits read permission")}</p>}
       <div className="settings-actions">
         <label className="settings-field"><span className="settings-field__label">{localize("billing.recon.walletScope", "Shared Wallet Scope (Optional)")}</span><input className="settings-input" value={walletId} onChange={(event) => setWalletId(event.target.value)} placeholder={localize("billing.recon.walletPlaceholder", "Enter walletId, blank for tenant")} /></label>
-        <button className="settings-btn" onClick={() => reload(walletId)} disabled={loading || exporting}><RefreshCw size={14} /> {loading ? localize("billing.common.loading", "Loading…") : localize("billing.common.refresh", "Refresh")}</button>
+        <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={() => reload(walletId)} loading={loading} disabled={loading || exporting}>{" "}{loading ? localize("billing.common.loading", "Loading…") : localize("billing.common.refresh", "Refresh")}</RefreshButton>
         <button className="settings-btn" onClick={() => void exportReport()} disabled={loading || exporting || !tenantId}><BarChart3 size={14} /> {exporting ? localize("billing.recon.exporting", "Exporting…") : localize("billing.recon.exportCsv", "Export CSV")}</button>
       </div>
       {loading && !report && (
         <div role="status" aria-busy="true">
-          <Skeleton count={8} height={26} />
+          <SkeletonShapeBlock shape="table-row" count={6} />
         </div>
       )}
       {report && <>

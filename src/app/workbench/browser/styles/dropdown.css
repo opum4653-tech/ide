@@ -56,21 +56,44 @@
 	background-repeat: no-repeat;
 }
 
-/* Unified application dropdown system (@app/primitives DropdownMenu) */
+/* Unified application dropdown system — SINGLE SOURCE OF TRUTH for ALL menus */
 .app-dropdown {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding: 3px;
-  border: var(--wb-card-border);
-  border-radius: var(--wb-menu-radius, 12px);
-  background: var(--vscode-menu-background, var(--wb-bg-primary));
+  gap: 2px;
+  min-width: min(200px, calc(100vw - 16px));
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--wb-menu-gutter, 4px);
+  border: 0;
+  border-radius: var(--wb-popover-radius, 10px);
+  background-color: var(--wb-menu-bg);
   color: var(--vscode-menu-foreground, var(--wb-text-strong));
+  font-family: var(--wb-font-sans, inherit);
+  font-size: var(--wb-font-size-base, 13px);
+  font-weight: 500;
+  line-height: 18px;
+  box-shadow: var(--wb-elevation-prominent);
   overflow-y: auto;
   overscroll-behavior: contain;
+  user-select: none;
+  -webkit-app-region: no-drag;
   z-index: 1600;
-  animation: app-dropdown-in-down var(--wb-motion-duration-sm, 150ms) ease-out;
+  animation: app-dropdown-in-down var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.app-dropdown--fixed {
+  position: fixed;
+  width: max-content;
+  max-height: calc(100vh - 16px);
+  z-index: 3000;
+}
+
+.app-dropdown--recording,
+.model-selector__menu.app-dropdown--recording,
+.permission-picker .model-selector__menu.app-dropdown--recording {
+  min-width: min(268px, calc(100vw - 16px));
+  width: auto;
 }
 
 .app-dropdown--compact {
@@ -125,32 +148,40 @@
 .app-dropdown__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: 0 0 auto;
   width: 100%;
-  min-height: 26px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--wb-row-radius, 6px);
   background: transparent;
   color: var(--wb-text-strong);
-  font: inherit;
-  font-size: var(--wb-font-size-xs, 11px);
-  line-height: 16px;
+  font-family: var(--wb-font-sans, inherit);
+  font-size: var(--wb-font-size-base, 13px);
+  font-weight: 500;
+  line-height: 18px;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   box-sizing: border-box;
   user-select: none;
+  -webkit-app-region: no-drag;
 }
 
-.app-dropdown__item:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
+.app-dropdown__item:disabled,
+.app-dropdown__item[data-disabled],
+.app-dropdown__item[aria-disabled="true"] {
+  color: var(--wb-text-disable, var(--wb-text-weak));
+  opacity: 0.45;
+  cursor: default;
 }
 
-.app-dropdown__item:hover:not(:disabled),
-.app-dropdown__item:focus-visible:not(:disabled) {
+.app-dropdown__item:hover:not(:disabled):not([data-disabled]):not([aria-disabled="true"]),
+.app-dropdown__item:focus-visible:not(:disabled):not([data-disabled]):not([aria-disabled="true"]),
+.app-dropdown__item[data-highlighted]:not([data-disabled]):not([aria-disabled="true"]) {
   background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
   outline: none;
 }
 
@@ -167,9 +198,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   color: var(--wb-text-medium);
 }
 
@@ -179,15 +210,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--wb-font-size-xs, 11px);
-  line-height: 16px;
+  font-family: inherit;
+  font-size: var(--wb-font-size-base, 13px);
+  font-weight: 500;
+  line-height: 18px;
   color: var(--wb-text-strong);
+}
+
+.app-dropdown__item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: inherit;
+  font-size: var(--wb-font-size-base, 13px);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--wb-text-weak);
+  white-space: nowrap;
 }
 
 .app-dropdown__heading {
   flex: 0 0 auto;
   min-width: 0;
-  padding: 3px 8px;
+  padding: 4px 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -198,18 +245,22 @@
 
 .app-dropdown__item-shortcut {
   flex: 0 0 auto;
-  margin-left: 8px;
-  font-size: var(--wb-font-size-2xs);
+  margin-left: auto;
+  padding-left: 16px;
+  font-family: inherit;
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 400;
   color: var(--wb-text-weak);
-  font-family: var(--wb-font-code-family);
+  font-variant-numeric: tabular-nums;
 }
 
 .app-dropdown__divider {
   flex: 0 0 auto;
-  height: 1px;
-  margin: 3px 6px;
-  height: var(--wb-divider-thickness);
-  background: var(--wb-divider-color);
+  margin: 4px 6px;
+  height: var(--wb-divider-thickness, 1px);
+  background: var(--wb-divider-color, var(--wb-border-default));
+  transform: scaleY(var(--wb-divider-scale, 1));
+  transform-origin: top;
 }
 
 .wb-tooltip {
@@ -217,11 +268,12 @@
   z-index: 1650;
   pointer-events: none;
   max-width: 240px;
-  padding: 4px 8px;
-  border: var(--wb-card-border);
-  border-radius: 6px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
   background: var(--vscode-menu-background, var(--wb-bg-primary));
   color: var(--vscode-menu-foreground, var(--wb-text-strong));
+  box-shadow: var(--wb-elevation-tooltip);
   font-size: var(--wb-font-size-xs, 11px);
   line-height: 1.35;
   white-space: nowrap;
@@ -237,15 +289,19 @@
 .app-dropdown__search {
   display: flex;
   align-items: center;
-  gap: 5px;
-  min-height: 22px;
-  margin: 0 0 2px;
-  padding: 0 7px;
+  gap: 6px;
+  min-height: 30px;
+  margin: 2px 2px 4px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--wb-text-medium);
+  border-radius: var(--wb-search-radius, 9999px);
+  background: var(--wb-search-bg);
+  color: var(--wb-text-weak);
   box-sizing: border-box;
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease);
+}
+.app-dropdown__search:focus-within {
+  background: var(--wb-search-bg-hover);
 }
 
 .app-dropdown__search input {
@@ -321,19 +377,18 @@
   font-size: var(--wb-font-size-xs, 11px);
   color: var(--wb-text-medium);
 }
-.model-selector__subarrow {
-  flex: none;
-  color: var(--wb-text-weak);
+.model-selector__list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 248px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.model-selector__effort-flyout {
-  min-width: 110px;
-  z-index: 1620;
-}
-.model-selector__effort-title {
-  padding: 2px 7px 3px;
-  font-size: var(--wb-font-size-xs, 11px);
-  font-weight: 600;
+.model-selector__trigger-effort {
   color: var(--wb-text-weak);
+  font-weight: 400;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .permission-picker__trigger-icon {
   flex: none;
@@ -393,8 +448,8 @@
 }
 
 .app-select__trigger:focus-visible {
-  outline: 1px solid var(--wb-focus-soft-outline, var(--wb-accent));
-  outline-offset: 1px;
+  outline: none;
+  background: var(--wb-bg-hover);
 }
 
 .app-select__trigger:disabled {
@@ -413,25 +468,21 @@
 .app-select__arrow {
   flex: 0 0 auto;
   color: var(--wb-text-medium);
-  transition: transform var(--wb-motion-duration-sm, 150ms) ease;
+  transition: color var(--wb-motion-duration-sm, 150ms) ease;
 }
 
 .app-select__trigger--open .app-select__arrow,
 .app-select__trigger[data-state="open"] .app-select__arrow {
-  transform: rotate(180deg);
   color: var(--wb-text-strong);
 }
 
 .app-select__menu.app-dropdown {
   min-width: max(var(--radix-select-trigger-width, var(--radix-popover-trigger-width, 148px)), 156px);
   max-width: min(320px, calc(100vw - 16px));
-  padding: 4px;
-  border-radius: var(--wb-menu-radius, 12px);
 }
 
 .app-select__option {
   justify-content: space-between;
-  border-radius: 7px;
 }
 
 .app-select__option--selected .app-dropdown__item-label {
@@ -501,85 +552,198 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* VS Code-aligned right-click context menu (.monaco-menu geometry + solid opaque surface) */
+/* Command menu rows with reserved right-side edit pencil slot & VS Code inline keybinding recorder */
+.app-dropdown__cmd-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 100%;
+  border-radius: var(--wb-row-radius, 6px);
+  transition: background-color 120ms ease;
+}
+
+.app-dropdown__cmd-row:hover:not(.app-dropdown__cmd-row--recording),
+.app-dropdown__cmd-row:focus-within:not(.app-dropdown__cmd-row--recording),
+.app-dropdown__cmd-row:has([data-highlighted]):not(.app-dropdown__cmd-row--recording),
+.app-dropdown__cmd-row:has(.model-selector__item--focused):not(.app-dropdown__cmd-row--recording) {
+  background: var(--wb-bg-hover);
+}
+
+.app-dropdown .app-dropdown__item.app-dropdown__cmd-action {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  padding-right: 4px;
+}
+
+.app-dropdown .app-dropdown__item.app-dropdown__cmd-action:hover,
+.app-dropdown .app-dropdown__item.app-dropdown__cmd-action:focus-visible,
+.app-dropdown .app-dropdown__item.app-dropdown__cmd-action[data-highlighted] {
+  background: transparent;
+}
+
+.app-dropdown__item-shortcut--empty {
+  min-width: 0;
+  padding-left: 8px;
+}
+
+.app-dropdown__cmd-edit {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius, 6px);
+  background: transparent;
+  color: var(--wb-text-weak);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.app-dropdown__cmd-row:hover .app-dropdown__cmd-edit,
+.app-dropdown__cmd-row:focus-within .app-dropdown__cmd-edit,
+.app-dropdown__cmd-row:has([data-highlighted]) .app-dropdown__cmd-edit,
+.app-dropdown__cmd-row:has(.model-selector__item--focused) .app-dropdown__cmd-edit {
+  opacity: 1;
+}
+
+.app-dropdown__cmd-edit:hover {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+
+.app-dropdown__cmd-row--recording {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--wb-bg-active, var(--wb-bg-hover));
+  box-sizing: border-box;
+}
+
+.app-dropdown__cmd-recording-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Official DefineKeybinding capture pill with Thinking right-to-left light-sweep shimmer */
+.wb-keybinding-recorder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 196px;
+}
+
+.wb-keybinding-recorder--compact {
+  width: 100%;
+  min-width: 0;
+}
+
+.wb-keybinding-recorder__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 4px 2px 8px;
+  border: 0;
+  border-radius: var(--wb-radius-md, 6px);
+  background: var(--wb-search-bg);
+  box-shadow: var(--wb-search-shadow-focus);
+  box-sizing: border-box;
+}
+
+.wb-keybinding-recorder__capture {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  cursor: text;
+}
+
+.wb-keybinding-recorder__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.wb-keybinding-recorder__shimmer {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--wb-font-sans, inherit);
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+}
+
+.wb-keybinding-recorder__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.wb-keybinding-recorder__btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-icon-btn-radius, 6px);
+  background: transparent;
+  color: var(--wb-text-medium);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.wb-keybinding-recorder__btn:hover {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+
+.wb-keybinding-recorder__btn--confirm {
+  color: var(--wb-text-strong);
+}
+
+.wb-keybinding-recorder__hint {
+  font-size: var(--wb-font-size-2xs, 10px);
+  line-height: 1.35;
+  color: var(--wb-text-weak);
+  padding: 0 2px;
+  white-space: normal;
+}
+
+.wb-keybinding-recorder__hint--conflict {
+  color: var(--wb-status-warning, var(--wb-warning));
+}
+
+/* Context menus share .app-dropdown / .app-dropdown__item / .app-dropdown__divider;
+   this selector only elevates stacking above floating overlays. */
 [data-radix-popper-content-wrapper]:has(> .global-context-menu) {
   z-index: 10000 !important;
 }
 
 .global-context-menu {
   z-index: 10000;
-  min-width: 196px;
-  max-width: min(280px, calc(100vw - 16px));
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 4px;
-  border: var(--wb-card-border);
-  border-radius: var(--wb-menu-radius, 12px);
-  background-color: var(--wb-menu-bg);
-  color: var(--wb-menu-fg);
-  box-shadow: 0 4px 16px var(--wb-palette-black-30);
-  animation: app-dropdown-in-down var(--wb-motion-duration-sm, 120ms) ease-out;
-  -webkit-app-region: no-drag;
-  user-select: none;
-}
-
-.global-context-menu__item {
-  width: 100%;
-  min-height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--wb-menu-fg);
-  font-family: inherit;
-  font-size: var(--wb-font-size-sm, 12px);
-  font-weight: 400;
-  line-height: 26px;
-  text-align: left;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-
-.global-context-menu__item:hover:not(:disabled):not([data-disabled]),
-.global-context-menu__item:focus-visible:not(:disabled):not([data-disabled]),
-.global-context-menu__item[data-highlighted]:not([data-disabled]) {
-  outline: none;
-  background-color: var(--vscode-menu-selectionBackground, var(--wb-bg-hover));
-  color: var(--vscode-menu-selectionForeground, var(--wb-text-strong));
-}
-
-.global-context-menu__item:disabled,
-.global-context-menu__item[data-disabled] {
-  color: var(--wb-text-disable, var(--wb-text-weak));
-  opacity: 0.45;
-  cursor: default;
-  pointer-events: none;
-}
-
-.global-context-menu__shortcut {
-  margin-left: auto;
-  color: var(--wb-text-weak);
-  font-family: inherit;
-  font-size: var(--wb-font-size-xs, 11px);
-  font-weight: 400;
-  letter-spacing: 0.01em;
-}
-
-.global-context-menu__item:hover:not(:disabled):not([data-disabled]) .global-context-menu__shortcut,
-.global-context-menu__item:focus-visible:not(:disabled):not([data-disabled]) .global-context-menu__shortcut,
-.global-context-menu__item[data-highlighted]:not([data-disabled]) .global-context-menu__shortcut {
-  color: var(--vscode-menu-selectionForeground, var(--wb-text-strong));
-  opacity: 0.85;
-}
-
-.global-context-menu__separator {
-  height: 1px;
-  margin: 4px 8px;
-  background: var(--vscode-menu-separatorBackground, var(--wb-border-default));
 }

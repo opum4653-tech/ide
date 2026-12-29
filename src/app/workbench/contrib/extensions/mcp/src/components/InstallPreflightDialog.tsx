@@ -87,7 +87,7 @@ export function InstallPreflightDialog({ open, plan, onCancel, onConfirm }: Inst
               {localize("mcp.preflight.fromSource", "From {0}", plan.sourceName)} ({plan.sourceKind === "remote" ? localize("mcp.preflight.remoteSource", "Remote Source") : plan.sourceKind === "local" ? localize("mcp.preflight.localDir", "Local Directory") : localize("mcp.preflight.unknownSource", "Unknown Source")})
               {plan.takeover ? ` · ${localize("mcp.preflight.takeoverHint", "Will take over \"{0}\"", plan.takeover.capabilityLabel)}` : ""}
             </p>
-            <div className={styles.body} style={{ marginTop: 12 }}>
+            <div className={styles.body}>
               {blocked && (
                 <div className={styles.group}>
                   <span className={styles.groupLabel}>{localize("mcp.preflight.cannotInstall", "Cannot Install")}</span>

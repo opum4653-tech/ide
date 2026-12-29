@@ -29,12 +29,12 @@
   gap: 2px;
   box-sizing: border-box;
   width: min(320px, calc(100vw - 32px));
-  padding: 6px 8px 4px 10px;
-  border-radius: var(--wb-radius, 6px);
+  padding: 8px var(--wb-alert-gutter, 12px);
+  border-radius: var(--wb-alert-radius, 16px);
   background: var(--wb-card-bg);
   border: var(--wb-card-border);
   color: var(--wb-text-strong);
-  box-shadow: var(--wb-card-shadow);
+  box-shadow: var(--wb-elevation-prominent);
   pointer-events: auto;
 }
 

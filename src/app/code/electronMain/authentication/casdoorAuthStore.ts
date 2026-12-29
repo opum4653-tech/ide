@@ -136,7 +136,13 @@ export function firstText(...values: unknown[]): string | undefined {
 export function parseHttpUrl(value: string): URL | null {
   try {
     const url = new URL(value);
-    return /^https?:$/i.test(url.protocol) && !url.username && !url.password ? url : null;
+    if (url.username || url.password) return null;
+    if (url.protocol === "https:") return url;
+    const host = url.hostname.toLowerCase();
+    if (url.protocol === "http:" && (host === "localhost" || host === "127.0.0.1" || host === "::1")) {
+      return url;
+    }
+    return null;
   } catch {
     return null;
   }

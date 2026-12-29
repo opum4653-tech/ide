@@ -5,9 +5,9 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
-import { HardDrive, RefreshCw, Shield } from "lucide-react";
+import { HardDrive, Shield } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button, Skeleton } from "@app/primitives";
+import { Button, RefreshButton, Skeleton, SkeletonShapeBlock } from "@app/primitives";
 import { microkernelSnapshot, useSlotComponents, type MicrokernelSnapshot } from "@app/runtime/client";
 import { AppPluginPanel, PluginsPanel, ResourceCatalogPanel } from "@app/mcp";
 import { useAgentPaths } from "@app/shared/useAgentPaths";
@@ -133,7 +133,7 @@ export function AgentsRuntimeDetails({ activeTab, query = "" }: { activeTab: Age
               <span>{localize("settings.security.configuredRules", "Configured Permission Rules")}</span>
             </div>
             <div className="settings-row__control">
-              {loading ? <Skeleton width={60} height={13} /> : localize("settings.security.ruleCount", "{0} rules", visibleRules.length)}
+              {loading ? <Skeleton inline width={60} height={13} /> : localize("settings.security.ruleCount", "{0} rules", visibleRules.length)}
             </div>
           </div>
           {visibleRules.length > 0 && (
@@ -198,13 +198,20 @@ export function AgentsRuntimeDetails({ activeTab, query = "" }: { activeTab: Age
   return (
     <div className="settings-enterprise-stack" data-testid="agents-capabilities-panel">
       <div className="settings-actions">
-        <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={12} className={loading ? "spin" : undefined} />} onClick={() => void reload()} disabled={loading}>
+        <RefreshButton
+          size="sm"
+          variant="secondary"
+          iconSize={12}
+          loading={loading}
+          disabled={loading}
+          onRefresh={reload}
+        >
           {loading ? localize("settings.agent.loading", "Loading...") : localize("settings.agent.refresh", "Refresh")}
-        </Button>
+        </RefreshButton>
       </div>
 
       {loading ? (
-        <Skeleton count={4} height={22} />
+        <SkeletonShapeBlock shape="panel" count={4} />
       ) : (
         <>
           <div className="agent-stats">

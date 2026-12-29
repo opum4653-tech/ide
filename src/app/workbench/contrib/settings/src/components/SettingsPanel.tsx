@@ -7,6 +7,7 @@ import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrol
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, User, X } from "lucide-react";
+import { useCommandHandler, useKeybindingLabel, workbenchKeybindingService } from "@app/keybinding";
 import { localize } from "@app/nls";
 import { Button, Modal } from "@app/primitives";
 import { listen } from "@app/platform/electronApi";
@@ -63,6 +64,7 @@ export function SettingsPanel({
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [profile, setProfile] = useState<CasdoorWorkbenchSummary | null>(null);
+  const findShortcut = useKeybindingLabel("actions.find");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [scrollHost, setScrollHost] = useState<HTMLDivElement | null>(null);
   const scrollableRef = useRef<DomScrollableElement | null>(null);
@@ -161,21 +163,28 @@ export function SettingsPanel({
     };
   }, [open]);
 
+  useCommandHandler(
+    "actions.find",
+    open
+      ? () => {
+          if (workbenchKeybindingService.isRecording()) return false;
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+          return true;
+        }
+      : undefined,
+  );
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (workbenchKeybindingService.isRecording()) return;
       if (e.key === "Escape") {
         if (searchQuery) {
           setSearchQuery("");
         } else {
           onClose();
         }
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -256,7 +265,7 @@ export function SettingsPanel({
                 <X size={12} />
               </button>
             ) : (
-              <kbd className="settings-search__kbd">Ctrl+F</kbd>
+              <kbd className="settings-search__kbd">{findShortcut || "Ctrl+F"}</kbd>
             )}
           </div>
 

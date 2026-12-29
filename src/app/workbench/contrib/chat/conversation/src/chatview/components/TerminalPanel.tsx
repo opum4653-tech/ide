@@ -40,8 +40,8 @@ export function TerminalPanel({ cwd, onRegisterOutputReader }: TerminalPanelProp
 
   return (
     <div className="monaco-workbench terminal-panel" data-testid="terminal-panel">
-      <div className="pane-body integrated-terminal" style={{ width: "100%", height: "100%" }}>
-        <div ref={hostRef} className="terminal-outer-container" style={{ width: "100%", height: "100%" }} />
+      <div className="pane-body integrated-terminal terminal-panel__pane">
+        <div ref={hostRef} className="terminal-outer-container terminal-panel__host" />
       </div>
     </div>
   );

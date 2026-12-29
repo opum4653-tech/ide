@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { localize } from "@app/nls";
-import { Modal, Skeleton } from "@app/primitives";
+import { Modal, SkeletonCardGrid } from "@app/primitives";
 import {
   AssistantIcon,
   AddCircleIcon,
@@ -79,7 +79,7 @@ const ASSISTANT_TEMPLATES = [
     name: "Doc Assistant",
     description: "Assists with technical documentation and reports",
     icon: FileTextIcon,
-    color: "#1470B4",
+    color: "var(--wb-color-text-link-default)",
     systemPrompt: "You are a technical documentation writer skilled at producing clear, structured guides, explanations, tutorials, and API references tailored to user needs.",
     defaultAvatar: 2,
     defaultTags: ["default"],
@@ -90,7 +90,7 @@ const ASSISTANT_TEMPLATES = [
     name: "Web Researcher",
     description: "Searches, synthesizes, and validates web research",
     icon: GlobeIcon,
-    color: "#FF7800",
+    color: "var(--wb-palette-orange-8)",
     systemPrompt: "You are a web researcher skilled at gathering, cross-verifying information from multiple sources, and delivering structured summaries with citations.",
     defaultAvatar: 17,
     defaultTags: ["default", "multimodal"],
@@ -101,7 +101,7 @@ const ASSISTANT_TEMPLATES = [
     name: "Business Analyst",
     description: "Analyzes business metrics and delivers insights",
     icon: BriefcaseIcon,
-    color: "#9B59B6",
+    color: "var(--wb-brand)",
     systemPrompt: "You are a business analyst skilled at translating data into actionable insights. Focus on key metrics, trends, and risks with clear recommendations.",
     defaultAvatar: 8,
     defaultTags: ["reasoning"],
@@ -246,9 +246,7 @@ export function AssistantsPanel({ onUseAssistant, onToast }: AssistantsPanelProp
 
           {null}
           {loading && filteredAssistants.length === 0 && (
-            <div className="colleagues-panel-state" aria-busy="true">
-              <Skeleton width={120} height={13} borderRadius={4} />
-            </div>
+            <SkeletonCardGrid variant="assistant" columns="auto" count={4} label="Loading assistants" />
           )}
           {!loading && filteredAssistants.length === 0 && userAssistants.length === 0 && (
             <div className="colleagues-panel-state colleagues-panel-state--empty">
@@ -355,7 +353,6 @@ export function AssistantsPanel({ onUseAssistant, onToast }: AssistantsPanelProp
                   <button
                     type="button"
                     className="colleague-card colleague-card--template"
-                    style={{ textAlign: "left" }}
                     onClick={() => openFromTemplate(tpl)}
                   >
                     <div className="colleague-card-identity">

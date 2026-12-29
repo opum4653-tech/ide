@@ -128,10 +128,10 @@
   overflow: hidden;
   color: var(--wb-text-strong);
   background: var(--wb-bg-primary);
-  border: var(--wb-card-border);
-  border-radius: 6px;
-  box-shadow: 0 8px 28px color-mix(in srgb, var(--wb-palette-black-100) 22%, transparent);
-  animation: wb-request-modal-in var(--wb-motion-duration-fast, 120ms) cubic-bezier(0, 0, 0, 1) both;
+  border: 0;
+  border-radius: var(--wb-dialog-radius, 24px);
+  box-shadow: var(--wb-elevation-dialog);
+  animation: wb-request-modal-in var(--wb-motion-duration-md, 200ms) var(--wb-ease-enter-snappy, cubic-bezier(0.23, 1, 0.32, 1)) both;
 }
 .request-modal__head {
   display: flex;
@@ -291,13 +291,13 @@
 }
 .request-modal .btn {
   min-height: 36px;
-  padding: 7px 16px;
-  border-radius: 9px;
+  padding: 7px 18px;
+  border-radius: var(--wb-pill-radius, 9999px);
   font-size: var(--wb-font-size-base);
   white-space: nowrap;
   flex-shrink: 0;
   font-weight: 550;
-  transition: all .15s cubic-bezier(.22, 1, .36, 1);
+  transition: all var(--wb-motion-duration-sm, 150ms) var(--wb-ease-card, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .request-modal .btn--primary {
   background: var(--wb-button-primary-bg);
@@ -393,7 +393,7 @@
 }
 .request-modal__close:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--wb-brand) 60%, transparent);
-  outline-offset: 1px;
+  outline-offset: -1px;
 }
 .request-modal__body--flush { padding: 0; }
 .request-modal__body--divided {
@@ -561,8 +561,8 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   justify-content: center;
   padding: 24px;
   background: color-mix(in srgb, var(--wb-palette-black-100, #000) 52%, transparent);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(var(--wb-blur-lg, 16px)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--wb-blur-lg, 16px)) saturate(120%);
 }
 .about-dialog {
   position: relative;
@@ -679,9 +679,35 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding: 10px 14px 14px;
+  padding: 14px 18px 18px;
+  border: 0;
+  border-radius: var(--wb-dialog-radius, 24px);
   color: var(--wb-text-strong);
   background: var(--wb-bg-primary);
+  box-shadow: var(--wb-elevation-dialog);
+}
+.wb-opened-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+}
+.wb-opened-editor-row__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wb-opened-editor-row__label--preview {
+  font-style: italic;
 }
 .monaco-dialog-box .dialog-toolbar-row {
   display: flex;
@@ -1200,8 +1226,8 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   bottom: 0;
   z-index: 10050;
   background: var(--wb-image-lightbox-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(var(--wb-blur-md, 12px));
+  -webkit-backdrop-filter: blur(var(--wb-blur-md, 12px));
   animation: img-lightbox-fade var(--wb-motion-duration-fast, 140ms) var(--wb-ease-out-expo, ease-out) both;
 }
 
@@ -1347,4 +1373,19 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
     animation: none;
     transition: none;
   }
+}
+
+.draft-editor__body {
+  min-height: 360px;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.draft-editor__btn {
+  padding: 6px 12px;
+}
+
+.draft-editor__btn--primary {
+  padding: 6px 12px;
+  font-weight: 600;
 }

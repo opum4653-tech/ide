@@ -22,12 +22,52 @@ fn builtin_rules() -> &'static [SecretRule] {
                 re: Regex::new(r"\bsk-ant-[A-Za-z0-9_-]{20,}\b").expect("valid anthropic regex"),
             },
             SecretRule {
+                label: "OPENROUTER_KEY",
+                re: Regex::new(r"\bsk-or-[A-Za-z0-9_-]{20,}\b").expect("valid openrouter regex"),
+            },
+            SecretRule {
                 label: "OPENAI_KEY",
                 re: Regex::new(r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}\b").expect("valid openai regex"),
             },
             SecretRule {
+                label: "XAI_KEY",
+                re: Regex::new(r"\bxai-[A-Za-z0-9_-]{20,}\b").expect("valid xai regex"),
+            },
+            SecretRule {
+                label: "GROQ_KEY",
+                re: Regex::new(r"\bgsk_[A-Za-z0-9_-]{20,}\b").expect("valid groq regex"),
+            },
+            SecretRule {
+                label: "FIREWORKS_KEY",
+                re: Regex::new(r"\bfw_[A-Za-z0-9_-]{20,}\b").expect("valid fireworks regex"),
+            },
+            SecretRule {
+                label: "CEREBRAS_KEY",
+                re: Regex::new(r"\bcsk-[A-Za-z0-9_-]{20,}\b").expect("valid cerebras regex"),
+            },
+            SecretRule {
+                label: "HF_TOKEN",
+                re: Regex::new(r"\bhf_[A-Za-z0-9]{20,}\b").expect("valid hf regex"),
+            },
+            SecretRule {
                 label: "GITHUB_TOKEN",
                 re: Regex::new(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{25,}\b").expect("valid github regex"),
+            },
+            SecretRule {
+                label: "SLACK_TOKEN",
+                re: Regex::new(r"\bxox[bp]-[A-Za-z0-9-]{16,}\b").expect("valid slack regex"),
+            },
+            SecretRule {
+                label: "SENDGRID_KEY",
+                re: Regex::new(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b").expect("valid sendgrid regex"),
+            },
+            SecretRule {
+                label: "NPM_TOKEN",
+                re: Regex::new(r"\bnpm_[A-Za-z0-9]{20,}\b").expect("valid npm regex"),
+            },
+            SecretRule {
+                label: "PYPI_TOKEN",
+                re: Regex::new(r"\bpypi-[A-Za-z0-9_-]{20,}\b").expect("valid pypi regex"),
             },
             SecretRule {
                 label: "AWS_ACCESS_KEY",
@@ -36,6 +76,11 @@ fn builtin_rules() -> &'static [SecretRule] {
             SecretRule {
                 label: "GOOGLE_API_KEY",
                 re: Regex::new(r"\bAIza[0-9A-Za-z\-_]{30,}\b").expect("valid google regex"),
+            },
+            SecretRule {
+                label: "DB_URI_SECRET",
+                re: Regex::new(r"(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s/]+:[^@\s]+@[^\s]+")
+                    .expect("valid db uri regex"),
             },
             SecretRule {
                 label: "BEARER_JWT",

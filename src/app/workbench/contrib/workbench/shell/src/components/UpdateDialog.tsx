@@ -135,7 +135,7 @@ export function UpdateDialog({
               </p>
             )}
 
-            <div className={styles.notes} style={{ marginTop: 10 }}>
+            <div className={styles.notes}>
               {notes && notes.length > 0 ? (
                 notes.map((group) => (
                   <section key={group.version} className={styles.notesGroup}>

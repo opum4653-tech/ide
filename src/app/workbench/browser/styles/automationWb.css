@@ -193,18 +193,22 @@
 
 .atm-search-input {
   position: relative;
-  width: 200px;
+  width: 220px;
   flex-shrink: 1;
   min-width: 80px;
   display: flex;
   align-items: center;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--atm-toolbar-pill-bg);
-  transition: background 0.15s;
+  height: var(--wb-search-height, 36px);
+  border-radius: var(--wb-search-radius, 9999px);
+  background: var(--wb-search-bg);
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease),
+    box-shadow var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease);
 }
-.atm-search-input:hover,
-.atm-search-input:focus-within { background: var(--atm-toolbar-pill-bg-hover); }
+.atm-search-input:hover { background: var(--wb-search-bg-hover); }
+.atm-search-input:focus-within {
+  background: var(--wb-search-bg-focus);
+  box-shadow: var(--wb-search-shadow-focus);
+}
 .atm-search-input-icon {
   position: absolute;
   left: 10px;

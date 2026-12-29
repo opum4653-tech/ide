@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Skeleton } from "@app/primitives";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { loadUniverDoc, loadUniverSheet, type UniverHandle } from "../../controller/univerLoader";
 
 export function UniverEditor({
@@ -69,8 +69,8 @@ export function UniverEditor({
       </div>
       <div className="file-preview__univer-host" ref={hostRef}>
         {!ready && (
-          <div className="file-preview__univer-loading" role="status" aria-busy="true">
-            <Skeleton count={8} height={24} />
+          <div className="file-preview__univer-loading">
+            <SkeletonShapeBlock shape={kind === "sheet" ? "sheet-grid" : "preview-page"} count={kind === "sheet" ? 6 : 8} />
           </div>
         )}
       </div>

@@ -12,15 +12,19 @@
 
 .backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--ob-titlebar-height, 32px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: var(--wb-overlay-backdrop);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   z-index: 10000;
 }
 .dialog {
   position: fixed;
-  inset: 0;
+  top: var(--ob-titlebar-height, 32px);
+  right: 0;
+  bottom: 0;
+  left: 0;
   margin: auto;
   height: fit-content;
   background: var(--wb-bg-primary);

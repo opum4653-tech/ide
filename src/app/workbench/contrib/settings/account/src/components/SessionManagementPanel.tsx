@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Laptop, RefreshCw, Trash2, Users } from "lucide-react";
+import { Laptop, Trash2, Users } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
 import {
   casdoorListSessions,
   casdoorUnregisterSession,
@@ -128,9 +128,9 @@ export function SessionManagementPanel() {
             <Users size={16} /> {localize("account.sessions.heading", "Active Sessions")}
           </h3>
           <div className="account-section__actions">
-            <button className="settings-btn" onClick={reload} disabled={loading}>
-              <RefreshCw size={14} /> {localize("account.common.refresh", "Refresh")}
-            </button>
+            <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+              {" "}{localize("account.common.refresh", "Refresh")}
+            </RefreshButton>
             <button
               className="settings-btn settings-btn--ghost"
               onClick={handleUnregisterAll}
@@ -142,9 +142,7 @@ export function SessionManagementPanel() {
           </div>
         </div>
         {loading && sessions.length === 0 ? (
-          <div className="settings-hint" role="status" aria-busy="true">
-            <Skeleton count={4} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="entry-list" count={4} />
         ) : sessions.length === 0 ? (
           <p className="settings-hint">{localize("account.sessions.empty", "No active sessions.")}</p>
         ) : (

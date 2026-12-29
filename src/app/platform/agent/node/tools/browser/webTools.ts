@@ -297,19 +297,61 @@ export default function appWebTools(config: WebToolsConfig = {}): ExtensionFacto
               summaryMeta.push({ url: urlStr, ok: false });
               continue;
             }
-            if (!isFetchUrlAllowed(urlStr, runtimeCfg)) {
+            const isBlockedPrivateUrl = (candidate: string): boolean => {
+              try {
+                const parsed = new URL(candidate);
+                const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+                const v4Mapped = host.match(/^::ffff:(.+)$/i)?.[1];
+                const checkHost = v4Mapped ?? host;
+                if (
+                  checkHost === "localhost" ||
+                  checkHost.endsWith(".localhost") ||
+                  checkHost === "metadata.google.internal" ||
+                  checkHost === "::1" ||
+                  checkHost === "0.0.0.0" ||
+                  /^0x[0-9a-f]+$/i.test(checkHost) ||
+                  /^\d+$/.test(checkHost) ||
+                  /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(checkHost) ||
+                  /^fe80:/i.test(checkHost) ||
+                  /^f[cd]/i.test(checkHost)
+                ) {
+                  return true;
+                }
+                return false;
+              } catch {
+                return true;
+              }
+            };
+            if (!isFetchUrlAllowed(urlStr, runtimeCfg) || isBlockedPrivateUrl(urlStr)) {
               blocks.push({ type: "text", text: `web_fetch blocked URL outside Fetch Allowlist: ${urlStr}` });
               summaryMeta.push({ url: urlStr, ok: false });
               continue;
             }
             try {
-              const res = await fetch(urlStr, {
+              let res = await fetch(urlStr, {
+                redirect: "manual",
                 signal: requestSignal,
                 headers: {
                   "User-Agent": "App-Workbench/1.0",
                   Accept: "text/html,application/xhtml+xml,application/json,text/plain,image/*;q=0.8,*/*;q=0.5",
                 },
               });
+              for (let hop = 0; hop < 5 && res.status >= 300 && res.status < 400; hop += 1) {
+                const location = res.headers.get("location");
+                if (!location) break;
+                const nextUrl = new URL(location, res.url || urlStr).toString();
+                if ((!nextUrl.startsWith("http://") && !nextUrl.startsWith("https://")) || !isFetchUrlAllowed(nextUrl, runtimeCfg) || isBlockedPrivateUrl(nextUrl)) {
+                  throw new Error(`web_fetch blocked redirect target: ${nextUrl}`);
+                }
+                res = await fetch(nextUrl, {
+                  redirect: "manual",
+                  signal: requestSignal,
+                  headers: {
+                    "User-Agent": "App-Workbench/1.0",
+                    Accept: "text/html,application/xhtml+xml,application/json,text/plain,image/*;q=0.8,*/*;q=0.5",
+                  },
+                });
+              }
               const contentType = res.headers.get("content-type") ?? "";
               if (!res.ok) {
                 blocks.push({ type: "text", text: `Fetch failed (${urlStr}): HTTP ${res.status} ${res.statusText}` });

@@ -27,7 +27,8 @@
     "../src/types/ambient.d.ts",
     "../src/types/setupTypes.d.ts",
     "../src/types/viteEnv.d.ts",
-    "../src/app/code/electronMain/ws.d.ts"
+    "../src/app/code/electronMain/ws.d.ts",
+    "../src/app/workbench/services/keybinding/common/monacoKeybindingModules.d.ts"
   ],
   "compilerOptions": {
     "noEmit": true,
@@ -543,7 +544,9 @@
       "@app/agent/*": ["../src/app/platform/agent/node/agent/*"],
       "@app/agents/handoff": ["../src/app/platform/agent/node/subagents/handoff/runtimeIndex.ts"],
       "@app/agents/handoff/detector": ["../src/app/platform/agent/node/subagents/handoff/detector.ts"],
-      "@app/agents/handoff/importer": ["../src/app/platform/agent/node/subagents/handoff/importer.ts"]
+      "@app/agents/handoff/importer": ["../src/app/platform/agent/node/subagents/handoff/importer.ts"],
+      "@app/keybinding": ["../src/app/workbench/services/keybinding/browser/index.ts"],
+      "@app/keybinding/react": ["../src/app/workbench/services/keybinding/browser/components.ts"]
             }
   }
 }

@@ -3,30 +3,39 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/// <reference path="../../types/monacoScrollableElement.d.ts" />
-
-import { DropdownMenu } from "@app/primitives";
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuPortal,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@app/primitives";
+import {
+  describeDynamicModelCommand,
+  getModelCommandId,
+  workbenchKeybindingService,
+} from "@app/keybinding";
+import { CommandMenuItem } from "@app/keybinding/react";
 import { shortModelLabel } from "@app/shared";
-import { ChevronDown, ChevronRight, Check, Settings2, Search } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { DomScrollableElement } from "monaco-editor/esm/vs/base/browser/ui/scrollbar/scrollableElement";
-import { positionPickerMenu, type PickerMenuPosition } from "../../controller/pickerMenuLayout";
-import { getContextViewMaxHeight } from "@app/base/layout";
+import { Check, ChevronRight, Search, Settings2 } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 export type CapabilityHint = "vision" | "tools" | "reasoning" | "json_mode" | "streaming";
 
 export interface ModelOption {
   id: string;
   label?: string;
-   
   providerKind?: string;
-   
   providerId?: string;
-
   apiBackend?: "chat_completions" | "responses" | "messages" | "google_genai" | "bedrock_converse" | "azure_responses" | "vertex_ai";
-
   capabilities?: CapabilityHint[];
+  reasoning?: boolean;
+  contextWindow?: number;
 }
 
 export function inferCapabilities(m: ModelOption): CapabilityHint[] {
@@ -68,313 +77,7 @@ const EFFORT_TIERS: ReadonlyArray<{ id: ThinkingLevel; label: string }> = [
 ];
 
 const EMPTY_LABEL = "No models configured";
-const MODEL_MENU_MAX_HEIGHT = 12 * 22;
-
-function ModelSelectorMenuContent({
-  menuId,
-  models,
-  modelId,
-  autoMode,
-  autoModeAvailable,
-  activeIndex,
-  maxHeight,
-  thinkingLevel,
-  onSelect,
-  onToggleAutoMode,
-  onOpenSettings,
-  onThinkingChange,
-  onActiveIndexChange,
-}: {
-  menuId: string;
-  models: ModelOption[];
-  modelId?: string;
-  autoMode: boolean;
-  autoModeAvailable: boolean;
-  activeIndex: number;
-  maxHeight?: number;
-  thinkingLevel?: ThinkingLevel;
-  onSelect: (index: number, skipModelIfSame?: boolean) => unknown | Promise<unknown>;
-  onToggleAutoMode?: () => void;
-  onOpenSettings?: () => void;
-  onThinkingChange?: (level: ThinkingLevel) => void;
-  onActiveIndexChange: (index: number) => void;
-}) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const scrollableRef = useRef<DomScrollableElement | null>(null);
-  const flyoutRef = useRef<HTMLDivElement>(null);
-  const [listElement, setListElement] = useState<HTMLUListElement | null>(null);
-  const [hoveredEffort, setHoveredEffort] = useState<{
-    optionIndex: number;
-    anchorLeft: number;
-    anchorRight: number;
-    anchorTop: number;
-    left: number;
-    top: number;
-  } | null>(null);
-  const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const listMaxHeight = maxHeight ? Math.max(120, maxHeight - 44) : 216;
-
-  useLayoutEffect(() => {
-    const flyout = flyoutRef.current;
-    if (!flyout || !hoveredEffort) return;
-    const rect = flyout.getBoundingClientRect();
-    const maxBottom = window.innerHeight - 36;
-    const clampedTop = Math.max(8, Math.min(hoveredEffort.anchorTop, maxBottom - rect.height));
-    const preferRight = hoveredEffort.anchorRight + 6 + rect.width <= window.innerWidth - 8;
-    const clampedLeft = preferRight
-      ? hoveredEffort.anchorRight + 6
-      : Math.max(8, hoveredEffort.anchorLeft - rect.width - 6);
-    if (clampedTop !== hoveredEffort.top || clampedLeft !== hoveredEffort.left) {
-      setHoveredEffort((prev) => (prev ? { ...prev, top: clampedTop, left: clampedLeft } : null));
-    }
-  }, [hoveredEffort]);
-
-  const scheduleCloseFlyout = () => {
-    if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
-    hoverCloseTimer.current = setTimeout(() => setHoveredEffort(null), 140);
-  };
-  const cancelCloseFlyout = () => {
-    if (hoverCloseTimer.current) {
-      clearTimeout(hoverCloseTimer.current);
-      hoverCloseTimer.current = null;
-    }
-  };
-  useEffect(() => () => cancelCloseFlyout(), []);
-
-  useLayoutEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-
-    const list = document.createElement("ul");
-    list.className = "model-selector__list";
-    list.setAttribute("role", "presentation");
-    list.style.maxHeight = `${listMaxHeight}px`;
-    const scrollable = new DomScrollableElement(list, {
-      horizontal: 0,
-      verticalScrollbarSize: 10,
-      verticalSliderSize: 10,
-      useShadows: false,
-    });
-    const scrollableNode = scrollable.getDomNode();
-    scrollableNode.classList.add("model-selector__scrollable");
-    host.appendChild(scrollableNode);
-    scrollableRef.current = scrollable;
-    setListElement(list);
-
-    return () => {
-      scrollableRef.current = null;
-      scrollable.dispose();
-      host.replaceChildren();
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const scrollable = scrollableRef.current;
-    if (!scrollable || !listElement) return;
-
-    listElement.style.maxHeight = `${listMaxHeight}px`;
-    scrollable.scanDomNode();
-    const rafId = requestAnimationFrame(() => scrollable.scanDomNode());
-    if (activeIndex < 0) return () => cancelAnimationFrame(rafId);
-
-    const activeOption = listElement.querySelector<HTMLElement>(
-      `[data-option-index="${activeIndex}"]`,
-    );
-    if (!activeOption) return () => cancelAnimationFrame(rafId);
-
-    const scrollTop = scrollable.getScrollPosition().scrollTop;
-    const listTop = listElement.getBoundingClientRect().top;
-    const optionRect = activeOption.getBoundingClientRect();
-    const optionTop = optionRect.top - listTop + scrollTop;
-    const optionBottom = optionRect.bottom - listTop + scrollTop;
-    if (optionTop < scrollTop) {
-      scrollable.setScrollPosition({ scrollTop: optionTop });
-    } else if (optionBottom > scrollTop + listElement.clientHeight) {
-      scrollable.setScrollPosition({
-        scrollTop: optionBottom - listElement.clientHeight,
-      });
-    }
-    return () => cancelAnimationFrame(rafId);
-  }, [activeIndex, autoMode, autoModeAvailable, listElement, listMaxHeight, models]);
-
-  return (
-    <>
-      <div ref={hostRef} className="model-selector__scroll-host" />
-      {listElement &&
-        createPortal(
-          <>
-            {autoModeAvailable && (
-              <>
-                <li
-                  id={`${menuId}-opt-0`}
-                  role="option"
-                  data-option-index="0"
-                  aria-selected={autoMode}
-                  aria-describedby={autoMode ? `${menuId}-auto-info` : undefined}
-                  className={
-                    "app-dropdown__item model-selector__auto-item" +
-                    (activeIndex === 0 ? " app-dropdown__item--active model-selector__item--focused" : "")
-                  }
-                  onMouseEnter={() => onActiveIndexChange(0)}
-                  onClick={onToggleAutoMode}
-                >
-                  <span className="app-dropdown__item-label">Auto</span>
-                  <span
-                    className={
-                      "model-selector__toggle" +
-                      (autoMode ? " model-selector__toggle--checked" : "")
-                    }
-                    aria-hidden="true"
-                  >
-                    <span className="model-selector__toggle-thumb" />
-                  </span>
-                </li>
-                {autoMode && (
-                  <li
-                    id={`${menuId}-auto-info`}
-                    className="model-selector__auto-info"
-                    role="presentation"
-                  >
-                    Automatically selects a suitable configured model for each request.
-                  </li>
-                )}
-              </>
-            )}
-            {models.length === 0 && !autoMode && (
-              <li className="model-selector__empty" role="presentation">
-                <span>{EMPTY_LABEL}</span>
-                {onOpenSettings ? (
-                  <button
-                    type="button"
-                    className="model-selector__empty-action"
-                    onClick={onOpenSettings}
-                  >
-                    <Settings2 size={12} strokeWidth={1.75} />
-                    Open settings
-                  </button>
-                ) : null}
-              </li>
-            )}
-            {!autoMode && models.map((model, index) => {
-              const optionIndex = index + (autoModeAvailable ? 1 : 0);
-              const isActive = model.id === modelId;
-              const isFocused = optionIndex === activeIndex;
-              const prevGroup = index > 0 ? modelGroupKey(models[index - 1]) : null;
-              const currGroup = modelGroupKey(model);
-              const showDivider =
-                (index === 0 && autoModeAvailable) ||
-                (prevGroup !== null && prevGroup !== currGroup);
-              return (
-                <li
-                  key={model.id}
-                  role="presentation"
-                  style={{ display: "contents" }}
-                >
-                  {showDivider && <div className="app-dropdown__divider" role="separator" />}
-                  <div
-                    id={`${menuId}-opt-${optionIndex}`}
-                    role="option"
-                    data-option-index={optionIndex}
-                    aria-selected={isActive}
-                    className={
-                      "app-dropdown__item" +
-                      (isFocused ? " app-dropdown__item--active model-selector__item--focused" : "")
-                    }
-                    onMouseEnter={(e) => {
-                      onActiveIndexChange(optionIndex);
-                      if (onThinkingChange) {
-                        cancelCloseFlyout();
-                        const itemRect = e.currentTarget.getBoundingClientRect();
-                        const menuRect = e.currentTarget.closest(".model-selector__menu")?.getBoundingClientRect() ?? itemRect;
-                        const preferRight = menuRect.right + 120 <= window.innerWidth - 8;
-                        setHoveredEffort({
-                          optionIndex,
-                          anchorLeft: menuRect.left,
-                          anchorRight: menuRect.right,
-                          anchorTop: itemRect.top,
-                          left: preferRight ? menuRect.right + 6 : Math.max(8, menuRect.left - 118),
-                          top: Math.max(8, Math.min(itemRect.top, window.innerHeight - 190)),
-                        });
-                      }
-                    }}
-                    onMouseLeave={() => {
-                      if (onThinkingChange) scheduleCloseFlyout();
-                    }}
-                    onClick={() => onSelect(optionIndex)}
-                  >
-                    <div className="model-selector__item-main">
-                      <span className="app-dropdown__item-label">
-                        {model.label || model.id}
-                      </span>
-                      {isActive && <Check size={12} className="model-selector__check" />}
-                      {onThinkingChange && (
-                        <ChevronRight size={11} className="model-selector__subarrow" aria-hidden="true" />
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </>,
-          listElement,
-        )}
-      {onThinkingChange && hoveredEffort &&
-        createPortal(
-          <div
-            ref={flyoutRef}
-            className="app-dropdown model-selector__effort-flyout"
-            style={{
-              position: "fixed",
-              left: hoveredEffort.left,
-              top: hoveredEffort.top,
-              maxHeight: Math.min(220, getContextViewMaxHeight(window.innerHeight, 8)),
-            }}
-            role="menu"
-            aria-label="Thinking effort"
-            onMouseEnter={cancelCloseFlyout}
-            onMouseLeave={scheduleCloseFlyout}
-          >
-            <div className="model-selector__effort-title">Thinking Effort</div>
-            {EFFORT_TIERS.map((tier) => {
-              const chosen = (thinkingLevel ?? "medium") === tier.id;
-              return (
-                <button
-                  key={tier.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={chosen}
-                  className="app-dropdown__item"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const optIdx = hoveredEffort.optionIndex;
-                    setHoveredEffort(null);
-                    void (async () => {
-                      await Promise.resolve(onSelect(optIdx, true));
-                      onThinkingChange(tier.id);
-                    })();
-                  }}
-                >
-                  <span className="app-dropdown__item-label">{tier.label}</span>
-                  {chosen && <Check size={12} className="model-selector__check" />}
-                </button>
-              );
-            })}
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-}
-
-function optionKey(m: ModelOption): string {
-  return (m.label || m.id).toLowerCase();
-}
-
-function modelGroupKey(m: ModelOption): string {
-  const label = (m.label || m.id).trim().toLowerCase();
-  const token = label.split(/[\s\-_/:]+/)[0] ?? label;
-  return token.replace(/[0-9.]+$/, "") || token;
-}
+const SEARCH_THRESHOLD = 6;
 
 export function ModelSelector({
   modelId,
@@ -396,17 +99,11 @@ export function ModelSelector({
   onThinkingChange?: (level: ThinkingLevel) => void;
 }) {
   const baseId = useId();
-  const menuId = `${baseId}-menu`;
   const triggerId = `${baseId}-trigger`;
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState<number>(-1);
-  const [typeahead, setTypeahead] = useState("");
   const [query, setQuery] = useState("");
-  const typeaheadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [menuPosition, setMenuPosition] = useState<PickerMenuPosition | null>(null);
+  const [recordingCommandId, setRecordingCommandId] = useState<string | null>(null);
+  const [effortSubOpen, setEffortSubOpen] = useState(false);
 
   const sortedModels = useMemo(
     () =>
@@ -427,266 +124,314 @@ export function ModelSelector({
     );
   }, [sortedModels, query]);
 
+  useEffect(() => {
+    if (open) {
+      setQuery("");
+    } else {
+      setRecordingCommandId(null);
+      setEffortSubOpen(false);
+    }
+  }, [open]);
+
   const autoModeAvailable =
     typeof onAutoModeChange === "function" && (models.length > 0 || autoMode);
   const isAutoModeActive = autoModeAvailable && autoMode;
-  const total = autoModeAvailable
-    ? isAutoModeActive ? 1 : filteredModels.length + 1
-    : filteredModels.length;
+  const effortAvailable = typeof onThinkingChange === "function";
 
-  const defaultActive = useMemo(() => {
-    if (isAutoModeActive) return 0;
-    const idx = filteredModels.findIndex((m) => m.id === modelId);
-    return idx >= 0 ? idx + (autoModeAvailable ? 1 : 0) : 0;
-  }, [isAutoModeActive, autoModeAvailable, modelId, filteredModels]);
+  const onModelChangeRef = useRef(onModelChange);
+  const onAutoModeChangeRef = useRef(onAutoModeChange);
+  const onThinkingChangeRef = useRef(onThinkingChange);
+  const isAutoActiveRef = useRef(isAutoModeActive);
+  onModelChangeRef.current = onModelChange;
+  onAutoModeChangeRef.current = onAutoModeChange;
+  onThinkingChangeRef.current = onThinkingChange;
+  isAutoActiveRef.current = isAutoModeActive;
 
   useEffect(() => {
-    if (open) {
-      setActiveIndex(total > 0 ? defaultActive : -1);
-      setTypeahead("");
-      setQuery("");
-    }
-  }, [open, defaultActive, total]);
-
-  const positionMenu = useCallback(() => {
-    const trigger = triggerRef.current;
-    const menu = menuRef.current;
-    if (!trigger || !menu) return;
-
-    const nextPosition = positionPickerMenu(trigger, menu, MODEL_MENU_MAX_HEIGHT);
-    setMenuPosition((previous) =>
-      previous &&
-      previous.left === nextPosition.left &&
-      previous.top === nextPosition.top &&
-      previous.width === nextPosition.width &&
-      previous.maxHeight === nextPosition.maxHeight &&
-      previous.anchorPosition === nextPosition.anchorPosition &&
-      previous.anchorAlignment === nextPosition.anchorAlignment
-        ? previous
-        : nextPosition,
+    workbenchKeybindingService.setDynamicCommands(
+      "models",
+      sortedModels.map((model) =>
+        describeDynamicModelCommand(model.id, model.label, model.providerId),
+      ),
     );
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setMenuPosition(null);
-      return;
-    }
-
-    setMenuPosition(null);
-    const frame = window.requestAnimationFrame(() => {
-      positionMenu();
-      menuRef.current?.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [open, positionMenu, isAutoModeActive, total]);
+  }, [sortedModels]);
 
   useEffect(() => {
-    if (!open) return;
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-
-    const reposition = () => positionMenu();
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
-
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reposition);
-    if (observer) {
-      observer.observe(trigger);
-      if (menuRef.current) observer.observe(menuRef.current);
+    const cleanups: Array<() => void> = [];
+    for (const model of sortedModels) {
+      cleanups.push(
+        workbenchKeybindingService.registerHandler(getModelCommandId(model.id), () => {
+          if (isAutoActiveRef.current) {
+            void onAutoModeChangeRef.current?.(false);
+          }
+          onModelChangeRef.current(model.id);
+          return true;
+        }),
+      );
     }
-
+    if (effortAvailable) {
+      for (const tier of EFFORT_TIERS) {
+        cleanups.push(
+          workbenchKeybindingService.registerHandler(
+            `workbench.action.chat.thinking.${tier.id}`,
+            () => {
+              onThinkingChangeRef.current?.(tier.id);
+              return true;
+            },
+          ),
+        );
+      }
+    }
     return () => {
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
-      observer?.disconnect();
+      for (const dispose of cleanups) dispose();
     };
-  }, [open, positionMenu]);
-
-  const handleTypeahead = useCallback(
-    (key: string) => {
-      if (key.length !== 1 || !/[a-z0-9]/i.test(key)) return;
-      const next = (typeahead + key).toLowerCase();
-      setTypeahead(next);
-      if (typeaheadTimer.current) clearTimeout(typeaheadTimer.current);
-      typeaheadTimer.current = setTimeout(() => setTypeahead(""), 500);
-      if (autoModeAvailable && "auto".startsWith(next)) {
-        setActiveIndex(0);
-        return;
-      }
-      const idx = filteredModels.findIndex((m) => optionKey(m).startsWith(next));
-      if (idx >= 0 && !isAutoModeActive) setActiveIndex(idx + (autoModeAvailable ? 1 : 0));
-    },
-    [typeahead, filteredModels, isAutoModeActive, autoModeAvailable],
-  );
-
-  const activeId = activeIndex >= 0 ? `${menuId}-opt-${activeIndex}` : undefined;
-
-  const onTriggerKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      setOpen(true);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setOpen(true);
-       
-      setActiveIndex(Math.max(0, total - 1));
-    } else if (/[a-z0-9]/i.test(e.key)) {
-       
-      e.preventDefault();
-      setOpen(true);
-      handleTypeahead(e.key);
-    }
-  };
-
-  const selectIndex = (idx: number, skipModelIfSame = false): unknown => {
-    if (idx < 0 || idx >= total) return undefined;
-    if (autoModeAvailable && idx === 0) {
-      return onAutoModeChange?.(!isAutoModeActive);
-    }
-    const modelIndex = idx - (autoModeAvailable ? 1 : 0);
-    const model = filteredModels[modelIndex];
-    if (!model) return undefined;
-    const result = skipModelIfSame && model.id === modelId && !isAutoModeActive
-      ? undefined
-      : onModelChange(model.id);
-    setOpen(false);
-    triggerRef.current?.focus();
-    return result;
-  };
-
-  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (total === 0) return;
-    switch (e.key) {
-      case "ArrowDown": {
-        e.preventDefault();
-        setActiveIndex((i) => (i + 1) % total);
-        break;
-      }
-      case "ArrowUp": {
-        e.preventDefault();
-        setActiveIndex((i) => (i <= 0 ? total - 1 : i - 1));
-        break;
-      }
-      case "Home": {
-        e.preventDefault();
-        setActiveIndex(0);
-        break;
-      }
-      case "End": {
-        e.preventDefault();
-        setActiveIndex(total - 1);
-        break;
-      }
-      case "Enter":
-      case " ": {
-        e.preventDefault();
-        selectIndex(activeIndex);
-        break;
-      }
-      case "Escape": {
-        e.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-        break;
-      }
-      case "Tab": {
-         
-        setOpen(false);
-        break;
-      }
-      default:
-        handleTypeahead(e.key);
-    }
-  };
+  }, [sortedModels, effortAvailable]);
+  const showSearch = sortedModels.length > SEARCH_THRESHOLD;
 
   const current = models.find((m) => m.id === modelId);
-
   const rawModelLabel = current?.label || current?.id || (models.length === 0 ? "" : modelId || "");
   const modelLabel = shortModelLabel(rawModelLabel) || rawModelLabel;
-  const activeTierLabel = onThinkingChange && thinkingLevel
-    ? EFFORT_TIERS.find((t) => t.id === thinkingLevel)?.label ?? thinkingLevel
+  const activeTierLabel = effortAvailable
+    ? EFFORT_TIERS.find((t) => t.id === (thinkingLevel ?? "medium"))?.label ?? (thinkingLevel ?? "Medium")
     : undefined;
-  const triggerLabel = isAutoModeActive
+  const primaryTriggerLabel = isAutoModeActive
     ? "Auto"
-    : modelLabel
-      ? (activeTierLabel ? `${modelLabel} · ${activeTierLabel}` : modelLabel)
-      : (models.length === 0 ? EMPTY_LABEL : "Select model");
+    : modelLabel || (models.length === 0 ? EMPTY_LABEL : "Select model");
 
   return (
-    <div className="model-selector" ref={rootRef}>
-      <DropdownMenu
+    <div className="model-selector">
+      <Menu
         open={open}
-        onOpenChange={setOpen}
-        onClose={() => setOpen(false)}
-        trigger={
+        onOpenChange={(next) => {
+          if (!next && (recordingCommandId || workbenchKeybindingService.isRecording())) return;
+          setOpen(next);
+        }}
+      >
+        <MenuTrigger asChild>
           <button
             id={triggerId}
-            ref={triggerRef}
             title={isAutoModeActive ? "Auto" : rawModelLabel || undefined}
             className="model-selector__trigger"
-            onKeyDown={onTriggerKey}
             type="button"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            aria-controls={menuId}
+            aria-label="Select model"
           >
-            <span className="model-selector__label">{triggerLabel}</span>
-            <ChevronDown size={14} strokeWidth={1.75} className="model-selector__arrow" />
+            <span className="model-selector__label">{primaryTriggerLabel}</span>
+            {!isAutoModeActive && activeTierLabel && (
+              <span className="model-selector__trigger-effort">{activeTierLabel}</span>
+            )}
           </button>
-        }
-        className="model-selector__menu"
-        preferredPosition="above"
-        align="left"
-        maxHeight={MODEL_MENU_MAX_HEIGHT}
-        role="listbox"
-        id={menuId}
-        ariaLabelledBy={triggerId}
-        ariaActiveDescendant={activeId}
-        tabIndex={-1}
-        onKeyDown={onMenuKey}
-        menuRef={menuRef}
-      >
-          <div className="app-dropdown__search model-selector__search">
-            <Search size={11} strokeWidth={1.75} aria-hidden="true" />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search models"
-              aria-label="Search models"
-              autoFocus
-              onKeyDown={(event) => event.stopPropagation()}
-            />
-          </div>
-          <ModelSelectorMenuContent
-            menuId={menuId}
-            models={filteredModels}
-            modelId={modelId}
-            autoMode={isAutoModeActive}
-            autoModeAvailable={autoModeAvailable}
-            activeIndex={activeIndex}
-            maxHeight={menuPosition?.maxHeight}
-            thinkingLevel={thinkingLevel}
-            onSelect={selectIndex}
-            onToggleAutoMode={
-              onAutoModeChange
-                ? () => { void onAutoModeChange(!isAutoModeActive); }
-                : undefined
+        </MenuTrigger>
+
+        <MenuPortal>
+          <MenuContent
+            className={
+              "app-dropdown model-selector__menu" +
+              (recordingCommandId ? " app-dropdown--recording" : "")
             }
-            onOpenSettings={
-              onOpenSettings
-                ? () => {
-                    setOpen(false);
-                    onOpenSettings();
+            side="top"
+            align="end"
+            sideOffset={6}
+            avoidCollisions
+            collisionPadding={{ top: 8, right: 8, bottom: 38, left: 8 }}
+            aria-label="Models"
+            onEscapeKeyDown={(e) => {
+              if (recordingCommandId || workbenchKeybindingService.isRecording()) {
+                e.preventDefault();
+              }
+            }}
+            onInteractOutside={(e) => {
+              if (recordingCommandId || workbenchKeybindingService.isRecording()) {
+                e.preventDefault();
+              }
+            }}
+            onFocusOutside={(e) => {
+              if (recordingCommandId || workbenchKeybindingService.isRecording()) {
+                e.preventDefault();
+              }
+            }}
+          >
+            {showSearch && (
+              <div className="app-dropdown__search model-selector__search">
+                <Search size={12} strokeWidth={1.75} aria-hidden="true" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search models"
+                  aria-label="Search models"
+                  onKeyDown={(event) => event.stopPropagation()}
+                />
+              </div>
+            )}
+
+            <MenuGroup className="model-selector__list-scroll">
+              {autoModeAvailable && (
+                <MenuItem
+                  className="app-dropdown__item"
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    void onAutoModeChange?.(!isAutoModeActive);
+                  }}
+                >
+                  <span className="app-dropdown__item-label">Auto</span>
+                  <span
+                    className={
+                      "model-selector__toggle" +
+                      (isAutoModeActive ? " model-selector__toggle--checked" : "")
+                    }
+                    aria-hidden="true"
+                  >
+                    <span className="model-selector__toggle-thumb" />
+                  </span>
+                </MenuItem>
+              )}
+
+              {filteredModels.length === 0 && !isAutoModeActive && (
+                <div className="model-selector__empty" role="presentation">
+                  <span>{EMPTY_LABEL}</span>
+                  {onOpenSettings ? (
+                    <button
+                      type="button"
+                      className="model-selector__empty-action"
+                      onClick={() => {
+                        setOpen(false);
+                        onOpenSettings();
+                      }}
+                    >
+                      <Settings2 size={12} strokeWidth={1.75} />
+                      Open settings
+                    </button>
+                  ) : null}
+                </div>
+              )}
+
+              {!isAutoModeActive &&
+                filteredModels.map((model) => {
+                  const isActive = model.id === modelId;
+                  const modelCommandId = getModelCommandId(model.id);
+                  return (
+                    <CommandMenuItem
+                      key={model.id}
+                      commandId={modelCommandId}
+                      label={model.label || model.id}
+                      ActionElement={MenuItem}
+                      actionProps={{ title: model.id }}
+                      dataTestId={`model-option-${model.id}`}
+                      recording={recordingCommandId === modelCommandId}
+                      onStartRecord={() => setRecordingCommandId(modelCommandId)}
+                      onStopRecord={() => setRecordingCommandId(null)}
+                      onSelect={() => {
+                        setRecordingCommandId(null);
+                        onModelChange(model.id);
+                        setOpen(false);
+                      }}
+                      trailingIndicator={
+                        isActive ? (
+                          <Check
+                            size={15}
+                            strokeWidth={2}
+                            className="model-selector__check"
+                            aria-hidden="true"
+                          />
+                        ) : undefined
+                      }
+                    />
+                  );
+                })}
+            </MenuGroup>
+
+            {effortAvailable && (
+              <>
+                <MenuSeparator className="app-dropdown__divider" />
+                <MenuSub
+                  open={
+                    effortSubOpen ||
+                    Boolean(recordingCommandId?.startsWith("workbench.action.chat.thinking."))
                   }
-                : undefined
-            }
-            onThinkingChange={onThinkingChange}
-            onActiveIndexChange={setActiveIndex}
-          />
-      </DropdownMenu>
+                  onOpenChange={(next) => {
+                    if (
+                      !next &&
+                      recordingCommandId?.startsWith("workbench.action.chat.thinking.")
+                    ) {
+                      return;
+                    }
+                    setEffortSubOpen(next);
+                  }}
+                >
+                  <MenuSubTrigger className="app-dropdown__item">
+                    <span className="app-dropdown__item-label">Effort</span>
+                    <span className="app-dropdown__item-meta">
+                      <span>{activeTierLabel}</span>
+                      <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  </MenuSubTrigger>
+                  <MenuPortal>
+                    <MenuSubContent
+                      className={
+                        "app-dropdown" +
+                        (recordingCommandId?.startsWith("workbench.action.chat.thinking.")
+                          ? " app-dropdown--recording"
+                          : "")
+                      }
+                      sideOffset={6}
+                      avoidCollisions
+                      collisionPadding={{ top: 8, right: 8, bottom: 16, left: 8 }}
+                      aria-label="Effort"
+                      onEscapeKeyDown={(e) => {
+                        if (recordingCommandId || workbenchKeybindingService.isRecording()) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onInteractOutside={(e) => {
+                        if (recordingCommandId || workbenchKeybindingService.isRecording()) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onFocusOutside={(e) => {
+                        if (recordingCommandId || workbenchKeybindingService.isRecording()) {
+                          e.preventDefault();
+                        }
+                      }}
+                    >
+                      {EFFORT_TIERS.map((tier) => {
+                        const chosen = (thinkingLevel ?? "medium") === tier.id;
+                        const effortCommandId = `workbench.action.chat.thinking.${tier.id}`;
+                        return (
+                          <CommandMenuItem
+                            key={tier.id}
+                            commandId={effortCommandId}
+                            label={tier.label}
+                            ActionElement={MenuItem}
+                            dataTestId={`effort-option-${tier.id}`}
+                            recording={recordingCommandId === effortCommandId}
+                            onStartRecord={() => setRecordingCommandId(effortCommandId)}
+                            onStopRecord={() => setRecordingCommandId(null)}
+                            onSelect={() => {
+                              setRecordingCommandId(null);
+                              onThinkingChange?.(tier.id);
+                              setOpen(false);
+                            }}
+                            trailingIndicator={
+                              chosen ? (
+                                <Check
+                                  size={15}
+                                  strokeWidth={2}
+                                  className="model-selector__check"
+                                  aria-hidden="true"
+                                />
+                              ) : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </MenuSubContent>
+                  </MenuPortal>
+                </MenuSub>
+              </>
+            )}
+          </MenuContent>
+        </MenuPortal>
+      </Menu>
     </div>
   );
 }

@@ -29,9 +29,10 @@ export function registerIpcChannel(
         event,
         payload: { channel?: unknown; command?: unknown; arg?: unknown },
       ) => {
-        if (windowGetter) {
-          assertMainFrameSender(event, windowGetter, "app:channel");
+        if (!windowGetter) {
+          throw new Error("IPC channel router sender guard not bound");
         }
+        assertMainFrameSender(event, windowGetter, "app:channel");
         const channelName = typeof payload?.channel === "string" ? payload.channel : "";
         const command = typeof payload?.command === "string" ? payload.command : "";
         const target = channels.get(channelName);

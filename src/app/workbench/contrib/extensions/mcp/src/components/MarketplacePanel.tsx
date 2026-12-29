@@ -6,10 +6,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { localize } from "@app/nls";
-import { Button, Select, Spinner } from "@app/primitives";
+import { Button, RefreshButton, Select, Skeleton, SkeletonCardGrid, Spinner } from "@app/primitives";
 import {
   Store,
-  RefreshCw,
   PlusCircle,
   X,
   Search as SearchIcon,
@@ -408,14 +407,17 @@ export function MarketplacePanel({
         <div className="marketplace-panel__header">
           <h2 className="marketplace-panel__title">Marketplace</h2>
           <div className="marketplace-panel__actions">
-            <button
+            <RefreshButton
+              variant="unstyled"
               className="marketplace-panel__action-btn"
-              onClick={() => handleRefreshSource()}
+              iconSize={14}
+              onRefresh={() => handleRefreshSource()}
+              loading={loading || busy === "refresh:all"}
               disabled={loading || busy === "refresh:all"}
               title="Refresh all sources"
             >
-              <RefreshCw size={14} /> Refresh All
-            </button>
+              {" "}Refresh All
+            </RefreshButton>
             <button
               className="marketplace-panel__action-btn marketplace-panel__action-btn--primary"
               onClick={() => setAddingSource((v) => !v)}
@@ -488,17 +490,17 @@ export function MarketplacePanel({
         {embedded && (showRefreshAction || showAddSourceAction) && (
           <div className="marketplace-panel__actions">
             {showRefreshAction && (
-              <Button
-                type="button"
+              <RefreshButton
                 variant="secondary"
                 size="md"
-                leadingIcon={<RefreshCw size={14} />}
-                onClick={() => handleRefreshSource()}
+                iconSize={14}
+                onRefresh={() => handleRefreshSource()}
+                loading={loading || busy === "refresh:all"}
                 disabled={loading || busy === "refresh:all"}
                 title="Refresh all sources"
               >
                 Refresh
-              </Button>
+              </RefreshButton>
             )}
             {showAddSourceAction && (
               <Button
@@ -592,9 +594,8 @@ export function MarketplacePanel({
           <div
             ref={scrollContainerRef}
             className="marketplace-panel__virtual-scroll"
-            style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 4 }}
           >
-            <div style={{ height: rowVirtualizer.getTotalSize(), position: "relative", width: "100%" }}>
+            <div className="marketplace-panel__virtual-inner" style={{ height: rowVirtualizer.getTotalSize() }}>
               {rowVirtualizer.getVirtualItems().map((vRow) => {
                 const entries = listEntries.slice(vRow.index * COLUMN_COUNT, vRow.index * COLUMN_COUNT + COLUMN_COUNT);
                 if (entries.length === 0) return null;
@@ -604,13 +605,7 @@ export function MarketplacePanel({
                     ref={rowVirtualizer.measureElement}
                     data-index={vRow.index}
                     className="mp-grid-row"
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      width: "100%",
-                      transform: `translateY(${vRow.start}px)`,
-                    }}
+                    style={{ transform: `translateY(${vRow.start}px)` }}
                   >
                     {entries.map(({ source, plugin }) => (
                       <MarketplacePluginCard
@@ -635,9 +630,29 @@ export function MarketplacePanel({
         <div className="marketplace-panel__empty">No matching plugins found</div>
       )}
       {loading && filtered.length === 0 && (
-        <div className="marketplace-panel__loading" role="status" aria-busy="true" data-testid="marketplace-loading-spinner">
-          <Spinner size={24} className="marketplace-panel__spinner" label="Loading official marketplace" />
-          <span>Loading official marketplace...</span>
+        <div data-testid="marketplace-loading-spinner">
+          {categorized ? (
+            <div className={styles.catalogSections}>
+              {[0, 1].map((sectionIdx) => (
+                <section key={sectionIdx} className={styles.catalogSection}>
+                  <Skeleton width={sectionIdx === 0 ? 156 : 132} height={18} borderRadius={5} />
+                  <SkeletonCardGrid
+                    variant="catalog"
+                    columns={2}
+                    count={4}
+                    label={localize("mcp.marketplace.loading", "Loading official marketplace")}
+                  />
+                </section>
+              ))}
+            </div>
+          ) : (
+            <SkeletonCardGrid
+              variant="catalog"
+              columns={2}
+              count={6}
+              label={localize("mcp.marketplace.loading", "Loading official marketplace")}
+            />
+          )}
         </div>
       )}
 

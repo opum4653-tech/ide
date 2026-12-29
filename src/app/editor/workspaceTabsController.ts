@@ -15,12 +15,47 @@ import {
 import { invoke } from "@app/platform/electronApi";
 import {
   codeLanguage,
-  detectPreviewKind,
+  isSvgFile,
   isTextEditableKind,
   toPreviewDataUrl,
+  detectPreviewKind,
 } from "@app/platform/files/fileKind";
+import { resolveEditorContribution, type EditorViewId } from "./editorResolver";
 
 export type WorkspaceEditorTabKind = "file" | "diff";
+
+export const PREVIEW_EDITORS_STORAGE_KEY = "app.workspaceEditor.previewEditorsEnabled";
+export const GROUP_LOCKED_STORAGE_KEY = "app.workspaceEditor.groupLocked";
+
+function readStoredBoolean(key: string, fallback: boolean): boolean {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(key);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredBoolean(key: string, value: boolean): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(key, value ? "true" : "false");
+  } catch {
+    // Ignore storage write failures (private mode / quota).
+  }
+}
+
+function isTabDirty(tab: WorkspaceEditorTab): boolean {
+  return tab.kind === "file" && tab.content !== tab.savedContent;
+}
+
+function notifyGroupLocked(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("app:editor-group-locked"));
+}
 
 export interface WorkspaceEditorTab {
   id: string;
@@ -29,6 +64,8 @@ export interface WorkspaceEditorTab {
   title: string;
   language: string;
   isBrainArtifact?: boolean;
+  isPreview?: boolean;
+  svgViewMode?: "preview" | "source";
   content: string;
   savedContent: string;
   originalContent?: string;
@@ -37,22 +74,45 @@ export interface WorkspaceEditorTab {
   line?: number;
   endLine?: number;
   selectionNonce?: number;
+  isTruncated?: boolean;
   loading: boolean;
   saving: boolean;
   error?: string;
 }
 
+export interface OpenFileOptions {
+  preview?: boolean;
+  overrideViewId?: EditorViewId;
+}
+
 interface WorkspaceTabsState {
   tabs: WorkspaceEditorTab[];
   activeTabId: string | null;
-  openFile: (path: string, cwd?: string, line?: number, endLine?: number) => Promise<void>;
+  previewEditorsEnabled: boolean;
+  groupLocked: boolean;
+  openFile: (
+    path: string,
+    cwd?: string,
+    line?: number,
+    endLine?: number,
+    options?: OpenFileOptions,
+  ) => Promise<void>;
   openDiff: (path: string, cwd: string, staged?: boolean) => Promise<void>;
   openSessionDiff: (path: string, sessionId?: string, cwd?: string, line?: number) => Promise<void>;
   refreshOpenFiles: (paths?: readonly string[], cwd?: string) => Promise<void>;
   updateContent: (id: string, content: string) => void;
+  promoteTab: (id: string) => void;
+  toggleSvgViewMode: (id: string) => void;
   saveTab: (id: string, cwd?: string) => Promise<boolean>;
   closeTab: (id: string) => void;
+  closeAllTabs: () => number;
+  closeSavedTabs: () => { closed: number; keptDirty: number };
+  hasDirtyTabs: () => boolean;
   setActiveTab: (id: string | null) => void;
+  setPreviewEditorsEnabled: (enabled: boolean) => void;
+  togglePreviewEditors: () => void;
+  setGroupLocked: (locked: boolean) => void;
+  toggleGroupLocked: () => void;
 }
 
 function fileBasename(filePath: string): string {
@@ -70,8 +130,12 @@ function resolveFullPath(filePath: string, cwd?: string): string {
   return `${trimmedCwd}${sep}${cleanRel.replace(/[\\/]/g, sep)}`;
 }
 
+const TRUNCATED_PREVIEW_SENTINEL = "\n\n...(truncated for preview)";
+
 function normalizeComparePath(raw: string): string {
-  return raw.replace(/\\/g, "/").replace(/\/+/g, "/").toLowerCase();
+  const normalized = raw.replace(/\\/g, "/").replace(/\/+/g, "/");
+  const isWinPath = /^[a-zA-Z]:\//.test(normalized) || normalized.startsWith("//");
+  return isWinPath ? normalized.toLowerCase() : normalized;
 }
 
 let nextSelectionNonce = 1;
@@ -93,8 +157,47 @@ function normalizeLineRange(line?: number, endLine?: number): { line?: number; e
 export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
   tabs: [],
   activeTabId: null,
+  previewEditorsEnabled: readStoredBoolean(PREVIEW_EDITORS_STORAGE_KEY, true),
+  groupLocked: readStoredBoolean(GROUP_LOCKED_STORAGE_KEY, false),
 
   setActiveTab: (id) => set({ activeTabId: id }),
+
+  setPreviewEditorsEnabled: (enabled) => {
+    writeStoredBoolean(PREVIEW_EDITORS_STORAGE_KEY, enabled);
+    set((state) => ({
+      previewEditorsEnabled: enabled,
+      tabs: enabled ? state.tabs : state.tabs.map((t) => (t.isPreview ? { ...t, isPreview: false } : t)),
+    }));
+  },
+
+  togglePreviewEditors: () => {
+    get().setPreviewEditorsEnabled(!get().previewEditorsEnabled);
+  },
+
+  setGroupLocked: (locked) => {
+    writeStoredBoolean(GROUP_LOCKED_STORAGE_KEY, locked);
+    set({ groupLocked: locked });
+  },
+
+  toggleGroupLocked: () => {
+    get().setGroupLocked(!get().groupLocked);
+  },
+
+  promoteTab: (id) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => (t.id === id && t.isPreview ? { ...t, isPreview: false } : t)),
+    })),
+
+  toggleSvgViewMode: (id) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === id && isSvgFile(t.path)
+          ? { ...t, svgViewMode: t.svgViewMode === "source" ? "preview" : "source" }
+          : t,
+      ),
+    })),
+
+  hasDirtyTabs: () => get().tabs.some(isTabDirty),
 
   closeTab: (id) =>
     set((state) => {
@@ -103,15 +206,50 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
         state.activeTabId === id
           ? (remaining[remaining.length - 1]?.id ?? null)
           : state.activeTabId;
+      if (remaining.length === 0 && state.groupLocked) {
+        writeStoredBoolean(GROUP_LOCKED_STORAGE_KEY, false);
+        return { tabs: remaining, activeTabId: nextActive, groupLocked: false };
+      }
       return { tabs: remaining, activeTabId: nextActive };
     }),
 
+  closeAllTabs: () => {
+    const count = get().tabs.length;
+    if (get().groupLocked) {
+      writeStoredBoolean(GROUP_LOCKED_STORAGE_KEY, false);
+    }
+    set({ tabs: [], activeTabId: null, groupLocked: false });
+    return count;
+  },
+
+  closeSavedTabs: () => {
+    const state = get();
+    const kept = state.tabs.filter(isTabDirty);
+    const closed = state.tabs.length - kept.length;
+    if (closed === 0) {
+      return { closed: 0, keptDirty: kept.length };
+    }
+    const activeStillOpen = state.activeTabId && kept.some((t) => t.id === state.activeTabId);
+    const nextActive = activeStillOpen
+      ? state.activeTabId
+      : (kept[kept.length - 1]?.id ?? null);
+    if (kept.length === 0 && state.groupLocked) {
+      writeStoredBoolean(GROUP_LOCKED_STORAGE_KEY, false);
+      set({ tabs: kept, activeTabId: nextActive, groupLocked: false });
+      return { closed, keptDirty: kept.length };
+    }
+    set({ tabs: kept, activeTabId: nextActive });
+    return { closed, keptDirty: kept.length };
+  },
+
   updateContent: (id, content) =>
     set((state) => ({
-      tabs: state.tabs.map((t) => (t.id === id ? { ...t, content } : t)),
+      tabs: state.tabs.map((t) =>
+        t.id === id ? { ...t, content, ...(t.isPreview ? { isPreview: false } : {}) } : t,
+      ),
     })),
 
-  openFile: async (rawPath, cwd, line, endLine) => {
+  openFile: async (rawPath, cwd, line, endLine, options) => {
     const absPath = resolveFullPath(rawPath, cwd);
     const id = `file:${absPath}`;
     const rangePatch = normalizeLineRange(line, endLine);
@@ -121,14 +259,19 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       set((state) => ({
         activeTabId: id,
         tabs:
-          rangePatch.line !== undefined
+          rangePatch.line !== undefined || (options?.preview === false && existing.isPreview)
             ? state.tabs.map((t) =>
                 t.id === id
                   ? {
                       ...t,
-                      line: rangePatch.line,
-                      endLine: rangePatch.endLine,
-                      selectionNonce: rangePatch.selectionNonce,
+                      ...(options?.preview === false ? { isPreview: false } : {}),
+                      ...(rangePatch.line !== undefined
+                        ? {
+                            line: rangePatch.line,
+                            endLine: rangePatch.endLine,
+                            selectionNonce: rangePatch.selectionNonce,
+                          }
+                        : {}),
                     }
                   : t,
               )
@@ -137,6 +280,13 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       return;
     }
 
+    if (get().groupLocked && get().tabs.length > 0) {
+      notifyGroupLocked();
+      return;
+    }
+
+    const openAsPreview = options?.preview ?? get().previewEditorsEnabled;
+
     const pending: WorkspaceEditorTab = {
       id,
       kind: "file",
@@ -144,6 +294,10 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       title: brainArtifact ? brainArtifactDisplayTitle(absPath) : fileBasename(absPath),
       language: codeLanguage(absPath),
       ...(brainArtifact ? { isBrainArtifact: true } : {}),
+      ...(openAsPreview ? { isPreview: true } : {}),
+      ...(isSvgFile(absPath)
+        ? { svgViewMode: options?.overrideViewId === "svgSource" ? ("source" as const) : ("preview" as const) }
+        : {}),
       content: "",
       savedContent: "",
       ...rangePatch,
@@ -151,10 +305,22 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
       saving: false,
     };
 
-    set((state) => ({
-      tabs: [...state.tabs, pending],
-      activeTabId: id,
-    }));
+    set((state) => {
+      if (openAsPreview && state.previewEditorsEnabled) {
+        const previewIdx = state.tabs.findIndex(
+          (t) => t.isPreview && !isTabDirty(t) && !t.saving,
+        );
+        if (previewIdx >= 0) {
+          const nextTabs = state.tabs.slice();
+          nextTabs[previewIdx] = pending;
+          return { tabs: nextTabs, activeTabId: id };
+        }
+      }
+      return {
+        tabs: [...state.tabs, pending],
+        activeTabId: id,
+      };
+    });
 
     try {
       let content = "";
@@ -164,10 +330,13 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
         content = doc.content;
         resolvedTitle = brainArtifactDisplayTitle(absPath, doc.title);
       } else {
-        const previewKind = detectPreviewKind(absPath);
-        if (previewKind === "binary") {
+        const resolution = resolveEditorContribution(absPath, {
+          tabKind: "file",
+          overrideViewId: options?.overrideViewId,
+        });
+        if (resolution.viewId === "binaryFallback") {
           content = "";
-        } else if (!isTextEditableKind(previewKind)) {
+        } else if (resolution.readAsBase64) {
           const base64 = await invoke<string>("shellfs:read-file-base64", {
             path: absPath,
             cwd: cwd ?? null,
@@ -182,6 +351,7 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
           content = typeof text === "string" ? text : "";
         }
       }
+      const isTruncated = content.endsWith(TRUNCATED_PREVIEW_SENTINEL);
       set((state) => ({
         tabs: state.tabs.map((t) =>
           t.id === id
@@ -190,6 +360,7 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
                 ...(resolvedTitle ? { title: resolvedTitle } : {}),
                 content,
                 savedContent: content,
+                isTruncated,
                 loading: false,
                 error: undefined,
               }
@@ -213,6 +384,10 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
     const title = `${fileBasename(relPath)} (${staged ? "Staged Diff" : "Diff"})`;
 
     if (!existing) {
+      if (get().groupLocked && get().tabs.length > 0) {
+        notifyGroupLocked();
+        return;
+      }
       set((state) => ({
         tabs: [
           ...state.tabs,
@@ -282,6 +457,10 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
     const existing = get().tabs.find((t) => t.id === id);
 
     if (!existing) {
+      if (get().groupLocked && get().tabs.length > 0) {
+        notifyGroupLocked();
+        return;
+      }
       set((state) => ({
         tabs: [
           ...state.tabs,
@@ -368,7 +547,7 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
             const previewKind = detectPreviewKind(tab.path);
             if (previewKind === "binary") {
               nextContent = "";
-            } else if (!isTextEditableKind(previewKind)) {
+            } else if (!isSvgFile(tab.path) && !isTextEditableKind(previewKind)) {
               const base64 = await invoke<string>("shellfs:read-file-base64", {
                 path: tab.path,
                 cwd: cwd ?? null,
@@ -383,9 +562,10 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
               nextContent = typeof text === "string" ? text : "";
             }
           }
+          const isTruncated = nextContent.endsWith(TRUNCATED_PREVIEW_SENTINEL);
           set((state) => ({
             tabs: state.tabs.map((t) =>
-              t.id === tab.id ? { ...t, content: nextContent, savedContent: nextContent, error: undefined } : t,
+              t.id === tab.id ? { ...t, content: nextContent, savedContent: nextContent, isTruncated, error: undefined } : t,
             ),
           }));
         } catch {
@@ -401,7 +581,17 @@ export const useWorkspaceTabsStore = create<WorkspaceTabsState>((set, get) => ({
   saveTab: async (id, cwd) => {
     const tab = get().tabs.find((t) => t.id === id);
     if (!tab || tab.kind !== "file") return false;
-    if (!isBrainArtifactPath(tab.path) && !isTextEditableKind(detectPreviewKind(tab.path))) {
+    if (tab.isTruncated || tab.savedContent.endsWith(TRUNCATED_PREVIEW_SENTINEL)) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === id
+            ? { ...t, error: "File exceeds the 512 KB preview limit and cannot be overwritten from this tab." }
+            : t,
+        ),
+      }));
+      return false;
+    }
+    if (!isBrainArtifactPath(tab.path) && !isSvgFile(tab.path) && !isTextEditableKind(detectPreviewKind(tab.path))) {
       return false;
     }
     set((state) => ({

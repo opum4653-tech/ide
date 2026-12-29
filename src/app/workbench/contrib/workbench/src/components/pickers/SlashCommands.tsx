@@ -154,10 +154,11 @@ export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands
           collisionPadding={8}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
-          style={{ width: anchorRect.width, zIndex: 1100, outline: "none" }}
+          className="composer-suggestion-popover"
+          style={{ width: anchorRect.width }}
         >
           <Command
-            className="composer-suggestion-menu"
+            className="composer-suggestion-menu composer-suggestion-menu--popover"
             shouldFilter={false}
             value={visibleMatches[activeIdx]?.name ?? ""}
             onValueChange={(val) => {
@@ -165,7 +166,6 @@ export function SlashCommands({ text, cursor, onPick, anchorRect, pluginCommands
               if (idx >= 0) setActiveIdx(idx);
             }}
             label="Slash commands"
-            style={{ maxHeight: "var(--radix-popover-content-available-height, 320px)" }}
           >
             <Command.List className="composer-suggestion-menu__list" label="Slash commands">
               {visibleMatches.map((cmd, idx) => (

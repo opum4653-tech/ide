@@ -281,7 +281,7 @@ export function CasdoorSignInDialog({
         <div className="dialog-message-row">
           <div className="dialog-message-container">
             <h2 className="dialog-message">{signedIn ? displayName : "Sign in to App"}</h2>
-            <div style={{ marginTop: 10 }}>
+            <div className="account-signin-body">
               {loading ? (
                 <div className="casdoor-signin__lead" data-testid="casdoor-signin-loading" aria-busy="true">
                   <Skeleton width={168} height={13} borderRadius={4} />

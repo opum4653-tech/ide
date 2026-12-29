@@ -12,11 +12,10 @@ import {
   FolderOpenIcon,
   MyFilesIconV2,
   BookIcon,
-  RefreshCwIcon,
 } from "@app/primitives/icons";
 import { FileText, FileSpreadsheet, FileImage, FileCode, Film, Music, Globe, File, FolderOpen } from "lucide-react";
 import { formatFileSize, inferFileTypeFromExt, relativeTime, type FileType, type LocalFileItem } from "@app/platform/files/fileUtils";
-import { Select, Skeleton, Tabs, TabsList, TabsTrigger } from "@app/primitives";
+import { RefreshButton, Select, SkeletonShapeBlock, Tabs, TabsList, TabsTrigger } from "@app/primitives";
 
 function FileTypeIcon({ type, size = 16 }: { type: FileType; size?: number }) {
   switch (type) {
@@ -166,8 +165,8 @@ function ArtifactsTab({
 
   if (loading) {
     return (
-      <div className="myfiles-empty" role="status" aria-busy="true">
-        <Skeleton count={4} height={24} />
+      <div className="myfiles-table" role="status" aria-busy="true">
+        <SkeletonShapeBlock shape="table-row" count={5} />
       </div>
     );
   }
@@ -177,9 +176,9 @@ function ArtifactsTab({
       <div className="myfiles-empty">
         <MyFilesIconV2 size="xl" />
         <p>{localize("files.myFiles.empty", "No files")}</p>
-        <button className="myfiles-empty-btn" onClick={reload}>
-          <RefreshCwIcon size="sm" /> {localize("common.refresh", "Refresh")}
-        </button>
+        <RefreshButton variant="unstyled" className="myfiles-empty-btn" iconSize="sm" onRefresh={reload}>
+          {" "}{localize("common.refresh", "Refresh")}
+        </RefreshButton>
       </div>
     );
   }
@@ -301,9 +300,9 @@ function LocalFilesTab({
         <button className="myfiles-action-btn" onClick={handlePickFiles}>
           <AddIcon size="sm" /> {localize("files.myFiles.uploadFile", "Upload File")}
         </button>
-        <button className="myfiles-action-btn" onClick={() => loadDir(currentDir)}>
-          <RefreshCwIcon size="sm" /> {localize("common.refresh", "Refresh")}
-        </button>
+        <RefreshButton variant="unstyled" className="myfiles-action-btn" iconSize="sm" onRefresh={() => loadDir(currentDir)}>
+          {" "}{localize("common.refresh", "Refresh")}
+        </RefreshButton>
       </div>
 
       {breadcrumb.length > 0 && (
@@ -332,8 +331,8 @@ function LocalFilesTab({
       )}
 
       {loading && (
-        <div className="myfiles-empty" role="status" aria-busy="true">
-          <Skeleton count={4} height={24} />
+        <div className="myfiles-table" role="status" aria-busy="true">
+          <SkeletonShapeBlock shape="table-row" count={5} />
         </div>
       )}
 

@@ -364,58 +364,6 @@
 .titlebar__brand:focus-visible {
   outline: none;
 }
-.titlebar__menu-dropdown {
-  position: fixed;
-  z-index: 3000;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: max-content;
-  min-width: min(180px, calc(100vw - 16px));
-  max-width: min(320px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
-  overflow: auto;
-  padding: 4px;
-  border: var(--wb-card-border);
-  border-radius: 4px;
-  background: var(--wb-menu-bg);
-  color: var(--wb-menu-fg);
-  -webkit-app-region: no-drag;
-}
-.titlebar__menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  flex: none;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 28px;
-  padding: 0 10px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--wb-font-size-base, 13px);
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: default;
-  -webkit-app-region: no-drag;
-}
-.titlebar__menu-shortcut {
-  color: var(--wb-text-weak);
-  font-size: var(--wb-font-size-xs, 11px);
-  flex-shrink: 0;
-}
-.titlebar__menu-item:hover,
-.titlebar__menu-item:focus-visible {
-  outline: none;
-  background: var(--wb-bg-hover);
-  color: var(--wb-text-strong);
-}
 .app-titlebar {
   flex: none;
   height: 36px;

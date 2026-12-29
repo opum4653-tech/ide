@@ -479,12 +479,18 @@ async function restoreFileSnapshots(
 
 async function listFileSnapshots(sessionId: string): Promise<FileSnapshot[]> {
   return runSnapshotTask(async () => {
-    const snapshot = await loadRewindSnapshots();
-    const sessionMap = snapshot.sessions[sessionId] ?? {};
-    const out: FileSnapshot[] = [];
-    for (const entries of Object.values(sessionMap)) {
-      for (const entry of entries) out.push(entry);
-    }
+    const store = await resolveRewindBlobStore();
+    await importLegacyJsonIfPresent(store);
+    const entries = store.listTurnEntries(sessionId);
+    const out: FileSnapshot[] = entries.map((e) => ({
+      toolCallId: e.toolCallId,
+      promptId: e.promptId ? e.promptId : null,
+      tool: e.toolName,
+      path: e.filePath,
+      exists: e.exists,
+      content: e.content,
+      capturedAt: e.capturedAt,
+    }));
     return out.sort((a, b) => b.capturedAt - a.capturedAt);
   });
 }

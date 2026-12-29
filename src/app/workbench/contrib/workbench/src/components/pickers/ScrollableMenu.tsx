@@ -30,8 +30,8 @@ export function ScrollableMenu({ maxHeight = 320, depsKey, children }: Scrollabl
 
     const scrollable = new DomScrollableElement(list, {
       horizontal: 0,
-      verticalScrollbarSize: 10,
-      verticalSliderSize: 10,
+      verticalScrollbarSize: 6,
+      verticalSliderSize: 6,
       useShadows: false,
     });
     const scrollableNode = scrollable.getDomNode();

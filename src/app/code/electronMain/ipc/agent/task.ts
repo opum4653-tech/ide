@@ -3,7 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ipcMain, type BrowserWindow } from "electron";
+import { type BrowserWindow } from "electron";
 
 import { wrapIpcHandler } from "../wrap";
 import {
@@ -12,9 +12,15 @@ import {
   requiredString,
 } from "../validation";
 import { slotManager } from "../../agent/slotManager";
+import { getAgentWorkerClient, shouldUseAgentWorkerProcess } from "../../agent/workerClient";
 import type { AgentHostIpcDeps } from "./agentHostDeps";
 import { ensureAgentHostLoaded } from "./agentHostProxy";
-import { getSharedTaskService, resetSharedTaskServiceForTests, type TaskService } from "../../../../platform/agent/node/agent/taskService";
+import {
+  getSharedTaskService,
+  resetSharedTaskServiceForTests,
+  type TaskService,
+  type TaskServiceEntry,
+} from "../../../../platform/agent/node/agent/taskService";
 
 function isSlotDisabled(): boolean {
   return process.env.APP_AGENT_DISABLED === "1" || process.env.APP_STANDALONE === "1" || slotManager.getSnapshot().status === "disabled";
@@ -30,12 +36,12 @@ export function registerTaskIpc(deps: AgentHostIpcDeps): void {
   // Loading the host module alone is enough, and is synchronous once bound.
   const tasksReady = () => ensureAgentHostLoaded();
 
-  ipcMain.handle("tasks_list", async () => {
+  wrapIpcHandler("tasks_list", async () => {
     if (isSlotDisabled()) return [];
     await tasksReady();
     return agentHost.listRunningTasks();
   });
-  ipcMain.handle("task_kill", async (_e, args: { taskId: string }) => {
+  wrapIpcHandler("task_kill", async (_e, args: { taskId: string }) => {
     if (isSlotDisabled()) return { ok: false, error: "Agent disabled" };
     await tasksReady();
     return agentHost.killTask(requiredString(recordValue(args, "task kill payload").taskId, "task id"));
@@ -60,14 +66,20 @@ export function registerSessionTaskIpc(getWindow?: () => BrowserWindow | null): 
 
   wrapIpcHandler("tasks:list", async (_e, args: unknown) => {
     const input = recordValue(args, "tasks:list payload");
-    return sessionTasks().list(requiredString(input.sessionId, "sessionId"));
+    const sessionId = requiredString(input.sessionId, "sessionId");
+    if (shouldUseAgentWorkerProcess()) {
+      return getAgentWorkerClient().callWorker<TaskServiceEntry[]>("__tasksCall", "list", [sessionId]);
+    }
+    return sessionTasks().list(sessionId);
   });
 
   wrapIpcHandler("tasks:add", async (_e, args: unknown) => {
     const input = recordValue(args, "tasks:add payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
     const title = requiredString(input.title ?? input.content, "title");
-    const added = await sessionTasks().add(sessionId, title);
+    const added = shouldUseAgentWorkerProcess()
+      ? await getAgentWorkerClient().callWorker<{ id: string }>("__tasksCall", "add", [sessionId, title])
+      : await sessionTasks().add(sessionId, title);
     emitTaskUpdate(sessionId);
     return added;
   });
@@ -78,7 +90,10 @@ export function registerSessionTaskIpc(getWindow?: () => BrowserWindow | null): 
     const id = requiredString(input.id, "id");
     const patch = recordValue(input.patch ?? {}, "tasks:update patch");
     const status = optionalString(patch.status, "status");
-    const updated = await sessionTasks().update(sessionId, id, status ? { status } : {});
+    const patchObj = status ? { status } : {};
+    const updated = shouldUseAgentWorkerProcess()
+      ? await getAgentWorkerClient().callWorker<{ id: string } | null>("__tasksCall", "update", [sessionId, id, patchObj])
+      : await sessionTasks().update(sessionId, id, patchObj);
     emitTaskUpdate(sessionId);
     return updated;
   });
@@ -87,7 +102,11 @@ export function registerSessionTaskIpc(getWindow?: () => BrowserWindow | null): 
     const input = recordValue(args, "tasks:delete payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
     const id = requiredString(input.id, "id");
-    await sessionTasks().remove(sessionId, id);
+    if (shouldUseAgentWorkerProcess()) {
+      await getAgentWorkerClient().callWorker("__tasksCall", "remove", [sessionId, id]);
+    } else {
+      await sessionTasks().remove(sessionId, id);
+    }
     emitTaskUpdate(sessionId);
     return { ok: true };
   });
@@ -95,7 +114,11 @@ export function registerSessionTaskIpc(getWindow?: () => BrowserWindow | null): 
   wrapIpcHandler("tasks:clear-completed", async (_e, args: unknown) => {
     const input = recordValue(args, "tasks:clear-completed payload");
     const sessionId = requiredString(input.sessionId, "sessionId");
-    await sessionTasks().clear(sessionId);
+    if (shouldUseAgentWorkerProcess()) {
+      await getAgentWorkerClient().callWorker("__tasksCall", "clear", [sessionId]);
+    } else {
+      await sessionTasks().clear(sessionId);
+    }
     emitTaskUpdate(sessionId);
     return { ok: true };
   });

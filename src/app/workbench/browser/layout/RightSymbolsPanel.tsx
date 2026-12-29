@@ -6,11 +6,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import debounce from "lodash/debounce";
 import path from "path-browserify";
-import { RefreshCw, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { invoke } from "@app/platform/electronApi";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { useSessionStore } from "@app/state/sessionStore";
+import type { RightToolMenuItem } from "./rightSidebarController";
 
 interface SymbolEntry {
   file: string;
@@ -21,7 +23,13 @@ interface SymbolEntry {
   rank: number;
 }
 
-export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
+export function RightSymbolsPanel({
+  cwd,
+  onMenuItemsChange,
+}: {
+  cwd?: string;
+  onMenuItemsChange?: (items: readonly RightToolMenuItem[]) => void;
+}) {
   const [query, setQuery] = useState("");
   const [symbols, setSymbols] = useState<SymbolEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -56,6 +64,18 @@ export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
     return () => debouncedLoad.cancel();
   }, [debouncedLoad, fsVersion, artifactVersion]);
 
+  useEffect(() => {
+    if (!onMenuItemsChange) return;
+    onMenuItemsChange([
+      {
+        id: "reindex-symbols",
+        label: loading ? "Indexing…" : "Re-index symbols",
+        disabled: !cwd || loading,
+        onSelect: () => void loadSymbols(),
+      },
+    ]);
+  }, [cwd, loadSymbols, loading, onMenuItemsChange]);
+
   if (!cwd) {
     return (
       <div className="app__right-sidebar-empty">
@@ -77,19 +97,10 @@ export function RightSymbolsPanel({ cwd }: { cwd?: string }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <button
-          type="button"
-          className="right-panel-icon-btn"
-          onClick={() => void loadSymbols()}
-          title="Re-index workspace RepoMap"
-          aria-label="Re-index RepoMap"
-        >
-          <RefreshCw size={13} className={loading ? "spin" : ""} />
-        </button>
       </div>
 
       {loading && symbols.length === 0 ? (
-        <div className="right-panel-muted">Indexing workspace symbols…</div>
+        <SkeletonShapeBlock shape="entry-list" count={6} />
       ) : symbols.length === 0 ? (
         <div className="right-panel-muted">No matching symbols found.</div>
       ) : (

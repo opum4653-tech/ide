@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronsUpDown } from "lucide-react";
 import {
   Children,
   Fragment,
@@ -208,7 +208,7 @@ export function Select({
           <SelectPrimitive.Value placeholder={placeholder ?? ""} />
         </span>
         <SelectPrimitive.Icon asChild>
-          <ChevronDown size={12} strokeWidth={1.75} className="app-select__arrow" aria-hidden="true" />
+          <ChevronsUpDown size={13} strokeWidth={1.75} className="app-select__arrow" aria-hidden="true" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
 
@@ -243,7 +243,7 @@ export function Select({
                       <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
                     </span>
                     <SelectPrimitive.ItemIndicator asChild>
-                      <Check size={12} strokeWidth={2} className="app-select__check" aria-hidden="true" />
+                      <Check size={15} strokeWidth={2} className="app-select__check" aria-hidden="true" />
                     </SelectPrimitive.ItemIndicator>
                   </SelectPrimitive.Item>
                 ));

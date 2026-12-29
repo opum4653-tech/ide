@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, ShieldOff, ShieldCheck, Users } from "lucide-react";
+import { ShieldOff, ShieldCheck, Users } from "lucide-react";
 import { localize } from "@app/nls";
-import { Skeleton } from "@app/primitives";
+import { RefreshButton, SkeletonShapeBlock } from "@app/primitives";
 import {
   casdoorListUsers,
   casdoorListMemberRevocations,
@@ -122,14 +122,12 @@ export function TenantMembersPanel() {
           <h3 className="account-section__title">
             <Users size={16} /> {localize("account.members.heading", "Members")}
           </h3>
-          <button className="settings-btn" onClick={reload} disabled={loading}>
-            <RefreshCw size={14} /> {localize("account.common.refresh", "Refresh")}
-          </button>
+          <RefreshButton variant="unstyled" className="settings-btn" iconSize={14} onRefresh={reload} loading={loading} disabled={loading}>
+            {" "}{localize("account.common.refresh", "Refresh")}
+          </RefreshButton>
         </div>
         {loading && members.length === 0 ? (
-          <div className="settings-hint" role="status" aria-busy="true">
-            <Skeleton count={4} height={24} />
-          </div>
+          <SkeletonShapeBlock shape="entry-list" count={4} />
         ) : members.length === 0 ? (
           <p className="settings-hint">{localize("account.members.empty", "No members in this organization. Add members via the Casdoor admin console or invitation API.")}</p>
         ) : (

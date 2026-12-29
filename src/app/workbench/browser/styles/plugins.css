@@ -28,7 +28,7 @@
   display: flex; align-items: center; gap: 9px; padding: 4px 6px; margin: 0 -6px;
   border: none; background: transparent; cursor: pointer; border-radius: 8px; text-align: left;
 }
-.ec-scene-expert:hover { background: rgba(255,255,255,0.45); }
+.ec-scene-expert:hover { background: var(--wb-bg-hover); }
 .ec-scene-expert-name { font-size: var(--wb-font-size-base); font-weight: 500; color: var(--wb-text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ec-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
@@ -121,7 +121,7 @@
 }
 .ec-myempty-btn:hover { border-color: var(--wb-border-default); color: var(--wb-brand); }
 
-.ec-create-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0,0,0,.38); }
+.ec-create-overlay { position: fixed; inset: 0; top: var(--ob-titlebar-height, 32px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--wb-overlay-backdrop); }
 .ec-create-dialog { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 16px; background: var(--wb-bg-primary); }
 .ec-create-header { display: flex; align-items: center; justify-content: space-between; }
 .ec-create-header h2 { margin: 0; color: var(--wb-text-strong); font-size: var(--wb-font-size-xl); }
@@ -178,7 +178,7 @@
   transition: all .15s;
 }
 .sk-add:hover { border-color: var(--wb-border-default); color: var(--wb-brand); }
-.sk-add--done { border-color: transparent; background: rgba(0,194,154,0.12); color: var(--wb-brand); cursor: default; }
+.sk-add--done { border-color: transparent; background: color-mix(in srgb, var(--wb-brand) 12%, transparent); color: var(--wb-brand); cursor: default; }
 
 .sk-installed { padding-top: 8px; }
 .sk-inst-list { display: flex; flex-direction: column; gap: 6px; }
@@ -219,7 +219,7 @@
   color: var(--wb-text-weak); transition: border-color .15s, background .15s;
 }
 .sk-drop:hover { border-color: var(--wb-border-default); }
-.sk-drop--drag { border-color: var(--wb-border-default); background: rgba(0,194,154,0.06); }
+.sk-drop--drag { border-color: var(--wb-border-default); background: color-mix(in srgb, var(--wb-brand) 6%, transparent); }
 .sk-drop--busy { cursor: progress; }
 .sk-drop-icon { opacity: .5; }
 .sk-drop-title { font-size: var(--wb-font-size-base); }
@@ -317,8 +317,8 @@
 .sk-card-star { color: var(--wb-brand); margin-right: 4px; vertical-align: middle; }
 
 .sk-detail-overlay {
-  position: fixed; inset: 0; z-index: 1000;
-  background: rgba(0,0,0,0.35); backdrop-filter: blur(2px);
+  position: fixed; inset: 0; top: var(--ob-titlebar-height, 32px); z-index: 1000;
+  background: var(--wb-overlay-backdrop);
   display: flex; justify-content: center; align-items: flex-start;
   overflow-y: auto; padding: 32px 0;
 }
@@ -696,6 +696,17 @@
   height: 7px;
   border-radius: 50%;
 }
+.plugin-list__dot--loaded {
+  background-color: var(--wb-status-success);
+}
+.plugin-list__dot--failed {
+  background-color: var(--wb-status-error);
+}
+.plugin-list__dot--disabled,
+.plugin-list__dot--pending,
+.plugin-list__dot--unloaded {
+  background-color: var(--wb-text-weak);
+}
 .plugin-list__id {
   font-family: ui-monospace, monospace;
   font-size: var(--wb-font-size-sm);
@@ -952,4 +963,53 @@
   background: var(--wb-bg-secondary);
   font-size: var(--wb-font-size-sm);
   color: var(--wb-text-medium);
+}
+
+.marketplace-panel__virtual-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.marketplace-panel__virtual-inner {
+  position: relative;
+  width: 100%;
+}
+
+.mp-grid-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.plugin-list__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.plugin-list__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--wb-search-height, 36px);
+  padding: 0 var(--wb-search-padding-x, 12px);
+  border: 0;
+  border-radius: var(--wb-search-radius, 9999px);
+  background: var(--wb-search-bg);
+  color: var(--wb-text-strong);
+  font-size: var(--wb-font-size-sm, 12px);
+  outline: none;
+  box-shadow: none;
+  transition: background-color var(--wb-motion-duration-sm, 150ms) var(--wb-ease-enter-snappy, ease);
+}
+
+.plugin-list__search input:hover {
+  background: var(--wb-search-bg-hover);
+}
+
+.plugin-list__search input:focus {
+  background: var(--wb-search-bg-focus);
 }

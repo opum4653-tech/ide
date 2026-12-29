@@ -58,6 +58,7 @@ export class WinUpdateService extends AbstractUpdateService {
       options.launchInstallerImpl ??
       ((filePath, args) => {
         const child = spawn(filePath, [...args], { detached: true, stdio: "ignore" });
+        child.on("error", () => undefined);
         child.unref();
       });
     this.quitAppImpl = options.quitAppImpl ?? (() => app.quit());

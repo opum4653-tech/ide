@@ -10,7 +10,54 @@ import net from "node:net";
 import os from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
+import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
+import { isFetchUrlAllowed } from "../../agent/agentRuntimePolicy";
 import { registerGuardedTool } from "../common/toolSafety";
+
+function isBlockedPrivateHttpUrl(candidate: string): boolean {
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const checkHost = host.match(/^::ffff:(.+)$/i)?.[1] ?? host;
+    return (
+      checkHost === "localhost" ||
+      checkHost.endsWith(".localhost") ||
+      checkHost === "metadata.google.internal" ||
+      checkHost === "::1" ||
+      checkHost === "0.0.0.0" ||
+      /^0x[0-9a-f]+$/i.test(checkHost) ||
+      /^\d+$/.test(checkHost) ||
+      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(checkHost) ||
+      /^fe80:/i.test(checkHost) ||
+      /^f[cd]/i.test(checkHost)
+    );
+  } catch {
+    return true;
+  }
+}
+
+async function safeFetch(url: string, init: RequestInit): Promise<Response> {
+  const cfg = getAgentRuntimeConfig();
+  if (!cfg.webFetchEnabled) {
+    throw new Error("Network fetch is disabled in Agents Settings.");
+  }
+  let currentUrl = url;
+  for (let hop = 0; hop <= 5; hop += 1) {
+    if (!isFetchUrlAllowed(currentUrl, cfg) || isBlockedPrivateHttpUrl(currentUrl)) {
+      throw new Error(`Blocked unsafe or disallowed URL: ${currentUrl}`);
+    }
+    const res = await fetch(currentUrl, { ...init, redirect: "manual" });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location || hop === 5) return res;
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+    return res;
+  }
+  throw new Error("Too many redirects");
+}
 
 const RX_TIMEOUT_MS = 250;
 const RX_MAX_PATTERN_CHARS = 1000;
@@ -132,7 +179,7 @@ export function registerNetAndUtilityTools(ninsorAgent: ExtensionAPI): void {
         }
       }
       const t0 = performance.now();
-      const res = await fetch(url, { method, headers, body, signal });
+      const res = await safeFetch(url, { method, headers, body, signal });
       const text = await res.text();
       return {
         content: [
@@ -168,7 +215,7 @@ export function registerNetAndUtilityTools(ninsorAgent: ExtensionAPI): void {
       if (params.headers && typeof params.headers === "object") {
         for (const [k, v] of Object.entries(params.headers)) headers[k] = String(v);
       }
-      const res = await fetch(endpoint, {
+      const res = await safeFetch(endpoint, {
         method: "POST",
         headers,
         body: JSON.stringify({ query: String(params.query), variables: params.variables ?? {} }),

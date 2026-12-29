@@ -3,8 +3,7 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ipcMain } from "electron";
-
+import { wrapIpcHandler } from "../wrap";
 import { generateTraceId } from "@app/loggingShared";
 import { slotManager } from "../../agent/slotManager";
 
@@ -28,7 +27,7 @@ import type { AgentHostIpcDeps } from "./agentHostDeps";
 export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
   const { agentHost, casdoorAuth, ensureAgentHost } = deps;
 
-  ipcMain.handle("sessions:list", async (_e, cwd: string) => {
+  wrapIpcHandler("sessions:list", async (_e, cwd: string) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     if (typeof cwd !== "string" || !cwd.trim()) {
       return [];
@@ -43,7 +42,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     return agentHost.listSessions(absolutePath(cwd, "cwd"));
   });
-  ipcMain.handle("sessions:list-workspaces", async () => {
+  wrapIpcHandler("sessions:list-workspaces", async () => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     if (!slotManager.hasActiveProvider() && slotManager.getSnapshot().status === "disabled") {
       return [];
@@ -51,7 +50,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     await ensureAgentHost();
     return agentHost.listWorkspaces();
   });
-  ipcMain.handle("sessions:rename", async (_e, args: unknown) => {
+  wrapIpcHandler("sessions:rename", async (_e, args: unknown) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "sessions:rename payload");
@@ -63,7 +62,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     emitDomainChanged("sessions");
     return { ok: true };
   });
-  ipcMain.handle("sessions:delete", async (_e, args: unknown) => {
+  wrapIpcHandler("sessions:delete", async (_e, args: unknown) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session delete payload");
@@ -71,7 +70,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     emitDomainChanged("sessions");
     return result;
   });
-  ipcMain.handle("sessions:set-pinned", async (_e, args: { id: string; pinned: boolean }) => {
+  wrapIpcHandler("sessions:set-pinned", async (_e, args: { id: string; pinned: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session pin payload");
@@ -79,7 +78,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     emitDomainChanged("sessions");
     return result;
   });
-  ipcMain.handle("sessions:set-archived", async (_e, args: { id: string; archived: boolean }) => {
+  wrapIpcHandler("sessions:set-archived", async (_e, args: { id: string; archived: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session archive payload");
@@ -88,7 +87,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     return result;
   });
    
-  ipcMain.handle("sessions:set-all-archived", async (_e, args: { archived: boolean }) => {
+  wrapIpcHandler("sessions:set-all-archived", async (_e, args: { archived: boolean }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "bulk archive payload");
@@ -96,7 +95,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     emitDomainChanged("sessions");
     return result;
   });
-  ipcMain.handle("sessions:set-expert", async (_e, args: { id: string; expertId?: string; expertName?: string; avatarLocal?: string }) => {
+  wrapIpcHandler("sessions:set-expert", async (_e, args: { id: string; expertId?: string; expertName?: string; avatarLocal?: string }) => {
     casdoorAuth.assertAuthorized({ capability: "team.workspace" });
     await ensureAgentHost();
     const input = recordValue(args, "session expert payload");
@@ -113,7 +112,7 @@ export function registerSessionsIpc(deps: AgentHostIpcDeps): void {
     return result;
   });
 
-  ipcMain.handle("agent:workspace-search", async (_e, input: { query: string; cwd: string; limit?: number; kinds?: Array<"file" | "folder" | "symbol">; traceId?: string }) => {
+  wrapIpcHandler("agent:workspace-search", async (_e, input: { query: string; cwd: string; limit?: number; kinds?: Array<"file" | "folder" | "symbol">; traceId?: string }) => {
     const payload = recordValue(input, "agent:workspace-search payload");
     const traceId = optionalString(payload.traceId, "traceId") ?? generateTraceId();
     const cwd = absolutePath(payload.cwd, "cwd");

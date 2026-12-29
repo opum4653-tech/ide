@@ -100,9 +100,28 @@ async function probeTarget(id: string, label: string, url: string): Promise<Netw
     };
   }
 
+  if (
+    /^(?:127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(resolvedAddress) ||
+    resolvedAddress === "::1" ||
+    /^fe80:/i.test(resolvedAddress) ||
+    /^f[cd]/i.test(resolvedAddress)
+  ) {
+    return {
+      id,
+      label,
+      target: url,
+      ok: false,
+      dnsResolved: true,
+      resolvedAddress,
+      latencyMs: Date.now() - started,
+      error: "Blocked private or loopback target address in network diagnostics",
+    };
+  }
+
   try {
     const response = await fetch(url, {
       method: "HEAD",
+      redirect: "manual",
       signal: AbortSignal.timeout(5_000),
     });
     return {

@@ -7,15 +7,19 @@ import { redactText } from "@app/loggingShared";
 import { createRequire } from "node:module";
 import {
   appendFileSync,
+  closeSync,
   existsSync,
   mkdirSync,
-  readFileSync,
+  openSync,
+  readSync,
   renameSync,
   statSync,
   truncateSync,
   writeFileSync,
 } from "node:fs";
+import { appendFile, mkdir, rename, stat, truncate } from "node:fs/promises";
 import { join } from "node:path";
+import { RunOnceScheduler, Sequencer } from "../../../base/common/async.js";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -82,7 +86,10 @@ const completedSpans: CompletedDiagnosticSpan[] = [];
 let spanSeq = 0;
 let resolvedLogsDir: string | null = null;
 let pendingLines: string[] = [];
-let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const flushSequencer = new Sequencer();
+const flushScheduler = new RunOnceScheduler(() => {
+  void flushFlightRecorderAsync();
+}, 150);
 
 const SECRET_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   { label: "OPENAI_KEY", re: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}\b/g },
@@ -173,11 +180,53 @@ function formatLine(rec: DiagnosticRecord): string {
   return `${tags.join(" | ")}${stackLine}\n`;
 }
 
-export function flushFlightRecorderSync(): void {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
+async function rotateIfNeededAsync(logPath: string): Promise<void> {
+  try {
+    const info = await stat(logPath).catch(() => null);
+    if (!info || info.size < MAX_LOG_BYTES) return;
+    for (let idx = MAX_ROTATED_FILES - 1; idx >= 1; idx -= 1) {
+      const src = `${logPath}.${idx}`;
+      const dst = `${logPath}.${idx + 1}`;
+      try {
+        await rename(src, dst);
+      } catch {
+        // ignore missing or locked rotated file
+      }
+    }
+    try {
+      await rename(logPath, `${logPath}.1`);
+    } catch {
+      await truncate(logPath, 0);
+    }
+  } catch {
+    // ignore stat/rotation errors
   }
+}
+
+export async function flushFlightRecorderAsync(): Promise<void> {
+  flushScheduler.cancel();
+  if (pendingLines.length === 0) return;
+  const logPath = getDiagnosticsLogPath();
+  if (!logPath) {
+    pendingLines = [];
+    return;
+  }
+  const chunk = pendingLines.join("");
+  pendingLines = [];
+  const dir = getFlightRecorderLogsDir();
+  await flushSequencer.queue(async () => {
+    try {
+      if (dir) await mkdir(dir, { recursive: true });
+      await rotateIfNeededAsync(logPath);
+      await appendFile(logPath, chunk, "utf8");
+    } catch {
+      // never throw from logging sink
+    }
+  });
+}
+
+export function flushFlightRecorderSync(): void {
+  flushScheduler.cancel();
   if (pendingLines.length === 0) return;
   const logPath = getDiagnosticsLogPath();
   if (!logPath) {
@@ -197,12 +246,9 @@ export function flushFlightRecorderSync(): void {
 }
 
 function scheduleFlush(): void {
-  if (flushTimer) return;
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    flushFlightRecorderSync();
-  }, 150);
-  flushTimer.unref?.();
+  if (!flushScheduler.isScheduled()) {
+    flushScheduler.schedule();
+  }
 }
 
 export function recordDiagnostic(
@@ -227,8 +273,10 @@ export function recordDiagnostic(
   }
 
   pendingLines.push(formatLine(rec));
-  if (entry.immediate || entry.level === "error" || entry.level === "fatal" || pendingLines.length >= 25) {
+  if (entry.immediate || entry.level === "fatal") {
     flushFlightRecorderSync();
+  } else if (entry.level === "error" || pendingLines.length >= 25) {
+    void flushFlightRecorderAsync();
   } else {
     scheduleFlush();
   }
@@ -331,12 +379,24 @@ export function readDiagnosticsLogTail(maxLines = 200): string[] {
   flushFlightRecorderSync();
   const logPath = getDiagnosticsLogPath();
   if (!logPath || !existsSync(logPath)) return [];
+  let fd: number | undefined;
   try {
-    const content = readFileSync(logPath, "utf8");
+    const size = statSync(logPath).size;
+    if (size === 0) return [];
+    const maxBytes = Math.min(size, 256 * 1024);
+    const start = Math.max(0, size - maxBytes);
+    const buf = Buffer.allocUnsafe(maxBytes);
+    fd = openSync(logPath, "r");
+    const bytesRead = readSync(fd, buf, 0, maxBytes, start);
+    const content = buf.subarray(0, bytesRead).toString("utf8");
     const lines = content.split(/\r?\n/).filter((l) => l.trim().length > 0);
     return lines.slice(-Math.max(1, maxLines));
   } catch {
     return [];
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* ignore */ }
+    }
   }
 }
 
@@ -354,10 +414,7 @@ export function clearDiagnosticsLogFile(): void {
 }
 
 export function __resetFlightRecorderForTest(): void {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
+  flushScheduler.cancel();
   pendingLines = [];
   breadcrumbs.length = 0;
   activeSpans.clear();
