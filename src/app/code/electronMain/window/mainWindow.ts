@@ -38,10 +38,11 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
   const initialOverlayColor = isMac ? themeColors.transparent : themeColors.titleBarBackground;
   const initialSymbolColor = isMac ? themeColors.foregroundColor : themeColors.symbolColor;
   const savedState = readWindowState();
-  // Match Microsoft VS Code's defaultBrowserWindowOptions (windows.ts):
+  // Official Electron zero-flash startup pattern:
   // - frame: false on Windows/Linux alongside titleBarStyle: "hidden" + titleBarOverlay
-  // - experimentalDarkMode: true so DWM paints a dark frame immediately
-  // - show: !isMaximized (maximize + show synchronously BEFORE loadFile via applyState pattern)
+  // - experimentalDarkMode: true so DWM matches dark theme polarity
+  // - show: false + paintWhenInitiallyHidden: true so the OS window never flashes an
+  //   uncomposited white HWND before Chromium paints the first splash frame (`ready-to-show`)
   // - v8CacheOptions: "bypassHeatCheck" for fast renderer startup
   const windowOptions: BrowserWindowConstructorOptions & { experimentalDarkMode?: boolean } = {
     ...(savedState.x !== undefined && savedState.y !== undefined
@@ -61,7 +62,8 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       symbolColor: initialSymbolColor,
       height: 32,
     },
-    show: !savedState.isMaximized,
+    show: false,
+    paintWhenInitiallyHidden: true,
     experimentalDarkMode: savedIsDark,
     webPreferences: {
       preload: preloadPath,
@@ -81,17 +83,7 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
     setScaledTitleBarOverlay(win);
   });
 
-  // Match Microsoft VS Code's applyState() (windowImpl.ts):
-  // Maximize and show BEFORE loadFile() so Chromium allocates its first surface
-  // at the full maximized size instead of resizing a smaller buffer mid-frame.
   let shown = false;
-  if (savedState.isMaximized) {
-    win.maximize();
-    win.show();
-    shown = true;
-  } else {
-    shown = win.isVisible();
-  }
 
   let loadFailureShown = false;
   const showFailurePage = (title: string, message: string) => {
@@ -118,6 +110,9 @@ export function createMainWindow(opts: CreateMainWindowOptions): BrowserWindow {
       win.maximize();
     }
     win.show();
+    if (!win.webContents.isDestroyed()) {
+      win.webContents.send("app://window-shown");
+    }
   };
 
   win.webContents.once("dom-ready", () => {

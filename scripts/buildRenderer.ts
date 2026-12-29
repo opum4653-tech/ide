@@ -232,7 +232,7 @@ function renderSplashChars(text: string, startDelayMs: number, stepMs: number): 
     .map((ch, index) => {
       const displayChar = ch === " " ? "&nbsp;" : escapeHtml(ch);
       const delayMs = startDelayMs + index * stepMs;
-      return `<span class="app-splash-char animate__animated animate__fadeInUp animate__faster" style="animation-delay:${delayMs}ms">${displayChar}</span>`;
+      return `<span class="app-splash-char animate__animated animate__fadeIn" style="animation-delay:${delayMs}ms">${displayChar}</span>`;
     })
     .join("");
 }
@@ -242,8 +242,8 @@ function buildWorkbenchHtml(): string {
     nameShort?: string;
   };
   const brandName = productManifest.nameShort || "App";
-  const greetingMarkup = renderSplashChars("Welcome", 60, 24);
-  const brandMarkup = renderSplashChars(brandName, 240, 24);
+  const greetingMarkup = renderSplashChars("Welcome", 180, 65);
+  const brandMarkup = renderSplashChars(brandName, 660, 65);
   const raw = readFileSync(htmlTemplatePath, "utf8");
   return raw
     .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(brandName)}</title>`)

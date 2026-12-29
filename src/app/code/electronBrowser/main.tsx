@@ -22,6 +22,7 @@ import { initializeThemeSync } from "@app/theme/client";
 initializeThemeSync();
 import { startRendererPluginEventBridge } from "@/lib/runtime/rendererPluginRuntime";
 import { installPluginSdkBridge } from "@app/runtime/client";
+import { listen } from "@app/platform/electronApi";
 import { localize } from "@app/nls";
 import { setToast } from "@app/state/toastStore";
 import { useSessionStore } from "@app/state/sessionStore";
@@ -139,49 +140,96 @@ if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_
     );
 
     const splash = document.getElementById("app-splash");
-    const splashStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-    const minIntroMs = 820;
+    const wordmark = document.getElementById("app-splash-wordmark");
+    const shimmerStartMs = 1300;
+    const minIntroMs = 3850;
+    let introStartedAt: number | null = null;
+    let dismissRequested = false;
     let splashDismissed = false;
+    let splashShimmerTimer: number | undefined;
     let splashHoldTimer: number | undefined;
+    let splashFallbackTimer: number | undefined;
+    let unlistenShown: (() => void) | undefined;
+
+    const isReducedMotion = () =>
+      document.documentElement.getAttribute("data-reduce-motion") === "true" ||
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
     const hideSplashNow = () => {
       if (splashDismissed || !splash) return;
       splashDismissed = true;
-      const reducedMotion =
-        document.documentElement.getAttribute("data-reduce-motion") === "true" ||
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      if (reducedMotion) {
+      window.clearTimeout(splashShimmerTimer);
+      window.clearTimeout(splashHoldTimer);
+      window.clearTimeout(splashFallbackTimer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      unlistenShown?.();
+      if (isReducedMotion()) {
         splash.remove();
         return;
       }
       window.requestAnimationFrame(() => {
         splash.classList.add("app-splash--hide", "animate__animated", "animate__fadeOut", "animate__faster");
-        const stage = splash.querySelector(".app-splash-stage");
-        stage?.classList.add("animate__animated", "animate__fadeOutUp", "animate__faster");
         window.setTimeout(() => splash.remove(), 360);
       });
     };
-    const dismissSplash = () => {
-      if (splashDismissed || !splash) return;
-      const reducedMotion =
-        document.documentElement.getAttribute("data-reduce-motion") === "true" ||
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      if (reducedMotion) {
+
+    const scheduleDismissIfReady = () => {
+      if (splashDismissed || !splash || !dismissRequested || introStartedAt === null) return;
+      if (isReducedMotion()) {
         hideSplashNow();
         return;
       }
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-      const remainingMs = Math.max(0, minIntroMs - (now - splashStartedAt));
+      const remainingMs = Math.max(0, minIntroMs - (now - introStartedAt));
       if (remainingMs <= 16) {
         hideSplashNow();
       } else if (splashHoldTimer === undefined) {
         splashHoldTimer = window.setTimeout(hideSplashNow, remainingMs);
       }
     };
+
+    const activateIntro = () => {
+      if (introStartedAt !== null || splashDismissed || !splash) return;
+      introStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+      splash.classList.add("app-splash--active");
+      if (!isReducedMotion()) {
+        splashShimmerTimer = window.setTimeout(() => {
+          if (splashDismissed || !splash) return;
+          splash.classList.add("app-splash--shining");
+          wordmark?.classList.add("ob-shining-text");
+        }, shimmerStartMs);
+      }
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      unlistenShown?.();
+      scheduleDismissIfReady();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        activateIntro();
+      }
+    };
+
+    // Wait until the window actually becomes visible so the typing intro plays in view
+    // rather than finishing behind show:false before ready-to-show fires.
+    if (document.visibilityState === "visible") {
+      window.requestAnimationFrame(activateIntro);
+    } else {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      void listen("app://window-shown", () => activateIntro())
+        .then((stop) => {
+          if (introStartedAt !== null || splashDismissed) stop();
+          else unlistenShown = stop;
+        })
+        .catch(() => {});
+      window.setTimeout(activateIntro, 800);
+    }
+
     // Safety fallback so a slow/failed optional chunk never traps the splash overlay.
-    const splashFallbackTimer = window.setTimeout(hideSplashNow, 4000);
+    splashFallbackTimer = window.setTimeout(hideSplashNow, 8500);
     (window as unknown as { __dismissAppSplash?: () => void }).__dismissAppSplash = () => {
-      window.clearTimeout(splashFallbackTimer);
-      dismissSplash();
+      dismissRequested = true;
+      scheduleDismissIfReady();
     };
   }
 }

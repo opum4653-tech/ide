@@ -40,6 +40,7 @@
   (Light/Dark `--wb-*`, `--wb-skeleton-*`, & `--wb-watermark-*` tokens, zero card borders, 4-pillar
   card-matched Skeleton Loading UI & `WorkbenchWatermark` via `@app/primitives`, shared dialogs/dropdowns/scrollbars)
 - **Verification, Evidence & No-False-Completion Standard:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 17) + [`AGENTS.md`](../AGENTS.md)
+- **Pre-Push CI & Windows `.exe` Build Gate:** [`docs/architecture.md`](./architecture.md) (Section 7 — mandatory full 5-target `npm run typecheck` including tests, lockfile parity, `checkArchitecture.ts`, `verifyUiBoundaries.ts`, `buildMain`, and `build:renderer`)
 
 ---
 
@@ -53,3 +54,4 @@
 6. **Clean Post-Test Repository:** Remove all temporary files created for testing/probing immediately after verification completes; keep permanent unit tests only inside `test/` subfolders.
 7. **TypeScript-First (`.ts` Over `.tsx`):** Always use plain `.ts` wherever JSX is not strictly required (controllers, services, state, resolvers, helpers, IPC, and non-JSX tests). Even in UI folders, use `.tsx` only for thin presentational components that must render UI markup.
 8. **Mandatory UI Watermark Across All Empty & Idle Surfaces:** Every empty editor, chat, terminal, sidebar, review, side panel, and startup surface MUST render the single-source VS Code-aligned **`WorkbenchWatermark`** (`@app/primitives`) powered by `@app/product` and `--wb-watermark-*` Light/Dark tokens (`docs/architecture.md` §6) — never bare unbranded `"Empty"` / `"No items"` text.
+9. **Mandatory Pre-Push Windows CI & Full Typecheck Parity:** Before any commit/push on `main`, every change MUST pass all five `npm run typecheck` targets (root tests + main + preload + worker + renderer), lockfile sync, architecture/UI gates, `buildMain`, and `build:renderer` (`docs/architecture.md` §7) so `.github/workflows/build-windows.yml` builds cleanly to `.exe`.

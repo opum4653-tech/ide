@@ -134,6 +134,9 @@ describe("official window architecture & state persistence", () => {
     const css = readFileSync(workbenchCssPath, "utf8");
     expect(content).toContain('titleBarStyle: "hidden"');
     expect(content).toContain("titleBarOverlay:");
+    expect(content).toContain("show: false,");
+    expect(content).toContain("paintWhenInitiallyHidden: true,");
+    expect(content).toContain("ready-to-show");
     expect(content).toContain("getWindowThemeColors");
     expect(content).toContain("experimentalDarkMode:");
     expect(content).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -147,11 +150,12 @@ describe("official window architecture & state persistence", () => {
     expect(html).not.toContain("app-splash-track");
     expect(html).toContain("data-splash-greeting");
     expect(html).toContain("data-splash-brand");
-    expect(html).toContain("animate__animated");
+    expect(html).toContain('id="app-splash-logo"');
     expect(html).not.toMatch(/<script\b(?![^>]*\bsrc=)[^>]*>/i);
     expect(css).not.toContain("#splash-loader");
     expect(css).not.toContain("#app-splash-bar");
     expect(css).toContain('@import "animate.css";');
+    expect(css).toContain(".ob-shining-text");
     expect(css).not.toContain("@keyframes");
   });
 

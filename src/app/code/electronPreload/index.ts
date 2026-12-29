@@ -167,6 +167,7 @@ const allowedEventChannels = new Set([
   "connector://cli-auth-log",
   "connector://cli-auth-done",
   "app://window-resized",
+  "app://window-shown",
   "app://agent-event",
   "app://plugin-event",
   "app://collaboration-update",

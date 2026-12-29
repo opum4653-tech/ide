@@ -97,6 +97,7 @@ html[data-theme="light"] #app-splash {
 }
 
 .app-splash-wordmark {
+  --animate-duration: 140ms;
   display: inline-flex;
   flex-direction: row;
   align-items: baseline;
@@ -108,6 +109,9 @@ html[data-theme="light"] #app-splash {
   font-size: 20px;
   line-height: 1.3;
   letter-spacing: -0.02em;
+}
+
+.app-splash-wordmark:not(.ob-shining-text) {
   color: var(--vscode-foreground, var(--wb-splash-fg));
 }
 
@@ -120,16 +124,46 @@ html[data-theme="light"] #app-splash {
 
 .app-splash-greeting {
   font-weight: var(--wb-font-weight-medium, 510);
+}
+
+.app-splash-wordmark:not(.ob-shining-text) .app-splash-greeting {
   color: color-mix(in srgb, var(--vscode-foreground, var(--wb-splash-fg)) 78%, transparent);
 }
 
 .app-splash-brand {
   font-weight: var(--wb-font-weight-semibold, 590);
+}
+
+.app-splash-wordmark:not(.ob-shining-text) .app-splash-brand {
   color: var(--vscode-foreground, var(--wb-splash-fg));
 }
 
 .app-splash-char {
   display: inline-block;
+}
+
+#app-splash:not(.app-splash--active) .app-splash-char {
+  animation-play-state: paused;
+}
+
+.app-splash-wordmark.ob-shining-text {
+  --wb-shimmer-sweep-duration: 1.25s;
+  display: inline-block;
+}
+
+.app-splash-wordmark.ob-shining-text .app-splash-greeting {
+  margin-right: 7px;
+}
+
+.app-splash-wordmark.ob-shining-text .app-splash-greeting,
+.app-splash-wordmark.ob-shining-text .app-splash-brand,
+.app-splash-wordmark.ob-shining-text .app-splash-char {
+  display: inline;
+  overflow: visible;
+  color: inherit;
+  -webkit-text-fill-color: inherit;
+  animation: none;
+  opacity: 1;
 }
 
 html[data-reduce-motion="true"] #app-splash {

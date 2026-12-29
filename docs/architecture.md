@@ -175,3 +175,26 @@ Every empty, idle, or zero-data workbench surface across the application MUST re
    - **Right Sidebar, Side Panel & Changes Review:** All zero-data branches in `RightSidebar.tsx`, `RightSymbolsPanel.tsx`, `RightPlanPanel.tsx`, `RightChangesPanel.tsx`, `sidepanel/content.tsx`, and `SessionChangesReviewPanel.tsx`.
    - **Future UI Rule:** Any new page, sidebar, editor pane, drawer, or panel added in the future MUST use `WorkbenchWatermark` for its empty/idle state (`loading === false` with 0 items) and `Skeleton` / `SkeletonCard` while `loading === true`.
 
+---
+
+## 7. Mandatory Pre-Push Build, CI & Windows Installer Verification Gate (`.github/workflows/build-windows.yml` Parity)
+
+Because pushes to `main`/`master` automatically trigger [`.github/workflows/build-windows.yml`](../.github/workflows/build-windows.yml) (`npm ci` -> `npm run typecheck` -> Rust `sandbox`/`indexer` -> `buildMain` -> `build:renderer` -> Inno Setup `.exe`), **every agent modifying code, dependencies, or tests MUST run the full local parity check before declaring work ready to commit or push** — never rely on a single partial `tsconfig` check:
+
+1. **Lockfile Sync for `npm ci`:** Whenever adding or updating any package in `package.json`, ensure `package-lock.json` is updated and committed together so `npm ci --no-audit --no-fund` succeeds cleanly in CI.
+2. **All Five TypeScript Projects (`npm run typecheck`) — MANDATORY:**
+   - Run the complete root and process typechecks, **including unit tests**:
+     - `tsc --noEmit` (root tsconfig covering `test/` files — note that running only `tsconfig.renderer.json` misses test-only TS regressions such as `TS2322` / `TS2741`!)
+     - `tsc -p src/app/code/tsconfig.json --noEmit` (Electron Main)
+     - `tsc -p src/app/code/tsconfig.preload.json --noEmit` (Preload)
+     - `tsc -p src/app/code/tsconfig.worker.json --noEmit` (Agent Worker)
+     - `tsc -p src/app/code/tsconfig.renderer.json --noEmit` (Renderer)
+3. **Architecture, Token & UI Boundary Gates:**
+   - `node --experimental-strip-types scripts/checkArchitecture.ts` (`<= 800` LOC budget)
+   - `node --experimental-strip-types scripts/verifyUiBoundaries.ts` (`0` boundary errors)
+   - Run affected Vitest suites including [`windowState.test.ts`](../src/app/code/electronMain/window/test/windowState.test.ts) whenever touching `mainWindow.ts`, `zoom.ts`, `workbench.html`, or `workbench.css` (zero inline `#hex` color literals or custom splash loaders).
+4. **Main + Preload + Worker + Renderer Build Parity:**
+   - `node --experimental-strip-types scripts/buildMain.ts`
+   - `npm run build:renderer` (`scripts/buildRenderer.ts`)
+5. **Post-Push CI Verification:** After pushing to GitHub, inspect the workflow run status (`Build Ninsor Windows Installer (Inno Setup)`) and treat any failing CI step as top-priority remediation until `.exe` artifact generation passes.
+
