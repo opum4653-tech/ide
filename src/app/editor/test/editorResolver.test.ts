@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { invokeMock } = vi.hoisted(() => ({
-  invokeMock: vi.fn(async () => undefined),
+  invokeMock: vi.fn(async (..._args: unknown[]): Promise<unknown> => undefined),
 }));
 
 vi.mock("@app/platform/electronApi", () => ({
