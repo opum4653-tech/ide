@@ -4,10 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type * as TS from "typescript";
+import { parseCodeFile } from "../../../context/codebaseParser";
 import { registerGuardedTool } from "../../common/toolSafety";
-import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
+import { resolveActiveCwd } from "../../fs/workspace/paths";
+import { resolveScopedToolPath } from "../../fs/workspace/scopedPaths";
 import {
   createWorkspaceTsContext,
   findPositionForTarget,
@@ -40,26 +43,50 @@ export function registerAstNavigationTools(ninsorAgent: ExtensionAPI, baseCwd: s
   registerGuardedTool(ninsorAgent, {
     name: "astOutline",
     label: "AST outline",
-    description: "Parse functions, classes, interfaces, types, and methods with exact line spans for a TS/JS file.",
+    description:
+      "Parse functions, classes, interfaces, types, and methods with exact line spans for TS/JS and tree-sitter supported languages (Python, Rust, Go, C/C++, Java).",
     access: "readonly",
     parameters: {
       type: "object",
       properties: {
-        file: { type: "string", description: "Target TypeScript/JavaScript file path" },
+        file: { type: "string", description: "Target source file path" },
       },
       required: ["file"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const absFile = resolveToolPath(activeCwd, params.file);
-      const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
-      const sf = program.getSourceFile(absFile);
-      if (!sf) throw new Error(`File not loaded in TypeScript program: ${absFile}`);
-      const tree = service.getNavigationTree(absFile);
-      const outline = mapNavTree(tree, sf);
+      const absFile = resolveScopedToolPath(activeCwd, params.file, { ctx, mode: "read" });
+      try {
+        const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
+        const sf = program.getSourceFile(absFile);
+        if (sf) {
+          const tree = service.getNavigationTree(absFile);
+          const outline = mapNavTree(tree, sf);
+          return {
+            content: [{ type: "text", text: JSON.stringify(outline, null, 2) }],
+            details: { ok: true, file: absFile, outline },
+          };
+        }
+      } catch {
+        // Fall through to multi-language tree-sitter parser below
+      }
+      const rawContent = await readFile(absFile, "utf8");
+      const parsed = await parseCodeFile(activeCwd, absFile, rawContent);
+      const fallbackOutline: OutlineEntry = {
+        name: absFile,
+        kind: parsed.language,
+        startLine: 1,
+        endLine: Math.max(1, rawContent.split(/\r?\n/).length),
+        children: parsed.symbols.map((sym) => ({
+          name: sym.name,
+          kind: sym.kind,
+          startLine: sym.line,
+          endLine: sym.endLine ?? sym.line,
+        })),
+      };
       return {
-        content: [{ type: "text", text: JSON.stringify(outline, null, 2) }],
-        details: { ok: true, file: absFile, outline },
+        content: [{ type: "text", text: JSON.stringify(fallbackOutline, null, 2) }],
+        details: { ok: true, file: absFile, language: parsed.language, outline: fallbackOutline },
       };
     },
   });
@@ -81,7 +108,7 @@ export function registerAstNavigationTools(ninsorAgent: ExtensionAPI, baseCwd: s
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const absFile = resolveToolPath(activeCwd, params.file);
+      const absFile = resolveScopedToolPath(activeCwd, params.file, { ctx, mode: "read" });
       const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
@@ -120,7 +147,7 @@ export function registerAstNavigationTools(ninsorAgent: ExtensionAPI, baseCwd: s
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const absFile = resolveToolPath(activeCwd, params.file);
+      const absFile = resolveScopedToolPath(activeCwd, params.file, { ctx, mode: "read" });
       const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
@@ -167,7 +194,7 @@ export function registerAstNavigationTools(ninsorAgent: ExtensionAPI, baseCwd: s
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const absFile = resolveToolPath(activeCwd, params.file);
+      const absFile = resolveScopedToolPath(activeCwd, params.file, { ctx, mode: "read" });
       const { service, program } = createWorkspaceTsContext(activeCwd, absFile);
       const sf = program.getSourceFile(absFile);
       if (!sf) throw new Error(`File not loaded: ${absFile}`);
@@ -218,38 +245,62 @@ export function registerAstNavigationTools(ninsorAgent: ExtensionAPI, baseCwd: s
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const absFile = resolveToolPath(activeCwd, params.file);
+      const absFile = resolveScopedToolPath(activeCwd, params.file, { ctx, mode: "read" });
       const symbol = String(params.symbol).trim();
-      const { ts, program } = createWorkspaceTsContext(activeCwd, absFile);
-      const sf = program.getSourceFile(absFile);
-      if (!sf) throw new Error(`File not loaded: ${absFile}`);
       const matches: Array<{ name: string; kind: string; startLine: number; endLine: number; code: string }> = [];
 
-      function visit(node: TS.Node): void {
-        const named = (node as { name?: TS.PropertyName }).name;
-        const textName = named && ts.isIdentifier(named) ? named.text : undefined;
-        if (textName === symbol && (
-          ts.isFunctionDeclaration(node) ||
-          ts.isMethodDeclaration(node) ||
-          ts.isClassDeclaration(node) ||
-          ts.isInterfaceDeclaration(node) ||
-          ts.isTypeAliasDeclaration(node) ||
-          ts.isVariableDeclaration(node)
-        )) {
-          const start = offsetToLineCol(sf!, node.getStart(sf)).line;
-          const end = offsetToLineCol(sf!, node.getEnd()).line;
-          matches.push({
-            name: textName,
-            kind: ts.SyntaxKind[node.kind] ?? "Declaration",
-            startLine: start,
-            endLine: end,
-            code: node.getText(sf),
-          });
+      let tsHandled = false;
+      try {
+        const { ts, program } = createWorkspaceTsContext(activeCwd, absFile);
+        const sf = program.getSourceFile(absFile);
+        if (sf) {
+          tsHandled = true;
+          const visit = (node: TS.Node): void => {
+            const named = (node as { name?: TS.PropertyName }).name;
+            const textName = named && ts.isIdentifier(named) ? named.text : undefined;
+            if (textName === symbol && (
+              ts.isFunctionDeclaration(node) ||
+              ts.isMethodDeclaration(node) ||
+              ts.isClassDeclaration(node) ||
+              ts.isInterfaceDeclaration(node) ||
+              ts.isTypeAliasDeclaration(node) ||
+              ts.isVariableDeclaration(node)
+            )) {
+              const start = offsetToLineCol(sf, node.getStart(sf)).line;
+              const end = offsetToLineCol(sf, node.getEnd()).line;
+              matches.push({
+                name: textName,
+                kind: ts.SyntaxKind[node.kind] ?? "Declaration",
+                startLine: start,
+                endLine: end,
+                code: node.getText(sf),
+              });
+            }
+            ts.forEachChild(node, visit);
+          };
+          visit(sf);
         }
-        ts.forEachChild(node, visit);
+      } catch {
+        // Fall through to tree-sitter multi-language extraction
       }
 
-      visit(sf);
+      if (!tsHandled) {
+        const rawContent = await readFile(absFile, "utf8");
+        const parsed = await parseCodeFile(activeCwd, absFile, rawContent);
+        const allLines = rawContent.split(/\r?\n/);
+        for (const sym of parsed.symbols) {
+          if (sym.name !== symbol) continue;
+          const startLine = Math.max(1, sym.line);
+          const endLine = Math.max(startLine, sym.endLine ?? startLine);
+          matches.push({
+            name: sym.name,
+            kind: sym.kind,
+            startLine,
+            endLine,
+            code: allLines.slice(startLine - 1, endLine).join("\n"),
+          });
+        }
+      }
       return {
         content: [
           {

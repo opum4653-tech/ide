@@ -28,6 +28,28 @@ export class TerminalService extends Disposable implements ITerminalService {
   private _availableProfiles: ITerminalProfile[] = [];
   private _terminalContainer?: HTMLElement;
   private _defaultCwd?: string;
+  private _pendingCommandInvocation?: {
+    ptySessionId?: string;
+    command?: string;
+    cwd?: string;
+    output?: string;
+    exitCode?: number;
+    language?: string;
+    title?: string;
+  };
+
+  private readonly _onDidRequestCommandInvocation = this._register(
+    new Emitter<{
+      ptySessionId?: string;
+      command?: string;
+      cwd?: string;
+      output?: string;
+      exitCode?: number;
+      language?: string;
+      title?: string;
+    }>(),
+  );
+  readonly onDidRequestCommandInvocation = this._onDidRequestCommandInvocation.event;
 
   private readonly _onDidChangeGroups = this._register(new Emitter<void>());
   readonly onDidChangeGroups = this._onDidChangeGroups.event;
@@ -170,6 +192,76 @@ export class TerminalService extends Disposable implements ITerminalService {
     group.activeInstance = instance;
     this._onDidChangeActiveGroup.fire(group);
     this._onDidChangeActiveInstance.fire(instance);
+  }
+
+  queueCommandInvocation(req: {
+    ptySessionId?: string;
+    command?: string;
+    cwd?: string;
+    output?: string;
+    exitCode?: number;
+    language?: string;
+    title?: string;
+  }): void {
+    this._pendingCommandInvocation = req;
+    this._onDidRequestCommandInvocation.fire(req);
+  }
+
+  consumePendingCommandInvocation() {
+    const pending = this._pendingCommandInvocation;
+    this._pendingCommandInvocation = undefined;
+    return pending;
+  }
+
+  async openCommandInvocation(req: {
+    ptySessionId?: string;
+    command?: string;
+    cwd?: string;
+    output?: string;
+    exitCode?: number;
+    language?: string;
+    title?: string;
+  }): Promise<ITerminalInstance> {
+    if (req.ptySessionId) {
+      const existing = this.instances.find(
+        (inst) => !inst.isDisposed && inst.shellLaunchConfig.attachSessionId === req.ptySessionId,
+      );
+      if (existing) {
+        this.setActiveInstance(existing);
+        existing.focus(true);
+        return existing;
+      }
+    }
+
+    const rawTitle = (req.title || req.command || "Command").trim().replace(/\s+/g, " ");
+    const tabName = rawTitle.length > 32 ? `${rawTitle.slice(0, 29)}...` : rawTitle;
+    let replayTranscript: string | undefined;
+    if (!req.ptySessionId) {
+      const lines: string[] = [];
+      const prompt = req.language === "powershell" ? "PS>" : "$";
+      if (req.command) {
+        lines.push(`\x1b[2m${prompt}\x1b[0m \x1b[1m${req.command}\x1b[0m`);
+      }
+      if (req.output?.trim()) {
+        lines.push(req.output.replace(/\r?\n/g, "\r\n"));
+      }
+      if (typeof req.exitCode === "number") {
+        lines.push(`\x1b[2m[exit code ${req.exitCode}]\x1b[0m`);
+      }
+      if (lines.length > 0) {
+        replayTranscript = `${lines.join("\r\n")}\r\n\x1b[2m${"─".repeat(48)}\x1b[0m\r\n`;
+      }
+    }
+
+    return this.createTerminal({
+      cwd: req.cwd ?? this._defaultCwd,
+      config: {
+        name: tabName,
+        customTitle: true,
+        attachSessionId: req.ptySessionId,
+        replayTranscript,
+      },
+    });
   }
 
   async getActiveOrCreateInstance(cwd?: string): Promise<ITerminalInstance> {

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImageIcon, Trash2, Video, X } from "lucide-react";
 import { localize } from "@app/nls";
 import { confirm } from "@app/platform/electronApi";
-import { Skeleton, SkeletonCardGrid } from "@app/primitives";
+import { Skeleton, SkeletonCardGrid, WorkbenchWatermark } from "@app/primitives";
 import {
   libraryMediaList,
   libraryMediaRead,
@@ -256,12 +256,15 @@ export function MediaGallery({ query, onToast }: MediaGalleryProps) {
         />
       ) : filtered.length === 0 ? (
         <div className={styles.empty}>
-          <ImageIcon size={28} aria-hidden="true" />
-          <span>
-            {items.length === 0
-              ? localize("library.media.empty", "No images yet. Images you upload in chat and images the model creates will appear here.")
-              : localize("library.media.noMatch", "No media matches your search.")}
-          </span>
+          <WorkbenchWatermark
+            surface="panel"
+            compact
+            subtitle={
+              items.length === 0
+                ? localize("library.media.empty", "No images yet. Images you upload in chat and images the model creates will appear here.")
+                : localize("library.media.noMatch", "No media matches your search.")
+            }
+          />
         </div>
       ) : (
         <div className={styles.mediaGrid}>

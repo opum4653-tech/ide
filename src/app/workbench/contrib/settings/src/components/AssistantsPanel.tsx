@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
 import { localize } from "@app/nls";
-import { Modal, SkeletonCardGrid } from "@app/primitives";
+import { ModalShell } from "@app/dialogs";
+import { SkeletonCardGrid, WorkbenchWatermark } from "@app/primitives";
 import {
   AssistantIcon,
   AddCircleIcon,
@@ -250,8 +251,7 @@ export function AssistantsPanel({ onUseAssistant, onToast }: AssistantsPanelProp
           )}
           {!loading && filteredAssistants.length === 0 && userAssistants.length === 0 && (
             <div className="colleagues-panel-state colleagues-panel-state--empty">
-              <AssistantIcon size="xl" className="colleagues-panel-empty-icon" />
-              <p>No assistants yet. Create one from the templates below.</p>
+              <WorkbenchWatermark surface="panel" compact subtitle="No assistants yet. Create one from the templates below." />
             </div>
           )}
 
@@ -519,11 +519,12 @@ function CreateColleagueDialog({
     : localize("settings.assistants.editDialogTitle", "Edit {0}", d.name);
 
   return (
-    <Modal
+    <ModalShell
       open
       onClose={onCancel}
-      unstyledBody
-      className="request-modal request-modal--info request-modal--lg create-colleague-dialog"
+      tone="info"
+      size="lg"
+      className="create-colleague-dialog"
       ariaLabel={dialogTitle}
     >
       <div className="create-colleague-header">
@@ -656,7 +657,7 @@ function CreateColleagueDialog({
             </button>
           )}
         </div>
-    </Modal>
+    </ModalShell>
   );
 }
 

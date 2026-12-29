@@ -459,10 +459,77 @@ export function TitleBar({
     return (
       <div
         ref={titlebarRef}
-        className="titlebar titlebar--minimal"
+        className={"titlebar titlebar--minimal" + (compactMenu ? " titlebar--compact" : "")}
         data-app-drag
         data-testid="titlebar-minimal"
       >
+        <div
+          className="titlebar__menus menubar monaco-dropdown"
+          data-app-nodrag
+        >
+          <button
+            type="button"
+            className="titlebar__brand"
+            data-app-nodrag
+            onClick={() => onGoHome?.()}
+            aria-label="Home"
+            title="Home"
+          >
+            <img
+              src={logoMarkUrl}
+              alt=""
+              width={18}
+              height={18}
+              className="titlebar__brand-logo"
+              draggable={false}
+            />
+          </button>
+          {/* Reserve exact Home menu slot width so Back/Forward stay fixed across all views */}
+          <span
+            className="titlebar__menus--placeholder"
+            aria-hidden="true"
+            data-app-drag
+            data-testid="titlebar-menus-placeholder"
+          >
+            {compactMenu ? (
+              <span className="titlebar__menu titlebar__menu--compact" aria-hidden="true" />
+            ) : (
+              (Object.keys(MENUS) as MenuName[]).map((name) => (
+                <span
+                  key={name}
+                  className="titlebar__menu menubar-menu-button"
+                  aria-hidden="true"
+                >
+                  <span className="menubar-menu-title">{name}</span>
+                </span>
+              ))
+            )}
+          </span>
+        </div>
+        {(onNavigateBack || onNavigateForward) && (
+          <div className="titlebar__navigation" data-app-nodrag>
+            <button
+              type="button"
+              className="titlebar__navigation-button"
+              aria-label="Go Back"
+              title="Go Back"
+              disabled={!canNavigateBack}
+              onClick={onNavigateBack}
+            >
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="titlebar__navigation-button"
+              aria-label="Go Forward"
+              title="Go Forward"
+              disabled={!canNavigateForward}
+              onClick={onNavigateForward}
+            >
+              <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <div className="titlebar__spacer" data-app-drag />
       </div>
     );

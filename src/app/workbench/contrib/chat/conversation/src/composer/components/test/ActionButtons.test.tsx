@@ -128,5 +128,13 @@ describe("Composer ActionButtons & footer option styling", () => {
     expect(sidebarMenusCss).toContain(".wb-composer__footer .model-selector__trigger");
     expect(sidebarMenusCss).toContain("font-size: var(--wb-font-size-xs, 11px);");
     expect(homeCss).toContain(".model-selector__trigger {\n  height: 24px;\n  font-size: var(--wb-font-size-xs, 11px);");
+
+    const globalsCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/globals.css"), "utf8");
+    const chatShellCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/chatShell.css"), "utf8");
+    expect(globalsCss).toContain("--wb-composer-btn-size: 28px;");
+    expect(globalsCss).toContain("--wb-composer-icon-primary: 15px;");
+    expect(chatShellCss).toContain("overflow: auto;");
+    expect(proseCss).toContain("--bgColor-default: transparent;");
+    expect(proseCss).not.toContain("background: #fff;");
   });
 });

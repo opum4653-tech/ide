@@ -11,7 +11,8 @@ import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import { createPatch } from "diff";
 import { registerGuardedTool } from "../../common/toolSafety";
-import { loadWorkspaceIgnore, resolveActiveCwd, resolveToolPath } from "../workspace/paths";
+import { loadWorkspaceIgnore, resolveActiveCwd } from "../workspace/paths";
+import { resolveScopedToolPath } from "../workspace/scopedPaths";
 
 const lookupMime = (createRequire(import.meta.url)("mime-types") as { lookup(p: string): string | false }).lookup;
 
@@ -43,7 +44,7 @@ export function registerFsInspectTools(ninsorAgent: ExtensionAPI, baseCwd: strin
       required: ["path"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.path);
+      const absPath = resolveScopedToolPath(resolveActiveCwd(baseCwd, ctx), params.path, { ctx, mode: "read" });
       const st = await lstat(absPath);
       const kind = st.isSymbolicLink() ? "symlink" : st.isDirectory() ? "directory" : st.isFile() ? "file" : "other";
       const symlinkTarget = st.isSymbolicLink() ? await readlink(absPath).catch(() => undefined) : undefined;
@@ -82,7 +83,7 @@ export function registerFsInspectTools(ninsorAgent: ExtensionAPI, baseCwd: strin
     },
     execute: async (_id, params, signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const rootDir = resolveToolPath(activeCwd, params.path);
+      const rootDir = resolveScopedToolPath(activeCwd, params.path, { ctx, mode: "read" });
       const maxDepth = Math.max(1, Math.min(8, Number(params.maxDepth ?? 3)));
       const maxEntries = Math.max(10, Math.min(1000, Number(params.maxEntries ?? 250)));
       const includeIgnored = Boolean(params.includeIgnored);
@@ -142,7 +143,7 @@ export function registerFsInspectTools(ninsorAgent: ExtensionAPI, baseCwd: strin
       required: ["path"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const absPath = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.path);
+      const absPath = resolveScopedToolPath(resolveActiveCwd(baseCwd, ctx), params.path, { ctx, mode: "read" });
       const algorithm =
         params.algorithm === "sha512" || params.algorithm === "md5" ? params.algorithm : "sha256";
       const { digest, bytes } = await hashFile(absPath, algorithm);
@@ -169,12 +170,12 @@ export function registerFsInspectTools(ninsorAgent: ExtensionAPI, baseCwd: strin
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const leftPath = resolveToolPath(activeCwd, params.path);
+      const leftPath = resolveScopedToolPath(activeCwd, params.path, { ctx, mode: "read" });
       const leftText = await readFile(leftPath, "utf8");
       let rightLabel = "proposed";
       let rightText: string;
       if (typeof params.compareWithPath === "string" && params.compareWithPath.trim()) {
-        const rightPath = resolveToolPath(activeCwd, params.compareWithPath);
+        const rightPath = resolveScopedToolPath(activeCwd, params.compareWithPath, { ctx, mode: "read" });
         rightLabel = rightPath;
         rightText = await readFile(rightPath, "utf8");
       } else if (typeof params.proposedContent === "string") {
@@ -208,8 +209,8 @@ export function registerFsInspectTools(ninsorAgent: ExtensionAPI, baseCwd: strin
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const pathA = resolveToolPath(activeCwd, params.pathA);
-      const pathB = resolveToolPath(activeCwd, params.pathB);
+      const pathA = resolveScopedToolPath(activeCwd, params.pathA, { ctx, mode: "read" });
+      const pathB = resolveScopedToolPath(activeCwd, params.pathB, { ctx, mode: "read" });
       if (pathA === pathB) {
         throw new Error(`Both paths point to the same file (${pathA}).`);
       }

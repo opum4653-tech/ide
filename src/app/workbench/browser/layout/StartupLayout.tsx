@@ -8,13 +8,12 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useCommandHandler, useKeybindingLabel } from "@app/keybinding";
 import { TitleBar } from "@app/shell";
 import { SidebarHeaderActions } from "@app/sidebar";
-import { Button, SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
+import { TerminalViewHost, getTerminalService } from "@app/terminal/TerminalViewHost";
 import { openOne } from "@app/platform/electronApi";
 import { IS_MACOS } from "@app/platform/platform";
 import { localize } from "@app/nls";
-import logoMarkUrl from "@/assets/appLogo.svg";
 import { StartupBrandHeader } from "./StartupBrandHeader";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { RightSidebar } from "./RightSidebar";
@@ -23,7 +22,12 @@ import { SignInSurface } from "./IDELayoutOverlays";
 import type { AppShellRuntime, SettingsSection } from "../app/types";
 import { formatWorkspaceLabel, type StartupView } from "../app/startupState";
 import { StartupActionModal, type StartupActionModalMode } from "../app/StartupActionModal";
-import { composeImportedConversationPrompt } from "./onboardingState";
+import {
+  createOnboardingHistory,
+  moveOnboardingHistory,
+  pushOnboardingRoute,
+  type OnboardingHistoryState,
+} from "./onboardingState";
 import { StartupOnboarding, type StartupOnboardingStage } from "./StartupOnboarding";
 import { mergeRecentProjects } from "./startupHistory";
 import { useSessionsStore } from "../stores/sessionsStore";
@@ -46,12 +50,16 @@ export function StartupLayout({
   onOnboardingComplete,
   onEnterWorkspace,
 }: StartupLayoutProps) {
-  const [startupView, setStartupView] = useState<StartupView>("welcome");
-  const [onboardingStage, setOnboardingStage] = useState<StartupOnboardingStage | null>(() =>
-    skipOnboarding ? null : "welcome",
+  const [navHistory, setNavHistory] = useState<OnboardingHistoryState>(() =>
+    createOnboardingHistory(skipOnboarding ? "home" : "welcome"),
   );
-  const [conversationTranscript, setConversationTranscript] = useState("");
-  const [importingConversation, setImportingConversation] = useState(false);
+  const currentRoute = navHistory.entries[navHistory.index] ?? (skipOnboarding ? "home" : "welcome");
+  const onboardingStage: StartupOnboardingStage | null =
+    currentRoute === "welcome" || currentRoute === "setup" ? currentRoute : null;
+  const startupView: StartupView = currentRoute === "settings" ? "settings" : "welcome";
+  const canNavigateBack = navHistory.index > 0;
+  const canNavigateForward = navHistory.index < navHistory.entries.length - 1;
+
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [enteringCwd, setEnteringCwd] = useState<string | null>(null);
   const [actionModal, setActionModal] = useState<StartupActionModalMode>(null);
@@ -73,9 +81,26 @@ export function StartupLayout({
   useEffect(() => {
     if (onboardingStage) return;
     const onToggleTerminal = () => toggleTerminal();
+    const onOpenTerminal = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        ptySessionId?: string;
+        command?: string;
+        cwd?: string;
+        output?: string;
+        exitCode?: number;
+        language?: string;
+        title?: string;
+      }>).detail;
+      if (detail) {
+        getTerminalService().queueCommandInvocation(detail);
+      }
+      setTerminalOpen(true);
+    };
     window.addEventListener("app:toggle-terminal", onToggleTerminal);
+    window.addEventListener("app:open-terminal", onOpenTerminal);
     return () => {
       window.removeEventListener("app:toggle-terminal", onToggleTerminal);
+      window.removeEventListener("app:open-terminal", onOpenTerminal);
     };
   }, [toggleTerminal, onboardingStage]);
 
@@ -112,14 +137,21 @@ export function StartupLayout({
     [launchWorkspace, runtime],
   );
 
+  const navigateOnboardingBack = useCallback(() => {
+    setNavHistory((prev) => moveOnboardingHistory(prev, -1).state);
+  }, []);
+
+  const navigateOnboardingForward = useCallback(() => {
+    setNavHistory((prev) => moveOnboardingHistory(prev, 1).state);
+  }, []);
+
   const openStartupSettings = useCallback((section: SettingsSection = "model") => {
     setSettingsSection(section);
-    setStartupView("settings");
+    setNavHistory((prev) => pushOnboardingRoute(prev, "settings"));
   }, []);
 
   const completeOnboarding = useCallback(() => {
-    setStartupView("welcome");
-    setOnboardingStage(null);
+    setNavHistory((prev) => pushOnboardingRoute(prev, "home"));
     onOnboardingComplete?.();
   }, [onOnboardingComplete]);
 
@@ -128,70 +160,28 @@ export function StartupLayout({
     4,
   );
 
-  const startWithImportedContext = useCallback(async () => {
-    const transcript = conversationTranscript.trim();
-    if (!transcript || importingConversation) return;
-    const prompt = composeImportedConversationPrompt(transcript);
-    setImportingConversation(true);
-    try {
-      const picked = await openOne({
-        directory: true,
-        multiple: false,
-        title: localize(
-          "startup.onboarding.importProjectTitle",
-          "Choose a project for this conversation",
-        ),
-      });
-      if (!picked) return;
-      if (onboardingStage) completeOnboarding();
-      await launchWorkspace(picked);
-      await runtime.handleSendNew(prompt);
-      setConversationTranscript("");
-    } catch (error) {
-      runtime.setToast(
-        localize(
-          "startup.onboarding.importFailed",
-          "Could not start a session from this conversation: {0}",
-          String(error).replace(/^Error:\s*/u, ""),
-        ),
-        { kind: "error" },
-      );
-    } finally {
-      setImportingConversation(false);
-    }
-  }, [
-    conversationTranscript,
-    importingConversation,
-    onboardingStage,
-    completeOnboarding,
-    launchWorkspace,
-    runtime,
-  ]);
-
   return (
     <div
       className={"app startup-layout" + (IS_MACOS ? " app--macos" : "")}
       data-testid="startup-layout"
     >
-      {!IS_MACOS && (
+      {(!IS_MACOS || Boolean(onboardingStage && startupView !== "settings")) && (
         <TitleBar
           minimal={Boolean(onboardingStage && startupView !== "settings")}
           onPlaceholder={() => {}}
           onGoHome={() => {
-            setStartupView("welcome");
-            if (onboardingStage) setOnboardingStage("welcome");
+            setNavHistory((prev) =>
+              pushOnboardingRoute(prev, onboardingStage ? "welcome" : "home"),
+            );
           }}
           onNewSession={() => onEnterWorkspace()}
           onSelectWorkspace={launchWorkspace}
           onOpenSettings={() => openStartupSettings("general")}
           onOpenSearch={() => {}}
-          canNavigateBack={startupView === "settings" || onboardingStage === "setup"}
-          canNavigateForward={false}
-          onNavigateBack={() => {
-            if (startupView === "settings") setStartupView("welcome");
-            else if (onboardingStage === "setup") setOnboardingStage("welcome");
-          }}
-          onNavigateForward={() => {}}
+          canNavigateBack={canNavigateBack}
+          canNavigateForward={canNavigateForward}
+          onNavigateBack={navigateOnboardingBack}
+          onNavigateForward={navigateOnboardingForward}
           actions={
             <>
               <button
@@ -301,15 +291,9 @@ export function StartupLayout({
           <div className="app__workspace-column">
             <WorkspacePanel>
               {enteringCwd ? (
-                <main className="startup-loading" role="progressbar" aria-label="Loading">
-                  <img
-                    className="startup-loading__logo"
-                    src={logoMarkUrl}
-                    alt=""
-                    aria-hidden="true"
-                  />
-                  <div className="startup-loading__track" aria-hidden="true">
-                    <div className="startup-loading__bar" />
+                <main className="startup-settings" role="status" aria-label="Opening workspace">
+                  <div className="startup-settings__body">
+                    <SkeletonShapeBlock shape="chat-thread" />
                   </div>
                 </main>
               ) : startupView === "settings" ? (
@@ -321,7 +305,12 @@ export function StartupLayout({
                       <SettingsPanel
                         open
                         embedded
-                        onClose={() => setStartupView("welcome")}
+                        onClose={() => {
+                          setNavHistory((prev) => {
+                            const moved = moveOnboardingHistory(prev, -1);
+                            return moved.route ? moved.state : pushOnboardingRoute(prev, "home");
+                          });
+                        }}
                         onModelsChanged={runtime.refreshModels}
                         initialSection={settingsSection}
                         onOpenDataDirPicker={() => runtime.setDataDirOpen(true)}
@@ -333,12 +322,10 @@ export function StartupLayout({
                 <StartupOnboarding
                   stage={onboardingStage}
                   runtime={runtime}
-                  transcript={conversationTranscript}
-                  importing={importingConversation}
-                  onStageChange={setOnboardingStage}
-                  onTranscriptChange={setConversationTranscript}
-                  onOpenAgentSettings={() => openStartupSettings("agents")}
-                  onImportConversation={() => void startWithImportedContext()}
+                  onStageChange={(nextStage) =>
+                    setNavHistory((prev) => pushOnboardingRoute(prev, nextStage))
+                  }
+                  onOpenSettingsSection={(section) => openStartupSettings(section)}
                   onComplete={completeOnboarding}
                 />
               ) : (
@@ -346,50 +333,15 @@ export function StartupLayout({
                   className="startup-welcome startup-welcome--cursor"
                   data-testid="startup-welcome"
                 >
+                  <WorkbenchWatermark
+                    surface="startup"
+                    backdrop
+                    showShortcuts={false}
+                  />
                   <div className="startup-welcome__inner startup-cursor__inner">
                     <div className="startup-cursor__stage wb-spring-in">
                       <div className="startup-cursor__center" data-testid="startup-home-center">
                         <StartupBrandHeader />
-
-                    {conversationTranscript.trim() ? (
-                      <div className="startup-cursor__recent" data-testid="startup-import-ready">
-                        <div className="startup-cursor__recent-header">
-                          {localize(
-                            "startup.onboarding.importReadyTitle",
-                            "Conversation context ready",
-                          )}
-                        </div>
-                        <p className="startup-welcome__subtitle">
-                          {localize(
-                            "startup.onboarding.importReadyDescription",
-                            "Start a new session with the reviewed transcript as its initial context.",
-                          )}
-                        </p>
-                        <div className="startup-welcome__actions">
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            disabled={importingConversation}
-                            onClick={() => void startWithImportedContext()}
-                          >
-                            {importingConversation
-                              ? localize("startup.onboarding.importing", "Opening project...")
-                              : localize(
-                                  "startup.onboarding.importAction",
-                                  "Choose Project and Start",
-                                )}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={importingConversation}
-                            onClick={() => setConversationTranscript("")}
-                          >
-                            {localize("startup.onboarding.discardContext", "Discard context")}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
 
                     <div className="startup-cursor__grid">
                       <button

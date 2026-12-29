@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, ExternalLink, Plus, RefreshCw, Search as SearchIcon, Trash2 } from "lucide-react";
 import { localize } from "@app/nls";
-import { Button } from "@app/primitives";
+import { Button, WorkbenchWatermark } from "@app/primitives";
 import type { MarketplacePluginEntry, MarketplaceScanResult } from "@app/sharedTypes";
 import { PluginAvatar } from "./MarketplacePluginCard";
 
@@ -175,7 +175,13 @@ export function MarketplaceDetail({
         </div>
         <div className="settings-group">
           {filteredRows.length === 0 ? (
-            <div className="mp-detail__empty">{localize("mcp.detail.noMatch", "No official fields match your search.")}</div>
+            <div className="mp-detail__empty">
+              <WorkbenchWatermark
+                surface="panel"
+                compact
+                subtitle={localize("mcp.detail.noMatch", "No official fields match your search.")}
+              />
+            </div>
           ) : (
             filteredRows.map((row) => (
               <div key={row.id} className="settings-group__row" data-testid={`marketplace-detail-row-${row.id}`}>

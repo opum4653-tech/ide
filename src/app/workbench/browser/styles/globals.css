@@ -11,6 +11,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 @import "@vscode/codicons/dist/codicon.css";
+@import "@fontsource-variable/inter/standard.css";
+@import "@fontsource-variable/inter/standard-italic.css";
 @import "react-loading-skeleton/dist/skeleton.css";
 @import "./fileIcons.css";
 @import "./tokens.css";
@@ -57,27 +59,32 @@
 
 :root {
   --app-font-size: 13px;
-  --wb-chat-font-size: 16px;
-  --wb-chat-line-height: 1.5;
-  --wb-composer-radius: 26px;
+  --wb-font-weight-normal: 400;
+  --wb-font-weight-medium: 510;
+  --wb-font-weight-semibold: 590;
+  --wb-tracking-normal: 0em;
+  --wb-tracking-tight: -0.025em;
+  --wb-chat-font-size: 14px;
+  --wb-chat-line-height: 1.55;
+  --wb-composer-radius: 20px;
   --wb-menu-radius: 10px;
   --wb-popover-radius: 10px;
-  --wb-card-radius: 16px;
-  --wb-dialog-radius: 24px;
+  --wb-card-radius: 12px;
+  --wb-dialog-radius: 20px;
   --wb-row-radius: 6px;
   --wb-pill-radius: 9999px;
   --wb-composer-max-width: 768px;
   --app-chat-card-width: var(--wb-composer-max-width);
   --wb-composer-font-size: var(--wb-chat-font-size);
   --wb-composer-line-height: 1.5;
-  --wb-composer-input-min-height: 24px;
-  --wb-composer-input-max-height: 160px;
-  --wb-composer-btn-size: 36px;
-  --wb-composer-btn-size-sm: 28px;
-  --wb-composer-control-inset: 8px;
-  --wb-composer-icon-primary: 20px;
-  --wb-composer-icon-secondary: 16px;
-  --wb-composer-icon-disclosure: 12px;
+  --wb-composer-input-min-height: 22px;
+  --wb-composer-input-max-height: 144px;
+  --wb-composer-btn-size: 28px;
+  --wb-composer-btn-size-sm: 26px;
+  --wb-composer-control-inset: 6px;
+  --wb-composer-icon-primary: 15px;
+  --wb-composer-icon-secondary: 15px;
+  --wb-composer-icon-disclosure: 11px;
   --wb-menu-item-height: 36px;
   --wb-menu-gutter: 4px;
   --wb-message-min-height: 40px;
@@ -95,7 +102,7 @@
   --wb-icon-btn-radius: var(--wb-radius-md, 5px);
   --wb-icon-btn-hover-bg: var(--wb-bg-hover);
   --wb-icon-btn-active-bg: var(--wb-bg-hover);
-  --wb-control-gap: 8px;
+  --wb-control-gap: 4px;
   --wb-composer-border: var(--wb-border-default);
   --wb-composer-focus-border: var(--wb-border-default);
   --wb-focus-soft-outline: var(--wb-border-default);
@@ -140,7 +147,7 @@
   --wb-codeblock-syntax-3: #008635;
   --wb-codeblock-syntax-4: #e04c91;
   --wb-codeblock-syntax-5: #8046d9;
-  --wb-chat-code-font-size: 14px;
+  --wb-chat-code-font-size: 13px;
   --wb-avatar-radius: var(--wb-pill-radius);
   --wb-avatar-ring-color: color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
   --wb-avatar-group-cutout-width: 3px;
@@ -287,8 +294,8 @@ button[aria-haspopup="listbox"]:focus-visible {
 
 .wb-composer__add,
 .wb-composer__tool:not(.wb-composer__live-voice):not(.wb-composer__tool--listening) {
-  width: var(--wb-composer-btn-size, 36px);
-  height: var(--wb-composer-btn-size, 36px);
+  width: var(--wb-composer-btn-size, 28px);
+  height: var(--wb-composer-btn-size, 28px);
   border: 0;
   border-radius: var(--wb-pill-radius, 9999px);
   background: transparent;
@@ -371,7 +378,7 @@ button[aria-haspopup="listbox"]:focus-visible {
 
 .msg--user .msg__user-card {
   border: none;
-  border-radius: var(--wb-radius-lg, 8px);
+  border-radius: var(--wb-card-radius, 12px);
   box-shadow: none;
 }
 
@@ -424,6 +431,7 @@ button[aria-haspopup="listbox"]:focus-visible {
 /* Official VS Code JSON Theme -> Workbench CSS Variable Bridge */
 :root,
 .monaco-workbench {
+  --vscode-font-family: var(--wb-font-sans);
   --vscode-spacing-size40: 4px;
   --vscode-spacing-size200: 16px;
   --vscode-sash-hoverBorder: transparent;
@@ -438,6 +446,12 @@ button[aria-haspopup="listbox"]:focus-visible {
   --wb-skeleton-card-bg: color-mix(in srgb, var(--wb-text-strong) 3.5%, var(--wb-bg-primary));
   --wb-skeleton-duration: 1.5s;
   --wb-skeleton-radius: var(--wb-radius-lg, 8px);
+  --wb-watermark-fg: color-mix(in srgb, var(--wb-text-weak) 52%, transparent);
+  --wb-watermark-title-fg: var(--wb-text-medium);
+  --wb-watermark-label-fg: var(--wb-text-weak);
+  --wb-watermark-keycap-bg: var(--wb-bg-tertiary);
+  --wb-watermark-keycap-fg: var(--wb-text-medium);
+  --wb-watermark-glyph-opacity: 0.22;
   --wb-bg-tertiary: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-sideBar-background));
   --wb-bg-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
   --wb-sidebar-bg: var(--vscode-sideBar-background);
@@ -609,6 +623,12 @@ body.dark,
   --wb-skeleton-base: color-mix(in srgb, var(--wb-palette-white-100) 10%, var(--wb-bg-primary));
   --wb-skeleton-highlight: color-mix(in srgb, var(--wb-palette-white-100) 18%, var(--wb-bg-primary));
   --wb-skeleton-card-bg: color-mix(in srgb, var(--wb-palette-white-100) 4%, var(--wb-bg-primary));
+  --wb-watermark-fg: color-mix(in srgb, var(--wb-text-weak) 56%, transparent);
+  --wb-watermark-title-fg: var(--wb-text-medium);
+  --wb-watermark-label-fg: var(--wb-text-weak);
+  --wb-watermark-keycap-bg: var(--wb-bg-tertiary);
+  --wb-watermark-keycap-fg: var(--wb-text-medium);
+  --wb-watermark-glyph-opacity: 0.24;
   --wb-toggle-track-off: color-mix(in srgb, var(--wb-palette-white-100) 22%, transparent);
   --wb-toggle-track-off-hover: color-mix(in srgb, var(--wb-palette-white-100) 30%, transparent);
   --wb-toggle-track-on: var(--wb-palette-brand-8);

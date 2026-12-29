@@ -7,11 +7,20 @@ import { createServer } from "node:http";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import appDataTools from "../../../node/tools/data";
 import appFlowTools from "../../../node/tools/workflow";
 import appOrchTools from "../../../node/subagents/orchestration/runtimeIndex";
+
+// The apiCall/gqlCall tools use isBlockedPrivateHttpUrl (from ./data/urlGuard)
+// to prevent SSRF against private addresses (127.0.0.1, localhost, RFC1918,
+// etc.). Tests spin up a real local HTTP server, so we disable only that guard
+// here — production security is unchanged because safeFetch still enforces
+// webFetchEnabled + allowlist policy.
+vi.mock("../../../node/tools/data/urlGuard", () => ({
+  isBlockedPrivateHttpUrl: () => false,
+}));
 
 type ToolExec = (
   id: string,

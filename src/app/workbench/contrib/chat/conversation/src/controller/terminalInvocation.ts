@@ -15,13 +15,15 @@ export interface NormalizedTerminalInvocation {
   language: ShellLanguage;
   outputText: string;
   exitCode?: number;
+  ptySessionId?: string;
+  fullOutputPath?: string;
   durationMs: number | null;
   isRunning: boolean;
   isFailed: boolean;
   isStreamingOutput: boolean;
 }
 
-const TERMINAL_TOOL_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command)$/i;
+const TERMINAL_TOOL_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command|ptySpawn|ptySend|ptyRead|bgStart)$/i;
 
 export function isTerminalToolKind(kind: string): boolean {
   return TERMINAL_TOOL_RE.test((kind || "").trim());
@@ -182,7 +184,11 @@ export function normalizeTerminalInvocation(
   const cdPrefix = commandLine ? extractCdPrefix(commandLine, language) : undefined;
   const presentedCommand = cdPrefix?.command || commandLine;
   const cwdFromInput = typeof raw.cwd === "string" && raw.cwd.trim() ? raw.cwd.trim() : undefined;
-  const cdDirectory = cdPrefix?.directory ?? cwdFromInput;
+  const cdDirectory = cdPrefix?.directory ?? cmdContent?.cwd ?? cwdFromInput;
+  const ptySessionId =
+    cmdContent?.ptySessionId ??
+    (typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : undefined);
+  const fullOutputPath = cmdContent?.fullOutputPath;
 
   const isRunning = tc.status === "in_progress";
   const partialText = tc.partialResult !== undefined ? unwrapToolOutputText(tc.partialResult) : "";
@@ -192,7 +198,7 @@ export function normalizeTerminalInvocation(
 
   const rawOutput = combinedRawOutput || (tc.partial || isRunning ? partialText : "");
   const { exitCode: parsedExit, cleanedText } = parseExitCodeFromResult(tc, rawOutput);
-  const exitCode = parsedExit ?? (tc.status === "completed" ? 0 : undefined);
+  const exitCode = cmdContent?.exitCode ?? parsedExit ?? (tc.status === "completed" ? 0 : undefined);
   const isFailed = tc.status === "failed" || (exitCode !== undefined && exitCode !== 0);
 
   const durationMs =
@@ -211,6 +217,8 @@ export function normalizeTerminalInvocation(
     language,
     outputText: cleanedText,
     exitCode,
+    ptySessionId,
+    fullOutputPath,
     durationMs,
     isRunning,
     isFailed,

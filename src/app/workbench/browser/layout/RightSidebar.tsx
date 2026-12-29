@@ -14,7 +14,7 @@ import {
   ListTodo,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Resizable } from "@app/primitives";
+import { Resizable, WorkbenchWatermark } from "@app/primitives";
 import { BrowserPreview, FileTreeView } from "@app/workbench";
 import type { WorkspaceInfo } from "@app/contract/ninsorAgentClient";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
@@ -241,9 +241,11 @@ export function RightSidebar({
                       onFileSelect={(filePath) => void openFile(filePath, cwd)}
                     />
                   ) : (
-                    <div className="app__right-sidebar-empty">
-                      Select a project folder below to browse workspace files.
-                    </div>
+                    <WorkbenchWatermark
+                      surface="sidebar"
+                      compact
+                      subtitle="Select a project folder below to browse workspace files."
+                    />
                   )
                 )}
                 {activeTool === "symbols" && (

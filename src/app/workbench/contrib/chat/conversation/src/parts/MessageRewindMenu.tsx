@@ -64,7 +64,7 @@ export function MessageRewindMenu({
         title="Resend from this message"
         aria-label="Resend from this message"
       >
-        <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+        <Undo2 size={13} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {allowFork && onFork && (
         <button
@@ -76,7 +76,7 @@ export function MessageRewindMenu({
           title="Create a branch from this message"
           aria-label="Create a branch from this message"
         >
-          <GitFork size={14} strokeWidth={1.75} aria-hidden="true" />
+          <GitFork size={13} strokeWidth={1.75} aria-hidden="true" />
         </button>
       )}
     </div>

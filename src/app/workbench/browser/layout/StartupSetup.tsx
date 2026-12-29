@@ -3,332 +3,361 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Bot, Cpu, Layers, Palette } from "lucide-react";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-  Button,
-} from "@app/primitives";
+  agentRuntimeConfigGet,
+  agentRuntimeConfigUpdate,
+  agentsDefaultsGet,
+  agentsDefaultsSave,
+  flattenModels,
+  onDefaultsChanged,
+  permissionModeGet,
+  permissionModeSet,
+  providersList,
+  useAgentRuntimeConfig,
+  type AgentRunMode,
+  type PermissionMode,
+} from "@app/contract/ninsorAgentClient";
 import { LanguagePicker } from "@app/locale/client";
-import { ThemePicker } from "@app/theme/client";
 import { localize } from "@app/nls";
-import type { AppShellRuntime } from "../app/types";
+import { Button, Select, Skeleton, Switch } from "@app/primitives";
+import type { AgentDefaults } from "@app/sharedTypes";
+import { useLiveStatusStore } from "@app/state/liveStatusStore";
+import { setToast } from "@app/state/toastStore";
+import { ThemePicker } from "@app/theme/client";
+import type { AppShellRuntime, SettingsSection } from "../app/types";
+import { applySplitPanePreset, detectSplitPanePreset, type SplitPaneLayoutPreset } from "./onboardingState";
+import { useSplitPaneStore } from "./splitPaneController";
 import { StartupBrandHeader } from "./StartupBrandHeader";
 import styles from "./startupOnboarding.module.css";
-import type { StartupOnboardingStage } from "./StartupOnboarding";
 
 export interface StartupSetupProps {
   runtime: Pick<AppShellRuntime, "init" | "initError">;
-  transcript: string;
-  importing: boolean;
-  onStageChange(stage: StartupOnboardingStage): void;
-  onTranscriptChange(transcript: string): void;
-  onOpenAgentSettings(): void;
-  onImportConversation(): void;
+  onOpenSettingsSection(section: SettingsSection): void;
   onComplete(): void;
 }
 
+const DEFAULT_AGENT_DEFAULTS: AgentDefaults = {
+  defaultModel: "",
+  defaultThinkingLevel: "medium",
+  autoModeEnabled: false,
+  autoModeStrategy: "balanced",
+  defaultPermission: "agent",
+};
+
+const MODE_OPTIONS = [
+  { value: "agent", label: "Agent" },
+  { value: "plan", label: "Plan" },
+  { value: "debug", label: "Debug" },
+  { value: "ask", label: "Ask" },
+] as const;
+
+const SAFETY_OPTIONS = [
+  { value: "auto_review", label: "Auto Review" },
+  { value: "ask", label: "Always Ask" },
+  { value: "full_access", label: "Full Access" },
+] as const;
+
+const LAYOUT_OPTIONS = [
+  { value: "single", label: "1 Agent Pane" },
+  { value: "dual", label: "2 Split Panes" },
+  { value: "quad", label: "2×2 Grid" },
+] as const;
+
 export function StartupSetup({
   runtime,
-  transcript,
-  importing,
-  onStageChange,
-  onTranscriptChange,
-  onOpenAgentSettings,
-  onImportConversation,
+  onOpenSettingsSection,
   onComplete,
 }: StartupSetupProps) {
-  const sdkStatus = runtime.initError
-    ? localize("startup.onboarding.sdkUnavailable", "Unavailable")
-    : runtime.init
-      ? localize("startup.onboarding.sdkReady", "Ready")
-      : localize("startup.onboarding.sdkStarting", "Starting");
+  const config = useAgentRuntimeConfig();
+  const splitRoot = useSplitPaneStore((s) => s.root);
+  const splitPreset = detectSplitPanePreset(splitRoot);
+  const livePermission = useLiveStatusStore((s) => s.permissionMode);
+
+  const [hydrating, setHydrating] = useState(true);
+  const [defaults, setDefaults] = useState<AgentDefaults>(DEFAULT_AGENT_DEFAULTS);
+  const [modelCount, setModelCount] = useState(0);
+  const [mode, setMode] = useState<PermissionMode>(() =>
+    livePermission === "plan" || livePermission === "debug" || livePermission === "ask"
+      ? livePermission
+      : "agent",
+  );
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      agentRuntimeConfigGet().catch(() => undefined),
+      agentsDefaultsGet().catch(() => null),
+      providersList().then(flattenModels).catch(() => []),
+      permissionModeGet().catch(() => "agent" as PermissionMode),
+    ]).then(([, nextDefaults, enabledModels, nextMode]) => {
+      if (!active) return;
+      if (nextDefaults) setDefaults((prev) => ({ ...prev, ...nextDefaults }));
+      setModelCount(Array.isArray(enabledModels) ? enabledModels.length : 0);
+      if (nextMode) {
+        setMode(nextMode);
+        useLiveStatusStore.getState().setPermissionMode(nextMode);
+      }
+      setHydrating(false);
+    });
+
+    let unlisten: (() => void) | undefined;
+    void onDefaultsChanged((next) => {
+      if (active) setDefaults((prev) => ({ ...prev, ...next }));
+    })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
+
+  const updateRuntime = (patch: Parameters<typeof agentRuntimeConfigUpdate>[0]) => {
+    void agentRuntimeConfigUpdate(patch).catch((err) => {
+      setToast(err instanceof Error ? err.message : "Failed to save configuration");
+    });
+  };
+
+  const updateDefaults = (patch: Partial<AgentDefaults>) => {
+    const next = { ...defaults, ...patch };
+    setDefaults(next);
+    void agentsDefaultsSave(next).catch((err) => {
+      setToast(err instanceof Error ? err.message : "Failed to save defaults");
+    });
+  };
+
+  const handleModeChange = (nextMode: PermissionMode) => {
+    const prevMode = mode;
+    setMode(nextMode);
+    useLiveStatusStore.getState().setPermissionMode(nextMode);
+    void permissionModeSet(nextMode).catch((err) => {
+      setMode(prevMode);
+      useLiveStatusStore.getState().setPermissionMode(prevMode);
+      setToast(err instanceof Error ? err.message : "Failed to update mode");
+    });
+  };
+
   const sdkStatusKind = runtime.initError ? "error" : runtime.init ? "ready" : "starting";
-  const [conversationOpen, setConversationOpen] = useState(() => Boolean(transcript.trim()));
+  const sdkStatusText = runtime.initError
+    ? localize("startup.onboarding.sdkUnavailable", "SDK Unavailable")
+    : runtime.init
+      ? localize("startup.onboarding.sdkReady", "Agent SDK Ready")
+      : localize("startup.onboarding.sdkStarting", "Agent SDK Starting");
 
   return (
     <main className={`startup-welcome ${styles.setup}`} data-testid="startup-onboarding-setup">
       <div className={`startup-welcome__inner ${styles.setupInner}`}>
         <div className={`wb-spring-in ${styles.setupStageBody}`}>
-        <div className={`startup-welcome__grid ${styles.setupGrid}`}>
-          <section className={`settings-section startup-welcome__col ${styles.policySection}`} data-testid="startup-setup-policies">
-            <StartupBrandHeader />
-            <h2 className="settings-section__title">
-              {localize("startup.onboarding.policyHeading", "Workspace & Security Policy")}
-            </h2>
-            <div className={styles.policyBody}>
-              <div className={styles.policyBlock}>
-                <h3 className="settings-group-heading">
-                  {localize("startup.onboarding.policyPrivacyHeading", "Local Data & Boundaries")}
-                </h3>
-                <p className={styles.policyParagraph}>
-                  <strong>{localize("startup.onboarding.policyLocalTitle", "Local-First Storage")}:</strong>{" "}
-                  {localize(
-                    "startup.onboarding.policyLocalDescription",
-                    "Workspaces, indexes, and session history stay in your local app directory unless you invoke a configured remote model.",
-                  )}
-                </p>
-                <p className={styles.policyParagraph}>
-                  <strong>{localize("startup.onboarding.policySandboxTitle", "Workspace & Sandbox Isolation")}:</strong>{" "}
-                  {localize(
-                    "startup.onboarding.policySandboxDescription",
-                    "Agent tools enforce root-path confinement, sensitive-file shielding (.env, keys), and OS-level process/network controls where supported.",
-                  )}
-                </p>
-              </div>
+          <StartupBrandHeader centered />
 
-              <div className={styles.policyBlock}>
-                <h3 className="settings-group-heading">
-                  {localize("startup.onboarding.policyGovernanceHeading", "Permissions & Governance")}
-                </h3>
-                <p className={styles.policyParagraph}>
-                  <strong>{localize("startup.onboarding.policyPermissionTitle", "Permission Modes & Rules")}:</strong>{" "}
-                  {localize(
-                    "startup.onboarding.policyPermissionDescription",
-                    "File edits, shell execution, model allowlists, and feature policies remain governed by Settings → Policy.",
-                  )}
-                </p>
-                <p className={styles.policyParagraph}>
-                  <strong>{localize("startup.onboarding.policyLicenseTitle", "Open License & Memory Guarantee")}:</strong>{" "}
-                  {localize(
-                    "startup.onboarding.policyLicenseDescription",
-                    "MIT-licensed runtime. Optional imported transcripts remain strictly in memory until you pick a workspace folder.",
-                  )}
-                </p>
+          {hydrating ? (
+            <>
+              <div className={styles.cardsGrid} role="status" aria-label="Loading setup controls" aria-busy="true">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <div key={index} className={`settings-group ${styles.cardSkeleton}`} aria-hidden="true">
+                    <Skeleton width="56%" height={16} borderRadius={6} />
+                    <Skeleton width="92%" height={12} borderRadius={4} />
+                    <Skeleton width="100%" height={34} borderRadius={6} />
+                    <Skeleton width="100%" height={34} borderRadius={6} />
+                  </div>
+                ))}
               </div>
-            </div>
-          </section>
-
-          <div className={`startup-welcome__col ${styles.setupControlsCol}`} data-testid="startup-setup-controls">
-          <section className="settings-section startup-welcome__col">
-            <h2 className="settings-section__title">
-              {localize("startup.onboarding.preferencesHeading", "Preferences")}
-            </h2>
-            <div className="settings-group">
-              <div className="settings-group__row">
-                <div className="settings-group__info">
-                  <div className="settings-group__title">
-                    {localize("startup.onboarding.language", "Language")}
-                  </div>
-                  <div className="settings-group__desc">
-                    {localize(
-                      "startup.onboarding.languageDescription",
-                      "Choose the language used by the interface.",
-                    )}
-                  </div>
-                </div>
-                <div className="settings-group__control">
-                  <LanguagePicker />
-                </div>
+              <div className={styles.ctaSkeletonWrap} aria-hidden="true">
+                <Skeleton width="100%" height={36} borderRadius={6} />
               </div>
-              <div className="settings-group__row">
-                <div className="settings-group__info">
-                  <div className="settings-group__title">
-                    {localize("startup.onboarding.appearance", "Appearance")}
-                  </div>
-                  <div className="settings-group__desc">
-                    {localize(
-                      "startup.onboarding.appearanceDescription",
-                      "Choose dark, light, or system appearance.",
-                    )}
-                  </div>
-                </div>
-                <div className="settings-group__control">
-                  <ThemePicker
-                    compact={false}
-                    label={localize("startup.onboarding.appearance", "Appearance")}
-                  />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="settings-section startup-welcome__col">
-            <h3 className="settings-group-heading">
-              {localize("startup.onboarding.agentSettingsHeading", "Agent settings")}
-            </h3>
-            <div className="settings-group">
-              <div className="settings-group__row">
-                <div className="settings-group__info">
-                  <div className="settings-group__title">
-                    {localize("startup.onboarding.agentSettings", "Agent configuration")}
-                  </div>
-                  <div className="settings-group__desc">
-                    {localize(
-                      "startup.onboarding.agentSettingsDescription",
-                      "Use the existing agent settings to configure behavior and tools.",
-                    )}
-                  </div>
-                </div>
-                <div className="settings-group__control">
-                  <Button size="sm" variant="secondary" onClick={onOpenAgentSettings}>
-                    {localize("startup.onboarding.openAgentSettings", "Open Agent Settings")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <h3 className="settings-group-heading">
-              {localize("startup.onboarding.sdkHeading", "Official Agent SDK")}
-            </h3>
-            <div className="settings-group">
-              <div className="settings-group__row">
-                <div className="settings-group__info">
-                  <div className="settings-group__title">
-                    {localize("startup.onboarding.sdkStatus", "Runtime status")}
-                  </div>
-                  <div className="settings-group__desc">
-                    {runtime.initError
-                      ? localize(
-                          "startup.onboarding.sdkErrorDescription",
-                          "The agent runtime did not initialize. Review Agent Settings or restart the app.",
-                        )
-                      : localize(
-                          "startup.onboarding.sdkDescription",
-                          "The SDK is required by the app and is managed by its runtime lifecycle.",
-                        )}
-                  </div>
-                </div>
-                <div className="settings-group__control">
-                  <span
-                    className={styles.status}
-                    data-status={sdkStatusKind}
-                    data-testid="startup-sdk-status"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <span className={styles.statusDot} aria-hidden="true" />
-                    {sdkStatus}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className={`settings-section ${styles.conversationSection}`}>
-          <h3 className="settings-group-heading">
-            {localize(
-              "startup.onboarding.conversationImportHeading",
-              "Continue from a conversation",
-            )}
-          </h3>
-          <div className="settings-group">
-            <Accordion
-              type="single"
-              collapsible
-              value={conversationOpen ? "transcript" : ""}
-              onValueChange={(value) => setConversationOpen(value === "transcript")}
-            >
-              <AccordionItem value="transcript">
-                <div className={`settings-group__row ${styles.importToggleRow}`}>
-                  <div className="settings-group__info">
-                    <div className="settings-group__title">
-                      {localize("startup.onboarding.conversationPasteTitle", "Paste conversation text")}
-                    </div>
-                    <div className={`settings-group__desc ${styles.transcriptDescription}`}>
-                      {localize(
-                        "startup.onboarding.conversationOptionalDescription",
-                        "Optional. Paste a transcript to start a new session with earlier context.",
-                      )}
-                    </div>
-                  </div>
-                  <div className="settings-group__control">
-                    <AccordionTrigger asChild>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        trailingIcon={
-                          <ChevronDown
-                            size={14}
-                            className={conversationOpen ? styles.chevronOpen : undefined}
-                            aria-hidden="true"
-                          />
-                        }
-                      >
-                        {conversationOpen
-                          ? localize("startup.onboarding.hideConversationImport", "Hide")
-                          : transcript.trim()
-                            ? localize("startup.onboarding.editConversation", "Edit transcript")
-                            : localize("startup.onboarding.addConversation", "Add transcript")}
-                      </Button>
-                    </AccordionTrigger>
-                  </div>
-                </div>
-                <AccordionContent id="startup-conversation-import" className={styles.conversationContent}>
-                  <div className={`settings-group__row ${styles.transcriptRow}`}>
+            </>
+          ) : (
+            <>
+              <div className={styles.cardsGrid} data-testid="startup-setup-cards">
+                <section className={`settings-group ${styles.setupCard}`} data-testid="startup-card-appearance">
+                  <div className={`settings-group__row ${styles.setupCardHeadRow}`}>
                     <div className="settings-group__info">
-                      <label className="settings-group__title" htmlFor="startup-conversation-input">
-                        {localize("startup.onboarding.conversationInputLabel", "Conversation text")}
-                      </label>
-                      <div
-                        id="startup-conversation-description"
-                        className={`settings-group__desc ${styles.transcriptDescription}`}
-                      >
-                        {localize(
-                          "startup.onboarding.conversationImportBehavior",
-                          "Import starts a new session with the transcript as one context message. Original turns are not reconstructed, and the pasted text is held in memory until you start.",
-                        )}
-                      </div>
+                      <h2 className={`settings-group__title ${styles.setupCardTitle}`}>
+                        <Palette size={15} strokeWidth={1.75} className={styles.setupCardIcon} aria-hidden="true" />
+                        <span>{localize("startup.card.appearance.title", "Appearance")}</span>
+                      </h2>
+                      <p className={`settings-group__desc ${styles.setupCardDesc}`}>
+                        {localize("startup.card.appearance.desc", "Choose theme appearance and interface language.")}
+                      </p>
                     </div>
-                    <div className={`settings-group__control ${styles.transcriptControl}`}>
-                      <textarea
-                        id="startup-conversation-input"
-                        className={`settings-input ${styles.transcriptInput}`}
-                        aria-describedby="startup-conversation-description"
-                        value={transcript}
-                        onChange={(event) => onTranscriptChange(event.currentTarget.value)}
-                        placeholder={localize(
-                          "startup.onboarding.conversationPlaceholder",
-                          "Paste a conversation transcript here",
-                        )}
-                        spellCheck={false}
+                  </div>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">{localize("startup.card.appearance.theme", "Theme")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <ThemePicker compact label={localize("startup.onboarding.appearance", "Appearance")} />
+                    </div>
+                  </div>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">{localize("startup.card.appearance.language", "Language")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <LanguagePicker />
+                    </div>
+                  </div>
+                </section>
+
+                <section className={`settings-group ${styles.setupCard}`} data-testid="startup-card-brain">
+                  <div className={`settings-group__row ${styles.setupCardHeadRow}`}>
+                    <div className="settings-group__info">
+                      <h2 className={`settings-group__title ${styles.setupCardTitle}`}>
+                        <Bot size={15} strokeWidth={1.75} className={styles.setupCardIcon} aria-hidden="true" />
+                        <span>{localize("startup.card.brain.title", "Autonomous Brain")}</span>
+                      </h2>
+                      <p className={`settings-group__desc ${styles.setupCardDesc}`}>
+                        {localize("startup.card.brain.desc", "Set default conversation mode and tool safety policy.")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">{localize("startup.card.brain.mode", "Mode")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <Select
+                        aria-label="Default Conversation Mode"
+                        data-testid="setup-mode-select"
+                        className="settings-select"
+                        value={mode}
+                        onValueChange={(val) => handleModeChange(val as PermissionMode)}
+                        options={[...MODE_OPTIONS]}
                       />
                     </div>
                   </div>
-                  <div className={`settings-group__row ${styles.importActionRow}`}>
+                  <div className="settings-group__row">
                     <div className="settings-group__info">
-                      <div className="settings-group__title">
-                        {localize("startup.onboarding.importActionTitle", "Start from this context")}
-                      </div>
-                      <div className={`settings-group__desc ${styles.importActionDescription}`}>
-                        {localize(
-                          "startup.onboarding.importActionDescription",
-                          "Choose a project folder to create a real Ninsor session from the reviewed transcript.",
-                        )}
-                      </div>
+                      <span className="settings-group__title">{localize("startup.card.brain.safety", "Safety")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <Select
+                        aria-label="Agent Safety Policy"
+                        data-testid="setup-safety-select"
+                        className="settings-select"
+                        value={config.runMode}
+                        onValueChange={(val) => updateRuntime({ runMode: val as AgentRunMode })}
+                        options={[...SAFETY_OPTIONS]}
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                <section className={`settings-group ${styles.setupCard}`} data-testid="startup-card-models">
+                  <div className={`settings-group__row ${styles.setupCardHeadRow}`}>
+                    <div className="settings-group__info">
+                      <h2 className={`settings-group__title ${styles.setupCardTitle}`}>
+                        <Cpu size={15} strokeWidth={1.75} className={styles.setupCardIcon} aria-hidden="true" />
+                        <span>{localize("startup.card.models.title", "Models & SDK")}</span>
+                      </h2>
+                      <p className={`settings-group__desc ${styles.setupCardDesc}`}>
+                        {localize("startup.card.models.desc", "Manage model keys, SDK status, and Smart Auto routing.")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">
+                        {modelCount > 0
+                          ? localize("startup.onboarding.modelsConfigured", "{0} Active Models", modelCount)
+                          : localize("startup.card.models.keysTitle", "Model Keys")}
+                      </span>
+                      <span
+                        className={`settings-group__desc ${styles.sdkStatusDesc}`}
+                        data-status={sdkStatusKind}
+                        data-testid="startup-sdk-status"
+                      >
+                        <span className={styles.statusDot} aria-hidden="true" />
+                        <span>{sdkStatusText}</span>
+                      </span>
                     </div>
                     <div className="settings-group__control">
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={!transcript.trim() || importing}
-                        onClick={onImportConversation}
+                        trailingIcon={<ArrowUpRight size={12} />}
+                        onClick={() => onOpenSettingsSection("model")}
+                        data-testid="setup-open-models"
                       >
-                        {importing
-                          ? localize("startup.onboarding.importing", "Opening project...")
-                          : localize("startup.onboarding.importAction", "Choose Project and Start")}
+                        {localize("startup.card.models.configure", "Configure")}
                       </Button>
                     </div>
                   </div>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
-        </section>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">{localize("startup.card.models.smartAuto", "Smart Auto")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <Switch
+                        aria-label="Smart Auto Model Routing"
+                        data-testid="setup-auto-routing-switch"
+                        checked={Boolean(defaults.autoModeEnabled)}
+                        onCheckedChange={(checked) => updateDefaults({ autoModeEnabled: checked })}
+                      />
+                    </div>
+                  </div>
+                </section>
 
-          <div className={`startup-welcome__actions ${styles.footerActions}`}>
-            <Button variant="secondary" onClick={() => onStageChange("welcome")}>
-              {localize("startup.onboarding.back", "Back")}
-            </Button>
-            <Button variant="primary" onClick={onComplete}>
-              {localize("startup.onboarding.finish", "Continue to Home")}
-            </Button>
-          </div>
-        </div>
-        </div>
+                <section className={`settings-group ${styles.setupCard}`} data-testid="startup-card-workspace">
+                  <div className={`settings-group__row ${styles.setupCardHeadRow}`}>
+                    <div className="settings-group__info">
+                      <h2 className={`settings-group__title ${styles.setupCardTitle}`}>
+                        <Layers size={15} strokeWidth={1.75} className={styles.setupCardIcon} aria-hidden="true" />
+                        <span>{localize("startup.card.workspace.title", "Workspace")}</span>
+                      </h2>
+                      <p className={`settings-group__desc ${styles.setupCardDesc}`}>
+                        {localize("startup.card.workspace.desc", "Configure split agent panes and Tab inline completions.")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">{localize("startup.card.workspace.panes", "Split Panes")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <Select
+                        aria-label="Multi-Agent Pane Layout"
+                        data-testid="setup-layout-select"
+                        className="settings-select"
+                        value={splitPreset}
+                        onValueChange={(val) => applySplitPanePreset(val as SplitPaneLayoutPreset)}
+                        options={[...LAYOUT_OPTIONS]}
+                      />
+                    </div>
+                  </div>
+                  <div className="settings-group__row">
+                    <div className="settings-group__info">
+                      <span className="settings-group__title">{localize("startup.card.workspace.tabComplete", "Tab Complete")}</span>
+                    </div>
+                    <div className="settings-group__control">
+                      <Switch
+                        aria-label="Monaco Tab Inline Completions"
+                        data-testid="setup-tab-switch"
+                        checked={config.tabEnabled}
+                        onCheckedChange={(checked) => updateRuntime({ tabEnabled: checked })}
+                      />
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              <Button
+                size="md"
+                variant="primary"
+                className={styles.continueButton}
+                onClick={onComplete}
+                data-testid="startup-setup-continue"
+              >
+                {localize("startup.onboarding.continue", "Continue")}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </main>

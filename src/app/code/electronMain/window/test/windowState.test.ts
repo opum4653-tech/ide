@@ -143,7 +143,16 @@ describe("official window architecture & state persistence", () => {
     expect(content).not.toContain("installDragRegion");
     expect(content).not.toContain("attachFramelessWindow");
     expect(html).not.toContain("splash-loader");
+    expect(html).not.toContain("app-splash-bar");
+    expect(html).not.toContain("app-splash-track");
+    expect(html).toContain("data-splash-greeting");
+    expect(html).toContain("data-splash-brand");
+    expect(html).toContain("animate__animated");
+    expect(html).not.toMatch(/<script\b(?![^>]*\bsrc=)[^>]*>/i);
     expect(css).not.toContain("#splash-loader");
+    expect(css).not.toContain("#app-splash-bar");
+    expect(css).toContain('@import "animate.css";');
+    expect(css).not.toContain("@keyframes");
   });
 
   it("shares a single ZoomController per WebContents so appMenu reuses mainWindow zoom state", () => {

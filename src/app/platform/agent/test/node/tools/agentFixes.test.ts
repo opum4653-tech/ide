@@ -69,7 +69,7 @@ describe("Agent audit fixes", () => {
 
   it("keeps core static toolset focused with batch reading, repo map, taskManage, artifacts, and hybrid search while routing extra packs via toolSearch", () => {
     const agentTools = coreToolsForMode("agent");
-    expect(agentTools.length).toBeLessThanOrEqual(24);
+    expect(agentTools.length).toBeLessThanOrEqual(25);
     expect(agentTools).toContain("readBatch");
     expect(agentTools).toContain("codebaseSearch");
     expect(agentTools).toContain("workspace_repomap");

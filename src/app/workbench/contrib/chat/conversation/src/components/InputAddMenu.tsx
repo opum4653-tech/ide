@@ -76,7 +76,7 @@ export function InputAddMenu({
             aria-label="Add"
             title="Add files, mode, experts, skills, or connectors"
           >
-            <Plus size={24} strokeWidth={1.75} aria-hidden="true" />
+            <Plus size={15} strokeWidth={1.85} aria-hidden="true" />
           </button>
         </MenuTrigger>
 

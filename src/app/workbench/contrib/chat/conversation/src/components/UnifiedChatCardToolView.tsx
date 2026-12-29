@@ -42,10 +42,14 @@ function parseBrowserSubagentPayload(tc: ToolCallView, texts: ReadonlyArray<{ te
   return null;
 }
 
+function stripInternalToolTags(text: string): string {
+  return text.replace(/\n?<toolRecoveryHint\b[^>]*>[\s\S]*?<\/toolRecoveryHint>\s*/gi, "").trim();
+}
+
 export function extractErrorMessage(tc: ToolCallView): string {
   const texts = tc.content.filter((c) => c.type === "text") as Array<{ type: "text"; text: string }>;
   for (const t of texts) {
-    const txt = t.text.trim();
+    const txt = stripInternalToolTags(t.text);
     if (!txt) continue;
     const m = txt.match(/^(?:Error|apply_patch failed|apply_command failed|apply_patch: |TypeError|RangeError|SyntaxError)[:\uff1a]\s*(.+)$/m);
     if (m) return m[1].trim().split("\n")[0];
@@ -53,7 +57,7 @@ export function extractErrorMessage(tc: ToolCallView): string {
     if (ec) return `Process exited with code ${ec[1]}`;
   }
   for (const t of texts) {
-    const first = t.text.trim().split("\n").find((line) => line.trim());
+    const first = stripInternalToolTags(t.text).split("\n").find((line) => line.trim());
     if (first) return first.slice(0, 240);
   }
   return "Tool call failed (no detailed error information)";
@@ -260,13 +264,19 @@ export function ToolCallDetailBody({
   const terminalInfo = isTerminal ? normalizeTerminalInvocation(tc) : null;
   const texts = tc.content
     .filter((c) => c.type === "text")
+    .map((c) => ({ type: "text" as const, text: stripInternalToolTags((c as { text: string }).text) }))
     .filter((c) => {
-      const trimmed = (c as { text: string }).text.trim();
+      const trimmed = c.text.trim();
       return trimmed.length > 0 && trimmed !== "{}";
-    }) as Array<{
-    type: "text";
-    text: string;
-  }>;
+    });
+  const failedErrorSummary = tc.status === "failed" ? extractErrorMessage(tc).trim() : "";
+  const visibleTexts =
+    failedErrorSummary
+      ? texts.filter((t) => {
+          const clean = t.text.trim();
+          return clean !== failedErrorSummary && !failedErrorSummary.startsWith(clean);
+        })
+      : texts;
   const browserResult = useMemo(() => parseBrowserSubagentPayload(tc, texts), [tc, texts]);
   const rawInputObj =
     tc.rawInput && typeof tc.rawInput === "object" && !Array.isArray(tc.rawInput)
@@ -364,7 +374,7 @@ export function ToolCallDetailBody({
           )}
         </>
       ) : (
-        !terminalInfo && texts.map((t, i) => (
+        !terminalInfo && visibleTexts.map((t, i) => (
           <pre key={i} className="chat-card__output">
             <AnsiText text={unwrapToolOutputText(t.text)} />
           </pre>
@@ -374,10 +384,17 @@ export function ToolCallDetailBody({
         <ApplyPatchBody tc={tc} onOpenPath={onOpenPath} />
       )}
       {tc.kind === "apply_command" && <ApplyCommandBody tc={tc} />}
-      {!diffs.length && !cmd && texts.length === 0 && tc.rawInput != null && tc.kind !== "apply_patch" && tc.kind !== "apply_command" && (
-        <StructuredInputPreview rawInput={tc.rawInput} />
-      )}
-      {!diffs.length && !cmd && texts.length === 0 && tc.rawInput == null && (
+      {!diffs.length &&
+        !cmd &&
+        !terminalInfo &&
+        !browserResult &&
+        texts.length === 0 &&
+        tc.rawInput != null &&
+        tc.kind !== "apply_patch" &&
+        tc.kind !== "apply_command" && (
+          <StructuredInputPreview rawInput={tc.rawInput} />
+        )}
+      {!diffs.length && !cmd && !terminalInfo && !browserResult && texts.length === 0 && tc.rawInput == null && (
         <p className="chat-card__muted">No detailed output</p>
       )}
     </div>

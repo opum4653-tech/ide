@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { memo, useMemo, useState, type ReactNode } from "react";
+import type { DiffLine } from "@app/platform/files/unifiedDiff";
 import { Spinner } from "@app/primitives";
-import { ChevronRight, FileDiff, Undo2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FileDiff, Undo2 } from "lucide-react";
 import { FileIcon } from "@/lib/files/fileIcons";
 import { aggregateFileChanges } from "@/lib/files/fileChanges";
 import { sessionUndoFile } from "@app/contract/ninsorAgentClient";
@@ -64,10 +65,28 @@ function SingleFileEditRow({
   headerActions?: ReactNode;
 }) {
   const [undoing, setUndoing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const sessionDecisions = useFileReviewStore((s) => (sessionId ? s.decisionsBySession[sessionId] : undefined));
   const reverted = isToolCallUndone(sessionDecisions, entry.path, tc.toolCallId);
 
   const verb = resolveEditVerb(entry, failed);
+
+  const previewLines = useMemo<readonly DiffLine[]>(() => {
+    if (entry.lines.length > 0) return entry.lines;
+    if (!entry.rawCodeText) return [];
+    return entry.rawCodeText
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((text, idx) => ({
+        kind: "add",
+        newLine: idx + 1,
+        text,
+      }));
+  }, [entry.lines, entry.rawCodeText]);
+  const hasPreviewCode = previewLines.length > 0;
+  const maxPreviewLines = 120;
+  const visiblePreviewLines = previewLines.slice(0, maxPreviewLines);
+  const truncatedCount = Math.max(0, previewLines.length - visiblePreviewLines.length);
 
   const handleUndo = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -142,6 +161,26 @@ function SingleFileEditRow({
           </span>
         )}
 
+        {hasPreviewCode && (
+          <button
+            type="button"
+            className="inline-diff-card__toggle-btn"
+            aria-label={expanded ? `Hide code changes for ${entry.basename}` : `Show code changes for ${entry.basename}`}
+            aria-expanded={expanded}
+            title={expanded ? "Hide code changes" : "Preview code changes"}
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded((v) => !v);
+            }}
+          >
+            {expanded ? (
+              <ChevronDown size={13} strokeWidth={1.85} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={13} strokeWidth={1.85} aria-hidden="true" />
+            )}
+          </button>
+        )}
+
         {reverted && <span className="inline-diff-card__badge inline-diff-card__badge--reverted">Reverted</span>}
 
         <div className="inline-diff-card__actions">
@@ -196,6 +235,41 @@ function SingleFileEditRow({
           )}
         </div>
       </div>
+
+      {expanded && hasPreviewCode && (
+        <div
+          className="inline-diff-card__preview"
+          data-testid="inline-diff-card-preview"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <pre className="inline-diff-card__code">
+            {visiblePreviewLines.map((line, idx) => (
+              <div key={idx} className={`diff__line diff__line--${line.kind}`}>
+                <span className="diff__line-num">
+                  {line.kind === "hunk"
+                    ? "···"
+                    : line.kind === "del"
+                      ? (line.oldLine ?? "")
+                      : (line.newLine ?? line.oldLine ?? "")}
+                </span>
+                <span className="diff__line-prefix">
+                  {line.kind === "add" ? "+" : line.kind === "del" ? "-" : " "}
+                </span>
+                <span className="diff__line-text">{line.text}</span>
+              </div>
+            ))}
+          </pre>
+          {truncatedCount > 0 && (
+            <button
+              type="button"
+              className="inline-diff-card__more-btn"
+              onClick={() => dispatchOpenFile(entry.path, entry.firstChangedLine)}
+            >
+              Open full file ({truncatedCount} more {truncatedCount === 1 ? "line" : "lines"})
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

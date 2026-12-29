@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { invoke } from "@app/platform/electronApi";
 import { useLocale } from "@app/locale/client";
-import { SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import type { GitStatusEntry, GitStatusState } from "../controller/useGitStatus";
 
 export interface GitLogEntry {
@@ -137,10 +137,10 @@ export function GitSection({
 
   if (!cwd) return null;
   if (error) {
-    return <p className="tool-side-panel__empty">{t("git.loadFailed", { error })}</p>;
+    return <WorkbenchWatermark surface="panel" compact subtitle={t("git.loadFailed", { error })} />;
   }
   if (status && !status.isRepo) {
-    return <p className="tool-side-panel__empty">{t("git.notRepo")}</p>;
+    return <WorkbenchWatermark surface="panel" compact subtitle={t("git.notRepo")} />;
   }
 
   const renderRow = (entry: GitStatusEntry, stagedSide: boolean) => (

@@ -339,6 +339,25 @@
   height: 100%;
   -webkit-app-region: no-drag;
 }
+.titlebar__menus--placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-control-gap);
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.titlebar__menus--placeholder * {
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.titlebar__menus--placeholder .titlebar__menu--compact {
+  width: 28px;
+}
 .titlebar__brand,
 .titlebar__menu {
   display: inline-flex;

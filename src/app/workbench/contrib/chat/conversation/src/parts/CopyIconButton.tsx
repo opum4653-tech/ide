@@ -29,8 +29,8 @@ export function CopyIconButton({
     return () => window.clearTimeout(t);
   }, [onCopy]);
   const Icon = copied
-    ? (copiedIcon ?? <Check size={14} strokeWidth={2} />)
-    : (idleIcon ?? <Copy size={14} strokeWidth={1.75} />);
+    ? (copiedIcon ?? <Check size={13} strokeWidth={2} />)
+    : (idleIcon ?? <Copy size={13} strokeWidth={1.75} />);
   return (
     <TooltipButton
       className="msg__action-btn"

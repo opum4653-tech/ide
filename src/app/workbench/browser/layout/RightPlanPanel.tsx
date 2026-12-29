@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CheckCircle2, Circle, Sparkles } from "lucide-react";
-import { Spinner } from "@app/primitives";
+import { Spinner, WorkbenchWatermark } from "@app/primitives";
 import { useEffect, useMemo } from "react";
 import { useSessionStore } from "@app/state/sessionStore";
 import type { RightToolMenuItem } from "./rightSidebarController";
@@ -93,23 +93,27 @@ export function RightPlanPanel({
       )}
 
       {steps.length === 0 ? (
-        <div className="app__right-sidebar-empty">
-          No active execution plan for this session yet.
-          <button
-            type="button"
-            className="right-panel-cta"
-            onClick={() => {
-              window.dispatchEvent(
-                new CustomEvent("app:insert-composer-text", {
-                  detail: { text: "Create a step-by-step execution plan before making changes: " },
-                }),
-              );
-            }}
-          >
-            <Sparkles size={13} />
-            <span>Draft a Plan in Chat</span>
-          </button>
-        </div>
+        <WorkbenchWatermark
+          surface="sidebar"
+          compact
+          subtitle="No active execution plan for this session yet."
+          action={
+            <button
+              type="button"
+              className="right-panel-cta"
+              onClick={() => {
+                window.dispatchEvent(
+                  new CustomEvent("app:insert-composer-text", {
+                    detail: { text: "Create a step-by-step execution plan before making changes: " },
+                  }),
+                );
+              }}
+            >
+              <Sparkles size={13} />
+              <span>Draft a Plan in Chat</span>
+            </button>
+          }
+        />
       ) : (
         <ul className="right-plan-list">
           {steps.map((step) => (

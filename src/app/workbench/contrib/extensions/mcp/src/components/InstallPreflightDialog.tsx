@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/primitives";
+import { ModalShell } from "@app/dialogs";
 import type { InstallPreflight, PreflightItem, PreflightLevel } from "../controller/installPreflight";
 import styles from "../styles/InstallPreflightDialog.module.css";
 
@@ -61,11 +61,12 @@ export function InstallPreflightDialog({ open, plan, onCancel, onConfirm }: Inst
   const target = `${plan.pluginName}${plan.version ? ` v${plan.version}` : ""}`;
 
   return (
-    <Modal
+    <ModalShell
       open={open}
       onClose={onCancel}
-      unstyledBody
-      className="request-modal request-modal--info request-modal--md"
+      tone="info"
+      size="md"
+      role="alertdialog"
       ariaLabel={localize("mcp.preflight.installAria", "Install {0}", target)}
     >
       <div className="monaco-dialog-box" data-testid="install-preflight" role="alertdialog" aria-modal="true">
@@ -132,6 +133,6 @@ export function InstallPreflightDialog({ open, plan, onCancel, onConfirm }: Inst
           </div>
         </div>
       </div>
-    </Modal>
+    </ModalShell>
   );
 }

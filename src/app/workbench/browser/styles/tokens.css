@@ -439,7 +439,7 @@ body[data-vscode-theme-name="IDE Light"] {
   --wb-text-low: var(--wb-color-text-tertiary);
   --wb-bg-surface: var(--wb-bg-elevated);
 
-  --wb-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --wb-font: "Inter Variable", -apple-system-body, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --wb-font-sans: var(--wb-font);
 
   --wb-radius: var(--wb-radius-md);
@@ -592,19 +592,19 @@ body.dark,
   --wb-font-display-weight: 700;
   --wb-font-h1-size: var(--wb-font-size-2xl);
   --wb-font-h1-line-height: 1.33;
-  --wb-font-h1-weight: 600;
+  --wb-font-h1-weight: var(--wb-font-weight-semibold, 590);
   --wb-font-h2-size: var(--wb-font-size-xl);
   --wb-font-h2-line-height: 1.4;
-  --wb-font-h2-weight: 600;
+  --wb-font-h2-weight: var(--wb-font-weight-semibold, 590);
   --wb-font-h3-size: var(--wb-font-size-lg);
   --wb-font-h3-line-height: 1.5;
-  --wb-font-h3-weight: 600;
+  --wb-font-h3-weight: var(--wb-font-weight-semibold, 590);
   --wb-font-body-size: var(--wb-font-size-md);
   --wb-font-body-line-height: 1.55;
   --wb-font-body-weight: 400;
   --wb-font-body-strong-size: var(--wb-font-size-md);
   --wb-font-body-strong-line-height: 1.55;
-  --wb-font-body-strong-weight: 600;
+  --wb-font-body-strong-weight: var(--wb-font-weight-semibold, 590);
   --wb-font-caption-size: var(--wb-font-size-sm);
   --wb-font-caption-line-height: 1.5;
   --wb-font-caption-weight: 400;

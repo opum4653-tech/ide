@@ -13,7 +13,7 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
-import { DropdownMenu, SkeletonShapeBlock } from "@app/primitives";
+import { DropdownMenu, SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import { invoke } from "@app/platform/electronApi";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
@@ -206,9 +206,11 @@ export function RightChangesPanel({
 
   if (!cwd) {
     return (
-      <div className="app__right-sidebar-empty">
-        Open a Git repository to stage files, switch branches, and restore checkpoints.
-      </div>
+      <WorkbenchWatermark
+        surface="sidebar"
+        compact
+        subtitle="Open a Git repository to stage files, switch branches, and restore checkpoints."
+      />
     );
   }
 

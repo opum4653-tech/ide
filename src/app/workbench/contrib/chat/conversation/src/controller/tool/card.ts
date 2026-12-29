@@ -26,6 +26,18 @@ export function extractActionSummaryText(raw: Record<string, unknown>): string {
 export function extractTargetFromRawInput(tc: ToolCallView): string {
   const raw = (tc.rawInput ?? {}) as Record<string, unknown>;
   const actionSummary = extractActionSummaryText(raw);
+  const category = classifyToolCategory(tc.kind);
+
+  if (category === "search") {
+    const queryVal = raw.pattern ?? raw.query;
+    const scopeVal = raw.path ?? raw.directory ?? raw.cwd ?? raw.root;
+    const q = typeof queryVal === "string" ? queryVal.trim() : "";
+    const s = typeof scopeVal === "string" ? scopeVal.trim() : "";
+    if (q && s) return `${q} in ${basenameShort(s)}`;
+    if (q) return q;
+    if (s) return s;
+  }
+
   const direct =
     raw.url ??
     raw.goal ??
@@ -183,7 +195,7 @@ export function formatToolCardPresentation(
     verb,
     target: presentedTarget,
     officialIconKey: descriptor.officialIconKey,
-    targetPath: descriptor.targetPath,
+    targetPath: isFailed ? undefined : descriptor.targetPath,
     ...(displayFileName ? { displayFileName } : {}),
     ...(lineRangeSuffix ? { lineRangeSuffix } : {}),
     ...(parsedRange ? { startLine: parsedRange.startLine, ...(parsedRange.endLine !== undefined ? { endLine: parsedRange.endLine } : {}) } : {}),

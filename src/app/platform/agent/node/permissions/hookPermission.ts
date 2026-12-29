@@ -97,7 +97,7 @@ async function requestHookPermission(title: string, message: string, request?: a
   if (runtimePolicy.action === "deny") {
     return "deny";
   }
-  if (scope === "full_access" && !request.forceConfirm) {
+  if ((scope === "full_access" || runtimeCfg.runMode === "full_access") && !request.forceConfirm) {
     return "allow";
   }
 

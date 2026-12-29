@@ -7,7 +7,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolve } from "node:path";
 import { collectTsDiagnostics, getAllMarkers } from "../../../../../workspace/lsp/node/markerStore";
 import { collectLanguageServerDiagnostics } from "../../../../../workspace/lsp/node/diagnosticsCollector";
-import { resolveActiveCwd, resolveToolPath } from "../../fs/workspace/paths";
+import { resolveActiveCwd } from "../../fs/workspace/paths";
+import { resolveScopedToolPath } from "../../fs/workspace/scopedPaths";
 import { registerGuardedTool } from "../../common/toolSafety";
 
 export interface LspDiagnosticLine {
@@ -51,7 +52,7 @@ export function registerLspDiagnosticsTools(ninsorAgent: ExtensionAPI, baseCwd: 
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const fileInput = typeof params.file === "string" && params.file.trim() ? params.file : undefined;
-      const targetFile = fileInput ? resolveToolPath(activeCwd, fileInput) : undefined;
+      const targetFile = fileInput ? resolveScopedToolPath(activeCwd, fileInput, { ctx, mode: "read" }) : undefined;
       const limit = Math.max(1, Math.min(300, Number(params.limit ?? 50)));
 
       const fromTs = (() => {

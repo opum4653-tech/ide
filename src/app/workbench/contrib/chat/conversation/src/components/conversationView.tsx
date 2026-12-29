@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useMemo, type ComponentType, type ReactNode, type RefObject } from "react";
-import { Tabs, TabsList, TabsTrigger } from "@app/primitives";
+import { Tabs, TabsList, TabsTrigger, WorkbenchWatermark } from "@app/primitives";
 import { useSlotEntries } from "@app/runtime/client";
 import type { TimelineNode } from "@/lib/ui/timelineUtils";
 
@@ -164,7 +164,7 @@ export function ConversationResultView({
   if (nodes.length === 0) {
     return (
       <div className="conversation-view-result conversation-view-result--empty" data-view="result" data-session={sessionId}>
-        <p className="conversation-view-hint">The assistant has not responded in this turn yet.</p>
+        <WorkbenchWatermark surface="chat" compact subtitle="The assistant has not responded in this turn yet." />
       </div>
     );
   }
@@ -195,7 +195,7 @@ export function ConversationContentView({
   if (nodes.length === 0) {
     return (
       <div className="conversation-view-content conversation-view-content--empty" data-view="content" data-session={sessionId}>
-        <p className="conversation-view-hint">No messages yet.</p>
+        <WorkbenchWatermark surface="chat" compact subtitle="No messages yet." />
       </div>
     );
   }

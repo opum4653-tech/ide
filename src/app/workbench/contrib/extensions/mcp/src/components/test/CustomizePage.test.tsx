@@ -111,13 +111,13 @@ describe("CustomizePage & MarketplacePanel", () => {
     expect(homeCss).toContain(".marketplace-panel__spinner");
   });
 
-  it("shows spinning loader while marketplace sources are loading", async () => {
+  it("shows skeleton grid while marketplace sources are loading", async () => {
     cleanup();
     const { marketplaceList } = await import("@app/contract/ninsorAgentClient");
     vi.mocked(marketplaceList).mockImplementationOnce(() => new Promise<never>(() => {}));
     render(<CustomizePage />);
     expect(screen.getByTestId("marketplace-loading-spinner")).toBeTruthy();
-    expect(screen.getByText("Loading official marketplace...")).toBeTruthy();
+    expect(screen.getAllByLabelText("Loading official marketplace").length).toBeGreaterThan(0);
     cleanup();
   });
 });

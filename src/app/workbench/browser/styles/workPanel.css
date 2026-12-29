@@ -22,8 +22,11 @@
 
 .tool-side-panel--maximized {
   position: absolute;
-  inset: 0;
-  width: 100% !important;
+  top: var(--ob-titlebar-height, 32px);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
   z-index: 40;
 }
 
@@ -825,7 +828,7 @@
 }
 .session-tasks__row--completed .session-tasks__content {
   text-decoration: line-through;
-  color: var(--wb-text-weak, #9aa0a6);
+  color: var(--wb-text-weak);
 }
 .session-tasks__status {
   display: inline-flex;
@@ -842,13 +845,13 @@
   background: var(--wb-bg-tertiary);
 }
 .session-tasks__status:hover {
-  outline: 1px solid var(--wb-border-default);
+  background: var(--wb-bg-hover);
 }
 .session-tasks__status--in_progress {
   color: var(--wb-brand);
 }
 .session-tasks__status--completed {
-  color: var(--wb-text-weak, #9aa0a6);
+  color: var(--wb-text-weak);
 }
 .session-tasks__content {
   flex: 1;

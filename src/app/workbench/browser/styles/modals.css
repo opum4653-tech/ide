@@ -789,7 +789,8 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 /* Official VS Code Quick Input Widget (Flexbox top-center, isolated from monaco-editor .quick-input-widget) */
 .wb-quick-input.request-modal,
 .wb-quick-input {
-  width: min(600px, 100%);
+  width: min(600px, calc(100vw - 32px));
+  max-width: min(600px, calc(100vw - 32px));
   background: var(--wb-bg-primary);
   color: var(--wb-text-strong);
   border: var(--wb-input-border);
@@ -799,6 +800,12 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.wb-quick-input__container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 .wb-quick-input__header {
   display: flex;
@@ -822,6 +829,36 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 .wb-quick-input__box::placeholder {
   color: var(--wb-text-weak);
 }
+.wb-quick-input__scopes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 0 2px;
+}
+.wb-quick-input__scope {
+  flex: none;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text-medium);
+  font: inherit;
+  font-size: var(--wb-font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.wb-quick-input__scope:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text-strong);
+}
+.wb-quick-input__scope--active,
+.wb-quick-input__scope--active:hover {
+  background: var(--wb-bg-active);
+  color: var(--wb-text-strong);
+}
 .wb-quick-input__message {
   padding: 2px 4px 4px;
   font-size: var(--wb-font-size-xs);
@@ -834,87 +871,102 @@ textarea.mshell-field__control { resize: vertical; min-height: 96px; font-family
 .wb-quick-input__list {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   border-top: var(--wb-divider);
   padding-top: 4px;
+  max-height: min(400px, 54vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wb-quick-input [cmdk-group-heading] {
+  padding: 6px 8px 2px;
+  font-size: var(--wb-font-size-2xs);
+  font-weight: 600;
+  color: var(--wb-text-weak);
 }
 .wb-quick-input__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   width: 100%;
   padding: 6px 8px;
   border: 0;
   border-radius: 4px;
-  background: var(--wb-bg-hover);
+  background: transparent;
   color: var(--wb-text-strong);
   font-family: inherit;
   font-size: var(--wb-font-size-sm);
   text-align: left;
   cursor: pointer;
+  box-sizing: border-box;
 }
-.wb-quick-input__row:hover:not(:disabled) {
+.wb-quick-input__row:hover:not(:disabled),
+.wb-quick-input__row[data-selected="true"]:not(:disabled),
+.wb-quick-input__row[aria-selected="true"]:not(:disabled) {
+  background: var(--wb-bg-hover);
+}
+.wb-quick-input__row:active:not(:disabled) {
   background: var(--wb-bg-active);
 }
 .wb-quick-input__row:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
+.wb-quick-input__row-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wb-quick-input__row-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--wb-text-weak);
+}
+.wb-quick-input__row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wb-quick-input__row-title {
+  font-size: var(--wb-font-size-sm);
+  color: var(--wb-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-quick-input__row-snippet {
+  font-size: var(--wb-font-size-xs);
+  line-height: 1.35;
+  color: var(--wb-text-weak);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .wb-quick-input__row-detail {
   color: var(--wb-text-weak);
   font-size: var(--wb-font-size-xs);
   margin-left: 8px;
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   flex-shrink: 0;
+}
+.wb-quick-input__empty {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: var(--wb-font-size-xs);
+  color: var(--wb-text-weak);
 }
 
 .request-modal--question,
 .request-modal--permission {
   width: min(480px, calc(100vw - 32px));
-}
-
-.conversation-search-modal__item:has(.conversation-search-modal__item-body) {
-  align-items: flex-start;
-}
-.conversation-search-modal__item-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-.conversation-search-modal__item-snippet {
-  font-size: var(--wb-font-size-sm);
-  line-height: 17px;
-  color: var(--wb-text-medium);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.conversation-search-modal__item-snippet mark,
-.conversation-search-modal__item-snippet b {
-  background: color-mix(in srgb, var(--wb-brand-primary) 22%, transparent);
-  color: inherit;
-  border-radius: 3px;
-  padding: 0 2px;
-}
-.conversation-search-modal__item-cwd {
-  font-family: ui-monospace, monospace;
-  font-size: var(--wb-font-size-xs);
-  color: var(--wb-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.conversation-search-modal__empty {
-  padding: 28px 16px;
-  text-align: center;
-  font-size: var(--wb-font-size-sm);
-  color: var(--wb-text-tertiary);
-}
-.conversation-search-modal__spinner {
-  flex: none;
-  font-size: var(--wb-font-size-xs);
-  color: var(--wb-text-tertiary);
 }
 
 .casdoor-signin .request-modal__body { padding-top: 4px; }

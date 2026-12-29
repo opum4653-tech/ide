@@ -40,9 +40,10 @@ export function OpenedEditorsModal({ open, onClose }: OpenedEditorsModalProps) {
       open={open}
       size="md"
       ariaLabel="Opened Editors"
+      className="wb-quick-input"
       onClose={onClose}
     >
-      <div className="monaco-dialog-box" data-testid="opened-editors-modal">
+      <div className="wb-quick-input__container" data-testid="opened-editors-modal">
         <div className="wb-quick-input__header">
           <input
             type="text"

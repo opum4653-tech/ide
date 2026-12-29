@@ -10,6 +10,11 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { app, type BrowserWindow } from "electron";
 import { spawn as spawnPty, type IPty } from "node-pty";
+import {
+  getManagedTerminal,
+  killManagedTerminal,
+  subscribeManagedTerminal,
+} from "../../../platform/agent/node/tools/terminal/pty/ptyStore";
 import { wrapIpcHandler } from "./wrap";
 
 export interface DetectedTerminalProfile {
@@ -29,6 +34,7 @@ interface TerminalSession {
 }
 
 const sessions = new Map<string, TerminalSession>();
+const attachedAgentUnsubs = new Map<string, () => void>();
 
 const MAX_SESSIONS = 12;
 const OUTPUT_CHUNK_CAP = 8 * 1024;
@@ -268,22 +274,64 @@ export function registerTerminalPanelIpc(options: {
     return { id, pid: pty.pid, cwd, shell: file, profileName, icon };
   });
 
+  wrapIpcHandler("terminal:attachAgentPty", (_e, args: unknown) => {
+    const input = (args ?? {}) as { id?: unknown };
+    const id = String(input.id ?? "").trim();
+    if (!id) return { found: false };
+    const entry = getManagedTerminal(id);
+    if (!entry) return { found: false };
+    if (!entry.exited && !attachedAgentUnsubs.has(id)) {
+      const unsub = subscribeManagedTerminal(
+        id,
+        (chunk) => sendOutput(options.getWindow, id, chunk),
+        (code) => {
+          attachedAgentUnsubs.delete(id);
+          sendTo(options.getWindow(), "terminal:exit", { id, code });
+        },
+      );
+      attachedAgentUnsubs.set(id, unsub);
+    }
+    return {
+      found: true,
+      id: entry.id,
+      pid: entry.pid,
+      cwd: entry.cwd,
+      shell: entry.shell,
+      title: entry.title,
+      exited: entry.exited,
+      exitCode: entry.exitCode,
+      buffer: entry.buffer,
+    };
+  });
+
   wrapIpcHandler("terminal:input", (_e, args: unknown) => {
     const input = (args ?? {}) as { id?: unknown; data?: unknown };
-    const session = sessions.get(String(input.id ?? ""));
-    if (!session) throw new Error(`terminal: unknown session ${String(input.id)}`);
+    const id = String(input.id ?? "");
     const data = String(input.data ?? "");
     if (Buffer.byteLength(data, "utf8") > MAX_INPUT_BYTES) {
       throw new Error(`terminal: input exceeds max size (${MAX_INPUT_BYTES} bytes)`);
     }
-    session.pty.write(data);
-    return { ok: true };
+    const session = sessions.get(id);
+    if (session) {
+      session.pty.write(data);
+      return { ok: true };
+    }
+    const managed = getManagedTerminal(id);
+    if (managed) {
+      managed.write(data);
+      return { ok: true };
+    }
+    throw new Error(`terminal: unknown session ${id}`);
   });
 
   wrapIpcHandler("terminal:resize", (_e, args: unknown) => {
     const input = (args ?? {}) as { id?: unknown; cols?: unknown; rows?: unknown };
-    const session = sessions.get(String(input.id ?? ""));
-    if (!session) throw new Error(`terminal: unknown session ${String(input.id)}`);
+    const id = String(input.id ?? "");
+    const session = sessions.get(id);
+    if (!session) {
+      if (getManagedTerminal(id)) return { ok: true };
+      throw new Error(`terminal: unknown session ${id}`);
+    }
     session.cols = terminalDimension(input.cols, session.cols, 500);
     session.rows = terminalDimension(input.rows, session.rows, 200);
     session.pty.resize(session.cols, session.rows);
@@ -292,13 +340,24 @@ export function registerTerminalPanelIpc(options: {
 
   wrapIpcHandler("terminal:kill", (_e, args: unknown) => {
     const input = (args ?? {}) as { id?: unknown };
-    const session = sessions.get(String(input.id ?? ""));
-    if (!session) return { ok: true };
-    sessions.delete(session.id);
-    try {
-      session.pty.kill();
-    } catch {
-      // process may already have exited
+    const id = String(input.id ?? "");
+    const unsub = attachedAgentUnsubs.get(id);
+    if (unsub) {
+      unsub();
+      attachedAgentUnsubs.delete(id);
+    }
+    const session = sessions.get(id);
+    if (session) {
+      sessions.delete(session.id);
+      try {
+        session.pty.kill();
+      } catch {
+        // process may already have exited
+      }
+      return { ok: true };
+    }
+    if (killManagedTerminal(id)) {
+      return { ok: true };
     }
     return { ok: true };
   });

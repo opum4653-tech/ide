@@ -17,7 +17,7 @@ import { recordValue, requiredString } from "./validation";
 import { bindDomainEventWindow } from "./domainEvents";
 import { createWorkspaceWatcher } from "../window/workspaceWatcher";
 
-const TERMINAL_TOOL_NAME_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command)$/i;
+const TERMINAL_TOOL_NAME_RE = /^(run_terminal_command|bash|powershell|pwsh|execute_command|shell|terminal|apply_command|ptySpawn|ptySend|ptyRead|bgStart)$/i;
 
 function isInteractionResponse(value: unknown, method: string): boolean {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -246,11 +246,45 @@ export function registerRpcAndEventBridge(getWindow: () => BrowserWindow | null)
 				const resultText = payload.result !== undefined ? extractToolResultText(payload.result) : "";
 				let content: unknown[] = [];
 				if (TERMINAL_TOOL_NAME_RE.test(toolName)) {
+					const cmdText =
+						typeof argsObj.command === "string"
+							? argsObj.command
+							: typeof argsObj.cmd === "string"
+								? argsObj.cmd
+								: typeof argsObj.input === "string"
+									? argsObj.input
+									: typeof details.title === "string"
+										? details.title
+										: undefined;
+					const ptySessionId =
+						typeof details.id === "string" && details.id.trim()
+							? details.id.trim()
+							: typeof argsObj.id === "string" && argsObj.id.trim()
+								? argsObj.id.trim()
+								: undefined;
+					const fullOutputPath =
+						typeof details.fullOutputPath === "string" && details.fullOutputPath.trim()
+							? details.fullOutputPath.trim()
+							: undefined;
+					const cwdVal =
+						typeof details.cwd === "string" && details.cwd.trim()
+							? details.cwd.trim()
+							: typeof argsObj.cwd === "string" && argsObj.cwd.trim()
+								? argsObj.cwd.trim()
+								: undefined;
+					const exitCodeVal =
+						typeof details.exitCode === "number" && Number.isFinite(details.exitCode)
+							? details.exitCode
+							: undefined;
 					content = [
 						{
 							type: "command_output",
-							command: typeof argsObj.command === "string" ? argsObj.command : typeof argsObj.cmd === "string" ? argsObj.cmd : undefined,
+							...(cmdText ? { command: cmdText } : {}),
 							output: resultText,
+							...(exitCodeVal !== undefined ? { exitCode: exitCodeVal } : {}),
+							...(cwdVal ? { cwd: cwdVal } : {}),
+							...(ptySessionId ? { ptySessionId } : {}),
+							...(fullOutputPath ? { fullOutputPath } : {}),
 						},
 					];
 				} else {

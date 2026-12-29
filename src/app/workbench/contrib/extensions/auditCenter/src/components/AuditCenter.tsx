@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { localize } from "@app/nls";
 
 import { AuditFiltersBar } from "./AuditFiltersBar.js";
-import { SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import { AuditStats } from "./AuditStats.js";
 import {
   EMPTY_FILTERS,
@@ -118,11 +118,17 @@ export function AuditCenter(props: AuditCenterProps) {
           <SkeletonShapeBlock shape="table-row" count={5} />
         </div>
       ) : filtered.length === 0 ? (
-        <p className="audit-center__empty" data-testid="audit-empty">
-          {isFiltersEmpty(filters)
-            ? localize("audit.center.emptyNoRecords", "No audit records")
-            : localize("audit.center.emptyNoMatch", "No records match the current filters")}
-        </p>
+        <div className="audit-center__empty" data-testid="audit-empty">
+          <WorkbenchWatermark
+            surface="panel"
+            compact
+            subtitle={
+              isFiltersEmpty(filters)
+                ? localize("audit.center.emptyNoRecords", "No audit records")
+                : localize("audit.center.emptyNoMatch", "No records match the current filters")
+            }
+          />
+        </div>
       ) : (
         <>
           <table className="audit-center__table" data-testid="audit-table">

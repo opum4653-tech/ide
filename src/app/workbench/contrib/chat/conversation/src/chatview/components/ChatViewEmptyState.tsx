@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ArrowUpRight, Compass, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { WorkbenchWatermark } from "@app/primitives";
 
 export interface ChatViewEmptyStateProps {
   cwd?: string;
@@ -48,33 +49,33 @@ export function ChatViewEmptyState({ cwd, onSelectPrompt }: ChatViewEmptyStatePr
 
   return (
     <div className="chatview__empty-state" role="status">
-      <h2 className="chatview__empty-state-title">What would you like to work on?</h2>
-      <p className="chatview__empty-state-subtitle">
-        Describe a task, ask a question, or explore your project.
-      </p>
-      {onSelectPrompt && (
-        <ul className="chatview__empty-starters" aria-label="Starter prompts">
-          {starters.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="chatview__empty-starter"
-                  onClick={() => onSelectPrompt(item.prompt)}
-                >
-                  <Icon className="chatview__empty-starter-icon" size={16} aria-hidden="true" />
-                  <span className="chatview__empty-starter-label">{item.label}</span>
-                  <ArrowUpRight className="chatview__empty-starter-arrow" size={14} aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className="chatview__empty-state-hint">
-        Type <kbd>@</kbd> to reference files or <kbd>/</kbd> for commands
-      </p>
+      <WorkbenchWatermark
+        surface="chat"
+        title="What would you like to work on?"
+        subtitle="Describe a task, ask a question, or explore your project."
+        showShortcuts
+      >
+        {onSelectPrompt && (
+          <ul className="chatview__empty-starters" aria-label="Starter prompts">
+            {starters.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="chatview__empty-starter"
+                    onClick={() => onSelectPrompt(item.prompt)}
+                  >
+                    <Icon className="chatview__empty-starter-icon" size={14} aria-hidden="true" />
+                    <span className="chatview__empty-starter-label">{item.label}</span>
+                    <ArrowUpRight className="chatview__empty-starter-arrow" size={13} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </WorkbenchWatermark>
     </div>
   );
 }

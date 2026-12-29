@@ -282,7 +282,7 @@ export async function verifySshConnection(opts: {
   }
 }
 
-async function executeSshBaseTool(
+export async function executeSshBaseTool(
   toolName: string,
   target: Extract<SessionExecutionTarget, { kind: "ssh" }>,
   params: Record<string, unknown>,

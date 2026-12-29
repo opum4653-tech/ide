@@ -9,8 +9,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { parse as parseShellQuotes } from "shell-quote";
 import { parseWithTreeSitterGrammar } from "../../../context/codebaseIndexer";
-import { isWithinRoot } from "../../fs/workspace/paths";
-import { resolveToolPath } from "../../fs/workspace/paths";
+import { isWithinRoot, normalizeInputToolPath, resolveToolPath } from "../../fs/workspace/paths";
+import { canAccessOutsideRoot } from "../../fs/workspace/scopedPaths";
 
 export type CommandSecurityLevel = "allow" | "confirm" | "block";
 
@@ -425,6 +425,20 @@ export function detectPureReadOnlyShellAntiPattern(command: string): string | nu
   return "Slow shell filesystem scan blocked: use instant in-process parallel tools (`find`, `grep`, `readBatch`, `read`, `ls`, `fsTree`, `workspace_repomap`, `searchSubagent`) instead of spawning a shell for directory listing, search, or reading files.";
 }
 
+function commandTargetsAuthorizedExternalPath(command: string, cwd: string, ctx: unknown): boolean {
+  if (!canAccessOutsideRoot(ctx, "read")) return false;
+  const matches = command.match(/(?:[\\/][a-zA-Z]:[\\/][^\s"'`]+|[a-zA-Z]:[\\/][^\s"'`]+|\/(?:mnt|cygdrive|[a-zA-Z])\/[^\s"'`]+)/g);
+  if (!matches || matches.length === 0) return false;
+  return matches.some((raw) => {
+    try {
+      const normalized = normalizeInputToolPath(raw);
+      return Boolean(normalized) && !isWithinRoot(cwd, normalized);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function registerShellAstGuard(ninsorAgent: ExtensionAPI, baseCwd: string): void {
   ninsorAgent.on("tool_call", async (event, ctx) => {
     if (!SHELL_TOOL_NAMES.has(event.toolName)) return undefined;
@@ -440,7 +454,9 @@ export function registerShellAstGuard(ninsorAgent: ExtensionAPI, baseCwd: string
         reason: `PolicyRail AST Security Guard blocked command:\n- ${verdict.reasons.join("\n- ")}`,
       };
     }
-    const readOnlyRedirect = detectPureReadOnlyShellAntiPattern(rawCmd);
+    const readOnlyRedirect = commandTargetsAuthorizedExternalPath(rawCmd, cwd, ctx)
+      ? null
+      : detectPureReadOnlyShellAntiPattern(rawCmd);
     if (readOnlyRedirect) {
       return {
         block: true,

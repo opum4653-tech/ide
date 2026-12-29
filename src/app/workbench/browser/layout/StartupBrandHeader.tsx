@@ -11,9 +11,12 @@ import logoMarkUrl from "@/assets/appLogo.svg";
  * Shared top-left brand header used uniformly across Onboarding Welcome,
  * Onboarding Setup, and Home Startup screens.
  */
-export function StartupBrandHeader() {
+export function StartupBrandHeader({ centered = false }: { centered?: boolean } = {}) {
   return (
-    <header className="startup-welcome__hero" data-testid="startup-brand-header">
+    <header
+      className={"startup-welcome__hero" + (centered ? " startup-welcome__hero--centered" : "")}
+      data-testid="startup-brand-header"
+    >
       <img
         className="startup-welcome__logo"
         src={logoMarkUrl}

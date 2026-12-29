@@ -6,7 +6,7 @@
 import { type ReactNode } from "react";
 import { X } from "lucide-react";
 import { localize } from "@app/nls";
-import { Modal } from "@app/primitives";
+import { ModalShell } from "@app/dialogs";
 import styles from "../styles/UpdateDialog.module.css";
 
 export type UpdateDialogState = "idle" | "downloading" | "ready" | "error";
@@ -82,11 +82,11 @@ export function UpdateDialog({
   );
 
   return (
-    <Modal
+    <ModalShell
       open={open}
       onClose={onClose}
-      unstyledBody
-      className="request-modal request-modal--info request-modal--sm"
+      tone="info"
+      size="sm"
       ariaLabel={localize("shell.update.title", "Update Available")}
     >
       <div className="monaco-dialog-box" data-testid="update-dialog-overlay">
@@ -166,6 +166,6 @@ export function UpdateDialog({
           </div>
         </div>
       </div>
-    </Modal>
+    </ModalShell>
   );
 }

@@ -12,7 +12,7 @@ import { createInterface } from "node:readline";
 import ignore, { type Ignore } from "ignore";
 import { killProcessTree } from "../sandbox/processTree";
 import { getAgentRuntimeConfig } from "../agent/agentRuntimeConfig";
-import { isWithinRoot, loadWorkspaceIgnore, resolveRealPath } from "../tools/fs/workspace/paths";
+import { isWithinRoot, loadWorkspaceIgnore, normalizeInputToolPath, resolveRealPath } from "../tools/fs/workspace/paths";
 import type { GrepMatchLine } from "./types";
 
 export const HARD_SKIP_DIRS = new Set([
@@ -459,19 +459,21 @@ export async function runRipgrepContentSearch(
     ignoreCase?: boolean;
     glob?: string;
     subPath?: string;
+    allowOutsideRoot?: boolean;
     contextLines?: number;
     maxMatches?: number;
     candidateRelPaths?: readonly string[];
     signal?: AbortSignal;
   },
 ): Promise<{ matches: GrepMatchLine[]; truncated: boolean }> {
-  const root = resolveRealPath(resolve(rootRaw));
+  const root = resolveRealPath(resolve(normalizeInputToolPath(rootRaw)));
   const rgPath = resolveBundledRipgrepPath();
   if (!rgPath) {
     return { matches: [], truncated: false };
   }
-  const searchTargetRoot = options.subPath?.trim() ? resolve(root, options.subPath.trim()) : root;
-  if (!isWithinRoot(root, searchTargetRoot)) {
+  const normalizedSubPath = options.subPath?.trim() ? normalizeInputToolPath(options.subPath.trim()) : "";
+  const searchTargetRoot = normalizedSubPath ? resolve(root, normalizedSubPath) : root;
+  if (options.allowOutsideRoot !== true && !isWithinRoot(root, searchTargetRoot)) {
     throw new Error(`Search path escapes workspace root: ${options.subPath}`);
   }
   const st = await stat(searchTargetRoot).catch(() => null);
@@ -558,9 +560,15 @@ export async function runRipgrepContentSearch(
       if (ev.type !== "match" && ev.type !== "context") return;
       const rawPath = decodeRgField(ev.data?.path);
       const absFile = resolve(spawnCwd, rawPath);
-      if (!isWithinRoot(root, absFile)) return;
-      const rel = relative(root, absFile).replace(/\\/g, "/");
-      if (rel.startsWith("..") || isSensitiveOrBinaryRelPath(rel, runtimeCfg.autoShieldSensitiveFiles)) {
+      if (options.allowOutsideRoot !== true && !isWithinRoot(root, absFile)) return;
+      const withinRoot = isWithinRoot(root, absFile);
+      const rel = withinRoot
+        ? relative(root, absFile).replace(/\\/g, "/")
+        : absFile.replace(/\\/g, "/");
+      if (
+        (withinRoot && rel.startsWith("..")) ||
+        isSensitiveOrBinaryRelPath(rel, runtimeCfg.autoShieldSensitiveFiles)
+      ) {
         return;
       }
       const lineNum = Number(ev.data?.line_number ?? 1);

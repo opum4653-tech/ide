@@ -220,14 +220,41 @@ function lucideSubpathPlugin(): esbuild.Plugin {
   };
 }
 
+function escapeHtml(text: string): string {
+  return text.replace(
+    /[&<>"']/g,
+    (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch,
+  );
+}
+
+function renderSplashChars(text: string, startDelayMs: number, stepMs: number): string {
+  return Array.from(text)
+    .map((ch, index) => {
+      const displayChar = ch === " " ? "&nbsp;" : escapeHtml(ch);
+      const delayMs = startDelayMs + index * stepMs;
+      return `<span class="app-splash-char animate__animated animate__fadeInUp animate__faster" style="animation-delay:${delayMs}ms">${displayChar}</span>`;
+    })
+    .join("");
+}
+
 function buildWorkbenchHtml(): string {
   const productManifest = JSON.parse(readFileSync(resolve(repoRoot, "product.json"), "utf8")) as {
     nameShort?: string;
   };
   const brandName = productManifest.nameShort || "App";
+  const greetingMarkup = renderSplashChars("Welcome", 60, 24);
+  const brandMarkup = renderSplashChars(brandName, 240, 24);
   const raw = readFileSync(htmlTemplatePath, "utf8");
   return raw
-    .replace(/<title>.*?<\/title>/, `<title>${brandName}</title>`)
+    .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(brandName)}</title>`)
+    .replace(
+      /<span class="app-splash-greeting" data-splash-greeting>.*?<\/span>/,
+      `<span class="app-splash-greeting" data-splash-greeting>${greetingMarkup}</span>`,
+    )
+    .replace(
+      /<span class="app-splash-brand" data-splash-brand>.*?<\/span>/,
+      `<span class="app-splash-brand" data-splash-brand>${brandMarkup}</span>`,
+    )
     .replace(/href="\/assets\/appLogo\.svg"/g, 'href="./assets/appLogo.svg"')
     .replace(/src="\/assets\/appLogo\.svg"/g, 'src="./assets/appLogo.svg"')
     .replace(/href="\/assets\/codicons\/codicon\.css"/g, 'href="./assets/codicons/codicon.css"')

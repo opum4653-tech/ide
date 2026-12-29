@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
-import { Button, RefreshButton, SkeletonCardGrid } from "@app/primitives";
+import { Button, RefreshButton, SkeletonCardGrid, WorkbenchWatermark } from "@app/primitives";
 import { confirm, openOne } from "@app/platform/electronApi";
 import {
   skillsAdd,
@@ -132,15 +132,16 @@ export function SkillsPanel({ searchQuery = "", onToast }: SkillsPanelProps) {
         <SkeletonCardGrid variant="feature" columns={2} count={4} label="Loading skills" />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <Sparkles size={28} strokeWidth={1.5} className={styles.emptyIcon} aria-hidden="true" />
-          <p className={styles.emptyTitle}>
-            {queryKey ? "No matching skills found" : "No skills installed yet"}
-          </p>
-          <p className={styles.emptyDesc}>
-            {queryKey
-              ? "Try a different search term."
-              : "Add a local skill folder or install a skill plugin from Discover."}
-          </p>
+          <WorkbenchWatermark
+            surface="panel"
+            compact
+            title={queryKey ? "No matching skills found" : "No skills installed yet"}
+            subtitle={
+              queryKey
+                ? "Try a different search term."
+                : "Add a local skill folder or install a skill plugin from Discover."
+            }
+          />
         </div>
       ) : (
         <div className={styles.itemGrid}>

@@ -22,7 +22,7 @@ describe("InlineDiffCard compact 1-line edit rows", () => {
     cleanup();
   });
 
-  it("renders Created/Edited 1-line row without code diff body and dispatches app:open-file and app:open-diff", () => {
+  it("keeps 1-line row collapsed by default, dispatches app:open-file on filename click, and toggles inline code preview card", () => {
     const openFileEvents: Array<{ path?: string; line?: number }> = [];
     const openDiffEvents: Array<{ path?: string; line?: number }> = [];
     const onOpenFile = (ev: Event) => openFileEvents.push((ev as CustomEvent<{ path?: string; line?: number }>).detail);
@@ -52,14 +52,19 @@ describe("InlineDiffCard compact 1-line edit rows", () => {
 
       const { container } = render(<InlineDiffCard tc={tc} />);
 
-      expect(container.querySelector(".inline-diff-card__body")).toBeNull();
-      expect(container.querySelector(".inline-diff-card__code-scroll")).toBeNull();
-      expect(container.querySelector(".inline-diff-card__expand-footer")).toBeNull();
+      expect(container.querySelector('[data-testid="inline-diff-card-preview"]')).toBeNull();
       expect(screen.queryByText("const row1 = 1;")).toBeNull();
 
       expect(screen.getByText("Created")).toBeTruthy();
       expect(screen.getByText("+24")).toBeTruthy();
       expect(screen.getByText("-0")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Show code changes for demo.ts" }));
+      expect(container.querySelector('[data-testid="inline-diff-card-preview"]')).toBeTruthy();
+      expect(screen.getByText("const row1 = 1;")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Hide code changes for demo.ts" }));
+      expect(container.querySelector('[data-testid="inline-diff-card-preview"]')).toBeNull();
 
       fireEvent.click(screen.getByRole("button", { name: "Open demo.ts" }));
       expect(openFileEvents).toEqual([{ path: "src/demo.ts", line: 1 }]);
@@ -72,13 +77,13 @@ describe("InlineDiffCard compact 1-line edit rows", () => {
     }
   });
 
-  it("removes custom inline diff code box CSS while enforcing 6px overlay scrollbars", () => {
+  it("styles expandable inline diff preview with theme tokens, zero card borders, and 6px overlay scrollbars", () => {
     const toolCallCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/toolCall.css"), "utf8");
     const scrollbarsCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/scrollbars.css"), "utf8");
     const dropdownCss = readFileSync(join(ROOT, "src/app/workbench/browser/styles/dropdown.css"), "utf8");
 
-    expect(toolCallCss).not.toContain(".inline-diff-card__body");
-    expect(toolCallCss).not.toContain(".inline-diff-card__expand-footer");
+    expect(toolCallCss).toContain(".inline-diff-card__preview");
+    expect(toolCallCss).toContain("var(--wb-diff-add-bg)");
     expect(scrollbarsCss).toContain("*::-webkit-scrollbar-button");
     expect(scrollbarsCss).not.toContain("scrollbar-width: thin");
     expect(dropdownCss).not.toContain("scrollbar-width: thin");

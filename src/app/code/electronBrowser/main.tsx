@@ -139,22 +139,49 @@ if (!(window as unknown as { __APP_BROWSER_BLOCKED__?: boolean }).__APP_BROWSER_
     );
 
     const splash = document.getElementById("app-splash");
+    const splashStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const minIntroMs = 820;
     let splashDismissed = false;
-    const dismissSplash = () => {
+    let splashHoldTimer: number | undefined;
+    const hideSplashNow = () => {
       if (splashDismissed || !splash) return;
       splashDismissed = true;
+      const reducedMotion =
+        document.documentElement.getAttribute("data-reduce-motion") === "true" ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion) {
+        splash.remove();
+        return;
+      }
       window.requestAnimationFrame(() => {
-        splash.classList.add("app-splash--hide");
-        window.setTimeout(() => splash.remove(), 240);
+        splash.classList.add("app-splash--hide", "animate__animated", "animate__fadeOut", "animate__faster");
+        const stage = splash.querySelector(".app-splash-stage");
+        stage?.classList.add("animate__animated", "animate__fadeOutUp", "animate__faster");
+        window.setTimeout(() => splash.remove(), 360);
       });
     };
-    (window as unknown as { __dismissAppSplash?: () => void }).__dismissAppSplash = dismissSplash;
+    const dismissSplash = () => {
+      if (splashDismissed || !splash) return;
+      const reducedMotion =
+        document.documentElement.getAttribute("data-reduce-motion") === "true" ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion) {
+        hideSplashNow();
+        return;
+      }
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const remainingMs = Math.max(0, minIntroMs - (now - splashStartedAt));
+      if (remainingMs <= 16) {
+        hideSplashNow();
+      } else if (splashHoldTimer === undefined) {
+        splashHoldTimer = window.setTimeout(hideSplashNow, remainingMs);
+      }
+    };
     // Safety fallback so a slow/failed optional chunk never traps the splash overlay.
-    const splashFallbackTimer = window.setTimeout(dismissSplash, 4000);
-    const origDismiss = dismissSplash;
+    const splashFallbackTimer = window.setTimeout(hideSplashNow, 4000);
     (window as unknown as { __dismissAppSplash?: () => void }).__dismissAppSplash = () => {
       window.clearTimeout(splashFallbackTimer);
-      origDismiss();
+      dismissSplash();
     };
   }
 }

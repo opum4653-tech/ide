@@ -3,9 +3,10 @@
  *  Licensed under the MIT License (Electron, React, TypeScript, Vite, and MIT-licensed VS Code / xterm.js components). See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parsePatch } from "diff";
 import { Check, Code2, FileDiff, MessageSquare, X } from "lucide-react";
+import { WorkbenchWatermark } from "@app/primitives";
 import { FilePreview, MonacoCodePreview, MonacoDiffView } from "@app/workbench";
 import { MarkdownWidget } from "@app/markdown";
 import {
@@ -15,6 +16,7 @@ import {
   setEditorTelemetry,
   useAgentRuntimeConfig,
 } from "@app/contract/ninsorAgentClient";
+import { useFileReviewStore } from "@app/state/fileReviewStore";
 import { useSessionStore } from "@app/state/sessionStore";
 import {
   codeLanguage,
@@ -24,6 +26,7 @@ import { ArtifactPlanBar } from "./ArtifactPlanBar";
 import { EditorMoreMenu } from "./EditorMoreMenu";
 import { resolveEditorContribution } from "./editorResolver";
 import { MarkdownFilePreview } from "./MarkdownFilePreview";
+import { computePendingDiffLines } from "./pendingDiffLines";
 import { useWorkspaceTabsStore, type WorkspaceEditorTab } from "./workspaceTabsController";
 
 interface WorkspaceEditorTabStripProps {
@@ -151,7 +154,25 @@ export function WorkspaceEditorPane({
   onToast?: (msg: string) => void;
 }) {
   const runtimeCfg = useAgentRuntimeConfig();
+  const activeSessionId = useSessionStore((s) => s.sessionId);
+  const messages = useSessionStore((s) => s.messages);
   const proposal = useSessionStore((s) => (s.sessionId ? s.planProposals[s.sessionId] : undefined));
+  const sessionDecisions = useFileReviewStore((s) =>
+    activeSessionId ? s.decisionsBySession[activeSessionId] : undefined,
+  );
+  const pendingDiffLines = useMemo(
+    () =>
+      tab.kind === "file"
+        ? computePendingDiffLines({
+            filePath: tab.path,
+            currentContent: tab.content,
+            cwd,
+            messages,
+            sessionDecisions,
+          })
+        : { addedLines: [], deletedAfterLines: [] },
+    [tab.kind, tab.path, tab.content, cwd, messages, sessionDecisions],
+  );
   const updateContent = useWorkspaceTabsStore((s) => s.updateContent);
   const saveTab = useWorkspaceTabsStore((s) => s.saveTab);
   const setActiveTab = useWorkspaceTabsStore((s) => s.setActiveTab);
@@ -285,7 +306,11 @@ export function WorkspaceEditorPane({
               />
             </div>
           ) : (
-            <div className="workspace-editor-pane__empty">No uncommitted diff lines found.</div>
+            <WorkbenchWatermark
+              surface="editor"
+              subtitle="No uncommitted diff lines found."
+              showShortcuts
+            />
           );
         })()
       ) : inlineDiff ? (
@@ -337,6 +362,8 @@ export function WorkspaceEditorPane({
             initialLine={tab.line}
             initialEndLine={tab.endLine}
             selectionNonce={tab.selectionNonce}
+            addedLines={pendingDiffLines.addedLines}
+            deletedAfterLines={pendingDiffLines.deletedAfterLines}
             className="workspace-editor-pane__monaco"
             onChange={(next) => updateContent(tab.id, next)}
             onSave={() => void handleSave()}
@@ -371,7 +398,10 @@ export function WorkspaceEditorPane({
                   );
                 });
             }}
+            inlineCompletionEnabled={runtimeCfg.tabEnabled}
+            inlineCompletionDelayMs={runtimeCfg.tabDelayMs}
             onInlineCompletion={async ({ filename: reqFile, language: reqLang, value: reqVal, cursorLine, cursorColumn }) => {
+              if (!runtimeCfg.tabEnabled) return null;
               const res = await requestEditorInlineCompletion({
                 path: reqFile || tab.path,
                 language: reqLang,

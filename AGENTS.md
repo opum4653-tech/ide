@@ -62,6 +62,11 @@ official Skeleton Loading pillars from `@app/primitives` (`Skeleton`,
 `react-loading-skeleton` and `--wb-skeleton-*` tokens — **Skeleton Loading UI**,
 **Content Placeholder**, **Shimmer Effect**, and card-matched **Skeleton Card** —
 never bare `"Loading..."` strings, custom `@keyframes`, or mismatched card bars).
-See [`.agents/AGENTS.md`](./.agents/AGENTS.md) and
+Likewise, every empty, idle, or zero-data view, panel, sidebar, editor,
+terminal, or startup backdrop MUST render the single-source VS Code-aligned
+**`WorkbenchWatermark`** from `@app/primitives` (`--wb-watermark-*` Light/Dark
+tokens and `@app/product` brand label — see [`docs/architecture.md`](./docs/architecture.md) §6),
+never plain unbranded `"Empty"` / `"No items"` text or duplicate ad-hoc SVG
+logos. See [`.agents/AGENTS.md`](./.agents/AGENTS.md) and
 [`src/app/workbench/contrib/AGENTS.md`](./src/app/workbench/contrib/AGENTS.md)
 for the complete checklist.

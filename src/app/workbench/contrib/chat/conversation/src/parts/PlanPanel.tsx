@@ -13,6 +13,7 @@ import {
   cycleEntryStatus,
 } from "@app/contract/planUtils";
 import { ArrowUp, Check, ChevronDown, Clock, ListTodo, Loader2, Plus, Trash2, X } from "lucide-react";
+import { WorkbenchWatermark } from "@app/primitives";
 import { useLocale } from "@app/locale/client";
 
 const STATUS_LABEL: Record<PlanEntryStatus, string> = {
@@ -198,14 +199,17 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
   if (planMode && (!plan || plan.entries.length === 0)) {
     return (
       <div className="plan-panel plan-panel--empty">
-        <ListTodo size={28} color="var(--wb-text-tertiary)" aria-hidden="true" />
-        <p>{localize("automation.plan.enabledTitle", "Plan Mode Enabled")}</p>
-        <p className="plan-panel__hint">
-          {localize("automation.plan.enabledHint", "Send a task and the agent will draft a plan before executing.")}
-        </p>
-        <button className="plan-panel__mode-btn" onClick={handleTogglePlanMode}>
-          {localize("automation.plan.exitMode", "Exit Plan Mode")}
-        </button>
+        <WorkbenchWatermark
+          surface="panel"
+          compact
+          title={localize("automation.plan.enabledTitle", "Plan Mode Enabled")}
+          subtitle={localize("automation.plan.enabledHint", "Send a task and the agent will draft a plan before executing.")}
+          action={
+            <button className="plan-panel__mode-btn" onClick={handleTogglePlanMode}>
+              {localize("automation.plan.exitMode", "Exit Plan Mode")}
+            </button>
+          }
+        />
       </div>
     );
   }
@@ -213,11 +217,12 @@ export function PlanPanel({ onSend, onToast }: PlanPanelProps) {
   if (!plan || plan.entries.length === 0) {
     return (
       <div className="plan-panel plan-panel--empty">
-        <ListTodo size={28} color="var(--wb-text-tertiary)" aria-hidden="true" />
-        <p>{localize("automation.plan.emptyTitle", "No Task Plan")}</p>
-        <p className="plan-panel__hint">
-          {localize("automation.plan.emptyHint", "A plan is created automatically when working on complex tasks.")}
-        </p>
+        <WorkbenchWatermark
+          surface="panel"
+          compact
+          title={localize("automation.plan.emptyTitle", "No Task Plan")}
+          subtitle={localize("automation.plan.emptyHint", "A plan is created automatically when working on complex tasks.")}
+        />
       </div>
     );
   }

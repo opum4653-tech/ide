@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { ModalShell } from "@app/dialogs";
 import { localize } from "@app/nls";
-import { Modal } from "@app/primitives";
 import { TiptapEditor } from "./TiptapEditor";
 import { htmlToMarkdown } from "../lib/markdownBridge";
 
@@ -96,11 +97,21 @@ export function DraftEditor({
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={title} footer={footer}>
-      <div
-        data-testid="draft-editor-body"
-        className="draft-editor__body"
-      >
+    <ModalShell open={open} onClose={() => onClose?.()} size="lg" ariaLabel={title}>
+      <div className="request-modal__head">
+        <div className="request-modal__identity">
+          <h2 className="request-modal__title">{title}</h2>
+        </div>
+        <button
+          type="button"
+          className="request-modal__close"
+          onClick={onClose}
+          aria-label={localize("common.close", "Close")}
+        >
+          <X size={14} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
+      <div data-testid="draft-editor-body" className="request-modal__body draft-editor__body">
         {open ? (
           <TiptapEditor
             value={html}
@@ -111,6 +122,9 @@ export function DraftEditor({
           />
         ) : null}
       </div>
-    </Modal>
+      <div className="request-modal__footer">
+        <div className="request-modal__actions">{footer}</div>
+      </div>
+    </ModalShell>
   );
 }

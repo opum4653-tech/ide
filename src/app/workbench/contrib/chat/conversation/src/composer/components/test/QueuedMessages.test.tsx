@@ -79,16 +79,16 @@ describe("QueuedMessages docked collapsible card", () => {
     expect(onSendNow).toHaveBeenCalledWith("check attachment", parts);
   });
 
-  it("keeps docked 3-corner card layout and token-only colors in composer.css", () => {
+  it("keeps borderless non-overlapping card layout and token-only colors in composer.css", () => {
     const composerCss = readFileSync(
       join(ROOT, "src/app/workbench/browser/styles/composer.css"),
       "utf8",
     ).replace(/\r\n/g, "\n");
     const queuedSlice = composerCss.slice(composerCss.indexOf(".composer-queued {"));
 
-    expect(queuedSlice).toContain("width: calc(100% - 28px);");
-    expect(queuedSlice).toContain("margin: 0 auto -12px;");
-    expect(queuedSlice).toContain("border-bottom: 0;");
+    expect(queuedSlice).toContain("width: calc(100% - 34px);");
+    expect(queuedSlice).toContain("margin: 0 auto 6px;");
+    expect(queuedSlice).toContain("border: none;");
     expect(queuedSlice).toContain(".composer-queued:has(+ .file-changes-composer-bar)");
     expect(queuedSlice).toContain("border: 0;\n  border-radius: 0;\n  background: transparent;");
     expect(queuedSlice).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

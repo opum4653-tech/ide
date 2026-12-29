@@ -16,6 +16,8 @@ const getValueMock = vi.fn(() => "");
 const setValueMock = vi.fn();
 const layoutMock = vi.fn();
 const disposeMock = vi.fn();
+const decorationsSetMock = vi.fn();
+const decorationsClearMock = vi.fn();
 
 class MockRange {
   constructor(
@@ -46,6 +48,10 @@ const mockEditorInstance = {
   onDidChangeCursorSelection: vi.fn(() => ({ dispose: vi.fn() })),
   addCommand: vi.fn(),
   addAction: vi.fn(),
+  createDecorationsCollection: vi.fn(() => ({
+    set: decorationsSetMock,
+    clear: decorationsClearMock,
+  })),
   layout: layoutMock,
   dispose: disposeMock,
 };
@@ -60,6 +66,7 @@ vi.mock("monaco-editor", () => ({
   KeyCode: { KeyS: 49 },
   editor: {
     ScrollType: { Smooth: 0, Immediate: 1 },
+    TrackedRangeStickiness: { NeverGrowsWhenTypingAtEdges: 1 },
     create: vi.fn(() => mockEditorInstance),
     defineTheme: vi.fn(),
     setTheme: vi.fn(),
@@ -134,6 +141,45 @@ describe("MonacoCodePreview official line range selection", () => {
           endColumn: 40,
         }),
       );
+    });
+  });
+
+  it("applies green added and red deleted pending AI diff decorations and clears them when resolved", async () => {
+    const sample = "line1\nline2\nline3\nline4";
+    getValueMock.mockReturnValue(sample);
+
+    const { rerender } = render(
+      <MonacoCodePreview
+        value={sample}
+        language="python"
+        addedLines={[2, 3]}
+        deletedAfterLines={[1]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(decorationsSetMock).toHaveBeenCalled();
+    });
+
+    const firstBatch = decorationsSetMock.mock.calls.at(-1)?.[0] as Array<{
+      range: MockRange;
+      options: { className?: string; linesDecorationsClassName?: string };
+    }>;
+    expect(firstBatch).toHaveLength(3);
+    expect(firstBatch.some((d) => d.range.startLineNumber === 2 && d.options.className === "wb-monaco-diff-add-line")).toBe(true);
+    expect(firstBatch.some((d) => d.range.startLineNumber === 1 && d.options.linesDecorationsClassName === "wb-monaco-diff-del-gutter")).toBe(true);
+
+    rerender(
+      <MonacoCodePreview
+        value={sample}
+        language="python"
+        addedLines={[]}
+        deletedAfterLines={[]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(decorationsSetMock.mock.calls.at(-1)?.[0]).toEqual([]);
     });
   });
 });

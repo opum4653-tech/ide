@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Gauge, Search, Trash2 } from "lucide-react";
-import { RefreshButton, Switch } from "@app/primitives";
+import { RefreshButton, Switch, WorkbenchWatermark } from "@app/primitives";
 import {
   providersBenchmark,
   providersToggleModel,
@@ -128,16 +128,16 @@ export function ModelsCatalogCard({
 
         {displayedModels.length === 0 ? (
           <div className="settings-group__row">
-            <div className="settings-group__info">
-              <div className="settings-group__title">
-                {search.trim() ? "No models match your search" : "No models configured yet"}
-              </div>
-              <div className="settings-group__desc">
-                {search.trim()
+            <WorkbenchWatermark
+              surface="panel"
+              compact
+              title={search.trim() ? "No models match your search" : "No models configured yet"}
+              subtitle={
+                search.trim()
                   ? "Try a different model name or clear the search filter."
-                  : "Add an API key below in API Keys to enable models."}
-              </div>
-            </div>
+                  : "Add an API key below in API Keys to enable models."
+              }
+            />
           </div>
         ) : (
           displayedModels.map((model) => {

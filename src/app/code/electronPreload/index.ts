@@ -108,7 +108,7 @@ const allowedInvokeChannels = new Set([
   "memory:add", "memory:delete", "memory:list", "memory:update",
    
   "storage:backup-create", "storage:backup-restore",
-  "terminal:profiles", "terminal:create", "terminal:input", "terminal:kill", "terminal:resize",
+  "terminal:profiles", "terminal:create", "terminal:attachAgentPty", "terminal:input", "terminal:kill", "terminal:resize",
    
   "artifacts:index", "artifacts:history", "artifacts:restore", "artifacts:diff",
   "artifacts:brain-list", "artifacts:brain-read", "artifacts:brain-save",

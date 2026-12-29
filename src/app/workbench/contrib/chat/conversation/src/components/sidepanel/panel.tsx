@@ -9,6 +9,7 @@ import { IS_MACOS } from "@app/platform/platform";
 import type { ChatMessage, ToolCallView } from "@app/state/sessionStore";
 import { ChevronLeft, Maximize2, Minimize2, Pin, PinOff, X } from "lucide-react";
 import { ArtifactTabsBar, ViewSelector, defaultViews } from "@app/workbench";
+import { WorkbenchWatermark } from "@app/primitives";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import { aggregateFileChanges, type FileChange } from "@/lib/files/fileChanges";
 import { useUnifiedTabs, type WorkspaceView } from "@/lib/ui/useUnifiedTabs";
@@ -362,7 +363,11 @@ function ToolSidePanelInner({
               }}
             />
           ) : (
-            <p className="tool-side-panel__empty">Click a tool execution row in the conversation to inspect details.</p>
+            <WorkbenchWatermark
+              surface="panel"
+              compact
+              subtitle="Click a tool execution row in the conversation to inspect details."
+            />
           )
         ) : (
           <MainContent

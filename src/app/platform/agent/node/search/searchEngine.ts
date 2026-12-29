@@ -5,7 +5,7 @@
 
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import { stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { peekBrainStorage } from "../brain/runtimeStore";
 import { getCodebaseIndexer } from "../context/codebaseIndexer";
@@ -13,7 +13,7 @@ import { isWithinRoot } from "../tools/fs/workspace/paths";
 import { classifySearchIntent, generateAdaptiveQueries } from "./intentClassifier";
 import { RepositoryPathIndex } from "./pathIndex";
 import { verifySearchHitsOnDisk } from "./resultVerifier";
-import { HARD_SKIP_DIRS, runRipgrepContentSearch } from "./ripgrepAdapter";
+import { HARD_SKIP_DIRS, listWorkspaceRelPathsRg, runRipgrepContentSearch } from "./ripgrepAdapter";
 import { resolveCanonicalRootIdentity } from "./rootIdentity";
 import { fuseAndRankSearchHits, planSearchExecution } from "./searchPlanner";
 import { ShardedTrigramIndex, type TrigramSearchMetrics } from "./trigramIndex";
@@ -173,9 +173,82 @@ export class UnifiedSearchEngine {
 
   async findFiles(
     rawRoot: string,
-    options: { pattern?: string; subPath?: string; ext?: string; limit?: number; signal?: AbortSignal },
+    options: {
+      pattern?: string;
+      subPath?: string;
+      externalPath?: string;
+      allowOutsideRoot?: boolean;
+      ext?: string;
+      limit?: number;
+      signal?: AbortSignal;
+    },
   ): Promise<{ files: PathIndexEntry[]; coverage: IndexCoverage; durationMs: number }> {
     const start = performance.now();
+    const limit = Math.max(1, Math.min(2000, options.limit ?? 1000));
+    if (options.externalPath && options.allowOutsideRoot) {
+      const target = resolve(options.externalPath);
+      const st = await stat(target).catch(() => null);
+      if (!st) {
+        return {
+          files: [],
+          coverage: this.getCoverage(rawRoot),
+          durationMs: performance.now() - start,
+        };
+      }
+      const searchBase = st.isDirectory() ? target : dirname(target);
+      const listed = await listWorkspaceRelPathsRg(searchBase, {
+        maxFiles: Math.max(limit * 4, 2000),
+        signal: options.signal,
+      });
+      const pat = (options.pattern ?? "").trim();
+      const patRegex =
+        pat && (pat.includes("*") || pat.includes("?"))
+          ? new RegExp(
+              `^${pat.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, ".*").replace(/\*/g, "[^/]*").replace(/\?/g, ".")}$`,
+              "i",
+            )
+          : null;
+      const needle = pat.toLowerCase();
+      const baseNorm = searchBase.replace(/\\/g, "/").replace(/\/+$/, "");
+      const matched: PathIndexEntry[] = [];
+      let idx = 0;
+      for (const rel of listed.files) {
+        if (!st.isDirectory()) {
+          const singleAbs = resolve(searchBase, rel).replace(/\\/g, "/");
+          if (singleAbs.toLowerCase() !== target.replace(/\\/g, "/").toLowerCase()) continue;
+        }
+        const normRel = rel.replace(/\\/g, "/");
+        const baseName = normRel.slice(normRel.lastIndexOf("/") + 1);
+        const ok = !pat
+          ? true
+          : patRegex
+            ? patRegex.test(normRel) || (!pat.includes("/") && patRegex.test(baseName))
+            : normRel.toLowerCase().includes(needle);
+        if (!ok) continue;
+        const fullDisplay = `${baseNorm}/${normRel}`;
+        matched.push({
+          id: idx++,
+          relPath: fullDisplay,
+          lowerRel: fullDisplay.toLowerCase(),
+          baseName,
+          lowerBase: baseName.toLowerCase(),
+          dirPath: baseNorm,
+          ext: baseName.includes(".") ? baseName.slice(baseName.lastIndexOf(".")).toLowerCase() : "",
+          sizeBytes: 0,
+          mtimeMs: 0,
+          isTest: false,
+          isConfig: false,
+          generation: 0,
+        });
+        if (matched.length >= limit) break;
+      }
+      return {
+        files: matched,
+        coverage: { ...this.getCoverage(rawRoot), usedLiveFallback: true },
+        durationMs: performance.now() - start,
+      };
+    }
+
     const ws = this.getOrCreateWorkspace(rawRoot);
     await ws.pathIndex.ensureBuilt({ signal: options.signal });
     if (ws.watcherOverflowed) {
@@ -186,7 +259,7 @@ export class UnifiedSearchEngine {
       pattern: options.pattern,
       subPath: options.subPath,
       ext: options.ext,
-      limit: options.limit ?? 1000,
+      limit,
     });
     return {
       files: entries,
@@ -195,7 +268,62 @@ export class UnifiedSearchEngine {
     };
   }
 
-  async grep(rawRoot: string, options: TrigramSearchOptions): Promise<TrigramSearchMetrics> {
+  async grep(
+    rawRoot: string,
+    options: TrigramSearchOptions & { allowOutsideRoot?: boolean; externalPath?: string },
+  ): Promise<TrigramSearchMetrics> {
+    if (options.externalPath && options.allowOutsideRoot) {
+      const start = performance.now();
+      const target = resolve(options.externalPath);
+      const st = await stat(target).catch(() => null);
+      const cov = this.getCoverage(rawRoot);
+      if (!st) {
+        return {
+          matches: [],
+          truncated: false,
+          coverage: { ...cov, usedLiveFallback: true },
+          shardsQueried: 0,
+          bloomSkippedShards: 0,
+          candidateFiles: 0,
+          dirtyFilesSearched: 0,
+          usedLiveFallback: true,
+          elapsedMs: performance.now() - start,
+        };
+      }
+      const searchRoot = st.isDirectory() ? target : dirname(target);
+      const subFile = st.isDirectory() ? undefined : relative(searchRoot, target);
+      const live = await runRipgrepContentSearch(searchRoot, {
+        pattern: options.pattern,
+        literal: options.literal,
+        ignoreCase: options.ignoreCase,
+        glob: options.glob,
+        subPath: subFile,
+        allowOutsideRoot: true,
+        contextLines: options.contextLines,
+        maxMatches: options.maxMatches,
+        signal: options.signal,
+      });
+      const prefix = searchRoot.replace(/\\/g, "/").replace(/\/+$/, "");
+      return {
+        matches: live.matches.map((m) => ({
+          ...m,
+          file: isWithinRoot(rawRoot, resolve(searchRoot, m.file))
+            ? m.file
+            : m.file.includes(":/") || m.file.startsWith("/")
+              ? m.file
+              : `${prefix}/${m.file}`,
+        })),
+        truncated: live.truncated,
+        coverage: { ...cov, usedLiveFallback: true },
+        shardsQueried: 0,
+        bloomSkippedShards: 0,
+        candidateFiles: 0,
+        dirtyFilesSearched: 0,
+        usedLiveFallback: true,
+        elapsedMs: performance.now() - start,
+      };
+    }
+
     const ws = this.getOrCreateWorkspace(rawRoot);
     if (!ws.trigramIndex.getCoverage().indexedFiles) {
       await ws.trigramIndex.loadFromDisk();

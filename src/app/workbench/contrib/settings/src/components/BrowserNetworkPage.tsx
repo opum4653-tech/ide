@@ -4,7 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useState } from "react";
-import { Button, Modal, Select, Switch } from "@app/primitives";
+import { X } from "lucide-react";
+import { ModalShell } from "@app/dialogs";
+import { Button, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -202,11 +204,31 @@ export function BrowserNetworkPage() {
         )}
       </div>
 
-      <Modal open={domainsModalOpen} onClose={() => setDomainsModalOpen(false)} title="Required Network Domains">
-        <pre className="settings-code-block">
-          {domains.map((d) => `${d.domain}  (${d.label})`).join("\n")}
-        </pre>
-      </Modal>
+      <ModalShell
+        open={domainsModalOpen}
+        onClose={() => setDomainsModalOpen(false)}
+        size="md"
+        ariaLabel="Required Network Domains"
+      >
+        <div className="request-modal__head">
+          <div className="request-modal__identity">
+            <h2 className="request-modal__title">Required Network Domains</h2>
+          </div>
+          <button
+            type="button"
+            className="request-modal__close"
+            onClick={() => setDomainsModalOpen(false)}
+            aria-label="Close"
+          >
+            <X size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="request-modal__body">
+          <pre className="settings-code-block">
+            {domains.map((d) => `${d.domain}  (${d.label})`).join("\n")}
+          </pre>
+        </div>
+      </ModalShell>
     </div>
   );
 }

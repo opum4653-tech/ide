@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { CanvasTab } from "@app/state/canvasStore";
+import { WorkbenchWatermark } from "@app/primitives";
 import { useT } from "@app/locale/client";
 
 export interface CanvasFilePreviewProps {
@@ -15,7 +16,7 @@ export function CanvasFilePreview({ tab }: CanvasFilePreviewProps) {
   if (!tab.sourcePath) {
     return (
       <div className="canvas-panel__empty" data-testid="canvas-file-empty">
-        {fileMissing}
+        <WorkbenchWatermark surface="panel" compact subtitle={fileMissing} />
       </div>
     );
   }

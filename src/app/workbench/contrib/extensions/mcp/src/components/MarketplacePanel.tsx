@@ -6,7 +6,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { localize } from "@app/nls";
-import { Button, RefreshButton, Select, Skeleton, SkeletonCardGrid, Spinner } from "@app/primitives";
+import { Button, RefreshButton, Select, Skeleton, SkeletonCardGrid, Spinner, WorkbenchWatermark } from "@app/primitives";
 import {
   Store,
   PlusCircle,
@@ -538,11 +538,12 @@ export function MarketplacePanel({
 
       {sources.length === 0 && !loading && (
         <div className="marketplace-panel__empty">
-          <Store size={48} color="var(--wb-text-tertiary)" />
-          <p>No marketplace sources configured.</p>
-          <p className="marketplace-panel__hint">
-            {localize("mcp.marketplace.addSourceHint", "Click \"Add Source\" to register a local marketplace directory. Sources are saved in your App data directory.")}
-          </p>
+          <WorkbenchWatermark
+            surface="panel"
+            compact
+            title="No marketplace sources configured."
+            subtitle={localize("mcp.marketplace.addSourceHint", "Click \"Add Source\" to register a local marketplace directory. Sources are saved in your App data directory.")}
+          />
         </div>
       )}
 
@@ -627,7 +628,9 @@ export function MarketplacePanel({
         </>
       ) : null}
       {listEntries.length === 0 && !showCategorizedOverview && !loading && sources.length > 0 && (
-        <div className="marketplace-panel__empty">No matching plugins found</div>
+        <div className="marketplace-panel__empty">
+          <WorkbenchWatermark surface="panel" compact subtitle="No matching plugins found" />
+        </div>
       )}
       {loading && filtered.length === 0 && (
         <div data-testid="marketplace-loading-spinner">

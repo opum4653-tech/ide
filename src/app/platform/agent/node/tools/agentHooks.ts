@@ -341,6 +341,9 @@ export function createNinsorHooksExtension(getConfigs: () => readonly HookRuntim
           return { block: true, reason: err instanceof Error ? err.message : String(err) };
         }
       }
+      const fullAccessActive =
+        runtimeCfg.runMode === "full_access" ||
+        getSessionExecutionScope(ctxInfo.sessionId) === "full_access";
       if (command) {
         const astVerdict = await analyzeShellCommandAst(command, ctxInfo.cwd);
         if (astVerdict.level === "block") {
@@ -349,7 +352,7 @@ export function createNinsorHooksExtension(getConfigs: () => readonly HookRuntim
             reason: `PolicyRail AST Security Guard blocked command:\n- ${astVerdict.reasons.join("\n- ")}`,
           };
         }
-        if (astVerdict.level === "confirm") {
+        if (astVerdict.level === "confirm" && !fullAccessActive) {
           if (!options.confirm || !context.hasUI) {
             return {
               block: true,
@@ -383,7 +386,7 @@ export function createNinsorHooksExtension(getConfigs: () => readonly HookRuntim
         return { block: true, reason: policy.reason };
       }
 
-      if (policy.action === "ask" || (getSessionExecutionScope(ctxInfo.sessionId) === "ask" && policy.action !== "allow")) {
+      if (!fullAccessActive && (policy.action === "ask" || (getSessionExecutionScope(ctxInfo.sessionId) === "ask" && policy.action !== "allow"))) {
         const needsPermission = policy.action === "ask" || !isToolReadonly(event.toolName) || Boolean(targetPath);
         if (needsPermission) {
           if (!options.confirm || !context.hasUI) {

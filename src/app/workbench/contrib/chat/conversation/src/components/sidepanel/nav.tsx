@@ -11,6 +11,7 @@ import { listDir } from "@app/contract/ninsorAgentClient";
 import { useSlotComponents } from "@app/runtime/client";
 import { useT } from "@app/locale/client";
 import { FileTreeView, type FileTreeViewProps } from "@app/workbench";
+import { WorkbenchWatermark } from "@app/primitives";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import type { FileChange } from "@/lib/files/fileChanges";
 import type { WorkspaceView } from "@/lib/ui/useUnifiedTabs";
@@ -128,9 +129,11 @@ function ArtifactsNavList({
 }) {
   if (artifacts.length === 0) {
     return (
-      <p className="tool-side-panel__empty">
-        No artifacts in this conversation yet. Files created or modified by tools will appear here.
-      </p>
+      <WorkbenchWatermark
+        surface="panel"
+        compact
+        subtitle="No artifacts in this conversation yet. Files created or modified by tools will appear here."
+      />
     );
   }
   return (
@@ -169,7 +172,13 @@ function ChangesNavList({
   onSelect: (path: string) => void;
 }) {
   if (changes.length === 0) {
-    return <p className="tool-side-panel__empty">No file changes in this conversation.</p>;
+    return (
+      <WorkbenchWatermark
+        surface="panel"
+        compact
+        subtitle="No file changes in this conversation."
+      />
+    );
   }
   return (
     <ul className="artifacts-list">

@@ -866,11 +866,11 @@
   min-width: 0;
   max-width: 100%;
   align-items: center;
-  gap: var(--wb-control-gap, 8px);
+  gap: var(--wb-control-gap, 6px);
   min-height: var(--wb-composer-btn-size, 36px);
-  height: var(--wb-composer-btn-size, 36px);
+  height: auto;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 .wb-composer__footer-left,
 .wb-composer__footer-right {
@@ -879,8 +879,12 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
   gap: var(--wb-control-gap, 4px);
+}
+.wb-composer__footer-right {
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 .wb-composer__spacer {
   flex: 1 1 0;
@@ -890,13 +894,14 @@
 .wb-composer__footer .model-selector {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 190px;
+  max-width: clamp(96px, 42cqi, 240px);
 }
 
 .wb-composer__footer .wb-composer__add,
 .wb-composer__footer .wb-composer__tool,
 .wb-composer__footer .wb-composer__send {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  aspect-ratio: 1 / 1;
 }
 
 @container wb-composer (max-width: 680px) {
@@ -931,20 +936,40 @@
   }
 }
 
-@container wb-composer (max-width: 430px) {
+@container wb-composer (max-width: 460px) {
+  .wb-composer {
+    --wb-composer-btn-size: var(--wb-composer-btn-size-sm, 26px);
+    --wb-composer-icon-primary: 14px;
+    --wb-composer-icon-secondary: 14px;
+  }
+
   .wb-composer__footer {
-    height: var(--wb-composer-btn-size-sm, 28px);
-    min-height: var(--wb-composer-btn-size-sm, 28px);
+    min-height: var(--wb-composer-btn-size-sm, 26px);
     gap: 4px;
   }
 
   .wb-composer__footer .model-selector {
-    min-width: 44px;
-    max-width: 150px;
+    min-width: 0;
+    max-width: clamp(84px, 38cqi, 180px);
   }
 
   .wb-composer__expert-badge {
-    max-width: 120px;
+    max-width: 110px;
+  }
+}
+
+@container wb-composer (max-width: 340px) {
+  .wb-composer__footer {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .wb-composer__footer-spacer {
+    display: none;
+  }
+
+  .wb-composer__footer-right {
+    flex: 1 1 100%;
   }
 }
 
@@ -1095,8 +1120,8 @@
   background: transparent;
 }
 .wb-composer__tool--listening {
-  width: var(--wb-composer-btn-size, 36px);
-  height: var(--wb-composer-btn-size, 36px);
+  width: var(--wb-composer-btn-size, 28px);
+  height: var(--wb-composer-btn-size, 28px);
   border-radius: 50%;
   background: var(--wb-button-primary-bg);
   color: var(--wb-button-primary-fg);
@@ -1109,20 +1134,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  height: 16px;
+  gap: 2.5px;
+  height: 13px;
 }
 .wb-voice-bar {
   width: 2px;
-  height: 16px;
+  height: 13px;
   border-radius: 999px;
   background: currentColor;
   transform-origin: center;
   transition: transform 45ms linear;
 }
 .wb-composer__model {
-  height: var(--wb-composer-btn-size, 36px);
-  padding: 0 10px;
+  height: 24px;
+  padding: 0 7px;
   border: none;
   background: none;
   cursor: pointer;
@@ -1130,13 +1155,14 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 190px;
+  max-width: 180px;
   flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: var(--wb-pill-radius, 9999px);
-  font-size: var(--wb-font-size-base, 13px);
+  border-radius: var(--wb-icon-btn-radius, 6px);
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 500;
   color: var(--wb-text-medium);
 }
 .wb-composer__model > span {
@@ -1146,18 +1172,21 @@
   white-space: nowrap;
 }
 .wb-composer__model:hover {
-  background: transparent;
+  background: var(--wb-icon-btn-hover-bg, var(--wb-bg-hover));
+  color: var(--wb-text-strong);
 }
 .wb-composer__send {
-  width: var(--wb-composer-btn-size, 36px);
-  height: var(--wb-composer-btn-size, 36px);
+  width: var(--wb-composer-btn-size, 28px);
+  height: var(--wb-composer-btn-size, 28px);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
   border: none;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  margin-left: 4px;
+  padding: 0;
   background: var(--wb-button-primary-bg);
   color: var(--wb-button-primary-fg);
 }
@@ -1168,10 +1197,15 @@
   padding: 0;
 }
 .wb-composer__live-voice {
-  width: var(--wb-composer-btn-size, 36px);
-  height: var(--wb-composer-btn-size, 36px);
+  width: var(--wb-composer-btn-size, 28px);
+  height: var(--wb-composer-btn-size, 28px);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
   padding: 0;
   border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--wb-button-primary-bg);
   color: var(--wb-button-primary-fg);
 }
@@ -1215,13 +1249,13 @@
 .wb-composer__add svg,
 .wb-composer__tool svg,
 .wb-composer__send svg {
-  width: 14px;
-  height: 14px;
+  width: var(--wb-composer-icon-secondary, 15px);
+  height: var(--wb-composer-icon-secondary, 15px);
 }
 .wb-composer__live-voice svg,
 .wb-composer__send svg {
-  width: 13px;
-  height: 13px;
+  width: var(--wb-composer-icon-primary, 15px);
+  height: var(--wb-composer-icon-primary, 15px);
 }
 .wb-composer__send--enqueue svg {
   width: 12px;
@@ -1232,16 +1266,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  min-height: 20px;
-  margin: 0 0 3px;
-  padding: 0 4px;
+  min-height: 24px;
+  margin: 0 0 4px;
+  padding: 0 2px;
   background: transparent;
   border: 0;
   border-radius: 0;
   min-width: 0;
 }
 .wb-composer-meta--bottom {
-  margin: 4px 0 0;
+  margin: 5px 0 0;
   justify-content: space-between;
   gap: 8px;
 }
@@ -1258,22 +1292,18 @@
   flex-wrap: nowrap;
   flex-shrink: 0;
   gap: 4px;
-  padding-right: calc(
-    var(--wb-composer-btn-size, 36px) * 2 +
-    var(--wb-control-gap, 8px) * 2 +
-    var(--wb-composer-control-inset, 8px) - 4px
-  );
+  padding-right: 0;
 }
 .wb-composer-meta__right .model-selector__trigger,
 .wb-composer-meta__right .wb-composer__model,
 .wb-composer-meta__right .permission-picker button {
-  height: 28px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 7px;
   gap: 4px;
   border: 0;
   border-radius: var(--wb-icon-btn-radius, 6px);
   background: transparent;
-  font-size: var(--wb-font-size-sm, 12px);
+  font-size: var(--wb-font-size-xs, 11px);
   font-weight: 500;
   color: var(--wb-text-medium);
   white-space: nowrap;
@@ -1295,16 +1325,16 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
+  height: 24px;
   max-width: 200px;
   min-width: 0;
   border: none;
   background: transparent;
   cursor: pointer;
   font-family: inherit;
-  font-size: var(--wb-font-size-sm, 12px);
+  font-size: var(--wb-font-size-xs, 11px);
   border-radius: var(--wb-icon-btn-radius, 6px);
-  padding: 0 8px;
+  padding: 0 7px;
   color: var(--wb-text-medium);
 }
 .wb-composer-meta__btn:hover,
@@ -1313,9 +1343,9 @@
   color: var(--wb-text-strong);
 }
 .wb-composer-meta .workspace-picker__trigger {
-  height: 28px;
-  font-size: var(--wb-font-size-sm, 12px);
-  padding: 0 8px;
+  height: 24px;
+  font-size: var(--wb-font-size-xs, 11px);
+  padding: 0 7px;
   gap: 4px;
   border-radius: var(--wb-icon-btn-radius, 6px);
 }
@@ -1411,20 +1441,20 @@
 }
 
 .wb-composer__footer .model-selector__trigger {
-  height: 32px;
-  padding: 0 10px;
-  gap: 6px;
-  border-radius: 10px;
+  height: 24px;
+  padding: 0 7px;
+  gap: 4px;
+  border-radius: var(--wb-icon-btn-radius, 6px);
   max-width: 100%;
-  font-size: var(--wb-font-size-base, 13px);
+  font-size: var(--wb-font-size-xs, 11px);
   font-weight: 500;
-  color: var(--wb-text-strong);
+  color: var(--wb-text-medium);
 }
 
 .wb-composer__footer .model-selector__arrow,
 .wb-composer__footer .permission-picker__trigger-icon {
-  width: var(--wb-composer-icon-disclosure, 12px);
-  height: var(--wb-composer-icon-disclosure, 12px);
+  width: var(--wb-composer-icon-disclosure, 11px);
+  height: var(--wb-composer-icon-disclosure, 11px);
 }
 
 .wb-composer__footer .permission-picker {
@@ -1434,10 +1464,13 @@
 }
 
 .wb-composer__footer .permission-picker button {
-  height: var(--wb-composer-btn-size, 36px);
-  padding: 0 10px;
-  border-radius: var(--wb-pill-radius, 9999px);
-  font-size: var(--wb-font-size-base, 13px);
+  height: 24px;
+  padding: 0 7px;
+  gap: 4px;
+  border-radius: var(--wb-icon-btn-radius, 6px);
+  font-size: var(--wb-font-size-xs, 11px);
+  font-weight: 500;
+  color: var(--wb-text-medium);
   min-width: 0;
   max-width: 100%;
   white-space: nowrap;

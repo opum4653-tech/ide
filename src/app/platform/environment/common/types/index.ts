@@ -46,6 +46,9 @@ export interface CommandOutputContent {
    
   output: string;
   exitCode?: number | null;
+  cwd?: string;
+  ptySessionId?: string;
+  fullOutputPath?: string;
 }
 
 export type ToolCallContent = TextContent | DiffContent | CommandOutputContent;

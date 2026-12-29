@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildWorkspaceRepoMap } from "./repoMap";
 import { getAgentHostDeps } from "../../common/contracts/hostDeps";
+import { getAgentRuntimeConfig } from "../agent/agentRuntimeConfig";
 import { getAgentScratchRoot } from "../tools/fs/workspace/scratchWorkspace";
 import { formatLiveTerminalStateBlock } from "../tools/terminal/policy/terminalState";
 
@@ -217,6 +218,12 @@ export async function buildStaticEnvBlock(cwd: string): Promise<string> {
     `cwd: ${cwd}`,
     `scratchRoot: ${getAgentScratchRoot()}`,
     `os: ${process.platform} (${process.arch}), node: ${process.version}`,
+    ...(process.platform === "win32"
+      ? [
+          `shellFlavor: powershell (Windows commands run via PowerShell; use built-in read/grep/find tools for file search/reading instead of POSIX grep/cat)`,
+          `pathFormat: Use standard Windows drive paths like C:/dir/file (never MSYS /C:/dir/file prefixes)`,
+        ]
+      : []),
     `stack: ${stacks.join(", ") || "Generic"}`,
   ];
   if (analyzed && analyzed.phase === "analyzed") {
@@ -248,7 +255,10 @@ export async function buildTurnEnvDeltaBlock(cwd: string): Promise<string> {
   const git = await quickGitSummary(cwd);
   const editor = getActiveEditorContext();
   const terminalsBlock = formatLiveTerminalStateBlock();
-  const lines: string[] = [];
+  const runtimeCfg = getAgentRuntimeConfig();
+  const lines: string[] = [
+    `accessPolicy: runMode=${runtimeCfg.runMode}, readAccess=${runtimeCfg.readAccess}`,
+  ];
 
   if (git) {
     lines.push(`git: branch=${git.branch}, dirtyFiles=${git.dirtyCount}`);
@@ -285,6 +295,12 @@ export async function buildDynamicEnvBlock(cwd: string): Promise<string> {
     `cwd: ${cwd}`,
     `scratchRoot: ${getAgentScratchRoot()}`,
     `os: ${process.platform} (${process.arch}), node: ${process.version}`,
+    ...(process.platform === "win32"
+      ? [
+          `shellFlavor: powershell (Windows commands run via PowerShell; use built-in read/grep/find tools for file search/reading instead of POSIX grep/cat)`,
+          `pathFormat: Use standard Windows drive paths like C:/dir/file (never MSYS /C:/dir/file prefixes)`,
+        ]
+      : []),
     `stack: ${stacks.join(", ") || "Generic"}`,
   ];
   if (analyzed && analyzed.phase === "analyzed") {

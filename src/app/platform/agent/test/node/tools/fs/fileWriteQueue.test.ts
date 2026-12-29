@@ -9,34 +9,46 @@ import { withFileWriteLock, withMultiFileWriteLocks } from "../../../../node/too
 describe("fileWriteQueue", () => {
   it("runs writes to distinct files in parallel while serializing same-file writes", async () => {
     const events: string[] = [];
+    let releaseSame1!: () => void;
+    const same1Gate = new Promise<void>((resolve) => {
+      releaseSame1 = resolve;
+    });
+    let same1Entered!: () => void;
+    const same1Started = new Promise<void>((resolve) => {
+      same1Entered = resolve;
+    });
 
     const p1 = withFileWriteLock("src/same.ts", async () => {
       events.push("same-1:start");
-      await new Promise((r) => setTimeout(r, 25));
+      same1Entered();
+      await same1Gate;
       events.push("same-1:end");
       return 1;
     });
 
+    await same1Started;
+
     const p2 = withFileWriteLock("src/same.ts", async () => {
       events.push("same-2:start");
-      await new Promise((r) => setTimeout(r, 5));
       events.push("same-2:end");
       return 2;
     });
 
     const pOther = withFileWriteLock("src/other.ts", async () => {
       events.push("other:start");
-      await new Promise((r) => setTimeout(r, 5));
       events.push("other:end");
       return 3;
     });
 
-    const results = await Promise.all([p1, p2, pOther]);
-    expect(results).toEqual([1, 2, 3]);
+    expect(await pOther).toBe(3);
+    releaseSame1();
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect([r1, r2, 3]).toEqual([1, 2, 3]);
 
     // same-2 must not start until same-1 finishes
     expect(events.indexOf("same-1:end")).toBeLessThan(events.indexOf("same-2:start"));
-    // other.ts must start & finish without waiting for same-1
+    // other.ts must finish before same-1 releases
     expect(events.indexOf("other:end")).toBeLessThan(events.indexOf("same-1:end"));
   });
 

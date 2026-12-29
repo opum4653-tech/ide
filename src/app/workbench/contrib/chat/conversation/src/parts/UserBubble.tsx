@@ -194,7 +194,7 @@ export function UserBubble({
                 aria-label="Stop generating"
                 data-testid="user-bubble-stop-btn"
               >
-                <Square size={9} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
+                <Square size={10} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
             {typeof rewindPromptIndex === "number" && onRewindTo && (
@@ -206,7 +206,7 @@ export function UserBubble({
                 aria-label="Undo and rewind to this message"
                 data-testid="user-bubble-rewind-btn"
               >
-                <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                <Undo2 size={13} strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -258,8 +258,8 @@ export function UserBubble({
               tooltip="Copy"
               copiedTooltip="Copied"
               onCopy={() => copyText(userDisplayedText, "Copied")}
-              idleIcon={<Copy size={12} strokeWidth={1.75} />}
-              copiedIcon={<Check size={12} strokeWidth={2} />}
+              idleIcon={<Copy size={13} strokeWidth={1.75} />}
+              copiedIcon={<Check size={13} strokeWidth={2} />}
             />
           </div>
         )}

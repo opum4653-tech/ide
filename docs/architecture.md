@@ -154,3 +154,24 @@ Every agent and contributor working on this codebase MUST comply with these stru
    - Whenever modifying a pre-existing legacy file that exceeds the budget, decompose its responsibilities into sub-modules rather than growing it.
 3. **Mandatory Temporary Test Cleanup:**
    - Any temporary test files, mock outputs, scratch probes, or verification fixtures created while testing MUST be deleted before task completion. Keep only permanent automated tests inside dedicated `test/` folders.
+
+---
+
+## 6. Mandatory UI Watermark System (STRICT — Applies to All Empty & Idle Surfaces)
+
+Every empty, idle, or zero-data workbench surface across the application MUST render the single-source VS Code-aligned watermark instead of bare unbranded placeholder text or duplicate logo markup:
+
+1. **Single-Source Primitive & Controller (`@app/primitives`):**
+   - Use **`WorkbenchWatermark`** ([`WorkbenchWatermark.tsx`](../src/app/workbench/contrib/ui/primitives/src/components/WorkbenchWatermark.tsx)) backed by [`watermarkEntries.ts`](../src/app/workbench/contrib/ui/primitives/src/controller/watermarkEntries.ts) and [`Watermark.module.css`](../src/app/workbench/contrib/ui/primitives/src/styles/Watermark.module.css) for all React views.
+   - For vanilla DOM VS Code workbench views (such as [`TerminalTabbedView`](../src/app/workbench/contrib/terminal/browser/terminalTabbedView.ts)), render the symmetrical `.vscode-terminal-watermark` layer using the identical monochrome SVG brand geometry, `@app/product` label, and `--wb-watermark-*` CSS variables.
+2. **Centralized Theme Parity Tokens (`--wb-watermark-*`):**
+   - All watermark foregrounds, subtle glyph opacity, and shortcut keycap pills (`<kbd>`) MUST come strictly from `--wb-watermark-fg`, `--wb-watermark-title-fg`, `--wb-watermark-label-fg`, `--wb-watermark-keycap-bg`, `--wb-watermark-keycap-fg`, and `--wb-watermark-glyph-opacity` defined in `src/app/workbench/browser/styles/globals.css` with automatic Day Mode and Dark Mode parity.
+   - Brand text is resolved exclusively via `product.nameShort` (`@app/product`), never hardcoded, and watermark elements MUST stay strictly borderless (`border: none`).
+3. **Mandatory Full-Source Surface Coverage:**
+   - **Startup / Home:** Non-interactive ambient watermark backdrop (`surface="startup"`, `backdrop`) in `StartupLayout.tsx`.
+   - **Conversation / Chat Empty State:** `ChatViewEmptyState.tsx` (`surface="chat"`, `showShortcuts`).
+   - **Workspace Editor / Diff / Previews:** `WorkspaceEditorPane.tsx` empty diff/fallback views & `PlaceholderPage.tsx` empty states (`surface="editor" | "panel"`).
+   - **Bottom Integrated Terminal:** Empty/pre-attach state in `TerminalTabbedView.ts` (`.vscode-terminal-watermark`).
+   - **Right Sidebar, Side Panel & Changes Review:** All zero-data branches in `RightSidebar.tsx`, `RightSymbolsPanel.tsx`, `RightPlanPanel.tsx`, `RightChangesPanel.tsx`, `sidepanel/content.tsx`, and `SessionChangesReviewPanel.tsx`.
+   - **Future UI Rule:** Any new page, sidebar, editor pane, drawer, or panel added in the future MUST use `WorkbenchWatermark` for its empty/idle state (`loading === false` with 0 items) and `Skeleton` / `SkeletonCard` while `loading === true`.
+

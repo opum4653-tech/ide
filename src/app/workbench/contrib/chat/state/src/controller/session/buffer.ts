@@ -140,6 +140,16 @@ export function reconcilePartList(
       break;
     }
   }
+  if (lastIdx === -1 && kind === "thought") {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      if (p?.kind === "text") break;
+      if (p?.kind === "thought" && (!p.complete || p.text.trim() === blockText.trim())) {
+        lastIdx = i;
+        break;
+      }
+    }
+  }
   if (lastIdx !== -1) {
     const existing = parts[lastIdx]!;
     if (existing.kind === kind) {

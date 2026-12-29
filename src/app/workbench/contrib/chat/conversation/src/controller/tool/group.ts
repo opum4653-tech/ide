@@ -392,7 +392,7 @@ export function formatActivityGroupPresentation(
         isAnalyze: base.isAnalyze,
         isActive: true,
         verb: innerSummary.verb,
-        target: trailingOpenThought ? `Thinking · ${trailingOpenThought}` : "Thinking",
+        target: trailingOpenThought ? `· Thinking · ${trailingOpenThought}` : "· Thinking",
         detailSummary: capitalizedSummary,
         failedCount,
         showProgressRatio: false,

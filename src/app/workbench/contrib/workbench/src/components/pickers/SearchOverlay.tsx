@@ -12,9 +12,10 @@ import {
 } from "react";
 import debounce from "lodash/debounce";
 import { format } from "date-fns";
-import { Search, X, Clock, FileText, CalendarDays, ListTodo, FolderKanban, Inbox, Terminal } from "lucide-react";
+import { CalendarDays, Clock, FileText, FolderKanban, Inbox, ListTodo, Terminal } from "lucide-react";
 import { Command } from "cmdk";
-import { Modal, Skeleton, SkeletonShapeBlock } from "@app/primitives";
+import { ModalShell } from "@app/dialogs";
+import { SkeletonShapeBlock } from "@app/primitives";
 import { useLocale } from "@app/locale/client";
 import { useSessionsStore } from "@/stores/sessionsStore";
 import { calendarList, collaborationSnapshot, sessionSearch, tasksListForSession } from "@app/contract/ninsorAgentClient";
@@ -46,7 +47,6 @@ export function SearchOverlay({
   onClose,
   onSelect,
   onSelectProject,
-  onSelectAssistant,
   onSelectKnowledge,
   currentSessionId,
   onSelectCalendar,
@@ -204,52 +204,38 @@ export function SearchOverlay({
   if (!open) return null;
 
   return (
-    <Modal
+    <ModalShell
       open={open}
       onClose={onClose}
+      size="md"
       ariaLabel="Global Search"
-      backdropClassName="conversation-search-modal__overlay"
-      className="conversation-search-modal"
-      unstyledBody
+      className="wb-quick-input"
     >
-      <Command shouldFilter={false} loop label="Global Search">
-        <div className="conversation-search-modal__input-wrapper">
-          <Search size={16} strokeWidth={1.75} className="conversation-search-modal__icon" />
+      <Command data-testid="conversation-search-quick-input" shouldFilter={false} loop label="Global Search">
+        <div className="wb-quick-input__header">
           <Command.Input
             ref={inputRef}
-            className="conversation-search-modal__input"
+            className="wb-quick-input__box"
             placeholder={
               (pluginCommands?.length ?? 0) > 0
-                ? "Search conversations / commands, or type / to run plugin command…"
-                : "Search conversation title or content…"
+                ? "Search conversations, workspace, or type / to run a command"
+                : "Search conversations, tasks, projects, or knowledge base"
             }
             value={query}
             onValueChange={setQuery}
             aria-label="Global Search"
+            autoFocus
           />
-          {searching && (
-            <span className="conversation-search-modal__spinner" role="status" aria-label="Searching">
-              <Skeleton width={72} height={12} borderRadius={4} />
-            </span>
-          )}
-          <button
-            className="conversation-search-modal__close"
-            onClick={onClose}
-            aria-label={t("searchOverlay.close")}
-            type="button"
-          >
-            <X size={16} strokeWidth={1.75} />
-          </button>
         </div>
 
-        <div className="conversation-search-modal__scopes" role="group" aria-label={t("searchOverlay.scopesLabel")}>
+        <div className="wb-quick-input__scopes" role="group" aria-label={t("searchOverlay.scopesLabel")}>
           {SEARCH_SCOPES.map((candidate) => (
             <button
               key={candidate.id}
               type="button"
               className={
-                "conversation-search-modal__scope" +
-                (scope === candidate.id ? " conversation-search-modal__scope--active" : "")
+                "wb-quick-input__scope" +
+                (scope === candidate.id ? " wb-quick-input__scope--active" : "")
               }
               aria-pressed={scope === candidate.id}
               onClick={() => setScope(candidate.id)}
@@ -259,209 +245,216 @@ export function SearchOverlay({
           ))}
         </div>
 
-        <Command.List id="conversation-search-results" className="conversation-search-modal__body" label="Search results">
-          {searching && !hasAnyResults && (
-            <Command.Loading>
-              <div className="conversation-search-modal__loading" role="status" aria-busy="true" aria-label="Searching">
-                <SkeletonShapeBlock shape="list-item" count={5} />
-              </div>
-            </Command.Loading>
-          )}
-
-          {visibleCommands.length > 0 && (
-            <Command.Group heading={`Plugin Commands (${visibleCommands.length})`} className="conversation-search-modal__group">
-              {visibleCommands.map((command) => (
-                <Command.Item
-                  key={command.id}
-                  value={`command:${command.id}:${pluginCommandLabel(command)}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => executeCommand(command)}
-                >
-                  <Terminal size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <span className="conversation-search-modal__item-title">
-                    {pluginCommandLabel(command)}
-                  </span>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {localMatches.length > 0 && (
-            <Command.Group heading={`Local Conversations (${localMatches.length})`} className="conversation-search-modal__group">
-              {localMatches.slice(0, 30).map((s) => (
-                <Command.Item
-                  key={s.sessionId}
-                  value={`local:${s.sessionId}:${s.title}`}
-                  className="conversation-search-modal__item"
-                  onSelect={() => {
-                    onSelect(s.sessionId, s.cwd);
-                    onClose();
-                  }}
-                >
-                  <Clock size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <span className="conversation-search-modal__item-title">{s.title}</span>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {remoteOnly.length > 0 && (
-            <Command.Group heading={t("searchOverlay.remoteResults", { count: remoteOnly.length })} className="conversation-search-modal__group">
-              {remoteOnly.map((h) => (
-                <Command.Item
-                  key={h.sessionId}
-                  value={`remote:${h.sessionId}:${h.title}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => {
-                    onSelect(h.sessionId, h.cwd);
-                    onClose();
-                  }}
-                >
-                  <FileText size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <div className="conversation-search-modal__item-body">
-                    <div className="conversation-search-modal__item-title">
-                      {h.title || h.sessionId.slice(0, 8)}
-                    </div>
-                    {h.snippet && (
-                      <div className="conversation-search-modal__item-snippet">{h.snippet}</div>
-                    )}
-                    {h.cwd && (
-                      <div className="conversation-search-modal__item-cwd">{h.cwd}</div>
-                    )}
-                  </div>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {taskHits.length > 0 && (
-            <Command.Group heading={`Current Session Tasks (${taskHits.length})`} className="conversation-search-modal__group">
-              {taskHits.map((task) => (
-                <Command.Item
-                  key={task.id}
-                  value={`task:${task.id}:${task.content}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => {
-                    if (currentSessionId) onSelect(currentSessionId);
-                    onClose();
-                  }}
-                >
-                  <ListTodo size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <div className="conversation-search-modal__item-body">
-                    <div className="conversation-search-modal__item-title">{task.content}</div>
-                    <div className="conversation-search-modal__item-cwd">Task · {task.status}</div>
-                  </div>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {calendarHits.length > 0 && (
-            <Command.Group heading={`Calendar (${calendarHits.length})`} className="conversation-search-modal__group">
-              {calendarHits.map((event) => (
-                <Command.Item
-                  key={event.id}
-                  value={`calendar:${event.id}:${event.title}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => {
-                    onSelectCalendar?.();
-                    onClose();
-                  }}
-                >
-                  <CalendarDays size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <div className="conversation-search-modal__item-body">
-                    <div className="conversation-search-modal__item-title">{event.title}</div>
-                    <div className="conversation-search-modal__item-snippet">
-                      {formatEventDate(event.start)} · {event.location || event.roomId}
-                    </div>
-                  </div>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {projectHits.length > 0 && (
-            <Command.Group heading={t("searchOverlay.projectsAndAssets", { count: projectHits.length })} className="conversation-search-modal__group">
-              {projectHits.map((project) => (
-                <Command.Item
-                  key={project.id}
-                  value={`project:${project.id}:${project.name}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => {
-                    onSelectProject?.(project.id);
-                    onClose();
-                  }}
-                >
-                  <FolderKanban size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <div className="conversation-search-modal__item-body">
-                    <div className="conversation-search-modal__item-title">{project.name}</div>
-                    <div className="conversation-search-modal__item-snippet">
-                      Project · {project.assets.length} assets · {project.tasks.length} tasks
-                      {project.tags?.length ? ` · Tags: ${project.tags.join(", ")}` : ""}
-                    </div>
-                  </div>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {inboxHits.length > 0 && (
-            <Command.Group heading={`Assistant Inbox (${inboxHits.length})`} className="conversation-search-modal__group">
-              {inboxHits.map((item) => (
-                <Command.Item
-                  key={item.id}
-                  value={`inbox:${item.id}:${item.title}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => onClose()}
-                >
-                  <Inbox size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <div className="conversation-search-modal__item-body">
-                    <div className="conversation-search-modal__item-title">{item.title}</div>
-                    <div className="conversation-search-modal__item-snippet">{item.summary}</div>
-                  </div>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {knowledgeHits.length > 0 && (
-            <Command.Group heading={`Knowledge Base Documents (${knowledgeHits.length})`} className="conversation-search-modal__group">
-              {knowledgeHits.map((entry) => (
-                <Command.Item
-                  key={`${entry.source ?? "kb"}:${entry.id}`}
-                  value={`kb:${entry.id}:${entry.title}`}
-                  className="conversation-search-modal__item conversation-search-modal__item--remote"
-                  onSelect={() => {
-                    onSelectKnowledge?.(entry.id, entry.url);
-                    onClose();
-                  }}
-                >
-                  <FileText size={14} strokeWidth={1.75} className="conversation-search-modal__item-icon" />
-                  <div className="conversation-search-modal__item-body">
-                    <div className="conversation-search-modal__item-title">{entry.title}</div>
-                    <div className="conversation-search-modal__item-snippet">
-                      {entry.snippet || entry.source || "Knowledge Base"}
-                    </div>
-                  </div>
-                </Command.Item>
-              ))}
-            </Command.Group>
-          )}
-
-          {!searching && !hasAnyResults && query.trim().length > 0 && (
-            <Command.Empty className="conversation-search-modal__empty">
-              No matching workspace content found
-            </Command.Empty>
-          )}
-
-          {!searching && !hasAnyResults && query.trim().length === 0 && (
-            <div className="conversation-search-modal__count">
-              Type keywords to search conversations, tasks, calendar, projects, and knowledge base
+        <div className="wb-quick-input__message">
+          {searching && !hasAnyResults ? (
+            <div role="status" aria-busy="true" aria-label="Searching">
+              <SkeletonShapeBlock shape="list-item" count={4} />
             </div>
+          ) : (
+            "Press 'Enter' to open selected result or 'Escape' to cancel"
           )}
-        </Command.List>
+        </div>
+
+        {(hasAnyResults || query.trim().length > 0) && (
+          <Command.List id="conversation-search-results" className="wb-quick-input__list" label="Search results">
+            {visibleCommands.length > 0 && (
+              <Command.Group heading={`Plugin Commands (${visibleCommands.length})`}>
+                {visibleCommands.map((command) => (
+                  <Command.Item
+                    key={command.id}
+                    value={`command:${command.id}:${pluginCommandLabel(command)}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => executeCommand(command)}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <Terminal size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-title">{pluginCommandLabel(command)}</span>
+                    </span>
+                    <span className="wb-quick-input__row-detail">Command</span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {localMatches.length > 0 && (
+              <Command.Group heading={`Local Conversations (${localMatches.length})`}>
+                {localMatches.slice(0, 30).map((s) => (
+                  <Command.Item
+                    key={s.sessionId}
+                    value={`local:${s.sessionId}:${s.title}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => {
+                      onSelect(s.sessionId, s.cwd);
+                      onClose();
+                    }}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <Clock size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-title">{s.title}</span>
+                    </span>
+                    {s.cwd ? <span className="wb-quick-input__row-detail">{s.cwd}</span> : null}
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {remoteOnly.length > 0 && (
+              <Command.Group heading={t("searchOverlay.remoteResults", { count: remoteOnly.length })}>
+                {remoteOnly.map((h) => (
+                  <Command.Item
+                    key={h.sessionId}
+                    value={`remote:${h.sessionId}:${h.title}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => {
+                      onSelect(h.sessionId, h.cwd);
+                      onClose();
+                    }}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <FileText size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-body">
+                        <span className="wb-quick-input__row-title">
+                          {h.title || h.sessionId.slice(0, 8)}
+                        </span>
+                        {h.snippet ? (
+                          <span className="wb-quick-input__row-snippet">{h.snippet}</span>
+                        ) : null}
+                      </span>
+                    </span>
+                    {h.cwd ? <span className="wb-quick-input__row-detail">{h.cwd}</span> : null}
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {taskHits.length > 0 && (
+              <Command.Group heading={`Current Session Tasks (${taskHits.length})`}>
+                {taskHits.map((task) => (
+                  <Command.Item
+                    key={task.id}
+                    value={`task:${task.id}:${task.content}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => {
+                      if (currentSessionId) onSelect(currentSessionId);
+                      onClose();
+                    }}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <ListTodo size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-title">{task.content}</span>
+                    </span>
+                    <span className="wb-quick-input__row-detail">{task.status}</span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {calendarHits.length > 0 && (
+              <Command.Group heading={`Calendar (${calendarHits.length})`}>
+                {calendarHits.map((event) => (
+                  <Command.Item
+                    key={event.id}
+                    value={`calendar:${event.id}:${event.title}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => {
+                      onSelectCalendar?.();
+                      onClose();
+                    }}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <CalendarDays size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-title">{event.title}</span>
+                    </span>
+                    <span className="wb-quick-input__row-detail">
+                      {formatEventDate(event.start)} · {event.location || event.roomId}
+                    </span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {projectHits.length > 0 && (
+              <Command.Group heading={t("searchOverlay.projectsAndAssets", { count: projectHits.length })}>
+                {projectHits.map((project) => (
+                  <Command.Item
+                    key={project.id}
+                    value={`project:${project.id}:${project.name}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => {
+                      onSelectProject?.(project.id);
+                      onClose();
+                    }}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <FolderKanban size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-title">{project.name}</span>
+                    </span>
+                    <span className="wb-quick-input__row-detail">
+                      {project.assets.length} assets · {project.tasks.length} tasks
+                    </span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {inboxHits.length > 0 && (
+              <Command.Group heading={`Assistant Inbox (${inboxHits.length})`}>
+                {inboxHits.map((item) => (
+                  <Command.Item
+                    key={item.id}
+                    value={`inbox:${item.id}:${item.title}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => onClose()}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <Inbox size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-body">
+                        <span className="wb-quick-input__row-title">{item.title}</span>
+                        {item.summary ? (
+                          <span className="wb-quick-input__row-snippet">{item.summary}</span>
+                        ) : null}
+                      </span>
+                    </span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {knowledgeHits.length > 0 && (
+              <Command.Group heading={`Knowledge Base Documents (${knowledgeHits.length})`}>
+                {knowledgeHits.map((entry) => (
+                  <Command.Item
+                    key={`${entry.source ?? "kb"}:${entry.id}`}
+                    value={`kb:${entry.id}:${entry.title}`}
+                    className="wb-quick-input__row"
+                    onSelect={() => {
+                      onSelectKnowledge?.(entry.id, entry.url);
+                      onClose();
+                    }}
+                  >
+                    <span className="wb-quick-input__row-lead">
+                      <FileText size={14} strokeWidth={1.75} className="wb-quick-input__row-icon" />
+                      <span className="wb-quick-input__row-body">
+                        <span className="wb-quick-input__row-title">{entry.title}</span>
+                        <span className="wb-quick-input__row-snippet">
+                          {entry.snippet || entry.source || "Knowledge Base"}
+                        </span>
+                      </span>
+                    </span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
+
+            {!searching && !hasAnyResults && query.trim().length > 0 && (
+              <Command.Empty className="wb-quick-input__empty">
+                No matching workspace content found
+              </Command.Empty>
+            )}
+          </Command.List>
+        )}
       </Command>
-    </Modal>
+    </ModalShell>
   );
 }
 

@@ -351,7 +351,7 @@
   text-align: left;
 }
 .artifacts-list__main:hover {
-  background: color-mix(in srgb, var(--wb-palette-black-100) 4%, transparent);
+  background: var(--wb-bg-hover);
 }
 .artifacts-list__main--active {
   background: var(--wb-bg-tertiary);
@@ -843,7 +843,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px 8px;
-  min-height: 28px;
+  min-height: 26px;
   padding: 2px 6px;
   border: none;
   border-radius: 6px;
@@ -1523,7 +1523,8 @@
 }
 .inline-diff-card {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   width: 100%;
   min-width: 0;
   border: none;
@@ -1531,6 +1532,72 @@
   background: transparent;
   box-sizing: border-box;
   transition: background 120ms ease, opacity 120ms ease;
+}
+.inline-diff-card__toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--wb-icon-btn-radius, 6px);
+  background: transparent;
+  color: var(--wb-text-weak);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.inline-diff-card__toggle-btn:hover,
+.inline-diff-card__toggle-btn:focus-visible {
+  background: var(--wb-icon-btn-hover-bg);
+  color: var(--wb-text-strong);
+}
+.inline-diff-card__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 6px 6px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--wb-radius-md, 8px);
+  background: var(--wb-card-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.inline-diff-card__code {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  font-family: var(--wb-font-code-family);
+  font-size: var(--wb-font-size-xs);
+  line-height: 18px;
+}
+.inline-diff-card__preview .diff__line--add {
+  background: var(--wb-diff-add-bg);
+}
+.inline-diff-card__preview .diff__line--del {
+  background: var(--wb-diff-del-bg);
+}
+.inline-diff-card__preview .diff__line--add .diff__line-prefix {
+  color: var(--wb-diff-add-fg);
+}
+.inline-diff-card__preview .diff__line--del .diff__line-prefix {
+  color: var(--wb-diff-del-fg);
+}
+.inline-diff-card__more-btn {
+  align-self: flex-start;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-brand);
+  font-size: var(--wb-font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+.inline-diff-card__more-btn:hover {
+  text-decoration: underline;
 }
 .inline-diff-card:hover {
   background: var(--wb-bg-hover);
@@ -1642,7 +1709,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--wb-icon-btn-size);
+  width: 22px;
   height: 22px;
   padding: 0;
   border: none;

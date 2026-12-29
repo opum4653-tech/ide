@@ -79,28 +79,74 @@ export class LocalPty extends Disposable implements ITerminalChildProcess {
       return { message: "Electron IPC bridge is unavailable." };
     }
     try {
-      const argsList = Array.isArray(this._launchConfig.args)
-        ? this._launchConfig.args
-        : typeof this._launchConfig.args === "string"
-          ? [this._launchConfig.args]
-          : undefined;
-      const created = (await api.invoke("terminal:create", {
-        cwd: this._launchConfig.cwd,
-        cols: this._cols,
-        rows: this._rows,
-        shellPath: this._launchConfig.executable,
-        args: argsList,
-      })) as {
+      let created: {
         id: string;
         pid: number;
         cwd: string;
         shell: string;
         profileName?: string;
         icon?: string;
-      };
+        title?: string;
+        exited?: boolean;
+        exitCode?: number | null;
+        buffer?: string;
+      } | null = null;
+
+      if (this._launchConfig.attachSessionId) {
+        const attached = (await api.invoke("terminal:attachAgentPty", {
+          id: this._launchConfig.attachSessionId,
+        })) as {
+          found?: boolean;
+          id?: string;
+          pid?: number;
+          cwd?: string;
+          shell?: string;
+          title?: string;
+          exited?: boolean;
+          exitCode?: number | null;
+          buffer?: string;
+        } | null;
+        if (attached?.found && attached.id) {
+          created = {
+            id: attached.id,
+            pid: attached.pid ?? 0,
+            cwd: attached.cwd ?? this._launchConfig.cwd ?? "",
+            shell: attached.shell ?? this._launchConfig.executable ?? "powershell",
+            profileName: attached.title ?? this._launchConfig.name,
+            icon: this._launchConfig.icon,
+            exited: attached.exited,
+            exitCode: attached.exitCode,
+            buffer: attached.buffer,
+          };
+        }
+      }
+
+      if (!created) {
+        const argsList = Array.isArray(this._launchConfig.args)
+          ? this._launchConfig.args
+          : typeof this._launchConfig.args === "string"
+            ? [this._launchConfig.args]
+            : undefined;
+        created = (await api.invoke("terminal:create", {
+          cwd: this._launchConfig.cwd,
+          cols: this._cols,
+          rows: this._rows,
+          shellPath: this._launchConfig.executable,
+          args: argsList,
+        })) as {
+          id: string;
+          pid: number;
+          cwd: string;
+          shell: string;
+          profileName?: string;
+          icon?: string;
+        };
+      }
 
       if (this._disposed) {
-        void api.invoke("terminal:kill", { id: created.id }).catch(() => undefined);
+        if (!this._launchConfig.attachSessionId) {
+          void api.invoke("terminal:kill", { id: created.id }).catch(() => undefined);
+        }
         return undefined;
       }
 
@@ -121,6 +167,10 @@ export class LocalPty extends Disposable implements ITerminalChildProcess {
       if (offOutput) this._register(toDisposable(offOutput));
       if (offExit) this._register(toDisposable(offExit));
 
+      if (created.buffer) {
+        this._onProcessData.fire(created.buffer);
+      }
+
       this._onProcessReady.fire({
         pid: created.pid,
         cwd: created.cwd,
@@ -140,6 +190,9 @@ export class LocalPty extends Disposable implements ITerminalChildProcess {
         type: ProcessPropertyType.Title,
         value: this._launchConfig.name || created.profileName || created.shell,
       });
+      if (created.exited) {
+        this._onProcessExit.fire(created.exitCode ?? 0);
+      }
       return undefined;
     } catch (error) {
       return {

@@ -9,7 +9,8 @@ import { cp, mkdir, readdir, rename, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { getAgentHostDeps } from "../../../../common/contracts/hostDeps";
 import { registerGuardedTool } from "../../common/toolSafety";
-import { resolveActiveCwd, resolveToolPath } from "../workspace/paths";
+import { resolveActiveCwd } from "../workspace/paths";
+import { resolveScopedToolPath } from "../workspace/scopedPaths";
 
 async function trashOrQuarantine(absPath: string, baseCwd: string): Promise<{ method: "trash" | "quarantine"; destination?: string }> {
   try {
@@ -43,8 +44,8 @@ export function registerFsMutationTools(ninsorAgent: ExtensionAPI, baseCwd: stri
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const src = resolveToolPath(activeCwd, params.source);
-      const dst = resolveToolPath(activeCwd, params.destination);
+      const src = resolveScopedToolPath(activeCwd, params.source, { ctx, mode: "read" });
+      const dst = resolveScopedToolPath(activeCwd, params.destination, { ctx, mode: "write" });
       const overwrite = Boolean(params.overwrite);
       if (!existsSync(src)) throw new Error(`Source not found: ${src}`);
       if (!overwrite && existsSync(dst)) throw new Error(`Destination already exists: ${dst}`);
@@ -73,8 +74,8 @@ export function registerFsMutationTools(ninsorAgent: ExtensionAPI, baseCwd: stri
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const src = resolveToolPath(activeCwd, params.source);
-      const dst = resolveToolPath(activeCwd, params.destination);
+      const src = resolveScopedToolPath(activeCwd, params.source, { ctx, mode: "read" });
+      const dst = resolveScopedToolPath(activeCwd, params.destination, { ctx, mode: "write" });
       const overwrite = Boolean(params.overwrite);
       if (!existsSync(src)) throw new Error(`Source not found: ${src}`);
       if (!overwrite && existsSync(dst)) throw new Error(`Destination already exists: ${dst}`);
@@ -101,7 +102,7 @@ export function registerFsMutationTools(ninsorAgent: ExtensionAPI, baseCwd: stri
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const target = resolveToolPath(activeCwd, params.path);
+      const target = resolveScopedToolPath(activeCwd, params.path, { ctx, mode: "write" });
       await stat(target);
       const res = await trashOrQuarantine(target, activeCwd);
       return {
@@ -127,7 +128,7 @@ export function registerFsMutationTools(ninsorAgent: ExtensionAPI, baseCwd: stri
       required: ["pattern", "replacement"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const dir = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.directory);
+      const dir = resolveScopedToolPath(resolveActiveCwd(baseCwd, ctx), params.directory, { ctx, mode: "write" });
       const re = new RegExp(String(params.pattern));
       const replacement = String(params.replacement);
       const dryRun = params.dryRun === undefined ? true : Boolean(params.dryRun);
@@ -181,7 +182,7 @@ export function registerFsMutationTools(ninsorAgent: ExtensionAPI, baseCwd: stri
       required: ["dirPath"],
     },
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
-      const target = resolveToolPath(resolveActiveCwd(baseCwd, ctx), params.dirPath);
+      const target = resolveScopedToolPath(resolveActiveCwd(baseCwd, ctx), params.dirPath, { ctx, mode: "write" });
       await mkdir(target, { recursive: true });
       return {
         content: [{ type: "text", text: `Directory ready: ${target}` }],

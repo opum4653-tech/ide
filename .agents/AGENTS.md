@@ -102,6 +102,14 @@ the current implementation before changing or describing behavior.
        matching borderless variant in `SkeletonCard.tsx` (or preset in
        `Skeleton.tsx`) before wiring the page. Keep `<Spinner>` strictly on
        button actions and active live-execution step indicators.
+  6. **Mandatory UI Watermark Across Every Empty & Idle Surface (STRICT):**
+     Every empty/idle editor, chat view, terminal panel, right sidebar, tool
+     side panel, review panel, or startup backdrop MUST render the single-source
+     VS Code-aligned **`WorkbenchWatermark`** from `@app/primitives`
+     (`--wb-watermark-*` Light/Dark tokens in `globals.css`, `@app/product` brand
+     label, monochrome `N>` SVG geometry, and `border: none` shortcut keycaps) —
+     never plain unbranded `"Empty"` / `"No files"` text or duplicate logos
+     (see `docs/architecture.md` §6).
 - All global warning, confirmation, and modal dialogs MUST come from the single
   `@app/ui-dialogs` package (`GlobalWarningDialog` / `ConfirmDialog` /
   `ModalShell` backed by `@app/ui-primitives` `Modal` / `@radix-ui/react-dialog`).

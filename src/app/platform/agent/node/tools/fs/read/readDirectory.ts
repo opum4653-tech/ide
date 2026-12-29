@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { readdir, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
+import { normalizeInputToolPath } from "../workspace/paths";
 
 export interface DirectoryListingResult {
   content: Array<{ type: "text"; text: string }>;
@@ -19,18 +19,13 @@ export interface DirectoryListingResult {
 }
 
 /**
- * Resolves a `read` candidate path the same way a file read would: expands `~`,
- * keeps absolute paths, and resolves relative paths against the active workspace CWD.
+ * Resolves a `read` candidate path the same way a file read would: normalizes Windows/MSYS paths,
+ * expands `~`, keeps absolute paths, and resolves relative paths against the active workspace CWD.
  */
 export function resolveReadCandidatePath(rawPath: string, cwd: string): string {
-  const trimmed = rawPath.trim();
-  const expanded =
-    trimmed === "~"
-      ? homedir()
-      : trimmed.startsWith("~/") || trimmed.startsWith("~\\")
-        ? resolve(homedir(), trimmed.slice(2))
-        : trimmed;
-  return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
+  const expanded = normalizeInputToolPath(rawPath);
+  if (!expanded) return resolve(normalizeInputToolPath(cwd));
+  return isAbsolute(expanded) ? resolve(expanded) : resolve(normalizeInputToolPath(cwd), expanded);
 }
 
 /**

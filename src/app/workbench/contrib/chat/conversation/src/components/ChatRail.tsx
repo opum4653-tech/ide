@@ -71,7 +71,7 @@ export function ChatRail({
             title="Quick actions"
             data-testid="chat-rail-trigger"
           >
-            {open ? <X size={16} strokeWidth={2} /> : <Plus size={16} strokeWidth={2} />}
+            {open ? <X size={14} strokeWidth={1.9} /> : <Plus size={14} strokeWidth={1.9} />}
             <span className="chat-rail__trigger-label">{open ? "Close" : "Quick actions"}</span>
           </button>
         }

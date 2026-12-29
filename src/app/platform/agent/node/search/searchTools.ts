@@ -5,16 +5,33 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { relative } from "node:path";
-import { resolveActiveCwd, resolveToolPath } from "../tools/fs/workspace/paths";
+import { executeSshBaseTool, getSessionExecutionTarget } from "../resources/remoteExecution";
+import { isWithinRoot, resolveActiveCwd } from "../tools/fs/workspace/paths";
+import { extractSessionIdFromCtx, resolveScopedToolPath } from "../tools/fs/workspace/scopedPaths";
 import { registerGuardedTool } from "../tools/common/toolSafety";
 import { getUnifiedSearchEngine } from "./searchEngine";
 
-function normalizeSearchSubPath(root: string, rawPath: unknown): string | undefined {
+interface ResolvedSearchScope {
+  subPath?: string;
+  externalPath?: string;
+  allowOutsideRoot: boolean;
+}
+
+function resolveSearchTargetScope(root: string, rawPath: unknown, ctx?: unknown): ResolvedSearchScope {
   const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
-  if (!trimmed) return undefined;
-  const resolved = resolveToolPath(root, trimmed);
-  const rel = relative(root, resolved).replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-  return rel && rel !== "." ? rel : undefined;
+  if (!trimmed) return { allowOutsideRoot: false };
+  const resolved = resolveScopedToolPath(root, trimmed, { ctx, mode: "read" });
+  if (isWithinRoot(root, resolved)) {
+    const rel = relative(root, resolved).replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    return {
+      subPath: rel && rel !== "." ? rel : undefined,
+      allowOutsideRoot: false,
+    };
+  }
+  return {
+    externalPath: resolved,
+    allowOutsideRoot: true,
+  };
 }
 
 const MUTATING_FILE_TOOLS = new Set([
@@ -46,7 +63,7 @@ export function registerFastSearchTools(ninsorAgent: ExtensionAPI, baseCwd: stri
     name: "grep",
     label: "grep",
     description:
-      "Search file contents using indexed trigram filtering and bundled ripgrep verification. Respects .gitignore/.cursorignore/.appignore and workspace confinement.",
+      "Search file contents using indexed trigram filtering and bundled ripgrep verification. Respects .gitignore/.cursorignore/.appignore and active readAccess / execution scope policy.",
     access: "readonly",
     executionMode: "parallel",
     parameters: {
@@ -62,11 +79,21 @@ export function registerFastSearchTools(ninsorAgent: ExtensionAPI, baseCwd: stri
       },
       required: ["pattern"],
     },
-    execute: async (_id, params, signal, _onUpdate, ctx) => {
+    execute: async (_id, params, signal, onUpdate, ctx) => {
+      const sshTarget = getSessionExecutionTarget(extractSessionIdFromCtx(ctx));
+      if (sshTarget.kind === "ssh") {
+        return (await executeSshBaseTool(
+          "grep",
+          sshTarget,
+          (params && typeof params === "object" ? params : {}) as Record<string, unknown>,
+          signal,
+          onUpdate as ((partial: { content: Array<{ type: "text"; text: string }>; details: unknown }) => void) | undefined,
+        )) as never;
+      }
       const root = resolveActiveCwd(baseCwd, ctx);
       const pattern = String(params.pattern ?? "");
       if (!pattern) throw new Error("'pattern' is required.");
-      const targetPath = normalizeSearchSubPath(root, params.path);
+      const scope = resolveSearchTargetScope(root, params.path, ctx);
       if (!params.literal && pattern.length > 500) {
         throw new Error("Search pattern exceeds maximum length of 500 characters.");
       }
@@ -84,7 +111,9 @@ export function registerFastSearchTools(ninsorAgent: ExtensionAPI, baseCwd: stri
         literal: Boolean(params.literal),
         ignoreCase: Boolean(params.ignoreCase),
         glob: typeof params.glob === "string" ? params.glob : undefined,
-        subPath: targetPath,
+        subPath: scope.subPath,
+        externalPath: scope.externalPath,
+        allowOutsideRoot: scope.allowOutsideRoot,
         contextLines: typeof params.context === "number" ? params.context : 0,
         maxMatches,
         signal,
@@ -131,14 +160,26 @@ export function registerFastSearchTools(ninsorAgent: ExtensionAPI, baseCwd: stri
       },
       required: ["pattern"],
     },
-    execute: async (_id, params, signal, _onUpdate, ctx) => {
+    execute: async (_id, params, signal, onUpdate, ctx) => {
+      const sshTarget = getSessionExecutionTarget(extractSessionIdFromCtx(ctx));
+      if (sshTarget.kind === "ssh") {
+        return (await executeSshBaseTool(
+          "find",
+          sshTarget,
+          (params && typeof params === "object" ? params : {}) as Record<string, unknown>,
+          signal,
+          onUpdate as ((partial: { content: Array<{ type: "text"; text: string }>; details: unknown }) => void) | undefined,
+        )) as never;
+      }
       const root = resolveActiveCwd(baseCwd, ctx);
       const pattern = String(params.pattern ?? "").trim();
-      const targetPath = normalizeSearchSubPath(root, params.path);
+      const scope = resolveSearchTargetScope(root, params.path, ctx);
       const limit = Math.max(1, Math.min(2000, Number(params.limit ?? 1000)));
       const res = await engine.findFiles(root, {
         pattern,
-        subPath: targetPath,
+        subPath: scope.subPath,
+        externalPath: scope.externalPath,
+        allowOutsideRoot: scope.allowOutsideRoot,
         limit,
         signal,
       });

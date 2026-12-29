@@ -235,6 +235,9 @@ export class TerminalInstance extends Disposable implements ITerminalInstance {
   }
 
   private async _startProcess(): Promise<void> {
+    if (this.shellLaunchConfig.replayTranscript && !this._isDisposed) {
+      this._xterm.write(this.shellLaunchConfig.replayTranscript);
+    }
     const err = await this._pty.start();
     if (err && !this._isDisposed) {
       this._xterm.write(`\r\n\x1b[31m${err.message}\x1b[0m\r\n`);

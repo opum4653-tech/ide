@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import debounce from "lodash/debounce";
 import path from "path-browserify";
 import { Search } from "lucide-react";
-import { SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import { invoke } from "@app/platform/electronApi";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 import { useLiveStatusStore } from "@app/state/liveStatusStore";
@@ -78,9 +78,11 @@ export function RightSymbolsPanel({
 
   if (!cwd) {
     return (
-      <div className="app__right-sidebar-empty">
-        Open a trusted workspace folder to inspect PageRank-indexed symbols and modules.
-      </div>
+      <WorkbenchWatermark
+        surface="sidebar"
+        compact
+        subtitle="Open a trusted workspace folder to inspect PageRank-indexed symbols and modules."
+      />
     );
   }
 
@@ -102,7 +104,11 @@ export function RightSymbolsPanel({
       {loading && symbols.length === 0 ? (
         <SkeletonShapeBlock shape="entry-list" count={6} />
       ) : symbols.length === 0 ? (
-        <div className="right-panel-muted">No matching symbols found.</div>
+        <WorkbenchWatermark
+          surface="sidebar"
+          compact
+          subtitle="No matching symbols found."
+        />
       ) : (
         <ul className="right-symbols-list">
           {symbols.map((sym, idx) => (

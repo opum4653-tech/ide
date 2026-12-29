@@ -96,3 +96,10 @@ export {
   AccordionHeader,
 } from "../components/Accordion";
 export { ToastNotifications } from "../components/Toast";
+export { WorkbenchWatermark, type WorkbenchWatermarkProps } from "../components/WorkbenchWatermark";
+export {
+  resolveDefaultWatermarkEntries,
+  resolveWatermarkBrandLabel,
+  type WatermarkEntry,
+  type WatermarkSurfaceKind,
+} from "./watermarkEntries";

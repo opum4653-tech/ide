@@ -947,6 +947,41 @@
   min-height: 0;
 }
 
+.terminal-outer-container {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.vscode-terminal-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  user-select: none;
+  color: var(--wb-watermark-fg);
+}
+
+.vscode-terminal-watermark__glyph {
+  width: 36px;
+  height: 36px;
+  opacity: var(--wb-watermark-glyph-opacity, 0.22);
+  color: var(--wb-text-weak);
+}
+
+.vscode-terminal-watermark__brand {
+  font-size: var(--wb-font-size-2xs);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wb-watermark-fg);
+}
+
 .terminal-tabs-sash {
   position: relative;
   flex: 0 0 4px;
@@ -1527,6 +1562,22 @@
 
 .monaco-code-preview__host {
   height: 100%;
+}
+
+.wb-monaco-diff-add-line {
+  background: var(--wb-diff-add-bg);
+}
+
+.wb-monaco-diff-add-gutter {
+  border-left: 3px solid var(--wb-diff-add-fg);
+  background: var(--wb-diff-add-gutter-bg);
+  margin-left: 3px;
+}
+
+.wb-monaco-diff-del-gutter {
+  border-left: 3px solid var(--wb-diff-del-fg);
+  background: var(--wb-diff-del-gutter-bg);
+  margin-left: 3px;
 }
 
 .custom-cmd-field {

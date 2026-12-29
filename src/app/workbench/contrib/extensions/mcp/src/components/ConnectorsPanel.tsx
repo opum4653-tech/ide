@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Server, ShieldCheck, Trash2 } from "lucide-react";
-import { Button, RefreshButton, SkeletonCardGrid } from "@app/primitives";
+import { Button, RefreshButton, SkeletonCardGrid, WorkbenchWatermark } from "@app/primitives";
 import { confirm } from "@app/platform/electronApi";
 import {
   mcpAuthTrigger,
@@ -124,20 +124,23 @@ export function ConnectorsPanel({
         <SkeletonCardGrid variant="feature" columns={2} count={4} label="Loading connectors" />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <Server size={28} strokeWidth={1.5} className={styles.emptyIcon} aria-hidden="true" />
-          <p className={styles.emptyTitle}>
-            {queryKey ? "No matching connectors found" : "No MCP servers configured"}
-          </p>
-          <p className={styles.emptyDesc}>
-            {queryKey
-              ? "Try a different search term."
-              : "Add an app or MCP server from Discover to connect tools automatically."}
-          </p>
-          {!queryKey && onBrowseDiscover && (
-            <Button type="button" variant="secondary" size="sm" onClick={onBrowseDiscover}>
-              Browse Discover
-            </Button>
-          )}
+          <WorkbenchWatermark
+            surface="panel"
+            compact
+            title={queryKey ? "No matching connectors found" : "No MCP servers configured"}
+            subtitle={
+              queryKey
+                ? "Try a different search term."
+                : "Add an app or MCP server from Discover to connect tools automatically."
+            }
+            action={
+              !queryKey && onBrowseDiscover ? (
+                <Button type="button" variant="secondary" size="sm" onClick={onBrowseDiscover}>
+                  Browse Discover
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : (
         <div className={styles.itemGrid}>

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useEffect, useId, useRef, useState } from "react";
-import { RefreshButton, Skeleton } from "@app/primitives";
+import { RefreshButton, Skeleton, WorkbenchWatermark } from "@app/primitives";
 import {
   rewindExecute,
   rewindPoints,
@@ -203,7 +203,9 @@ export function RewindBar({
             </div>
           )}
           {!loading && points.length === 0 && (
-            <div className="rewind-bar__empty">No rewind points yet. This conversation is new.</div>
+            <div className="rewind-bar__empty">
+              <WorkbenchWatermark surface="panel" compact subtitle="No rewind points yet. This conversation is new." />
+            </div>
           )}
           <ul className="rewind-bar__timeline" role="listbox" aria-label="Rewind points">
             {points.map((p, idx) => (

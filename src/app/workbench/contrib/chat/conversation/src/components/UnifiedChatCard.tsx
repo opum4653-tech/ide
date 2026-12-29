@@ -264,16 +264,32 @@ function ToolCallCardInner({
           {copied ? <Check size={12} strokeWidth={2} /> : <Copy size={12} strokeWidth={1.75} />}
         </button>
       )}
-      {onOpen && (
+      {(isTerminal || onOpen) && (
         <button
           type="button"
           className="chat-card__action-btn"
           onClick={(e) => {
             e.stopPropagation();
-            onOpen(tc);
+            if (isTerminal) {
+              window.dispatchEvent(
+                new CustomEvent("app:open-terminal", {
+                  detail: {
+                    ptySessionId: termInfo?.ptySessionId,
+                    command: termInfo?.commandLine || termInfo?.presentedCommand || undefined,
+                    cwd: termInfo?.cdDirectory,
+                    output: termInfo?.outputText,
+                    exitCode: termInfo?.exitCode,
+                    language: termInfo?.language,
+                    title: termInfo?.presentedCommand || tc.title || "Terminal",
+                  },
+                }),
+              );
+              return;
+            }
+            onOpen?.(tc);
           }}
-          title="Open in detail panel"
-          aria-label="Open tool output in detail panel"
+          title={isTerminal ? "Open in bottom terminal" : "Open in detail panel"}
+          aria-label={isTerminal ? "Open in bottom terminal" : "Open tool output in detail panel"}
         >
           <Maximize2 size={12} strokeWidth={1.75} />
         </button>
@@ -326,7 +342,7 @@ function ToolCallCardInner({
       verb={presentation.verb}
       target={presentation.target}
       fileLink={
-        presentation.targetPath && dispatchOpenTargetFile
+        !presentation.isFailed && presentation.targetPath && dispatchOpenTargetFile
           ? {
               name: presentation.displayFileName || presentation.targetPath,
               rangeSuffix: presentation.lineRangeSuffix,
@@ -575,13 +591,6 @@ export function ToolGroupCard({
             if (!part.text.trim()) return null;
             const thoughtDone = complete || Boolean(part.complete) || idx < nestedParts.length - 1;
             const thoughtStreaming = isStreaming && isLive && !thoughtDone;
-            const thoughtHeadline =
-              part.text
-                .split(/\r?\n/)
-                .map((line) => line.replace(/^[#>*\-\s`]+/, "").replace(/[`*_]+/g, "").trim())
-                .find(Boolean) ?? "";
-            const shortHeadline =
-              thoughtHeadline.length > 52 ? `${thoughtHeadline.slice(0, 49).trimEnd()}...` : thoughtHeadline;
             return (
               <div
                 key={`thought-${idx}`}
@@ -596,11 +605,7 @@ export function ToolGroupCard({
                     </span>
                   )}
                   <span className={`chat-card__verb${thoughtStreaming ? " ob-shining-text" : ""}`}>
-                    {thoughtStreaming
-                      ? "Thinking"
-                      : shortHeadline
-                        ? `Thought · ${shortHeadline}`
-                        : "Thought"}
+                    {thoughtStreaming ? "Thinking" : "Thought"}
                   </span>
                 </div>
                 <div className="chat-card__prose">

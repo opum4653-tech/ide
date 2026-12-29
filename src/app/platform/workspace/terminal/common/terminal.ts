@@ -94,6 +94,8 @@ export interface IShellLaunchConfig {
   customTitle?: boolean;
   hideFromUser?: boolean;
   isFeatureTerminal?: boolean;
+  attachSessionId?: string;
+  replayTranscript?: string;
 }
 
 export enum TerminalLocation {

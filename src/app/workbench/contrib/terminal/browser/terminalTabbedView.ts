@@ -6,6 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Disposable, toDisposable } from "../../../../base/common/lifecycle.js";
+import { product } from "@app/product";
 import type { ITerminalProfile } from "../../../../platform/workspace/terminal/common/terminal.js";
 import type { ITerminalService } from "./terminal.js";
 import { TerminalTabList, TerminalTabsListSizes } from "./terminalTabsList.js";
@@ -33,6 +34,7 @@ export class TerminalTabbedView extends Disposable {
   private readonly _splitContainer: HTMLElement;
   private readonly _terminalOuterContainer: HTMLElement;
   private readonly _terminalGroupsContainer: HTMLElement;
+  private readonly _watermarkEl: HTMLElement;
   private readonly _tabsContainer: HTMLElement;
   private readonly _tabsSash: HTMLElement;
   private readonly _tabList: TerminalTabList;
@@ -207,6 +209,9 @@ export class TerminalTabbedView extends Disposable {
     this._terminalGroupsContainer.className = "terminal-groups-container";
     this._terminalOuterContainer.appendChild(this._terminalGroupsContainer);
 
+    this._watermarkEl = this._createTerminalWatermark();
+    this._terminalOuterContainer.appendChild(this._watermarkEl);
+
     this._tabsSash = document.createElement("div");
     this._tabsSash.className = "monaco-sash vertical terminal-tabs-sash";
 
@@ -250,6 +255,50 @@ export class TerminalTabbedView extends Disposable {
     this._renderProfileMenu(this._terminalService.availableProfiles);
     void this._terminalService.refreshAvailableProfiles();
     this._syncViewState();
+  }
+
+  private _createTerminalWatermark(): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "vscode-terminal-watermark";
+    wrap.setAttribute("data-testid", "wb-watermark");
+    wrap.setAttribute("data-watermark-surface", "terminal");
+    wrap.setAttribute("aria-hidden", "true");
+
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "vscode-terminal-watermark__glyph");
+    svg.setAttribute("viewBox", "0 0 256 256");
+    svg.setAttribute("fill", "none");
+    for (const d of [
+      "M 38 44 L 72 44 L 72 196 L 38 196 Z",
+      "M 68 44 L 104 44 L 170 162 L 170 44 L 200 44 L 200 196 L 164 196 L 98 78 L 98 196 L 68 196 Z",
+    ]) {
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "currentColor");
+      svg.appendChild(path);
+    }
+    const chevron = document.createElementNS(ns, "path");
+    chevron.setAttribute("d", "M 182 88 L 210 120 L 182 152");
+    chevron.setAttribute("stroke", "currentColor");
+    chevron.setAttribute("stroke-width", "16");
+    chevron.setAttribute("stroke-linecap", "round");
+    chevron.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(chevron);
+
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", "134");
+    dot.setAttribute("cy", "216");
+    dot.setAttribute("r", "10");
+    dot.setAttribute("fill", "currentColor");
+    svg.appendChild(dot);
+
+    const label = document.createElement("span");
+    label.className = "vscode-terminal-watermark__brand";
+    label.textContent = product.nameShort;
+
+    wrap.append(svg, label);
+    return wrap;
   }
 
   private _makeActionButton(
@@ -431,9 +480,11 @@ export class TerminalTabbedView extends Disposable {
       this._hadInstances = true;
     } else if (this._hadInstances) {
       this._hadInstances = false;
+      this._watermarkEl.style.display = "flex";
       this._options.onClose?.();
       return;
     }
+    this._watermarkEl.style.display = instances.length === 0 ? "flex" : "none";
 
     // Match VS Code's tabs.hideCondition = 'singleTerminal': show tabs list when >= 2 terminals exist
     const showTabsList = instances.length > 1;

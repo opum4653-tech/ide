@@ -5,7 +5,8 @@
 
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, Modal, Select, Switch } from "@app/primitives";
+import { ModalShell } from "@app/dialogs";
+import { Button, Select, Switch } from "@app/primitives";
 import { product } from "@app/product";
 import {
   agentRuntimeConfigUpdate,
@@ -360,8 +361,32 @@ export function CodeIntelligencePage() {
         )}
       </div>
 
-      <Modal open={ignoreModalOpen} onClose={() => { void saveIgnoreFile(); setIgnoreModalOpen(false); }} title={`Edit ${ignorePath || ".appignore"}`}>
-        <div className="settings-stack">
+      <ModalShell
+        open={ignoreModalOpen}
+        onClose={() => {
+          void saveIgnoreFile();
+          setIgnoreModalOpen(false);
+        }}
+        size="md"
+        ariaLabel={`Edit ${ignorePath || ".appignore"}`}
+      >
+        <div className="request-modal__head">
+          <div className="request-modal__identity">
+            <h2 className="request-modal__title">{`Edit ${ignorePath || ".appignore"}`}</h2>
+          </div>
+          <button
+            type="button"
+            className="request-modal__close"
+            onClick={() => {
+              void saveIgnoreFile();
+              setIgnoreModalOpen(false);
+            }}
+            aria-label="Close"
+          >
+            <X size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="request-modal__body">
           <textarea
             rows={10}
             className="settings-code-block settings-code-block--editable"
@@ -369,20 +394,51 @@ export function CodeIntelligencePage() {
             onChange={(e) => setIgnoreContent(e.target.value)}
             onBlur={() => void saveIgnoreFile()}
           />
-          <div className="settings-modal-actions">
-            <Button size="sm" variant="secondary" onClick={() => { void saveIgnoreFile(); setIgnoreModalOpen(false); }}>Close</Button>
+        </div>
+        <div className="request-modal__footer">
+          <div className="request-modal__actions">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void saveIgnoreFile();
+                setIgnoreModalOpen(false);
+              }}
+            >
+              Close
+            </Button>
           </div>
         </div>
-      </Modal>
+      </ModalShell>
 
-      <Modal open={filesModalOpen} onClose={() => setFilesModalOpen(false)} title="Indexed & Excluded Files Preview">
-        <div className="settings-stack">
-          <div className="settings-group__title">Included ({indexedFiles?.included.length ?? 0} shown)</div>
-          <pre className="settings-code-block">{(indexedFiles?.included ?? []).join("\n") || "(none)"}</pre>
-          <div className="settings-group__title">Excluded / Shielded ({indexedFiles?.excluded.length ?? 0} shown)</div>
-          <pre className="settings-code-block">{(indexedFiles?.excluded ?? []).join("\n") || "(none)"}</pre>
+      <ModalShell
+        open={filesModalOpen}
+        onClose={() => setFilesModalOpen(false)}
+        size="md"
+        ariaLabel="Indexed & Excluded Files Preview"
+      >
+        <div className="request-modal__head">
+          <div className="request-modal__identity">
+            <h2 className="request-modal__title">Indexed &amp; Excluded Files Preview</h2>
+          </div>
+          <button
+            type="button"
+            className="request-modal__close"
+            onClick={() => setFilesModalOpen(false)}
+            aria-label="Close"
+          >
+            <X size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
-      </Modal>
+        <div className="request-modal__body">
+          <div className="settings-stack">
+            <div className="settings-group__title">Included ({indexedFiles?.included.length ?? 0} shown)</div>
+            <pre className="settings-code-block">{(indexedFiles?.included ?? []).join("\n") || "(none)"}</pre>
+            <div className="settings-group__title">Excluded / Shielded ({indexedFiles?.excluded.length ?? 0} shown)</div>
+            <pre className="settings-code-block">{(indexedFiles?.excluded ?? []).join("\n") || "(none)"}</pre>
+          </div>
+        </div>
+      </ModalShell>
     </div>
   );
 }

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useState } from "react";
-import { SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import { Markdown } from "@app/markdown";
 import { FilePreview as WorkbenchFilePreview } from "@app/workbench";
 import { invoke } from "@app/platform/electronApi";
@@ -62,22 +62,32 @@ export function MainContent({
   if (view === "preview") {
     void onBrowserUrlChange;
     return (
-      <div className="tool-side-panel__empty">
-        <p>Live Chromium Browser now opens inside the Right Sidebar Browser panel.</p>
-        <button
-          type="button"
-          className="btn btn--primary btn--sm"
-          onClick={() => window.dispatchEvent(new CustomEvent("app:open-right-tool", { detail: { tool: "browser", url: browserUrl } }))}
-        >
-          Open Built-in Browser
-        </button>
-      </div>
+      <WorkbenchWatermark
+        surface="sidepanel"
+        compact
+        subtitle="Live Chromium Browser now opens inside the Right Sidebar Browser panel."
+        action={
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() => window.dispatchEvent(new CustomEvent("app:open-right-tool", { detail: { tool: "browser", url: browserUrl } }))}
+          >
+            Open Built-in Browser
+          </button>
+        }
+      />
     );
   }
   if (view === "fileTree") {
     const filePath = selectedFilePath ?? previewPath ?? null;
     if (!filePath) {
-      return <p className="tool-side-panel__empty">Select a file to view its contents.</p>;
+      return (
+        <WorkbenchWatermark
+          surface="sidepanel"
+          compact
+          subtitle="Select a file to view its contents."
+        />
+      );
     }
     return (
       <FilePreview path={filePath} cwd={cwd} onToast={onToast} onOpenOs={() => onOpenOs(filePath)} />
@@ -86,7 +96,13 @@ export function MainContent({
   if (view === "changes") {
     const filePath = selectedArtifactId;
     if (!filePath) {
-      return <p className="tool-side-panel__empty">Select a file on the left to view diff.</p>;
+      return (
+        <WorkbenchWatermark
+          surface="sidepanel"
+          compact
+          subtitle="Select a file on the left to view diff."
+        />
+      );
     }
     return (
       <ChangedFileView
@@ -103,12 +119,18 @@ export function MainContent({
     const id = selectedArtifactId;
     if (!id) {
       return (
-        <p className="tool-side-panel__empty">Select an artifact on the left to view content.</p>
+        <WorkbenchWatermark
+          surface="sidepanel"
+          compact
+          subtitle="Select an artifact on the left to view content."
+        />
       );
     }
     const a = artifacts.find((x) => x.id === id);
     const filePath = a?.path ?? previewPath ?? null;
-    if (!filePath) return <p className="tool-side-panel__empty">No file path</p>;
+    if (!filePath) {
+      return <WorkbenchWatermark surface="sidepanel" compact subtitle="No file path" />;
+    }
     return (
       <div className="tool-side-panel__preview-wrap">
         <ArtifactHistory sessionId={sessionId} path={filePath} onToast={onToast} onRestored={onFileRestored} />
@@ -145,7 +167,7 @@ function ChangedFileView({
   const t = useT("git.loading");
   const looksAbsolute = path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path);
   if (cwd && !gitStatus && !looksAbsolute) {
-    return <p className="tool-side-panel__empty">{t}</p>;
+    return <WorkbenchWatermark surface="panel" compact subtitle={t} />;
   }
 
   const isGitChange = Boolean(

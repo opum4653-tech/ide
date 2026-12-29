@@ -314,11 +314,11 @@
 .chatview__inner {
   max-width: var(--wb-composer-max-width, 768px);
   margin: 0 auto;
-  padding: 24px 20px 14px;
+  padding: 18px 18px 10px;
   display: flex;
   flex-direction: column;
   flex: 1 0 auto;
-  gap: 20px;
+  gap: 16px;
   width: 100%;
   min-height: 100%;
   box-sizing: border-box;
@@ -337,21 +337,19 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.4;
-  color: var(--wb-text-strong, #1a1a2e);
+  color: var(--wb-text-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
   padding-bottom: 8px;
 
-  border-bottom: 1px solid color-mix(in srgb, var(--wb-brand) 18%, transparent);
+  border-bottom: var(--wb-divider);
   transition:
-    color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
-    border-bottom-color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+    color var(--wb-motion-duration-fast, 120ms) var(--wb-ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .chatview__title:hover {
-
-  border-bottom-color: var(--wb-border-default);
+  color: var(--wb-text-strong);
 }
 .chatview__title:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--wb-brand) 60%, transparent);
@@ -386,12 +384,11 @@
   z-index: 1;
   width: calc(100% - 34px);
   min-height: 0;
-  margin: 0 auto -12px;
-  padding-bottom: 12px;
+  margin: 0 auto 6px;
+  padding: 2px 0;
   overflow: hidden;
-  border: var(--wb-card-border);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
+  border: none;
+  border-radius: var(--wb-radius-lg, 10px);
   background: var(--wb-card-bg);
   color: var(--wb-text-medium);
   box-sizing: border-box;
@@ -457,22 +454,22 @@
 .file-changes-composer-bar__undo {
   box-sizing: border-box;
   width: 100%;
-  min-width: 56px;
-  height: 18px;
-  min-height: 18px;
+  min-width: 54px;
+  height: 22px;
+  min-height: 22px;
   line-height: 1;
-  border: var(--wb-card-border);
-  border-radius: 4px;
+  border: none;
+  border-radius: 5px;
   background: var(--wb-bg-primary);
   color: var(--wb-text-strong);
-  font-size: var(--wb-font-size-2xs);
+  font-size: var(--wb-font-size-xs);
   font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 0 7px;
+  padding: 0 8px;
   white-space: nowrap;
 }
 .file-changes-composer-bar__review {
@@ -1234,7 +1231,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border-top: 1px dashed color-mix(in srgb, var(--wb-border-default, #ebebeb) 60%, transparent);
+  border-top: var(--wb-divider);
   padding-top: 6px;
 }
 .msg__edit-hint {
@@ -1282,28 +1279,28 @@
   justify-content: center;
   flex: none;
   align-self: center;
-  width: 24px;
-  height: 24px;
-  margin-right: 8px;
+  width: var(--wb-icon-btn-size, 24px);
+  height: var(--wb-icon-btn-size, 24px);
+  margin-right: 6px;
   padding: 0;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--wb-color-text-solid);
+  color: var(--wb-text-strong);
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 .msg__user-stop:hover {
   background: var(--wb-icon-btn-hover-bg);
-  color: var(--wb-color-text-solid);
+  color: var(--wb-text-strong);
 }
 .msg__user-rewind {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: var(--wb-icon-btn-size, 24px);
+  height: var(--wb-icon-btn-size, 24px);
   margin-right: 6px;
   border: none;
   border-radius: var(--wb-icon-btn-radius, 6px);
@@ -1357,8 +1354,8 @@
   width: min(760px, 100%);
   margin: 0 auto 8px;
   background: var(--wb-card-bg);
-  border: var(--wb-card-border);
-  border-radius: var(--wb-composer-radius);
+  border: none;
+  border-radius: var(--wb-card-radius, 12px);
   box-shadow: var(--wb-card-shadow);
   overflow: hidden;
   display: flex;
@@ -1817,8 +1814,8 @@ button.diff__path {
   width: 100%;
   max-width: 100%;
   padding: 12px 14px;
-  border: var(--wb-card-border);
-  border-radius: var(--wb-composer-radius);
+  border: none;
+  border-radius: var(--wb-card-radius, 12px);
   background: var(--wb-card-bg);
   color: var(--wb-text-strong);
   font: inherit;
@@ -2081,7 +2078,7 @@ button.diff__path {
   margin-top: 8px;
   padding-top: 8px;
   padding-left: 10px;
-  border-top: 1px dashed var(--wb-border-default);
+  border-top: var(--wb-divider);
   border-left: var(--wb-divider);
   max-height: 240px;
   overflow-y: auto;
@@ -2375,7 +2372,7 @@ button.diff__path {
   align-items: center;
   gap: 4px;
   padding: 4px 10px 6px;
-  border-top: 1px dashed var(--wb-border-default);
+  border-top: var(--wb-divider);
 }
 .msg__approval-hint-action {
   display: inline-flex;

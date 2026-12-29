@@ -90,7 +90,7 @@ describe("@app/agent portable runtime", () => {
     // 1. Read-only audit prompt preserves configured `xhigh` thinking while pruning edit tools.
     const reviewResult = await engine.sendPrompt({
       cwd: workspaceRoot,
-      prompt: "Review ledger rounding rules without making edits",
+      prompt: "/review ledger rounding rules without making edits",
       thinkingLevel: "xhigh",
       mode: "agent",
     });

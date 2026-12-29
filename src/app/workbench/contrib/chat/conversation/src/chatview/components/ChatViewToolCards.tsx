@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { X } from "lucide-react";
+import { WorkbenchWatermark } from "@app/primitives";
 import { FileTreeView } from "@app/workbench";
 import type { SessionArtifact } from "@/lib/agent/sessionArtifacts";
 import { PlanPanel } from "../../parts/PlanPanel";
@@ -93,7 +94,9 @@ export function ChatViewToolCards({
           </header>
           <div className="chatview__tool-card-body">
             {artifacts.length === 0 ? (
-              <div className="chatview__tool-card-empty">No artifacts in this session</div>
+              <div className="chatview__tool-card-empty">
+                <WorkbenchWatermark surface="panel" compact subtitle="No artifacts in this session" />
+              </div>
             ) : (
               <ul className="chatview__artifact-card-list">
                 {artifacts.map((art) => (

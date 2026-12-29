@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { closeStorage, openStorage } from "@app/storage";
 import { afterEach, describe, expect, it } from "vitest";
+import { resetAgentRuntimeConfigCacheForTest, updateAgentRuntimeConfig } from "../../../node/agent/agentRuntimeConfig";
 import { setBrainStorageForTests, createBrainStorageFromDriver } from "../../../node/brain/runtimeStore";
 import { CodebaseIndexer } from "../../../node/context/codebaseIndexer";
 import { classifySearchIntent } from "../../../node/search/intentClassifier";
@@ -247,12 +248,19 @@ describe("Section 12 — Search Brain Behavioral Intelligence Tests", () => {
       expect(Number(grepAbsSub.details.matchCount)).toBeGreaterThanOrEqual(2);
 
       // Root confinement check on grep path (registerGuardedTool returns normalized error payload)
-      const confined = (await registered.get("grep")!.execute("g2", { pattern: "x", path: "../outside" })) as unknown as {
-        details?: { ok?: boolean; error?: string };
-        content: Array<{ text: string }>;
-      };
-      expect(confined.details?.ok).toBe(false);
-      expect(confined.content[0]?.text).toMatch(/escapes/i);
+      // Default readAccess="system" permits outside-root reads; switch to "workspace" to verify confinement.
+      const prevConfig = updateAgentRuntimeConfig({ readAccess: "workspace" });
+      try {
+        const confined = (await registered.get("grep")!.execute("g2", { pattern: "x", path: "../outside" })) as unknown as {
+          details?: { ok?: boolean; error?: string };
+          content: Array<{ text: string }>;
+        };
+        expect(confined.details?.ok).toBe(false);
+        expect(confined.content[0]?.text).toMatch(/escapes/i);
+      } finally {
+        updateAgentRuntimeConfig({ readAccess: prevConfig.readAccess });
+        resetAgentRuntimeConfigCacheForTest();
+      }
     } finally {
       await closeStorage(opened);
       if (activeOpenedStorage === opened) {

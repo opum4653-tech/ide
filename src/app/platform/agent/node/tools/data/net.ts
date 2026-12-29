@@ -13,29 +13,7 @@ import vm from "node:vm";
 import { getAgentRuntimeConfig } from "../../agent/agentRuntimeConfig";
 import { isFetchUrlAllowed } from "../../agent/agentRuntimePolicy";
 import { registerGuardedTool } from "../common/toolSafety";
-
-function isBlockedPrivateHttpUrl(candidate: string): boolean {
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return true;
-    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    const checkHost = host.match(/^::ffff:(.+)$/i)?.[1] ?? host;
-    return (
-      checkHost === "localhost" ||
-      checkHost.endsWith(".localhost") ||
-      checkHost === "metadata.google.internal" ||
-      checkHost === "::1" ||
-      checkHost === "0.0.0.0" ||
-      /^0x[0-9a-f]+$/i.test(checkHost) ||
-      /^\d+$/.test(checkHost) ||
-      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(checkHost) ||
-      /^fe80:/i.test(checkHost) ||
-      /^f[cd]/i.test(checkHost)
-    );
-  } catch {
-    return true;
-  }
-}
+import { isBlockedPrivateHttpUrl } from "./urlGuard";
 
 async function safeFetch(url: string, init: RequestInit): Promise<Response> {
   const cfg = getAgentRuntimeConfig();

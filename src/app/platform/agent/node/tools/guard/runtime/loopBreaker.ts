@@ -18,6 +18,12 @@ const EDIT_TOOLS = new Set(["edit", "multiEdit", "apply_patch", "write", "astRen
 const SHELL_TOOLS = new Set(["bash", "powershell", "pwsh", "execute_command", "run_terminal_command", "executionSubagent"]);
 
 function recoveryHintForFailure(toolName: string, text: string, streak: number): string {
+  if (/Path escapes workspace root/i.test(text)) {
+    return "Target path lies outside the workspace root. Verify the exact path or switch session permission to Full Access / System read scope before retrying.";
+  }
+  if (/ENOENT|no such file|cannot find the path/i.test(text)) {
+    return "The file path does not exist. On Windows use drive-letter syntax (e.g. C:/dir/file, never /C:/...) and locate the exact path with `find` or `ls` first.";
+  }
   if (EDIT_TOOLS.has(toolName)) {
     return "Re-read the target file section with `read` to verify exact whitespace and line contents before re-applying the edit.";
   }

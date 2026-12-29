@@ -248,7 +248,7 @@ export function ThoughtCard(props: MessagePartRenderProps) {
           ? "Thinking"
           : elapsedText
             ? `Thought for ${elapsedText}`
-            : shortThoughtHeadline
+            : !expanded && shortThoughtHeadline
               ? `Thought · ${shortThoughtHeadline}`
               : "Thought"
       }

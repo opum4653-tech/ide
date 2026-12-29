@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, ListTodo, Loader2, Trash2 } from "lucide-react";
-import { SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import type { SessionTask } from "@app/sharedTypes";
 import {
   tasksAddForSession,
@@ -129,9 +129,12 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
   if (!sessionId) {
     return (
       <div className="session-tasks session-tasks--empty">
-        <ListTodo size={28} color="var(--wb-text-tertiary)" aria-hidden="true" />
-        <p>{locale.t("tasks.noSession")}</p>
-        <p className="session-tasks__hint">{locale.t("tasks.noSessionHint")}</p>
+        <WorkbenchWatermark
+          surface="panel"
+          compact
+          title={locale.t("tasks.noSession")}
+          subtitle={locale.t("tasks.noSessionHint")}
+        />
       </div>
     );
   }
@@ -162,7 +165,9 @@ export function SessionTasksPanel({ sessionId, onToast }: SessionTasksPanelProps
       {loading && tasks.length === 0 ? (
         <SkeletonShapeBlock shape="entry-list" count={3} />
       ) : tasks.length === 0 ? (
-        <p className="session-tasks__hint">{locale.t("tasks.empty")}</p>
+        <div className="session-tasks__hint">
+          <WorkbenchWatermark surface="panel" compact subtitle={locale.t("tasks.empty")} />
+        </div>
       ) : (
         <ul className="session-tasks__list">
           {tasks.map((task) => {

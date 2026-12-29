@@ -229,15 +229,15 @@
 .composer-queued {
   position: relative;
   z-index: 1;
-  width: calc(100% - 28px);
+  width: calc(100% - 34px);
   min-height: 0;
-  margin: 0 auto -12px;
-  padding: 0 0 12px;
+  margin: 0 auto 6px;
+  padding: 0;
   overflow: hidden;
   box-sizing: border-box;
-  border: var(--wb-card-border);
-  border-radius: var(--wb-composer-radius, 14px) var(--wb-composer-radius, 14px) 0 0;
-  background: var(--wb-bg-secondary, var(--wb-bg-primary));
+  border: none;
+  border-radius: var(--wb-radius-lg, 10px);
+  background: var(--wb-card-bg);
   color: var(--wb-text-medium);
 }
 .composer-queued:has(+ .file-changes-composer-bar) {

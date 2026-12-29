@@ -144,7 +144,7 @@ describe("ComposerMetaRow, ExecutionTargetPicker & BranchPicker", () => {
       join(ROOT, "src/app/workbench/browser/styles/sidebarMenus.css"),
       "utf8",
     );
-    expect(sidebarMenusCss).toContain("@container wb-composer (max-width: 480px)");
+    expect(sidebarMenusCss).toContain("@container wb-composer (max-width: 460px)");
     expect(sidebarMenusCss).toContain(".wb-composer-meta--bottom");
   });
 });

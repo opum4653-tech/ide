@@ -33,11 +33,12 @@
 - **Tool Registry, Safety Classification & Capability Reuse:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 9) + [`docs/NINIDE.md`](./NINIDE.md) (Section 6)
 - **Canonical Memory & Isolation:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 10) + [`docs/NINIDE.md`](./NINIDE.md) (Section 10)
 - **Security, Sandbox, Privacy, Billing & Human Approval:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Sections 13, 15) + [`docs/architecture.md`](./architecture.md) (Section 3) + [`.agents/AGENTS.md`](../.agents/AGENTS.md)
-- **UI & Chrome Rules:** [`AGENTS.md`](../AGENTS.md),
-  [`.agents/AGENTS.md`](../.agents/AGENTS.md), and
+- **UI, Watermark & Chrome Rules:** [`AGENTS.md`](../AGENTS.md),
+  [`.agents/AGENTS.md`](../.agents/AGENTS.md),
+  [`docs/architecture.md`](./architecture.md) (Section 6 — Mandatory UI Watermark System), and
   [`src/app/workbench/contrib/AGENTS.md`](../src/app/workbench/contrib/AGENTS.md)
-  (Light/Dark `--wb-*` & `--wb-skeleton-*` tokens, zero card borders, 4-pillar
-  card-matched Skeleton Loading UI via `@app/primitives`, shared dialogs/dropdowns/scrollbars)
+  (Light/Dark `--wb-*`, `--wb-skeleton-*`, & `--wb-watermark-*` tokens, zero card borders, 4-pillar
+  card-matched Skeleton Loading UI & `WorkbenchWatermark` via `@app/primitives`, shared dialogs/dropdowns/scrollbars)
 - **Verification, Evidence & No-False-Completion Standard:** [`docs/UNIFIED_BRAIN_A_TO_Z.md`](./UNIFIED_BRAIN_A_TO_Z.md) (Section 17) + [`AGENTS.md`](../AGENTS.md)
 
 ---
@@ -51,3 +52,4 @@
 5. **Process-Separated Small Modules (`<= 800` LOC):** Never create `800–2000+` line monolithic files; split processes into clean folders of small, focused modules connected via ES/TS imports (`scripts/checkArchitecture.ts` enforces `<= 800` LOC across `src/` and `extensions/`).
 6. **Clean Post-Test Repository:** Remove all temporary files created for testing/probing immediately after verification completes; keep permanent unit tests only inside `test/` subfolders.
 7. **TypeScript-First (`.ts` Over `.tsx`):** Always use plain `.ts` wherever JSX is not strictly required (controllers, services, state, resolvers, helpers, IPC, and non-JSX tests). Even in UI folders, use `.tsx` only for thin presentational components that must render UI markup.
+8. **Mandatory UI Watermark Across All Empty & Idle Surfaces:** Every empty editor, chat, terminal, sidebar, review, side panel, and startup surface MUST render the single-source VS Code-aligned **`WorkbenchWatermark`** (`@app/primitives`) powered by `@app/product` and `--wb-watermark-*` Light/Dark tokens (`docs/architecture.md` §6) — never bare unbranded `"Empty"` / `"No items"` text.

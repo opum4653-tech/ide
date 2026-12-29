@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { localize } from "@app/nls";
 import { AddIcon, SearchIcon, MoreDotsIcon } from "@app/primitives/icons";
-import { Select, Skeleton, SkeletonCardGrid } from "@app/primitives";
+import { Select, Skeleton, SkeletonCardGrid, WorkbenchWatermark } from "@app/primitives";
 import heroImg from "@/assets/landingHero.png";
 import { useProjectsStore, type ProjectMeta, type RefItem } from "@app/state/projectsStore";
 import {
@@ -215,9 +215,15 @@ export function ProjectsPanel({
         </div>
         {filtered.length === 0 ? (
           <div className="project-grid-empty">
-            {projects.length === 0
-              ? localize("collaboration.projects.empty", "No projects yet. Click \"New Project\" or choose a template below.")
-              : localize("collaboration.projects.noMatch", "No matching projects.")}
+            <WorkbenchWatermark
+              surface="panel"
+              compact
+              subtitle={
+                projects.length === 0
+                  ? localize("collaboration.projects.empty", "No projects yet. Click \"New Project\" or choose a template below.")
+                  : localize("collaboration.projects.noMatch", "No matching projects.")
+              }
+            />
           </div>
         ) : (
           <div className="project-grid">

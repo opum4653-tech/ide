@@ -7,7 +7,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { statSync } from "node:fs";
-import { resolveToolPath } from "../../fs/workspace/paths";
+import { resolveScopedToolPath } from "../../fs/workspace/scopedPaths";
 
 interface TrackedFileRead {
   mtimeMs: number;
@@ -15,7 +15,7 @@ interface TrackedFileRead {
   readAt: number;
 }
 
-const READ_TOOLS = new Set(["read", "docRead", "fsStat"]);
+const READ_TOOLS = new Set(["read", "readBatch", "docRead", "fsStat", "astOutline", "astFnBody"]);
 const EDIT_TOOLS = new Set(["edit", "edit_file", "write", "write_file", "multiEdit", "multi_edit", "apply_patch"]);
 
 function extractTargetPaths(params: unknown): string[] {
@@ -25,12 +25,16 @@ function extractTargetPaths(params: unknown): string[] {
   for (const field of ["path", "file", "filePath", "targetPath"]) {
     if (typeof rec[field] === "string" && rec[field].trim()) out.push(rec[field]);
   }
-  if (Array.isArray(rec.edits)) {
-    for (const e of rec.edits) {
-      if (e && typeof e === "object") {
-        const er = e as Record<string, unknown>;
-        const p = er.path ?? er.filePath ?? er.file;
-        if (typeof p === "string" && p.trim()) out.push(p);
+  for (const arrayField of ["items", "files", "edits"] as const) {
+    if (Array.isArray(rec[arrayField])) {
+      for (const e of rec[arrayField]) {
+        if (typeof e === "string" && e.trim()) {
+          out.push(e);
+        } else if (e && typeof e === "object") {
+          const er = e as Record<string, unknown>;
+          const p = er.path ?? er.filePath ?? er.file;
+          if (typeof p === "string" && p.trim()) out.push(p);
+        }
       }
     }
   }
@@ -102,9 +106,10 @@ export function registerFileContextGuard(ninsorAgent: ExtensionAPI, baseCwd: str
     const sid = (ctx as { sessionManager?: { getSessionId?: () => string } } | undefined)?.sessionManager?.getSessionId?.() ?? "default";
 
     if (READ_TOOLS.has(event.toolName) || EDIT_TOOLS.has(event.toolName)) {
+      const accessMode = READ_TOOLS.has(event.toolName) ? "read" : "write";
       for (const rawPath of extractTargetPaths(event.input)) {
         try {
-          const abs = resolveToolPath(cwd, rawPath);
+          const abs = resolveScopedToolPath(cwd, rawPath, { ctx, mode: accessMode });
           sharedReadTracker.recordRead(sid, abs);
         } catch {
           // Ignore invalid/out-of-root paths safely
@@ -121,7 +126,7 @@ export function registerFileContextGuard(ninsorAgent: ExtensionAPI, baseCwd: str
 
     for (const rawPath of extractTargetPaths(event.input)) {
       try {
-        const abs = resolveToolPath(cwd, rawPath);
+        const abs = resolveScopedToolPath(cwd, rawPath, { ctx, mode: "write" });
         const check = sharedReadTracker.checkBeforeEdit(sid, abs);
         if (check.stale) {
           return { block: true, reason: check.reason };

@@ -10,6 +10,8 @@ import { useAgentRuntimeConfig } from "@app/contract/ninsorAgentClient";
 import { getTerminalService } from "../browser/terminalService.js";
 import { TerminalTabbedView } from "../browser/terminalTabbedView.js";
 
+export { getTerminalService };
+
 export interface TerminalViewHostProps {
   open: boolean;
   cwd?: string;
@@ -48,8 +50,11 @@ export function TerminalViewHost({ open, cwd, onClose }: TerminalViewHostProps) 
         onClose: () => onCloseRef.current?.(),
       });
       viewRef.current = view;
-      void service
-        .getActiveOrCreateInstance(cwd)
+      const pendingCmd = service.consumePendingCommandInvocation();
+      const openPromise = pendingCmd
+        ? service.openCommandInvocation(pendingCmd)
+        : service.getActiveOrCreateInstance(cwd);
+      void openPromise
         .then((instance) => {
           setTerminalError(null);
           requestAnimationFrame(() => {
@@ -62,10 +67,43 @@ export function TerminalViewHost({ open, cwd, onClose }: TerminalViewHostProps) 
           setTerminalError(msg.replace(/^Error:\s*/u, ""));
         });
     } else {
-      viewRef.current.layout();
-      service.activeInstance?.focus(true);
+      const pendingCmd = service.consumePendingCommandInvocation();
+      if (pendingCmd) {
+        void service.openCommandInvocation(pendingCmd).then((instance) => {
+          requestAnimationFrame(() => {
+            viewRef.current?.layout();
+            instance.focus(true);
+          });
+        });
+      } else {
+        viewRef.current.layout();
+        service.activeInstance?.focus(true);
+      }
     }
   }, [open, cwd]);
+
+  useEffect(() => {
+    if (!open) return;
+    const service = getTerminalService();
+    const sub = service.onDidRequestCommandInvocation(() => {
+      const pending = service.consumePendingCommandInvocation();
+      if (!pending || !viewRef.current) return;
+      void service
+        .openCommandInvocation(pending)
+        .then((instance) => {
+          setTerminalError(null);
+          requestAnimationFrame(() => {
+            viewRef.current?.layout();
+            instance.focus(true);
+          });
+        })
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          setTerminalError(msg.replace(/^Error:\s*/u, ""));
+        });
+    });
+    return () => sub.dispose();
+  }, [open]);
 
   useEffect(() => {
     return () => {

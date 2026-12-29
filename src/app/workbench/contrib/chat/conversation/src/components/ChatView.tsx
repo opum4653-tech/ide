@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { X } from "lucide-react";
 import {
   ChatViewBannerStack,
   type ExtensionUi,
@@ -38,7 +37,6 @@ import type { ComposerProps } from "./Composer";
 import { PlanPanel } from "../parts/PlanPanel";
 import { SessionTasksPanel } from "../parts/SessionTasksPanel";
 import { useRowPanelNav } from "../chatview/controller/useRowPanelNav";
-import { TerminalPanel } from "../chatview/components/TerminalPanel";
 import { useChatShortcuts } from "../chatview/controller/useChatShortcuts";
 import { ToolSidePanel } from "./ToolSidePanel";
 import { FindBar } from "./FindBar";
@@ -175,8 +173,6 @@ export function ChatView({
   const [findCurrent, setFindCurrent] = useState<string | null>(null);
    
   const [fileChangesOpen, setFileChangesOpen] = useState(false);
-   
-  const [terminalOpen, setTerminalOpen] = useState(false);
 
   useTrustStatus(cwd);
 
@@ -227,9 +223,6 @@ export function ChatView({
     scrollRef,
     messages,
   });
-
-  const terminalDockTitle = useT("chat.terminal.dockTitle", { name: cwd ? cwd.split("/").pop() || cwd : "" });
-  const terminalCloseLabel = useT("chat.terminal.close");
 
   const { retrying, handleRetry, handleContinueError, handleRetryLast, handleRetryRef, messagesRef } = useChatViewRetry({
     sessionId,
@@ -633,23 +626,6 @@ export function ChatView({
           unreadCount={unreadCount}
           onJumpToBottom={handleJumpToBottom}
         />
-        {null}
-        {terminalOpen && cwd && (
-          <div className="chatview__terminal-dock" data-testid="terminal-dock">
-            <div className="chatview__terminal-dock-head">
-              <span className="chatview__terminal-dock-title">{terminalDockTitle}</span>
-              <button
-                type="button"
-                className="chatview__terminal-dock-close"
-                aria-label={terminalCloseLabel}
-                onClick={() => setTerminalOpen(false)}
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-            <TerminalPanel cwd={cwd} />
-          </div>
-        )}
         {null}
         <ChatViewFooter
           sessionId={sessionId}

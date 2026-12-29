@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DeleteIcon, EditToolIcon, SearchIcon } from "@app/primitives/icons";
-import { Select, Skeleton } from "@app/primitives";
+import { Select, Skeleton, WorkbenchWatermark } from "@app/primitives";
 import {
   createMemoryClient,
   type AppMemoryEntry,
@@ -228,9 +228,13 @@ export function MemoryPanel({ cwd, onToast, invoke }: MemoryPanelProps) {
       </ul>
 
       {!loading && visible.length === 0 ? (
-        <p className="memory-panel__empty" data-testid="memory-panel-empty">
-          {query.trim() ? locale.t("memory.emptySearch") : locale.t("memory.empty")}
-        </p>
+        <div className="memory-panel__empty" data-testid="memory-panel-empty">
+          <WorkbenchWatermark
+            surface="panel"
+            compact
+            subtitle={query.trim() ? locale.t("memory.emptySearch") : locale.t("memory.empty")}
+          />
+        </div>
       ) : null}
     </section>
   );

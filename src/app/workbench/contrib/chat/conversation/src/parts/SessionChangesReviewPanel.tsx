@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, FileDiff, Maximize2, Minimize2, X } from "lucide-react";
-import { Resizable } from "@app/primitives";
+import { Resizable, WorkbenchWatermark } from "@app/primitives";
 import { aggregateFileChanges, type FileChange } from "@/lib/files/fileChanges";
 import { useSessionStore, type ChatMessage } from "@app/state/sessionStore";
 import {
@@ -296,7 +296,11 @@ export function SessionChangesReviewPanel({
 
         <div className="session-review-panel__list" data-testid="diff-change-list">
           {reviewFiles.length === 0 ? (
-            <div className="session-review-panel__empty">No modified files to review.</div>
+            <WorkbenchWatermark
+              surface="review"
+              compact
+              subtitle="No modified files to review."
+            />
           ) : (
             reviewFiles.map((file) => {
               const decision = findDecisionForFile(sessionDecisions, file.path, cwd)?.action;

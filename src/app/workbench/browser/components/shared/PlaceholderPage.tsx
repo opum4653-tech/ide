@@ -5,7 +5,7 @@
 
 import { lazy, Suspense, useCallback, useMemo } from "react";
 import { AgentToolIcon } from "@app/primitives/icons";
-import { SkeletonCardGrid, SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonCardGrid, SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 import { assistantWorkspaceSectionFromRoute } from "@app/shared";
 import { invoke } from "@app/platform/electronApi";
 import { product } from "@app/product";
@@ -347,16 +347,19 @@ function PlaceholderPageInner({
   if (label === "Web Preview") {
     return (
       <div className="placeholder-page placeholder-page--panel">
-        <div className="app__right-sidebar-empty">
-          <p>{`${product.nameShort} Browser runs inside the unified Right Sidebar panel.`}</p>
-          <button
-            type="button"
-            className="btn btn--primary btn--sm"
-            onClick={() => window.dispatchEvent(new CustomEvent("app:open-right-tool", { detail: { tool: "browser" } }))}
-          >
-            Open Browser Sidebar
-          </button>
-        </div>
+        <WorkbenchWatermark
+          surface="panel"
+          subtitle={`${product.nameShort} Browser runs inside the unified Right Sidebar panel.`}
+          action={
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              onClick={() => window.dispatchEvent(new CustomEvent("app:open-right-tool", { detail: { tool: "browser" } }))}
+            >
+              Open Browser Sidebar
+            </button>
+          }
+        />
       </div>
     );
   }

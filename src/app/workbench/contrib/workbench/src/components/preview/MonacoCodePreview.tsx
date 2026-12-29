@@ -18,11 +18,15 @@ export interface MonacoCodePreviewProps {
   initialLine?: number;
   initialEndLine?: number;
   selectionNonce?: number;
+  addedLines?: readonly number[];
+  deletedAfterLines?: readonly number[];
   onChange?: (value: string) => void;
   onSave?: () => void;
   onSelectionAskAi?: (selectionText: string, startLine: number, endLine: number) => void;
   onCursorChange?: (info: { cursorLine: number; selectionPreview?: string }) => void;
   onInlinePrompt?: (promptText: string, selectionText: string, startLine: number, endLine: number) => void;
+  inlineCompletionEnabled?: boolean;
+  inlineCompletionDelayMs?: number;
   onInlineCompletion?: (info: {
     filename?: string;
     language: string;
@@ -65,11 +69,15 @@ export function MonacoCodePreview({
   initialLine,
   initialEndLine,
   selectionNonce,
+  addedLines,
+  deletedAfterLines,
   onChange,
   onSave,
   onSelectionAskAi,
   onCursorChange,
   onInlinePrompt,
+  inlineCompletionEnabled = true,
+  inlineCompletionDelayMs = 120,
   onInlineCompletion,
 }: MonacoCodePreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -77,19 +85,28 @@ export function MonacoCodePreview({
   const monacoRef = useRef<typeof Monaco | null>(null);
   const initialLineRef = useRef(initialLine);
   const initialEndLineRef = useRef(initialEndLine);
+  const addedLinesRef = useRef(addedLines);
+  const deletedAfterLinesRef = useRef(deletedAfterLines);
+  const diffDecorationsRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
   initialLineRef.current = initialLine;
   initialEndLineRef.current = initialEndLine;
+  addedLinesRef.current = addedLines;
+  deletedAfterLinesRef.current = deletedAfterLines;
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
   const onAskAiRef = useRef(onSelectionAskAi);
   const onCursorRef = useRef(onCursorChange);
   const onInlineRef = useRef(onInlinePrompt);
+  const inlineCompletionEnabledRef = useRef(inlineCompletionEnabled);
+  const inlineCompletionDelayMsRef = useRef(inlineCompletionDelayMs);
   const onInlineCompletionRef = useRef(onInlineCompletion);
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
   onAskAiRef.current = onSelectionAskAi;
   onCursorRef.current = onCursorChange;
   onInlineRef.current = onInlinePrompt;
+  inlineCompletionEnabledRef.current = inlineCompletionEnabled;
+  inlineCompletionDelayMsRef.current = inlineCompletionDelayMs;
   onInlineCompletionRef.current = onInlineCompletion;
   const [failed, setFailed] = useState(false);
   const [inlinePrompt, setInlinePrompt] = useState<{
@@ -136,6 +153,42 @@ export function MonacoCodePreview({
       });
       editorRef.current = editor;
       monacoRef.current = monaco;
+      diffDecorationsRef.current = editor.createDecorationsCollection([]);
+
+      const applyPendingDiffDecorations = () => {
+        const model = editor.getModel();
+        const collection = diffDecorationsRef.current;
+        if (!model || !collection) return;
+        const maxLine = Math.max(1, model.getLineCount());
+        const nextDecorations: Monaco.editor.IModelDeltaDecoration[] = [];
+        const addedSet = new Set(addedLinesRef.current ?? []);
+        for (const ln of addedSet) {
+          if (!Number.isFinite(ln) || ln < 1 || ln > maxLine) continue;
+          nextDecorations.push({
+            range: new monaco.Range(ln, 1, ln, 1),
+            options: {
+              isWholeLine: true,
+              className: "wb-monaco-diff-add-line",
+              linesDecorationsClassName: "wb-monaco-diff-add-gutter",
+              stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+            },
+          });
+        }
+        for (const ln of deletedAfterLinesRef.current ?? []) {
+          if (!Number.isFinite(ln) || ln < 1 || ln > maxLine) continue;
+          if (addedSet.has(ln)) continue;
+          nextDecorations.push({
+            range: new monaco.Range(ln, 1, ln, 1),
+            options: {
+              isWholeLine: false,
+              linesDecorationsClassName: "wb-monaco-diff-del-gutter",
+              stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+            },
+          });
+        }
+        collection.set(nextDecorations);
+      };
+      applyPendingDiffDecorations();
 
       applyLineRangeSelection(monaco, editor, initialLineRef.current, initialEndLineRef.current);
 
@@ -195,14 +248,15 @@ export function MonacoCodePreview({
       if (!readOnly && onInlineCompletionRef.current) {
         completionDisposable = monaco.languages.registerInlineCompletionsProvider(language, {
           provideInlineCompletions: async (model, position, _context, token) => {
-            if (!onInlineCompletionRef.current || token.isCancellationRequested) {
+            if (!inlineCompletionEnabledRef.current || !onInlineCompletionRef.current || token.isCancellationRequested) {
               return { items: [] };
             }
             const controller = new AbortController();
             const sub = token.onCancellationRequested(() => controller.abort());
+            const delayMs = Math.max(20, Math.min(2000, Number(inlineCompletionDelayMsRef.current) || 120));
             try {
               await new Promise<void>((resolveDelay) => {
-                const timer = setTimeout(resolveDelay, 320);
+                const timer = setTimeout(resolveDelay, delayMs);
                 controller.signal.addEventListener(
                   "abort",
                   () => {
@@ -212,7 +266,7 @@ export function MonacoCodePreview({
                   { once: true },
                 );
               });
-              if (token.isCancellationRequested || controller.signal.aborted) {
+              if (!inlineCompletionEnabledRef.current || token.isCancellationRequested || controller.signal.aborted) {
                 return { items: [] };
               }
               const suggestion = await onInlineCompletionRef.current({
@@ -268,6 +322,8 @@ export function MonacoCodePreview({
       completionDisposable?.dispose();
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
+      diffDecorationsRef.current?.clear();
+      diffDecorationsRef.current = null;
       editorRef.current?.dispose();
       editorRef.current = null;
       monacoRef.current = null;
@@ -285,6 +341,42 @@ export function MonacoCodePreview({
       applyLineRangeSelection(monacoRef.current, editor, initialLineRef.current, initialEndLineRef.current);
     }
   }, [value]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    const collection = diffDecorationsRef.current;
+    const model = editor?.getModel();
+    if (!editor || !monaco || !collection || !model) return;
+    const maxLine = Math.max(1, model.getLineCount());
+    const nextDecorations: Monaco.editor.IModelDeltaDecoration[] = [];
+    const addedSet = new Set(addedLines ?? []);
+    for (const ln of addedSet) {
+      if (!Number.isFinite(ln) || ln < 1 || ln > maxLine) continue;
+      nextDecorations.push({
+        range: new monaco.Range(ln, 1, ln, 1),
+        options: {
+          isWholeLine: true,
+          className: "wb-monaco-diff-add-line",
+          linesDecorationsClassName: "wb-monaco-diff-add-gutter",
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+        },
+      });
+    }
+    for (const ln of deletedAfterLines ?? []) {
+      if (!Number.isFinite(ln) || ln < 1 || ln > maxLine) continue;
+      if (addedSet.has(ln)) continue;
+      nextDecorations.push({
+        range: new monaco.Range(ln, 1, ln, 1),
+        options: {
+          isWholeLine: false,
+          linesDecorationsClassName: "wb-monaco-diff-del-gutter",
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+        },
+      });
+    }
+    collection.set(nextDecorations);
+  }, [addedLines, deletedAfterLines, value]);
 
   useEffect(() => {
     const editor = editorRef.current;

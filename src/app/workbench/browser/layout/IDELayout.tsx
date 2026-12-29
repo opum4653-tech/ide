@@ -16,7 +16,7 @@ import { folderTrustIsTrusted, setEditorTelemetry } from "@app/contract/ninsorAg
 import { IS_MACOS } from "@app/platform/platform";
 import { RightSidebar } from "./RightSidebar";
 import { SidebarSurface } from "./SidebarSurface";
-import { TerminalViewHost } from "@app/terminal/TerminalViewHost";
+import { TerminalViewHost, getTerminalService } from "@app/terminal/TerminalViewHost";
 import { WorkspaceEditorPane } from "@app/editor/WorkspaceEditorPane";
 import { useWorkspaceTabsStore } from "@app/editor/workspaceTabsController";
 import { MainContent } from "./IDELayoutContent";
@@ -243,6 +243,45 @@ export const IDELayout = memo(function IDELayout({
     const onToggleTerminalEvent = () => {
       toggleTerminalWithTrust();
     };
+    const onOpenTerminalEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        ptySessionId?: string;
+        command?: string;
+        cwd?: string;
+        output?: string;
+        exitCode?: number;
+        language?: string;
+        title?: string;
+      }>).detail;
+      if (detail) {
+        getTerminalService().queueCommandInvocation(detail);
+      }
+      if (terminalOpen) return;
+      const targetCwd = detail?.cwd || selectedWorkspaceCwd;
+      if (!targetCwd) {
+        setTerminalOpen(true);
+        return;
+      }
+      void folderTrustIsTrusted(targetCwd)
+        .then((trusted) => {
+          if (trusted) {
+            setTerminalOpen(true);
+            return;
+          }
+          pendingTerminalOpenRef.current = true;
+          setTrustRequest({
+            cwd: targetCwd,
+            reason: "Integrated Terminal requires folder trust to launch a shell in this workspace.",
+          });
+        })
+        .catch(() => {
+          pendingTerminalOpenRef.current = true;
+          setTrustRequest({
+            cwd: targetCwd,
+            reason: "Integrated Terminal requires folder trust to launch a shell in this workspace.",
+          });
+        });
+    };
     const onOpenToolPanel = () => {
       setRightSidebarOpen(false);
       setActiveEditorTab(null);
@@ -251,6 +290,7 @@ export const IDELayout = memo(function IDELayout({
     window.addEventListener("app:open-settings", onOpenSettingsEvent);
     window.addEventListener("app:editor-group-locked", onEditorGroupLocked);
     window.addEventListener("app:toggle-terminal", onToggleTerminalEvent);
+    window.addEventListener("app:open-terminal", onOpenTerminalEvent);
     window.addEventListener("app:open-custom-command-modal", onOpenCustomCmd);
     window.addEventListener("app:open-file", onOpenFile);
     window.addEventListener("app:open-diff", onOpenDiff);
@@ -262,6 +302,7 @@ export const IDELayout = memo(function IDELayout({
       window.removeEventListener("app:open-settings", onOpenSettingsEvent);
       window.removeEventListener("app:editor-group-locked", onEditorGroupLocked);
       window.removeEventListener("app:toggle-terminal", onToggleTerminalEvent);
+      window.removeEventListener("app:open-terminal", onOpenTerminalEvent);
       window.removeEventListener("app:open-custom-command-modal", onOpenCustomCmd);
       window.removeEventListener("app:open-file", onOpenFile);
       window.removeEventListener("app:open-diff", onOpenDiff);
@@ -270,7 +311,7 @@ export const IDELayout = memo(function IDELayout({
       window.removeEventListener("app:editor-telemetry", onEditorTelemetry);
       window.removeEventListener("app:file-changes-resolved", onFileChangesResolved);
     };
-  }, [currentSessionId, openEditorFile, openSettings, refreshOpenFiles, selectedWorkspaceCwd, setActiveEditorTab, showToast, toggleTerminalWithTrust]);
+  }, [currentSessionId, openEditorFile, openSettings, refreshOpenFiles, selectedWorkspaceCwd, setActiveEditorTab, setTrustRequest, showToast, terminalOpen, toggleTerminalWithTrust]);
 
   useEffect(() => {
     if (!activeEditorTabId) return;

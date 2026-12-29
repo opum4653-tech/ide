@@ -11,7 +11,7 @@ import {
   type CanvasTab,
 } from "@app/state/canvasStore";
 import { useT } from "@app/locale/client";
-import { SkeletonShapeBlock, Tabs, TabsList, TabsTrigger } from "@app/primitives";
+import { SkeletonShapeBlock, Tabs, TabsList, TabsTrigger, WorkbenchWatermark } from "@app/primitives";
 
 const CanvasSandboxFrame = lazy(() =>
   import("./CanvasSandboxFrame").then((m) => ({ default: m.CanvasSandboxFrame })),
@@ -175,7 +175,9 @@ export function CanvasPanel() {
             <Carrier tab={active} />
           </Suspense>
         ) : (
-          <div className="canvas-panel__empty">{emptyLabel}</div>
+          <div className="canvas-panel__empty">
+            <WorkbenchWatermark surface="panel" compact subtitle={emptyLabel} />
+          </div>
         )}
       </div>
     </aside>

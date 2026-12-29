@@ -413,6 +413,8 @@ describe("Settings redesign navigation, search, preferences, and modular cleanup
     expect(globalsCss).toContain("--wb-toggle-track-off:");
     expect(globalsCss).toContain("--wb-toggle-thumb-on:");
     expect(settingsCss).toContain("transform: translate3d(0, -50%, 0);");
+    expect(settingsCss).toContain("padding-left: max(0px, calc((100% - 1120px) / 2));");
+    expect(settingsCss).toContain("max-width: 846px;");
     expect(homeCss).toContain("transform: translate3d(12px, -50%, 0);");
 
     const navDescTargets = [

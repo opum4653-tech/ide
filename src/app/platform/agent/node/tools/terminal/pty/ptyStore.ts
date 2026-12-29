@@ -25,6 +25,8 @@ export interface TerminalEntry {
   buffer: string;
   write: (data: string) => void;
   kill: () => void;
+  onDataListeners?: Set<(data: string) => void>;
+  onExitListeners?: Set<(code: number | null) => void>;
 }
 
 const sessions = new Map<string, TerminalEntry>();
@@ -33,6 +35,29 @@ let seq = 0;
 function appendOutput(entry: TerminalEntry, chunk: string): void {
   const next = entry.buffer + chunk;
   entry.buffer = next.length > MAX_BUFFER_CHARS ? next.slice(next.length - MAX_BUFFER_CHARS) : next;
+  if (entry.onDataListeners) {
+    for (const cb of entry.onDataListeners) {
+      try {
+        cb(chunk);
+      } catch {
+        // Ignore subscriber error
+      }
+    }
+  }
+}
+
+function notifyExit(entry: TerminalEntry, code: number | null): void {
+  entry.exited = true;
+  entry.exitCode = code;
+  if (entry.onExitListeners) {
+    for (const cb of entry.onExitListeners) {
+      try {
+        cb(code);
+      } catch {
+        // Ignore subscriber error
+      }
+    }
+  }
 }
 
 function killProcessTree(pid: number | undefined, fallbackKill: () => void): void {
@@ -166,8 +191,7 @@ export function spawnManagedTerminal(opts: {
       };
       p.onData((data) => appendOutput(entry, data));
       p.onExit((ev) => {
-        entry.exited = true;
-        entry.exitCode = ev.exitCode ?? 0;
+        notifyExit(entry, ev.exitCode ?? 0);
       });
       sessions.set(id, entry);
       return entry;
@@ -225,19 +249,34 @@ export function spawnManagedTerminal(opts: {
   child.stdout.on("data", (buf: Buffer) => appendOutput(entry, buf.toString("utf8")));
   child.stderr.on("data", (buf: Buffer) => appendOutput(entry, buf.toString("utf8")));
   child.on("close", (code) => {
-    entry.exited = true;
-    entry.exitCode = code ?? 0;
+    notifyExit(entry, code ?? 0);
     if (sandboxedWinLauncher) cleanupWindowsSandboxAcl(opts.workspaceRoot ?? opts.cwd);
   });
   child.on("error", (err) => {
     appendOutput(entry, `\n[process error] ${err.message}\n`);
-    entry.exited = true;
-    entry.exitCode = 1;
+    notifyExit(entry, 1);
     if (sandboxedWinLauncher) cleanupWindowsSandboxAcl(opts.workspaceRoot ?? opts.cwd);
   });
 
   sessions.set(id, entry);
   return entry;
+}
+
+export function subscribeManagedTerminal(
+  id: string,
+  onData: (chunk: string) => void,
+  onExit: (code: number | null) => void,
+): () => void {
+  const entry = sessions.get(id);
+  if (!entry) return () => undefined;
+  entry.onDataListeners ??= new Set();
+  entry.onExitListeners ??= new Set();
+  entry.onDataListeners.add(onData);
+  entry.onExitListeners.add(onExit);
+  return () => {
+    entry.onDataListeners?.delete(onData);
+    entry.onExitListeners?.delete(onExit);
+  };
 }
 
 export function getManagedTerminal(id: string): TerminalEntry | undefined {

@@ -18,6 +18,26 @@ vi.mock("@app/platform/electronApi", () => ({
   listenSafe: vi.fn(async () => () => {}),
 }));
 
+const mockEditorRuntime = vi.hoisted(() => ({
+  config: {
+    inlineDiffs: true,
+    themedDiffBackgrounds: true,
+    toolbarOnSelection: true,
+    tabEnabled: true,
+    tabDelayMs: 120,
+  },
+  requestEditorInlineCompletion: vi.fn(async () => ({ completion: "const completed = 1;" })),
+  lastInlineCompletion: null as
+    | ((req: {
+        filename?: string;
+        language: string;
+        value: string;
+        cursorLine: number;
+        cursorColumn: number;
+      }) => Promise<string | null>)
+    | null,
+}));
+
 vi.mock("@app/contract/ninsorAgentClient", () => ({
   brainArtifactDisplayTitle: (p: string, t?: string) => t || p.split(/[\\/]/).pop() || p,
   getEditorDiffData: vi.fn(),
@@ -28,25 +48,47 @@ vi.mock("@app/contract/ninsorAgentClient", () => ({
   saveBrainArtifact: vi.fn(),
   ninsorAgentApprovePlan: vi.fn(),
   ninsorAgentRevisePlan: vi.fn(),
-  requestEditorInlineCompletion: vi.fn(async () => null),
+  requestEditorInlineCompletion: mockEditorRuntime.requestEditorInlineCompletion,
   runEditorInlineEdit: vi.fn(async () => ({ originalContent: "", modifiedContent: "" })),
   setEditorTelemetry: vi.fn(async () => {}),
-  useAgentRuntimeConfig: () => ({
-    inlineDiffs: true,
-    themedDiffBackgrounds: true,
-    toolbarOnSelection: true,
-  }),
+  useAgentRuntimeConfig: () => mockEditorRuntime.config,
 }));
 
 vi.mock("@app/workbench", () => ({
   FilePreview: ({ filename, content }: { filename: string; content: string }) => (
     <div data-testid="file-preview-stub" data-filename={filename} data-content={content} />
   ),
-  MonacoCodePreview: ({ language, value }: { language?: string; value: string }) => (
-    <div data-testid="monaco-code-preview-stub" data-language={language}>
-      {value}
-    </div>
-  ),
+  MonacoCodePreview: ({
+    language,
+    value,
+    inlineCompletionEnabled,
+    inlineCompletionDelayMs,
+    onInlineCompletion,
+  }: {
+    language?: string;
+    value: string;
+    inlineCompletionEnabled?: boolean;
+    inlineCompletionDelayMs?: number;
+    onInlineCompletion?: (req: {
+      filename?: string;
+      language: string;
+      value: string;
+      cursorLine: number;
+      cursorColumn: number;
+    }) => Promise<string | null>;
+  }) => {
+    mockEditorRuntime.lastInlineCompletion = onInlineCompletion ?? null;
+    return (
+      <div
+        data-testid="monaco-code-preview-stub"
+        data-language={language}
+        data-inline-enabled={inlineCompletionEnabled === false ? "false" : "true"}
+        data-inline-delay={inlineCompletionDelayMs === undefined ? "" : String(inlineCompletionDelayMs)}
+      >
+        {value}
+      </div>
+    );
+  },
   MonacoDiffView: () => <div data-testid="monaco-diff-stub" />,
 }));
 
@@ -92,6 +134,15 @@ function StatefulEditorHarness() {
 
 describe("WorkspaceEditorPane official Markdown preview", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
+    mockEditorRuntime.lastInlineCompletion = null;
+    mockEditorRuntime.config = {
+      inlineDiffs: true,
+      themedDiffBackgrounds: true,
+      toolbarOnSelection: true,
+      tabEnabled: true,
+      tabDelayMs: 120,
+    };
     useWorkspaceTabsStore.setState({
       tabs: [makeMarkdownTab()],
       activeTabId: "file:/repo/ROADMAP.md",
@@ -130,5 +181,62 @@ describe("WorkspaceEditorPane official Markdown preview", () => {
     expect(preview.getAttribute("data-content")).toBe("data:image/png;base64,iVBORw0KGgo=");
     expect(screen.queryByTestId("monaco-code-preview-stub")).toBeNull();
     expect(screen.queryByTitle("Save file (Ctrl+S)")).toBeNull();
+  });
+
+  it("forwards tabEnabled and tabDelayMs to MonacoCodePreview and gates inline completions when disabled", async () => {
+    mockEditorRuntime.config = {
+      inlineDiffs: true,
+      themedDiffBackgrounds: true,
+      toolbarOnSelection: true,
+      tabEnabled: true,
+      tabDelayMs: 240,
+    };
+    const tsTab = makeMarkdownTab({
+      id: "file:/repo/index.ts",
+      path: "/repo/index.ts",
+      title: "index.ts",
+      language: "typescript",
+      content: "const x = 1;",
+      savedContent: "const x = 1;",
+    });
+    useWorkspaceTabsStore.setState({
+      tabs: [tsTab],
+      activeTabId: tsTab.id,
+    });
+
+    const { rerender } = render(<StatefulEditorHarness />);
+    const preview = screen.getByTestId("monaco-code-preview-stub");
+    expect(preview.getAttribute("data-inline-enabled")).toBe("true");
+    expect(preview.getAttribute("data-inline-delay")).toBe("240");
+
+    const activeResult = await mockEditorRuntime.lastInlineCompletion?.({
+      filename: "index.ts",
+      language: "typescript",
+      value: "const x = 1;",
+      cursorLine: 1,
+      cursorColumn: 7,
+    });
+    expect(activeResult).toBe("const completed = 1;");
+    expect(mockEditorRuntime.requestEditorInlineCompletion).toHaveBeenCalledOnce();
+
+    mockAgentUpdateTabDisabled();
+    rerender(<StatefulEditorHarness />);
+    expect(screen.getByTestId("monaco-code-preview-stub").getAttribute("data-inline-enabled")).toBe("false");
+    const disabledResult = await mockEditorRuntime.lastInlineCompletion?.({
+      filename: "index.ts",
+      language: "typescript",
+      value: "const x = 1;",
+      cursorLine: 1,
+      cursorColumn: 7,
+    });
+    expect(disabledResult).toBeNull();
+    expect(mockEditorRuntime.requestEditorInlineCompletion).toHaveBeenCalledOnce();
+
+    function mockAgentUpdateTabDisabled() {
+      mockEditorRuntime.config = {
+        ...mockEditorRuntime.config,
+        tabEnabled: false,
+      };
+    }
   });
 });

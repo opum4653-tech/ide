@@ -38,10 +38,12 @@
   animation: none;
 }
 .settings-modal--page {
-  flex: 0 1 1120px;
+  flex: 1 1 0;
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
+  padding-left: max(0px, calc((100% - 1120px) / 2));
+  box-sizing: border-box;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -82,9 +84,12 @@
   background: transparent;
 }
 .settings-modal--page .settings-modal__panel {
-  padding: 18px 16px 32px 24px;
+  padding: 18px 24px 32px 24px;
   width: 100%;
   max-width: none;
+}
+.settings-modal--page .settings-modal__panel > * {
+  max-width: 846px;
 }
 .settings-modal--page .settings-navigation {
   padding-top: 2px;

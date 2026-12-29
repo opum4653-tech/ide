@@ -70,7 +70,7 @@ describe("ToolGroupCard (OpenHands EventGroup parity)", () => {
     expect(toggle1.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle1);
     expect(toggle1.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByTestId("group-nested-thought").textContent).toContain("Thought · Checking config first");
+    expect(screen.getByTestId("group-nested-thought").querySelector(".chat-card__nested-thought-header")?.textContent).toBe("Thought");
     expect(screen.getByTestId("group-nested-thought").textContent).toContain("Checking config first");
 
     view1.unmount();

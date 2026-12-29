@@ -636,7 +636,7 @@ export function ComposerInner({
           />
           {activeExpertName && (
             <span className="wb-composer__expert-badge" title={`Active Expert: ${activeExpertName}`}>
-              <ThumbImg name={activeExpertName} local={activeExpertAvatar} size={18} shape="circle" />
+              <ThumbImg name={activeExpertName} local={activeExpertAvatar} size={16} shape="circle" />
               {activeExpertName}
             </span>
           )}
@@ -677,7 +677,7 @@ export function ComposerInner({
               data-testid="composer-voice-button"
             >
               {voiceStarting ? (
-                <Spinner size={18} label="Starting voice input" />
+                <Spinner size={14} label="Starting voice input" />
               ) : listening ? (
                 <span className="wb-voice-bars" aria-hidden="true">
                   <span className="wb-voice-bar" style={{ transform: `scaleY(${voiceLevels[0]})` }} />
@@ -685,11 +685,18 @@ export function ComposerInner({
                   <span className="wb-voice-bar" style={{ transform: `scaleY(${voiceLevels[2]})` }} />
                 </span>
               ) : (
-                <Mic size={20} strokeWidth={1.8} />
+                <Mic size={15} strokeWidth={1.8} />
               )}
             </button>
           )}
-          {runtimeCfg.liveVoiceEnabled !== false && (
+          {runtimeCfg.liveVoiceEnabled !== false &&
+            (liveVoice.active ||
+              (!streaming &&
+                !sendingBusy &&
+                text.trim() === "" &&
+                attachments.length === 0 &&
+                images.length === 0 &&
+                !sceneTag)) && (
             <button
               type="button"
               className={
@@ -710,9 +717,9 @@ export function ComposerInner({
               data-testid="composer-live-voice-button"
             >
               {liveVoice.status === "connecting" ? (
-                <Spinner size={18} label="Connecting Live Voice" />
+                <Spinner size={14} label="Connecting Live Voice" />
               ) : (
-                <AudioLines size={20} strokeWidth={1.8} />
+                <AudioLines size={15} strokeWidth={1.8} />
               )}
             </button>
           )}

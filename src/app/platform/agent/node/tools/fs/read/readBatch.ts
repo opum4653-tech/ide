@@ -8,8 +8,10 @@ import { createReadToolDefinition } from "@earendil-works/pi-coding-agent";
 import { readFile, stat } from "node:fs/promises";
 import { cpus } from "node:os";
 import { relative } from "node:path";
+import { executeSshBaseTool, getSessionExecutionTarget } from "../../../resources/remoteExecution";
 import { registerGuardedTool } from "../../common/toolSafety";
-import { resolveActiveCwd, resolveToolPath } from "../workspace/paths";
+import { normalizeInputToolPath, resolveActiveCwd } from "../workspace/paths";
+import { extractSessionIdFromCtx, resolveScopedToolPath } from "../workspace/scopedPaths";
 import { readDirectoryListing, resolveReadCandidatePath } from "./readDirectory";
 
 const DEFAULT_SLICE_LINES = 250;
@@ -70,6 +72,7 @@ export async function executeReadBatch(
   baseCwd: string,
   rawItems: readonly ReadBatchItem[],
   signal?: AbortSignal,
+  ctx?: unknown,
 ): Promise<{ text: string; results: ReadBatchEntryResult[] }> {
   const results = await mapWithAdaptiveConcurrency(
     rawItems,
@@ -82,7 +85,7 @@ export async function executeReadBatch(
         return { path: "", ok: false, error: "Missing 'path'" };
       }
       try {
-        const abs = resolveToolPath(baseCwd, reqPath);
+        const abs = resolveScopedToolPath(baseCwd, reqPath, { ctx, mode: "read" });
         const st = await stat(abs);
         if (!st.isFile()) {
           return { path: reqPath, ok: false, error: "Target is not a regular file" };
@@ -184,7 +187,7 @@ export function registerReadBatchTool(ninsorAgent: ExtensionAPI, baseCwd: string
         throw new Error("readBatch requires a non-empty 'items' array.");
       }
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
-      const { text, results } = await executeReadBatch(activeCwd, raw, signal);
+      const { text, results } = await executeReadBatch(activeCwd, raw, signal, ctx);
       return {
         content: [{ type: "text", text }],
         details: {
@@ -218,19 +221,44 @@ export function registerBoundedReadTool(ninsorAgent: ExtensionAPI, baseCwd: stri
     executionMode: "parallel",
     parameters: baseDef.parameters as unknown as Record<string, unknown>,
     execute: async (toolCallId, params, signal, onUpdate, ctx) => {
+      const sessionId = extractSessionIdFromCtx(ctx);
+      const sshTarget = getSessionExecutionTarget(sessionId);
+      if (sshTarget.kind === "ssh") {
+        return (await executeSshBaseTool(
+          "read",
+          sshTarget,
+          (params && typeof params === "object" ? params : {}) as Record<string, unknown>,
+          signal,
+          onUpdate as ((partial: { content: Array<{ type: "text"; text: string }>; details: unknown }) => void) | undefined,
+        )) as never;
+      }
+
       const activeCwd = resolveActiveCwd(baseCwd, ctx);
       const rawPath =
         typeof (params as { path?: unknown } | undefined)?.path === "string"
           ? String((params as { path: string }).path).trim()
           : "";
+      const scopedResolvedPath = rawPath
+        ? resolveScopedToolPath(activeCwd, rawPath, { ctx, mode: "read" })
+        : undefined;
+      const normalizedParams =
+        rawPath && scopedResolvedPath
+          ? { ...(params as Record<string, unknown>), path: scopedResolvedPath }
+          : params && typeof params === "object" && typeof (params as { path?: unknown }).path === "string"
+            ? {
+                ...(params as Record<string, unknown>),
+                path: normalizeInputToolPath(String((params as { path: string }).path)),
+              }
+            : params;
+
       if (rawPath) {
-        const dirListing = await readDirectoryListing(resolveReadCandidatePath(rawPath, activeCwd));
+        const dirListing = await readDirectoryListing(scopedResolvedPath ?? resolveReadCandidatePath(rawPath, activeCwd));
         if (dirListing) return dirListing;
       }
       const scopedDef = activeCwd === baseCwd ? baseDef : createReadToolDefinition(activeCwd);
       const res = await scopedDef.execute(
         toolCallId,
-        params as unknown as Parameters<typeof scopedDef.execute>[1],
+        normalizedParams as unknown as Parameters<typeof scopedDef.execute>[1],
         signal,
         onUpdate as never,
         ctx as never,

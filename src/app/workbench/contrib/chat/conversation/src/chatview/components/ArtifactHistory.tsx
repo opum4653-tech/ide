@@ -8,7 +8,7 @@ import { useSessionStore } from "@app/state/sessionStore";
 
 import { invoke } from "@app/platform/electronApi";
 import { useLocale } from "@app/locale/client";
-import { SkeletonShapeBlock } from "@app/primitives";
+import { SkeletonShapeBlock, WorkbenchWatermark } from "@app/primitives";
 
 export interface ArtifactVersion {
   toolCallId: string;
@@ -119,7 +119,9 @@ export function ArtifactHistory({ sessionId, path, onToast, onRestored }: Artifa
       {loading && versions.length === 0 ? (
         <SkeletonShapeBlock shape="entry-list" count={3} />
       ) : versions.length === 0 ? (
-        <p className="artifacts-history__empty">{t("artifacts.noVersions")}</p>
+        <div className="artifacts-history__empty">
+          <WorkbenchWatermark surface="panel" compact subtitle={t("artifacts.noVersions")} />
+        </div>
       ) : (
         <>
           <ol className="artifacts-history__list">

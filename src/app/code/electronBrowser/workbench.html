@@ -14,9 +14,17 @@
   </head>
   <body>
     <div id="app-splash" aria-hidden="true">
-      <img id="app-splash-logo" src="./assets/appLogo.svg" alt="" />
-      <div id="app-splash-track">
-        <div id="app-splash-bar"></div>
+      <div class="app-splash-stage">
+        <img
+          id="app-splash-logo"
+          class="animate__animated animate__zoomIn animate__faster"
+          src="./assets/appLogo.svg"
+          alt=""
+        />
+        <div id="app-splash-wordmark" class="app-splash-wordmark">
+          <span class="app-splash-greeting" data-splash-greeting>Welcome</span>
+          <span class="app-splash-brand" data-splash-brand>{{BRAND_NAME}}</span>
+        </div>
       </div>
     </div>
     <div id="root"></div>
